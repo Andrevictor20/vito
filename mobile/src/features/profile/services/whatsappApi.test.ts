@@ -1,5 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { WhatsAppApi } from './whatsappApi';
 import { ApiClient } from '../../../services/api/client';
 
@@ -98,5 +100,36 @@ describe('WhatsAppApi Unit Tests', () => {
     assert.equal(res.count, 1);
     assert.equal(res.contacts[0].user_id, 'user-friend-2');
     assert.equal(res.contacts[0].name, 'Amigo Vito');
+  });
+
+  test('WhatsAppConnectModal não cita Evolution API, não recarrega ao digitar e preserva teclado', () => {
+    const mobileSrc = path.resolve(__dirname, '..', '..', '..');
+    const modalSrc = fs.readFileSync(
+      path.join(mobileSrc, 'features/profile/components/WhatsAppConnectModal.tsx'),
+      'utf8',
+    );
+    const apiIndexSrc = fs.readFileSync(path.join(mobileSrc, 'services/api/index.ts'), 'utf8');
+
+    assert.equal(/evolution/i.test(modalSrc), false, 'WhatsAppConnectModal não deve citar Evolution API');
+    assert.equal(/whatsmeow/i.test(modalSrc), false, 'WhatsAppConnectModal não deve expor tecnologia interna');
+    assert.equal(/evolution/i.test(apiIndexSrc), false, 'services/api/index.ts não deve citar Evolution API');
+
+    // fetchStatus não pode depender de [phone] nem disparar setLoading(true) em refresh silencioso
+    assert.equal(modalSrc.includes('}, [phone])'), false, 'fetchStatus não deve depender de phone');
+    assert.equal(
+      modalSrc.includes('keyboardShouldPersistTaps="handled"'),
+      true,
+      'ScrollView deve aceitar toque no botão com teclado aberto',
+    );
+    assert.equal(
+      modalSrc.includes('Keyboard.dismiss()'),
+      true,
+      'Deve dispensar o teclado ao solicitar código para exibir o card de pareamento',
+    );
+    assert.equal(
+      modalSrc.includes('silent'),
+      true,
+      'Deve suportar refresh silencioso enquanto status === connecting sem desmontar o input',
+    );
   });
 });

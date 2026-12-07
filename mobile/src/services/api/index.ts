@@ -285,7 +285,7 @@ export class ApiService extends ApiClient {
     return this.aiSettingsApi.updateAISettings(data);
   }
 
-  // WhatsApp (Evolution API v2)
+  // WhatsApp
   getWhatsAppStatus = (): Promise<WhatsAppIntegrationStatus> => this.whatsappApi.getStatus();
   requestWhatsAppPairingCode = (phone: string): Promise<{ pairing_code: string; status: string }> =>
     this.whatsappApi.requestPairingCode(phone);

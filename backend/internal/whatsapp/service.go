@@ -227,9 +227,11 @@ func (s *WhatsAppService) RequestPairingCode(ctx context.Context, userID, rawPho
 
 	code, err := s.client.GetPairingCode(ctx, instanceName, phone)
 	if err != nil {
+		log.Printf("⚠️ [WhatsAppService] 1ª tentativa GetPairingCode falhou (%s): %v", instanceName, err)
 		time.Sleep(1 * time.Second)
 		code, err = s.client.GetPairingCode(ctx, instanceName, phone)
 		if err != nil {
+			log.Printf("❌ [WhatsAppService] Falha definitiva GetPairingCode (%s): %v", instanceName, err)
 			return "", fmt.Errorf("falha ao gerar código de pareamento: %w", err)
 		}
 	}

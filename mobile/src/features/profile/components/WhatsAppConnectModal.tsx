@@ -1,11 +1,13 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
+  AppState,
   View,
   Text,
   TextInput,
   TouchableOpacity,
   ActivityIndicator,
   Alert,
+  Keyboard,
   Linking,
   ScrollView,
 } from 'react-native';
@@ -41,43 +43,71 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
   const [connectedPhone, setConnectedPhone] = useState<string>('');
   const [copied, setCopied] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const onStatusChangedRef = useRef(onStatusChanged);
+  onStatusChangedRef.current = onStatusChanged;
 
-  const fetchStatus = useCallback(async () => {
-    setLoading(true);
-    setErrorMessage(null);
+  const fetchStatus = useCallback(async (opts?: { silent?: boolean }) => {
+    const silent = Boolean(opts?.silent);
+    if (!silent) {
+      setLoading(true);
+      setErrorMessage(null);
+    }
     try {
       const res: WhatsAppIntegrationStatus = await api.getWhatsAppStatus();
       if (res?.status) {
-        setStatus(res.status);
+        setStatus((prev) => {
+          if (res.status === 'connected' && prev !== 'connected') {
+            onStatusChangedRef.current?.();
+          }
+          return res.status;
+        });
       }
       if (res?.phone) {
         setConnectedPhone(res.phone);
-        if (!phone) {
-          setPhone(formatPhoneNumber(res.phone));
-        }
+        setPhone((prev) => prev || formatPhoneNumber(res.phone!));
       }
-      if (res?.pairing_code && res.status === 'connecting') {
+      if (res?.status === 'connected') {
+        setPairingCode(null);
+      } else if (res?.pairing_code && res.status === 'connecting') {
         setPairingCode(res.pairing_code);
       }
-    } catch (err: any) {
+    } catch {
       // Ignora erro inicial se não houver conexão salva
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
-  }, [phone]);
+  }, []);
 
   useEffect(() => {
     if (visible) {
-      if (defaultPhone && !phone) {
-        setPhone(formatPhoneNumber(defaultPhone));
+      if (defaultPhone) {
+        setPhone((prev) => prev || formatPhoneNumber(defaultPhone));
       }
-      fetchStatus();
+      void fetchStatus();
     } else {
       setPairingCode(null);
       setCopied(false);
       setErrorMessage(null);
     }
   }, [visible, defaultPhone, fetchStatus]);
+
+  useEffect(() => {
+    if (!visible || status !== 'connecting') return;
+    const intervalId = setInterval(() => {
+      void fetchStatus({ silent: true });
+    }, 4000);
+    const appSub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        void fetchStatus({ silent: true });
+      }
+    });
+    return () => {
+      clearInterval(intervalId);
+      appSub.remove();
+    };
+  }, [visible, status, fetchStatus]);
 
   const handlePhoneChange = (text: string) => {
     setPhone(formatPhoneNumber(text));
@@ -90,6 +120,7 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
       return;
     }
 
+    Keyboard.dismiss();
     setActionLoading(true);
     setErrorMessage(null);
     try {
@@ -100,7 +131,7 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
         api.linkWhatsAppPhone(phone).catch(() => {});
         onStatusChanged?.();
       } else {
-        setErrorMessage('Não foi possível obter o código de pareamento. Verifique a Evolution API.');
+        setErrorMessage('Não foi possível obter o código de pareamento. Tente novamente em instantes.');
       }
     } catch (err: any) {
       setErrorMessage(err?.message || 'Falha ao solicitar código de pareamento.');
@@ -167,9 +198,13 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
       visible={visible}
       onClose={onClose}
       title="Conectar WhatsApp"
-      subtitle="Evolution API v2 & Inteligência no Mensageiro"
+      subtitle="Conecte seu WhatsApp ao Vito"
     >
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.container}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.container}
+      >
         {loading ? (
           <View style={styles.centerBox}>
             <ActivityIndicator size="large" color={colors.primary} />
@@ -390,7 +425,7 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
 
                   <TouchableOpacity
                     style={[styles.secondaryActionBtn, { borderColor: colors.outlineVariant }]}
-                    onPress={fetchStatus}
+                    onPress={() => void fetchStatus()}
                     accessibilityRole="button"
                     accessibilityLabel="Verificar conexão"
                   >
