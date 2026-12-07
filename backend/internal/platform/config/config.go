@@ -88,7 +88,7 @@ func Load() *Config {
 
 	geminiModel := os.Getenv("GEMINI_MODEL")
 	if geminiModel == "" {
-		geminiModel = "gemini-2.5-flash"
+		geminiModel = "gemini-3.5-flash-lite"
 	}
 
 	// Modelos de fallback via env (bug §8.7/8): sem IDs hardcoded inválidos.

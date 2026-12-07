@@ -97,7 +97,7 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
     if (!visible || status !== 'connecting') return;
     const intervalId = setInterval(() => {
       void fetchStatus({ silent: true });
-    }, 4000);
+    }, 1500);
     const appSub = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active') {
         void fetchStatus({ silent: true });

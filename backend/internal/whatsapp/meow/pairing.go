@@ -90,9 +90,8 @@ func (m *Manager) preparePairingSession(ctx context.Context, instanceName, phone
 		return nil, nil, fmt.Errorf("instanceName obrigatório")
 	}
 
-	// Limpa sessão anterior não conectada para evitar socket zumbi.
-	_ = m.DeleteInstance(ctx, instanceName)
-
+	// Reutiliza sessão recém-preparada por CreateInstance (não conectada e ainda sem device ID)
+	// para evitar DeleteInstance + NewDevice redundantes e acelerar a emissão do código.
 	m.mu.Lock()
 	if m.closed {
 		m.mu.Unlock()
@@ -101,6 +100,25 @@ func (m *Manager) preparePairingSession(ctx context.Context, instanceName, phone
 	if m.store == nil || m.store.Container() == nil {
 		m.mu.Unlock()
 		return nil, nil, fmt.Errorf("store whatsmeow não inicializado")
+	}
+	if existing := m.sessions[instanceName]; existing != nil && existing.client != nil &&
+		!existing.client.IsConnected() && !existing.client.IsLoggedIn() &&
+		(existing.device == nil || existing.device.ID == nil) {
+		existing.phone = phone
+		existing.connecting = true
+		cli := existing.client
+		m.mu.Unlock()
+		return m.startPairingChannel(ctx, instanceName, cli)
+	}
+	m.mu.Unlock()
+
+	// Limpa sessão anterior conectada/obsoleta para evitar socket zumbi.
+	_ = m.DeleteInstance(ctx, instanceName)
+
+	m.mu.Lock()
+	if m.closed {
+		m.mu.Unlock()
+		return nil, nil, fmt.Errorf("manager whatsmeow encerrado")
 	}
 	dev := m.store.Container().NewDevice()
 	cli := m.clientFactory(dev, m.log)
@@ -114,6 +132,10 @@ func (m *Manager) preparePairingSession(ctx context.Context, instanceName, phone
 	}
 	m.mu.Unlock()
 
+	return m.startPairingChannel(ctx, instanceName, cli)
+}
+
+func (m *Manager) startPairingChannel(ctx context.Context, instanceName string, cli WAClient) (WAClient, <-chan whatsmeow.QRChannelItem, error) {
 	if m.store != nil {
 		_ = m.store.SaveMapping(ctx, InstanceMapping{
 			InstanceName: instanceName,
@@ -122,8 +144,7 @@ func (m *Manager) preparePairingSession(ctx context.Context, instanceName, phone
 	}
 
 	// GetQRChannel precisa ser chamado ANTES de Connect() (contrato do whatsmeow).
-	qrCtx := m.stopCtx
-	qrCh, err := cli.GetQRChannel(qrCtx)
+	qrCh, err := cli.GetQRChannel(m.stopCtx)
 	if err != nil {
 		return nil, nil, fmt.Errorf("falha ao abrir canal QR do whatsmeow: %w", err)
 	}

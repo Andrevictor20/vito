@@ -388,3 +388,69 @@ func TestManager_StartReconnectsExistingDeviceWithBackoff(t *testing.T) {
 		t.Fatal("esperava Disconnect() no GracefulShutdown (Close)")
 	}
 }
+
+func TestManager_CreateInstanceReusedInPairingAndTransientDisconnectDoesNotClose(t *testing.T) {
+	ctx := context.Background()
+	st, err := meow.OpenStore(ctx, filepath.Join(t.TempDir(), "whatsmeow.db"), nil)
+	if err != nil {
+		t.Fatalf("OpenStore falhou: %v", err)
+	}
+
+	var clientCount int
+	var lastClient *fakeWAClient
+	mgr := meow.NewManager(
+		st,
+		meow.WithQRWaitTimeout(200*time.Millisecond),
+		meow.WithClientFactory(func(dev *store.Device, _ waLog.Logger) meow.WAClient {
+			clientCount++
+			lastClient = &fakeWAClient{
+				device:      dev,
+				pairingCode: "FAST1234",
+				qrItems:     []whatsmeow.QRChannelItem{{Event: "code", Code: "qr-fast"}},
+			}
+			return lastClient
+		}),
+	)
+	defer mgr.Close()
+
+	var states []string
+	var statesMu sync.Mutex
+	mgr.SetConnectionStateCallback(func(_ string, state, _ string) {
+		statesMu.Lock()
+		states = append(states, state)
+		statesMu.Unlock()
+	})
+
+	if err := mgr.CreateInstance(ctx, "vito_fast", "5511999998888"); err != nil {
+		t.Fatalf("CreateInstance falhou: %v", err)
+	}
+	code, err := mgr.GetPairingCode(ctx, "vito_fast", "5511999998888")
+	if err != nil || code != "FAST1234" {
+		t.Fatalf("GetPairingCode inesperado: code=%q err=%v", code, err)
+	}
+	if clientCount != 1 {
+		t.Fatalf("esperava reuso da sessão criada por CreateInstance (1 client), criou %d", clientCount)
+	}
+
+	pairedJID := types.NewADJID("5511999998888", 0, 4)
+	lastClient.mu.Lock()
+	lastClient.device.ID = &pairedJID
+	lastClient.loggedIn = true
+	lastClient.connected = true
+	lastClient.mu.Unlock()
+	lastClient.emit(&events.PairSuccess{ID: pairedJID})
+	// Simula desconexão transitória do restart 515 pós-pareamento antes de *events.Connected.
+	lastClient.emit(&events.Disconnected{})
+	lastClient.emit(&events.Connected{})
+
+	statesMu.Lock()
+	defer statesMu.Unlock()
+	for _, stVal := range states {
+		if stVal == "close" {
+			t.Fatalf("desconexão transitória pós-PairSuccess não deveria emitir 'close', obteve %v", states)
+		}
+	}
+	if len(states) < 2 {
+		t.Fatalf("esperava ao menos 2 eventos 'open' (PairSuccess + Connected), obteve %v", states)
+	}
+}

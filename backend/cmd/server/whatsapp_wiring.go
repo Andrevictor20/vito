@@ -13,6 +13,7 @@ import (
 	"github.com/andrevmp/vito/backend/internal/service"
 	"github.com/andrevmp/vito/backend/internal/whatsapp"
 	"github.com/andrevmp/vito/backend/internal/whatsapp/meow"
+	waLog "go.mau.fi/whatsmeow/util/log"
 )
 
 // whatsappWiring concentra as peças do assistente de WhatsApp para manter o
@@ -127,7 +128,7 @@ func initWhatsAppClient(cfg *config.Config) (domain.WhatsAppTransport, *meow.Man
 	if err != nil {
 		return nil, nil, err
 	}
-	mgr := meow.NewManager(st)
+	mgr := meow.NewManager(st, meow.WithLogger(waLog.Stdout("Whatsmeow", "WARN", false)))
 	log.Printf("📱 [WhatsApp] Engine nativa whatsmeow ativada (db=%s, 0 CGO).", cfg.WhatsmeowDBPath)
 	return mgr, mgr, nil
 }

@@ -85,7 +85,7 @@ type RoutedLLM struct {
 func NewRoutedLLM(entries ...ServerPoolEntry) *RoutedLLM {
 	r := &RoutedLLM{
 		stickyThreads: make(map[string]string),
-		defaultModel:  "gemini-2.5-flash",
+		defaultModel:  "gemini-3.5-flash-lite",
 	}
 	if len(entries) > 0 {
 		r.SetServerPool(entries)

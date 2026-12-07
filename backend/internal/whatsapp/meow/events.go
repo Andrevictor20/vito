@@ -2,6 +2,7 @@ package meow
 
 import (
 	"context"
+	"log"
 	"strings"
 	"time"
 
@@ -72,6 +73,13 @@ func (b *EventBridge) HandleEvent(instanceName string, rawEvt interface{}) {
 	case *events.HistorySync:
 		// Mitigação WM-03: HistorySync inicial nunca aciona IA nem envia reações/respostas.
 		return
+	case *events.OfflineSyncCompleted:
+		log.Printf("🔄 [Whatsmeow] OfflineSyncCompleted (instance=%s, count=%d)", instanceName, evt.Count)
+		return
+	case *events.UndecryptableMessage:
+		log.Printf("⚠️ [Whatsmeow] Mensagem não decriptável (instance=%s, chat=%s, id=%s, unavailable=%v, type=%s)",
+			instanceName, evt.Info.Chat.String(), evt.Info.ID, evt.IsUnavailable, evt.UnavailableType)
+		return
 	case *events.Message:
 		if b.onMessage == nil {
 			return
@@ -90,9 +98,12 @@ func (b *EventBridge) normalizeMessageEvent(ctx context.Context, instanceName st
 		return InboundEventMessage{}, false
 	}
 
-	unwrapped := events.UnwrapMessage(evt.Message)
+	unwrapped := unwrapWhatsmeowMessage(evt.Message)
 	if unwrapped == nil {
-		unwrapped = evt.Message
+		return InboundEventMessage{}, false
+	}
+	if unwrapped.GetProtocolMessage() != nil || unwrapped.GetSenderKeyDistributionMessage() != nil {
+		return InboundEventMessage{}, false
 	}
 
 	rawRemoteJID := strings.TrimSpace(evt.Info.Chat.String())
@@ -156,6 +167,11 @@ func (b *EventBridge) normalizeMessageEvent(ctx context.Context, instanceName st
 	}
 
 	msgType := detectWhatsmeowMessageType(unwrapped, isAudio, isImage, isReaction)
+	if text == "" && !isAudio && !isImage && !isReaction {
+		log.Printf("ℹ️ [Whatsmeow] Mensagem sem conteúdo extraível ignorada (instance=%s, chat=%s, fromMe=%v, id=%s)",
+			instanceName, remoteJID, evt.Info.IsFromMe, evt.Info.ID)
+		return InboundEventMessage{}, false
+	}
 
 	return InboundEventMessage{
 		MessageID:      string(evt.Info.ID),
@@ -288,4 +304,23 @@ func detectWhatsmeowMessageType(msg *waE2E.Message, isAudio, isImage, isReaction
 	default:
 		return ""
 	}
+}
+
+func unwrapWhatsmeowMessage(msg *waE2E.Message) *waE2E.Message {
+	cur := msg
+	for i := 0; i < 4 && cur != nil; i++ {
+		next := events.UnwrapMessage(cur)
+		if next == nil {
+			next = cur
+		}
+		if pm := next.GetProtocolMessage(); pm != nil && pm.GetType() == waE2E.ProtocolMessage_MESSAGE_EDIT && pm.GetEditedMessage() != nil {
+			cur = pm.GetEditedMessage()
+			continue
+		}
+		if next == cur {
+			return next
+		}
+		cur = next
+	}
+	return cur
 }

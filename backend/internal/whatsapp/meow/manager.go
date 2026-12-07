@@ -184,12 +184,15 @@ func (m *Manager) Start(ctx context.Context) error {
 		}
 	}
 
+	loaded := 0
 	for _, mp := range mappings {
 		if mp.DeviceJID == "" {
+			log.Printf("ℹ️ [Whatsmeow] instância %s sem device_jid pareado; aguardando pareamento", mp.InstanceName)
 			continue
 		}
 		dev, ok := byJID[mp.DeviceJID]
 		if !ok || dev == nil {
+			log.Printf("⚠️ [Whatsmeow] device %s da instância %s não encontrado no sqlstore", mp.DeviceJID, mp.InstanceName)
 			continue
 		}
 		client := m.clientFactory(dev, m.log)
@@ -205,8 +208,10 @@ func (m *Manager) Start(ctx context.Context) error {
 		m.sessions[mp.InstanceName] = entry
 		m.mu.Unlock()
 
+		loaded++
 		m.connectAsyncWithBackoff(mp.InstanceName, client)
 	}
+	log.Printf("📱 [Whatsmeow] Start concluído: %d sessão(ões) agendada(s) (mappings=%d, devices=%d)", loaded, len(mappings), len(devices))
 	return nil
 }
 
@@ -420,12 +425,19 @@ func (m *Manager) attachEventHandler(instanceName string, client WAClient) {
 		switch evt := rawEvt.(type) {
 		case *events.PairSuccess:
 			deviceJID := evt.ID.String()
+			log.Printf("✅ [Whatsmeow] Pareamento concluído (instance=%s, jid=%s, lid=%s)", instanceName, deviceJID, evt.LID.ToNonAD().String())
 			if m.store != nil {
 				_ = m.store.SaveMapping(context.Background(), InstanceMapping{
 					InstanceName: instanceName,
 					DeviceJID:    deviceJID,
 				})
 			}
+			m.mu.Lock()
+			if e, ok := m.sessions[instanceName]; ok && e.client == client {
+				// Mantém connecting=true durante o restart 515 pós-pareamento até *events.Connected.
+				e.connecting = true
+			}
+			m.mu.Unlock()
 			m.notifyConnState(instanceName, "open", evt.ID.ToNonAD().String())
 		case *events.Connected:
 			ownerJID := ""
@@ -443,10 +455,19 @@ func (m *Manager) attachEventHandler(instanceName string, client WAClient) {
 				e.connecting = false
 			}
 			m.mu.Unlock()
+			log.Printf("✅ [Whatsmeow] Sessão conectada (instance=%s, owner=%s)", instanceName, ownerJID)
 			m.notifyConnState(instanceName, "open", ownerJID)
 		case *events.Disconnected:
-			m.notifyConnState(instanceName, "close", "")
+			m.mu.RLock()
+			e := m.sessions[instanceName]
+			reconnecting := e != nil && e.client == client && e.connecting
+			m.mu.RUnlock()
+			log.Printf("⚠️ [Whatsmeow] Sessão desconectada (instance=%s, reconnecting=%v)", instanceName, reconnecting)
+			if !reconnecting {
+				m.notifyConnState(instanceName, "close", "")
+			}
 		case *events.LoggedOut:
+			log.Printf("🚪 [Whatsmeow] Sessão deslogada pelo WhatsApp (instance=%s, reason=%v)", instanceName, evt.Reason)
 			if m.store != nil {
 				_ = m.store.DeleteMapping(context.Background(), instanceName)
 			}

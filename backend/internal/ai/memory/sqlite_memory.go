@@ -288,7 +288,7 @@ func (e *ADKMemoryExtractor) ExtractFromConversation(
 	)
 
 	req := &model.LLMRequest{
-		Model: "gemini-2.5-flash",
+		Model: "gemini-3.5-flash-lite",
 		Contents: []*genai.Content{
 			genai.NewContentFromText(prompt, genai.RoleUser),
 		},

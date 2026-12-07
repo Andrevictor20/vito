@@ -102,4 +102,53 @@ func TestEventBridge_NormalizesLiveTextMediaLIDAndIgnoresHistorySync(t *testing.
 	if len(received) != 3 || received[2].QuotedID != "Q-99" || received[2].QuotedText != "texto citado" || received[2].Participant == "" {
 		t.Fatalf("mensagem de grupo mal normalizada: %+v", received[2])
 	}
+
+	// 5. ProtocolMessage sem edição deve ser ignorada silenciosamente; MESSAGE_EDIT deve ser desembrulhada.
+	bridge.HandleEvent("vito_inst", &events.Message{
+		Info: types.MessageInfo{
+			MessageSource: types.MessageSource{
+				Chat:     types.NewJID("559884097322", types.DefaultUserServer),
+				IsFromMe: true,
+			},
+			ID:        "PROTO-SKIP-1",
+			Timestamp: now,
+		},
+		Message: &waE2E.Message{
+			ProtocolMessage: &waE2E.ProtocolMessage{
+				Type: waE2E.ProtocolMessage_HISTORY_SYNC_NOTIFICATION.Enum(),
+			},
+		},
+	})
+	if len(received) != 3 {
+		t.Fatalf("ProtocolMessage de sistema não deveria ser encaminhada, obteve %d", len(received))
+	}
+
+	bridge.HandleEvent("vito_inst", &events.Message{
+		Info: types.MessageInfo{
+			MessageSource: types.MessageSource{
+				Chat:     types.NewJID("559884097322", types.DefaultUserServer),
+				IsFromMe: true,
+			},
+			ID:        "EDIT-1",
+			Timestamp: now,
+		},
+		Message: &waE2E.Message{
+			DeviceSentMessage: &waE2E.DeviceSentMessage{
+				DestinationJID: proto.String("559884097322@s.whatsapp.net"),
+				Message: &waE2E.Message{
+					ProtocolMessage: &waE2E.ProtocolMessage{
+						Type: waE2E.ProtocolMessage_MESSAGE_EDIT.Enum(),
+						EditedMessage: &waE2E.Message{
+							ExtendedTextMessage: &waE2E.ExtendedTextMessage{
+								Text: proto.String("@vito oi editado"),
+							},
+						},
+					},
+				},
+			},
+		},
+	})
+	if len(received) != 4 || received[3].Text != "@vito oi editado" {
+		t.Fatalf("edição encapsulada em DeviceSentMessage deveria ser desembrulhada, obteve: %+v", received)
+	}
 }

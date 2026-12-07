@@ -155,7 +155,7 @@ func setupAgentSubsystem(
 	if cfg.GeminiAPIKey != "" {
 		geminiModel := cfg.GeminiModel
 		if geminiModel == "" {
-			geminiModel = "gemini-2.5-flash"
+			geminiModel = "gemini-3.5-flash-lite"
 		}
 		if gLLM, gErr := adkengine.NewGeminiBYOKLLM(context.Background(), geminiModel, cfg.GeminiAPIKey); gErr == nil && gLLM != nil {
 			serverPool = append(serverPool, adkengine.ServerPoolEntry{

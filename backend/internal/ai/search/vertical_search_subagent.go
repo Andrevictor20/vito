@@ -147,7 +147,7 @@ func (s *VerticalSearchSubagent) searchViaGeminiGrounding(ctx context.Context, q
 		baseURL = "https://generativelanguage.googleapis.com"
 	}
 	if model == "" {
-		model = "gemini-2.5-flash"
+		model = "gemini-3.5-flash-lite"
 	}
 	if apiKey == "" {
 		return nil, "", fmt.Errorf("chave de api do gemini não fornecida")
