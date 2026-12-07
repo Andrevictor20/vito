@@ -141,7 +141,17 @@ jobs:
     runs-on: [self-hosted, linux, arm64]
     steps:
       - name: Log in to GitHub Container Registry on Pi
-        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+        run: |
+          # Rede do Pi oscila (timeout do daemon ~15-20s): até 5 tentativas com backoff.
+          for i in 1 2 3 4 5; do
+            if echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin; then
+              exit 0
+            fi
+            echo "docker login falhou (tentativa $i/5); aguardando $((i * 10))s..."
+            sleep $((i * 10))
+          done
+          echo "❌ docker login no ghcr.io falhou após 5 tentativas"
+          exit 1
 
       - name: Sync docker-compose and Recreate Container
         run: |
@@ -149,16 +159,34 @@ jobs:
           git config --global --add safe.directory /home/andre/vito || true
           git config --global --add safe.directory '*' || true
           rm -f ~/vito/.git/index.lock || true
-          # Encerra contêineres (incluindo legados Evolution, se ainda ativos) antes do reset
-          docker stop -t 5 vito-evolution-api vito-evolution-postgres vito-backend vito-desktop vito-searxng || true
           # Garante propriedade do repositório para o runner antes do reset
           sudo chown -R $(id -un):$(id -gn) ~/vito 2>/dev/null || true
           chmod -R u+w ~/vito 2>/dev/null || true
           git fetch origin main
           git reset --hard origin/main
-          docker compose pull --quiet backend desktop searxng
-          docker compose run -T --rm --no-deps --user 0:0 --entrypoint sh backend -c "mkdir -p /app/data /app/data/backups /app/backups && chown -R 10001:10001 /app/data /app/backups && chmod 0700 /app/data /app/backups" || true
-          docker compose up -d --force-recreate --remove-orphans searxng backend desktop
+
+          # Libera espaço ANTES de baixar (cartão SD do Pi): não é fatal se já houver prune em andamento
+          docker image prune -f || echo "Aviso: docker image prune ignorado (operacao em andamento ou falha nao critica)."
+
+          # Pull ANTES de parar a produção, sequencial e com retry: se o ghcr.io oscilar,
+          # os containers atuais continuam no ar e o job falha sem derrubar o serviço.
+          for svc in backend desktop searxng; do
+            ok=0
+            for i in 1 2 3 4 5; do
+              if docker compose pull --quiet "$svc"; then ok=1; break; fi
+              echo "pull de $svc falhou (tentativa $i/5); aguardando $((i * 10))s..."
+              sleep $((i * 10))
+            done
+            if [ "$ok" != "1" ]; then
+              echo "❌ pull de $svc falhou após 5 tentativas (produção atual preservada)"
+              exit 1
+            fi
+          done
+
+          # Só agora derruba os containers atuais (incluindo legados Evolution, se ainda ativos)
+          docker stop -t 5 vito-evolution-api vito-evolution-postgres vito-backend vito-desktop vito-searxng || true
+          docker compose run -T --rm --no-deps --pull never --user 0:0 --entrypoint sh backend -c "mkdir -p /app/data /app/data/backups /app/backups && chown -R 10001:10001 /app/data /app/backups && chmod 0700 /app/data /app/backups" || true
+          docker compose up -d --pull never --force-recreate --remove-orphans searxng backend desktop
           docker image prune -f || echo "Aviso: docker image prune ignorado (operacao em andamento ou falha nao critica)."
 
       - name: Report Orphan Account Cleanup
