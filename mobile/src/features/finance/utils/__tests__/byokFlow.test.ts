@@ -15,6 +15,7 @@ import {
   classifyPortalNavigation,
   parsePluggyConnectItemMessage,
   buildPluggyConnectUrl,
+  mergeClipboardSuggestion,
 } from '../byokFlow';
 
 describe('byokFlow', () => {
@@ -151,5 +152,15 @@ describe('byokFlow', () => {
     assert.equal(isAllowedPluggyWebViewUrl('https://lh3.googleusercontent.com/a/avatar', false), true);
     assert.equal(isAllowedPluggyWebViewUrl('https://evil.example.com/phishing', true), false);
     assert.equal(isAllowedPluggyWebViewUrl('http://accounts.google.com', true), false);
+  });
+
+  it('mergeClipboardSuggestion direciona pluggy_sk_... para clientSecret mesmo quando clientId está vazio', () => {
+    const id = '3f2b8c1e-9a47-4d6e-8b21-5c7a0e9d1f42';
+    const sk = 'pluggy_sk_0123456789abcdef0123456789abcdef0123456789abcdef';
+
+    assert.deepEqual(mergeClipboardSuggestion([sk], '', ''), { nextId: '', nextSec: sk });
+    assert.deepEqual(mergeClipboardSuggestion([id], '', ''), { nextId: id, nextSec: '' });
+    assert.deepEqual(mergeClipboardSuggestion([sk, id], '', ''), { nextId: id, nextSec: sk });
+    assert.deepEqual(mergeClipboardSuggestion([id, sk], '', ''), { nextId: id, nextSec: sk });
   });
 });

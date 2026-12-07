@@ -8,6 +8,7 @@ import {
   maskClientIdShort,
   canValidate,
   extractUuids,
+  extractPluggyKeyCandidates,
   hasIdenticalKeys,
   detectSwappedKeysCandidate,
   parseCapturedKeysMessage,
@@ -166,5 +167,19 @@ describe('pluggyKeys', () => {
       maskedSecretDetected: false,
       source: 'copy',
     });
+  });
+
+  it('extractPluggyKeyCandidates detecta UUID e Client Secret no formato pluggy_sk_...', () => {
+    const sk = 'pluggy_sk_0123456789abcdef0123456789abcdef0123456789abcdef';
+    assert.deepEqual(extractPluggyKeyCandidates(sk), [sk]);
+    assert.deepEqual(
+      extractPluggyKeyCandidates(`Client ID: ${UUID}\nClient Secret: ${sk}`),
+      [UUID, sk],
+    );
+    assert.deepEqual(
+      extractPluggyKeyCandidates(`Secret: ${sk}\nID: ${UUID.toUpperCase()}`),
+      [sk, UUID.toUpperCase()],
+    );
+    assert.deepEqual(extractPluggyKeyCandidates('eyJhbGciOiJSUzI1NiJ9.payload123.sig456'), []);
   });
 });

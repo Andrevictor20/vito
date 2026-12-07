@@ -14,6 +14,7 @@ import {
 import {
   canValidate,
   detectSwappedKeysCandidate,
+  extractPluggyKeyCandidates,
   extractUuids,
   hasIdenticalKeys,
   normalizeKey,
@@ -29,7 +30,7 @@ import {
   formatPluggyWidgetError,
   openExternalUrlSafe,
   prepareConnectSession,
-  readFilteredClipboardUuids,
+  readFilteredClipboardKeys,
   syncSavedConnections,
 } from './byokSetupHelpers';
 
@@ -129,7 +130,7 @@ export function useByokSetup({ visible, isDark, onSynced }: Options) {
     if (!visible) return;
     const sub = AppState.addEventListener('change', (st) => {
       if (st === 'active') {
-        void readFilteredClipboardUuids(clientId, clientSecret).then(setClipboardUuids);
+        void readFilteredClipboardKeys(clientId, clientSecret).then(setClipboardUuids);
       }
     });
     return () => sub.remove();
@@ -212,16 +213,21 @@ export function useByokSetup({ visible, isDark, onSynced }: Options) {
   const paste = useCallback(
     async (field: 'id' | 'secret') => {
       const raw = await Clipboard.getStringAsync().catch(() => '');
+      const candidates = extractPluggyKeyCandidates(raw);
       const uuids = extractUuids(raw);
-      const text = uuids[0] ?? normalizeKey(raw);
+      const text =
+        field === 'id'
+          ? (uuids[0] ?? normalizeKey(raw))
+          : (candidates.find((c) => c.toLowerCase() !== clientId.toLowerCase()) ?? candidates[0] ?? normalizeKey(raw));
       if (!text) return;
 
-      if (uuids.length >= 2 && !clientId && !clientSecret) {
-        setClientId(uuids[0]);
-        setClientSecret(uuids[1]);
+      if (candidates.length >= 2 && !clientId && !clientSecret) {
+        const { nextId, nextSec } = mergeClipboardSuggestion(candidates, '', '');
+        setClientId(nextId);
+        setClientSecret(nextSec);
         setClipboardUuids([]);
         await Clipboard.setStringAsync('').catch(() => {});
-        void validateKeys(uuids[0], uuids[1]);
+        void validateKeys(nextId, nextSec);
         return;
       }
 
@@ -402,7 +408,7 @@ export function useByokSetup({ visible, isDark, onSynced }: Options) {
             return;
           }
         }
-        const found = await readFilteredClipboardUuids(clientId, clientSecret);
+        const found = await readFilteredClipboardKeys(clientId, clientSecret);
         if (found.length > 0) setClipboardUuids(found);
         setStep2Status('found');
       } catch (e) {

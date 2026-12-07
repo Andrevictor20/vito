@@ -5,7 +5,7 @@ import { useTheme } from '../../../../context/ThemeContext';
 import { tokens } from '../../../../theme/tokens';
 import type { useByokSetup } from '../../hooks/useByokSetup';
 import { isStepUnlocked } from '../../utils/byokFlow';
-import { canValidate, maskClientIdShort } from '../../utils/pluggyKeys';
+import { canValidate, isPluggyUuid, maskClientIdShort } from '../../utils/pluggyKeys';
 import { KeyPasteField } from './KeyPasteField';
 import { ActionButton, ErrorText, StatusBanner, VerticalStep } from './byokUi';
 
@@ -52,12 +52,15 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
     s.clipboardUuids.length > 1
       ? 'Colar Client ID e Secret detectados'
       : s.clipboardUuids.length === 1
-        ? `Colar ${s.clientId ? 'Client Secret' : 'Client ID'} detectado (${maskClientIdShort(s.clipboardUuids[0])})`
+        ? `Colar ${s.clientId || !isPluggyUuid(s.clipboardUuids[0]) ? 'Client Secret' : 'Client ID'} detectado (${maskClientIdShort(s.clipboardUuids[0])})`
         : '';
 
   const step2Candidate =
     s.clipboardUuids.find(
-      (u) => u.toLowerCase() !== s.clientId.toLowerCase() && u.toLowerCase() !== s.clientSecret.toLowerCase(),
+      (u) =>
+        isPluggyUuid(u) &&
+        u.toLowerCase() !== s.clientId.toLowerCase() &&
+        u.toLowerCase() !== s.clientSecret.toLowerCase(),
     ) || '';
   const step2ChipLabel = step2Candidate
     ? `Colar ID da Conexão detectado (${maskClientIdShort(step2Candidate)})`

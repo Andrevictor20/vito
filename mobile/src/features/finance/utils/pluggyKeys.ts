@@ -2,6 +2,8 @@
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const UUID_GLOBAL_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+const PLUGGY_KEY_CANDIDATE_GLOBAL_RE =
+  /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?:pluggy_sk|plg_sec)_[A-Za-z0-9_-]{16,120}/gi;
 const JWT_RE = /^eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]*/;
 const SECRET_TOKEN_RE = /^[A-Za-z0-9_.\-=+/]{20,128}$/;
 
@@ -64,6 +66,29 @@ export function extractUuids(text: string): string[] {
       seen.add(key);
       result.push(m);
     }
+  }
+  return result;
+}
+
+/**
+ * Extrai candidatos a credenciais Pluggy do clipboard:
+ * UUIDs (`clientId` ou secrets antigos) e tokens prefixados (`pluggy_sk_...` / `plg_sec_...`),
+ * preservando a ordem de aparição e evitando duplicatas e JWTs.
+ */
+export function extractPluggyKeyCandidates(text: string): string[] {
+  if (!text) return [];
+  const matches = text.match(PLUGGY_KEY_CANDIDATE_GLOBAL_RE) ?? [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const m of matches) {
+    const key = m.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      result.push(m);
+    }
+  }
+  if (result.length === 0 && isPlausiblePluggySecret(text)) {
+    result.push(normalizeKey(text));
   }
   return result;
 }

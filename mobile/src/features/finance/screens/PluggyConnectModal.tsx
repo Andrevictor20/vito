@@ -260,7 +260,7 @@ export const PluggyConnectModal: React.FC<PluggyConnectModalProps> = ({
                       </View>
                       {!ok && (
                         <TouchableOpacity
-                          onPress={() => void setup.openReconnectExternal(item.pluggy_item_id)}
+                          onPress={() => void setup.openReconnectWidget(item.pluggy_item_id)}
                           style={[styles.reconnectBtn, { borderColor: colors.red }]}
                           accessibilityLabel="Reconectar banco"
                         >

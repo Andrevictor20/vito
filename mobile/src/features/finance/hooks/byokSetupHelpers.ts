@@ -1,18 +1,18 @@
 import { Linking } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import * as WebBrowser from 'expo-web-browser';
-import { extractUuids } from '../utils/pluggyKeys';
+import { extractPluggyKeyCandidates } from '../utils/pluggyKeys';
 import { createConnectToken, PluggyError } from '../services/pluggyService';
 import { syncPluggyItem, type PluggySyncResult } from '../services/pluggySync';
 import type { FinanceConnection } from '../types/finance';
 import * as store from '../services/byokStore';
 
-export async function readFilteredClipboardUuids(
+export async function readFilteredClipboardKeys(
   clientId: string,
   clientSecret: string,
 ): Promise<string[]> {
   const raw = await Clipboard.getStringAsync().catch(() => '');
-  return extractUuids(raw)
+  return extractPluggyKeyCandidates(raw)
     .filter(
       (u) =>
         u.toLowerCase() !== clientId.toLowerCase() &&

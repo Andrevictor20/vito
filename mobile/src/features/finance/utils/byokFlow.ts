@@ -288,18 +288,23 @@ export function buildPluggyConnectUrl(connectToken: string, isDark: boolean): st
   return `https://connect.pluggy.ai/?connect_token=${tok}&connectToken=${tok}&theme=${isDark ? 'dark' : 'light'}`;
 }
 
-/** Combina sugestões de UUID da área de transferência com os campos atuais. */
+/** Combina sugestões de credenciais da área de transferência com os campos atuais. */
 export function mergeClipboardSuggestion(
-  clipboardUuids: string[],
+  clipboardCandidates: string[],
   clientId: string,
   clientSecret: string,
   target?: 'id' | 'secret',
 ): { nextId: string; nextSec: string } {
-  if (clipboardUuids.length >= 2) {
-    return { nextId: clipboardUuids[0], nextSec: clipboardUuids[1] };
+  if (clipboardCandidates.length >= 2) {
+    const [first, second] = clipboardCandidates;
+    if (!isPluggyUuid(first) && isPluggyUuid(second)) {
+      return { nextId: second, nextSec: first };
+    }
+    return { nextId: first, nextSec: second };
   }
-  const dest = target ?? (!clientId ? 'id' : 'secret');
+  const single = clipboardCandidates[0];
+  const dest = target ?? (!isPluggyUuid(single) ? 'secret' : !clientId ? 'id' : 'secret');
   return dest === 'id'
-    ? { nextId: clipboardUuids[0], nextSec: clientSecret }
-    : { nextId: clientId, nextSec: clipboardUuids[0] };
+    ? { nextId: single, nextSec: clientSecret }
+    : { nextId: clientId, nextSec: single };
 }
