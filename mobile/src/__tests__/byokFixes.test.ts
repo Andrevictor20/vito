@@ -68,4 +68,30 @@ describe('BYOK fixes & cleanup', () => {
     const syncSrc = fs.readFileSync(path.join(MOBILE_SRC, 'features/finance/services/pluggySync.ts'), 'utf8');
     assert.equal(syncSrc.includes('syncAllDiscoveredItems'), true, 'pluggySync deve exportar syncAllDiscoveredItems');
   });
+
+  it('integra SDK oficial react-native-pluggy-connect com fallback web e tratamento de CONNECT_EMBED_ORIGIN_NOT_ALLOWED', () => {
+    const widgetSrc = fs.readFileSync(
+      path.join(MOBILE_SRC, 'features/finance/components/byok/PluggyConnectWidgetModal.tsx'),
+      'utf8',
+    );
+    const webSrc = fs.readFileSync(
+      path.join(MOBILE_SRC, 'features/finance/components/byok/PluggyConnectWidgetModal.web.tsx'),
+      'utf8',
+    );
+    const helperSrc = fs.readFileSync(
+      path.join(MOBILE_SRC, 'features/finance/hooks/byokSetupHelpers.ts'),
+      'utf8',
+    );
+    const hookSrc = fs.readFileSync(path.join(MOBILE_SRC, 'features/finance/hooks/useByokSetup.ts'), 'utf8');
+    const modalSrc = fs.readFileSync(path.join(MOBILE_SRC, 'features/finance/screens/PluggyConnectModal.tsx'), 'utf8');
+
+    assert.equal(widgetSrc.includes("from 'react-native-pluggy-connect'"), true);
+    assert.equal(widgetSrc.includes('forceOauthInBrowser={true}'), true);
+    assert.equal(widgetSrc.includes('language="pt"'), true);
+    assert.equal(webSrc.includes('onFallbackExternal'), true);
+    assert.equal(helperSrc.includes('CONNECT_EMBED_ORIGIN_NOT_ALLOWED'), true);
+    assert.equal(hookSrc.includes('openConnectWidget'), true);
+    assert.equal(hookSrc.includes('handleWidgetSuccess'), true);
+    assert.equal(modalSrc.includes('PluggyConnectWidgetModal'), true);
+  });
 });

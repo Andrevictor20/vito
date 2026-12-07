@@ -177,30 +177,38 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
       {/* ETAPA 2: Pluggy Connect e bancos */}
       <VerticalStep index={2} title="Pluggy Connect e bancos" state={s2State}>
         <View style={[styles.guideBox, { backgroundColor: colors.surf, borderColor: colors.line }]}>
-          <Text style={[styles.guideBoxHeading, { color: colors.ink }]}>Como conectar seus bancos com segurança:</Text>
+          <Text style={[styles.guideBoxHeading, { color: colors.ink }]}>Como conectar seus bancos no Vito:</Text>
           <GuideStepRow
             num={1}
-            title="Abrir o Pluggy Connect"
-            desc="Toque no botão abaixo. O widget oficial da Pluggy será aberto de forma segura no seu navegador."
+            title="Abrir o Pluggy Connect aqui"
+            desc="Toque abaixo para abrir o widget oficial da Pluggy direto no Vito, sem sair para o navegador nem colidir sessões."
           />
           <GuideStepRow
             num={2}
-            title="Selecione seu banco real diretamente"
-            desc="Pesquise e selecione seu banco (Nubank, Itaú, Inter, etc.) e autorize. Evite 'MeuPluggy' se estiver no mesmo navegador do Dashboard para não colidir sessões."
+            title="Escolha MeuPluggy ou seu banco"
+            desc="Em conta pessoal gratuita, selecione 'MeuPluggy' (com seus bancos já vinculados lá) ou seu banco direto se habilitado. A biometria abre no app do banco e volta automático."
           />
           <GuideStepRow
             num={3}
-            title="Sincronização automática ou com ID"
-            desc="Se o retorno automático não disparar, acesse o Dashboard da Pluggy (Aplicações → sua aplicação → Itens Conectados), copie o ID da Conexão e cole abaixo."
+            title="Sincronização automática"
+            desc="Ao finalizar, o Vito recebe a conexão direto do widget e inicia o Edge-Sync no seu celular. Se preferir, ainda há opção de navegador ou ID manual abaixo."
             isLast
           />
         </View>
 
         <ActionButton
           primary
-          icon="open-in-new"
-          label="Abrir Pluggy Connect no Navegador"
+          icon="account-balance"
+          label="Conectar banco no Vito"
           busy={s.busy}
+          onPress={() => void s.openConnectWidget()}
+        />
+
+        <ActionButton
+          icon="open-in-new"
+          label="Abrir no navegador externo (alternativa)"
+          busy={s.busy}
+          style={{ marginTop: 8 }}
           onPress={s.openConnectExternal}
         />
 
@@ -219,7 +227,7 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
         )}
 
         <KeyPasteField
-          label="ID da Conexão (Item ID) · Copiado do Dashboard"
+          label="ID da Conexão (Item ID) · opcional / fallback manual"
           value={s.connectionItemId}
           onChangeText={(v) => s.updateConnectionItemId(v)}
           onPaste={s.pasteConnectionItemId}
@@ -227,7 +235,7 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
 
         <ActionButton
           icon="sync"
-          label={s.connectionItemId ? 'Sincronizar com este ID de Conexão' : 'Já conectei meus bancos · Sincronizar contas'}
+          label={s.connectionItemId ? 'Sincronizar com este ID de Conexão' : 'Já conectei · Sincronizar contas'}
           busy={s.busy}
           style={{ marginTop: 10 }}
           onPress={() => void s.completeConnectSync(s.connectionItemId)}

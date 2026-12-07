@@ -22,17 +22,18 @@ export const ByokShortcut: React.FC<{ setup: Setup }> = ({ setup: s }) => {
       <View style={styles.cards}>
         <TouchableOpacity
           style={[styles.card, { borderColor: colors.line, backgroundColor: colors.bg }]}
-          onPress={s.openMeuPluggy}
+          onPress={() => void s.openConnectWidget()}
+          disabled={s.busy}
           activeOpacity={0.8}
           accessibilityRole="button"
-          accessibilityLabel="Abrir Meu Pluggy"
+          accessibilityLabel="Conectar bancos no Vito"
         >
           <View style={[styles.chip, { backgroundColor: finBg }]}>
-            <ProtoUiIcon name="open-in-new" size={20} color={fin} />
+            <ProtoUiIcon name="account-balance" size={20} color={fin} />
           </View>
           <View style={styles.cardBody}>
-            <Text style={[styles.cardTitle, { color: colors.ink }]}>Abrir Meu Pluggy</Text>
-            <Text style={[styles.cardMeta, { color: colors.muted }]}>Etapa 2 · conectar ou trocar bancos</Text>
+            <Text style={[styles.cardTitle, { color: colors.ink }]}>Conectar ou trocar banco</Text>
+            <Text style={[styles.cardMeta, { color: colors.muted }]}>Abre o Pluggy Connect direto no Vito</Text>
           </View>
         </TouchableOpacity>
 

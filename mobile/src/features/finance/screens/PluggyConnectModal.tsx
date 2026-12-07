@@ -16,6 +16,7 @@ import { ByokTutorialCards } from '../components/byok/ByokTutorialCards';
 import { ByokStepper } from '../components/byok/ByokStepper';
 import { ByokShortcut } from '../components/byok/ByokShortcut';
 import { ByokSyncProgress } from '../components/byok/ByokSyncProgress';
+import { PluggyConnectWidgetModal } from '../components/byok/PluggyConnectWidgetModal';
 import { resolveModalBottomInset, resolveModalTopInset } from '../../../utils/device/safeArea';
 
 interface PluggyConnectModalProps {
@@ -88,7 +89,8 @@ export const PluggyConnectModal: React.FC<PluggyConnectModalProps> = ({
           `O banco "${res.institutionName || conn.institution_name}" precisa de nova autorização no Pluggy Connect.`,
           [
             { text: 'Depois', style: 'cancel' },
-            { text: 'Reconectar', onPress: () => void setup.openReconnectExternal(conn.pluggy_item_id) },
+            { text: 'Reconectar', onPress: () => void setup.openReconnectWidget(conn.pluggy_item_id) },
+            { text: 'Abrir no navegador', onPress: () => void setup.openReconnectExternal(conn.pluggy_item_id) },
           ],
         );
         return;
@@ -169,7 +171,7 @@ export const PluggyConnectModal: React.FC<PluggyConnectModalProps> = ({
           onUpdateItemId={setup.updateConnectionItemId}
           onPasteItemId={setup.pasteConnectionItemId}
           onSyncWithItemId={setup.completeConnectSync}
-          onRetrySync={setup.openConnectExternal}
+          onRetrySync={() => void setup.openConnectWidget()}
           onBack={setup.resetSyncView}
           onFinish={onClose}
         />
@@ -292,6 +294,17 @@ export const PluggyConnectModal: React.FC<PluggyConnectModalProps> = ({
           )}
         </ScrollView>
       </View>
+
+      <PluggyConnectWidgetModal
+        visible={Boolean(setup.widgetSession?.connectToken)}
+        connectToken={setup.widgetSession?.connectToken ?? ''}
+        updateItemId={setup.widgetSession?.updateItemId}
+        isDark={isDark}
+        onSuccess={setup.handleWidgetSuccess}
+        onError={setup.handleWidgetError}
+        onClose={setup.closeConnectWidget}
+        onFallbackExternal={setup.fallbackWidgetToExternal}
+      />
     </Modal>
   );
 };
