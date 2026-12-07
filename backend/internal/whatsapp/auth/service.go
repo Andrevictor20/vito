@@ -8,7 +8,6 @@ import (
 	"encoding/hex"
 	"fmt"
 	"github.com/andrevmp/vito/backend/internal/service"
-	"github.com/andrevmp/vito/backend/internal/whatsapp/evolution"
 	"math/big"
 	"strings"
 	"time"
@@ -22,7 +21,7 @@ type WhatsAppAuthService struct {
 	userRepo     domain.UserRepository
 	waRepo       domain.WhatsAppRepository
 	authSvc      *service.AuthService
-	evoClient    evolution.EvolutionAPIClient
+	evoClient    domain.WhatsAppTransport
 	instanceName string
 	hmacSecret   string
 }
@@ -32,7 +31,7 @@ func NewWhatsAppAuthService(
 	otpRepo domain.WhatsAppAuthRepository,
 	userRepo domain.UserRepository,
 	authSvc *service.AuthService,
-	evoClient evolution.EvolutionAPIClient,
+	evoClient domain.WhatsAppTransport,
 	instanceName string,
 	hmacSecret string,
 ) *WhatsAppAuthService {

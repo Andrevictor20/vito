@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/andrevmp/vito/backend/internal/whatsapp"
-	"github.com/andrevmp/vito/backend/internal/whatsapp/evolution"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -98,7 +97,7 @@ func newDeliveryTestService(t *testing.T, handler http.HandlerFunc, instanceName
 	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
 
-	evoClient := evolution.NewDefaultEvolutionClient(srv.URL, "test-key", srv.Client())
+	evoClient := &testHTTPTransport{baseURL: srv.URL, client: srv.Client()}
 	repo := newDeliveryTestRepo(instanceName, phone)
 	svc := whatsapp.NewWhatsAppService(whatsapp.WhatsAppServiceConfig{}, repo, evoClient)
 	svc.SetAsyncRunner(func(fn func()) { fn() })
@@ -315,7 +314,7 @@ func TestAC04_FallbackUpdatesInstanceName(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	evoClient := evolution.NewDefaultEvolutionClient(srv.URL, "test-key", srv.Client())
+	evoClient := &testHTTPTransport{baseURL: srv.URL, client: srv.Client()}
 	repo := &fallbackWhatsAppRepo{mockWhatsAppRepoForRegression: newDeliveryTestRepo("vito_inst_real", "559884097322")}
 	svc := whatsapp.NewWhatsAppService(whatsapp.WhatsAppServiceConfig{}, repo, evoClient)
 	svc.SetAsyncRunner(func(fn func()) { fn() })

@@ -40,9 +40,7 @@ func setupWhatsAppContextHandlerTest(t *testing.T) (*whatsapp.WhatsAppHandler, *
 
 	waRepo := whatsapp.NewWhatsAppRepository(db)
 	mockClient := &mockEvolutionAPIClientForHandler{}
-	waSvc := whatsapp.NewWhatsAppService(whatsapp.WhatsAppServiceConfig{
-		WebhookBaseURL: "http://localhost:8180",
-	}, waRepo, mockClient)
+	waSvc := whatsapp.NewWhatsAppService(whatsapp.WhatsAppServiceConfig{}, waRepo, mockClient)
 
 	convRepo := whatsapp.NewWhatsAppConversationRepository(db)
 	contextSvc := whatsapp.NewWhatsAppContextService(convRepo, whatsapp.DefaultWhatsAppContextConfig())

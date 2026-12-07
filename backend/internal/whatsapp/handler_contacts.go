@@ -55,15 +55,6 @@ func (h *WhatsAppHandler) persistSyncedContacts(ctx context.Context, userID stri
 	return n
 }
 
-// RegisterWebhookRoutes registra os webhooks da Evolution API (montados fora do apiLimiter).
-func (h *WhatsAppHandler) RegisterWebhookRoutes(r chi.Router) {
-	if h == nil {
-		return
-	}
-	r.Post("/integrations/whatsapp/webhook", h.Webhook)
-	r.Post("/integrations/whatsapp/webhook/{event}", h.Webhook)
-}
-
 // RegisterRoutes registra os endpoints protegidos da integração com WhatsApp.
 func (h *WhatsAppHandler) RegisterRoutes(r chi.Router) {
 	if h == nil {

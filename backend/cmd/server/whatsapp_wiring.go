@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"log"
 	"time"
 
 	"github.com/andrevmp/vito/backend/internal/ai"
@@ -11,7 +12,7 @@ import (
 	"github.com/andrevmp/vito/backend/internal/platform/config"
 	"github.com/andrevmp/vito/backend/internal/service"
 	"github.com/andrevmp/vito/backend/internal/whatsapp"
-	"github.com/andrevmp/vito/backend/internal/whatsapp/evolution"
+	"github.com/andrevmp/vito/backend/internal/whatsapp/meow"
 )
 
 // whatsappWiring concentra as peças do assistente de WhatsApp para manter o
@@ -35,7 +36,7 @@ func setupWhatsAppAssistant(
 	cfg *config.Config,
 	db *sql.DB,
 	waRepo domain.WhatsAppRepository,
-	evoClient evolution.EvolutionAPIClient,
+	waClient domain.WhatsAppTransport,
 	waSvc *whatsapp.WhatsAppService,
 	notifSvc *service.NotificationService,
 	accountCleanupWorker *service.AccountCleanupWorker,
@@ -57,10 +58,10 @@ func setupWhatsAppAssistant(
 	}
 
 	contextSvc := whatsapp.NewWhatsAppContextService(waConvRepo, waContextCfg)
-	groupMeta := whatsapp.NewWhatsAppGroupMeta(evoClient, time.Hour, 24*time.Hour)
-	ownerCache := whatsapp.NewWhatsAppOwnerCache(evoClient, time.Hour)
+	groupMeta := whatsapp.NewWhatsAppGroupMeta(waClient, time.Hour, 24*time.Hour)
+	ownerCache := whatsapp.NewWhatsAppOwnerCache(waClient, time.Hour)
 	contactRepo := whatsapp.NewContactRepository(db)
-	contactsCache := whatsapp.NewWhatsAppContactsCache(evoClient, time.Hour)
+	contactsCache := whatsapp.NewWhatsAppContactsCache(waClient, time.Hour)
 	if allContacts, err := contactRepo.ListAll(context.Background()); err == nil && len(allContacts) > 0 {
 		contactsCache.HydrateFromContacts(allContacts)
 	}
@@ -74,9 +75,6 @@ func setupWhatsAppAssistant(
 	waSvc.SetContextDebugLog(cfg.WhatsAppContextDebugLog)
 
 	accountCleanupWorker.SetContextService(contextSvc, cfg.WhatsAppContextRetentionDays)
-
-	// Garante que instâncias já pareadas usem a URL de webhook interna do Docker.
-	go waSvc.SyncConnectedWebhooks(context.Background())
 
 	wiring := &whatsappWiring{
 		ContextSvc:    contextSvc,
@@ -97,7 +95,7 @@ func setupWhatsAppAssistant(
 		if cfg.WhatsAppBackfillMaxMessages > 0 {
 			backfillCfg.MaxMessages = cfg.WhatsAppBackfillMaxMessages
 		}
-		backfill := whatsapp.NewWhatsAppBackfillService(evoClient, contextSvc, groupMeta, ownerCache, contactsCache, waRepo, backfillCfg)
+		backfill := whatsapp.NewWhatsAppBackfillService(waClient, contextSvc, groupMeta, ownerCache, contactsCache, waRepo, backfillCfg)
 		backfillWorker := whatsapp.NewWhatsAppBackfillWorker(backfill, groupMeta, 6*time.Hour)
 		backfillWorker.Start()
 		wiring.BackfillWorker = backfillWorker
@@ -111,7 +109,7 @@ func setupWhatsAppAssistant(
 		if cfg.WhatsAppMediaMaxAgeDays > 0 {
 			enricherCfg.MaxAge = time.Duration(cfg.WhatsAppMediaMaxAgeDays) * 24 * time.Hour
 		}
-		enricher := whatsapp.NewWhatsAppMediaEnricher(evoClient, contextSvc, audioTranscriber, visionProvider, enricherCfg)
+		enricher := whatsapp.NewWhatsAppMediaEnricher(waClient, contextSvc, audioTranscriber, visionProvider, enricherCfg)
 		waSvc.SetMediaEnricher(enricher)
 		wiring.MediaEnricher = enricher
 
@@ -121,4 +119,15 @@ func setupWhatsAppAssistant(
 	}
 
 	return wiring
+}
+
+// initWhatsAppClient inicializa o cliente nativo whatsmeow sobre SQLite dedicado (0 CGO).
+func initWhatsAppClient(cfg *config.Config) (domain.WhatsAppTransport, *meow.Manager, error) {
+	st, err := meow.OpenStore(context.Background(), cfg.WhatsmeowDBPath, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	mgr := meow.NewManager(st)
+	log.Printf("📱 [WhatsApp] Engine nativa whatsmeow ativada (db=%s, 0 CGO).", cfg.WhatsmeowDBPath)
+	return mgr, mgr, nil
 }

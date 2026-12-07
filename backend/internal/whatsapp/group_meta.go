@@ -2,10 +2,11 @@ package whatsapp
 
 import (
 	"context"
-	"github.com/andrevmp/vito/backend/internal/whatsapp/evolution"
 	"log"
 	"sync"
 	"time"
+
+	"github.com/andrevmp/vito/backend/internal/domain"
 )
 
 // WhatsAppGroupMeta mantém em cache os metadados de grupo do WhatsApp.
@@ -17,7 +18,7 @@ import (
 //   - subjects (TTL 24 h): `fetchAllGroups` faz uma chamada de avatar por grupo,
 //     então só roda em job de background diário.
 type WhatsAppGroupMeta struct {
-	client          evolution.EvolutionAPIClient
+	client          domain.WhatsAppTransport
 	participantsTTL time.Duration
 	labelsTTL       time.Duration
 
@@ -35,7 +36,7 @@ type groupParticipantInfo struct {
 }
 
 // NewWhatsAppGroupMeta cria o cache de metadados de grupo.
-func NewWhatsAppGroupMeta(client evolution.EvolutionAPIClient, participantsTTL, labelsTTL time.Duration) *WhatsAppGroupMeta {
+func NewWhatsAppGroupMeta(client domain.WhatsAppTransport, participantsTTL, labelsTTL time.Duration) *WhatsAppGroupMeta {
 	if participantsTTL <= 0 {
 		participantsTTL = time.Hour
 	}

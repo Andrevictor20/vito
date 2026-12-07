@@ -16,7 +16,6 @@ import (
 	"github.com/andrevmp/vito/backend/internal/tasks"
 	"github.com/andrevmp/vito/backend/internal/whatsapp"
 	waauth "github.com/andrevmp/vito/backend/internal/whatsapp/auth"
-	"github.com/andrevmp/vito/backend/internal/whatsapp/evolution"
 	"log"
 	"net/http"
 	"os"
@@ -215,12 +214,14 @@ func main() {
 	chatSvc := service.NewChatService(chatRepo)
 	chatHandler := handler.NewChatHandler(chatSvc)
 
-	evoClient := evolution.NewDefaultEvolutionClient(cfg.EvolutionAPIURL, cfg.EvolutionAPIKey, nil)
-	waSvc := whatsapp.NewWhatsAppService(whatsapp.WhatsAppServiceConfig{
-		WebhookBaseURL:  whatsapp.ResolveWhatsAppWebhookBaseURL(cfg.PublicBaseURL, cfg.EvolutionAPIURL, cfg.Port),
-		EvolutionAPIURL: cfg.EvolutionAPIURL,
-		EvolutionAPIKey: cfg.EvolutionAPIKey,
-	}, waRepo, evoClient)
+	waClient, meowMgr, waErr := initWhatsAppClient(cfg)
+	if waErr != nil {
+		log.Fatalf("❌ Falha crítica ao inicializar engine WhatsApp (whatsmeow): %v", waErr)
+	}
+	if meowMgr != nil {
+		defer func() { _ = meowMgr.Close() }()
+	}
+	waSvc := whatsapp.NewWhatsAppService(whatsapp.WhatsAppServiceConfig{}, waRepo, waClient)
 	waSvc.SetNotificationSender(notifSvc)
 	waSvc.SetUserRepo(userRepo)
 	if whisperTranscriber != nil {
@@ -235,7 +236,13 @@ func main() {
 	}
 
 	// Assistente de WhatsApp: contexto, diretório de contatos, backfill e enriquecimento de mídia.
-	waWiring := setupWhatsAppAssistant(cfg, db, waRepo, evoClient, waSvc, notifSvc, accountCleanupWorker, mediaVision, whisperTranscriber)
+	waWiring := setupWhatsAppAssistant(cfg, db, waRepo, waClient, waSvc, notifSvc, accountCleanupWorker, mediaVision, whisperTranscriber)
+	if meowMgr != nil {
+		whatsapp.BindMeowManager(waSvc, meowMgr)
+		if err := meowMgr.Start(context.Background()); err != nil {
+			log.Printf("⚠️ [Whatsmeow] falha ao iniciar sessões persistidas: %v", err)
+		}
+	}
 	if waWiring.BackfillWorker != nil {
 		defer waWiring.BackfillWorker.Stop()
 	}
@@ -262,7 +269,7 @@ func main() {
 
 	// WhatsApp Passwordless Login OTP
 	waAuthRepo := waauth.NewWhatsAppAuthRepository(db)
-	waAuthSvc := waauth.NewWhatsAppAuthService(waAuthRepo, userRepo, authSvc, evoClient, "vito_system", cfg.JWTSecret)
+	waAuthSvc := waauth.NewWhatsAppAuthService(waAuthRepo, userRepo, authSvc, waClient, "vito_system", cfg.JWTSecret)
 	waAuthSvc.SetWhatsAppRepo(waRepo)
 	whatsappAuthHandler := waauth.NewWhatsAppAuthHandler(waAuthSvc)
 
@@ -407,7 +414,11 @@ func main() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 
-		shutdownErr <- httpServer.Shutdown(ctx)
+		err := httpServer.Shutdown(ctx)
+		if meowMgr != nil {
+			_ = meowMgr.Close()
+		}
+		shutdownErr <- err
 	}()
 
 	log.Printf("🚀 [Vito Server] Servidor ativo em :%s (Ambiente: %s)...", cfg.Port, cfg.Environment)

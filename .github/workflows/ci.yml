@@ -149,16 +149,16 @@ jobs:
           git config --global --add safe.directory /home/andre/vito || true
           git config --global --add safe.directory '*' || true
           rm -f ~/vito/.git/index.lock || true
-          # Encerra contêineres e libera volumes ANTES do git reset para evitar travas de arquivos
-          docker stop -t 5 vito-evolution-api vito-backend vito-desktop vito-searxng || docker kill vito-evolution-api vito-backend vito-desktop vito-searxng || true
+          # Encerra contêineres (incluindo legados Evolution, se ainda ativos) antes do reset
+          docker stop -t 5 vito-evolution-api vito-evolution-postgres vito-backend vito-desktop vito-searxng || true
           # Garante propriedade do repositório para o runner antes do reset
           sudo chown -R $(id -un):$(id -gn) ~/vito 2>/dev/null || true
           chmod -R u+w ~/vito 2>/dev/null || true
           git fetch origin main
           git reset --hard origin/main
-          docker compose pull --quiet backend evolution-api desktop searxng evolution-postgres
+          docker compose pull --quiet backend desktop searxng
           docker compose run -T --rm --no-deps --user 0:0 --entrypoint sh backend -c "mkdir -p /app/data /app/data/backups /app/backups && chown -R 10001:10001 /app/data /app/backups && chmod 0700 /app/data /app/backups" || true
-          docker compose up -d --force-recreate --remove-orphans evolution-postgres searxng backend evolution-api desktop
+          docker compose up -d --force-recreate --remove-orphans searxng backend desktop
           docker image prune -f
 
       - name: Report Orphan Account Cleanup
@@ -175,30 +175,20 @@ jobs:
 
       - name: Report WhatsApp Context Diagnostics
         run: |
-          # O backfill roda a partir de ~45s após o boot, com backoff até ~7 min
-          # (a Evolution API leva ~2 min para subir no Pi).
-          sleep 160
-          echo "== Backfill / contexto do WhatsApp =="
-          docker logs vito-backend 2>&1 | grep -E 'WhatsAppBackfill|WhatsAppGroupMeta|Teto de heap' | tail -12 || echo "(sem linhas de backfill)"
+          sleep 30
+          echo "== Status WhatsApp (whatsmeow) =="
+          docker logs vito-backend 2>&1 | grep -E 'Whatsmeow|WhatsApp|WhatsAppBackfill|WhatsAppGroupMeta|Teto de heap' | tail -15 || echo "(sem linhas de WhatsApp)"
           echo ""
-          echo "== Shadow inbox (tamanho do banco de contexto) =="
-          docker exec vito-backend sh -c 'ls -l /app/data/vito.db' 2>/dev/null || echo "(não foi possível inspecionar o volume)"
+          echo "== Shadow inbox & whatsmeow.db =="
+          docker exec vito-backend sh -c 'ls -l /app/data/vito.db /app/data/whatsmeow.db' 2>/dev/null || echo "(não foi possível inspecionar o volume)"
 
-      - name: Verify Backend & Evolution API Healthcheck
+      - name: Verify Backend, Desktop & SearXNG Healthcheck
         run: |
           echo "Verificando Backend Vito..."
           for i in $(seq 1 20); do
             if wget -qO- http://localhost:8180/healthz; then
               echo ""
               echo "✅ Backend Healthcheck OK on attempt $i"
-              break
-            fi
-            sleep 2
-          done
-          echo "Verificando Evolution API..."
-          for i in $(seq 1 45); do
-            if wget -qO- http://127.0.0.1:8085 > /dev/null 2>&1 || curl -sf http://127.0.0.1:8085 > /dev/null 2>&1; then
-              echo "✅ Evolution API OK on attempt $i"
               break
             fi
             sleep 2
@@ -222,10 +212,8 @@ jobs:
           echo "❌ Services healthcheck failed after timeout. Container status & logs:"
           docker ps -a
           docker logs --tail 80 vito-backend || true
-          docker logs --tail 80 vito-evolution-api || true
           docker logs --tail 80 vito-desktop || true
           docker logs --tail 80 vito-searxng || true
-          docker logs --tail 80 vito-evolution-postgres || true
           exit 1
 
 
@@ -261,9 +249,6 @@ jobs:
         run: |
           echo "== Últimos 100 logs do backend =="
           docker logs --tail 100 vito-backend 2>&1
-          echo ""
-          echo "== Últimos 60 logs da Evolution API =="
-          docker logs --tail 60 vito-evolution-api 2>&1
           echo ""
           echo "== Últimas mensagens no SQLite =="
           docker exec vito-backend sqlite3 /app/data/vito.db "SELECT id, chat_jid, sender_name, from_me, kind, substr(text, 1, 80), created_at FROM whatsapp_conversation_messages ORDER BY created_at DESC LIMIT 15;" 2>&1 || true

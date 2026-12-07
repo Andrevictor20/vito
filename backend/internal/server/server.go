@@ -153,9 +153,6 @@ func (s *Server) registerRoutes() {
 	apiLimiter := middleware.NewRateLimiter(120, 1*time.Minute)
 
 	s.router.Route("/api/v1", func(apiRouter chi.Router) {
-		// Webhooks internos da Evolution API fora do rate limiter global (SEC-05).
-		c.WhatsAppHandler.RegisterWebhookRoutes(apiRouter)
-
 		apiRouter.Group(func(r chi.Router) {
 			r.Use(apiLimiter)
 

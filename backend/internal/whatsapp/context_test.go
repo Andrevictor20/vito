@@ -149,11 +149,7 @@ func setupContextualWhatsApp(t *testing.T) *contextualFixture {
 	contextSvc := whatsapp.NewWhatsAppContextService(convRepo, whatsapp.DefaultWhatsAppContextConfig())
 	groupMeta := whatsapp.NewWhatsAppGroupMeta(mockClient, time.Hour, 24*time.Hour)
 
-	svc := whatsapp.NewWhatsAppService(whatsapp.WhatsAppServiceConfig{
-		WebhookBaseURL:  "https://vito.test",
-		EvolutionAPIURL: "http://evolution.test",
-		EvolutionAPIKey: "secret-key",
-	}, waRepo, mockClient)
+	svc := whatsapp.NewWhatsAppService(whatsapp.WhatsAppServiceConfig{}, waRepo, mockClient)
 	svc.SetAgentLoop(gateway)
 	svc.SetUserRepo(userRepo)
 	svc.SetContextService(contextSvc)

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"github.com/andrevmp/vito/backend/internal/ai/voice"
 	"github.com/andrevmp/vito/backend/internal/service"
-	"github.com/andrevmp/vito/backend/internal/whatsapp/evolution"
 	"log"
 	"strings"
 	"time"
@@ -144,8 +143,8 @@ func (s *WhatsAppService) sendWhatsAppReplyWithFallback(
 	isGroupJID := strings.HasSuffix(targetJID, "@g.us")
 	if isGroupJID && msg != nil && msg.MessageID != "" {
 		var quotedErr error
-		if quotedSender, ok := s.client.(evolution.QuotedRefEvolutionClient); ok {
-			quotedErr = quotedSender.SendTextWithQuotedRef(ctx, instanceName, targetJID, formattedReply, evolution.QuotedMessageRef{
+		if quotedSender, ok := s.client.(domain.QuotedRefWhatsAppTransport); ok {
+			quotedErr = quotedSender.SendTextWithQuotedRef(ctx, instanceName, targetJID, formattedReply, domain.QuotedMessageRef{
 				ID:        msg.MessageID,
 				RemoteJID: targetJID,
 				FromMe:    msg.FromMe,

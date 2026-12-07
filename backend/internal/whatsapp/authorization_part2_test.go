@@ -59,11 +59,6 @@ func TestWhatsAppService_OwnerLIDSelfChatRecognition(t *testing.T) {
 	if len(mockClient.sentMessages) != 1 {
 		t.Fatalf("esperava 1 resposta no chat @lid do próprio dono com @vito, obteve %d", len(mockClient.sentMessages))
 	}
-
-	// 2) ResolveURL interna do Docker quando evolution-api está no mesmo compose
-	if got := whatsapp.ResolveWhatsAppWebhookBaseURL("https://vito.rasppi.cloud", "http://evolution-api:8080", "8180"); got != "http://backend:8180" {
-		t.Errorf("esperava http://backend:8180, obteve %q", got)
-	}
 }
 
 var _ = time.Now

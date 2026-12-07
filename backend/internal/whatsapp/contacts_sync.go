@@ -2,7 +2,6 @@ package whatsapp
 
 import (
 	"context"
-	"github.com/andrevmp/vito/backend/internal/whatsapp/evolution"
 	"log"
 	"strings"
 
@@ -57,7 +56,7 @@ func (c *WhatsAppContactsCache) ImportSavedNames(ctx context.Context, instanceNa
 		return 0
 	}
 	byID, hasByID := c.client.(interface {
-		FindContactsByID(ctx context.Context, instanceName, id string) ([]evolution.WhatsAppContact, error)
+		FindContactsByID(ctx context.Context, instanceName, id string) ([]domain.WhatsAppContact, error)
 	})
 
 	imported := 0

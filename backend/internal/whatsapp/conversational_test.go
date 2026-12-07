@@ -5,7 +5,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"github.com/andrevmp/vito/backend/internal/whatsapp"
-	"github.com/andrevmp/vito/backend/internal/whatsapp/evolution"
 	"io"
 	"path/filepath"
 	"strings"
@@ -80,7 +79,7 @@ func setupConversationalWhatsAppTest(t *testing.T) (*whatsapp.WhatsAppService, *
 	mockClient := &mockExtendedEvolutionClient{
 		mockState:       "open",
 		mockMediaBase64: base64.StdEncoding.EncodeToString([]byte("fake-ogg-audio-stream")),
-		mockContacts: []evolution.WhatsAppContact{
+		mockContacts: []domain.WhatsAppContact{
 			{
 				ID:       "5511988887777@s.whatsapp.net",
 				Name:     "Amigo Vito",
@@ -96,11 +95,7 @@ func setupConversationalWhatsAppTest(t *testing.T) (*whatsapp.WhatsAppService, *
 		},
 	}
 
-	cfg := whatsapp.WhatsAppServiceConfig{
-		WebhookBaseURL:  "https://vito.test",
-		EvolutionAPIURL: "http://evolution.test",
-		EvolutionAPIKey: "secret-key",
-	}
+	cfg := whatsapp.WhatsAppServiceConfig{}
 
 	svc := whatsapp.NewWhatsAppService(cfg, waRepo, mockClient)
 	svc.SetAgentLoop(&mockWhatsAppAIGateway{})
@@ -126,7 +121,7 @@ func setupConversationalWhatsAppTest(t *testing.T) (*whatsapp.WhatsAppService, *
 type mockExtendedEvolutionClient struct {
 	mockState       string
 	mockMediaBase64 string
-	mockContacts    []evolution.WhatsAppContact
+	mockContacts    []domain.WhatsAppContact
 	sentMessages    []struct {
 		Instance string
 		To       string
@@ -141,9 +136,9 @@ type mockExtendedEvolutionClient struct {
 	}
 	mediaDownloadedCount int
 	findContactsCount    int
-	mockMessages         []evolution.WhatsAppChatMessage
+	mockMessages         []domain.WhatsAppChatMessage
 	mockFindMessagesErr  error
-	mockGroups           []evolution.WhatsAppGroup
+	mockGroups           []domain.WhatsAppGroup
 	mockFindGroupsErr    error
 	mockParticipants     []string
 	mockFindParticErr    error
@@ -215,7 +210,7 @@ func (m *mockExtendedEvolutionClient) GetMediaBase64(ctx context.Context, instan
 	return m.mockMediaBase64, nil
 }
 
-func (m *mockExtendedEvolutionClient) FindContacts(ctx context.Context, instanceName string) ([]evolution.WhatsAppContact, error) {
+func (m *mockExtendedEvolutionClient) FindContacts(ctx context.Context, instanceName string) ([]domain.WhatsAppContact, error) {
 	m.findContactsCount++
 	return m.mockContacts, nil
 }
@@ -420,12 +415,12 @@ func TestWhatsAppService_MatchWhatsAppContacts(t *testing.T) {
 	}
 }
 
-func (m *mockExtendedEvolutionClient) FindMessages(ctx context.Context, in evolution.EvolutionFindMessagesInput) ([]evolution.WhatsAppChatMessage, error) {
+func (m *mockExtendedEvolutionClient) FindMessages(ctx context.Context, in domain.WhatsAppFindMessagesInput) ([]domain.WhatsAppChatMessage, error) {
 	m.findMessagesCount++
 	return m.mockMessages, m.mockFindMessagesErr
 }
 
-func (m *mockExtendedEvolutionClient) FindGroups(ctx context.Context, instanceName string) ([]evolution.WhatsAppGroup, error) {
+func (m *mockExtendedEvolutionClient) FindGroups(ctx context.Context, instanceName string) ([]domain.WhatsAppGroup, error) {
 	return m.mockGroups, m.mockFindGroupsErr
 }
 

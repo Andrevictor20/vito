@@ -2,7 +2,6 @@ package whatsapp
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log"
 	"regexp"
@@ -36,29 +35,14 @@ const imageAnalysisPrompt = "Analise esta imagem e me diga o que ela contém. Se
 // avisa em vez de inventar o conteúdo da imagem.
 const imageUnavailablePrompt = "Não consegui baixar a imagem desta mensagem. Responda ao usuário, de forma breve, que não foi possível ler a imagem e sugira reenviá-la."
 
-// handleMessagesEvent despacha cada mensagem do webhook `messages.upsert` para
-// processamento assíncrono em fila limitada, respondendo rápido à Evolution API.
-func (s *WhatsAppService) handleMessagesEvent(ctx context.Context, instanceName string, data json.RawMessage) error {
-	items := extractInboundItems(data)
-	for _, item := range items {
-		it := item
-		s.runAsync(func() {
-			_ = s.processInboundItem(context.WithoutCancel(ctx), instanceName, it.upsertType, it.raw)
-		})
-	}
-	return nil
-}
-
-// processInboundItem normaliza, deduplica, filtra replays antigos e executa o fluxo
+// processNormalizedInbound normaliza, deduplica, filtra replays antigos e executa o fluxo
 // conversacional de uma mensagem dentro do worker assíncrono.
-func (s *WhatsAppService) processInboundItem(ctx context.Context, instanceName, upsertType string, data json.RawMessage) error {
+func (s *WhatsAppService) processNormalizedInbound(ctx context.Context, instanceName, upsertType string, msg *inboundMessage) error {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 
-	msg, err := parseInboundMessage(data)
-	if err != nil {
-		log.Printf("❌ [WhatsAppInbound] parseInboundMessage falhou: %v (data_len=%d)", err, len(data))
-		return err
+	if msg == nil {
+		return nil
 	}
 
 	if msg.IsReaction || strings.EqualFold(msg.MessageType, "reactionMessage") || strings.TrimSpace(msg.Text) == "👀" {
@@ -112,7 +96,7 @@ func (s *WhatsAppService) processInboundItem(ctx context.Context, instanceName, 
 		if strings.TrimSpace(cachedMediaText) != "" {
 			rawText = strings.TrimSpace(cachedMediaText)
 		} else if s.audioTranscriber != nil {
-			rawText = s.transcribeAudio(ctx, instanceName, data)
+			rawText = s.transcribeAudio(ctx, instanceName, msg.MediaPayload)
 		}
 	}
 
@@ -242,7 +226,13 @@ func (s *WhatsAppService) processInboundItem(ctx context.Context, instanceName, 
 	if msg.MessageID != "" && msg.RemoteJID != "" {
 		reactTarget := s.resolveTargetJIDForMessage(ctx, instanceName, msg, chatKind, ownerJID, integration.Phone)
 		reactCtx, reactCancel := context.WithTimeout(ctx, 5*time.Second)
-		if reactErr := s.client.SendReaction(reactCtx, instanceName, reactTarget, msg.MessageID, "👀", msg.FromMe); reactErr != nil {
+		var reactErr error
+		if senderAware, ok := s.client.(domain.SenderAwareReactionTransport); ok {
+			reactErr = senderAware.SendReactionWithSender(reactCtx, instanceName, reactTarget, msg.Participant, msg.MessageID, "👀", msg.FromMe)
+		} else {
+			reactErr = s.client.SendReaction(reactCtx, instanceName, reactTarget, msg.MessageID, "👀", msg.FromMe)
+		}
+		if reactErr != nil {
 			log.Printf("⚠️ [WhatsAppService] falha ao enviar reação 👀 para %s: %v", reactTarget, reactErr)
 		}
 		reactCancel()
@@ -261,7 +251,7 @@ func (s *WhatsAppService) processInboundItem(ctx context.Context, instanceName, 
 		chatKind:     chatKind,
 		text:         rawText,
 		privateScope: privateScope,
-		mediaPayload: data,
+		mediaPayload: msg.MediaPayload,
 		threadID:     threadID,
 	}
 	return s.processPendingMessage(pending)
@@ -276,7 +266,7 @@ type pendingMessage struct {
 	chatKind     string
 	text         string
 	privateScope bool
-	mediaPayload json.RawMessage
+	mediaPayload interface{}
 	threadID     string
 }
 

@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/andrevmp/vito/backend/internal/whatsapp/auth"
-	"github.com/andrevmp/vito/backend/internal/whatsapp/evolution"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -60,7 +59,7 @@ func (m *mockEvolutionClientForAuthHandler) SendTextWithQuoted(ctx context.Conte
 func (m *mockEvolutionClientForAuthHandler) GetMediaBase64(ctx context.Context, instanceName string, messagePayload interface{}) (string, error) {
 	return "", nil
 }
-func (m *mockEvolutionClientForAuthHandler) FindContacts(ctx context.Context, instanceName string) ([]evolution.WhatsAppContact, error) {
+func (m *mockEvolutionClientForAuthHandler) FindContacts(ctx context.Context, instanceName string) ([]domain.WhatsAppContact, error) {
 	return nil, nil
 }
 func (m *mockEvolutionClientForAuthHandler) SendReaction(ctx context.Context, instanceName, remoteJid, messageID, reaction string, fromMe bool) error {
@@ -215,11 +214,11 @@ func TestWhatsAppAuthHandler_RequestAndVerify(t *testing.T) {
 	}
 }
 
-func (m *mockEvolutionClientForAuthHandler) FindMessages(ctx context.Context, in evolution.EvolutionFindMessagesInput) ([]evolution.WhatsAppChatMessage, error) {
+func (m *mockEvolutionClientForAuthHandler) FindMessages(ctx context.Context, in domain.WhatsAppFindMessagesInput) ([]domain.WhatsAppChatMessage, error) {
 	return nil, nil
 }
 
-func (m *mockEvolutionClientForAuthHandler) FindGroups(ctx context.Context, instanceName string) ([]evolution.WhatsAppGroup, error) {
+func (m *mockEvolutionClientForAuthHandler) FindGroups(ctx context.Context, instanceName string) ([]domain.WhatsAppGroup, error) {
 	return nil, nil
 }
 

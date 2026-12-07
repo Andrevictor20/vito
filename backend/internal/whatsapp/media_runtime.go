@@ -2,7 +2,6 @@ package whatsapp
 
 import (
 	"context"
-	"encoding/json"
 	"log"
 	"strings"
 
@@ -52,8 +51,8 @@ func (s *WhatsAppService) enrichOnDemand(ctx context.Context, userID string, msg
 // integração com a Evolution. A normalização corrige o mime real e reduz o
 // tamanho — fotos do WhatsApp chegam com 16MB, acima do limite de payload do
 // provedor de IA.
-func (s *WhatsAppService) downloadImage(ctx context.Context, instanceName string, data json.RawMessage, mime string) (string, string) {
-	b64, err := s.client.GetMediaBase64(ctx, instanceName, data)
+func (s *WhatsAppService) downloadImage(ctx context.Context, instanceName string, mediaPayload interface{}, mime string) (string, string) {
+	b64, err := s.client.GetMediaBase64(ctx, instanceName, mediaPayload)
 	if err != nil {
 		log.Printf("⚠️ [WhatsAppService] falha ao baixar a imagem: %v", err)
 		return "", ""

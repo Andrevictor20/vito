@@ -3,7 +3,6 @@ package whatsapp
 import (
 	"encoding/json"
 	"github.com/andrevmp/vito/backend/internal/platform/httpx"
-	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -11,7 +10,6 @@ import (
 	"github.com/andrevmp/vito/backend/internal/domain"
 	"github.com/andrevmp/vito/backend/internal/handler/middleware"
 	"github.com/andrevmp/vito/backend/internal/platform/database"
-	"github.com/go-chi/chi/v5"
 )
 
 // WhatsAppHandler gerencia as rotas HTTP de integração com o WhatsApp.
@@ -168,28 +166,6 @@ func (h *WhatsAppHandler) GetContacts(w http.ResponseWriter, r *http.Request) {
 		"contacts": matches,
 		"count":    len(matches),
 	})
-}
-
-// Webhook recebe notificações assíncronas enviadas pela Evolution API v2.
-func (h *WhatsAppHandler) Webhook(w http.ResponseWriter, r *http.Request) {
-	body, err := io.ReadAll(r.Body)
-	if err != nil {
-		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "falha ao ler corpo da requisição"})
-		return
-	}
-
-	eventType := chi.URLParam(r, "event")
-	if eventType == "" {
-		for _, hKey := range []string{"x-webhook-event", "x-event-type", "event"} {
-			if v := r.Header.Get(hKey); v != "" {
-				eventType = v
-				break
-			}
-		}
-	}
-	_ = h.waSvc.HandleWebhook(r.Context(), eventType, body)
-
-	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "received"})
 }
 
 type contextSettingsInput struct {

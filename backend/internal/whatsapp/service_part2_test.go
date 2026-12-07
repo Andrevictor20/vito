@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/andrevmp/vito/backend/internal/domain"
-	"github.com/andrevmp/vito/backend/internal/whatsapp/evolution"
 	"strings"
 	"testing"
 )
@@ -359,11 +358,11 @@ func TestWhatsAppService_Webhook_SendsReadReactionAndRetainsContext(t *testing.T
 	}
 }
 
-func (m *mockEvolutionClient) FindMessages(ctx context.Context, in evolution.EvolutionFindMessagesInput) ([]evolution.WhatsAppChatMessage, error) {
+func (m *mockEvolutionClient) FindMessages(ctx context.Context, in domain.WhatsAppFindMessagesInput) ([]domain.WhatsAppChatMessage, error) {
 	return m.mockMessages, m.mockFindMessagesErr
 }
 
-func (m *mockEvolutionClient) FindGroups(ctx context.Context, instanceName string) ([]evolution.WhatsAppGroup, error) {
+func (m *mockEvolutionClient) FindGroups(ctx context.Context, instanceName string) ([]domain.WhatsAppGroup, error) {
 	return m.mockGroups, m.mockFindGroupsErr
 }
 

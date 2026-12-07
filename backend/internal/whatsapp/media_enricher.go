@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/andrevmp/vito/backend/internal/ai/voice"
-	"github.com/andrevmp/vito/backend/internal/whatsapp/evolution"
 	"log"
 	"strings"
 	"time"
@@ -29,7 +28,7 @@ const mediaDescriptionPrompt = "Descreva esta imagem em português, de forma obj
 //   - imagem: visão via OpenRouter — o Gemini free tier (20 req/dia) fica
 //     reservado ao chat.
 type WhatsAppMediaEnricher struct {
-	client      evolution.EvolutionAPIClient
+	client      domain.WhatsAppTransport
 	contextSvc  *WhatsAppContextService
 	transcriber voice.AudioTranscriber
 	vision      ai.ImageDescriber
@@ -53,7 +52,7 @@ func DefaultWhatsAppMediaEnricherConfig() WhatsAppMediaEnricherConfig {
 
 // NewWhatsAppMediaEnricher cria o enriquecedor de mídia.
 func NewWhatsAppMediaEnricher(
-	client evolution.EvolutionAPIClient,
+	client domain.WhatsAppTransport,
 	contextSvc *WhatsAppContextService,
 	transcriber voice.AudioTranscriber,
 	vision ai.ImageDescriber,

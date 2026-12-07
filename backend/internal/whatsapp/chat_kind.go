@@ -4,11 +4,10 @@ import (
 	"strings"
 
 	"github.com/andrevmp/vito/backend/internal/domain"
-	"github.com/andrevmp/vito/backend/internal/whatsapp/evolution"
 )
 
-// NormalizeJIDForSend normaliza o JID para envio de mensagens pela Evolution API.
-var NormalizeJIDForSend = evolution.NormalizeJIDForSend
+// NormalizeJIDForSend normaliza o JID para envio de mensagens.
+var NormalizeJIDForSend = domain.NormalizeWhatsAppJID
 
 // ResolveReplyJID normaliza e resolve o destino da resposta na Evolution API.
 // Em conversas consigo mesmo ("Você" / self), remove prefixos de dispositivo do note-to-self

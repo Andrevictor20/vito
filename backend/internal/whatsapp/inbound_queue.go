@@ -1,9 +1,7 @@
 package whatsapp
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"hash/fnv"
 	"log"
 	"strings"
@@ -73,91 +71,6 @@ func (c *whatsappInboundCoordinator) lockChat(instanceName, remoteJID string) fu
 	idx := h.Sum32() % chatLockShards
 	c.chatLocks[idx].Lock()
 	return func() { c.chatLocks[idx].Unlock() }
-}
-
-type inboundRawItem struct {
-	upsertType string
-	raw        json.RawMessage
-}
-
-// extractInboundItems extrai todos os envelopes de mensagem de `data`, seja objeto
-// único, array `[...]` ou wrapper `{"type":"notify|append","messages":[...]}`.
-func extractInboundItems(data json.RawMessage) []inboundRawItem {
-	trimmed := bytes.TrimSpace(data)
-	if len(trimmed) == 0 {
-		return nil
-	}
-	if trimmed[0] == '[' {
-		var arr []json.RawMessage
-		if err := json.Unmarshal(trimmed, &arr); err == nil && len(arr) > 0 {
-			out := make([]inboundRawItem, 0, len(arr))
-			for _, item := range arr {
-				out = append(out, inboundRawItem{
-					upsertType: extractUpsertType(item),
-					raw:        item,
-				})
-			}
-			return out
-		}
-		return nil
-	}
-	if trimmed[0] == '{' {
-		var wrapper struct {
-			Type     string            `json:"type"`
-			Messages []json.RawMessage `json:"messages"`
-		}
-		if err := json.Unmarshal(trimmed, &wrapper); err == nil && len(wrapper.Messages) > 0 {
-			out := make([]inboundRawItem, 0, len(wrapper.Messages))
-			for _, item := range wrapper.Messages {
-				ut := strings.TrimSpace(wrapper.Type)
-				if ut == "" {
-					ut = extractUpsertType(item)
-				}
-				out = append(out, inboundRawItem{
-					upsertType: ut,
-					raw:        item,
-				})
-			}
-			return out
-		}
-		return []inboundRawItem{{
-			upsertType: extractUpsertType(trimmed),
-			raw:        trimmed,
-		}}
-	}
-	return nil
-}
-
-func extractUpsertType(raw json.RawMessage) string {
-	var meta struct {
-		Type string `json:"type"`
-	}
-	if err := json.Unmarshal(raw, &meta); err != nil {
-		return ""
-	}
-	return strings.TrimSpace(meta.Type)
-}
-
-// isSupportedMessagesWebhookEvent aceita apenas eventos de nova mensagem / envio,
-// descartando atualizações de ACK/status (`messages.update`, `messages.delete`, etc.).
-func isSupportedMessagesWebhookEvent(event string) bool {
-	ev := strings.ToLower(strings.TrimSpace(event))
-	if ev == "" {
-		return false
-	}
-	if strings.Contains(ev, "messages.update") ||
-		strings.Contains(ev, "messages_update") ||
-		strings.Contains(ev, "messages.delete") ||
-		strings.Contains(ev, "messages_delete") ||
-		strings.Contains(ev, "messages.set") ||
-		strings.Contains(ev, "messages_set") {
-		return false
-	}
-	return ev == "messages" ||
-		strings.Contains(ev, "messages.upsert") ||
-		strings.Contains(ev, "messages_upsert") ||
-		strings.Contains(ev, "send.message") ||
-		strings.Contains(ev, "send_message")
 }
 
 // isStaleOrAppendReplay identifica mensagens antigas reenviadas após queda/reconexão

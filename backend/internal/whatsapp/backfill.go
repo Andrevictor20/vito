@@ -2,7 +2,6 @@ package whatsapp
 
 import (
 	"context"
-	"github.com/andrevmp/vito/backend/internal/whatsapp/evolution"
 	"log"
 	"strings"
 	"sync"
@@ -35,7 +34,7 @@ func DefaultWhatsAppBackfillConfig() WhatsAppBackfillConfig {
 // PostgreSQL dividem a CPU/RAM do Raspberry Pi com o backend (SPEC §10.2 P5/P6).
 // A importação é idempotente (upsert por id da mensagem), então pode rodar várias vezes.
 type WhatsAppBackfillService struct {
-	client        evolution.EvolutionAPIClient
+	client        domain.WhatsAppTransport
 	contextSvc    *WhatsAppContextService
 	groupMeta     *WhatsAppGroupMeta
 	ownerCache    *WhatsAppOwnerCache
@@ -46,7 +45,7 @@ type WhatsAppBackfillService struct {
 
 // NewWhatsAppBackfillService cria o serviço de backfill.
 func NewWhatsAppBackfillService(
-	client evolution.EvolutionAPIClient,
+	client domain.WhatsAppTransport,
 	contextSvc *WhatsAppContextService,
 	groupMeta *WhatsAppGroupMeta,
 	ownerCache *WhatsAppOwnerCache,
@@ -142,7 +141,7 @@ func (s *WhatsAppBackfillService) runForInstance(ctx context.Context, integratio
 	page := 1
 
 	for page*s.cfg.PageSize <= s.cfg.MaxMessages {
-		messages, err := s.client.FindMessages(ctx, evolution.EvolutionFindMessagesInput{
+		messages, err := s.client.FindMessages(ctx, domain.WhatsAppFindMessagesInput{
 			InstanceName: integration.InstanceName,
 			From:         from,
 			To:           to,
@@ -212,7 +211,7 @@ func (s *WhatsAppBackfillService) runForInstance(ctx context.Context, integratio
 }
 
 // importMessage arquiva uma mensagem do backfill classificando o chat de origem.
-func (s *WhatsAppBackfillService) importMessage(ctx context.Context, integration domain.WhatsAppIntegration, m evolution.WhatsAppChatMessage, labels map[string]string) error {
+func (s *WhatsAppBackfillService) importMessage(ctx context.Context, integration domain.WhatsAppIntegration, m domain.WhatsAppChatMessage, labels map[string]string) error {
 	if m.ID == "" || m.RemoteJID == "" {
 		return nil
 	}
@@ -306,7 +305,7 @@ func (s *WhatsAppBackfillService) importMessage(ctx context.Context, integration
 		ChatJID:          m.RemoteJID,
 		ChatKind:         chatKind,
 		ChatLabel:        label,
-		SenderJID:        evolution.FirstNonEmpty(m.Participant, m.RemoteJID),
+		SenderJID:        firstNonEmpty(m.Participant, m.RemoteJID),
 		SenderName:       m.PushName,
 		FromMe:           m.FromMe,
 		Kind:             kind,

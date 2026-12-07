@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/andrevmp/vito/backend/internal/whatsapp"
-	"github.com/andrevmp/vito/backend/internal/whatsapp/evolution"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -54,7 +53,7 @@ func (m *mockEvolutionAPIClientForHandler) SendTextWithQuoted(ctx context.Contex
 func (m *mockEvolutionAPIClientForHandler) GetMediaBase64(ctx context.Context, instanceName string, messagePayload interface{}) (string, error) {
 	return "", nil
 }
-func (m *mockEvolutionAPIClientForHandler) FindContacts(ctx context.Context, instanceName string) ([]evolution.WhatsAppContact, error) {
+func (m *mockEvolutionAPIClientForHandler) FindContacts(ctx context.Context, instanceName string) ([]domain.WhatsAppContact, error) {
 	return nil, nil
 }
 func (m *mockEvolutionAPIClientForHandler) SendReaction(ctx context.Context, instanceName, remoteJid, messageID, reaction string, fromMe bool) error {
@@ -83,9 +82,7 @@ func setupWhatsAppHandlerTest(t *testing.T) (*whatsapp.WhatsAppHandler, *whatsap
 		pairingCode: "5678-ABCD",
 	}
 
-	waSvc := whatsapp.NewWhatsAppService(whatsapp.WhatsAppServiceConfig{
-		WebhookBaseURL: "http://localhost:8180",
-	}, waRepo, mockClient)
+	waSvc := whatsapp.NewWhatsAppService(whatsapp.WhatsAppServiceConfig{}, waRepo, mockClient)
 
 	return whatsapp.NewWhatsAppHandler(waSvc), waRepo
 }
@@ -182,20 +179,6 @@ func TestWhatsAppHandler_Disconnect_Success(t *testing.T) {
 	}
 }
 
-func TestWhatsAppHandler_Webhook_PublicEndpoint(t *testing.T) {
-	h, _ := setupWhatsAppHandlerTest(t)
-
-	body := []byte(`{"event":"connection.update","instance":"vito_user_h_1","data":{"state":"open"}}`)
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/integrations/whatsapp/webhook", bytes.NewReader(body))
-	rec := httptest.NewRecorder()
-
-	h.Webhook(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("esperava 200 OK no webhook, obteve %d", rec.Code)
-	}
-}
-
 func TestWhatsAppHandler_GetContacts(t *testing.T) {
 	h, _ := setupWhatsAppHandlerTest(t)
 
@@ -232,11 +215,11 @@ func stringsReader(s string) *bytes.Reader {
 	return bytes.NewReader([]byte(s))
 }
 
-func (m *mockEvolutionAPIClientForHandler) FindMessages(ctx context.Context, in evolution.EvolutionFindMessagesInput) ([]evolution.WhatsAppChatMessage, error) {
+func (m *mockEvolutionAPIClientForHandler) FindMessages(ctx context.Context, in domain.WhatsAppFindMessagesInput) ([]domain.WhatsAppChatMessage, error) {
 	return nil, nil
 }
 
-func (m *mockEvolutionAPIClientForHandler) FindGroups(ctx context.Context, instanceName string) ([]evolution.WhatsAppGroup, error) {
+func (m *mockEvolutionAPIClientForHandler) FindGroups(ctx context.Context, instanceName string) ([]domain.WhatsAppGroup, error) {
 	return nil, nil
 }
 

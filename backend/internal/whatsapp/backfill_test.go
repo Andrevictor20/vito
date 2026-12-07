@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"github.com/andrevmp/vito/backend/internal/whatsapp"
-	"github.com/andrevmp/vito/backend/internal/whatsapp/evolution"
 	"testing"
 	"time"
 
@@ -16,7 +15,7 @@ func TestWhatsAppBackfill_ImportsHistoryIdempotently(t *testing.T) {
 	fx := setupContextualWhatsApp(t)
 
 	now := time.Now().UTC()
-	fx.client.mockMessages = []evolution.WhatsAppChatMessage{
+	fx.client.mockMessages = []domain.WhatsAppChatMessage{
 		{
 			ID:               "hist-1",
 			RemoteJID:        friendJID(),
@@ -85,7 +84,7 @@ func TestWhatsAppBackfill_ImportsHistoryIdempotently(t *testing.T) {
 func TestWhatsAppBackfill_DisabledDoesNothing(t *testing.T) {
 	fx := setupContextualWhatsApp(t)
 
-	fx.client.mockMessages = []evolution.WhatsAppChatMessage{
+	fx.client.mockMessages = []domain.WhatsAppChatMessage{
 		{ID: "hist-off-1", RemoteJID: friendJID(), Text: "ignorar", MessageTimestamp: time.Now().UTC()},
 	}
 

@@ -3,7 +3,6 @@ package whatsapp_test
 import (
 	"context"
 	"github.com/andrevmp/vito/backend/internal/whatsapp"
-	"github.com/andrevmp/vito/backend/internal/whatsapp/evolution"
 	"testing"
 	"time"
 
@@ -267,13 +266,13 @@ func (c *recordingEvolutionClient) SendReaction(ctx context.Context, instanceNam
 func (c *recordingEvolutionClient) GetMediaBase64(ctx context.Context, instanceName string, messagePayload interface{}) (string, error) {
 	return "", nil
 }
-func (c *recordingEvolutionClient) FindMessages(ctx context.Context, in evolution.EvolutionFindMessagesInput) ([]evolution.WhatsAppChatMessage, error) {
+func (c *recordingEvolutionClient) FindMessages(ctx context.Context, in domain.WhatsAppFindMessagesInput) ([]domain.WhatsAppChatMessage, error) {
 	return nil, nil
 }
-func (c *recordingEvolutionClient) FindContacts(ctx context.Context, instanceName string) ([]evolution.WhatsAppContact, error) {
+func (c *recordingEvolutionClient) FindContacts(ctx context.Context, instanceName string) ([]domain.WhatsAppContact, error) {
 	return nil, nil
 }
-func (c *recordingEvolutionClient) FindGroups(ctx context.Context, instanceName string) ([]evolution.WhatsAppGroup, error) {
+func (c *recordingEvolutionClient) FindGroups(ctx context.Context, instanceName string) ([]domain.WhatsAppGroup, error) {
 	return nil, nil
 }
 func (c *recordingEvolutionClient) FindParticipants(ctx context.Context, instanceName, groupJID string) ([]string, error) {

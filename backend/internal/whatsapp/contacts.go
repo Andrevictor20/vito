@@ -2,11 +2,12 @@ package whatsapp
 
 import (
 	"context"
-	"github.com/andrevmp/vito/backend/internal/whatsapp/evolution"
 	"log"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/andrevmp/vito/backend/internal/domain"
 )
 
 // WhatsAppContactNames guarda os DOIS nomes de um contato:
@@ -31,23 +32,20 @@ type WhatsAppContactNames struct {
 // O TTL de 1 h evita uma chamada HTTP por mensagem; a renovação é feita em
 // background e o cache miss nunca bloqueia o caminho quente.
 type WhatsAppContactsCache struct {
-	client evolution.EvolutionAPIClient
+	client domain.WhatsAppTransport
 	ttl    time.Duration
 
-	mu         sync.RWMutex
-	byJID      map[string]WhatsAppContactNames
-	fetchedAt  time.Time
-	refreshing bool
-	// lastFetch guarda o resultado da última busca na Evolution (quantos
-	// contatos vieram e com que nomes) — é o diagnóstico de por que o nome
-	// SALVO do contato não chega ao Vito.
+	mu           sync.RWMutex
+	byJID        map[string]WhatsAppContactNames
+	fetchedAt    time.Time
+	refreshing   bool
 	lastFetch    int
 	lastFetchErr string
-	lastFetchRaw []evolution.WhatsAppContact
+	lastFetchRaw []domain.WhatsAppContact
 }
 
 // NewWhatsAppContactsCache cria o cache de nomes de contato.
-func NewWhatsAppContactsCache(client evolution.EvolutionAPIClient, ttl time.Duration) *WhatsAppContactsCache {
+func NewWhatsAppContactsCache(client domain.WhatsAppTransport, ttl time.Duration) *WhatsAppContactsCache {
 	if ttl <= 0 {
 		ttl = time.Hour
 	}
@@ -148,14 +146,14 @@ func (c *WhatsAppContactsCache) HasSavedName(name string) bool {
 //
 // O diagnóstico de cada tentativa é essential: sem ele não se sabe se a
 // Evolution tem a agenda ou não.
-func (c *WhatsAppContactsCache) fetchByID(ctx context.Context, instanceName string, jids []string) []evolution.WhatsAppContact {
+func (c *WhatsAppContactsCache) fetchByID(ctx context.Context, instanceName string, jids []string) []domain.WhatsAppContact {
 	byJID, ok := c.client.(interface {
-		FindContactsByID(ctx context.Context, instanceName, id string) ([]evolution.WhatsAppContact, error)
+		FindContactsByID(ctx context.Context, instanceName, id string) ([]domain.WhatsAppContact, error)
 	})
 	if !ok || len(jids) == 0 {
 		return nil
 	}
-	var all []evolution.WhatsAppContact
+	var all []domain.WhatsAppContact
 	for i, jid := range jids {
 		if i >= 8 {
 			break // teto: são chamadas HTTP à Evolution
@@ -380,7 +378,7 @@ func (c *WhatsAppContactsCache) Fetch(ctx context.Context, instanceName string, 
 	c.lastFetch = len(contacts)
 	c.lastFetchErr = ""
 	// Amostra do retorno cru: mostra exatamente o que a Evolution entrega.
-	c.lastFetchRaw = append([]evolution.WhatsAppContact{}, contacts...)
+	c.lastFetchRaw = append([]domain.WhatsAppContact{}, contacts...)
 	if len(c.lastFetchRaw) > 5 {
 		c.lastFetchRaw = c.lastFetchRaw[:5]
 	}

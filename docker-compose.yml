@@ -18,6 +18,7 @@ services:
       - PORT=${PORT:-8180}
       - APP_ENV=production
       - DB_PATH=/app/data/vito.db
+      - WHATSMEOW_DB_PATH=/app/data/whatsmeow.db
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
       - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
       - GROQ_API_KEY=${GROQ_API_KEY:-}
@@ -40,15 +41,13 @@ services:
       - SMTP_USER=${SMTP_USER:-}
       - SMTP_PASS=${SMTP_PASS:-}
       - SMTP_FROM=${SMTP_FROM:-}
-      - EVOLUTION_API_URL=${EVOLUTION_API_URL:-http://evolution-api:8085}
-      - EVOLUTION_API_KEY=${EVOLUTION_API_KEY:-vito_evo_key_default_change_in_prod}
       - SEARXNG_URL=${SEARXNG_URL:-http://searxng:8080}
       - BRAPI_TOKEN=${BRAPI_TOKEN:-}
       - SERPER_API_KEY=${SERPER_API_KEY:-}
       # Open Finance (Pluggy API)
       - PLUGGY_CLIENT_ID=${PLUGGY_CLIENT_ID:-}
       - PLUGGY_CLIENT_SECRET=${PLUGGY_CLIENT_SECRET:-}
-      # Teto de heap do Go: evita que o backend engula a RAM do Pi e o kernel mate o Postgres (256M).
+      # Teto de heap do Go: evita que o backend engula a RAM do Pi.
       - GOMEMLIMIT=${GOMEMLIMIT:-256MiB}
     volumes:
       - vito_data:/app/data
@@ -92,89 +91,6 @@ services:
         reservations:
           memory: 64M
 
-  # Banco PostgreSQL dedicado para a Evolution API v2 (Prisma ORM)
-  evolution-postgres:
-    image: postgres:16-alpine
-    container_name: vito-evolution-postgres
-    restart: unless-stopped
-    environment:
-      - POSTGRES_USER=evolution
-      - POSTGRES_PASSWORD=${EVOLUTION_DB_PASSWORD:-vito_evolution_pass_2026}
-      - POSTGRES_DB=evolution
-    volumes:
-      - evolution_pgdata:/var/lib/postgresql/data
-    networks:
-      - vito_net
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U evolution -d evolution || pg_isready -U postgres || exit 1"]
-      interval: 5s
-      timeout: 5s
-      retries: 25
-      start_period: 30s
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
-    deploy:
-      resources:
-        limits:
-          memory: 256M
-        reservations:
-          memory: 64M
-
-  # Serviço da Evolution API v2 para WhatsApp (Pairing Code, Webhooks e @vito)
-  evolution-api:
-    image: evoapicloud/evolution-api:v2.3.7
-    container_name: vito-evolution-api
-    restart: unless-stopped
-    depends_on:
-      evolution-postgres:
-        condition: service_healthy
-    ports:
-      - "127.0.0.1:8085:8085"
-    env_file:
-      - .env
-    environment:
-      - SERVER_PORT=8085
-      - SERVER_TYPE=http
-      - SERVER_URL=http://localhost:8085
-      - AUTHENTICATION_API_KEY=${EVOLUTION_API_KEY:-vito_evo_key_default_change_in_prod}
-      - DATABASE_ENABLED=true
-      - DATABASE_PROVIDER=postgresql
-      - DATABASE_CONNECTION_URI=postgresql://evolution:${EVOLUTION_DB_PASSWORD:-vito_evolution_pass_2026}@evolution-postgres:5432/evolution?schema=public
-      - DATABASE_SAVE_DATA_INSTANCE=true
-      - DATABASE_SAVE_DATA_NEW_MESSAGE=true
-      - DATABASE_SAVE_MESSAGE_UPDATE=true
-      - DATABASE_SAVE_DATA_CONTACTS=false
-      - DATABASE_SAVE_DATA_CHATS=false
-      - DATABASE_SAVE_DATA_HISTORIC=false
-      - CACHE_REDIS_ENABLED=false
-      - CACHE_LOCAL_ENABLED=true
-      - WEBHOOK_GLOBAL_ENABLED=false
-      - WEBHOOK_GLOBAL_URL=http://backend:8180/api/v1/integrations/whatsapp/webhook
-      - WEBHOOK_GLOBAL_WEBHOOK_BY_EVENTS=false
-      - WEBHOOK_EVENTS_MESSAGES_UPSERT=true
-      - WEBHOOK_EVENTS_SEND_MESSAGE=false
-      - WEBHOOK_EVENTS_CONNECTION_UPDATE=true
-      - DEL_INSTANCE=false
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
-    deploy:
-      resources:
-        limits:
-          memory: 1024M
-        reservations:
-          memory: 256M
-    volumes:
-      - evolution_instances:/evolution/instances
-      - evolution_store:/evolution/store
-    networks:
-      - vito_net
-
   # Serviço Web Desktop (porta 8190 no Raspberry Pi 4)
   desktop:
     image: ghcr.io/andrevictor20/vito-desktop:latest
@@ -217,10 +133,4 @@ networks:
 
 volumes:
   vito_data:
-    driver: local
-  evolution_instances:
-    driver: local
-  evolution_store:
-    driver: local
-  evolution_pgdata:
     driver: local

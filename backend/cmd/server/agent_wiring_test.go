@@ -7,7 +7,6 @@ import (
 	"github.com/andrevmp/vito/backend/internal/finance"
 	"github.com/andrevmp/vito/backend/internal/tasks"
 	"github.com/andrevmp/vito/backend/internal/whatsapp"
-	"github.com/andrevmp/vito/backend/internal/whatsapp/evolution"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -27,12 +26,6 @@ type mockEvoClientWiring struct {
 }
 
 func (m *mockEvoClientWiring) CreateInstance(ctx context.Context, instanceName, phone string) error {
-	return nil
-}
-func (m *mockEvoClientWiring) SetWebhook(ctx context.Context, instanceName, webhookURL string) error {
-	return nil
-}
-func (m *mockEvoClientWiring) SetSettings(ctx context.Context, instanceName string, settings map[string]interface{}) error {
 	return nil
 }
 func (m *mockEvoClientWiring) GetPairingCode(ctx context.Context, instanceName, phone string) (string, error) {
@@ -59,16 +52,16 @@ func (m *mockEvoClientWiring) SendTextWithQuoted(ctx context.Context, instanceNa
 func (m *mockEvoClientWiring) GetMediaBase64(ctx context.Context, instanceName string, messagePayload interface{}) (string, error) {
 	return "", nil
 }
-func (m *mockEvoClientWiring) FindContacts(ctx context.Context, instanceName string) ([]evolution.WhatsAppContact, error) {
+func (m *mockEvoClientWiring) FindContacts(ctx context.Context, instanceName string) ([]domain.WhatsAppContact, error) {
 	return nil, nil
 }
 func (m *mockEvoClientWiring) SendReaction(ctx context.Context, instanceName, remoteJid, messageID, reaction string, fromMe bool) error {
 	return nil
 }
-func (m *mockEvoClientWiring) FindMessages(ctx context.Context, in evolution.EvolutionFindMessagesInput) ([]evolution.WhatsAppChatMessage, error) {
+func (m *mockEvoClientWiring) FindMessages(ctx context.Context, in domain.WhatsAppFindMessagesInput) ([]domain.WhatsAppChatMessage, error) {
 	return nil, nil
 }
-func (m *mockEvoClientWiring) FindGroups(ctx context.Context, instanceName string) ([]evolution.WhatsAppGroup, error) {
+func (m *mockEvoClientWiring) FindGroups(ctx context.Context, instanceName string) ([]domain.WhatsAppGroup, error) {
 	return nil, nil
 }
 func (m *mockEvoClientWiring) FindParticipants(ctx context.Context, instanceName, groupJid string) ([]string, error) {
@@ -141,9 +134,7 @@ func TestWhatsAppServiceAdapter_SendMessage_ResolvesContactName(t *testing.T) {
 	})
 
 	mockClient := &mockEvoClientWiring{}
-	waSvc := whatsapp.NewWhatsAppService(whatsapp.WhatsAppServiceConfig{
-		WebhookBaseURL: "https://vito.rasppi.cloud",
-	}, waRepo, mockClient)
+	waSvc := whatsapp.NewWhatsAppService(whatsapp.WhatsAppServiceConfig{}, waRepo, mockClient)
 
 	contactRepo := &mockSyncedRepoWiring{
 		contacts: []domain.SyncedContact{

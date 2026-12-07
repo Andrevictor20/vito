@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -34,8 +35,7 @@ type Config struct {
 	SMTPUser                     string
 	SMTPPassword                 string
 	SMTPFrom                     string
-	EvolutionAPIURL              string
-	EvolutionAPIKey              string
+	WhatsmeowDBPath              string
 	WhatsAppContextScope         string
 	WhatsAppContextWindowSize    int
 	WhatsAppContextRetentionDays int
@@ -159,8 +159,7 @@ func Load() *Config {
 		SMTPUser:                     os.Getenv("SMTP_USER"),
 		SMTPPassword:                 smtpPass,
 		SMTPFrom:                     smtpFrom,
-		EvolutionAPIURL:              getEnvOrDefault("EVOLUTION_API_URL", "http://127.0.0.1:8085"),
-		EvolutionAPIKey:              getEnvOrDefault("EVOLUTION_API_KEY", "vito_evo_key_default_change_in_prod"),
+		WhatsmeowDBPath:              resolveWhatsmeowDBPath(dbPath, os.Getenv("WHATSMEOW_DB_PATH")),
 		WhatsAppContextScope:         getEnvOrDefault("WHATSAPP_CONTEXT_SCOPE_DEFAULT", "all"),
 		WhatsAppContextWindowSize:    getEnvIntDefault("WHATSAPP_CONTEXT_WINDOW_DEFAULT", 12),
 		WhatsAppContextRetentionDays: getEnvIntDefault("WHATSAPP_CONTEXT_RETENTION_DAYS", 90),
@@ -220,6 +219,20 @@ func getEnvOrDefault(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+func resolveWhatsmeowDBPath(dbPath, explicit string) string {
+	if v := strings.TrimSpace(explicit); v != "" {
+		return v
+	}
+	if strings.TrimSpace(dbPath) == ":memory:" {
+		return ":memory:"
+	}
+	dir := filepath.Dir(strings.TrimSpace(dbPath))
+	if dir == "" || dir == "." {
+		return "./data/whatsmeow.db"
+	}
+	return filepath.Join(dir, "whatsmeow.db")
 }
 
 // AllowedOrigins resolve as origens CORS: env explícito, PublicBaseURL em produção, * em development.

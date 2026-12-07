@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/andrevmp/vito/backend/internal/whatsapp"
-	"github.com/andrevmp/vito/backend/internal/whatsapp/evolution"
 	"path/filepath"
 	"testing"
 	"time"
@@ -17,7 +16,6 @@ import (
 
 type mockEvolutionClient struct {
 	createInstanceCalled bool
-	setWebhookCalled     bool
 	getPairingCodeCalled bool
 	logoutCalled         bool
 	deleteInstanceCalled bool
@@ -26,9 +24,9 @@ type mockEvolutionClient struct {
 		To       string
 		Text     string
 	}
-	mockMessages            []evolution.WhatsAppChatMessage
+	mockMessages            []domain.WhatsAppChatMessage
 	mockFindMessagesErr     error
-	mockGroups              []evolution.WhatsAppGroup
+	mockGroups              []domain.WhatsAppGroup
 	mockFindGroupsErr       error
 	mockParticipants        []string
 	mockFindParticipantsErr error
@@ -46,15 +44,6 @@ type mockEvolutionClient struct {
 
 func (m *mockEvolutionClient) CreateInstance(ctx context.Context, instanceName, phone string) error {
 	m.createInstanceCalled = true
-	return nil
-}
-
-func (m *mockEvolutionClient) SetWebhook(ctx context.Context, instanceName, webhookURL string) error {
-	m.setWebhookCalled = true
-	return nil
-}
-
-func (m *mockEvolutionClient) SetSettings(ctx context.Context, instanceName string, settings map[string]interface{}) error {
 	return nil
 }
 
@@ -98,7 +87,7 @@ func (m *mockEvolutionClient) GetMediaBase64(ctx context.Context, instanceName s
 	return "", nil
 }
 
-func (m *mockEvolutionClient) FindContacts(ctx context.Context, instanceName string) ([]evolution.WhatsAppContact, error) {
+func (m *mockEvolutionClient) FindContacts(ctx context.Context, instanceName string) ([]domain.WhatsAppContact, error) {
 	return nil, nil
 }
 
@@ -182,9 +171,7 @@ func setupWhatsAppServiceTest(t *testing.T) (*whatsapp.WhatsAppService, *whatsap
 		mockState:       "close",
 	}
 
-	svc := whatsapp.NewWhatsAppService(whatsapp.WhatsAppServiceConfig{
-		WebhookBaseURL: "https://vito.rasppi.cloud",
-	}, waRepo, mockClient)
+	svc := whatsapp.NewWhatsAppService(whatsapp.WhatsAppServiceConfig{}, waRepo, mockClient)
 	svc.SetAgentLoop(&mockWhatsAppAIGateway{})
 	// Runner síncrono: mantém as asserções determinísticas (em produção o
 	// processamento com IA roda em background).
@@ -205,8 +192,8 @@ func TestWhatsAppService_RequestPairingCode_Success(t *testing.T) {
 	if code != "ABCD-1234" {
 		t.Errorf("código inesperado: %s", code)
 	}
-	if !mockClient.createInstanceCalled || !mockClient.setWebhookCalled || !mockClient.getPairingCodeCalled {
-		t.Errorf("nem todos os métodos do client Evolution foram invocados")
+	if !mockClient.createInstanceCalled || !mockClient.getPairingCodeCalled {
+		t.Errorf("nem todos os métodos de pareamento do transporte foram invocados")
 	}
 
 	saved, err := waRepo.GetByUserID(ctx, "user-100")

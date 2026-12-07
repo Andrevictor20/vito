@@ -6,7 +6,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"github.com/andrevmp/vito/backend/internal/whatsapp/evolution"
 	"log"
 	"strings"
 	"time"
@@ -15,9 +14,9 @@ import (
 	"github.com/andrevmp/vito/backend/internal/domain"
 )
 
-// transcribeAudio baixa o áudio da Evolution API e transcreve com o Whisper.
-func (s *WhatsAppService) transcribeAudio(ctx context.Context, instanceName string, data json.RawMessage) string {
-	b64, err := s.client.GetMediaBase64(ctx, instanceName, data)
+// transcribeAudio baixa o áudio do cliente WhatsApp e transcreve com o Whisper.
+func (s *WhatsAppService) transcribeAudio(ctx context.Context, instanceName string, mediaPayload interface{}) string {
+	b64, err := s.client.GetMediaBase64(ctx, instanceName, mediaPayload)
 	if err != nil || b64 == "" {
 		return ""
 	}
@@ -65,7 +64,12 @@ func (s *WhatsAppService) archiveMessage(ctx context.Context, userID, instanceNa
 		mediaKind = domain.WhatsAppMediaKindAudio
 	}
 	if mediaKind != "" {
-		if raw, ok := msg.MediaPayload.(json.RawMessage); ok {
+		switch raw := msg.MediaPayload.(type) {
+		case string:
+			mediaPayload = raw
+		case json.RawMessage:
+			mediaPayload = string(raw)
+		case []byte:
 			mediaPayload = string(raw)
 		}
 		if mediaPayload != "" {
@@ -80,7 +84,7 @@ func (s *WhatsAppService) archiveMessage(ctx context.Context, userID, instanceNa
 		ChatJID:          msg.RemoteJID,
 		ChatKind:         chatKind,
 		ChatLabel:        s.resolveChatLabel(chatKind, msg),
-		SenderJID:        evolution.FirstNonEmpty(msg.Participant, msg.RemoteJID),
+		SenderJID:        firstNonEmpty(msg.Participant, msg.RemoteJID),
 		SenderName:       msg.PushName,
 		FromMe:           fromMe,
 		Kind:             kind,
@@ -244,6 +248,15 @@ func (s *WhatsAppService) isOutboundReply(text string) bool {
 		delete(s.recentOutboundTexts, trimmed)
 	}
 	return false
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, v := range values {
+		if strings.TrimSpace(v) != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 // claimMessageID verifica e reivindica atomicamente o MessageID sob mutex,

@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"github.com/andrevmp/vito/backend/internal/whatsapp"
-	"github.com/andrevmp/vito/backend/internal/whatsapp/evolution"
 	"path/filepath"
 	"testing"
 	"time"
@@ -106,7 +105,7 @@ func TestWhatsAppDirectory_ResolveChatAceitaSalvoEPerfil(t *testing.T) {
 // nome salvo pelo dono, não pelo nome de perfil.
 func TestWhatsAppService_RotuloDoUsaNomeSalvo(t *testing.T) {
 	svc, mockClient, _, _ := setupConversationalWhatsAppTest(t)
-	mockClient.mockContacts = []evolution.WhatsAppContact{
+	mockClient.mockContacts = []domain.WhatsAppContact{
 		{ID: jidIsaSalvo, Name: nomeSalvoIsa, PushName: nomePerfilBel, Number: "5511988887777"},
 	}
 	// Repopula o cache com o contato do caso real.
@@ -190,7 +189,7 @@ func setupDiretorioComNomes(t *testing.T, saved, profile string) (*whatsapp.What
 
 	mockClient := &mockExtendedEvolutionClient{
 		mockState: "open",
-		mockContacts: []evolution.WhatsAppContact{
+		mockContacts: []domain.WhatsAppContact{
 			{ID: jidIsaSalvo, Name: saved, PushName: profile, Number: "5511988887777"},
 		},
 	}

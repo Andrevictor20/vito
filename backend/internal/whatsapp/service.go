@@ -2,13 +2,10 @@ package whatsapp
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"github.com/andrevmp/vito/backend/internal/ai/voice"
 	"github.com/andrevmp/vito/backend/internal/service"
-	"github.com/andrevmp/vito/backend/internal/whatsapp/evolution"
 	"log"
-	"net/http"
 	"strings"
 	"sync"
 	"time"
@@ -20,12 +17,7 @@ import (
 )
 
 // WhatsAppServiceConfig armazena parâmetros do serviço de integração com WhatsApp.
-type WhatsAppServiceConfig struct {
-	WebhookBaseURL  string
-	EvolutionAPIURL string
-	EvolutionAPIKey string
-	HTTPClient      *http.Client
-}
+type WhatsAppServiceConfig struct{}
 
 // NotificationSender define a interface para despacho de push notifications.
 type NotificationSender interface {
@@ -36,7 +28,7 @@ type NotificationSender interface {
 type WhatsAppService struct {
 	cfg              WhatsAppServiceConfig
 	repo             domain.WhatsAppRepository
-	client           evolution.EvolutionAPIClient
+	client           domain.WhatsAppTransport
 	agentLoop        service.AssistantEngine
 	notifSender      NotificationSender
 	audioTranscriber voice.AudioTranscriber
@@ -74,7 +66,7 @@ type AsyncRunner func(func())
 func NewWhatsAppService(
 	cfg WhatsAppServiceConfig,
 	repo domain.WhatsAppRepository,
-	client evolution.EvolutionAPIClient,
+	client domain.WhatsAppTransport,
 ) *WhatsAppService {
 	coord := newWhatsAppInboundCoordinator(defaultMaxInboundConcurrency, defaultMaxInboundQueue)
 	return &WhatsAppService{
@@ -230,26 +222,11 @@ func (s *WhatsAppService) RequestPairingCode(ctx context.Context, userID, rawPho
 	}
 
 	if err := s.client.CreateInstance(ctx, instanceName, phone); err != nil {
-		log.Printf("⚠️ [WhatsAppService] Erro ao criar instância %s: %v", instanceName, err)
+		log.Printf("⚠️ [WhatsAppService] Erro ao preparar sessão %s: %v", instanceName, err)
 	}
-
-	webhookURL := fmt.Sprintf("%s/api/v1/integrations/whatsapp/webhook", strings.TrimRight(s.cfg.WebhookBaseURL, "/"))
-	if err := s.client.SetWebhook(ctx, instanceName, webhookURL); err != nil {
-		log.Printf("⚠️ [WhatsAppService] Aviso ao configurar webhook para %s: %v", instanceName, err)
-	}
-
-	_ = s.client.SetSettings(ctx, instanceName, map[string]interface{}{
-		"rejectCall":      false,
-		"groupsIgnore":    false,
-		"alwaysOnline":    false,
-		"readMessages":    false,
-		"readStatus":      false,
-		"syncFullHistory": false,
-	})
 
 	code, err := s.client.GetPairingCode(ctx, instanceName, phone)
 	if err != nil {
-		// Tolerância para o Baileys inicializar pre-keys caso o primeiro GET ocorra durante o boot da instância
 		time.Sleep(1 * time.Second)
 		code, err = s.client.GetPairingCode(ctx, instanceName, phone)
 		if err != nil {
@@ -385,67 +362,37 @@ func (s *WhatsAppService) MatchWhatsAppContacts(ctx context.Context, userID stri
 	return results, nil
 }
 
-// HandleWebhook processa eventos de atualização de conexão e mensagens recebidas.
-func (s *WhatsAppService) HandleWebhook(ctx context.Context, eventType string, payload []byte) error {
-	var base struct {
-		Event    string          `json:"event"`
-		Instance string          `json:"instance"`
-		Sender   string          `json:"sender"`
-		Data     json.RawMessage `json:"data"`
-	}
-	if err := json.Unmarshal(payload, &base); err != nil {
-		log.Printf("❌ [WhatsAppWebhook] Erro no unmarshal base: %v", err)
-		return err
-	}
-	if s.ownerCache != nil && base.Instance != "" {
-		sender := strings.TrimSpace(base.Sender)
-		if strings.Contains(sender, "@s.whatsapp.net") {
-			s.ownerCache.Set(base.Instance, sender)
-		} else if strings.HasSuffix(sender, "@lid") {
-			s.ownerCache.SetLID(base.Instance, sender)
+// HandleConnectionState sincroniza o estado da sessão WhatsApp ("open" / "close" / "refused")
+// no repositório e vincula o telefone ao usuário quando conectado.
+func (s *WhatsAppService) HandleConnectionState(ctx context.Context, instanceName, state, ownerJID string) error {
+	if s.ownerCache != nil && instanceName != "" && strings.TrimSpace(ownerJID) != "" {
+		if strings.Contains(ownerJID, "@s.whatsapp.net") {
+			s.ownerCache.Set(instanceName, ownerJID)
+		} else if strings.HasSuffix(ownerJID, "@lid") {
+			s.ownerCache.SetLID(instanceName, ownerJID)
 		}
 	}
 
-	event := strings.ToLower(base.Event)
-	if event == "" {
-		event = strings.ToLower(eventType)
+	if s.repo == nil || instanceName == "" {
+		return nil
 	}
-
-	log.Printf("📥 [WhatsAppWebhook] evento=%q instance=%q bytes=%d", event, base.Instance, len(payload))
-
-	if strings.Contains(event, "connection") {
-		var connData struct {
-			State string `json:"state"`
-		}
-		_ = json.Unmarshal(base.Data, &connData)
-
-		integration, err := s.repo.GetByInstanceName(ctx, base.Instance)
-		if err == nil && integration != nil {
-			if strings.EqualFold(connData.State, "open") {
-				now := time.Now().UTC()
-				_ = s.repo.UpdateStatus(ctx, integration.ID, domain.WhatsAppStatusConnected, &now)
-				if s.userRepo != nil && integration.Phone != "" {
-					if existingUser, err := s.userRepo.GetByPhone(integration.Phone); err == nil && existingUser != nil {
-						if existingUser.ID != integration.UserID && strings.HasSuffix(strings.ToLower(existingUser.Email), "@vito.local") {
-							_ = s.userRepo.UpdatePhone(existingUser.ID, "")
-						}
-					}
-					_ = s.userRepo.UpdatePhone(integration.UserID, integration.Phone)
+	integration, err := s.repo.GetByInstanceName(ctx, instanceName)
+	if err != nil || integration == nil {
+		return nil
+	}
+	if strings.EqualFold(state, "open") {
+		now := time.Now().UTC()
+		_ = s.repo.UpdateStatus(ctx, integration.ID, domain.WhatsAppStatusConnected, &now)
+		if s.userRepo != nil && integration.Phone != "" {
+			if existingUser, err := s.userRepo.GetByPhone(integration.Phone); err == nil && existingUser != nil {
+				if existingUser.ID != integration.UserID && strings.HasSuffix(strings.ToLower(existingUser.Email), "@vito.local") {
+					_ = s.userRepo.UpdatePhone(existingUser.ID, "")
 				}
-			} else if strings.EqualFold(connData.State, "close") || strings.EqualFold(connData.State, "refused") {
-				_ = s.repo.UpdateStatus(ctx, integration.ID, domain.WhatsAppStatusDisconnected, nil)
 			}
+			_ = s.userRepo.UpdatePhone(integration.UserID, integration.Phone)
 		}
-		return nil
+	} else if strings.EqualFold(state, "close") || strings.EqualFold(state, "refused") {
+		_ = s.repo.UpdateStatus(ctx, integration.ID, domain.WhatsAppStatusDisconnected, nil)
 	}
-
-	if strings.Contains(event, "reaction") {
-		return nil
-	}
-
-	if isSupportedMessagesWebhookEvent(event) {
-		return s.handleMessagesEvent(ctx, base.Instance, base.Data)
-	}
-
 	return nil
 }

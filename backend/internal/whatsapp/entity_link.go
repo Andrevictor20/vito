@@ -3,7 +3,6 @@ package whatsapp
 import (
 	"context"
 	"github.com/andrevmp/vito/backend/internal/domain"
-	"github.com/andrevmp/vito/backend/internal/whatsapp/evolution"
 	"strings"
 
 	"github.com/andrevmp/vito/backend/internal/repository"
@@ -18,7 +17,7 @@ func (s *WhatsAppService) recordWhatsAppEntityLink(ctx context.Context, userID s
 	if s == nil || s.entityLinkRepo == nil || msg == nil || strings.TrimSpace(userID) == "" {
 		return
 	}
-	jid := strings.TrimSpace(evolution.FirstNonEmpty(msg.Participant, msg.RemoteJID))
+	jid := strings.TrimSpace(firstNonEmpty(msg.Participant, msg.RemoteJID))
 	name := strings.TrimSpace(msg.PushName)
 	if jid == "" || name == "" || strings.HasSuffix(jid, "@g.us") {
 		return

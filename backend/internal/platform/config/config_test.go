@@ -84,3 +84,18 @@ func TestConfig_GroqDefaultModel(t *testing.T) {
 		t.Errorf("env GROQ_MODEL deveria prevalecer, veio %q", cfg2.GroqModel)
 	}
 }
+
+func TestConfig_WhatsmeowDBPath(t *testing.T) {
+	t.Setenv("DB_PATH", "/app/data/vito.db")
+	t.Setenv("WHATSMEOW_DB_PATH", "")
+	cfg := config.Load()
+	if cfg.WhatsmeowDBPath != "/app/data/whatsmeow.db" {
+		t.Errorf("WHATSMEOW_DB_PATH derivado esperado '/app/data/whatsmeow.db', veio %q", cfg.WhatsmeowDBPath)
+	}
+
+	t.Setenv("WHATSMEOW_DB_PATH", "/custom/wa.db")
+	cfg2 := config.Load()
+	if cfg2.WhatsmeowDBPath != "/custom/wa.db" {
+		t.Errorf("WHATSMEOW_DB_PATH explícito esperado '/custom/wa.db', veio %q", cfg2.WhatsmeowDBPath)
+	}
+}
