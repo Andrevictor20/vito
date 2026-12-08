@@ -76,11 +76,42 @@ func extractSchemaJSON(fd *genai.FunctionDeclaration) json.RawMessage {
 	if fd != nil {
 		for _, c := range []any{fd.ParametersJsonSchema, fd.Parameters} {
 			if b, err := json.Marshal(c); c != nil && err == nil && len(b) > 0 {
-				return b
+				return lowercaseSchemaTypes(b)
 			}
 		}
 	}
 	return json.RawMessage(`{"type":"object"}`)
+}
+
+// lowercaseSchemaTypes converte os "type" do genai.Schema (OBJECT, STRING...)
+// para JSON Schema padrão (object, string...), exigido por Groq/OpenAI/Anthropic.
+func lowercaseSchemaTypes(raw []byte) json.RawMessage {
+	var v any
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return raw
+	}
+	var walk func(n any)
+	walk = func(n any) {
+		switch t := n.(type) {
+		case map[string]any:
+			if s, ok := t["type"].(string); ok {
+				t["type"] = strings.ToLower(s)
+			}
+			for _, child := range t {
+				walk(child)
+			}
+		case []any:
+			for _, child := range t {
+				walk(child)
+			}
+		}
+	}
+	walk(v)
+	out, err := json.Marshal(v)
+	if err != nil {
+		return raw
+	}
+	return out
 }
 func joinSystemInstruction(c *genai.Content) string {
 	if c == nil {
