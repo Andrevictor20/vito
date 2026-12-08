@@ -247,6 +247,7 @@ func (h *BotHandler) applyTemplateToBot(bot *domain.Bot, tpl catalog.BotTemplate
 	if bot.Color == "" {
 		bot.Color = tpl.Color
 	}
+	applyDefaultSchedule(bot, tpl)
 	if len(bot.Rules) == 0 && len(tpl.DefaultRules) > 0 {
 		bot.Rules = append([]string{}, tpl.DefaultRules...)
 	}

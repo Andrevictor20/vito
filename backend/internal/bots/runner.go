@@ -80,16 +80,40 @@ func (r *BotRunner) RunBotNow(ctx context.Context, userID, botID string) (*domai
 	return r.RunBot(ctx, userID, botID, true)
 }
 
+// botEvalPayload acrescenta ao relatório o gate que o TriggerWorker já sabe
+// interpretar (parseEvalSignal). Sem condition_met/confidence explícitos, o
+// worker considera qualquer payload notificável e empurra até relatórios
+// silenciosos ("Ficou em silêncio: nada novo").
+//
+// Os campos do gate não usam omitempty de propósito: false/0 precisam chegar
+// ao JSON, senão o worker volta a tratar o payload como legado notificável.
+type botEvalPayload struct {
+	*domain.BotRunReport
+	ConditionMet bool `json:"condition_met"`
+	Confidence   int  `json:"confidence"`
+}
+
 // Evaluate implementa TriggerEvaluator para integração transparente com TriggerWorker.
+// A entrega agendada (log visível + push) é responsabilidade do worker; o runner
+// cuida do histórico silencioso e do turno de conversa.
 func (r *BotRunner) Evaluate(ctx context.Context, t *domain.Trigger) (string, string, error) {
 	if t == nil {
 		return "", "", fmt.Errorf("trigger nulo")
 	}
-	rep, err := r.RunBot(ctx, t.UserID, t.ID, false)
+	rep, err := r.runBot(ctx, t.UserID, t.ID, false, true)
 	if err != nil {
 		return "", "", err
 	}
-	payloadBytes, _ := json.Marshal(rep)
+	met := rep.ShouldNotify || len(rep.Waiting) > 0 || len(rep.PendingConfirmationIDs) > 0
+	confidence := 0
+	if met {
+		confidence = 100
+	}
+	payloadBytes, _ := json.Marshal(botEvalPayload{
+		BotRunReport: rep,
+		ConditionMet: met,
+		Confidence:   confidence,
+	})
 	return rep.Summary, string(payloadBytes), nil
 }
 
@@ -117,15 +141,24 @@ func (r *BotRunner) TestEvaluate(ctx context.Context, t *domain.Trigger) (*domai
 // RunBot executa um Bot (manual = "Executar agora" ou agendado) respeitando semáforo, timeout 45s,
 // portão determinístico (AC-06), Firing Frame, ok_silent, service.AttentionBudgetService e fadiga de 5 falhas (AC-08).
 func (r *BotRunner) RunBot(ctx context.Context, userID, botID string, manual bool) (*domain.BotRunReport, error) {
+	return r.runBot(ctx, userID, botID, manual, false)
+}
+
+// runBot é o núcleo de execução. workerManaged=true indica que a chamada veio do
+// TriggerWorker: nesse caso a entrega agendada (log visível + push) é do worker,
+// evitando notificação e histórico duplicados.
+func (r *BotRunner) runBot(ctx context.Context, userID, botID string, manual, workerManaged bool) (*domain.BotRunReport, error) {
 	bot, err := r.botRepo.GetByID(ctx, botID, userID)
 	if err != nil {
 		return nil, err
 	}
 
-	// Portão determinístico pré-LLM (0 tokens) quando execução é agendada
+	// Portão determinístico pré-LLM (0 tokens) quando execução é agendada.
+	// Em execução gerenciada pelo worker, o delta gate já foi aplicado por ele
+	// (e os hashes vistos já foram persistidos antes desta chamada).
 	if !manual {
-		if handled, rep := r.runDeterministicGates(ctx, bot); handled {
-			r.recordRunOutcome(ctx, bot, rep, manual)
+		if handled, rep := r.runDeterministicGates(ctx, bot, workerManaged); handled {
+			r.recordRunOutcome(ctx, bot, rep, manual, workerManaged)
 			return rep, nil
 		}
 	}
@@ -181,11 +214,11 @@ func (r *BotRunner) RunBot(ctx context.Context, userID, botID string, manual boo
 		_ = r.botRepo.Update(ctx, bot)
 	}
 
-	r.recordRunOutcome(ctx, bot, report, manual)
+	r.recordRunOutcome(ctx, bot, report, manual, workerManaged)
 	return report, nil
 }
 
-func (r *BotRunner) runDeterministicGates(ctx context.Context, bot *domain.Bot) (bool, *domain.BotRunReport) {
+func (r *BotRunner) runDeterministicGates(ctx context.Context, bot *domain.Bot, workerManaged bool) (bool, *domain.BotRunReport) {
 	if r.priceFetcher != nil && (bot.ConditionType == string(domain.ConditionPriceAbove) || bot.ConditionType == string(domain.ConditionPriceBelow)) {
 		target, ok := ParseMoneyValue(bot.TargetValue)
 		if ok {
@@ -210,7 +243,11 @@ func (r *BotRunner) runDeterministicGates(ctx context.Context, bot *domain.Bot) 
 		}
 	}
 
-	if r.deltaFetcher != nil && bot.QuietOnlyOnChange {
+	// O delta gate do próprio runner só vale em execução direta. No fluxo
+	// agendado, o TriggerWorker já buscou o delta e gravou os hashes vistos
+	// antes de chamar Evaluate; repetir a checagem aqui veria "nada novo" e
+	// silenciaria até execuções legítimas (bot quiet nunca notificaria).
+	if !workerManaged && r.deltaFetcher != nil && bot.QuietOnlyOnChange {
 		fresh, all, err := r.deltaFetcher(ctx, bot)
 		if err == nil && len(fresh) == 0 {
 			if r.triggerRepo != nil && len(all) > 0 {
@@ -245,15 +282,18 @@ func (r *BotRunner) handleRunFailure(ctx context.Context, bot *domain.Bot, runEr
 	_ = r.botRepo.Update(ctx, bot)
 }
 
-func (r *BotRunner) recordRunOutcome(ctx context.Context, bot *domain.Bot, rep *domain.BotRunReport, manual bool) {
+func (r *BotRunner) recordRunOutcome(ctx context.Context, bot *domain.Bot, rep *domain.BotRunReport, manual, workerManaged bool) {
 	now := time.Now().UTC()
 	isSilent := bot.QuietOnlyOnChange && !rep.ShouldNotify && len(rep.Waiting) == 0 && !manual
 	if isSilent {
 		rep.Summary = botSilentSummary
 	}
 
-	payloadBytes, _ := json.Marshal(rep)
-	if r.triggerRepo != nil {
+	// O log silencioso é histórico honesto do runner (marcado como lido, sem
+	// badge). No fluxo agendado, o log do relatório positivo é criado pelo
+	// TriggerWorker — criá-lo aqui duplicaria o histórico.
+	if r.triggerRepo != nil && (isSilent || !workerManaged) {
+		payloadBytes, _ := json.Marshal(rep)
 		_ = r.triggerRepo.CreateLog(&domain.TriggerLog{
 			ID:          uuid.NewString(),
 			TriggerID:   bot.ID,
@@ -285,6 +325,12 @@ func (r *BotRunner) recordRunOutcome(ctx context.Context, bot *domain.Bot, rep *
 			ModelUsed:  rep.ModelUsed,
 			CreatedAt:  now,
 		})
+	}
+
+	// Execução gerenciada pelo worker: a entrega (log + push) é feita no
+	// CheckAndEvaluateTriggers, com cooldown por radar e dedup de atenção.
+	if workerManaged {
+		return
 	}
 
 	if r.notifSvc != nil && bot.UserID != "" {

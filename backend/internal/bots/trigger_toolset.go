@@ -320,6 +320,7 @@ func (t *BotTriggerToolset) buildBotForCreation(
 			bot.Category = tpl.Category
 			bot.Icon = tpl.Icon
 			bot.Color = tpl.Color
+			applyDefaultSchedule(bot, tpl)
 			if len(tpl.DefaultRules) > 0 {
 				bot.Rules = append([]string{}, tpl.DefaultRules...)
 			}
@@ -340,6 +341,11 @@ func (t *BotTriggerToolset) buildBotForCreation(
 
 	if bot.Category == "" {
 		bot.Category = string(HeuristicClassifyCategory(bot.Title + " " + bot.Goal))
+	}
+
+	if bot.ScheduledTime != "" {
+		nextCheck := CalculateNextCheck(bot.ScheduledTime, bot.Frequency, now, loc)
+		bot.NextCheckAt = &nextCheck
 	}
 
 	if skKey := strings.TrimSpace(suggestedSkill); skKey != "" && t.cat != nil {

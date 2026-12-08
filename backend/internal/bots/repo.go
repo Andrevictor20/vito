@@ -119,6 +119,12 @@ func (r *BotRepositorySQLite) Create(ctx context.Context, b *domain.Bot) error {
 	if b.DaysOfWeek == "" {
 		b.DaysOfWeek = "DAILY"
 	}
+	// Toda rotina nasce com próxima checagem: sem isso, next_check_at NULL faz
+	// o worker considerá-la vencida em todos os ticks (rajada de execuções).
+	if b.NextCheckAt == nil {
+		next := CalculateNextCheck(b.ScheduledTime, b.Frequency, now, time.FixedZone("BRT", -3*3600))
+		b.NextCheckAt = &next
+	}
 	rulesBytes, err := json.Marshal(b.Rules)
 	if err != nil {
 		return err

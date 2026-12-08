@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"github.com/andrevmp/vito/backend/internal/ai/search"
+	"github.com/andrevmp/vito/backend/internal/bots/catalog"
+	"strconv"
 	"strings"
 	"time"
 
@@ -257,6 +259,35 @@ func CalculateNextCheck(scheduledTime string, frequency domain.TriggerFrequency,
 		}
 		return candidate.UTC()
 	}
+}
+
+// applyDefaultSchedule copia o horário de um cron diário simples ("M H * * *")
+// declarado pelo template do catálogo para ScheduledTime, sem sobrescrever a
+// escolha do usuário. Crons semanais/intervalos são ignorados de propósito.
+func applyDefaultSchedule(bot *domain.Bot, tpl catalog.BotTemplate) {
+	if bot == nil || strings.TrimSpace(bot.ScheduledTime) != "" {
+		return
+	}
+	for _, spec := range tpl.DefaultTriggers {
+		if hhmm, ok := dailyCronToTime(spec.Cron); ok {
+			bot.ScheduledTime = hhmm
+			return
+		}
+	}
+}
+
+// dailyCronToTime converte "MINUTO HORA * * *" em "HH:MM".
+func dailyCronToTime(cron string) (string, bool) {
+	fields := strings.Fields(strings.TrimSpace(cron))
+	if len(fields) != 5 || fields[2] != "*" || fields[3] != "*" || fields[4] != "*" {
+		return "", false
+	}
+	minute, errMin := strconv.Atoi(fields[0])
+	hour, errHour := strconv.Atoi(fields[1])
+	if errMin != nil || errHour != nil || hour < 0 || hour > 23 || minute < 0 || minute > 59 {
+		return "", false
+	}
+	return fmt.Sprintf("%02d:%02d", hour, minute), true
 }
 
 // GetTrigger retorna um disparador específico do usuário.

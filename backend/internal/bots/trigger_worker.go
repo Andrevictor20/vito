@@ -22,6 +22,14 @@ type TriggerEvaluator interface {
 	TestEvaluate(ctx context.Context, trigger *domain.Trigger) (*domain.TriggerTestResult, error)
 }
 
+const (
+	// TriggerNotifyCooldown limita pushes repetidos do mesmo radar (anti-rajada).
+	TriggerNotifyCooldown = 30 * time.Minute
+	// DeltaRetryBackoff agenda um retry curto quando a fonte de dados falha,
+	// sem executar IA nem notificar.
+	DeltaRetryBackoff = 15 * time.Minute
+)
+
 // PushDispatcher desacopla o envio de push do worker (testabilidade).
 // PushDispatcher é alias para o contrato service.PushDispatcher.
 type PushDispatcher = service.PushDispatcher
@@ -302,15 +310,23 @@ func (w *TriggerWorker) CheckAndEvaluateTriggers(now time.Time) (int, error) {
 			fetchCtx, fetchCancel := context.WithTimeout(context.Background(), 15*time.Second)
 			fresh, all, fetchErr := w.deltaFetcher(fetchCtx, &t)
 			fetchCancel()
-			if fetchErr == nil {
-				if len(fresh) == 0 {
-					nextCheck := CalculateNextCheck(t.ScheduledTime, t.Frequency, now, loc)
-					_ = w.triggerRepo.UpdateRunResult(t.ID, t.CurrentValue, t.Status, "skipped", now.UTC(), &nextCheck)
-					cancel()
-					continue
-				}
-				_ = w.triggerRepo.SetSeenHashes(t.ID, all)
+			if fetchErr != nil {
+				// Fonte indisponível: não executa IA nem notifica. Sem isso, o
+				// radar cairia no fluxo LLM a cada tick e viraria rajada de push.
+				log.Printf("[TriggerWorker] Fonte indisponível para %s (%q): %v — retry em %v", t.ID, t.Title, fetchErr, DeltaRetryBackoff)
+				_ = w.triggerRepo.UpdateLastError(t.ID, "Fonte temporariamente indisponível")
+				retry := now.Add(DeltaRetryBackoff).UTC()
+				_ = w.triggerRepo.UpdateRunResult(t.ID, t.CurrentValue, t.Status, "skipped", now.UTC(), &retry)
+				cancel()
+				continue
 			}
+			if len(fresh) == 0 {
+				nextCheck := CalculateNextCheck(t.ScheduledTime, t.Frequency, now, loc)
+				_ = w.triggerRepo.UpdateRunResult(t.ID, t.CurrentValue, t.Status, "skipped", now.UTC(), &nextCheck)
+				cancel()
+				continue
+			}
+			_ = w.triggerRepo.SetSeenHashes(t.ID, all)
 		}
 		summary, payload, evalErr := w.evaluator.Evaluate(ctx, &t)
 		cancel()
@@ -360,7 +376,14 @@ func (w *TriggerWorker) CheckAndEvaluateTriggers(now time.Time) (int, error) {
 				urgency = "high"
 				priority = "urgent"
 			}
-			if w.shouldDeliverTriggerPush(context.Background(), &t, pushTitle, summary, urgency, sig.critical, now) {
+			last, errLast := w.triggerRepo.GetLastNotifiedAt(t.ID)
+			if errLast != nil {
+				log.Printf("[TriggerWorker] Aviso ao ler cooldown do disparador %s: %v", t.ID, errLast)
+			}
+			// Cooldown por radar: crítico/urgente sempre fura; o histórico
+			// (trigger_logs) permanece mesmo quando o push é suprimido.
+			cooldown := !sig.urgent && PriceNotifyCooldownActive(last, now, TriggerNotifyCooldown)
+			if !cooldown && w.shouldDeliverTriggerPush(context.Background(), &t, pushTitle, summary, urgency, sig.critical, now) {
 				pushData := map[string]interface{}{
 					"type":         "RADAR_TRIGGERED",
 					"channelId":    "vito_radar",
@@ -369,6 +392,7 @@ func (w *TriggerWorker) CheckAndEvaluateTriggers(now time.Time) (int, error) {
 					"currentValue": summary,
 				}
 				_, _ = w.notifSvc.SendPushToUser(t.UserID, pushTitle, summary, priority, pushData)
+				_ = w.triggerRepo.UpdateLastNotifiedAt(t.ID, now.UTC())
 			}
 		}
 

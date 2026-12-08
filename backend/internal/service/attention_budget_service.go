@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"database/sql"
+	"log"
 	"sort"
 	"strings"
 	"sync"
@@ -138,7 +139,7 @@ func (s *AttentionBudgetService) Evaluate(ctx context.Context, cand AttentionCan
 
 	// 1. Alarmes críticos furam qualquer bloqueio de agenda ou fadiga
 	if isCritical {
-		_ = s.persistDecision(ctx, cand, decision, dedupKey, now)
+		s.persistDecisionLogged(ctx, cand, decision, dedupKey, now)
 		s.notifyInboxRecorder(ctx, cand)
 		return decision, nil
 	}
@@ -147,7 +148,7 @@ func (s *AttentionBudgetService) Evaluate(ctx context.Context, cand AttentionCan
 	if !s.isCategoryAllowed(cand.UserID, category) {
 		decision.Status = AttentionStatusSuppressed
 		decision.Reason = "category_disabled_by_user"
-		_ = s.persistDecision(ctx, cand, decision, dedupKey, now)
+		s.persistDecisionLogged(ctx, cand, decision, dedupKey, now)
 		return decision, nil
 	}
 
@@ -155,7 +156,7 @@ func (s *AttentionBudgetService) Evaluate(ctx context.Context, cand AttentionCan
 	if dedupKey != "" && s.isDuplicateWithinWindow(ctx, cand.UserID, dedupKey, now) {
 		decision.Status = AttentionStatusDeduplicated
 		decision.Reason = "duplicate_semantic_key:" + dedupKey
-		_ = s.persistDecision(ctx, cand, decision, dedupKey, now)
+		s.persistDecisionLogged(ctx, cand, decision, dedupKey, now)
 		return decision, nil
 	}
 
@@ -163,7 +164,7 @@ func (s *AttentionBudgetService) Evaluate(ctx context.Context, cand AttentionCan
 	if s.countDeliveredToday(ctx, cand.UserID, now) >= s.dailyLimit {
 		decision.Status = AttentionStatusSuppressed
 		decision.Reason = "daily_attention_budget_exceeded"
-		_ = s.persistDecision(ctx, cand, decision, dedupKey, now)
+		s.persistDecisionLogged(ctx, cand, decision, dedupKey, now)
 		return decision, nil
 	}
 
@@ -173,11 +174,11 @@ func (s *AttentionBudgetService) Evaluate(ctx context.Context, cand AttentionCan
 		decision.Reason = "calendar_event_in_progress"
 		endUTC := activeEnd.UTC()
 		decision.ScheduledFor = &endUTC
-		_ = s.persistDecision(ctx, cand, decision, dedupKey, now)
+		s.persistDecisionLogged(ctx, cand, decision, dedupKey, now)
 		return decision, nil
 	}
 
-	_ = s.persistDecision(ctx, cand, decision, dedupKey, now)
+	s.persistDecisionLogged(ctx, cand, decision, dedupKey, now)
 	s.notifyInboxRecorder(ctx, cand)
 	return decision, nil
 }
@@ -318,6 +319,21 @@ func (s *AttentionBudgetService) persistDecision(
 		return q.Execute(ctx, writeOp)
 	}
 	return writeOp()
+}
+
+// persistDecisionLogged registra a decisão sem silenciar falhas de persistência:
+// se a dedup não gravar, o anti-repetição fica cego e a causa precisa aparecer
+// no log em vez de ser engolida.
+func (s *AttentionBudgetService) persistDecisionLogged(
+	ctx context.Context,
+	cand AttentionCandidate,
+	dec *AttentionDecision,
+	dedupKey string,
+	now time.Time,
+) {
+	if err := s.persistDecision(ctx, cand, dec, dedupKey, now); err != nil {
+		log.Printf("[AttentionBudget] falha ao persistir decisão (%s): %v", dec.Status, err)
+	}
 }
 
 func buildSemanticDedupKey(title, body string) string {
