@@ -1,0 +1,14 @@
+# Contexto de build do Desktop: apenas fontes + configs (o build roda dentro do
+# container). Sem isto o contexto enviava ~181 MB de node_modules e o `COPY . .`
+# sobrescrevia o node_modules instalado pelo npm ci (binários nativos errados).
+node_modules/
+dist/
+.vite/
+coverage/
+*.log
+*.tmp
+.env
+.env.*
+Dockerfile
+.dockerignore
+README.md

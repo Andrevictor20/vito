@@ -1,0 +1,18 @@
+# Higiene para builds a partir da raiz do monorepo (os builds oficiais usam
+# ./backend e ./desktop como contexto, com os .dockerignore próprios).
+.git/
+.agents/
+apk/
+mobile/
+planning/
+docs/
+node_modules/
+**/node_modules/
+**/dist/
+*.log
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+*.html

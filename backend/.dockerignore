@@ -1,0 +1,41 @@
+# Contexto de build do backend.
+# Sem este arquivo o `COPY . .` enviava ~61 MB ao builder do CI (incluindo
+# `server`, um binário x86-64 de 56 MB) e levava segredos locais (`.env`) para
+# dentro do estágio de build. O binário final é sempre recompilado pelo
+# Dockerfile (cross-compile linux/arm64), nunca reaproveitado do host.
+
+# Segredos e configuração local
+.env
+.env.*
+
+# Dados e backups locais do SQLite
+data/
+backups/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Artefatos de build locais (arquitetura do host ≠ alvo do deploy)
+/server
+/vito-server
+/bin/
+*.test
+*.out
+coverage.out
+coverage.html
+
+# Metadados e lixo de editor/SO
+.git/
+.github/
+.idea/
+.vscode/
+.DS_Store
+*.log
+*.tmp
+*.swp
+
+# Arquivos do próprio build (injetados pelo buildx, fora do contexto)
+Dockerfile
+.dockerignore
+README.md
