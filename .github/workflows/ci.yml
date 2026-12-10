@@ -16,9 +16,41 @@ env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  test:
-    name: Run Test Suites
+  changes:
+    name: Detect Changed Paths
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      mobile: ${{ steps.filter.outputs.mobile }}
+      desktop: ${{ steps.filter.outputs.desktop }}
+      compose: ${{ steps.filter.outputs.compose }}
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Filter paths
+        uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            backend:
+              - 'backend/**'
+            mobile:
+              - 'mobile/**'
+            desktop:
+              - 'desktop/**'
+            compose:
+              - 'docker-compose.yml'
+
+  test-backend:
+    name: Test Backend
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
@@ -33,7 +65,16 @@ jobs:
       - name: Run Backend Tests
         run: |
           cd backend
-          go test -v ./...
+          go test ./...
+
+  test-mobile:
+    name: Test Mobile
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -52,16 +93,35 @@ jobs:
           cd mobile
           npx tsc --noEmit
 
+  test-desktop:
+    name: Test Desktop
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+          cache-dependency-path: desktop/package-lock.json
+
       - name: Install Desktop Dependencies & Build
         run: |
           cd desktop
           npm ci
           npm run build
 
-  docker-publish:
-    name: Build & Push Multi-Arch Docker Image
-    needs: test
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.diagnostics))
+  # Dois jobs em paralelo: backend (~3,5 min) antes rodava depois do desktop.
+  # Não há QEMU: o builder do Go é cross-compilado em $BUILDPLATFORM e o estágio
+  # do nginx só executa COPY — nenhuma instrução roda emulada.
+  docker-backend:
+    name: Build & Push Backend Image
+    needs: [changes, test-backend]
+    if: ${{ !failure() && !cancelled() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.diagnostics)) && needs.changes.outputs.backend == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -70,9 +130,6 @@ jobs:
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -93,17 +150,42 @@ jobs:
             type=raw,value=latest
             type=sha,format=short
 
-      - name: Build and Push Multi-Arch Image (linux/amd64, linux/arm64)
+      - name: Build and Push ARM64 Image (linux/arm64)
         uses: docker/build-push-action@v6
         with:
           context: ./backend
           file: ./backend/Dockerfile
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # Escopo próprio por imagem: sem `scope` os dois builds gravavam no
+          # mesmo registro do GHA e invalidavam o cache um do outro.
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+
+  docker-desktop:
+    name: Build & Push Desktop Image
+    needs: [changes, test-desktop]
+    if: ${{ !failure() && !cancelled() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.diagnostics)) && needs.changes.outputs.desktop == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Extract Desktop Docker metadata
         id: meta-desktop
@@ -114,20 +196,20 @@ jobs:
             type=raw,value=latest
             type=sha,format=short
 
-      - name: Build and Push Desktop Multi-Arch Image (linux/amd64, linux/arm64)
+      - name: Build and Push Desktop ARM64 Image (linux/arm64)
         uses: docker/build-push-action@v6
         with:
           context: ./desktop
           file: ./desktop/Dockerfile
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/arm64
           push: true
           tags: ${{ steps.meta-desktop.outputs.tags }}
           labels: ${{ steps.meta-desktop.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=desktop
+          cache-to: type=gha,mode=max,scope=desktop
 
   # §11.3: deploy automático no Raspberry Pi via self-hosted runner (arm64).
-# Compose único (sem override): `docker compose pull/up` direto.
+  # Compose único (sem override): `docker compose pull/up` direto.
   # Pré-requisito no Pi (uma vez):
   #   1. Instalar o runner: Settings > Actions > Runners > New self-hosted runner
   #      (labels: self-hosted, linux, arm64) em ~/actions-runner e rodar ./run.sh
@@ -136,8 +218,8 @@ jobs:
   #      com JWT_SECRET, DATA_ENCRYPTION_KEY e SHORTIO_API_KEY preenchidos.
   deploy:
     name: Auto-Deploy on Raspberry Pi 4
-    needs: docker-publish
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.diagnostics))
+    needs: [changes, docker-backend, docker-desktop]
+    if: ${{ !failure() && !cancelled() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.diagnostics)) && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.desktop == 'true' || needs.changes.outputs.compose == 'true') }}
     runs-on: [self-hosted, linux, arm64]
     steps:
       - name: Log in to GitHub Container Registry on Pi
@@ -168,25 +250,62 @@ jobs:
           # Libera espaço ANTES de baixar (cartão SD do Pi): não é fatal se já houver prune em andamento
           docker image prune -f || echo "Aviso: docker image prune ignorado (operacao em andamento ou falha nao critica)."
 
-          # Pull ANTES de parar a produção, sequencial e com retry: se o ghcr.io oscilar,
-          # os containers atuais continuam no ar e o job falha sem derrubar o serviço.
-          for svc in backend desktop searxng; do
-            ok=0
+          # Pull PARALELO (antes era sequencial: 442s medidos em produção) e com
+          # retry: se o ghcr.io oscilar, os containers atuais continuam no ar e
+          # o job falha sem derrubar o serviço.
+          pull_service() {
+            svc="$1"
             for i in 1 2 3 4 5; do
-              if docker compose pull --quiet "$svc"; then ok=1; break; fi
+              if docker compose pull --quiet "$svc"; then return 0; fi
               echo "pull de $svc falhou (tentativa $i/5); aguardando $((i * 10))s..."
               sleep $((i * 10))
             done
-            if [ "$ok" != "1" ]; then
-              echo "❌ pull de $svc falhou após 5 tentativas (produção atual preservada)"
-              exit 1
-            fi
-          done
+            return 1
+          }
+          services_to_pull=""
+          if [ "${{ needs.changes.outputs.backend }}" = "true" ]; then
+            services_to_pull="$services_to_pull backend"
+          fi
+          if [ "${{ needs.changes.outputs.desktop }}" = "true" ]; then
+            services_to_pull="$services_to_pull desktop"
+          fi
+          if [ "${{ needs.changes.outputs.compose }}" = "true" ]; then
+            services_to_pull="$services_to_pull searxng"
+          fi
 
-          # Só agora derruba os containers atuais (incluindo legados Evolution, se ainda ativos)
-          docker stop -t 5 vito-evolution-api vito-evolution-postgres vito-backend vito-desktop vito-searxng || true
-          docker compose run -T --rm --no-deps --pull never --user 0:0 --entrypoint sh backend -c "mkdir -p /app/data /app/data/backups /app/backups && chown -R 10001:10001 /app/data /app/backups && chmod 0700 /app/data /app/backups" || true
-          docker compose up -d --pull never --force-recreate --remove-orphans searxng backend desktop
+          pids=""
+          for svc in $services_to_pull; do
+            pull_service "$svc" &
+            pids="$pids $!"
+          done
+          pull_failed=0
+          for pid in $pids; do
+            wait "$pid" || pull_failed=1
+          done
+          if [ "$pull_failed" != "0" ]; then
+            echo "❌ pull de uma ou mais imagens falhou após 5 tentativas (produção atual preservada)"
+            exit 1
+          fi
+
+          # Permissões do volume aplicadas no HOST (instantâneo). O fallback
+          # mantém o comportamento antigo (criar container só para o chown, ~93s
+          # medidos no Pi) caso o runner não tenha sudo sem senha.
+          VOL_NAME=$(docker volume ls --format '{{.Name}}' | grep -E '(^|_)vito_data$' | head -n1 || true)
+          VOL_PATH=""
+          if [ -n "$VOL_NAME" ]; then
+            VOL_PATH=$(docker volume inspect -f '{{.Mountpoint}}' "$VOL_NAME" 2>/dev/null || true)
+          fi
+          if [ -n "$VOL_PATH" ] && sudo -n mkdir -p "$VOL_PATH/backups" 2>/dev/null && sudo -n chown -R 10001:10001 "$VOL_PATH" 2>/dev/null; then
+            echo "✅ permissões do volume ($VOL_NAME) ajustadas no host"
+          else
+            docker compose run -T --rm --no-deps --pull never --user 0:0 --entrypoint sh backend -c "mkdir -p /app/data /app/data/backups /app/backups && chown -R 10001:10001 /app/data /app/backups && chmod 0700 /app/data /app/backups" || true
+          fi
+
+          # Só agora derruba o backend (o único que sempre muda). Sem
+          # --force-recreate: o compose recria apenas os serviços cuja imagem
+          # mudou, poupando searxng/desktop de restart e I/O desnecessários.
+          docker stop -t 5 vito-backend || true
+          docker compose up -d --pull never --remove-orphans searxng desktop backend
           docker image prune -f || echo "Aviso: docker image prune ignorado (operacao em andamento ou falha nao critica)."
 
       - name: Report Orphan Account Cleanup
@@ -201,49 +320,39 @@ jobs:
             echo "(nenhuma linha de account-cleanup no log do container)"
           fi
 
-      - name: Report WhatsApp Context Diagnostics
-        run: |
-          sleep 30
-          echo "== Status WhatsApp (whatsmeow) =="
-          docker logs vito-backend 2>&1 | grep -E 'Whatsmeow|WhatsApp|WhatsAppBackfill|WhatsAppGroupMeta|Teto de heap' | tail -15 || echo "(sem linhas de WhatsApp)"
-          echo ""
-          echo "== Shadow inbox & whatsmeow.db =="
-          docker exec vito-backend sh -c 'ls -l /app/data/vito.db /app/data/whatsmeow.db' 2>/dev/null || echo "(não foi possível inspecionar o volume)"
-
       - name: Verify Backend, Desktop & SearXNG Healthcheck
         run: |
-          echo "Verificando Backend Vito..."
-          for i in $(seq 1 20); do
-            if wget -qO- http://localhost:8180/healthz; then
-              echo ""
-              echo "✅ Backend Healthcheck OK on attempt $i"
-              break
-            fi
-            sleep 2
-          done
-          echo "Verificando Desktop Web Vito (porta 8190)..."
-          for i in $(seq 1 15); do
-            if wget -qO- http://localhost:8190/ > /dev/null 2>&1 || curl -sf http://localhost:8190/ > /dev/null 2>&1; then
-              echo "✅ Desktop Web Vito OK on attempt $i"
-              break
-            fi
-            sleep 2
-          done
-          echo "Verificando SearXNG (porta 8185)..."
-          for i in $(seq 1 15); do
-            if wget -qO- http://localhost:8185/ > /dev/null 2>&1 || curl -sf http://localhost:8185/ > /dev/null 2>&1; then
-              echo "✅ SearXNG OK on attempt $i"
-              exit 0
-            fi
-            sleep 2
-          done
-          echo "❌ Services healthcheck failed after timeout. Container status & logs:"
-          docker ps -a
-          docker logs --tail 80 vito-backend || true
-          docker logs --tail 80 vito-desktop || true
-          docker logs --tail 80 vito-searxng || true
-          exit 1
+          # Bounded: cada tentativa tem --max-time 3. Antes, um wget sem timeout
+          # segurava o step por 163s (medido). O diagnóstico pesado do WhatsApp
+          # foi movido para o job `diagnostics` (workflow_dispatch).
+          wait_http() {
+            url="$1"; name="$2"; tries="${3:-30}"
+            for i in $(seq 1 "$tries"); do
+              if curl -sf --max-time 3 "$url" > /dev/null 2>&1; then
+                echo "✅ $name OK on attempt $i"
+                return 0
+              fi
+              sleep 2
+            done
+            echo "❌ $name não respondeu em $((tries * 2))s: $url"
+            return 1
+          }
 
+          echo "Verificando Backend Vito..."
+          wait_http http://localhost:8180/healthz "Backend Vito" 60 || fail=1
+          echo "Verificando Desktop Web Vito (porta 8190)..."
+          wait_http http://localhost:8190/ "Desktop Web Vito" 30 || fail=1
+          echo "Verificando SearXNG (porta 8185)..."
+          wait_http http://localhost:8185/ "SearXNG" 30 || fail=1
+
+          if [ "${fail:-0}" != "0" ]; then
+            echo "❌ Services healthcheck failed after timeout. Container status & logs:"
+            docker ps -a
+            docker logs --tail 80 vito-backend || true
+            docker logs --tail 80 vito-desktop || true
+            docker logs --tail 80 vito-searxng || true
+            exit 1
+          fi
 
   # Diagnóstico on-demand no Pi: roda APENAS via workflow_dispatch e NÃO redeploya.
   # Uso: gh workflow run ci.yml  → mede RAM/CPU (AC-P5), mostra o log do contexto
@@ -257,6 +366,14 @@ jobs:
         run: |
           echo "== Uso de memória/CPU dos containers (teto do box: 8 GB) =="
           docker stats --no-stream --format "table {{.Name}}\t{{.MemUsage}}\t{{.CPUPerc}}"
+
+      - name: WhatsApp context logs
+        run: |
+          echo "== Status WhatsApp (whatsmeow) =="
+          docker logs vito-backend 2>&1 | grep -E 'Whatsmeow|WhatsApp|WhatsAppBackfill|WhatsAppGroupMeta|Teto de heap' | tail -15 || echo "(sem linhas de WhatsApp)"
+          echo ""
+          echo "== Shadow inbox & whatsmeow.db =="
+          docker exec vito-backend sh -c 'ls -l /app/data/vito.db /app/data/whatsmeow.db' 2>/dev/null || echo "(não foi possível inspecionar o volume)"
 
       - name: AI Gateway & Outbound Connectivity
         run: |
@@ -273,7 +390,7 @@ jobs:
           echo "== Teste de conectividade externa do container com OpenRouter =="
           docker exec vito-backend wget -qO- --timeout=5 https://openrouter.ai 2>&1 || echo "Wget falhou no OpenRouter"
 
-      - name: WhatsApp context logs
+      - name: WhatsApp context logs (SQLite)
         run: |
           echo "== Últimos 100 logs do backend =="
           docker logs --tail 100 vito-backend 2>&1
