@@ -58,6 +58,8 @@ func TestCIPipeline_WorkflowCompileOnceAndFastDeploy(t *testing.T) {
 
 	required := []string{
 		"GOOS=linux GOARCH=arm64",
+		"go-build-arm64-",
+		"docker compose up -d -t 5",
 		"file: ./backend/Dockerfile.ci",
 		"file: ./desktop/Dockerfile.ci",
 		"provenance: false",

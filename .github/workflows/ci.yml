@@ -66,7 +66,24 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version: 'stable'
-          cache-dependency-path: backend/go.sum
+          cache: false
+
+      - name: Cache Go Modules
+        uses: actions/cache@v4
+        with:
+          path: ~/go/pkg/mod
+          key: go-mod-${{ runner.os }}-${{ hashFiles('backend/go.sum') }}
+          restore-keys: |
+            go-mod-${{ runner.os }}-
+
+      - name: Cache Go Build (amd64 + arm64)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/go-build
+          key: go-build-arm64-${{ runner.os }}-${{ hashFiles('backend/go.sum') }}-${{ github.run_id }}
+          restore-keys: |
+            go-build-arm64-${{ runner.os }}-${{ hashFiles('backend/go.sum') }}-
+            go-build-arm64-${{ runner.os }}-
 
       - name: Run Backend Tests
         run: |
@@ -313,7 +330,7 @@ jobs:
             docker compose run -T --rm --no-deps --pull never --user 0:0 --entrypoint sh backend -c "mkdir -p /app/data /app/data/backups /app/backups && chown -R 10001:10001 /app/data /app/backups && chmod 0700 /app/data /app/backups" || true
           fi
 
-          docker compose up -d --pull never --remove-orphans $services_to_up
+          docker compose up -d -t 5 --pull never --remove-orphans $services_to_up
           docker image prune -f || echo "Aviso: docker image prune ignorado (operacao em andamento ou falha nao critica)."
 
       - name: Verify Healthcheck & Logs
