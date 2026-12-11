@@ -4,5 +4,6 @@
 # Dockerfile. Sem esta regra, um `git add -A` commitaria ~56 MB de binário.
 /server
 /vito-server
+.ci-context/
 *.test
 coverage.out
