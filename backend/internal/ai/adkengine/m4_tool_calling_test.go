@@ -129,7 +129,7 @@ func TestMLY14_ToolValidationAutoRepairAndDisambiguation(t *testing.T) {
 }
 
 func TestMLY05_FacadeUsesFastPathWithoutCallingLLM(t *testing.T) {
-	binPath := filepath.Join("..", "..", "..", "data", "models", "vito_minilaya.bin")
+	binPath := filepath.Join("..", "..", "..", "configs", "models", "vito_minilaya.bin")
 	eng, err := minilaya.LoadFromFile(binPath)
 	if err != nil {
 		t.Fatalf("load minilaya: %v", err)

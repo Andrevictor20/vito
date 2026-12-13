@@ -16,7 +16,7 @@ func TestMLY09_SemanticNoiseGateFiltersNoiseAndDegradesGracefully(t *testing.T) 
 	}
 
 	// 2. Com Mini-Laya real carregado
-	binPath := filepath.Join("..", "..", "data", "models", "vito_minilaya.bin")
+	binPath := filepath.Join("..", "..", "configs", "models", "vito_minilaya.bin")
 	eng, err := minilaya.LoadFromFile(binPath)
 	if err != nil {
 		t.Fatalf("load minilaya: %v", err)

@@ -230,7 +230,7 @@ func TestMLY13_AuditedPromptsContainAntiGuessRules(t *testing.T) {
 }
 
 func TestMLY09_MiniLayaEffortClassifierIntegration(t *testing.T) {
-	binPath := filepath.Join("..", "..", "..", "data", "models", "vito_minilaya.bin")
+	binPath := filepath.Join("..", "..", "..", "configs", "models", "vito_minilaya.bin")
 	eng, err := minilaya.LoadFromFile(binPath)
 	if err != nil {
 		t.Fatalf("load minilaya: %v", err)

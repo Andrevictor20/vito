@@ -73,7 +73,7 @@ func TestMLY11_LiveABIntelligenceComparison(t *testing.T) {
 		t.Fatalf("falha ao inicializar provedor %s: %v", provider, err)
 	}
 
-	binPath := filepath.Join("..", "..", "..", "data", "models", "vito_minilaya.bin")
+	binPath := filepath.Join("..", "..", "..", "configs", "models", "vito_minilaya.bin")
 	mlyEng, _ := minilaya.LoadOrNoop(binPath)
 
 	repA, fpA := runLiveProfile(ctx, t, "legacy_"+provider, modelA, llmA, nil, sample)

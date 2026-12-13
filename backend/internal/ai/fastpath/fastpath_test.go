@@ -50,7 +50,7 @@ func (blockingScopeGuard) IsTainted(_ context.Context, _ string) bool        { r
 
 func loadMiniLayaForFastPathTest(t *testing.T) minilaya.DecisionEngine {
 	t.Helper()
-	binPath := filepath.Join("..", "..", "..", "data", "models", "vito_minilaya.bin")
+	binPath := filepath.Join("..", "..", "..", "configs", "models", "vito_minilaya.bin")
 	eng, err := minilaya.LoadFromFile(binPath)
 	if err != nil {
 		t.Fatalf("falha ao carregar vito_minilaya.bin: %v", err)

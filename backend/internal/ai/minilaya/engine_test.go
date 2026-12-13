@@ -26,7 +26,7 @@ type goldenParityCase struct {
 
 func loadArtifactForTest(t *testing.T) *Engine {
 	t.Helper()
-	binPath := filepath.Join("..", "..", "..", "data", "models", "vito_minilaya.bin")
+	binPath := filepath.Join("..", "..", "..", "configs", "models", "vito_minilaya.bin")
 	eng, err := LoadFromFile(binPath)
 	if err != nil {
 		t.Fatalf("falha ao carregar vito_minilaya.bin (%s): %v", binPath, err)
@@ -160,7 +160,7 @@ func TestMLY04_GracefulDegradationOnMissingOrCorruptArtifact(t *testing.T) {
 		t.Errorf("esperava erro para magic inválido")
 	}
 
-	binPath := filepath.Join("..", "..", "..", "data", "models", "vito_minilaya.bin")
+	binPath := filepath.Join("..", "..", "..", "configs", "models", "vito_minilaya.bin")
 	orig, readErr := os.ReadFile(binPath)
 	if readErr != nil {
 		t.Fatalf("falha ao ler binário para teste de corrupção: %v", readErr)
@@ -176,7 +176,7 @@ func TestMLY04_GracefulDegradationOnMissingOrCorruptArtifact(t *testing.T) {
 }
 
 func BenchmarkMiniLayaEmbed(b *testing.B) {
-	binPath := filepath.Join("..", "..", "..", "data", "models", "vito_minilaya.bin")
+	binPath := filepath.Join("..", "..", "..", "configs", "models", "vito_minilaya.bin")
 	eng, err := LoadFromFile(binPath)
 	if err != nil {
 		b.Fatalf("load: %v", err)
@@ -188,7 +188,7 @@ func BenchmarkMiniLayaEmbed(b *testing.B) {
 }
 
 func BenchmarkMiniLayaChoose(b *testing.B) {
-	binPath := filepath.Join("..", "..", "..", "data", "models", "vito_minilaya.bin")
+	binPath := filepath.Join("..", "..", "..", "configs", "models", "vito_minilaya.bin")
 	eng, err := LoadFromFile(binPath)
 	if err != nil {
 		b.Fatalf("load: %v", err)
