@@ -89,7 +89,7 @@ describe('Design System v5 & Global vito-motion (Mobile)', () => {
     assert.equal(formatCountUpValue(3420, 2, 'pt-BR'), '3.420,00');
   });
 
-  test('Onda V2: FloatingTabBar tem exatamente 5 abas e Header/Chat v5 estão limpos', () => {
+  test('Onda V2 / Plano 13: FloatingTabBar tem exatamente 4 abas (Vito · Planos · Finanças · Rotinas) e Header/Chat v5 estão limpos', () => {
     const dockSrc = fs.readFileSync(
       path.join(MOBILE_SRC, 'components/common/FloatingTabBar.tsx'),
       'utf8'
@@ -107,7 +107,9 @@ describe('Design System v5 & Global vito-motion (Mobile)', () => {
       'utf8'
     );
 
-    assert.ok(dockSrc.includes("'Vito'") && dockSrc.includes("'Agenda'") && dockSrc.includes("'Tarefas'") && dockSrc.includes("'Finanças'") && dockSrc.includes("'Bots'"));
+    assert.ok(dockSrc.includes("'Vito'") && dockSrc.includes("'Planos'") && dockSrc.includes("'Finanças'") && dockSrc.includes("'Rotinas'"));
+    assert.equal(dockSrc.includes("'Tarefas'"), false);
+    assert.equal(dockSrc.includes("'Bots'"), false);
     assert.equal(dockSrc.includes('Booking'), false);
     assert.equal(dockSrc.includes('Perfil'), false);
 

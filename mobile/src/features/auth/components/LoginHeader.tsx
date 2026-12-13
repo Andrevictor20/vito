@@ -9,7 +9,7 @@ import {
   type ViewStyle,
   type TextStyle,
 } from 'react-native'
-import { MascotVectorRig } from '../../bots/mascot/MascotVectorRig'
+import { MascotVectorRig } from '../../../components/mascot/MascotVectorRig'
 import { HeadlineReel } from './HeadlineReel'
 import { SunIcon } from '../../../icons/AppGlyphs'
 import { loginPalette } from '../utils/loginPalette'

@@ -14,18 +14,41 @@ import { MOTION_CURVES } from '../../../theme/motion';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { PressableScale, useReduceMotion } from '../../../theme/vitoMotion';
 import { BotTemplate, SkillPackage } from '../types/bots';
-import { MASCOT_PRESETS } from '../mascot/mascotPalettes';
-import { BotMascotAvatar } from './BotMascotAvatar';
+import { RoutineIconBadge } from './RoutineIconBadge';
 
 export interface BotsCatalogTabProps {
   templates: BotTemplate[];
   skills: SkillPackage[];
   onSelectTemplate: (template: BotTemplate) => void;
   onSelectSkill: (skill: SkillPackage) => void;
-  onOpenMascotStudio: () => void;
+  onCreateRoutineFromScratch: () => void;
 }
 
 type CatalogSubTab = 'templates' | 'skills';
+type CatalogFilterKey = 'all' | 'interests' | 'finance' | 'communication' | 'projects';
+
+const CATALOG_FILTERS: readonly { id: CatalogFilterKey; label: string }[] = [
+  { id: 'all', label: 'Todos' },
+  { id: 'interests', label: 'Interesses' },
+  { id: 'finance', label: 'Finanças' },
+  { id: 'communication', label: 'Comunicação' },
+  { id: 'projects', label: 'Rotina & Projetos' },
+];
+
+function matchesCatalogFilter(tpl: BotTemplate, filter: CatalogFilterKey): boolean {
+  if (filter === 'all') return true;
+  const hay = `${tpl.category} ${tpl.name} ${tpl.goal}`.toLowerCase();
+  switch (filter) {
+    case 'interests':
+      return /passag|voo|pre[çc]o|promo|oferta|jogo|not[íi]cia|edital|concurso/.test(hay);
+    case 'finance':
+      return /finan|gasto|cobran|boleto|fatura|conta|or[çc]amento/.test(hay);
+    case 'communication':
+      return /comunica|follow|mensag|e-mail|gmail|whatsapp|resposta/.test(hay);
+    case 'projects':
+      return /projeto|trello|prazo|rotina|sair|agenda|compromisso/.test(hay);
+  }
+}
 
 const SKILL_TONE_MAP: Record<string, string> = {
   cmp: 'orange',
@@ -67,11 +90,12 @@ export const BotsCatalogTab: React.FC<BotsCatalogTabProps> = ({
   skills,
   onSelectTemplate,
   onSelectSkill,
-  onOpenMascotStudio,
+  onCreateRoutineFromScratch,
 }) => {
   const { colors } = useTheme();
   const reduceMotion = useReduceMotion();
   const [subTab, setSubTab] = useState<CatalogSubTab>('templates');
+  const [activeFilter, setActiveFilter] = useState<CatalogFilterKey>('all');
   const fadeAnim = useSharedValue(1);
   const firstRender = useRef(true);
 
@@ -102,7 +126,7 @@ export const BotsCatalogTab: React.FC<BotsCatalogTabProps> = ({
     ],
   }));
 
-  const cyberPreset = MASCOT_PRESETS[2];
+  const filteredTemplates = templates.filter((tpl) => matchesCatalogFilter(tpl, activeFilter));
 
   return (
     <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
@@ -120,7 +144,7 @@ export const BotsCatalogTab: React.FC<BotsCatalogTabProps> = ({
               { color: subTab === 'templates' ? colors.bg : colors.muted },
             ]}
           >
-            Bots prontos
+            Rotinas prontas
           </Text>
         </TouchableOpacity>
 
@@ -145,27 +169,59 @@ export const BotsCatalogTab: React.FC<BotsCatalogTabProps> = ({
       <Animated.View style={contentAnimStyle}>
         {subTab === 'templates' ? (
           <>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.filterChipsRow}
+            >
+              {CATALOG_FILTERS.map((f) => {
+                const selected = activeFilter === f.id;
+                return (
+                  <TouchableOpacity
+                    key={f.id}
+                    style={[
+                      styles.filterChip,
+                      {
+                        backgroundColor: selected ? colors.ink : colors.surf,
+                        borderColor: selected ? colors.ink : colors.hairline,
+                      },
+                    ]}
+                    onPress={() => setActiveFilter(f.id)}
+                  >
+                    <Text
+                      style={[
+                        styles.filterChipText,
+                        { color: selected ? colors.bg : colors.muted },
+                      ]}
+                    >
+                      {f.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
             <PressableScale
               style={[
                 styles.heroCreateCard,
                 { backgroundColor: colors.surf, borderColor: colors.hairline },
               ]}
-              onPress={onOpenMascotStudio}
+              onPress={onCreateRoutineFromScratch}
             >
-              <BotMascotAvatar size={46} skin={cyberPreset} animState="happy" animated={false} />
+              <RoutineIconBadge size={44} icon="auto-awesome" color="blue" />
               <View style={styles.heroCreateCol}>
                 <Text style={[styles.heroCreateTitle, { color: colors.ink }]}>
-                  Criar bot e escolher mascote
+                  Criar rotina do zero com o Vito
                 </Text>
                 <Text style={[styles.heroCreateSub, { color: colors.muted }]}>
-                  Personalize corpo, olhos, chapéu e gravata antes de ativar
+                  Descreva o que deseja acompanhar e defina os canais
                 </Text>
               </View>
               <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
             </PressableScale>
 
             <View style={styles.tilesGrid}>
-              {templates.map((tpl) => {
+              {filteredTemplates.map((tpl) => {
                 const tone = resolveTone(tpl.color, colors);
                 return (
                   <View key={tpl.key} style={styles.tileCell}>
@@ -173,9 +229,12 @@ export const BotsCatalogTab: React.FC<BotsCatalogTabProps> = ({
                       style={[styles.tile, { backgroundColor: colors.surf }]}
                       onPress={() => onSelectTemplate(tpl)}
                     >
-                      <View style={[styles.tileIcon, { backgroundColor: tone.bg }]}>
-                        <ProtoUiIcon name={tpl.icon || 'smart-toy'} size={20} color={tone.fg} />
-                      </View>
+                      <RoutineIconBadge
+                        size={40}
+                        icon={tpl.icon}
+                        color={tpl.color}
+                        category={tpl.category}
+                      />
                       <Text style={[styles.tileCategory, { color: tone.fg }]} numberOfLines={1}>
                         {tpl.category}
                       </Text>
@@ -194,7 +253,7 @@ export const BotsCatalogTab: React.FC<BotsCatalogTabProps> = ({
         ) : (
           <View style={styles.skillsList}>
             <Text style={[styles.skillsLead, { color: colors.muted }]}>
-              Receitas reutilizáveis que qualquer bot pode aprender.
+              Receitas reutilizáveis que qualquer rotina pode usar.
             </Text>
             {skills.map((skill, idx) => {
               const toneKey =
@@ -251,6 +310,23 @@ const styles = StyleSheet.create({
   subTabText: {
     fontFamily: 'Geist_500Medium',
     fontSize: 13.5,
+    fontWeight: '500',
+  },
+  filterChipsRow: {
+    gap: 8,
+    marginBottom: 14,
+  },
+  filterChip: {
+    height: 34,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  filterChipText: {
+    fontFamily: 'Geist_500Medium',
+    fontSize: 12.5,
     fontWeight: '500',
   },
   heroCreateCard: {

@@ -4,7 +4,7 @@ import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { tokens } from '../../../theme/tokens';
 import { useTheme } from '../../../context/ThemeContext';
 import { hapticFeedback } from '../../../theme/motion';
-import { BotMascotAvatar } from '../../bots/components/BotMascotAvatar';
+import { RoutineIconBadge } from '../../bots/components/RoutineIconBadge';
 import type {
   InboxNotification,
   InboxNotificationAction,
@@ -19,7 +19,7 @@ interface NotificationItemCardProps {
 function getDomainIcon(domain: string): string {
   if (domain === 'tasks') return 'check-circle-outline';
   if (domain === 'booking' || domain === 'calendar') return 'calendar-today';
-  if (domain === 'bots') return 'smart-toy';
+  if (domain === 'bots') return 'auto-awesome';
   return 'notifications-none';
 }
 
@@ -30,7 +30,6 @@ export const NotificationItemCard: React.FC<NotificationItemCardProps> = ({
 }) => {
   const { colors, isDark } = useTheme();
   const isBot = Boolean(item.bot_id || item.source_domain === 'bots');
-  const botColor = item.bot_color || colors.orange;
 
   return (
     <View
@@ -51,23 +50,7 @@ export const NotificationItemCard: React.FC<NotificationItemCardProps> = ({
 
       <View style={styles.topRow}>
         {isBot ? (
-          <View
-            style={[
-              styles.iconBox,
-              styles.botBox,
-              {
-                backgroundColor: colors.bg,
-                borderColor: botColor,
-              },
-            ]}
-          >
-            <BotMascotAvatar
-              size={34}
-              skinJson={item.bot_skin_json}
-              animState="idle"
-              animated={false}
-            />
-          </View>
+          <RoutineIconBadge size={40} color={item.bot_color || 'orange'} icon="auto-awesome" />
         ) : (
           <View
             style={[

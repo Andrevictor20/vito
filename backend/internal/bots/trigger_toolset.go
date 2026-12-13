@@ -100,7 +100,7 @@ func (t *BotTriggerToolset) IsWriteOperation(op string, rawParams json.RawMessag
 	preview := make(map[string]any)
 	_ = json.Unmarshal(rawParams, &preview)
 	switch op {
-	case "create_bot", "create_trigger":
+	case "create_bot", "create_trigger", "update_routine":
 		return true, false, preview
 	case "delete_bot", "delete_trigger":
 		return true, true, preview
@@ -167,12 +167,18 @@ func (t *BotTriggerToolset) Execute(ctx context.Context, execCtx *domain.ToolExe
 		}, nil
 	}
 
-	targetID := strings.TrimSpace(params.BotID)
-	if targetID == "" {
-		targetID = strings.TrimSpace(params.TriggerID)
+	explicitID := strings.TrimSpace(params.BotID)
+	if explicitID == "" {
+		explicitID = strings.TrimSpace(params.TriggerID)
 	}
+	routineTargetID := resolveTargetBotID(params.BotID, params.TriggerID, execCtx)
 
 	switch op {
+	case "save_routine_memory":
+		return t.executeSaveRoutineMemory(ctx, execCtx, routineTargetID, rawParams)
+
+	case "update_routine":
+		return t.executeUpdateRoutine(ctx, execCtx, routineTargetID, rawParams)
 	case "create_bot", "create_trigger":
 		title := strings.TrimSpace(params.Title)
 		if title == "" {
@@ -229,16 +235,22 @@ func (t *BotTriggerToolset) Execute(ctx context.Context, execCtx *domain.ToolExe
 		}, nil
 
 	case "delete_bot", "delete_trigger":
+		if explicitID == "" {
+			return &domain.ToolExecutionResult{
+				Status:        "ERROR",
+				SummaryForLLM: "Informe explicitamente o bot_id para remover uma rotina.",
+			}, nil
+		}
 		if t.svc != nil {
-			if err := t.svc.DeleteTrigger(targetID, execCtx.UserID); err != nil {
+			if err := t.svc.DeleteTrigger(explicitID, execCtx.UserID); err != nil {
 				return nil, err
 			}
-		} else if err := t.botRepo.Delete(ctx, targetID, execCtx.UserID); err != nil {
+		} else if err := t.botRepo.Delete(ctx, explicitID, execCtx.UserID); err != nil {
 			return nil, err
 		}
 		return &domain.ToolExecutionResult{
 			Status:        "COMPLETED",
-			SummaryForLLM: fmt.Sprintf("Bot %s removido com sucesso.", targetID),
+			SummaryForLLM: fmt.Sprintf("Bot %s removido com sucesso.", explicitID),
 		}, nil
 
 	default: // "list_bots", "list_triggers"

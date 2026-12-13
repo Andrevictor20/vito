@@ -46,10 +46,10 @@ if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental
 
 const TAB_TITLES: Record<MainTabType, { title: string; subtitle: string }> = {
   chat: { title: 'Conversas', subtitle: '' },
-  calendar: { title: 'Agenda', subtitle: '' },
+  calendar: { title: 'Planos', subtitle: '' },
   tasks: { title: 'Tarefas', subtitle: '' },
   finance: { title: 'Finanças', subtitle: '' },
-  triggers: { title: 'Bots', subtitle: 'Mini assistentes, cada um com uma função só' },
+  triggers: { title: 'Rotinas', subtitle: 'O que o Vito acompanha e faz por você' },
   booking: { title: 'Agendamentos', subtitle: 'Links e votações de horário' },
   profile: { title: 'Perfil', subtitle: 'Conta, autonomia e integrações' },
 };
@@ -134,7 +134,7 @@ export const Header: React.FC<HeaderProps> = ({
   const isChat = activeTab === 'chat';
   const isCalendar = activeTab === 'calendar';
 
-  const displayTitle = hideTitle ? null : (title ?? resolved?.title ?? 'Agenda');
+  const displayTitle = hideTitle ? null : (title ?? resolved?.title ?? 'Planos');
   const displaySubtitle: string | null = hideTitle
     ? null
     : (subtitle ?? resolved?.subtitle ?? null) || null;

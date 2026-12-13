@@ -22,7 +22,7 @@ describe('Regressões visuais vs Vito-telas-atualizadas.html', () => {
   });
 
   it('2. Mascote: MascotVectorRig anima piscar direto em height/y sem Animated.multiply', () => {
-    const rig = readSrc('features/bots/mascot/MascotVectorRig.tsx');
+    const rig = readSrc('components/mascot/MascotVectorRig.tsx');
     assert.equal(rig.includes('Animated.multiply'), false, 'MascotVectorRig não deve usar Animated.multiply nos olhos');
     assert.equal(rig.includes('AnimatedRect'), true, 'MascotVectorRig deve animar olhos via AnimatedRect (y/height)');
   });

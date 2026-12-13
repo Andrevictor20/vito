@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, BarChart3, Bell, Link2 } from 'lucide-react';
+import { ArrowLeft, BarChart3, Bell } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useReduceMotion } from '../../theme/motion';
 import { BotsView } from '../bots/BotsView';
@@ -19,14 +19,35 @@ export const DesktopLayout: React.FC = () => {
   const { logout } = useAuth();
   const reduceMotion = useReduceMotion();
   const [currentTab, setCurrentTab] = useState<DesktopTab>('chat');
+  const [planosSubTab, setPlanosSubTab] = useState<'day' | 'tasks' | 'booking'>('day');
   const [transitionClass, setTransitionClass] = useState<'tr-tab' | 'tr-push' | 'tr-pop'>('tr-tab');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [chatPrompt, setChatPrompt] = useState<string | undefined>();
+  const [chatBotId, setChatBotId] = useState<string | undefined>();
 
   const navigateTab = (next: DesktopTab, mode: 'tr-tab' | 'tr-push' | 'tr-pop' = 'tr-tab') => {
-    if (next !== 'chat') setChatPrompt(undefined);
+    if (next === 'tasks') {
+      setChatPrompt(undefined);
+      setChatBotId(undefined);
+      setPlanosSubTab('tasks');
+      setTransitionClass(mode);
+      setCurrentTab('calendar');
+      return;
+    }
+    if (next === 'meetings') {
+      setChatPrompt(undefined);
+      setChatBotId(undefined);
+      setPlanosSubTab('booking');
+      setTransitionClass(mode);
+      setCurrentTab('calendar');
+      return;
+    }
+    if (next !== 'chat') {
+      setChatPrompt(undefined);
+      setChatBotId(undefined);
+    }
     setTransitionClass(mode);
     setCurrentTab(next);
   };
@@ -120,7 +141,7 @@ export const DesktopLayout: React.FC = () => {
 
       if (isMeta && !Number.isNaN(Number(e.key))) {
         const num = Number(e.key);
-        const tabs: DesktopTab[] = ['chat', 'calendar', 'tasks', 'finance', 'triggers'];
+        const tabs: DesktopTab[] = ['chat', 'calendar', 'finance', 'triggers'];
         if (num >= 1 && num <= tabs.length) {
           e.preventDefault();
           navigateTab(tabs[num - 1], 'tr-tab');
@@ -141,27 +162,39 @@ export const DesktopLayout: React.FC = () => {
         return (
           <ChatView
             initialPrompt={chatPrompt}
+            initialBotId={chatBotId}
             onNavigateTab={(tab) => navigateTab(tab as DesktopTab, 'tr-push')}
           />
         );
       case 'calendar':
         return (
           <div className="flex-1 flex flex-col h-full overflow-hidden">
-            {/* Agenda Header bar (.sbar) com gatilho #open-book */}
-            <div className="sbar px-6 py-2.5 border-b border-[var(--line)] flex items-center justify-between shrink-0">
-              <span className="text-xs font-medium text-[var(--muted)]">
-                Agenda &amp; Agendamentos
-              </span>
+            {/* Planos Header bar (.sbar) com switcher Dia · Tarefas · Booking */}
+            <div className="sbar px-6 py-2.5 border-b border-[var(--line)] flex items-center justify-between gap-4 shrink-0">
+              <div className="flex items-center gap-4">
+                <span className="text-sm font-semibold text-[var(--ink)]">Planos</span>
+                <div className="inline-flex rounded-full bg-[var(--btn)] p-1 gap-1">
+                  {([
+                    { id: 'day', label: 'Dia' },
+                    { id: 'tasks', label: 'Tarefas' },
+                    { id: 'booking', label: 'Booking' },
+                  ] as const).map((sub) => (
+                    <button
+                      key={sub.id}
+                      type="button"
+                      onClick={() => setPlanosSubTab(sub.id)}
+                      className={`px-3.5 py-1 rounded-full text-xs font-medium transition-colors ${
+                        planosSubTab === sub.id
+                          ? 'bg-[var(--bg)] text-[var(--ink)] shadow-2xs'
+                          : 'text-[var(--muted)] hover:text-[var(--ink)]'
+                      }`}
+                    >
+                      {sub.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div className="flex items-center gap-2">
-                <button
-                  id="open-book"
-                  type="button"
-                  onClick={() => navigateTab('meetings', 'tr-push')}
-                  className="v5-press inline-flex items-center gap-2 h-9 px-4 rounded-full bg-[var(--btn)] text-[var(--ink)] text-xs font-medium hover:opacity-90"
-                >
-                  <Link2 size={14} />
-                  <span>Links de agendamento</span>
-                </button>
                 <button
                   type="button"
                   onClick={() => navigateTab('summaries', 'tr-push')}
@@ -173,7 +206,13 @@ export const DesktopLayout: React.FC = () => {
               </div>
             </div>
             <div className="flex-1 min-h-0 overflow-hidden">
-              <CalendarView onNavigateToSummaries={() => navigateTab('summaries', 'tr-push')} />
+              {planosSubTab === 'day' ? (
+                <CalendarView onNavigateToSummaries={() => navigateTab('summaries', 'tr-push')} />
+              ) : planosSubTab === 'tasks' ? (
+                <TasksView />
+              ) : (
+                <MeetingsView />
+              )}
             </div>
           </div>
         );
@@ -184,7 +223,8 @@ export const DesktopLayout: React.FC = () => {
       case 'triggers':
         return (
           <BotsView
-            onOpenChatWithPrompt={(prompt) => {
+            onOpenChatWithPrompt={(prompt, botId) => {
+              setChatBotId(botId);
               setChatPrompt(prompt);
               navigateTab('chat', 'tr-tab');
             }}
@@ -246,7 +286,7 @@ export const DesktopLayout: React.FC = () => {
                 </div>
                 <h2 className="text-lg font-medium text-[var(--ink)]">Tudo em dia!</h2>
                 <p className="text-sm text-[var(--muted)]">
-                  Novas aprovações de bots, tarefas atrasadas e votações aparecerão aqui.
+                  Novas aprovações de rotinas, tarefas atrasadas e votações aparecerão aqui.
                 </p>
               </div>
             </div>

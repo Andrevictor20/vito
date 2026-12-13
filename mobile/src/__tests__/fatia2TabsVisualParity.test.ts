@@ -58,7 +58,7 @@ describe('Fatia 2 — Paridade Visual das 5 Abas Principais & Tipografia Geist G
     const catalog = fs.readFileSync(path.join(SRC, 'features/bots/components/BotsCatalogTab.tsx'), 'utf8');
     assert.equal(catalog.includes("from 'react-native-reanimated'"), true, 'BotsCatalogTab deve usar Reanimated 4');
     assert.equal(catalog.includes('new Animated.Value'), false);
-    assert.equal(catalog.includes('Personalize corpo, olhos, chapéu e gravata antes de ativar'), true);
+    assert.equal(catalog.includes('Descreva o que deseja acompanhar e defina os canais'), true);
     assert.equal(catalog.includes('backgroundColor: colors.surf, borderColor: colors.hairline'), true);
   });
 });

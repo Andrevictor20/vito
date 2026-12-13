@@ -10,7 +10,7 @@ const WAVE8_FILES = [
   'features/calendar/screens/BookingScreen.tsx',
   'features/calendar/screens/ExecutiveSummariesHubView.tsx',
   'features/notifications/screens/NotificationsScreen.tsx',
-  'features/bots/components/MascotStudioModal.tsx',
+  'components/mascot/MascotStudioModal.tsx',
   'features/calendar/components/booking/MeetingPollSlotItem.tsx',
 ]
 

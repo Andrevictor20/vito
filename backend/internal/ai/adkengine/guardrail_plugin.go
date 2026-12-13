@@ -299,13 +299,14 @@ func (g *GuardrailPlugin) BeforeTool(ctx agent.Context, t tool.Tool, args map[st
 		var pendingID string
 		if g.confirmationGate != nil {
 			previewBytes, _ := json.Marshal(preview)
+			argsJSON := enrichPendingArgsWithBotID(res.Params, execCtx.BotID)
 			p, err := g.confirmationGate.CreatePending(ctx, &service.CreatePendingRequest{
 				UserID:         execCtx.UserID,
 				ThreadID:       execCtx.ThreadID,
 				Channel:        execCtx.Channel,
 				ToolsetName:    string(res.Toolset.Name()),
 				Operation:      res.Operation,
-				ArgumentsJSON:  string(res.Params),
+				ArgumentsJSON:  argsJSON,
 				PreviewJSON:    string(previewBytes),
 				TaintedContext: execCtx.TaintedByUntrustedInput,
 			})

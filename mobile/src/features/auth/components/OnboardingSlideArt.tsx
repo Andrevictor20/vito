@@ -9,7 +9,7 @@ import {
 } from 'react-native'
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg'
 import type { LoginPalette } from '../utils/loginPalette'
-import { MascotVectorRig } from '../../bots/mascot/MascotVectorRig'
+import { MascotVectorRig } from '../../../components/mascot/MascotVectorRig'
 import { Bar, EnterItem, Floaty, TaskRow, usePulse } from './onboardingArtParts'
 import {
   ONBOARDING_FLOAT_MS,

@@ -26,7 +26,7 @@ import { MOTION_CURVES, MOTION_DURATIONS, PRESS_SCALE, hapticFeedback } from '..
 import { useReduceMotion } from '../../theme/vitoMotion';
 import type { MainTabType } from '../../utils/navigation/pagerNavigation';
 
-export type DockTabType = 'chat' | 'calendar' | 'tasks' | 'finance' | 'triggers';
+export type DockTabType = 'chat' | 'calendar' | 'finance' | 'triggers';
 
 export const DOCK_TABS: readonly {
   id: DockTabType;
@@ -34,10 +34,9 @@ export const DOCK_TABS: readonly {
   accessibilityLabel: string;
 }[] = [
   { id: 'chat', label: 'Vito', accessibilityLabel: 'Aba Vito' },
-  { id: 'calendar', label: 'Agenda', accessibilityLabel: 'Aba Agenda' },
-  { id: 'tasks', label: 'Tarefas', accessibilityLabel: 'Aba Tarefas' },
+  { id: 'calendar', label: 'Planos', accessibilityLabel: 'Aba Planos' },
   { id: 'finance', label: 'Finanças', accessibilityLabel: 'Aba Finanças' },
-  { id: 'triggers', label: 'Bots', accessibilityLabel: 'Aba Bots' },
+  { id: 'triggers', label: 'Rotinas', accessibilityLabel: 'Aba Rotinas' },
 ] as const;
 
 interface FloatingTabBarProps {
@@ -69,18 +68,6 @@ const DockSvgIcon: React.FC<{ id: DockTabType; color: string }> = ({ id, color }
           />
         </Svg>
       );
-    case 'tasks':
-      return (
-        <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
-          <Path
-            d="M4 7l2 2 3-4M4 16l2 2 3-4M13 8h7M13 17h7"
-            stroke={color}
-            strokeWidth={2.1}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </Svg>
-      );
     case 'finance':
       return (
         <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
@@ -98,23 +85,19 @@ const DockSvgIcon: React.FC<{ id: DockTabType; color: string }> = ({ id, color }
       return (
         <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
           <Path
-            d="M12 3v3M2 12v2M22 12v2"
+            d="M11 2.5L13.2 8.2L19 10.5L13.2 12.8L11 18.5L8.8 12.8L3 10.5L8.8 8.2L11 2.5Z"
             stroke={color}
             strokeWidth={2.1}
             strokeLinecap="round"
+            strokeLinejoin="round"
           />
-          <Circle cx={12} cy={2.5} r={1} fill={color} />
-          <Rect
-            x={4}
-            y={7}
-            width={16}
-            height={12}
-            rx={4}
+          <Path
+            d="M19 15.5L20 18L22.5 19L20 20L19 22.5L18 20L15.5 19L18 18L19 15.5Z"
             stroke={color}
             strokeWidth={2.1}
+            strokeLinecap="round"
+            strokeLinejoin="round"
           />
-          <Circle cx={9.2} cy={13} r={1.3} fill={color} />
-          <Circle cx={14.8} cy={13} r={1.3} fill={color} />
         </Svg>
       );
   }

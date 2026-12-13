@@ -21,7 +21,7 @@ export interface BotDetailsTabProps {
   bot: Bot;
   runningNow: boolean;
   onRunNow: () => void;
-  onOpenAppearance: () => void;
+  onTalkWithVito?: () => void;
   onOpenAddSkill: () => void;
   onOpenAddAction: () => void;
   onOpenModelPicker: () => void;
@@ -36,7 +36,7 @@ export const BotDetailsTab: React.FC<BotDetailsTabProps> = ({
   bot,
   runningNow,
   onRunNow,
-  onOpenAppearance,
+  onTalkWithVito,
   onOpenAddSkill,
   onOpenAddAction,
   onOpenModelPicker,
@@ -55,38 +55,41 @@ export const BotDetailsTab: React.FC<BotDetailsTabProps> = ({
     <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
       {/* Resumo da função + Executar agora */}
       <View style={[styles.card, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
-        <Text style={[styles.sectionLabel, { color: colors.muted }]}>Função do bot</Text>
+        <Text style={[styles.sectionLabel, { color: colors.muted }]}>Função da rotina</Text>
         <Text style={[styles.goalText, { color: colors.ink }]}>{bot.goal}</Text>
-        <TouchableOpacity
-          style={[styles.primaryBtn, { backgroundColor: colors.ink }]}
-          onPress={onRunNow}
-          disabled={runningNow}
-        >
-          {runningNow ? (
-            <ActivityIndicator size="small" color={colors.bg} />
-          ) : (
-            <ProtoUiIcon name="play-arrow" size={18} color={colors.bg} />
+        <View style={styles.heroActions}>
+          <TouchableOpacity
+            style={[styles.primaryBtn, styles.heroBtnFlex, { backgroundColor: colors.ink }]}
+            onPress={onRunNow}
+            disabled={runningNow}
+          >
+            {runningNow ? (
+              <ActivityIndicator size="small" color={colors.bg} />
+            ) : (
+              <ProtoUiIcon name="play-arrow" size={18} color={colors.bg} />
+            )}
+            <Text style={[styles.primaryBtnText, { color: colors.bg }]}>
+              {runningNow ? 'Executando...' : 'Executar agora'}
+            </Text>
+          </TouchableOpacity>
+          {onTalkWithVito && (
+            <TouchableOpacity
+              style={[
+                styles.secondaryBtn,
+                styles.heroBtnFlex,
+                { backgroundColor: colors.bg, borderColor: colors.line },
+              ]}
+              onPress={onTalkWithVito}
+              accessibilityLabel="Conversar sobre rotina"
+            >
+              <ProtoUiIcon name="auto-awesome" size={16} color={colors.ink} />
+              <Text style={[styles.secondaryBtnText, { color: colors.ink }]}>
+                Conversar sobre rotina
+              </Text>
+            </TouchableOpacity>
           )}
-          <Text style={[styles.primaryBtnText, { color: colors.bg }]}>
-            {runningNow ? 'Executando...' : 'Executar agora'}
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Aparência -> #s-mascot */}
-      <TouchableOpacity
-        style={[styles.rowCard, { backgroundColor: colors.surf, borderColor: colors.hairline }]}
-        onPress={onOpenAppearance}
-      >
-        <ProtoUiIcon name="palette" size={20} color={colors.ink} />
-        <View style={styles.rowCol}>
-          <Text style={[styles.rowTitle, { color: colors.ink }]}>Aparência</Text>
-          <Text style={[styles.rowSub, { color: colors.muted }]}>
-            Editar nome, função e cores do mascote
-          </Text>
         </View>
-        <ProtoUiIcon name="chevron-right" size={20} color={colors.muted} />
-      </TouchableOpacity>
+      </View>
 
       {/* Acordeão 1: Ações e Habilidades */}
       <View style={[styles.accordion, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
@@ -297,7 +300,7 @@ export const BotDetailsTab: React.FC<BotDetailsTabProps> = ({
             {(bot.memories ?? []).length > 0 && (
               <>
                 <Text style={[styles.sectionLabel, { color: colors.muted, marginTop: 8 }]}>
-                  MEMÓRIA DO BOT
+                  MEMÓRIA DA ROTINA
                 </Text>
                 {(bot.memories ?? []).map((m) => (
                   <Text key={m.id} style={[styles.rowSub, { color: colors.ink }]}>
@@ -323,13 +326,13 @@ export const BotDetailsTab: React.FC<BotDetailsTabProps> = ({
         )}
       </View>
 
-      {/* Excluir bot */}
+      {/* Excluir rotina */}
       <TouchableOpacity
         style={[styles.deleteBtn, { borderColor: colors.red, backgroundColor: colors.redBg }]}
         onPress={onDeleteBot}
       >
         <ProtoUiIcon name="delete-outline" size={18} color={colors.red} />
-        <Text style={[styles.deleteBtnText, { color: colors.red }]}>Excluir bot</Text>
+        <Text style={[styles.deleteBtnText, { color: colors.red }]}>Excluir rotina</Text>
       </TouchableOpacity>
     </ScrollView>
   );
@@ -340,8 +343,12 @@ const styles = StyleSheet.create({
   card: { borderRadius: 20, borderWidth: 1, padding: 14, gap: 10 },
   sectionLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 0.7 },
   goalText: { fontSize: 14, lineHeight: 20 },
-  primaryBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 11, borderRadius: 999 },
+  heroActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  heroBtnFlex: { flex: 1, minWidth: 140 },
+  primaryBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 11, paddingHorizontal: 14, borderRadius: 999 },
   primaryBtnText: { fontSize: 14, fontWeight: '700' },
+  secondaryBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 11, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1 },
+  secondaryBtnText: { fontSize: 13.5, fontWeight: '700' },
   rowCard: { flexDirection: 'row', alignItems: 'center', padding: 14, borderRadius: 18, borderWidth: 1, gap: 12 },
   rowCol: { flex: 1, gap: 2 },
   rowTitle: { fontSize: 15, fontWeight: '700' },

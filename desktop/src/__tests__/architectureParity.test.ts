@@ -62,15 +62,25 @@ describe('Paridade Arquitetural Desktop ↔ Mobile (Plano 13)', () => {
 
     const desktopCards = fs.readdirSync(desktopCardsDir);
 
-    // Mapeamento de possíveis equivalências de nomes
+    // Mapeamento de possíveis equivalências de nomes e shells internos do mobile
     const nameAliases: Record<string, string[]> = {
       'WhatsAppMessageInlineCard.tsx': ['WhatsAppMessageInlineCard.tsx', 'WhatsAppMessageCard.tsx'],
       'GmailMessageInlineCard.tsx': ['GmailMessageInlineCard.tsx', 'GmailMessageCard.tsx'],
     };
+    const groupedEquivalents: Record<string, string[]> = {
+      'FinanceInlineCards.tsx': ['FinanceSummaryCard.tsx', 'SpendingLimitAlertCard.tsx'],
+    };
+    const mobileOnlyShells = new Set(['BaseInlineCard.tsx', 'MessagePreviewCardShell.tsx']);
 
     const missingCards: string[] = [];
 
     for (const card of mobileCards) {
+      if (mobileOnlyShells.has(card)) continue;
+      if (groupedEquivalents[card]) {
+        const missingGroup = groupedEquivalents[card].filter((name) => !desktopCards.includes(name));
+        missingCards.push(...missingGroup);
+        continue;
+      }
       const allowedNames = nameAliases[card] || [card];
       const hasMatch = allowedNames.some((alias) => desktopCards.includes(alias));
       if (!hasMatch) {

@@ -6,7 +6,6 @@ import { Header, HeaderRoundButton } from '../components/common/Header';
 import { chatPromptBus, dataSync, tabNavigationBus } from '../services/dataSync';
 import { BotsScreen } from '../features/bots/screens/BotsScreen';
 import { ChatScreen, ChatScreenRef } from '../features/chat/screens/ChatScreen';
-import { TasksScreen } from '../features/tasks/screens/TasksScreen';
 import type { MainTabType } from '../utils/navigation/pagerNavigation';
 import { useHomeDataContext } from './HomeDataProvider';
 import { navigationRef } from './navigationRef';
@@ -131,84 +130,11 @@ export const useRadarPushSync = (onSelectTab: (tab: MainTabType) => void) => {
   }, [onSelectTab]);
 };
 
-export const TasksTabScreen: React.FC = () => {
-  const home = useHomeDataContext();
-  const pendingTodos = home.todos.filter((t) => t.status !== 'completed');
-  const completedList = home.todos.filter((t) => t.status === 'completed');
-  const [createRequestId] = useState(0);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-
-  const now = Date.now();
-  const dayStart = new Date(now);
-  dayStart.setHours(0, 0, 0, 0);
-  const overdue = pendingTodos.filter((t) => {
-    if (!t.due_date) return false;
-    const ms = new Date(t.due_date.length === 10 ? `${t.due_date}T23:59:59` : t.due_date).getTime();
-    return !Number.isNaN(ms) && ms < dayStart.getTime();
-  }).length;
-  const subtitle = `${pendingTodos.length} ativas · ${overdue} atrasadas · ${completedList.length} concluídas`;
-
-  return (
-    <View style={tabStyles.tabRoot}>
-      <Header
-        activeTab="tasks"
-        align="left"
-        subtitle={subtitle}
-        showSearchButton={true}
-        searchOpen={searchOpen}
-        onToggleSearch={() => setSearchOpen((prev) => !prev)}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        searchPlaceholder="Pesquisar tarefas..."
-        contextualActions={
-          <HeaderRoundButton
-            icon="auto-awesome"
-            variant="primary"
-            onPress={() =>
-              chatPromptBus.askAssistant(
-                'Quero criar uma nova tarefa. Me pergunte o título e o prazo, ou sugira como organizar minhas pendências de hoje.',
-              )
-            }
-            accessibilityLabel="Pedir ao Vito: nova tarefa"
-            size={20}
-          />
-        }
-      />
-      <TasksScreen
-        todos={home.todos}
-        pendingTodos={pendingTodos}
-        completedTodosList={completedList}
-        completedCount={completedList.length}
-        loading={home.loading}
-        refreshing={home.refreshing}
-        onRefresh={home.onRefresh}
-        onToggleTodo={home.handleToggleTodo}
-        onDeleteTodo={home.handleDeleteTodo}
-        onToggleSubtask={home.handleToggleSubtask}
-        onAddSubtask={home.handleAddSubtask}
-        onDeleteSubtask={home.handleDeleteSubtask}
-        onSaveTodoFull={home.handleCreateTodo}
-        onUpdateTodoFull={home.handleUpdateTodo}
-        onOpenEventCreate={(title, date) =>
-          chatPromptBus.askAssistant(
-            `Agendar compromisso na agenda para a pendência "${title}"${date ? ` no dia ${date}` : ''}.`,
-          )
-        }
-        createRequestId={createRequestId}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        searchOpen={searchOpen}
-      />
-    </View>
-  );
-};
-
 export const BotsTabScreen: React.FC<{
   onSubViewChange: (inSubView: boolean) => void;
 }> = ({ onSubViewChange }) => {
   const [inSubView, setInSubView] = useState(false);
-  const [subtitle, setSubtitle] = useState('Mini assistentes, cada um com uma função só');
+  const [subtitle, setSubtitle] = useState('O que o Vito acompanha e faz por você');
   const [createRequestId, setCreateRequestId] = useState(0);
 
   const handleSubViewChange = (sub: boolean) => {
@@ -229,7 +155,7 @@ export const BotsTabScreen: React.FC<{
               icon="auto-awesome"
               variant="primary"
               onPress={() => setCreateRequestId((n) => n + 1)}
-              accessibilityLabel="Novo bot"
+              accessibilityLabel="Nova rotina"
               size={20}
             />
           )

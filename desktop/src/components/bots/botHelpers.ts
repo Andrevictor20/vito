@@ -1,7 +1,9 @@
 import { ActionPolicy, Bot, BotAppStatus, isAlwaysAskAction } from '../../types/bot';
 
+export const ROUTINES_DEFAULT_SUBTITLE = 'O que o Vito acompanha e faz por você';
+
 /**
- * Gera o subtítulo dinâmico da tela Bots (AC-14).
+ * Gera o subtítulo dinâmico da tela Rotinas (AC-14 / ROT-08).
  */
 export function getBotsHeaderSubtitle(bots: Bot[]): string {
   const totalPending = bots.reduce((sum, b) => sum + (b.pending?.length || 0), 0);
@@ -10,7 +12,7 @@ export function getBotsHeaderSubtitle(bots: Bot[]): string {
       ? '1 ação aguarda sua aprovação'
       : `${totalPending} ações aguardam sua aprovação`;
   }
-  return 'Mini assistentes, cada um com uma função só';
+  return ROUTINES_DEFAULT_SUBTITLE;
 }
 
 /**
@@ -61,8 +63,8 @@ export function getBotAppsFooter(bot: Bot, globalApps?: BotAppStatus[]): BotAppS
 }
 
 export const VITO_CHIP_PROMPTS: Array<{ label: string; prompt: string }> = [
-  { label: 'Resumo da manhã', prompt: 'Vito, cria um bot para me dar um resumo da manhã todo dia às 7h30.' },
-  { label: 'Hora de sair', prompt: 'Vito, cria um bot para me avisar a hora de sair para meus compromissos.' },
-  { label: 'Editais', prompt: 'Vito, cria um bot para garimpar novos editais e preparar prazos.' },
-  { label: 'Fatura', prompt: 'Vito, cria um bot para ler faturas no meu e-mail e criar tarefas antes do vencimento.' },
+  { label: 'Resumo da manhã', prompt: 'Vito, cria uma rotina para me dar um resumo da manhã todo dia às 7h30.' },
+  { label: 'Hora de sair', prompt: 'Vito, cria uma rotina para me avisar a hora de sair para meus compromissos.' },
+  { label: 'Editais', prompt: 'Vito, cria uma rotina para garimpar novos editais e preparar prazos.' },
+  { label: 'Fatura', prompt: 'Vito, cria uma rotina para ler faturas no meu e-mail e criar tarefas antes do vencimento.' },
 ];

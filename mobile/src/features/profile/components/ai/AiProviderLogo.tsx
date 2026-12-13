@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTheme } from '../../../../context/ThemeContext';
 import { BrandLogo } from '../../../../icons/IconRegistry';
-import { MascotVectorRig } from '../../../bots/mascot/MascotVectorRig';
+import { MascotVectorRig } from '../../../../components/mascot/MascotVectorRig';
 import type { AIProviderKey } from '../../../../types/aiProviders';
 
 export interface AiProviderLogoProps {

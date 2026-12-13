@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Play, Palette, Trash2, Plus, Lock, Cpu, ChevronDown } from 'lucide-react';
+import { Play, Sparkles, Trash2, Plus, Lock, Cpu, ChevronDown } from 'lucide-react';
 import { ActionPolicy, Bot, BotMemory, isAlwaysAskAction } from '../../types/bot';
 import { VitoSwitch } from '../ui/VitoSwitch';
 import { getAllowedPolicyOptions, getAppMeta } from './botHelpers';
@@ -9,7 +9,7 @@ interface BotDetailDetailsTabProps {
   memories: BotMemory[];
   running?: boolean;
   onRunNow: () => Promise<void>;
-  onOpenMascotEdit: () => void;
+  onTalkWithVito?: () => void;
   onUpdateActionPolicy: (actionKey: string, policy: ActionPolicy, alwaysAsk?: boolean) => Promise<void>;
   onOpenAddAction: () => void;
   onOpenAddSkill: () => void;
@@ -27,7 +27,7 @@ export const BotDetailDetailsTab: React.FC<BotDetailDetailsTabProps> = ({
   memories,
   running = false,
   onRunNow,
-  onOpenMascotEdit,
+  onTalkWithVito,
   onUpdateActionPolicy,
   onOpenAddAction,
   onOpenAddSkill,
@@ -63,37 +63,31 @@ export const BotDetailDetailsTab: React.FC<BotDetailDetailsTabProps> = ({
           <p className="text-sm font-medium text-[var(--ink)] mt-1">{bot.goal}</p>
         </div>
 
-        <button
-          type="button"
-          disabled={running}
-          onClick={onRunNow}
-          className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[var(--ink)] text-[var(--bg)] text-sm font-bold hover:opacity-90 disabled:opacity-50"
-        >
-          <Play size={15} />
-          {running ? 'Executando...' : 'Executar agora'}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={running}
+            onClick={onRunNow}
+            className="flex-1 min-w-[140px] inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[var(--ink)] text-[var(--bg)] text-sm font-bold hover:opacity-90 disabled:opacity-50"
+          >
+            <Play size={15} />
+            {running ? 'Executando...' : 'Executar agora'}
+          </button>
+          {onTalkWithVito && (
+            <button
+              type="button"
+              onClick={onTalkWithVito}
+              className="flex-1 min-w-[160px] inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-[var(--ink)] text-sm font-bold hover:bg-[var(--btn)]"
+            >
+              <Sparkles size={15} />
+              Conversar sobre rotina
+            </button>
+          )}
+        </div>
         <p className="text-[11px] text-[var(--muted)] text-center">
           Um teste faz o trabalho de verdade. Ações que alteram algo continuam pedindo aprovação.
         </p>
       </div>
-
-      {/* Aparência */}
-      <button
-        type="button"
-        onClick={onOpenMascotEdit}
-        className="w-full flex items-center justify-between p-3.5 rounded-2xl border border-[var(--line)] bg-[var(--bg)] hover:bg-[var(--surf)] transition-colors"
-      >
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-[var(--purple-bg)] text-[var(--purple)] flex items-center justify-center">
-            <Palette size={18} />
-          </div>
-          <div className="text-left">
-            <div className="text-sm font-bold text-[var(--ink)]">Aparência</div>
-            <div className="text-xs text-[var(--muted)]">Editar nome, função, preset e 6 cores do mascote</div>
-          </div>
-        </div>
-        <span className="text-xs font-bold text-[var(--blue)]">Editar</span>
-      </button>
 
       {/* Acordeão 1: Ações & Habilidades */}
       <details open className="v-fold rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3.5">
@@ -322,18 +316,18 @@ export const BotDetailDetailsTab: React.FC<BotDetailDetailsTabProps> = ({
         </div>
       </details>
 
-      {/* Excluir bot */}
+      {/* Excluir rotina */}
       {!confirmDelete ? (
         <button
           type="button"
           onClick={() => setConfirmDelete(true)}
           className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-2xl border border-[var(--red)]/40 text-[var(--red)] text-xs font-bold hover:bg-[var(--red-bg)] transition-colors"
         >
-          <Trash2 size={14} /> Excluir bot
+          <Trash2 size={14} /> Excluir rotina
         </button>
       ) : (
         <div className="p-3 rounded-2xl border border-[var(--red)]/50 bg-[var(--red-bg)] flex items-center justify-between gap-2">
-          <span className="text-xs font-bold text-[var(--red)]">Excluir este bot?</span>
+          <span className="text-xs font-bold text-[var(--red)]">Excluir esta rotina?</span>
           <div className="flex gap-2">
             <button
               type="button"

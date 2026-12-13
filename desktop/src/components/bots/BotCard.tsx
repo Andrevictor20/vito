@@ -3,8 +3,7 @@ import { ChevronRight, AlertCircle } from 'lucide-react';
 import { Bot, BotAppStatus, isAlwaysAskAction } from '../../types/bot';
 import { PendingDecision } from '../../services/api/bots/botsApi';
 import { VitoSwitch } from '../ui/VitoSwitch';
-import { BotMascotRig } from './BotMascotRig';
-import { getBotAnimState, parseBotSkin } from './mascotPalettes';
+import { RoutineIconBadge } from './RoutineIconBadge';
 import { getAppMeta, getBotAppsFooter } from './botHelpers';
 
 interface BotCardProps {
@@ -28,15 +27,11 @@ export const BotCard: React.FC<BotCardProps> = ({
   bot,
   globalApps,
   selected = false,
-  busy = false,
-  happy = false,
   onSelect,
   onToggle,
   onResolvePending,
 }) => {
   const isActive = bot.status !== 'paused';
-  const skin = parseBotSkin(bot);
-  const animState = getBotAnimState(bot, { busy, happy });
   const triggerLabel = bot.triggers?.[0]?.label || bot.frequency || 'Sob demanda';
   const appsList = getBotAppsFooter(bot, globalApps);
   const actionsCount = bot.actions_summary?.total ?? bot.actions?.length ?? 0;
@@ -60,11 +55,9 @@ export const BotCard: React.FC<BotCardProps> = ({
           : 'bg-[var(--bg)] border-[var(--line)] hover:border-[var(--muted)]'
       } ${!isActive ? 'opacity-75' : ''}`}
     >
-      {/* Topo do card .bcx */}
+      {/* Topo do card editorial (sem mini-mascote) */}
       <div className="flex items-start gap-3.5">
-        <div className="w-[60px] h-[60px] rounded-2xl bg-[var(--surf)] border border-[var(--line)] flex items-center justify-center shrink-0 overflow-hidden">
-          <BotMascotRig skin={skin} state={animState} size={56} animated={false} />
-        </div>
+        <RoutineIconBadge icon={bot.icon} color={bot.color} category={bot.category} size="md" />
 
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between gap-2">

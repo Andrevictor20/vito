@@ -28,11 +28,11 @@ describe('Fatia 1 (Base Global) — Paleta Light/Dark, Mascote Skia+Reanimated 4
   });
 
   it('Mascote (MascotVectorRig): 100% UI thread via Reanimated 4 + GPU Skia nativo', () => {
-    const builders = readSrc('features/bots/mascot/mascotAnimationBuilders.ts');
-    const hook = readSrc('features/bots/mascot/useMascotAnimation.ts');
-    const rig = readSrc('features/bots/mascot/MascotVectorRig.tsx');
-    const skiaNative = readSrc('features/bots/mascot/MascotSkiaCanvas.native.tsx');
-    const geom = readSrc('features/bots/mascot/mascotGeometry.ts');
+    const builders = readSrc('components/mascot/mascotAnimationBuilders.ts');
+    const hook = readSrc('components/mascot/useMascotAnimation.ts');
+    const rig = readSrc('components/mascot/MascotVectorRig.tsx');
+    const skiaNative = readSrc('components/mascot/MascotSkiaCanvas.native.tsx');
+    const geom = readSrc('components/mascot/mascotGeometry.ts');
 
     assert.equal(builders.includes("from 'react-native-reanimated'"), true);
     assert.equal(builders.includes('useNativeDriver: false'), false);

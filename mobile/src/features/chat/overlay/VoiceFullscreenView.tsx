@@ -10,7 +10,7 @@ import {
 import Svg, { Defs, RadialGradient, Circle, Stop, Path, Rect } from 'react-native-svg';
 import { useTheme } from '../../../context/ThemeContext';
 import { VitoMascot } from '../../../components/common/VitoMascot';
-import { voiceStateToMascotAnim } from '../../bots/mascot/mascotPalettes';
+import { voiceStateToMascotAnim } from '../../../components/mascot/mascotPalettes';
 import {
   ConversationState,
   formatVoiceDuration,

@@ -22,7 +22,7 @@ import {
   filterAgendaEvents,
 } from '../utils/agendaFilter';
 import { isAllDayEvent } from '../utils/calendarDateUtils';
-import type { Event } from '../../../types';
+import type { Event, Todo } from '../../../types';
 
 export interface AgendaViewProps {
   events: Event[];
@@ -47,6 +47,10 @@ export interface AgendaViewProps {
   filters?: AgendaFilterState;
   onFiltersChange?: (f: AgendaFilterState) => void;
   onReserveStudyBlock?: () => void;
+  todayTodos?: Todo[];
+  onToggleTodo?: (id: string) => void;
+  onOpenTasks?: () => void;
+  onResolveTodoWithVito?: (todo: Todo) => void;
 }
 
 const DF_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -77,6 +81,10 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
   onOpenSummaries,
   filters: controlledFilters,
   onFiltersChange: controlledOnFiltersChange,
+  todayTodos = [],
+  onToggleTodo,
+  onOpenTasks,
+  onResolveTodoWithVito,
 }) => {
   const { colors, isDark } = useTheme();
   const [internalFilters, setInternalFilters] = useState<AgendaFilterState>(DEFAULT_AGENDA_FILTER);
@@ -246,6 +254,82 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
             )}
             </StaggerItem>
 
+            {/* Bloco compacto Tarefas de hoje (Plano 13 · fusão Tarefas -> Planos) */}
+            {(todayTodos.length > 0 || onOpenTasks) && (
+              <StaggerItem index={2}>
+                <View
+                  style={[
+                    styles.todayTasksCard,
+                    { backgroundColor: colors.surf, borderColor: colors.hairline },
+                  ]}
+                >
+                  <View style={styles.todayTasksHead}>
+                    <Text style={[styles.todayTasksTitle, { color: colors.ink }]}>
+                      Tarefas de hoje
+                    </Text>
+                    {onOpenTasks && (
+                      <TouchableOpacity onPress={onOpenTasks} activeOpacity={0.75}>
+                        <Text style={[styles.todayTasksLink, { color: colors.blue }]}>
+                          Ver todas →
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+
+                  {todayTodos.length === 0 ? (
+                    <Text style={[styles.todayTasksEmpty, { color: colors.muted }]}>
+                      Nenhuma tarefa pendente para hoje.
+                    </Text>
+                  ) : (
+                    todayTodos.slice(0, 3).map((todo) => (
+                      <View key={todo.id} style={styles.todayTaskRow}>
+                        <TouchableOpacity
+                          style={[
+                            styles.todayTaskCheck,
+                            {
+                              borderColor: todo.status === 'completed' ? colors.purple : colors.muted,
+                              backgroundColor: todo.status === 'completed' ? colors.purple : 'transparent',
+                            },
+                          ]}
+                          onPress={() => onToggleTodo?.(todo.id)}
+                          accessibilityRole="checkbox"
+                          accessibilityState={{ checked: todo.status === 'completed' }}
+                          accessibilityLabel={`Concluir ${todo.title}`}
+                        >
+                          {todo.status === 'completed' && (
+                            <ProtoUiIcon name="check" size={12} color={colors.bg} />
+                          )}
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                          style={{ flex: 1 }}
+                          onPress={() => onOpenTasks?.()}
+                          activeOpacity={0.75}
+                        >
+                          <Text
+                            style={[styles.todayTaskText, { color: colors.ink }]}
+                            numberOfLines={1}
+                          >
+                            {todo.title}
+                          </Text>
+                        </TouchableOpacity>
+
+                        {onResolveTodoWithVito && (
+                          <TouchableOpacity
+                            style={[styles.todayTaskVitoBtn, { backgroundColor: colors.btn }]}
+                            onPress={() => onResolveTodoWithVito(todo)}
+                            accessibilityLabel={`Resolver ${todo.title} com Vito`}
+                          >
+                            <ProtoUiIcon name="auto-awesome" size={13} color={colors.blue} />
+                          </TouchableOpacity>
+                        )}
+                      </View>
+                    ))
+                  )}
+                </View>
+              </StaggerItem>
+            )}
+
             {/* Card Resumos da semana (.vsum do protótipo) */}
             {onOpenSummaries && (
               <StaggerItem index={3}>
@@ -300,4 +384,55 @@ const styles = StyleSheet.create({
   emptyFilterSub: { fontFamily: tokens.typography.family.regular, fontSize: 13, marginTop: 2 },
   clearLinkText: { fontFamily: tokens.typography.family.semibold, fontSize: 13 },
   nextSection: { marginTop: 10 },
+  todayTasksCard: {
+    marginTop: 14,
+    borderRadius: 22,
+    borderWidth: 1,
+    padding: 14,
+    gap: 10,
+  },
+  todayTasksHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  todayTasksTitle: {
+    fontFamily: 'Geist_500Medium',
+    fontSize: 15,
+    fontWeight: '500',
+  },
+  todayTasksLink: {
+    fontFamily: 'Geist_500Medium',
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  todayTasksEmpty: {
+    fontFamily: 'Geist',
+    fontSize: 13,
+  },
+  todayTaskRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 32,
+  },
+  todayTaskCheck: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1.8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  todayTaskText: {
+    fontFamily: 'Geist',
+    fontSize: 14,
+  },
+  todayTaskVitoBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

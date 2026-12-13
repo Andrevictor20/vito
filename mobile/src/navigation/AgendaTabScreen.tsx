@@ -1,18 +1,19 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, Text, TouchableOpacity } from 'react-native';
 import { Header, HeaderRoundButton } from '../components/common/Header';
 import { ExecutiveSummariesHubView } from '../features/calendar/screens/ExecutiveSummariesHubView';
 import { FullMonthCalendarView } from '../features/calendar/components/FullMonthCalendarView';
 import { AgendaView } from '../features/calendar/components/AgendaView';
 import { AgendaFilterModal } from '../features/calendar/components/AgendaFilterModal';
+import { BookingScreen } from '../features/calendar/screens/BookingScreen';
+import { TasksScreen } from '../features/tasks/screens/TasksScreen';
 import { SmartActionSheetModal } from '../components/ui/SmartActionSheetModal';
 import { buildAgendaSmartActions, formatEventSubtitle } from '../utils/formatting/smartActionBuilders';
 import { useHomeDataContext } from './HomeDataProvider';
 import { useTheme } from '../context/ThemeContext';
 import { SectionTransition } from '../components/common/SectionTransition';
 import { useReduceMotion } from '../theme/vitoMotion';
-import { chatPromptBus, tabNavigationBus } from '../services/dataSync';
-import { navigateToTab } from './navigationRef';
+import { chatPromptBus } from '../services/dataSync';
 import {
   AgendaFilterState,
   DEFAULT_AGENDA_FILTER,
@@ -21,12 +22,23 @@ import {
 } from '../features/calendar/utils/agendaFilter';
 import type { Event } from '../types';
 
+export type PlanosSubTab = 'day' | 'tasks' | 'booking';
+
+const PLANOS_SUBTABS: readonly { id: PlanosSubTab; label: string }[] = [
+  { id: 'day', label: 'Dia' },
+  { id: 'tasks', label: 'Tarefas' },
+  { id: 'booking', label: 'Booking' },
+];
+
 export interface AgendaTabScreenProps {
   onSubViewChange: (inSubView: boolean) => void;
   onModalChange: (open: boolean) => void;
   showSummaries: boolean;
   setShowSummaries: (val: boolean) => void;
   keyboardOpen: boolean;
+  subTab?: PlanosSubTab;
+  onChangeSubTab?: (sub: PlanosSubTab) => void;
+  onBookingSubViewChange?: (inSub: boolean) => void;
 }
 
 export const AgendaTabScreen: React.FC<AgendaTabScreenProps> = ({
@@ -35,14 +47,28 @@ export const AgendaTabScreen: React.FC<AgendaTabScreenProps> = ({
   showSummaries,
   setShowSummaries,
   keyboardOpen,
+  subTab: controlledSubTab,
+  onChangeSubTab,
+  onBookingSubViewChange,
 }) => {
   const home = useHomeDataContext();
   const { colors } = useTheme();
   const reduceMotion = useReduceMotion();
+  const [internalSubTab, setInternalSubTab] = useState<PlanosSubTab>('day');
+  const activeSubTab = controlledSubTab ?? internalSubTab;
+  const setSubTab = useCallback(
+    (next: PlanosSubTab) => {
+      if (onChangeSubTab) onChangeSubTab(next);
+      else setInternalSubTab(next);
+    },
+    [onChangeSubTab]
+  );
+
   const [showFullCalendar, setShowFullCalendar] = useState(false);
 
   // Estados de busca retrátil e modal de filtros (vito-telas.html)
   const [searchOpen, setSearchOpen] = useState(false);
+  const [taskSearchQuery, setTaskSearchQuery] = useState('');
   const [filters, setFilters] = useState<AgendaFilterState>(DEFAULT_AGENDA_FILTER);
   const [filterModalVisible, setFilterModalVisible] = useState(false);
   const [actionEvent, setActionEvent] = useState<Event | null>(null);
@@ -73,11 +99,43 @@ export const AgendaTabScreen: React.FC<AgendaTabScreenProps> = ({
   const handleCreatePrompt = useCallback(() => {
     setShowSummaries(false);
     setShowFullCalendar(false);
+    if (activeSubTab === 'tasks') {
+      chatPromptBus.askAssistant(
+        'Quero criar uma nova tarefa. Me pergunte o título e o prazo, ou sugira como organizar minhas pendências de hoje.',
+      );
+      return;
+    }
+    if (activeSubTab === 'booking') {
+      chatPromptBus.askAssistant(
+        'Quero criar um novo link de agendamento ou votação de reunião.',
+      );
+      return;
+    }
     chatPromptBus.askAssistant('Quero agendar um novo compromisso na minha agenda. Me pergunte título, data e horário.');
-  }, []);
+  }, [activeSubTab, setShowSummaries]);
 
-  // Subtítulo editorial compacto igual ao protótipo: "Sex, 23 out · X eventos"
-  const dateSubtitle = useMemo(() => {
+  const pendingTodos = useMemo(() => home.todos.filter((t) => t.status !== 'completed'), [home.todos]);
+  const completedTodosList = useMemo(() => home.todos.filter((t) => t.status === 'completed'), [home.todos]);
+  const todayTodos = useMemo(() => {
+    const todayIso = new Date().toISOString().slice(0, 10);
+    return pendingTodos.filter((t) => !t.due_date || t.due_date.slice(0, 10) <= todayIso);
+  }, [pendingTodos]);
+
+  // Subtítulo dinâmico por sub-aba (Dia · Tarefas · Booking)
+  const headerSubtitle = useMemo(() => {
+    if (activeSubTab === 'tasks') {
+      const dayStart = new Date();
+      dayStart.setHours(0, 0, 0, 0);
+      const overdue = pendingTodos.filter((t) => {
+        if (!t.due_date) return false;
+        const ms = new Date(t.due_date.length === 10 ? `${t.due_date}T23:59:59` : t.due_date).getTime();
+        return !Number.isNaN(ms) && ms < dayStart.getTime();
+      }).length;
+      return `${pendingTodos.length} ativas · ${overdue} atrasadas · ${completedTodosList.length} concluídas`;
+    }
+    if (activeSubTab === 'booking') {
+      return 'Links e votações de horário';
+    }
     const today = new Date();
     const wk = today
       .toLocaleDateString('pt-BR', { weekday: 'short' })
@@ -89,74 +147,140 @@ export const AgendaTabScreen: React.FC<AgendaTabScreenProps> = ({
     const evCount = home.dayEvents.length;
     const evLabel = evCount === 1 ? '1 evento' : `${evCount} eventos`;
     return `${wkCap}, ${today.getDate()} ${mo} · ${evLabel}`;
-  }, [home.dayEvents.length]);
+  }, [activeSubTab, home.dayEvents.length, pendingTodos, completedTodosList.length]);
 
   return (
     <View style={[styles.tabRoot, { backgroundColor: colors.surface }]}>
-      {/* Header editorial fiel a vito-telas.html:
-          - Título H1 "Agenda", subtítulo com data
-          - Botões circulares no topo (.acts):
-            * Lupa circular de busca
-            * Botão circular de Resumos (.rb)
-            * Botão circular primário com ícone Spark de IA (.rb.pri)
-      */}
       <Header
         activeTab="calendar"
         align="left"
-        subtitle={dateSubtitle}
-        showSearchButton={true}
+        subtitle={headerSubtitle}
+        showSearchButton={activeSubTab !== 'booking'}
         searchOpen={searchOpen}
         onToggleSearch={() => setSearchOpen((prev) => !prev)}
-        searchQuery={filters.query}
-        onSearchChange={(q) => setFilters((f) => ({ ...f, query: q }))}
-        searchPlaceholder="Pesquisar eventos, locais..."
-        onPressFilter={() => setFilterModalVisible(true)}
-        hasActiveFilters={activeFilterCount > 0}
+        searchQuery={activeSubTab === 'tasks' ? taskSearchQuery : filters.query}
+        onSearchChange={(q) => {
+          if (activeSubTab === 'tasks') setTaskSearchQuery(q);
+          else setFilters((f) => ({ ...f, query: q }));
+        }}
+        searchPlaceholder={activeSubTab === 'tasks' ? 'Pesquisar tarefas...' : 'Pesquisar eventos, locais...'}
+        onPressFilter={activeSubTab === 'day' ? () => setFilterModalVisible(true) : undefined}
+        hasActiveFilters={activeSubTab === 'day' && activeFilterCount > 0}
+        onPressBooking={() => setSubTab('booking')}
         contextualActions={
           <HeaderRoundButton
             icon="auto-awesome"
             onPress={handleCreatePrompt}
-            accessibilityLabel="Pedir ao Vito: novo evento"
+            accessibilityLabel={
+              activeSubTab === 'tasks'
+                ? 'Pedir ao Vito: nova tarefa'
+                : activeSubTab === 'booking'
+                  ? 'Pedir ao Vito: novo link'
+                  : 'Pedir ao Vito: novo evento'
+            }
             variant="primary"
             size={20}
           />
         }
       />
 
-      <AgendaView
-        events={home.events}
-        loading={home.loading}
-        refreshing={home.refreshing}
-        onRefresh={home.onRefresh}
-        selectedDate={home.selectedDate}
-        onSelectDate={home.setSelectedDate}
-        dayEvents={home.dayEvents}
-        upcomingEvents={home.upcomingEvents}
-        eventDates={home.eventDates}
-        totalTodos={home.todos.length}
-        completedTodos={home.todos.filter((t) => t.status === 'completed').length}
-        isTodaySelected={home.isTodaySelected}
-        isKeyboardOpen={keyboardOpen}
-        onDeleteEvent={home.handleDeleteEvent}
-        onEditEvent={handleEventAction}
-        onAiEvent={handleEventAction}
-        onCreateEvent={handleCreatePrompt}
-        onOpenFullCalendar={() => setShowFullCalendar(true)}
-        onOpenSummaries={() => setShowSummaries(true)}
-        filters={filters}
-        onFiltersChange={setFilters}
-        onReserveStudyBlock={async () => {
-          const start = new Date(home.selectedDate);
-          start.setHours(14, 0, 0, 0);
-          const end = new Date(home.selectedDate);
-          end.setHours(16, 0, 0, 0);
-          await home.handleCreateEvent({
-            title: 'Bloco de estudo',
-            start_at: start.toISOString(),
-            end_at: end.toISOString(),
-          });
-        }}
-      />
+      {/* Switcher Dia · Tarefas · Booking (Plano 13) */}
+      <View style={styles.switcherWrap}>
+        <View style={[styles.switcherTrack, { backgroundColor: colors.btn }]}>
+          {PLANOS_SUBTABS.map((tab) => {
+            const active = activeSubTab === tab.id;
+            return (
+              <TouchableOpacity
+                key={tab.id}
+                style={[styles.switcherBtn, active && { backgroundColor: colors.bg }]}
+                onPress={() => setSubTab(tab.id)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
+              >
+                <Text
+                  style={[
+                    styles.switcherText,
+                    { color: active ? colors.ink : colors.muted },
+                    active && styles.switcherTextActive,
+                  ]}
+                >
+                  {tab.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </View>
+
+      {activeSubTab === 'day' ? (
+        <AgendaView
+          events={home.events}
+          loading={home.loading}
+          refreshing={home.refreshing}
+          onRefresh={home.onRefresh}
+          selectedDate={home.selectedDate}
+          onSelectDate={home.setSelectedDate}
+          dayEvents={home.dayEvents}
+          upcomingEvents={home.upcomingEvents}
+          eventDates={home.eventDates}
+          totalTodos={home.todos.length}
+          completedTodos={completedTodosList.length}
+          isTodaySelected={home.isTodaySelected}
+          isKeyboardOpen={keyboardOpen}
+          onDeleteEvent={home.handleDeleteEvent}
+          onEditEvent={handleEventAction}
+          onAiEvent={handleEventAction}
+          onCreateEvent={handleCreatePrompt}
+          onOpenFullCalendar={() => setShowFullCalendar(true)}
+          onOpenSummaries={() => setShowSummaries(true)}
+          filters={filters}
+          onFiltersChange={setFilters}
+          todayTodos={todayTodos}
+          onToggleTodo={home.handleToggleTodo}
+          onOpenTasks={() => setSubTab('tasks')}
+          onResolveTodoWithVito={(todo) =>
+            chatPromptBus.askAssistant(`Me ajude a resolver a tarefa "${todo.title}".`)
+          }
+          onReserveStudyBlock={async () => {
+            const start = new Date(home.selectedDate);
+            start.setHours(14, 0, 0, 0);
+            const end = new Date(home.selectedDate);
+            end.setHours(16, 0, 0, 0);
+            await home.handleCreateEvent({
+              title: 'Bloco de estudo',
+              start_at: start.toISOString(),
+              end_at: end.toISOString(),
+            });
+          }}
+        />
+      ) : activeSubTab === 'tasks' ? (
+        <TasksScreen
+          todos={home.todos}
+          pendingTodos={pendingTodos}
+          completedTodosList={completedTodosList}
+          completedCount={completedTodosList.length}
+          loading={home.loading}
+          refreshing={home.refreshing}
+          onRefresh={home.onRefresh}
+          onToggleTodo={home.handleToggleTodo}
+          onDeleteTodo={home.handleDeleteTodo}
+          onToggleSubtask={home.handleToggleSubtask}
+          onAddSubtask={home.handleAddSubtask}
+          onDeleteSubtask={home.handleDeleteSubtask}
+          onSaveTodoFull={home.handleCreateTodo}
+          onUpdateTodoFull={home.handleUpdateTodo}
+          onOpenEventCreate={(title, date) =>
+            chatPromptBus.askAssistant(
+              `Agendar compromisso na agenda para a pendência "${title}"${date ? ` no dia ${date}` : ''}.`,
+            )
+          }
+          searchQuery={taskSearchQuery}
+          onSearchChange={setTaskSearchQuery}
+          searchOpen={searchOpen}
+        />
+      ) : (
+        <BookingScreen onSubViewChange={onBookingSubViewChange} />
+      )}
 
       {/* Modal de Filtros Avançados da Agenda */}
       <AgendaFilterModal
@@ -234,6 +358,32 @@ const styles = StyleSheet.create({
   tabRoot: {
     flex: 1,
     position: 'relative',
+  },
+  switcherWrap: {
+    paddingHorizontal: 20,
+    paddingTop: 4,
+    paddingBottom: 8,
+  },
+  switcherTrack: {
+    flexDirection: 'row',
+    borderRadius: 999,
+    padding: 4,
+    gap: 4,
+  },
+  switcherBtn: {
+    flex: 1,
+    height: 36,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  switcherText: {
+    fontFamily: 'Geist_500Medium',
+    fontSize: 13.5,
+    fontWeight: '500',
+  },
+  switcherTextActive: {
+    fontFamily: 'Geist_600SemiBold',
   },
   subOverlay: {
     ...StyleSheet.absoluteFill,

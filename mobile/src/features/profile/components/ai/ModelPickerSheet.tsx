@@ -16,7 +16,7 @@ export { getPickerViewModel };
 export interface ModelPickerSheetProps {
   visible: boolean;
   onClose: () => void;
-  scopeLabel: 'Padrão do Vito' | 'Padrão deste bot' | 'Esta conversa';
+  scopeLabel: 'Padrão do Vito' | 'Padrão desta rotina' | 'Padrão deste bot' | 'Esta conversa';
   allowInherit: boolean;
   selectedModel: string | null | undefined;
   inheritedModel?: string | null;

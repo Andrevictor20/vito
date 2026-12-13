@@ -72,6 +72,7 @@ export class ChatApi {
       signal: opts.signal,
       body: JSON.stringify({
         thread_id: opts.thread_id,
+        bot_id: opts.bot_id,
         channel: opts.channel || 'app_mobile',
         prompt,
         timezone: tz,
@@ -102,7 +103,7 @@ export class ChatApi {
     if (token) headers['Authorization'] = `Bearer ${token}`;
 
     const bodyPayload = JSON.stringify({
-      thread_id: opts.thread_id, channel: opts.channel || 'app_mobile', prompt,
+      thread_id: opts.thread_id, bot_id: opts.bot_id, channel: opts.channel || 'app_mobile', prompt,
       timezone: tz, current_local_time: currentLocalTime, history: opts.history,
       reset_history: opts.reset_history, focus_mode: opts.focus_mode,
     });

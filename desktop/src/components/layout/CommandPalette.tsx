@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   Bell,
-  Bot,
   Calendar,
   CalendarCheck,
   CheckSquare,
@@ -43,14 +42,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     },
     {
       id: 'tab-calendar',
-      label: 'Ir para Agenda',
+      label: 'Ir para Planos',
       category: 'Navegação',
       icon: Calendar,
       run: () => onSelectTab('calendar'),
     },
     {
       id: 'tab-tasks',
-      label: 'Ir para Tarefas',
+      label: 'Ir para Planos › Tarefas',
       category: 'Navegação',
       icon: CheckSquare,
       run: () => onSelectTab('tasks'),
@@ -64,15 +63,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     },
     {
       id: 'tab-triggers',
-      label: 'Ir para Bots',
+      label: 'Ir para Rotinas',
       category: 'Navegação',
-      icon: Bot,
+      icon: Sparkles,
       run: () => onSelectTab('triggers'),
     },
     {
       id: 'tab-meetings',
-      label: 'Abrir Agendamentos (Booking)',
-      category: 'Agenda',
+      label: 'Abrir Planos › Booking',
+      category: 'Planos',
       icon: CalendarCheck,
       run: () => onSelectTab('meetings'),
     },

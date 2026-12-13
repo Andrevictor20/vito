@@ -1,26 +1,24 @@
 import React, { useState } from 'react';
-import { X, Palette, Sparkles, Lock, Check, Puzzle } from 'lucide-react';
+import { X, Sparkles, Lock, Check, Puzzle, ListFilter } from 'lucide-react';
 import {
   ACTION_CATALOG,
   Bot,
   BotAppStatus,
-  BotSkin,
   BotTemplate,
   SkillPackage,
 } from '../../types/bot';
-import { BotMascotRig } from './BotMascotRig';
-import { MASCOT_PRESETS } from './mascotPalettes';
+import { RoutineIconBadge } from './RoutineIconBadge';
 import { getAppMeta } from './botHelpers';
 
 interface NewBotSheetProps {
   onClose: () => void;
-  onConfigureMascot: () => void;
+  onChooseCatalog: () => void;
   onAskVito: () => void;
 }
 
 export const NewBotSheet: React.FC<NewBotSheetProps> = ({
   onClose,
-  onConfigureMascot,
+  onChooseCatalog,
   onAskVito,
 }) => (
   <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
@@ -29,32 +27,13 @@ export const NewBotSheet: React.FC<NewBotSheetProps> = ({
       onClick={(e) => e.stopPropagation()}
     >
       <div className="flex items-center justify-between">
-        <h3 className="text-base font-extrabold text-[var(--ink)]">Novo bot</h3>
+        <h3 className="text-base font-extrabold text-[var(--ink)]">Nova rotina</h3>
         <button type="button" onClick={onClose} className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--ink)]">
           <X size={18} />
         </button>
       </div>
 
       <div className="space-y-2.5">
-        <button
-          type="button"
-          onClick={() => {
-            onClose();
-            onConfigureMascot();
-          }}
-          className="w-full text-left p-4 rounded-2xl border border-[var(--line)] bg-[var(--surf)] hover:border-[var(--ink)] transition-colors flex items-center gap-3.5"
-        >
-          <div className="w-10 h-10 rounded-xl bg-[var(--green-bg)] text-[var(--acc)] flex items-center justify-center shrink-0">
-            <Palette size={20} />
-          </div>
-          <div>
-            <div className="text-sm font-bold text-[var(--ink)]">Configurar mascote e função</div>
-            <div className="text-xs text-[var(--muted)] mt-0.5">
-              Escolha cores, nome e objetivo manualmente.
-            </div>
-          </div>
-        </button>
-
         <button
           type="button"
           onClick={() => {
@@ -67,9 +46,28 @@ export const NewBotSheet: React.FC<NewBotSheetProps> = ({
             <Sparkles size={20} />
           </div>
           <div>
-            <div className="text-sm font-bold text-[var(--ink)]">Pedir ao Vito IA</div>
+            <div className="text-sm font-bold text-[var(--ink)]">Criar do zero com o Vito</div>
             <div className="text-xs text-[var(--muted)] mt-0.5">
               Descreva o que quer acompanhar em linguagem natural.
+            </div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            onClose();
+            onChooseCatalog();
+          }}
+          className="w-full text-left p-4 rounded-2xl border border-[var(--line)] bg-[var(--surf)] hover:border-[var(--ink)] transition-colors flex items-center gap-3.5"
+        >
+          <div className="w-10 h-10 rounded-xl bg-[var(--green-bg)] text-[var(--acc)] flex items-center justify-center shrink-0">
+            <ListFilter size={20} />
+          </div>
+          <div>
+            <div className="text-sm font-bold text-[var(--ink)]">Escolher do catálogo</div>
+            <div className="text-xs text-[var(--muted)] mt-0.5">
+              Ative modelos prontos de interesses, finanças e comunicação.
             </div>
           </div>
         </button>
@@ -83,8 +81,7 @@ interface TemplateSheetProps {
   apps: BotAppStatus[];
   skills: SkillPackage[];
   onClose: () => void;
-  onActivate: (templateKey: string, skin: BotSkin) => Promise<void>;
-  onCustomizeMascot: (template: BotTemplate, skin: BotSkin) => void;
+  onActivate: (templateKey: string) => Promise<void>;
 }
 
 export const TemplateSheet: React.FC<TemplateSheetProps> = ({
@@ -93,9 +90,7 @@ export const TemplateSheet: React.FC<TemplateSheetProps> = ({
   skills,
   onClose,
   onActivate,
-  onCustomizeMascot,
 }) => {
-  const [selectedPreset, setSelectedPreset] = useState<BotSkin>(MASCOT_PRESETS[1]);
   const [activating, setActivating] = useState(false);
 
   const templateSkills = template.skills
@@ -128,7 +123,7 @@ export const TemplateSheet: React.FC<TemplateSheetProps> = ({
   const handleActivate = async () => {
     setActivating(true);
     try {
-      await onActivate(template.key, selectedPreset);
+      await onActivate(template.key);
       onClose();
     } finally {
       setActivating(false);
@@ -143,9 +138,7 @@ export const TemplateSheet: React.FC<TemplateSheetProps> = ({
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-14 h-14 rounded-2xl bg-[var(--surf)] border border-[var(--line)] flex items-center justify-center shrink-0">
-              <BotMascotRig skin={selectedPreset} state="idle" size={48} animated={true} />
-            </div>
+            <RoutineIconBadge icon={template.icon} color={template.color} category={template.category} size="lg" />
             <div>
               <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
                 {template.category}
@@ -214,49 +207,13 @@ export const TemplateSheet: React.FC<TemplateSheetProps> = ({
           )}
         </div>
 
-        {/* Aparência na criação */}
-        <div>
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
-              Aparência na criação
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onCustomizeMascot(template, selectedPreset);
-              }}
-              className="text-xs font-bold text-[var(--blue)] hover:underline"
-            >
-              Personalizar cores do bot
-            </button>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {MASCOT_PRESETS.slice(0, 8).map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                title={p.name}
-                onClick={() => setSelectedPreset(p)}
-                className={`w-10 h-10 rounded-xl border flex items-center justify-center transition-all ${
-                  selectedPreset.preset === p.id
-                    ? 'border-[var(--ink)] bg-[var(--surf)] scale-105'
-                    : 'border-[var(--line)] bg-[var(--bg)]'
-                }`}
-              >
-                <BotMascotRig skin={p} state="idle" size={32} animated={false} />
-              </button>
-            ))}
-          </div>
-        </div>
-
         <button
           type="button"
           disabled={activating}
           onClick={handleActivate}
           className="w-full py-3 rounded-2xl bg-[var(--ink)] text-[var(--bg)] text-sm font-bold hover:opacity-90 disabled:opacity-50"
         >
-          {activating ? 'Ativando...' : 'Ativar bot'}
+          {activating ? 'Ativando...' : 'Ativar rotina'}
         </button>
       </div>
     </div>

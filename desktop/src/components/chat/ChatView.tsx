@@ -25,6 +25,7 @@ const HERO_STATES = ['gentleman', 'happy', 'curious', 'dance', 'idle'] as const;
 
 interface ChatViewProps {
   initialPrompt?: string;
+  initialBotId?: string;
   onNavigateTab?: (tab: string) => void;
 }
 
@@ -36,7 +37,7 @@ function getInitials(name?: string | null): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
-export const ChatView: React.FC<ChatViewProps> = ({ initialPrompt, onNavigateTab }) => {
+export const ChatView: React.FC<ChatViewProps> = ({ initialPrompt, initialBotId, onNavigateTab }) => {
   const { user } = useAuth();
   const {
     conversations,
@@ -61,6 +62,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ initialPrompt, onNavigateTab
   const [modelToast, setModelToast] = useState('');
   const [heroIndex, setHeroIndex] = useState(0);
   const [unreadCount] = useState(0);
+  const activeBotIdRef = useRef<string | undefined>(initialBotId);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const { modelGroups, preferences, resolvedDefaultRef, updateThreadModel } = useAiProviders();
@@ -99,15 +101,24 @@ export const ChatView: React.FC<ChatViewProps> = ({ initialPrompt, onNavigateTab
 
   useEffect(() => {
     if (initialPrompt && initialPrompt.trim()) {
+      if (initialBotId) {
+        setActiveSessionId('');
+        setMessages([]);
+        activeBotIdRef.current = initialBotId;
+        void handleSendPrompt(initialPrompt.trim(), null, { newThread: true, botId: initialBotId });
+        return;
+      }
+      activeBotIdRef.current = undefined;
       void handleSendPrompt(initialPrompt.trim(), null);
     }
-  }, [initialPrompt]);
+  }, [initialPrompt, initialBotId]);
 
   useEffect(() => {
     void loadSessions();
   }, [loadSessions]);
 
   const handleSelectConversation = async (id: string) => {
+    activeBotIdRef.current = undefined;
     setActiveSessionId(id);
     try {
       const detailed = await loadSessionWithMessages(id);
@@ -137,8 +148,16 @@ export const ChatView: React.FC<ChatViewProps> = ({ initialPrompt, onNavigateTab
     }
   };
 
-  const handleSendPrompt = async (textToSend: string, focus: FocusMode | null = null) => {
+  const handleSendPrompt = async (
+    textToSend: string,
+    focus: FocusMode | null = null,
+    opts?: { newThread?: boolean; botId?: string }
+  ) => {
     if (!textToSend.trim() || loading) return;
+
+    const baseMessages = opts?.newThread ? [] : messages;
+    const threadIdToSend = opts?.newThread ? undefined : activeSessionId;
+    const botIdToSend = opts?.botId ?? activeBotIdRef.current;
 
     const userMsg: ChatMessage = {
       id: `user-${Date.now()}`,
@@ -147,44 +166,30 @@ export const ChatView: React.FC<ChatViewProps> = ({ initialPrompt, onNavigateTab
       timestamp: new Date().toISOString(),
     };
 
-    setMessages((prev) => [...prev, userMsg]);
+    setMessages([...baseMessages, userMsg]);
     setLoading(true);
 
     try {
-      const historyPayload = messages.slice(-8).map((m) => ({
-        role: m.sender === 'user' ? 'user' : 'assistant',
-        content: m.text,
-      }));
-
+      const historyPayload = baseMessages.slice(-8).map((m) => ({ role: m.sender === 'user' ? 'user' : 'assistant', content: m.text }));
       const contextPayload: Record<string, unknown> = {
         history: historyPayload,
-        ...(activeSessionId ? { thread_id: activeSessionId } : {}),
+        ...(threadIdToSend ? { thread_id: threadIdToSend } : {}),
+        ...(botIdToSend ? { bot_id: botIdToSend } : {}),
         ...(threadModelPref ? { model_pref: threadModelPref } : {}),
-        ...(threadEffortPref && threadEffortPref !== 'auto'
-          ? { effort_pref: threadEffortPref }
-          : {}),
+        ...(threadEffortPref && threadEffortPref !== 'auto' ? { effort_pref: threadEffortPref } : {}),
+        ...(focus ? { focus_mode: focus.id, system_instruction_override: `Foco ativo do usuário: ${focus.title} - ${focus.description}.` } : {}),
       };
-
-      if (focus) {
-        contextPayload.focus_mode = focus.id;
-        contextPayload.system_instruction_override = `Foco ativo do usuário: ${focus.title} - ${focus.description}.`;
-      }
-
       const res = await askAssistant(textToSend, contextPayload);
       const vitoMsg = buildDesktopAssistantMessage(res, 'Instrução recebida e processada com sucesso.', textToSend);
-
-      const updated = [...messages, userMsg, vitoMsg];
+      const updated = [...baseMessages, userMsg, vitoMsg];
       setMessages(updated);
-
-      const sessionTitle = textToSend.slice(0, 36) + (textToSend.length > 36 ? '...' : '');
       const newSession: ConversationSession = {
-        id: activeSessionId || `session-${Date.now()}`,
-        title: sessionTitle,
+        id: threadIdToSend || `session-${Date.now()}`,
+        title: textToSend.slice(0, 36) + (textToSend.length > 36 ? '...' : ''),
         preview: vitoMsg.text.slice(0, 50),
         timestamp: new Date().toISOString(),
       };
-
-      if (!activeSessionId) {
+      if (!threadIdToSend) {
         setActiveSessionId(newSession.id);
         setConversations((prev) => [newSession, ...prev]);
       }
@@ -207,25 +212,15 @@ export const ChatView: React.FC<ChatViewProps> = ({ initialPrompt, onNavigateTab
     }
   };
 
-  const handleConfirmEmail = (updated: {
-    recipient_email: string;
-    subject: string;
-    body: string;
-  }) => {
+  const handleConfirmEmail = (updated: { recipient_email: string; subject: string; body: string }) => {
     void handleSendPrompt(
       `Enviar e-mail para ${updated.recipient_email} com assunto "${updated.subject}": "${updated.body}"`,
       null
     );
   };
 
-  const handleConfirmWhatsApp = (updated: {
-    recipient_name: string;
-    message: string;
-  }) => {
-    void handleSendPrompt(
-      `Enviar mensagem WhatsApp para ${updated.recipient_name}: "${updated.message}"`,
-      null
-    );
+  const handleConfirmWhatsApp = (updated: { recipient_name: string; message: string }) => {
+    void handleSendPrompt(`Enviar mensagem WhatsApp para ${updated.recipient_name}: "${updated.message}"`, null);
   };
 
   const handleResolveConfirmation = async (messageId: string, pendingId: string, reject: boolean) => {
@@ -252,6 +247,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ initialPrompt, onNavigateTab
   };
 
   const handleStartNewChat = () => {
+    activeBotIdRef.current = undefined;
     setActiveSessionId('');
     setMessages([]);
     setThreadModelPref(null);

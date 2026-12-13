@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import { NavigationContainer, NavigatorScreenParams, type LinkingOptions } from '@react-navigation/native';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { MascotSkinProvider } from './context/MascotSkinContext';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { RootNavigator } from './navigation/RootNavigator';
 import { navigationRef } from './navigation/navigationRef';
@@ -160,9 +161,11 @@ export const AppRoot: React.FC = () => {
     <ErrorBoundary>
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <ThemeProvider>
-          <AuthProvider>
-            <MainNavigator />
-          </AuthProvider>
+          <MascotSkinProvider>
+            <AuthProvider>
+              <MainNavigator />
+            </AuthProvider>
+          </MascotSkinProvider>
         </ThemeProvider>
       </SafeAreaProvider>
     </ErrorBoundary>

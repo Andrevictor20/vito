@@ -3,22 +3,22 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
-import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
-import { useTheme } from '../../../context/ThemeContext';
-import { BotSkin } from '../types/bots';
-import { VitoSheet } from '../../../components/ui/VitoSheet';
-import { MascotVectorRig } from '../mascot/MascotVectorRig';
+import { ProtoUiIcon } from '../../icons/ProtoUiIcons';
+import { useTheme } from '../../context/ThemeContext';
+import { VitoSheet } from '../ui/VitoSheet';
+import { MascotVectorRig } from './MascotVectorRig';
 import {
+  DEFAULT_MASCOT_SKIN,
   MASCOT_PRESETS,
   MascotPart,
+  MascotSkin,
   pickRandomMascotPreset,
   presetById,
   resolveSkin,
-} from '../mascot/mascotPalettes';
+} from './mascotPalettes';
 
 const COLOR_SWATCHES = [
   '#FFFFFF',
@@ -37,7 +37,7 @@ const COLOR_SWATCHES = [
   '#818CF8',
 ];
 
-const PICKER_FIELDS: { key: keyof Omit<BotSkin, 'preset'>; label: string }[] = [
+const PICKER_FIELDS: { key: keyof Omit<MascotSkin, 'preset'>; label: string }[] = [
   { key: 'fill', label: 'Corpo' },
   { key: 'stroke', label: 'Contorno' },
   { key: 'eyes', label: 'Olhos' },
@@ -49,57 +49,36 @@ const PICKER_FIELDS: { key: keyof Omit<BotSkin, 'preset'>; label: string }[] = [
 export interface MascotStudioModalProps {
   visible: boolean;
   onClose: () => void;
-  mode: 'create' | 'edit';
-  initialTitle?: string;
-  initialGoal?: string;
-  initialCategory?: string;
-  initialSkin?: BotSkin;
-  onSave: (data: {
-    title: string;
-    goal: string;
-    category: string;
-    skin: BotSkin;
-    skin_json: string;
-  }) => Promise<void> | void;
+  initialSkin?: MascotSkin;
+  onSaveSkin: (skin: MascotSkin) => Promise<void> | void;
 }
 
+/** Estúdio global de aparência do mascote Vito (presets + 6 pickers de cor). */
 export const MascotStudioModal: React.FC<MascotStudioModalProps> = ({
   visible,
   onClose,
-  mode,
-  initialTitle = '',
-  initialGoal = '',
-  initialCategory = 'Personalizado',
   initialSkin,
-  onSave,
+  onSaveSkin,
 }) => {
   const { colors, isDark } = useTheme();
-  const [title, setTitle] = useState(initialTitle);
-  const [goal, setGoal] = useState(initialGoal);
-  const [category, setCategory] = useState(initialCategory);
-  const [skin, setSkin] = useState<BotSkin>(initialSkin ?? MASCOT_PRESETS[1]);
-  const [darkStage, setDarkStage] = useState<boolean>(isDark);
+  const [skin, setSkin] = useState<MascotSkin>(initialSkin ?? DEFAULT_MASCOT_SKIN);
+  const [activeField, setActiveField] = useState<keyof Omit<MascotSkin, 'preset'>>('fill');
+  const [darkStage, setDarkStage] = useState(false);
   const [reaction, setReaction] = useState<MascotPart | null>(null);
   const [lastRandomName, setLastRandomName] = useState<string | null>(null);
-  const [activeField, setActiveField] = useState<keyof Omit<BotSkin, 'preset'>>('fill');
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
-    const baseSkin = initialSkin ?? MASCOT_PRESETS[1];
-    setTitle(initialTitle);
-    setGoal(initialGoal);
-    setCategory(initialCategory || 'Personalizado');
-    setSkin(baseSkin);
-    setDarkStage(isDark || presetById(baseSkin.preset).darkStage);
+    const base = initialSkin ?? DEFAULT_MASCOT_SKIN;
+    setSkin(base);
+    setDarkStage(presetById(base.preset).darkStage);
     setLastRandomName(null);
-    setReaction(null);
-  }, [visible, initialTitle, initialGoal, initialCategory, initialSkin, isDark]);
+  }, [visible, initialSkin]);
 
-  const activePreset = presetById(skin.preset);
-  const resolved = resolveSkin(skin, darkStage);
-  const badgeLabel =
-    skin.preset === 'custom' ? lastRandomName || 'Personalizado' : activePreset.name;
+  const resolved = resolveSkin(skin, isDark);
+  const activePreset = MASCOT_PRESETS.find((p) => p.id === skin.preset);
+  const badgeLabel = lastRandomName ?? activePreset?.name ?? 'Personalizado';
 
   const handleRandomize = () => {
     const pick = pickRandomMascotPreset(skin.preset);
@@ -124,16 +103,10 @@ export const MascotStudioModal: React.FC<MascotStudioModalProps> = ({
   };
 
   const handleSave = async () => {
-    if (!title.trim() || saving) return;
+    if (saving) return;
     setSaving(true);
     try {
-      await onSave({
-        title: title.trim(),
-        goal: goal.trim() || 'Ajudar na sua rotina diária.',
-        category: category.trim() || 'Personalizado',
-        skin,
-        skin_json: JSON.stringify(skin),
-      });
+      await onSaveSkin(skin);
       onClose();
     } finally {
       setSaving(false);
@@ -148,7 +121,7 @@ export const MascotStudioModal: React.FC<MascotStudioModalProps> = ({
     <VitoSheet
       visible={visible}
       onClose={onClose}
-      title={mode === 'create' ? 'Criar bot e mascote' : 'Aparência do bot'}
+      title="Personalizar meu Vito"
       subtitle="Escolha um preset ou personalize as 6 cores"
     >
       <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
@@ -201,32 +174,6 @@ export const MascotStudioModal: React.FC<MascotStudioModalProps> = ({
             <Text style={[styles.reactBtnText, { color: stageInk }]}>Testar reação</Text>
           </TouchableOpacity>
         </View>
-
-        <Text style={[styles.label, { color: colors.muted }]}>Nome do bot</Text>
-        <TextInput
-          value={title}
-          onChangeText={setTitle}
-          placeholder="Ex: Caçador de voos"
-          placeholderTextColor={colors.muted}
-          style={[
-            styles.input,
-            { backgroundColor: colors.surf, color: colors.ink, borderColor: colors.hairline },
-          ]}
-        />
-
-        <Text style={[styles.label, { color: colors.muted }]}>Função (1 frase)</Text>
-        <TextInput
-          value={goal}
-          onChangeText={setGoal}
-          placeholder="Ex: Acompanha preços e me avisa quando cair."
-          placeholderTextColor={colors.muted}
-          multiline
-          style={[
-            styles.input,
-            styles.inputMulti,
-            { backgroundColor: colors.surf, color: colors.ink, borderColor: colors.hairline },
-          ]}
-        />
 
         <Text style={[styles.label, { color: colors.muted }]}>Presets de cores</Text>
         <View style={styles.presetsGrid}>
@@ -342,19 +289,12 @@ export const MascotStudioModal: React.FC<MascotStudioModalProps> = ({
         </View>
 
         <TouchableOpacity
-          style={[
-            styles.saveBtn,
-            { backgroundColor: title.trim() ? colors.ink : colors.line },
-          ]}
+          style={[styles.saveBtn, { backgroundColor: colors.ink }]}
           onPress={handleSave}
-          disabled={!title.trim() || saving}
+          disabled={saving}
         >
           <Text style={[styles.saveBtnText, { color: colors.bg }]}>
-            {saving
-              ? 'Salvando...'
-              : mode === 'create'
-              ? 'Ativar bot com esta aparência'
-              : 'Salvar aparência'}
+            {saving ? 'Salvando...' : 'Salvar aparência'}
           </Text>
         </TouchableOpacity>
       </ScrollView>
@@ -396,16 +336,6 @@ const styles = StyleSheet.create({
   },
   reactBtnText: { fontSize: 12, fontWeight: '600' },
   label: { fontFamily: 'Geist_500Medium', fontSize: 13, fontWeight: '500', marginBottom: 6 },
-  input: {
-    fontFamily: 'Geist',
-    borderRadius: 14,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
-    marginBottom: 12,
-  },
-  inputMulti: { minHeight: 60, textAlignVertical: 'top' },
   presetsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',

@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../../../context/ThemeContext';
+import { useMascotSkin } from '../../../context/MascotSkinContext';
+import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { MOTION_CURVES, hapticFeedback } from '../../../theme/motion';
 import { useReduceMotion } from '../../../theme/vitoMotion';
 import { VitoMascot } from '../../../components/common/VitoMascot';
@@ -14,14 +16,21 @@ export interface ChatEmptyWelcomeProps {
   userName?: string;
   loading?: boolean;
   onSelectIdea?: (prompt: string) => void;
+  onOpenMascotStudio?: () => void;
+  pendingActionsCount?: number;
+  onOpenPendingActions?: () => void;
 }
 
 export const ChatEmptyWelcome: React.FC<ChatEmptyWelcomeProps> = ({
   welcomeGreeting,
   loading = false,
   onSelectIdea,
+  onOpenMascotStudio,
+  pendingActionsCount = 0,
+  onOpenPendingActions,
 }) => {
   const { colors } = useTheme();
+  const { skin } = useMascotSkin();
   const reduceMotion = useReduceMotion();
   const [heroIndex, setHeroIndex] = useState(0);
   const heroAnim = useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
@@ -79,9 +88,30 @@ export const ChatEmptyWelcome: React.FC<ChatEmptyWelcomeProps> = ({
           },
         ]}
       >
+        {pendingActionsCount > 0 && onOpenPendingActions && (
+          <TouchableOpacity
+            style={[
+              styles.pendingPill,
+              { backgroundColor: colors.blueBg, borderColor: colors.hairline },
+            ]}
+            onPress={onOpenPendingActions}
+            activeOpacity={0.82}
+            accessibilityRole="button"
+            accessibilityLabel={`${pendingActionsCount} ações aguardando você`}
+          >
+            <ProtoUiIcon name="auto-awesome" size={14} color={colors.blue} />
+            <Text style={[styles.pendingPillText, { color: colors.blue }]}>
+              {pendingActionsCount === 1
+                ? '1 ação aguardando você →'
+                : `${pendingActionsCount} ações aguardando você →`}
+            </Text>
+          </TouchableOpacity>
+        )}
+
         <TouchableOpacity
           style={styles.mascotWrapper}
           onPress={handleCycleHero}
+          onLongPress={onOpenMascotStudio}
           activeOpacity={0.85}
           accessibilityRole="button"
           accessibilityLabel="Interagir com o mascote Vito"
@@ -90,10 +120,29 @@ export const ChatEmptyWelcome: React.FC<ChatEmptyWelcomeProps> = ({
           <VitoMascot
             size={76}
             animated
+            skin={skin}
             state={mascotStateProp}
             interactiveParts={false}
           />
         </TouchableOpacity>
+
+        {onOpenMascotStudio && (
+          <TouchableOpacity
+            style={[
+              styles.studioPill,
+              { backgroundColor: colors.surf, borderColor: colors.hairline },
+            ]}
+            onPress={onOpenMascotStudio}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel="Personalizar meu Vito"
+          >
+            <ProtoUiIcon name="palette" size={12} color={colors.muted} />
+            <Text style={[styles.studioPillText, { color: colors.muted }]}>
+              Personalizar meu Vito
+            </Text>
+          </TouchableOpacity>
+        )}
 
         <Text style={[styles.heroTitle, { color: colors.ink }]}>
           {titleText}
@@ -155,5 +204,35 @@ const styles = StyleSheet.create({
   deckWrap: {
     width: '100%',
     alignItems: 'center',
+  },
+  pendingPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+    marginBottom: 12,
+  },
+  pendingPillText: {
+    fontFamily: 'Geist_500Medium',
+    fontSize: 12.5,
+    fontWeight: '500',
+  },
+  studioPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+    marginBottom: 8,
+  },
+  studioPillText: {
+    fontFamily: 'Geist_500Medium',
+    fontSize: 11.5,
+    fontWeight: '500',
   },
 });

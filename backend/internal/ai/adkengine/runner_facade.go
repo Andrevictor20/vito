@@ -32,6 +32,11 @@ type ContextEnricherProvider interface {
 	BuildLevel1Context(ctx context.Context, userID, userMessage string, now time.Time) string
 }
 
+// RoutineContextProvider carrega o contexto estruturado de uma rotina selecionada para o chat principal.
+type RoutineContextProvider interface {
+	BuildRoutineChatContext(ctx context.Context, userID, botID string) (string, error)
+}
+
 // ActivityNotifier abstrai o disparo de consolidação de memória pós-turno com debounce.
 type ActivityNotifier interface {
 	NotifyActivity(threadID, userID string)
@@ -54,6 +59,7 @@ type FacadeConfig struct {
 	AISettingsRepo      domain.AISettingsRepository
 	PrivacyChecker      PrivacySettingsProvider
 	ContextEnricher     ContextEnricherProvider
+	RoutineContext      RoutineContextProvider
 	ConsolidationWorker ActivityNotifier
 	MemoryService       *aimemory.SQLiteMemoryService
 	ModelResolver       *service.ModelResolver
@@ -75,6 +81,7 @@ type ADKLoopFacade struct {
 	userRepo            domain.UserRepository
 	aiSettingsRepo      domain.AISettingsRepository
 	contextEnricher     ContextEnricherProvider
+	routineContext      RoutineContextProvider
 	consolidationWorker ActivityNotifier
 }
 
@@ -131,6 +138,7 @@ func NewADKLoopFacade(cfg FacadeConfig) (*ADKLoopFacade, error) {
 		userRepo:            cfg.UserRepo,
 		aiSettingsRepo:      cfg.AISettingsRepo,
 		contextEnricher:     cfg.ContextEnricher,
+		routineContext:      cfg.RoutineContext,
 		consolidationWorker: cfg.ConsolidationWorker,
 	}, nil
 }
@@ -194,22 +202,23 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 		return confResp, confErr
 	}
 
-	// 3. Resolução de persona (Prefixo Estático Cacheável) + Contexto Volátil do Turno
+	// 3. Resolução de persona (Prefixo Estático Cacheável) + Contexto Volátil do Turno (inclui rotina selecionada)
+	activeBotID := f.resolveActiveBotID(ctx, userID, threadID, req)
 	userName, personaStyle, autonomyLevel, autonomyMode, autoFocusBlocks := f.resolveUserPersonaAndAutonomy(req, userID)
 	staticPrompt := ai.BuildStaticPersonaSystemPrompt(personaStyle, userName, req.Channel)
-	volatileContext := f.buildVolatileTurnContext(ctx, req, userID, startTime, autonomyMode, autoFocusBlocks)
+	volatileContext := f.buildVolatileTurnContext(ctx, req, userID, activeBotID, startTime, autonomyMode, autoFocusBlocks)
 
 	// 4. Sincronização de histórico enviado pelo cliente (ou reset explícito ao editar/reenviar)
 	f.seedClientHistoryIfPresent(ctx, userID, threadID, req.History, req.ResetHistory)
 
 	// 5. Preparação do contexto e collector do turno para os callbacks do ADK
 	collector := &TurnCollector{}
-	initialEffort := f.resolveInitialEffort(ctx, userID, threadID, req.BotID, req.Channel)
+	initialEffort := f.resolveInitialEffort(ctx, userID, threadID, activeBotID, req.Channel)
 	meta := &TurnExecutionMeta{
 		UserID:    userID,
 		ThreadID:  threadID,
 		TurnID:    turnID,
-		BotID:     req.BotID,
+		BotID:     activeBotID,
 		Channel:   req.Channel,
 		FocusMode: req.FocusMode,
 		Effort:    initialEffort,
@@ -226,6 +235,7 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 
 	stateDelta := map[string]any{
 		"channel":                    req.Channel,
+		"active_bot_id":              activeBotID,
 		"autonomy_level":             autonomyLevel,
 		"tainted_by_untrusted_input": false,
 		"static_system_prompt":       staticPrompt,

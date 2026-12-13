@@ -56,10 +56,33 @@ func (f *ADKLoopFacade) resolveOrCreateThread(ctx context.Context, userID, rawTh
 	return threadID
 }
 
+func (f *ADKLoopFacade) resolveActiveBotID(ctx context.Context, userID, threadID string, req domain.UnifiedAssistantRequest) string {
+	if trimmed := strings.TrimSpace(req.BotID); trimmed != "" {
+		return trimmed
+	}
+	if req.ResetHistory || req.IsNewSession || f.sessionService == nil {
+		return ""
+	}
+	getResp, err := f.sessionService.Get(ctx, &session.GetRequest{
+		AppName:   adkAppName,
+		UserID:    userID,
+		SessionID: threadID,
+	})
+	if err == nil && getResp != nil && getResp.Session != nil {
+		if val, sErr := getResp.Session.State().Get("active_bot_id"); sErr == nil {
+			if botID, ok := val.(string); ok {
+				return strings.TrimSpace(botID)
+			}
+		}
+	}
+	return ""
+}
+
 func (f *ADKLoopFacade) buildVolatileTurnContext(
 	ctx context.Context,
 	req domain.UnifiedAssistantRequest,
 	userID string,
+	activeBotID string,
 	startTime time.Time,
 	autonomyMode domain.AutonomyMode,
 	autoFocusBlocks bool,
@@ -72,6 +95,11 @@ func (f *ADKLoopFacade) buildVolatileTurnContext(
 	}
 	if autoFocusBlocks {
 		volatileParts = append(volatileParts, "### BLOCOS DE FOCO AUTOMÁTICOS: ATIVADOS\nAo organizar ou revisar a agenda do usuário, proteja janelas contínuas de concentração profunda (60 a 90 minutos), evitando fragmentar intervalos livres e sugerindo ou reservando blocos de foco quando solicitado.")
+	}
+	if f.routineContext != nil && activeBotID != "" && userID != "" {
+		if routineCtx, rErr := f.routineContext.BuildRoutineChatContext(ctx, userID, activeBotID); rErr == nil && strings.TrimSpace(routineCtx) != "" {
+			volatileParts = append(volatileParts, strings.TrimSpace(routineCtx))
+		}
 	}
 	if f.contextEnricher != nil && userID != "" {
 		if lvl1 := f.contextEnricher.BuildLevel1Context(ctx, userID, req.Message, startTime); lvl1 != "" {
@@ -215,7 +243,7 @@ func (f *ADKLoopFacade) synthesizeFallbackAnswer(
 			UserID:   req.UserID,
 			ThreadID: threadID,
 			Channel:  req.Channel,
-			BotID:    req.BotID,
+			BotID:    f.resolveActiveBotID(ctx, req.UserID, threadID, req),
 		}
 		synthCtx := WithTurnExecutionMeta(ctx, meta)
 		var synthParts []string

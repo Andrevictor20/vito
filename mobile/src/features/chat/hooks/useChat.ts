@@ -29,6 +29,7 @@ export function useChat(onDataChanged?: () => void, currentUserId?: string) {
     setMessages,
     loading,
     streamingSteps,
+    setRoutineContext,
     sendMessage,
     appendUserMessage,
     appendAssistantMessage,
@@ -62,24 +63,27 @@ export function useChat(onDataChanged?: () => void, currentUserId?: string) {
   }, [activeSessionId, sessions, setMessages]);
 
   const startNewConversation = useCallback(() => {
+    setRoutineContext(undefined);
     startSession();
     lastSyncedActiveRef.current = activeSessionIdRef.current;
     setMessages([]);
-  }, [startSession, setMessages, activeSessionIdRef]);
+  }, [setRoutineContext, startSession, setMessages, activeSessionIdRef]);
 
   const switchConversation = useCallback(async (id: string) => {
+    setRoutineContext(undefined);
     const msgs = await switchSession(id);
     if (msgs) {
       lastSyncedActiveRef.current = id;
       setMessages(msgs);
     }
-  }, [switchSession, setMessages]);
+  }, [setRoutineContext, switchSession, setMessages]);
 
   const deleteConversation = useCallback(async (id: string) => {
+    setRoutineContext(undefined);
     const nextMessages = await deleteSession(id);
     lastSyncedActiveRef.current = activeSessionIdRef.current;
     setMessages(nextMessages);
-  }, [deleteSession, setMessages, activeSessionIdRef]);
+  }, [setRoutineContext, deleteSession, setMessages, activeSessionIdRef]);
 
   return {
     messages,
@@ -87,6 +91,7 @@ export function useChat(onDataChanged?: () => void, currentUserId?: string) {
     streamingSteps,
     sessions: sessionsWithActive,
     activeSessionId,
+    setRoutineContext,
     sendMessage,
     appendUserMessage,
     appendAssistantMessage,

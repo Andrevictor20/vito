@@ -87,6 +87,8 @@ export interface Bot {
   category: string;
   goal: string;
   status: BotStatus;
+  icon?: string;
+  color?: string;
   quiet?: boolean;
   skin_json?: string;
   skin?: BotSkin;

@@ -14,9 +14,14 @@ import {
   ChatAttachmentOption,
   ChatAttachmentSheet,
 } from '../components/ChatAttachmentSheet';
+import { pickChatImageAttachment } from '../utils/chatAttachmentHelper';
 import { ChatEmptyWelcome } from '../components/ChatEmptyWelcome';
 import { ChatHistoryDrawer } from '../components/ChatHistoryDrawer';
 import { ChatInputDock, ChatInputDockRef } from '../components/ChatInputDock';
+import {
+  ChatMascotAndActionsOverlays,
+  useChatPendingActionsState,
+} from '../components/ChatMascotAndActionsOverlays';
 import { ChatMessageBubble } from '../components/ChatMessageBubble';
 import { ThinkingProcessAccordion } from '../components/ThinkingProcessAccordion';
 import { ModelPickerSheet } from '../../profile/components/ai/ModelPickerSheet';
@@ -51,8 +56,8 @@ export interface ChatScreenProps {
 export interface ChatScreenRef {
   openHistory: () => void;
   startNewChat: () => void;
-  submitExternalPrompt: (text: string) => void;
-  askAssistantQuestion: (question: string, focusMode?: string) => void;
+  submitExternalPrompt: (text: string, botId?: string) => void;
+  askAssistantQuestion: (question: string, focusMode?: string, botId?: string) => void;
 }
 
 export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
@@ -66,6 +71,7 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
       streamingSteps,
       sessions,
       activeSessionId,
+      setRoutineContext,
       sendMessage,
       appendUserMessage,
       appendAssistantMessage,
@@ -95,7 +101,10 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
     } | null>(null);
     const [attachSheetVisible, setAttachSheetVisible] = useState(false);
     const [historyVisible, setHistoryVisible] = useState(false);
+    const [mascotStudioVisible, setMascotStudioVisible] = useState(false);
+    const [actionsSheetVisible, setActionsSheetVisible] = useState(false);
     const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
+    const pendingActionsState = useChatPendingActionsState(user?.id);
     const [isRecording, setIsRecording] = useState(false);
     const [isVoiceModeActive, setIsVoiceModeActive] = useState(false);
     const [keyboardHeight, setKeyboardHeight] = useState(0);
@@ -133,21 +142,29 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
           clearAttachments();
           startNewConversation();
         },
-        submitExternalPrompt: (text: string) => {
+        submitExternalPrompt: (text: string, botId?: string) => {
           if (text.trim()) {
-            void sendMessage(text.trim());
+            if (botId) {
+              startNewConversation();
+              setRoutineContext(botId);
+            }
+            void sendMessage(text.trim(), undefined, botId);
           }
         },
-        askAssistantQuestion: (question: string) => {
+        askAssistantQuestion: (question: string, _focusMode?: string, botId?: string) => {
           const trimmed = question.trim();
           if (!trimmed) return;
+          if (botId) {
+            startNewConversation();
+            setRoutineContext(botId);
+          }
           appendAssistantMessage(trimmed);
           setTimeout(() => {
             inputRef.current?.focus?.();
           }, 150);
         },
       }),
-      [startNewConversation, sendMessage, appendAssistantMessage]
+      [startNewConversation, sendMessage, setRoutineContext, appendAssistantMessage]
     );
 
     useEffect(() => {
@@ -220,43 +237,9 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
 
     const handleAttachmentOption = async (option: ChatAttachmentOption) => {
       if (loading) return;
-      if (!ImagePickerModule) {
-        Alert.alert('Anexos', 'Módulo de mídia não disponível neste ambiente.');
-        return;
-      }
-      try {
-        const useCamera = option === 'camera';
-        const perm = useCamera
-          ? await ImagePickerModule.requestCameraPermissionsAsync()
-          : await ImagePickerModule.requestMediaLibraryPermissionsAsync();
-        if (!perm.granted) {
-          Alert.alert(
-            useCamera ? 'Permissão da Câmera' : 'Permissão de Fotos',
-            useCamera
-              ? 'Conceda permissão da câmera para fotografar boletos, convites ou anotações.'
-              : 'Conceda permissão da galeria para enviar comprovantes ou prints.'
-          );
-          return;
-        }
-        const opts = {
-          mediaTypes: ImagePickerModule.MediaTypeOptions.Images,
-          allowsEditing: true,
-          quality: 0.8,
-          base64: true,
-        };
-        const res = useCamera
-          ? await ImagePickerModule.launchCameraAsync(opts)
-          : await ImagePickerModule.launchImageLibraryAsync(opts);
-        if (!res.canceled && res.assets?.[0]) {
-          const asset = res.assets[0];
-          setPickedAttachment({
-            uri: asset.uri,
-            base64: asset.base64 ?? undefined,
-            mime: asset.mimeType ?? undefined,
-          });
-        }
-      } catch {
-        Alert.alert('Erro', 'Não foi possível carregar a imagem selecionada.');
+      const picked = await pickChatImageAttachment(option, ImagePickerModule);
+      if (picked) {
+        setPickedAttachment(picked);
       }
     };
 
@@ -369,6 +352,9 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
               welcomeGreeting={welcomeGreeting}
               loading={loading}
               onSelectIdea={handleQuickPrompt}
+              onOpenMascotStudio={() => setMascotStudioVisible(true)}
+              pendingActionsCount={pendingActionsState.totalPendingCount}
+              onOpenPendingActions={() => setActionsSheetVisible(true)}
             />
           }
           ListFooterComponent={
@@ -444,6 +430,15 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
           onSelectModel={chatModel.selectThreadModel}
           onSelectEffort={chatModel.selectThreadEffort}
           onManageProviders={navigateToAiProviders}
+        />
+
+        <ChatMascotAndActionsOverlays
+          mascotStudioVisible={mascotStudioVisible}
+          onCloseMascotStudio={() => setMascotStudioVisible(false)}
+          actionsSheetVisible={actionsSheetVisible}
+          onCloseActionsSheet={() => setActionsSheetVisible(false)}
+          state={pendingActionsState}
+          onResolveWithVito={handleQuickPrompt}
         />
 
         {isVoiceModeActive && (

@@ -42,7 +42,8 @@ export interface UseChatMessagesResult {
   loading: boolean;
   streamingSteps: string[];
   saveMessages: (newMessages: ChatMessage[]) => void;
-  sendMessage: (text: string, focusMode?: string) => Promise<void>;
+  setRoutineContext: (botId?: string) => void;
+  sendMessage: (text: string, focusMode?: string, botId?: string) => Promise<void>;
   appendUserMessage: (text: string) => void;
   appendAssistantMessage: (text: string) => void;
   editAndResendMessage: (messageId: string, newText: string, focusMode?: string) => Promise<void>;
@@ -67,6 +68,11 @@ export function useChatMessages(
   const [streamingSteps, setStreamingSteps] = useState<string[]>([]);
   const abortControllerRef = useRef<AbortController | null>(null);
   const isUserStoppedRef = useRef<boolean>(false);
+  const activeBotIdRef = useRef<string | undefined>(undefined);
+
+  const setRoutineContext = useCallback((botId?: string) => {
+    activeBotIdRef.current = botId;
+  }, []);
 
   const onDataChanged = options?.onDataChanged;
   const keys = options?.keys ?? getChatStorageKeys();
@@ -156,8 +162,11 @@ export function useChatMessages(
   );
 
   const sendMessage = useCallback(
-    async (text: string, focusMode?: string) => {
+    async (text: string, focusMode?: string, botId?: string) => {
       if (!text.trim() || loading) return;
+      if (botId !== undefined) {
+        activeBotIdRef.current = botId;
+      }
       const trimmed = text.trim();
       const withUser = [...messages, createChatMessage('user', 'user', trimmed)];
       await runManagedTurn(
@@ -168,6 +177,7 @@ export function useChatMessages(
             baseMessages: withUser,
             historySource: messages,
             threadId: activeRef.current || activeSessionId,
+            botId: botId ?? activeBotIdRef.current,
             focusMode,
             signal,
             setMessages,
@@ -195,6 +205,7 @@ export function useChatMessages(
             baseMessages: truncatedList,
             historySource: historySlice,
             threadId: activeRef.current || activeSessionId,
+            botId: activeBotIdRef.current,
             focusMode,
             resetHistory: true,
             signal,
@@ -219,6 +230,7 @@ export function useChatMessages(
       try {
         const res = await api.assistantAudio(audioUri, 'audio.m4a', {
           thread_id: activeRef.current || activeSessionId,
+          bot_id: activeBotIdRef.current,
           channel: 'app_mobile',
           history: formatHistoryForStream(messages),
           focus_mode: focusMode,
@@ -295,6 +307,7 @@ export function useChatMessages(
   );
 
   const clearHistory = useCallback(async () => {
+    activeBotIdRef.current = undefined;
     setMessages([]);
     saveMessages([]);
   }, [saveMessages]);
@@ -360,6 +373,7 @@ export function useChatMessages(
     loading,
     streamingSteps,
     saveMessages,
+    setRoutineContext,
     sendMessage,
     appendUserMessage,
     appendAssistantMessage,

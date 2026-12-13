@@ -8,44 +8,44 @@ import { VitoSheet } from '../../../components/ui/VitoSheet';
 export const NewBotChoiceSheet: React.FC<{
   visible: boolean;
   onClose: () => void;
-  onChooseMascotStudio: () => void;
+  onChooseCatalog: () => void;
   onChooseAskVito: () => void;
-}> = ({ visible, onClose, onChooseMascotStudio, onChooseAskVito }) => {
+}> = ({ visible, onClose, onChooseCatalog, onChooseAskVito }) => {
   const { colors } = useTheme();
   return (
-    <VitoSheet visible={visible} onClose={onClose} title="Novo bot">
+    <VitoSheet visible={visible} onClose={onClose} title="Nova rotina">
       <View style={styles.choiceList}>
         <TouchableOpacity
-          style={[styles.choiceRow, { backgroundColor: colors.surf, borderColor: colors.line }]}
+          style={[styles.choiceRow, { backgroundColor: colors.surf, borderColor: colors.hairline }]}
           onPress={() => {
             onClose();
-            onChooseMascotStudio();
+            onChooseAskVito();
           }}
         >
-          <ProtoUiIcon name="palette" size={22} color={colors.ink} />
+          <ProtoUiIcon name="auto-awesome" size={22} color={colors.blue} />
           <View style={styles.col}>
-            <Text style={[styles.choiceTitle, { color: colors.ink }]}>
-              Configurar mascote e função
-            </Text>
+            <Text style={[styles.choiceTitle, { color: colors.ink }]}>Criar do zero com o Vito</Text>
             <Text style={[styles.choiceSub, { color: colors.muted }]}>
-              Escolha nome, cores próprias e personalize o bot
+              Descreva o que você quer acompanhar e o Vito cria a rotina
             </Text>
           </View>
           <ProtoUiIcon name="chevron-right" size={20} color={colors.muted} />
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.choiceRow, { backgroundColor: colors.surf, borderColor: colors.line }]}
+          style={[styles.choiceRow, { backgroundColor: colors.surf, borderColor: colors.hairline }]}
           onPress={() => {
             onClose();
-            onChooseAskVito();
+            onChooseCatalog();
           }}
         >
-          <ProtoUiIcon name="auto-awesome" size={22} color={colors.acc} />
+          <ProtoUiIcon name="tune" size={22} color={colors.ink} />
           <View style={styles.col}>
-            <Text style={[styles.choiceTitle, { color: colors.ink }]}>Pedir ao Vito IA</Text>
+            <Text style={[styles.choiceTitle, { color: colors.ink }]}>
+              Escolher do catálogo
+            </Text>
             <Text style={[styles.choiceSub, { color: colors.muted }]}>
-              Descreva o que você quer e o Vito monta o bot
+              Ative modelos prontos de interesses, finanças e comunicação
             </Text>
           </View>
           <ProtoUiIcon name="chevron-right" size={20} color={colors.muted} />
@@ -89,7 +89,7 @@ export const SkillDetailSheet: React.FC<{
             onApplyToBot(skill);
           }}
         >
-          <Text style={[styles.primaryBtnText, { color: colors.bg }]}>Aplicar em um bot</Text>
+          <Text style={[styles.primaryBtnText, { color: colors.bg }]}>Aplicar em uma rotina</Text>
         </TouchableOpacity>
       </ScrollView>
     </VitoSheet>
@@ -115,7 +115,7 @@ export const SkillPickBotSheet: React.FC<{
       <ScrollView style={styles.scroll}>
         {bots.length === 0 ? (
           <Text style={[styles.desc, { color: colors.muted }]}>
-            Crie um bot primeiro para aplicar esta habilidade.
+            Crie uma rotina primeiro para aplicar esta habilidade.
           </Text>
         ) : (
           bots.map((bot) => (
@@ -155,7 +155,7 @@ export const AddSkillSheet: React.FC<{
       <ScrollView style={styles.scroll}>
         {available.length === 0 ? (
           <Text style={[styles.desc, { color: colors.muted }]}>
-            Todas as habilidades disponíveis já estão neste bot.
+            Todas as habilidades disponíveis já estão nesta rotina.
           </Text>
         ) : (
           available.map((sk) => (

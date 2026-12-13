@@ -260,6 +260,7 @@ func setupAgentSubsystem(
 		AISettingsRepo:      aiSettingsRepo,
 		PrivacyChecker:      privacyRepo,
 		ContextEnricher:     contextEnricher,
+		RoutineContext:      bots.NewRoutineContextBuilder(botRepo, triggerSvc, botCat),
 		ConsolidationWorker: consolidationWorker,
 		MemoryService:       sqliteMemorySvc,
 		ModelResolver:       aiProviderRT.Resolver,

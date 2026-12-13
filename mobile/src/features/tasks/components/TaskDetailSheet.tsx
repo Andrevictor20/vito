@@ -13,6 +13,7 @@ import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
 import { hapticFeedback } from '../../../theme/motion';
 import { VitoSheet } from '../../../components/ui/VitoSheet';
+import { chatPromptBus } from '../../../services/dataSync';
 import type { UnifiedRow } from '../utils/unifiedTasks';
 import { formatRelativeTaskDate } from '../utils/taskBuckets';
 import { formatIsoDate, TaskListDef } from '../utils/taskQuickAddParser';
@@ -271,6 +272,19 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
         </View>
 
         <TouchableOpacity
+          style={[styles.vitoBtn, { backgroundColor: colors.blueBg }]}
+          onPress={() => {
+            onClose();
+            chatPromptBus.askAssistant(
+              `Quero resolver a ${row.kind === 'pending' ? 'pendência' : 'tarefa'} "${row.title}" (${activeList?.name || 'Geral'}, prazo: ${relDate}). Me ajude a executar ou organizar o próximo passo.`,
+            );
+          }}
+        >
+          <ProtoUiIcon name="auto-awesome" size={16} color={colors.blue} />
+          <Text style={[styles.vitoBtnText, { color: colors.blue }]}>Resolver com Vito</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
           style={[styles.delBtn, { borderColor: colors.red }]}
           onPress={() => {
             onDeleteTask();
@@ -367,4 +381,14 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   delBtnText: { fontSize: 13.5, fontWeight: '600' },
+  vitoBtn: {
+    height: 44,
+    borderRadius: 999,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 12,
+  },
+  vitoBtnText: { fontSize: 13.5, fontWeight: '600' },
 });

@@ -13,12 +13,12 @@ import { useAuth } from '../../../context/AuthContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { MOTION_CURVES } from '../../../theme/motion';
 import { useBots } from '../hooks/useBots';
+import { usePendingItems } from '../../tasks/hooks/usePendingItems';
 import { chatPromptBus, tabNavigationBus } from '../../../services/dataSync';
 import { StaggerItem, useReduceMotion } from '../../../theme/vitoMotion';
 import {
   Bot,
   BotPendingApproval,
-  BotSkin,
   BotTemplate,
   PendingResolutionDecision,
   SkillPackage,
@@ -32,7 +32,6 @@ import {
 } from '../components/BotCatalogSheets';
 import { BotDetailView } from '../components/BotDetailView';
 import { BotsMyTab } from '../components/BotsMyTab';
-import { MascotStudioModal } from '../components/MascotStudioModal';
 import { TemplateSheet } from '../components/TemplateSheet';
 
 type BotsTab = 'my_bots' | 'catalog';
@@ -109,18 +108,15 @@ export const BotsScreen: React.FC<BotsScreenProps> = ({
   const [resolvingId, setResolvingId] = useState<string | null>(null);
 
   const [showNewBotChoice, setShowNewBotChoice] = useState(false);
-  const [showMascotStudio, setShowMascotStudio] = useState(false);
-  const [studioDraft, setStudioDraft] = useState<{
-    title: string;
-    goal: string;
-    category: string;
-    skin?: BotSkin;
-    templateKey?: string;
-  }>({ title: '', goal: '', category: 'Personalizado' });
 
   const [selectedTemplate, setSelectedTemplate] = useState<BotTemplate | null>(null);
   const [selectedSkill, setSelectedSkill] = useState<SkillPackage | null>(null);
   const [pickBotSkill, setPickBotSkill] = useState<SkillPackage | null>(null);
+  const pendingStore = usePendingItems();
+  const activePendingItems = useMemo(
+    () => pendingStore.items.filter((item) => item.status !== 'done'),
+    [pendingStore.items]
+  );
 
   const selectedBot = useMemo(
     () => bots.find((b) => b.id === selectedBotId) ?? null,
@@ -184,9 +180,10 @@ export const BotsScreen: React.FC<BotsScreenProps> = ({
 
   const handleAskVito = useCallback((prompt?: string) => {
     if (prompt) {
-      chatPromptBus.notify(prompt);
+      chatPromptBus.askAssistant(prompt);
+    } else {
+      tabNavigationBus.notify('chat');
     }
-    tabNavigationBus.notify('chat');
   }, []);
 
   if (selectedBot) {
@@ -205,6 +202,14 @@ export const BotsScreen: React.FC<BotsScreenProps> = ({
         onDeleteBot={deleteBot}
         onRunNow={async (id) => {
           await runBot(id);
+        }}
+        onTalkWithVito={(routine) => {
+          chatPromptBus.askAssistant(
+            `Estou com o contexto da rotina "${routine.title}" carregado. O que você gostaria de consultar, executar ou ajustar?`,
+            'routine',
+            'triggers',
+            routine.id
+          );
         }}
         onRefreshBot={loadBotDetails}
         onResolvePending={handleResolvePending}
@@ -239,7 +244,7 @@ export const BotsScreen: React.FC<BotsScreenProps> = ({
 
   return (
     <View style={[styles.container, { backgroundColor: colors.surface }]}>
-      {/* Segmento 2 abas: Meus bots | Catálogo */}
+      {/* Segmento 2 abas: Minhas rotinas | Catálogo */}
       <StaggerItem index={0} style={styles.segmentContainer}>
         <View style={[styles.segmentTrack, { backgroundColor: colors.surf, borderColor: colors.line }]}>
           <TouchableOpacity
@@ -258,7 +263,7 @@ export const BotsScreen: React.FC<BotsScreenProps> = ({
                 activeTab === 'my_bots' && styles.segmentTextActive,
               ]}
             >
-              Meus bots
+              Minhas rotinas
             </Text>
             {bots.length > 0 && (
               <View
@@ -313,6 +318,7 @@ export const BotsScreen: React.FC<BotsScreenProps> = ({
         {activeTab === 'my_bots' ? (
           <BotsMyTab
             bots={bots}
+            pendingItems={activePendingItems}
             loading={loading}
             refreshing={refreshing}
             error={error}
@@ -325,16 +331,21 @@ export const BotsScreen: React.FC<BotsScreenProps> = ({
             }}
             onToggleBot={(b: Bot) => {
               toggleBot(b).catch(() => {
-                Alert.alert('Erro', 'Não foi possível alterar o status do bot.');
+                Alert.alert('Erro', 'Não foi possível alterar o status da rotina.');
               });
             }}
             onResolvePending={handleResolvePending}
+            onResolvePendingItemWithVito={(item) =>
+              handleAskVito(
+                `Me ajude a resolver esta pendência: "${item.title}"${item.description ? ` (${item.description})` : ''}.`,
+              )
+            }
+            onDismissPendingItem={(item) => void pendingStore.remove(item.id)}
             onAskVitoChip={(prompt) => handleAskVito(prompt)}
             onOpenCatalog={() => setActiveTab('catalog')}
-            onOpenMascotStudio={() => {
-              setStudioDraft({ title: '', goal: '', category: 'Personalizado' });
-              setShowMascotStudio(true);
-            }}
+            onCreateRoutineFromScratch={() =>
+              handleAskVito('Quero criar uma nova rotina personalizada. Me ajude a definir o objetivo e quando ela deve rodar.')
+            }
             resolvingId={resolvingId}
           />
         ) : (
@@ -343,10 +354,9 @@ export const BotsScreen: React.FC<BotsScreenProps> = ({
             skills={skills}
             onSelectTemplate={(tpl) => setSelectedTemplate(tpl)}
             onSelectSkill={(sk) => setSelectedSkill(sk)}
-            onOpenMascotStudio={() => {
-              setStudioDraft({ title: '', goal: '', category: 'Personalizado' });
-              setShowMascotStudio(true);
-            }}
+            onCreateRoutineFromScratch={() =>
+              handleAskVito('Quero criar uma nova rotina personalizada. Me ajude a definir o objetivo e quando ela deve rodar.')
+            }
           />
         )}
       </Animated.View>
@@ -355,34 +365,10 @@ export const BotsScreen: React.FC<BotsScreenProps> = ({
       <NewBotChoiceSheet
         visible={showNewBotChoice}
         onClose={() => setShowNewBotChoice(false)}
-        onChooseMascotStudio={() => {
-          setStudioDraft({ title: '', goal: '', category: 'Personalizado' });
-          setShowMascotStudio(true);
-        }}
+        onChooseCatalog={() => setActiveTab('catalog')}
         onChooseAskVito={() =>
-          handleAskVito('Quero criar um novo bot personalizado. Me ajude a definir o objetivo.')
+          handleAskVito('Quero criar uma nova rotina personalizada. Me ajude a definir o objetivo e a frequência.')
         }
-      />
-
-      <MascotStudioModal
-        visible={showMascotStudio}
-        onClose={() => setShowMascotStudio(false)}
-        mode="create"
-        initialTitle={studioDraft.title}
-        initialGoal={studioDraft.goal}
-        initialCategory={studioDraft.category}
-        initialSkin={studioDraft.skin}
-        onSave={async (data) => {
-          const created = await createBot({
-            template_key: studioDraft.templateKey,
-            title: data.title,
-            goal: data.goal,
-            category: data.category,
-            skin_json: data.skin_json,
-          });
-          setActiveTab('my_bots');
-          setSelectedBotId(created.id);
-        }}
       />
 
       <TemplateSheet
@@ -390,23 +376,12 @@ export const BotsScreen: React.FC<BotsScreenProps> = ({
         template={selectedTemplate}
         apps={apps}
         onClose={() => setSelectedTemplate(null)}
-        onActivate={async (tpl, skin) => {
+        onActivate={async (tpl) => {
           const created = await createBot({
             template_key: tpl.key,
-            skin_json: JSON.stringify(skin),
           });
           setActiveTab('my_bots');
           setSelectedBotId(created.id);
-        }}
-        onCustomizeMascot={(tpl, skin) => {
-          setStudioDraft({
-            title: tpl.name,
-            goal: tpl.goal,
-            category: tpl.category,
-            skin,
-            templateKey: tpl.key,
-          });
-          setShowMascotStudio(true);
         }}
       />
 
@@ -424,7 +399,7 @@ export const BotsScreen: React.FC<BotsScreenProps> = ({
         onClose={() => setPickBotSkill(null)}
         onPickBot={(botId, skillKey) => {
           addSkill(botId, skillKey).catch(() => {
-            Alert.alert('Erro', 'Não foi possível aplicar a habilidade neste bot.');
+            Alert.alert('Erro', 'Não foi possível aplicar a habilidade nesta rotina.');
           });
           setActiveTab('my_bots');
           setSelectedBotId(botId);

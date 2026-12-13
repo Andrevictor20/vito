@@ -122,6 +122,20 @@ type BotDeleteArgs struct {
 	TriggerID string `json:"trigger_id,omitempty" jsonschema:"ID alternativo do gatilho/bot a remover."`
 }
 
+type BotSaveRoutineMemoryArgs struct {
+	BotID   string `json:"bot_id,omitempty" jsonschema:"ID opcional da rotina (usa a rotina selecionada no contexto quando omitido)."`
+	Content string `json:"content" jsonschema:"Preferência ou instrução permanente para lembrar nesta rotina."`
+}
+
+type BotUpdateRoutineArgs struct {
+	BotID     string `json:"bot_id,omitempty" jsonschema:"ID opcional da rotina (usa a rotina selecionada no contexto quando omitido)."`
+	Title     string `json:"title,omitempty" jsonschema:"Novo nome opcional da rotina."`
+	Goal      string `json:"goal,omitempty" jsonschema:"Novo objetivo ou instrução principal da rotina."`
+	Frequency string `json:"frequency,omitempty" jsonschema:"Nova frequência opcional (hourly, daily_morning, weekly, etc.)."`
+	Schedule  string `json:"schedule,omitempty" jsonschema:"Novo horário opcional no formato HH:MM."`
+	Status    string `json:"status,omitempty" jsonschema:"Novo status opcional: active ou paused."`
+}
+
 // --- Schemas tipados para Finanças ---
 
 type FinanceSummaryArgs struct {
@@ -213,6 +227,10 @@ func (b *ToolsetBridge) buildTypedAtomicFunctionTool(spec AtomicToolSpec, ts dom
 		return newTypedAtomicTool[BotCreateArgs](b, spec, ts)
 	case "bot_delete_bot":
 		return newTypedAtomicTool[BotDeleteArgs](b, spec, ts)
+	case "bot_save_routine_memory":
+		return newTypedAtomicTool[BotSaveRoutineMemoryArgs](b, spec, ts)
+	case "bot_update_routine":
+		return newTypedAtomicTool[BotUpdateRoutineArgs](b, spec, ts)
 	case "finance_get_summary", "finance_get_accounts", "finance_get_budgets", "finance_get_cards", "finance_get_spending_by_category", "finance_detect_subscriptions":
 		return newTypedAtomicTool[FinanceSummaryArgs](b, spec, ts)
 	case "finance_list_transactions":

@@ -99,10 +99,12 @@ func (f *ADKLoopFacade) tryHandlePendingConfirmation(
 		return nil, false, fmt.Errorf("toolset '%s' não encontrado", resumed.ToolsetName)
 	}
 
+	activeBotID := f.resolveActiveBotID(ctx, userID, threadID, req)
 	execCtx := &domain.ToolExecutionContext{
 		UserID:                  userID,
 		ThreadID:                threadID,
 		TurnID:                  turnID,
+		BotID:                   activeBotID,
 		Channel:                 req.Channel,
 		FocusMode:               req.FocusMode,
 		AutonomyLevel:           "confirmed",
@@ -203,6 +205,29 @@ func (f *ADKLoopFacade) persistCompletedTurn(
 		LatencyMs:     time.Since(startTime).Milliseconds(),
 		CreatedAt:     time.Now().UTC(),
 	})
+}
+
+// enrichPendingArgsWithBotID garante que suspensões HITL de rotinas preservem bot_id ao retomar.
+func enrichPendingArgsWithBotID(rawParams json.RawMessage, botID string) string {
+	trimmedBot := strings.TrimSpace(botID)
+	rawStr := strings.TrimSpace(string(rawParams))
+	if rawStr == "" {
+		rawStr = "{}"
+	}
+	if trimmedBot == "" {
+		return rawStr
+	}
+	var payload map[string]any
+	if err := json.Unmarshal([]byte(rawStr), &payload); err != nil || payload == nil {
+		return rawStr
+	}
+	if existing, _ := payload["bot_id"].(string); strings.TrimSpace(existing) == "" {
+		payload["bot_id"] = trimmedBot
+	}
+	if encoded, err := json.Marshal(payload); err == nil {
+		return string(encoded)
+	}
+	return rawStr
 }
 
 func (f *ADKLoopFacade) recordSimpleTurns(

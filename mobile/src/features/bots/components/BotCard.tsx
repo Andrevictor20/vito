@@ -4,10 +4,10 @@ import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
 import { APP_CATALOG_META } from '../data/botsCatalogFallback';
 import { Bot, BotPendingApproval, PendingResolutionDecision } from '../types/bots';
-import { formatTimeAgoPt, isAlwaysAskAction, resolveBotAnimState } from '../utils/botsHelpers';
+import { formatTimeAgoPt, isAlwaysAskAction } from '../utils/botsHelpers';
 import { extractAppKey } from '../utils/botsNormalizers';
 import { VitoSwitch } from '../../../components/ui/VitoSwitch';
-import { BotMascotAvatar } from './BotMascotAvatar';
+import { RoutineIconBadge } from './RoutineIconBadge';
 
 export interface BotCardProps {
   bot: Bot;
@@ -30,7 +30,6 @@ export const BotCard: React.FC<BotCardProps> = ({
 }) => {
   const { colors } = useTheme();
   const isActive = bot.status === 'active';
-  const animState = resolveBotAnimState(bot);
   const firstPending = bot.pending?.[0];
   const canAlwaysAllow = firstPending
     ? !isAlwaysAskAction(firstPending.action_key, firstPending.always_ask)
@@ -54,15 +53,14 @@ export const BotCard: React.FC<BotCardProps> = ({
         },
       ]}
       accessibilityRole="button"
-      accessibilityLabel={`Bot ${bot.title}`}
+      accessibilityLabel={`Rotina ${bot.title}`}
     >
       <View style={styles.topRow}>
-        <BotMascotAvatar
-          size={60}
-          skin={bot.skin}
-          skinJson={bot.skin_json}
-          animState={animState}
-          animated={false}
+        <RoutineIconBadge
+          size={44}
+          icon={bot.icon}
+          color={bot.color}
+          category={bot.category}
         />
 
         <View style={styles.infoCol}>
@@ -71,9 +69,6 @@ export const BotCard: React.FC<BotCardProps> = ({
           </Text>
           <Text style={[styles.meta, { color: colors.muted }]} numberOfLines={1}>
             {bot.category} · {bot.trigger_label || 'Sob demanda'}
-          </Text>
-          <Text style={[styles.goal, { color: colors.muted }]} numberOfLines={2}>
-            {bot.goal}
           </Text>
         </View>
 
@@ -84,6 +79,10 @@ export const BotCard: React.FC<BotCardProps> = ({
           />
         </View>
       </View>
+
+      <Text style={[styles.goal, { color: colors.muted }]} numberOfLines={2}>
+        {bot.goal}
+      </Text>
 
       {firstPending && (
         <View
@@ -206,9 +205,9 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   goal: {
-    fontSize: 13,
-    lineHeight: 18,
-    marginTop: 2,
+    fontSize: 13.5,
+    lineHeight: 19,
+    marginTop: 10,
   },
   switchWrap: {
     marginLeft: 4,

@@ -10,7 +10,7 @@ import {
 } from 'react-native'
 import { useTheme } from '../../../context/ThemeContext'
 import { MOTION_CURVES } from '../../../theme/motion'
-import { MascotVectorRig } from '../../bots/mascot/MascotVectorRig'
+import { MascotVectorRig } from '../../../components/mascot/MascotVectorRig'
 import {
   SPLASH_BAR_FILL_RATIO,
   SPLASH_BAR_HEIGHT,

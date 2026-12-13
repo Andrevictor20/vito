@@ -350,7 +350,7 @@ async function main() {
   const jsSvgs = extractJsSvgMaps(html)
   const mascotTracks = buildMascotTracks(rules, keyframes)
 
-  const mascotOut = path.join(MOBILE, 'src', 'features', 'bots', 'mascot', 'mascotTracks.generated.ts')
+  const mascotOut = path.join(MOBILE, 'src', 'components', 'mascot', 'mascotTracks.generated.ts')
   fs.mkdirSync(OUT_DIR, { recursive: true })
   fs.mkdirSync(path.dirname(mascotOut), { recursive: true })
   fs.writeFileSync(path.join(OUT_DIR, 'icons.json'), `${JSON.stringify(jsSvgs, null, 2)}\n`, 'utf8')

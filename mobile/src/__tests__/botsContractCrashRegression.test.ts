@@ -125,7 +125,7 @@ describe('Regressão de Contrato e Crash em Bots (BotCard / AddActionSheet / Mai
     const mainTabs = fs.readFileSync(path.join(MOBILE_SRC, 'navigation/MainTabs.tsx'), 'utf8');
     assert.equal(mainTabs.includes("ErrorBoundary"), true, 'MainTabs deve importar ErrorBoundary');
     const matches = mainTabs.match(/<ErrorBoundary\b/g) ?? [];
-    assert.ok(matches.length >= 5, `MainTabs deve isolar todas as 5 abas com ErrorBoundary (encontrados: ${matches.length})`);
+    assert.ok(matches.length >= 4, `MainTabs deve isolar todas as 4 abas com ErrorBoundary (encontrados: ${matches.length})`);
   });
 
   test('Meus Bots não exibe bloco redundante Atividade Recente no Mobile nem no Desktop', () => {

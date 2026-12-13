@@ -23,7 +23,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTheme } from '../../../context/ThemeContext'
 import { loginPalette } from '../utils/loginPalette'
 import { MOTION_CURVES } from '../../../theme/motion'
-import { MascotVectorRig } from '../../bots/mascot/MascotVectorRig'
+import { MascotVectorRig } from '../../../components/mascot/MascotVectorRig'
 import {
   ONBOARDING_DESC_DELAY_MS,
   ONBOARDING_DOT_MS,

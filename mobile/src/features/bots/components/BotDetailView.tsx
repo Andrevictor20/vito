@@ -1,18 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import Animated, {
-  Easing,
-  Extrapolation,
-  cancelAnimation,
-  interpolate,
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
-import { MOTION_CURVES } from '../../../theme/motion';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
-import { useReduceMotion } from '../../../theme/vitoMotion';
 import { api } from '../../../services/api';
 import { navigateToAiProviders } from '../../../navigation/navigationRef';
 import type { ModelProviderGroup, ReasoningEffort } from '../../../types/aiProviders';
@@ -20,20 +9,17 @@ import {
   ActionPolicy,
   Bot,
   BotAppInfo,
-  BotChatMessage,
   BotPendingApproval,
   PendingResolutionDecision,
   SkillPackage,
   UpdateBotPayload,
 } from '../types/bots';
-import { parseBotSkin } from '../utils/botsHelpers';
 import { ModelPickerSheet } from '../../profile/components/ai/ModelPickerSheet';
 import { ConfirmDeleteModal } from '../../../components/ui/ConfirmDeleteModal';
 import { VitoSwitch } from '../../../components/ui/VitoSwitch';
 import { AddActionSheet, AddSkillSheet } from './BotCatalogSheets';
-import { BotChatTab } from './BotChatTab';
 import { BotDetailsTab } from './BotDetailsTab';
-import { MascotStudioModal } from './MascotStudioModal';
+import { RoutineIconBadge } from './RoutineIconBadge';
 
 export interface BotDetailViewProps {
   bot: Bot;
@@ -44,8 +30,9 @@ export interface BotDetailViewProps {
   onUpdateBot: (id: string, payload: UpdateBotPayload) => Promise<void>;
   onDeleteBot: (id: string) => Promise<void>;
   onRunNow: (id: string) => Promise<void>;
+  onTalkWithVito?: (bot: Bot) => void;
   onRefreshBot?: (id: string) => Promise<Bot | null | void>;
-  onResolvePending: (
+  onResolvePending?: (
     botId: string,
     pending: BotPendingApproval,
     decision: PendingResolutionDecision
@@ -71,8 +58,8 @@ export const BotDetailView: React.FC<BotDetailViewProps> = ({
   onUpdateBot,
   onDeleteBot,
   onRunNow,
+  onTalkWithVito,
   onRefreshBot,
-  onResolvePending,
   onUpdateActionPolicy,
   onAddAction,
   onAddSkill,
@@ -80,38 +67,7 @@ export const BotDetailView: React.FC<BotDetailViewProps> = ({
   onUpgradeSkill,
 }) => {
   const { colors } = useTheme();
-  const reduceMotion = useReduceMotion();
-  const [subTab, setSubTab] = useState<'chat' | 'details'>('chat');
-  const subFade = useSharedValue(1);
-  const firstTabRender = useRef(true);
-
-  useEffect(() => {
-    if (firstTabRender.current) {
-      firstTabRender.current = false;
-      return;
-    }
-    if (reduceMotion) {
-      cancelAnimation(subFade);
-      subFade.value = 1;
-      return;
-    }
-    const [x1, y1, x2, y2] = MOTION_CURVES.q;
-    cancelAnimation(subFade);
-    subFade.value = 0;
-    subFade.value = withTiming(1, {
-      duration: 240,
-      easing: Easing.bezier(x1, y1, x2, y2),
-    });
-    return () => cancelAnimation(subFade);
-  }, [subTab, reduceMotion, subFade]);
-
-  const tabContentStyle = useAnimatedStyle(() => ({
-    flex: 1,
-    opacity: subFade.value,
-    transform: [{ translateY: interpolate(subFade.value, [0, 1], [8, 0], Extrapolation.CLAMP) }],
-  }));
   const [runningNow, setRunningNow] = useState(false);
-  const [showAppearance, setShowAppearance] = useState(false);
   const [showAddSkill, setShowAddSkill] = useState(false);
   const [showAddAction, setShowAddAction] = useState(false);
   const [showModelPicker, setShowModelPicker] = useState(false);
@@ -140,13 +96,6 @@ export const BotDetailView: React.FC<BotDetailViewProps> = ({
     }
   };
 
-  const handleAcceptProposal = async (msg: BotChatMessage) => {
-    if (!msg.proposal) return;
-    if (msg.proposal.kind === 'skill' && typeof msg.proposal.payload.skill_key === 'string') {
-      onAddSkill(bot.id, msg.proposal.payload.skill_key);
-    }
-  };
-
   const isActive = bot.status === 'active';
 
   return (
@@ -160,12 +109,18 @@ export const BotDetailView: React.FC<BotDetailViewProps> = ({
         >
           <ProtoUiIcon name="arrow-back" size={20} color={colors.ink} />
         </TouchableOpacity>
+        <RoutineIconBadge
+          size={52}
+          icon={bot.icon}
+          color={bot.color}
+          category={bot.category}
+        />
         <View style={styles.headerCol}>
           <Text style={[styles.title, { color: colors.ink }]} numberOfLines={1}>
             {bot.title}
           </Text>
           <Text style={[styles.subtitle, { color: colors.muted }]} numberOfLines={1}>
-            {bot.category} · {isActive ? 'Ativo' : 'Pausado'}
+            {bot.category} · {isActive ? 'Ativa' : 'Pausada'}
           </Text>
         </View>
         <VitoSwitch
@@ -174,75 +129,21 @@ export const BotDetailView: React.FC<BotDetailViewProps> = ({
         />
       </View>
 
-      {/* Segmento Chat | Detalhes */}
-      <View style={styles.segWrap}>
-        <View style={[styles.segTrack, { backgroundColor: colors.btn }]}>
-          <TouchableOpacity
-            style={[styles.segTab, subTab === 'chat' && [styles.segTabActive, { backgroundColor: colors.bg }]]}
-            onPress={() => setSubTab('chat')}
-          >
-            <Text style={[styles.segText, { color: subTab === 'chat' ? colors.ink : colors.muted }]}>
-              Chat
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.segTab, subTab === 'details' && [styles.segTabActive, { backgroundColor: colors.bg }]]}
-            onPress={() => setSubTab('details')}
-          >
-            <Text
-              style={[styles.segText, { color: subTab === 'details' ? colors.ink : colors.muted }]}
-            >
-              Detalhes
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      <Animated.View style={tabContentStyle}>
-      {subTab === 'chat' ? (
-        <BotChatTab
-          bot={bot}
-          onRunNow={handleRunNow}
-          onResolvePending={onResolvePending}
-          onAcceptProposal={handleAcceptProposal}
-          runningNow={runningNow}
-        />
-      ) : (
-        <BotDetailsTab
-          bot={bot}
-          runningNow={runningNow}
-          onRunNow={handleRunNow}
-          onOpenAppearance={() => setShowAppearance(true)}
-          onOpenAddSkill={() => setShowAddSkill(true)}
-          onOpenAddAction={() => setShowAddAction(true)}
-          onOpenModelPicker={() => setShowModelPicker(true)}
-          onUpdateActionPolicy={(actionKey, policy, alwaysAsk) =>
-            onUpdateActionPolicy(bot.id, actionKey, policy, alwaysAsk)
-          }
-          onRemoveSkill={(skillKey) => onRemoveSkill(bot.id, skillKey)}
-          onUpgradeSkill={(skillKey) => onUpgradeSkill(bot.id, skillKey)}
-          onToggleQuiet={(quiet) => onUpdateBot(bot.id, { quiet })}
-          onDeleteBot={() => setShowDeleteConfirm(true)}
-        />
-      )}
-      </Animated.View>
-
-      <MascotStudioModal
-        visible={showAppearance}
-        onClose={() => setShowAppearance(false)}
-        mode="edit"
-        initialTitle={bot.title}
-        initialGoal={bot.goal}
-        initialCategory={bot.category}
-        initialSkin={parseBotSkin(bot.skin_json, bot.skin)}
-        onSave={async (data) => {
-          await onUpdateBot(bot.id, {
-            title: data.title,
-            goal: data.goal,
-            category: data.category,
-            skin_json: data.skin_json,
-          });
-        }}
+      <BotDetailsTab
+        bot={bot}
+        runningNow={runningNow}
+        onRunNow={handleRunNow}
+        onTalkWithVito={onTalkWithVito ? () => onTalkWithVito(bot) : undefined}
+        onOpenAddSkill={() => setShowAddSkill(true)}
+        onOpenAddAction={() => setShowAddAction(true)}
+        onOpenModelPicker={() => setShowModelPicker(true)}
+        onUpdateActionPolicy={(actionKey, policy, alwaysAsk) =>
+          onUpdateActionPolicy(bot.id, actionKey, policy, alwaysAsk)
+        }
+        onRemoveSkill={(skillKey) => onRemoveSkill(bot.id, skillKey)}
+        onUpgradeSkill={(skillKey) => onUpgradeSkill(bot.id, skillKey)}
+        onToggleQuiet={(quiet) => onUpdateBot(bot.id, { quiet })}
+        onDeleteBot={() => setShowDeleteConfirm(true)}
       />
 
       <AddSkillSheet
@@ -266,7 +167,7 @@ export const BotDetailView: React.FC<BotDetailViewProps> = ({
       <ModelPickerSheet
         visible={showModelPicker}
         onClose={() => setShowModelPicker(false)}
-        scopeLabel="Padrão deste bot"
+        scopeLabel="Padrão desta rotina"
         allowInherit={true}
         selectedModel={bot.model_pref}
         inheritedModel={inheritedModel}
@@ -280,7 +181,7 @@ export const BotDetailView: React.FC<BotDetailViewProps> = ({
             })
             .then(() => onRefreshBot?.(bot.id))
             .catch(() => {
-              Alert.alert('Erro', 'Não foi possível salvar o modelo do bot.');
+              Alert.alert('Erro', 'Não foi possível salvar o modelo da rotina.');
             });
         }}
         onSelectEffort={(effort) => {
@@ -308,8 +209,8 @@ export const BotDetailView: React.FC<BotDetailViewProps> = ({
           await onDeleteBot(bot.id);
           onBack();
         }}
-        title="Excluir bot?"
-        message={`O bot "${bot.title}" e suas regras serão removidos permanentemente.`}
+        title="Excluir rotina?"
+        message={`A rotina "${bot.title}" e suas regras serão removidas permanentemente.`}
       />
     </View>
   );

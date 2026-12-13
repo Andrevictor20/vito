@@ -2,18 +2,16 @@ import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
-import { MASCOT_PRESETS } from '../data/botsCatalogFallback';
-import { BotAppInfo, BotSkin, BotTemplate } from '../types/bots';
+import { BotAppInfo, BotTemplate } from '../types/bots';
 import { VitoSheet } from '../../../components/ui/VitoSheet';
-import { BotMascotAvatar } from './BotMascotAvatar';
+import { RoutineIconBadge } from './RoutineIconBadge';
 
 export interface TemplateSheetProps {
   visible: boolean;
   template: BotTemplate | null;
   apps: BotAppInfo[];
   onClose: () => void;
-  onActivate: (template: BotTemplate, skin: BotSkin) => Promise<void>;
-  onCustomizeMascot: (template: BotTemplate, skin: BotSkin) => void;
+  onActivate: (template: BotTemplate) => Promise<void>;
 }
 
 export const TemplateSheet: React.FC<TemplateSheetProps> = ({
@@ -22,15 +20,12 @@ export const TemplateSheet: React.FC<TemplateSheetProps> = ({
   apps,
   onClose,
   onActivate,
-  onCustomizeMascot,
 }) => {
   const { colors } = useTheme();
-  const [selectedPresetIdx, setSelectedPresetIdx] = useState(0);
   const [activating, setActivating] = useState(false);
 
   if (!template) return null;
 
-  const activeSkin = MASCOT_PRESETS[selectedPresetIdx]?.skin ?? MASCOT_PRESETS[0].skin;
   const templateActions = template.actions ?? ['notify'];
   const missingApps = (apps ?? []).filter((app) => {
     if (app?.connected) return false;
@@ -42,7 +37,7 @@ export const TemplateSheet: React.FC<TemplateSheetProps> = ({
     if (activating) return;
     setActivating(true);
     try {
-      await onActivate(template, activeSkin);
+      await onActivate(template);
       onClose();
     } finally {
       setActivating(false);
@@ -57,49 +52,18 @@ export const TemplateSheet: React.FC<TemplateSheetProps> = ({
       subtitle={template.category}
     >
       <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
-        <View style={[styles.previewRow, { backgroundColor: colors.surf, borderColor: colors.line }]}>
-          <BotMascotAvatar size={64} skin={activeSkin} animState="idle" animated />
+        <View style={[styles.previewRow, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
+          <RoutineIconBadge
+            size={48}
+            icon={template.icon}
+            color={template.color}
+            category={template.category}
+          />
           <View style={styles.previewCol}>
             <Text style={[styles.sectionLabel, { color: colors.muted }]}>FUNÇÃO</Text>
             <Text style={[styles.goalText, { color: colors.ink }]}>{template.goal}</Text>
           </View>
         </View>
-
-        <Text style={[styles.sectionLabel, { color: colors.muted }]}>ESCOLHA O MASCOTE</Text>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.presetsRow}
-        >
-          {MASCOT_PRESETS.slice(0, 6).map((preset, idx) => (
-            <TouchableOpacity
-              key={preset.key}
-              style={[
-                styles.presetDot,
-                {
-                  borderColor: selectedPresetIdx === idx ? colors.ink : colors.line,
-                  backgroundColor: colors.surf,
-                },
-              ]}
-              onPress={() => setSelectedPresetIdx(idx)}
-            >
-              <BotMascotAvatar size={36} skin={preset.skin} animated={false} />
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-
-        <TouchableOpacity
-          style={[styles.customizeBtn, { borderColor: colors.line }]}
-          onPress={() => {
-            onClose();
-            onCustomizeMascot(template, activeSkin);
-          }}
-        >
-          <ProtoUiIcon name="palette" size={16} color={colors.ink} />
-          <Text style={[styles.customizeText, { color: colors.ink }]}>
-            Personalizar cores do bot
-          </Text>
-        </TouchableOpacity>
 
         <Text style={[styles.sectionLabel, { color: colors.muted }]}>HABILIDADES INCLUÍDAS</Text>
         <View style={styles.tagsRow}>
@@ -131,7 +95,7 @@ export const TemplateSheet: React.FC<TemplateSheetProps> = ({
           disabled={activating}
         >
           <Text style={[styles.activateBtnText, { color: colors.bg }]}>
-            {activating ? 'Ativando...' : 'Ativar bot'}
+            {activating ? 'Ativando...' : 'Ativar rotina'}
           </Text>
         </TouchableOpacity>
       </ScrollView>

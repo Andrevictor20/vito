@@ -1,17 +1,15 @@
 import React, { useState } from 'react';
-import { Sparkles, Bot as BotIcon, RefreshCw, WifiOff, Undo2 } from 'lucide-react';
+import { Sparkles, RefreshCw, WifiOff, Undo2 } from 'lucide-react';
 import { useBots } from '../../hooks/useBots';
-import { Bot, BotSkin, BotTemplate, SkillPackage } from '../../types/bot';
+import { BotTemplate, SkillPackage } from '../../types/bot';
 import { BotCard } from './BotCard';
 import { BotCatalogTab } from './BotCatalogTab';
 import { BotDetailView } from './BotDetailView';
-import { BotMascotStudio } from './BotMascotStudio';
 import { NewBotSheet, SkillDetailSheet, TemplateSheet } from './BotCatalogSheets';
 import { getBotsHeaderSubtitle, VITO_CHIP_PROMPTS } from './botHelpers';
-import { MASCOT_PRESETS, parseBotSkin } from './mascotPalettes';
 
 interface BotsViewProps {
-  onOpenChatWithPrompt?: (prompt: string) => void;
+  onOpenChatWithPrompt?: (prompt: string, botId?: string) => void;
 }
 
 export const BotsView: React.FC<BotsViewProps> = ({ onOpenChatWithPrompt }) => {
@@ -23,7 +21,6 @@ export const BotsView: React.FC<BotsViewProps> = ({ onOpenChatWithPrompt }) => {
     selectedBotId,
     setSelectedBotId,
     selectedBot,
-    chatMessages,
     memories,
     loading,
     error,
@@ -38,7 +35,6 @@ export const BotsView: React.FC<BotsViewProps> = ({ onOpenChatWithPrompt }) => {
     toggleBot,
     deleteBot,
     runBot,
-    sendBotChat,
     addAction,
     updateActionPolicy,
     addSkill,
@@ -55,67 +51,21 @@ export const BotsView: React.FC<BotsViewProps> = ({ onOpenChatWithPrompt }) => {
   const [showNewBotSheet, setShowNewBotSheet] = useState(false);
   const [activeTemplate, setActiveTemplate] = useState<BotTemplate | null>(null);
   const [activeSkill, setActiveSkill] = useState<SkillPackage | null>(null);
-  const [studioMode, setStudioMode] = useState<{
-    open: boolean;
-    editingBot?: Bot;
-    draftTitle?: string;
-    draftGoal?: string;
-    draftSkin?: BotSkin;
-    templateKey?: string;
-  }>({ open: false });
 
   const activeCount = bots.filter((b) => b.status !== 'paused').length;
   const subtitle = getBotsHeaderSubtitle(bots);
-
-  if (studioMode.open) {
-    return (
-      <div className="h-full overflow-y-auto p-6 bg-[var(--page)]/30">
-        <BotMascotStudio
-          initialTitle={studioMode.editingBot?.title || studioMode.draftTitle}
-          initialGoal={studioMode.editingBot?.goal || studioMode.draftGoal}
-          initialSkin={
-            studioMode.editingBot
-              ? parseBotSkin(studioMode.editingBot)
-              : studioMode.draftSkin || MASCOT_PRESETS[1]
-          }
-          isEditing={Boolean(studioMode.editingBot)}
-          onCancel={() => setStudioMode({ open: false })}
-          onSave={async ({ title, goal, skin }) => {
-            if (studioMode.editingBot) {
-              await updateBot(studioMode.editingBot.id, {
-                title,
-                goal,
-                skin_json: JSON.stringify(skin),
-                skin,
-              });
-            } else {
-              await createBot({
-                template_key: studioMode.templateKey,
-                title,
-                goal,
-                skin,
-                skin_json: JSON.stringify(skin),
-              });
-              setMainTab('mine');
-            }
-            setStudioMode({ open: false });
-          }}
-        />
-      </div>
-    );
-  }
 
   return (
     <div className="h-full flex flex-col bg-[var(--page)]/20">
       {/* Cabeçalho */}
       <header className="px-6 py-4 border-b border-[var(--line)] bg-[var(--bg)] flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-[var(--ink)] tracking-tight">Bots</h1>
+          <h1 className="text-2xl font-extrabold text-[var(--ink)] tracking-tight">Rotinas</h1>
           <p className="text-xs font-medium text-[var(--muted)] mt-0.5">{subtitle}</p>
         </div>
 
         <div className="flex items-center gap-3">
-          {/* Segmento 2 abas: Meus bots · Catálogo */}
+          {/* Segmento 2 abas: Minhas rotinas · Catálogo */}
           <div className="inline-flex rounded-xl bg-[var(--surf)] p-1 border border-[var(--line)]">
             <button
               type="button"
@@ -126,7 +76,7 @@ export const BotsView: React.FC<BotsViewProps> = ({ onOpenChatWithPrompt }) => {
                   : 'text-[var(--muted)] hover:text-[var(--ink)]'
               }`}
             >
-              Meus bots ({bots.length})
+              Minhas rotinas ({bots.length})
             </button>
             <button
               type="button"
@@ -147,7 +97,7 @@ export const BotsView: React.FC<BotsViewProps> = ({ onOpenChatWithPrompt }) => {
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--ink)] text-[var(--bg)] text-xs font-bold hover:opacity-90 transition-opacity"
           >
             <Sparkles size={14} />
-            Novo bot
+            Nova rotina
           </button>
         </div>
       </header>
@@ -189,7 +139,9 @@ export const BotsView: React.FC<BotsViewProps> = ({ onOpenChatWithPrompt }) => {
             <BotCatalogTab
               templates={templates}
               skills={skills}
-              onOpenMascotCreate={() => setStudioMode({ open: true })}
+              onCreateFromScratch={() =>
+                onOpenChatWithPrompt?.('Vito, me ajude a criar uma nova rotina personalizada.')
+              }
               onSelectTemplate={(tpl) => setActiveTemplate(tpl)}
               onSelectSkill={(sk) => setActiveSkill(sk)}
               onSuggestApp={suggestApp}
@@ -225,13 +177,13 @@ export const BotsView: React.FC<BotsViewProps> = ({ onOpenChatWithPrompt }) => {
 
                 {bots.length === 0 ? (
                   <div className="p-8 rounded-3xl border border-dashed border-[var(--line)] bg-[var(--bg)] text-center space-y-3">
-                    <div className="w-12 h-12 rounded-2xl bg-[var(--surf)] text-[var(--muted)] flex items-center justify-center mx-auto">
-                      <BotIcon size={24} />
+                    <div className="w-12 h-12 rounded-2xl bg-[var(--surf)] text-[var(--blue)] flex items-center justify-center mx-auto">
+                      <Sparkles size={24} />
                     </div>
                     <div>
-                      <h3 className="text-sm font-bold text-[var(--ink)]">Nenhum bot criado ainda</h3>
+                      <h3 className="text-sm font-bold text-[var(--ink)]">Nenhuma rotina ativa ainda</h3>
                       <p className="text-xs text-[var(--muted)] mt-1">
-                        Ative um bot pronto do catálogo ou crie um com a sua aparência.
+                        O Vito pode acompanhar passagens, boletos, notícias e follow-ups por você.
                       </p>
                     </div>
                     <button
@@ -269,17 +221,12 @@ export const BotsView: React.FC<BotsViewProps> = ({ onOpenChatWithPrompt }) => {
           <div className="flex-1 min-w-0 p-4 lg:p-6 overflow-hidden">
             <BotDetailView
               bot={selectedBot}
-              messages={chatMessages}
               memories={memories}
               allSkills={skills}
               busy={Boolean(busyBotIds[selectedBot.id])}
-              happy={Boolean(happyBotIds[selectedBot.id])}
               onBack={() => setSelectedBotId(null)}
               onToggle={toggleBot}
               onRunNow={runBot}
-              onSendMessage={sendBotChat}
-              onResolvePending={resolvePending}
-              onOpenMascotEdit={(b) => setStudioMode({ open: true, editingBot: b })}
               onAddAction={addAction}
               onUpdateActionPolicy={updateActionPolicy}
               onAddSkill={addSkill}
@@ -290,7 +237,7 @@ export const BotsView: React.FC<BotsViewProps> = ({ onOpenChatWithPrompt }) => {
               onAddMemory={addMemory}
               onDeleteMemory={deleteMemory}
               onDeleteBot={deleteBot}
-              onOpenMainChat={(prompt) => onOpenChatWithPrompt?.(prompt || '')}
+              onOpenMainChat={(prompt, botId) => onOpenChatWithPrompt?.(prompt || '', botId)}
             />
           </div>
         )}
@@ -316,9 +263,9 @@ export const BotsView: React.FC<BotsViewProps> = ({ onOpenChatWithPrompt }) => {
       {showNewBotSheet && (
         <NewBotSheet
           onClose={() => setShowNewBotSheet(false)}
-          onConfigureMascot={() => setStudioMode({ open: true })}
+          onChooseCatalog={() => setMainTab('catalog')}
           onAskVito={() =>
-            onOpenChatWithPrompt?.('Vito, me ajude a criar um novo bot para acompanhar algo importante.')
+            onOpenChatWithPrompt?.('Vito, me ajude a criar uma nova rotina para acompanhar algo importante.')
           }
         />
       )}
@@ -329,23 +276,12 @@ export const BotsView: React.FC<BotsViewProps> = ({ onOpenChatWithPrompt }) => {
           apps={apps}
           skills={skills}
           onClose={() => setActiveTemplate(null)}
-          onActivate={async (templateKey, skin) => {
+          onActivate={async (templateKey) => {
             await createBot({
               template_key: templateKey,
-              skin,
-              skin_json: JSON.stringify(skin),
             });
             setMainTab('mine');
           }}
-          onCustomizeMascot={(tpl, skin) =>
-            setStudioMode({
-              open: true,
-              templateKey: tpl.key,
-              draftTitle: tpl.name,
-              draftGoal: tpl.goal,
-              draftSkin: skin,
-            })
-          }
         />
       )}
 

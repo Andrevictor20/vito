@@ -1,31 +1,19 @@
 import React, { useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
-import { ActionPolicy, Bot, BotChatMessage, BotMemory, SkillPackage } from '../../types/bot';
-import { PendingDecision } from '../../services/api/bots/botsApi';
+import { ActionPolicy, Bot, BotMemory, SkillPackage } from '../../types/bot';
 import { VitoSwitch } from '../ui/VitoSwitch';
-import { BotDetailChatTab } from './BotDetailChatTab';
 import { BotDetailDetailsTab } from './BotDetailDetailsTab';
 import { AddActionSheet, AddSkillSheet, ModelPickerSheet } from './BotActionSheets';
+import { RoutineIconBadge } from './RoutineIconBadge';
 
 interface BotDetailViewProps {
   bot: Bot;
-  messages: BotChatMessage[];
   memories: BotMemory[];
   allSkills: SkillPackage[];
   busy?: boolean;
-  happy?: boolean;
   onBack?: () => void;
   onToggle: (id: string, active: boolean) => Promise<void>;
   onRunNow: (id: string) => Promise<unknown>;
-  onSendMessage: (id: string, message: string) => Promise<unknown>;
-  onResolvePending: (
-    botId: string,
-    confirmationId: string,
-    decision: PendingDecision,
-    actionKey?: string,
-    alwaysAsk?: boolean
-  ) => Promise<void>;
-  onOpenMascotEdit: (bot: Bot) => void;
   onAddAction: (id: string, actionKey: string, policy?: ActionPolicy) => Promise<void>;
   onUpdateActionPolicy: (
     id: string,
@@ -41,22 +29,17 @@ interface BotDetailViewProps {
   onAddMemory: (id: string, content: string) => Promise<unknown>;
   onDeleteMemory: (id: string, memId: string) => Promise<void>;
   onDeleteBot: (id: string) => Promise<void>;
-  onOpenMainChat?: (prompt?: string) => void;
+  onOpenMainChat?: (prompt?: string, botId?: string) => void;
 }
 
 export const BotDetailView: React.FC<BotDetailViewProps> = ({
   bot,
-  messages,
   memories,
   allSkills,
   busy = false,
-  happy = false,
   onBack,
   onToggle,
   onRunNow,
-  onSendMessage,
-  onResolvePending,
-  onOpenMascotEdit,
   onAddAction,
   onUpdateActionPolicy,
   onAddSkill,
@@ -69,7 +52,6 @@ export const BotDetailView: React.FC<BotDetailViewProps> = ({
   onDeleteBot,
   onOpenMainChat,
 }) => {
-  const [tab, setTab] = useState<'chat' | 'details'>('chat');
   const [showAddAction, setShowAddAction] = useState(false);
   const [showAddSkill, setShowAddSkill] = useState(false);
   const [showModelPicker, setShowModelPicker] = useState(false);
@@ -91,40 +73,16 @@ export const BotDetailView: React.FC<BotDetailViewProps> = ({
               <ArrowLeft size={16} />
             </button>
           )}
+          <RoutineIconBadge icon={bot.icon} color={bot.color} category={bot.category} size="sm" />
           <div className="min-w-0">
             <h2 className="text-base font-extrabold text-[var(--ink)] truncate">{bot.title}</h2>
             <p className="text-xs text-[var(--muted)] truncate">
-              {bot.category || 'Geral'} · {isActive ? 'Ativo' : 'Pausado'}
+              {bot.category || 'Geral'} · {isActive ? 'Ativa' : 'Pausada'}
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-3 shrink-0">
-          <div className="inline-flex rounded-xl bg-[var(--surf)] p-0.5 border border-[var(--line)]">
-            <button
-              type="button"
-              onClick={() => setTab('chat')}
-              className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors ${
-                tab === 'chat'
-                  ? 'bg-[var(--bg)] text-[var(--ink)] shadow-2xs'
-                  : 'text-[var(--muted)] hover:text-[var(--ink)]'
-              }`}
-            >
-              Chat
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('details')}
-              className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors ${
-                tab === 'details'
-                  ? 'bg-[var(--bg)] text-[var(--ink)] shadow-2xs'
-                  : 'text-[var(--muted)] hover:text-[var(--ink)]'
-              }`}
-            >
-              Detalhes
-            </button>
-          </div>
-
           <VitoSwitch
             checked={isActive}
             onChange={(checked) => onToggle(bot.id, checked)}
@@ -133,48 +91,39 @@ export const BotDetailView: React.FC<BotDetailViewProps> = ({
         </div>
       </div>
 
-      {/* Corpo: Chat | Detalhes */}
+      {/* Corpo unificado de Detalhes da Rotina (sem chat interno redundante) */}
       <div className="flex-1 min-h-0">
-        {tab === 'chat' ? (
-          <BotDetailChatTab
-            bot={bot}
-            messages={messages}
-            busy={busy}
-            happy={happy}
-            onSendMessage={async (msg) => {
-              await onSendMessage(bot.id, msg);
-            }}
-            onRunNow={async () => {
-              await onRunNow(bot.id);
-            }}
-            onResolvePending={onResolvePending}
-            onOpenMainChat={onOpenMainChat}
-          />
-        ) : (
-          <BotDetailDetailsTab
-            bot={bot}
-            memories={memories}
-            running={busy}
-            onRunNow={async () => {
-              await onRunNow(bot.id);
-            }}
-            onOpenMascotEdit={() => onOpenMascotEdit(bot)}
-            onUpdateActionPolicy={(actionKey, policy, alwaysAsk) =>
-              onUpdateActionPolicy(bot.id, actionKey, policy, alwaysAsk)
-            }
-            onOpenAddAction={() => setShowAddAction(true)}
-            onOpenAddSkill={() => setShowAddSkill(true)}
-            onRemoveSkill={(skillKey, skillName) => onRemoveSkill(bot.id, skillKey, skillName)}
-            onUpgradeSkill={(skillKey) => onUpgradeSkill(bot.id, skillKey)}
-            onToggleQuiet={(quiet) => onToggleQuiet(bot.id, quiet)}
-            onOpenModelPicker={() => setShowModelPicker(true)}
-            onAddMemory={async (content) => {
-              await onAddMemory(bot.id, content);
-            }}
-            onDeleteMemory={(memId) => onDeleteMemory(bot.id, memId)}
-            onDeleteBot={() => onDeleteBot(bot.id)}
-          />
-        )}
+        <BotDetailDetailsTab
+          bot={bot}
+          memories={memories}
+          running={busy}
+          onRunNow={async () => {
+            await onRunNow(bot.id);
+          }}
+          onTalkWithVito={
+            onOpenMainChat
+              ? () =>
+                  onOpenMainChat(
+                    `Quero conversar sobre a rotina "${bot.title}".`,
+                    bot.id
+                  )
+              : undefined
+          }
+          onUpdateActionPolicy={(actionKey, policy, alwaysAsk) =>
+            onUpdateActionPolicy(bot.id, actionKey, policy, alwaysAsk)
+          }
+          onOpenAddAction={() => setShowAddAction(true)}
+          onOpenAddSkill={() => setShowAddSkill(true)}
+          onRemoveSkill={(skillKey, skillName) => onRemoveSkill(bot.id, skillKey, skillName)}
+          onUpgradeSkill={(skillKey) => onUpgradeSkill(bot.id, skillKey)}
+          onToggleQuiet={(quiet) => onToggleQuiet(bot.id, quiet)}
+          onOpenModelPicker={() => setShowModelPicker(true)}
+          onAddMemory={async (content) => {
+            await onAddMemory(bot.id, content);
+          }}
+          onDeleteMemory={(memId) => onDeleteMemory(bot.id, memId)}
+          onDeleteBot={() => onDeleteBot(bot.id)}
+        />
       </div>
 
       {showAddAction && (

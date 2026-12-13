@@ -1,14 +1,13 @@
 import React, { useEffect, useRef } from 'react';
 import {
   BarChart3,
-  Bot,
   Calendar,
-  CheckSquare,
   ChevronLeft,
   ChevronRight,
   MessageSquare,
   Moon,
   Search,
+  Sparkles,
   Sun,
   Wallet,
 } from 'lucide-react';
@@ -35,10 +34,9 @@ export const DESKTOP_DOCK_TABS: ReadonlyArray<{
   shortcut: string;
 }> = [
   { id: 'chat', label: 'Vito', icon: MessageSquare, shortcut: 'G H' },
-  { id: 'calendar', label: 'Agenda', icon: Calendar, shortcut: 'G A' },
-  { id: 'tasks', label: 'Tarefas', icon: CheckSquare, shortcut: 'G T' },
+  { id: 'calendar', label: 'Planos', icon: Calendar, shortcut: 'G A' },
   { id: 'finance', label: 'Finanças', icon: Wallet, shortcut: 'G F' },
-  { id: 'triggers', label: 'Bots', icon: Bot, shortcut: 'G B' },
+  { id: 'triggers', label: 'Rotinas', icon: Sparkles, shortcut: 'G R' },
 ];
 
 interface SidebarProps {
@@ -130,7 +128,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </button>
         )}
 
-        {/* 5 abas canônicas v5 */}
+        {/* 4 abas principais Plano 13 */}
         <nav className="space-y-1.5 pt-1" aria-label="Navegação principal">
           {DESKTOP_DOCK_TABS.map((item) => {
             const Icon = item.icon;

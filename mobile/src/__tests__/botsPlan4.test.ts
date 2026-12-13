@@ -35,9 +35,8 @@ describe('Plano 04 — Bots UI Mobile (AC-03, AC-13, AC-14 & §7)', () => {
       'features/bots/components/BotsMyTab.tsx',
       'features/bots/components/BotsCatalogTab.tsx',
       'features/bots/components/BotDetailView.tsx',
-      'features/bots/components/BotChatTab.tsx',
       'features/bots/components/BotDetailsTab.tsx',
-      'features/bots/components/MascotStudioModal.tsx',
+      'components/mascot/MascotStudioModal.tsx',
       'features/bots/components/TemplateSheet.tsx',
       'features/bots/components/BotCatalogSheets.tsx',
     ];

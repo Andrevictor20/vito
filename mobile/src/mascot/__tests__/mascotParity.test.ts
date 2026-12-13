@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { MASCOT_TRACKS } from '../../features/bots/mascot/mascotTracks.generated'
-import { MASCOT_PRESETS, resolveSkin } from '../../features/bots/mascot/mascotPalettes'
+import { MASCOT_TRACKS } from '../../components/mascot/mascotTracks.generated'
+import { MASCOT_PRESETS, resolveSkin } from '../../components/mascot/mascotPalettes'
 
 describe('Onda 3C — Mascote pré-compilado + presets', () => {
   it('todos os 9 estados têm trilhas derivadas do CSS', () => {

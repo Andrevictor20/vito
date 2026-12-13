@@ -12,6 +12,7 @@ export interface RunAssistantStreamTurnParams {
   baseMessages: ChatMessage[];
   historySource: ChatMessage[];
   threadId: string;
+  botId?: string;
   focusMode?: string;
   resetHistory?: boolean;
   signal: AbortSignal;
@@ -24,6 +25,7 @@ export async function runAssistantStreamTurn({
   baseMessages,
   historySource,
   threadId,
+  botId,
   focusMode,
   resetHistory,
   signal,
@@ -53,6 +55,7 @@ export async function runAssistantStreamTurn({
 
   const chatOpts = {
     thread_id: threadId,
+    bot_id: botId,
     channel: 'app_mobile',
     history: recentHistory,
     reset_history: resetHistory,

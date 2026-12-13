@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
-import { getBotsHeaderSubtitle, getAllowedPolicyOptions } from '../botHelpers';
+import { getBotsHeaderSubtitle, getAllowedPolicyOptions, ROUTINES_DEFAULT_SUBTITLE } from '../botHelpers';
 import { MASCOT_PRESETS, getBotAnimState, resolveSkin } from '../mascotPalettes';
 import { BotsApi } from '../../../services/api/bots/botsApi';
 import { ApiClient } from '../../../services/api/client';
@@ -60,8 +60,8 @@ describe('Bots Desktop UI (Plano 04)', () => {
   });
 
   it('AC-14: subtítulo dinâmico reflete quantidade de ações aguardando aprovação', () => {
-    expect(getBotsHeaderSubtitle([])).toBe('Mini assistentes, cada um com uma função só');
-    expect(getBotsHeaderSubtitle([makeBot()])).toBe('Mini assistentes, cada um com uma função só');
+    expect(getBotsHeaderSubtitle([])).toBe(ROUTINES_DEFAULT_SUBTITLE);
+    expect(getBotsHeaderSubtitle([makeBot()])).toBe(ROUTINES_DEFAULT_SUBTITLE);
 
     const withOne = [
       makeBot({

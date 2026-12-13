@@ -11,6 +11,17 @@ import (
 	"time"
 )
 
+// Modalidades de verificação:
+//   - completa: `PRAGMA integrity_check` percorre TODAS as páginas e valida
+//     índices; correta, porém lenta em banco grande + cartão SD.
+//   - rápida: `PRAGMA quick_check` percorre a árvore de páginas sem validar
+//     índices/UNIQUE. Detecta o modo de corrupção observado no Pi ("database
+//     disk image is malformed") em uma fração do tempo, e é o que roda no boot.
+const (
+	integrityCheckFull  = "PRAGMA integrity_check;"
+	integrityCheckQuick = "PRAGMA quick_check;"
+)
+
 // CheckIntegrityFile verifica a integridade de um banco SQLite no disco.
 //
 // O `PRAGMA integrity_check` percorre todas as páginas do arquivo: é a única
@@ -18,6 +29,20 @@ import (
 // falha quando a escrita toca a página ruim — sintoma observado no Pi:
 // "database disk image is malformed (267)" em parte das importações).
 func CheckIntegrityFile(path string) (bool, string, error) {
+	return checkIntegrity(path, integrityCheckFull, 30*time.Second)
+}
+
+// CheckIntegrityFileQuick verifica a integridade usando `PRAGMA quick_check`.
+//
+// Usada no boot: medido em produção, o integrity_check completo segurava o
+// start do backend por ~3min40s no Raspberry Pi (banco no cartão SD), o que
+// postergava o /healthz e alongava cada deploy. O quick_check mantém a detecção
+// do modo de corrupção real (páginas malformadas) sem varrer os índices.
+func CheckIntegrityFileQuick(path string) (bool, string, error) {
+	return checkIntegrity(path, integrityCheckQuick, 60*time.Second)
+}
+
+func checkIntegrity(path, pragma string, timeout time.Duration) (bool, string, error) {
 	if strings.TrimSpace(path) == "" || path == ":memory:" {
 		return true, "banco em memória", nil
 	}
@@ -37,10 +62,10 @@ func CheckIntegrityFile(path string) (bool, string, error) {
 	}
 	defer db.Close()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
-	rows, err := db.QueryContext(ctx, "PRAGMA integrity_check;")
+	rows, err := db.QueryContext(ctx, pragma)
 	if err != nil {
 		// "file is not a database" (26) e "database disk image is malformed" (267)
 		// significam arquivo corrompido — não erro de I/O.
@@ -101,7 +126,19 @@ func isCorruptionError(err error) bool {
 //
 // Devolve (restaurado, detalhe).
 func RestoreFromSnapshotIfCorrupted(dbPath, backupDir, masterKey string) (bool, string, error) {
-	ok, summary, err := CheckIntegrityFile(dbPath)
+	return restoreFromSnapshotIfCorrupted(dbPath, backupDir, masterKey, CheckIntegrityFile)
+}
+
+// RestoreFromSnapshotIfCorruptedQuick é o caminho do boot: usa `quick_check`
+// no banco de produção (rápido) e mantém o `integrity_check` COMPLETO para
+// validar o snapshot antes de sobrescrever (operação rara e destrutiva, onde
+// vale pagar o custo da verificação integral).
+func RestoreFromSnapshotIfCorruptedQuick(dbPath, backupDir, masterKey string) (bool, string, error) {
+	return restoreFromSnapshotIfCorrupted(dbPath, backupDir, masterKey, CheckIntegrityFileQuick)
+}
+
+func restoreFromSnapshotIfCorrupted(dbPath, backupDir, masterKey string, check func(string) (bool, string, error)) (bool, string, error) {
+	ok, summary, err := check(dbPath)
 	if err != nil {
 		// Não conseguir checar (ex.: permissão) não impede a tentativa de
 		// restauração: um snapshot íntegro é sempre preferível a um banco

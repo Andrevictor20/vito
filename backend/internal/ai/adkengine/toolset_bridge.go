@@ -61,6 +61,8 @@ var canonicalAtomicSpecs = []AtomicToolSpec{
 	{AtomicName: "bot_list_bots", ToolsetName: domain.ToolsetBots, Operation: "list_triggers", Description: "Lista os bots e vigílias proativas ativas do usuário.", ActionKey: "bot:list"},
 	{AtomicName: "bot_create_bot", ToolsetName: domain.ToolsetBots, Operation: "create_trigger", Description: "Cria um novo bot ou vigília proativa para monitorar preços, notícias ou mudanças.", ActionKey: "bot:create"},
 	{AtomicName: "bot_delete_bot", ToolsetName: domain.ToolsetBots, Operation: "delete_trigger", Description: "Exclui um bot ou vigília proativa existente.", ActionKey: "bot:delete"},
+	{AtomicName: "bot_save_routine_memory", ToolsetName: domain.ToolsetBots, Operation: "save_routine_memory", Description: "Salva uma preferência ou instrução permanente na memória da rotina em contexto.", ActionKey: "bot:memory"},
+	{AtomicName: "bot_update_routine", ToolsetName: domain.ToolsetBots, Operation: "update_routine", Description: "Atualiza objetivo, título, frequência, horário ou status (active/paused) de uma rotina existente.", ActionKey: "bot:update"},
 	// Finanças (Plano 05)
 	{AtomicName: "finance_get_summary", ToolsetName: domain.ToolsetFinance, Operation: "get_summary", Description: "Obtém o resumo financeiro Safe-to-Spend, faturas e despesas por categoria.", ActionKey: "fin:summary"},
 	{AtomicName: "finance_get_accounts", ToolsetName: domain.ToolsetFinance, Operation: "get_accounts", Description: "Lista todas as contas bancárias, poupanças, investimentos e cartões conectados com saldos e IDs.", ActionKey: "fin:summary"},

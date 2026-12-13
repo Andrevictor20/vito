@@ -2,7 +2,8 @@ import React, { useEffect } from 'react';
 import { Platform, Pressable, StyleProp, View, ViewStyle } from 'react-native';
 import Animated, { Extrapolation, interpolate, useAnimatedProps } from 'react-native-reanimated';
 import Svg, { Circle, G, Line, Path, Rect, type GProps, type RectProps } from 'react-native-svg';
-import { useTheme } from '../../../context/ThemeContext';
+import { useTheme } from '../../context/ThemeContext';
+import { useMascotSkin } from '../../context/MascotSkinContext';
 import {
   ALERT_LINES,
   BODY_FILL_PATHS,
@@ -57,8 +58,9 @@ export const MascotVectorRig: React.FC<MascotVectorRigProps> = ({
   onPartPress,
 }) => {
   const { isDark } = useTheme();
+  const { skin: globalSkin } = useMascotSkin();
   const resolvedState = normalizeMascotState(state);
-  const c = resolveSkin(skin, darkStage ?? isDark);
+  const c = resolveSkin(skin ?? globalSkin, darkStage ?? isDark);
   const isCompact = size <= 34;
 
   const anim = useMascotAnimation({

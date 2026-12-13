@@ -6,6 +6,7 @@ import (
 	"runtime/debug"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/andrevmp/vito/backend/internal/platform/config"
 	"github.com/andrevmp/vito/backend/internal/platform/database"
@@ -23,19 +24,24 @@ func resolveBackupDir(cfg *config.Config) string {
 }
 
 // bootstrapDatabaseIntegrity verifica (e repara) o banco SQLite antes de abri-lo.
+//
+// Usa a checagem RÁPIDA (`PRAGMA quick_check`): é o caminho crítico do boot e,
+// com o integrity_check completo, o /healthz demorava ~3min40s no Pi.
 func bootstrapDatabaseIntegrity(cfg *config.Config) {
 	if cfg == nil || cfg.DBPath == ":memory:" || len(cfg.DataEncryptionKey) < 16 {
 		return
 	}
+	started := time.Now()
 	backupDir := resolveBackupDir(cfg)
-	restored, detail, err := database.RestoreFromSnapshotIfCorrupted(cfg.DBPath, backupDir, cfg.DataEncryptionKey)
+	restored, detail, err := database.RestoreFromSnapshotIfCorruptedQuick(cfg.DBPath, backupDir, cfg.DataEncryptionKey)
+	elapsed := time.Since(started).Round(time.Millisecond)
 	switch {
 	case err != nil:
-		log.Printf("⚠️ [Vito DB] verificação de integridade falhou: %v", err)
+		log.Printf("⚠️ [Vito DB] verificação de integridade falhou em %s: %v", elapsed, err)
 	case restored:
-		log.Printf("🛠️ [Vito DB] %s", detail)
+		log.Printf("🛠️ [Vito DB] %s em %s", detail, elapsed)
 	default:
-		log.Printf("✅ [Vito DB] integridade do banco verificada (%s).", detail)
+		log.Printf("✅ [Vito DB] integridade do banco verificada (%s) em %s.", detail, elapsed)
 	}
 }
 

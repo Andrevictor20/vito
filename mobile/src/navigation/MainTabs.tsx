@@ -29,12 +29,11 @@ import {
   useReduceMotion,
 } from '../theme/vitoMotion';
 import { determineBackAction, type MainTabType } from '../utils/navigation/pagerNavigation';
-import { AgendaTabScreen } from './AgendaTabScreen';
+import { AgendaTabScreen, type PlanosSubTab } from './AgendaTabScreen';
 import { useHomeDataContext } from './HomeDataProvider';
 import {
   BotsTabScreen,
   ChatTabScreen,
-  TasksTabScreen,
   getDockIndex,
   getDockTabAt,
   getInitials,
@@ -52,6 +51,7 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
   const reduceMotion = useReduceMotion();
 
   const [activeTab, setActiveTab] = useState<DockTabType>('chat');
+  const [planosSubTab, setPlanosSubTab] = useState<PlanosSubTab>('day');
   const [overlaySubScreen, setOverlaySubScreen] = useState<OverlaySubScreen>(null);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [inAgendaSubView, setInAgendaSubView] = useState(false);
@@ -129,10 +129,19 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
 
   const handleSelectTab = useCallback(
     (tab: MainTabType) => {
+      if (tab === 'tasks') {
+        setOverlaySubScreen(null);
+        setPlanosSubTab('tasks');
+        setActiveTab('calendar');
+        pagerRef.current?.setPage(getDockIndex('calendar'));
+        fireTabSideEffects('calendar');
+        return;
+      }
       if (tab === 'booking') {
-        if (!tryNavigateStackRoute('booking')) {
-          setOverlaySubScreen('booking');
-        }
+        setOverlaySubScreen(null);
+        setPlanosSubTab('booking');
+        setActiveTab('calendar');
+        pagerRef.current?.setPage(getDockIndex('calendar'));
         fireTabSideEffects('booking');
         return;
       }
@@ -197,7 +206,7 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
       if (typeof prompt === 'string') {
         chatRef.current?.submitExternalPrompt(prompt);
       } else if (prompt && typeof prompt === 'object' && 'question' in prompt) {
-        chatRef.current?.askAssistantQuestion(prompt.question);
+        chatRef.current?.askAssistantQuestion(prompt.question, prompt.focusMode, prompt.botId);
       }
       handleSelectTab('chat');
     });
@@ -302,6 +311,9 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
               showSummaries={showSummaries}
               setShowSummaries={setShowSummaries}
               keyboardOpen={keyboardOpen}
+              subTab={planosSubTab}
+              onChangeSubTab={setPlanosSubTab}
+              onBookingSubViewChange={setInBookingSubView}
             />
           </ErrorBoundary>
         </View>
@@ -311,20 +323,11 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
             fallbackTitle="Algo deu errado nesta aba"
             fallbackMessage="Você pode tentar recarregar apenas esta aba ou continuar usando as outras normalmente."
           >
-            <TasksTabScreen />
-          </ErrorBoundary>
-        </View>
-
-        <View key="3" style={[styles.pageWrapper, { width: containerWidth }]} collapsable={false}>
-          <ErrorBoundary
-            fallbackTitle="Algo deu errado nesta aba"
-            fallbackMessage="Você pode tentar recarregar apenas esta aba ou continuar usando as outras normalmente."
-          >
             <FinanceScreen />
           </ErrorBoundary>
         </View>
 
-        <View key="4" style={[styles.pageWrapper, { width: containerWidth }]} collapsable={false}>
+        <View key="3" style={[styles.pageWrapper, { width: containerWidth }]} collapsable={false}>
           <ErrorBoundary
             fallbackTitle="Algo deu errado nesta aba"
             fallbackMessage="Você pode tentar recarregar apenas esta aba ou continuar usando as outras normalmente."

@@ -11,12 +11,14 @@ import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { PressableScale } from '../../../theme/vitoMotion';
 import { useTheme } from '../../../context/ThemeContext';
 import { ASK_VITO_CHIPS } from '../data/botsCatalogFallback';
+import type { PendingItem } from '../../../types';
 import { Bot, BotPendingApproval, PendingResolutionDecision } from '../types/bots';
 import { BotCard } from './BotCard';
-import { BotMascotAvatar } from './BotMascotAvatar';
+import { RoutineIconBadge } from './RoutineIconBadge';
 
 export interface BotsMyTabProps {
   bots: Bot[];
+  pendingItems?: PendingItem[];
   loading: boolean;
   refreshing: boolean;
   error: string | null;
@@ -30,14 +32,17 @@ export interface BotsMyTabProps {
     pending: BotPendingApproval,
     decision: PendingResolutionDecision
   ) => void;
+  onResolvePendingItemWithVito?: (item: PendingItem) => void;
+  onDismissPendingItem?: (item: PendingItem) => void;
   onAskVitoChip: (prompt: string) => void;
   onOpenCatalog: () => void;
-  onOpenMascotStudio: () => void;
+  onCreateRoutineFromScratch: () => void;
   resolvingId?: string | null;
 }
 
 export const BotsMyTab: React.FC<BotsMyTabProps> = ({
   bots,
+  pendingItems = [],
   loading,
   refreshing,
   error,
@@ -47,14 +52,20 @@ export const BotsMyTab: React.FC<BotsMyTabProps> = ({
   onOpenBot,
   onToggleBot,
   onResolvePending,
+  onResolvePendingItemWithVito,
+  onDismissPendingItem,
   onAskVitoChip,
   onOpenCatalog,
-  onOpenMascotStudio,
+  onCreateRoutineFromScratch,
   resolvingId,
 }) => {
   const { colors } = useTheme();
   const activeBots = bots.filter((b) => b.status === 'active');
   const pausedBots = bots.filter((b) => b.status !== 'active');
+  const approvalQueue = bots.flatMap((b) =>
+    (b.pending ?? []).map((p) => ({ bot: b, pending: p }))
+  );
+  const totalActions = approvalQueue.length + pendingItems.length;
 
   if (loading && bots.length === 0) {
     return (
@@ -83,7 +94,7 @@ export const BotsMyTab: React.FC<BotsMyTabProps> = ({
       <View style={styles.centerBox}>
         <ProtoUiIcon name="cloud-off" size={40} color={colors.red} />
         <Text style={[styles.centerTitle, { color: colors.ink }]}>
-          Não foi possível carregar seus bots
+          Não foi possível carregar suas rotinas
         </Text>
         <Text style={[styles.centerSub, { color: colors.muted }]}>{error}</Text>
         <TouchableOpacity
@@ -113,8 +124,89 @@ export const BotsMyTab: React.FC<BotsMyTabProps> = ({
         >
           <ProtoUiIcon name="wifi-off" size={16} color={colors.fin} />
           <Text style={[styles.offlineText, { color: colors.ink }]}>
-            Sem conexão · exibindo cache local dos seus bots
+            Sem conexão · exibindo cache local das suas rotinas
           </Text>
+        </View>
+      )}
+
+      {/* Bloco contextual Ações do Vito (visível apenas quando há aprovações ou pendências) */}
+      {totalActions > 0 && (
+        <View
+          style={[
+            styles.vitoActionsCard,
+            { backgroundColor: colors.surf, borderColor: colors.orange },
+          ]}
+        >
+          <View style={styles.vitoActionsHead}>
+            <ProtoUiIcon name="auto-awesome" size={16} color={colors.orange} />
+            <Text style={[styles.vitoActionsTitle, { color: colors.orange }]}>
+              Ações do Vito · {totalActions} {totalActions === 1 ? 'pendente' : 'pendentes'}
+            </Text>
+          </View>
+
+          {approvalQueue.slice(0, 2).map(({ bot, pending }) => (
+            <View
+              key={`vito-apr-${pending.confirmation_id}`}
+              style={[styles.vitoActionRow, { borderTopColor: colors.hairline }]}
+            >
+              <Text style={[styles.vitoActionText, { color: colors.ink }]} numberOfLines={2}>
+                {pending.title || pending.label || bot.title}: {pending.summary}
+              </Text>
+              <View style={styles.vitoActionBtns}>
+                <TouchableOpacity
+                  style={[styles.vitoBtnPri, { backgroundColor: colors.ink }]}
+                  disabled={resolvingId === pending.confirmation_id}
+                  onPress={() => onResolvePending(bot.id, pending, 'allow_once')}
+                >
+                  <Text style={[styles.vitoBtnPriText, { color: colors.bg }]}>Aprovar</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.vitoBtnSec, { backgroundColor: colors.btn }]}
+                  onPress={() =>
+                    onAskVitoChip(
+                      `Revisar aprovação "${pending.title || pending.label}" da rotina "${bot.title}": ${pending.summary}`,
+                    )
+                  }
+                >
+                  <Text style={[styles.vitoBtnSecText, { color: colors.ink }]}>Resolver com Vito</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.vitoBtnSec, { backgroundColor: colors.btn }]}
+                  disabled={resolvingId === pending.confirmation_id}
+                  onPress={() => onResolvePending(bot.id, pending, 'deny')}
+                >
+                  <Text style={[styles.vitoBtnSecText, { color: colors.muted }]}>Dispensar</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ))}
+
+          {pendingItems.slice(0, 3).map((item) => (
+            <View
+              key={`vito-pnd-${item.id}`}
+              style={[styles.vitoActionRow, { borderTopColor: colors.hairline }]}
+            >
+              <Text style={[styles.vitoActionText, { color: colors.ink }]} numberOfLines={2}>
+                {item.title}
+              </Text>
+              <View style={styles.vitoActionBtns}>
+                <TouchableOpacity
+                  style={[styles.vitoBtnPri, { backgroundColor: colors.ink }]}
+                  onPress={() => onResolvePendingItemWithVito?.(item)}
+                >
+                  <Text style={[styles.vitoBtnPriText, { color: colors.bg }]}>Resolver com Vito</Text>
+                </TouchableOpacity>
+                {onDismissPendingItem && (
+                  <TouchableOpacity
+                    style={[styles.vitoBtnSec, { backgroundColor: colors.btn }]}
+                    onPress={() => onDismissPendingItem(item)}
+                  >
+                    <Text style={[styles.vitoBtnSecText, { color: colors.muted }]}>Dispensar</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            </View>
+          ))}
         </View>
       )}
 
@@ -140,12 +232,12 @@ export const BotsMyTab: React.FC<BotsMyTabProps> = ({
 
       {bots.length === 0 ? (
         <View style={[styles.emptyCard, { backgroundColor: colors.bg, borderColor: colors.line }]}>
-          <BotMascotAvatar size={72} animState="idle" animated />
+          <RoutineIconBadge size={60} icon="auto-awesome" color="blue" />
           <Text style={[styles.emptyTitle, { color: colors.ink }]}>
-            Você ainda não ativou nenhum bot
+            Nenhuma rotina ativa ainda
           </Text>
           <Text style={[styles.emptySub, { color: colors.muted }]}>
-            Escolha um bot pronto no catálogo ou personalize um mascote com uma função específica.
+            O Vito pode acompanhar passagens, boletos, notícias e follow-ups por você.
           </Text>
           <View style={styles.emptyActions}>
             <TouchableOpacity
@@ -159,9 +251,9 @@ export const BotsMyTab: React.FC<BotsMyTabProps> = ({
                 styles.secondaryBtn,
                 { backgroundColor: colors.surf, borderColor: colors.line },
               ]}
-              onPress={onOpenMascotStudio}
+              onPress={onCreateRoutineFromScratch}
             >
-              <Text style={[styles.secondaryBtnText, { color: colors.ink }]}>Criar bot</Text>
+              <Text style={[styles.secondaryBtnText, { color: colors.ink }]}>Criar do zero</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -351,5 +443,57 @@ const styles = StyleSheet.create({
   },
   pausedBlock: {
     marginTop: 8,
+  },
+  vitoActionsCard: {
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 14,
+    marginBottom: 14,
+    gap: 10,
+  },
+  vitoActionsHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  vitoActionsTitle: {
+    fontFamily: 'Geist_500Medium',
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  vitoActionRow: {
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 8,
+  },
+  vitoActionText: {
+    fontFamily: 'Geist_500Medium',
+    fontSize: 13.5,
+    lineHeight: 19,
+  },
+  vitoActionBtns: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  vitoBtnPri: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+  },
+  vitoBtnPriText: {
+    fontFamily: 'Geist_500Medium',
+    fontSize: 12.5,
+    fontWeight: '500',
+  },
+  vitoBtnSec: {
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 999,
+  },
+  vitoBtnSecText: {
+    fontFamily: 'Geist_500Medium',
+    fontSize: 12.5,
+    fontWeight: '500',
   },
 });

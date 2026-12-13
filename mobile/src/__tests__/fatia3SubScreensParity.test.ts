@@ -75,17 +75,19 @@ describe('Fatia 3 — Paridade Visual de Perfil, Sub-telas de Finanças e Sub-te
     }
   });
 
-  it('Sub-telas de Bots: BotDetailView 21px + Reanimated 4, BotDetailsTab em --surf e MascotStudio 152px + Geist Mono', () => {
+  it('Sub-telas de Rotinas: BotDetailView 21px unificado (Opção A), BotDetailsTab em --surf e MascotStudio 152px + Geist Mono', () => {
     const detail = readSrc('features/bots/components/BotDetailView.tsx');
+    const botsScreen = readSrc('features/bots/screens/BotsScreen.tsx');
     assert.equal(detail.includes('fontSize: 21'), true, '#s-rdd h1 deve usar 21px');
     assert.equal(detail.includes('borderBottomWidth'), false, 'BotDetailView sbar não deve ter borderBottomWidth');
-    assert.equal(detail.includes("from 'react-native-reanimated'"), true, 'BotDetailView deve animar troca de aba em Reanimated 4');
+    assert.equal(detail.includes('BotChatTab'), false, 'BotDetailView não deve manter chat interno redundante');
+    assert.equal(botsScreen.includes("from 'react-native-reanimated'"), true, 'BotsScreen deve animar troca de aba em Reanimated 4');
 
     const detailsTab = readSrc('features/bots/components/BotDetailsTab.tsx');
-    assert.equal(detailsTab.includes('Função do bot'), true, 'BotDetailsTab label deve usar sentence case');
+    assert.equal(detailsTab.includes('Função da rotina'), true, 'BotDetailsTab label deve usar sentence case');
     assert.equal(detailsTab.includes('backgroundColor: colors.surf, borderColor: colors.hairline'), true, 'BotDetailsTab cards devem usar --surf + hairline');
 
-    const studio = readSrc('features/bots/components/MascotStudioModal.tsx');
+    const studio = readSrc('components/mascot/MascotStudioModal.tsx');
     assert.equal(studio.includes('size={152}'), true, 'MascotStudio palco deve usar mascote 152px (.mc-rig)');
     assert.equal(studio.includes("fontFamily: 'Geist Mono'"), true, 'MascotStudio hex codes devem usar Geist Mono');
     assert.equal(studio.includes('borderRadius: 26'), true, 'MascotStudio .mc-stage deve usar borderRadius 26');

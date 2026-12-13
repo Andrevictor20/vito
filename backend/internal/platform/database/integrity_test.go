@@ -1,6 +1,7 @@
 package database
 
 import (
+	"bytes"
 	"context"
 	"os"
 	"path/filepath"
@@ -162,3 +163,137 @@ func TestRestoreFromSnapshotIfCorrupted_BancoSaudavelNaoRestaura(t *testing.T) {
 }
 
 var _ = time.Now
+
+// AC-BOOT-01: a checagem rápida (PRAGMA quick_check) aceita um banco íntegro.
+// É ela que roda no boot: o integrity_check completo levava ~3min40s no Pi.
+func TestCheckIntegrityFileQuick_BancoIntegro(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "integro.db")
+
+	db, err := Open(path)
+	if err != nil {
+		t.Fatalf("erro ao abrir banco: %v", err)
+	}
+	if _, err := db.Exec(`CREATE TABLE t (id TEXT PRIMARY KEY, v TEXT)`); err != nil {
+		t.Fatalf("erro ao criar tabela: %v", err)
+	}
+	if _, err := db.Exec(`INSERT INTO t (id, v) VALUES ('1', 'ok')`); err != nil {
+		t.Fatalf("erro ao inserir: %v", err)
+	}
+	_ = db.Close()
+
+	ok, summary, err := CheckIntegrityFileQuick(path)
+	if err != nil {
+		t.Fatalf("CheckIntegrityFileQuick falhou: %v", err)
+	}
+	if !ok {
+		t.Fatalf("banco íntegro deveria passar, resumo: %s", summary)
+	}
+}
+
+// AC-BOOT-02: arquivo que não é SQLite válido nunca passa na checagem rápida.
+func TestCheckIntegrityFileQuick_DetectaArquivoInvalido(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "lixo.db")
+	if err := os.WriteFile(path, bytes.Repeat([]byte{0x5A}, 8192), 0600); err != nil {
+		t.Fatalf("erro ao escrever arquivo: %v", err)
+	}
+
+	ok, summary, err := CheckIntegrityFileQuick(path)
+	if ok {
+		t.Fatalf("arquivo inválido não pode ser aprovado (resumo: %s)", summary)
+	}
+	if err == nil && strings.TrimSpace(summary) == "" {
+		t.Fatal("esperava um detalhe (erro ou resumo) para o arquivo inválido")
+	}
+}
+
+// AC-BOOT-03: o caminho rápido do boot também restaura do snapshot quando o
+// banco está corrompido — a auto-cura não pode depender do integrity_check lento.
+func TestRestoreFromSnapshotIfCorruptedQuick_Restaura(t *testing.T) {
+	dir := t.TempDir()
+	dbPath := filepath.Join(dir, "vito.db")
+	backupDir := filepath.Join(dir, "backups")
+	masterKey := "chave-de-teste-com-16-caracteres"
+
+	db, err := Open(dbPath)
+	if err != nil {
+		t.Fatalf("erro ao abrir banco: %v", err)
+	}
+	if _, err := db.Exec(`CREATE TABLE t (id TEXT PRIMARY KEY, v TEXT)`); err != nil {
+		t.Fatalf("erro ao criar tabela: %v", err)
+	}
+	if _, err := db.Exec(`INSERT INTO t (id, v) VALUES ('1', 'dado-importante')`); err != nil {
+		t.Fatalf("erro ao inserir: %v", err)
+	}
+	_ = db.Close()
+
+	aux, err := Open(dbPath)
+	if err != nil {
+		t.Fatalf("erro ao abrir banco auxiliar: %v", err)
+	}
+	mgr, err := NewBackupManager(BackupConfig{DB: aux, BackupDir: backupDir, MasterKey: masterKey})
+	if err != nil {
+		t.Fatalf("erro ao criar BackupManager: %v", err)
+	}
+	if _, err := mgr.CreateEncryptedSnapshot(context.Background()); err != nil {
+		t.Fatalf("erro ao criar snapshot: %v", err)
+	}
+	_ = aux.Close()
+
+	raw, err := os.ReadFile(dbPath)
+	if err != nil {
+		t.Fatalf("erro ao ler: %v", err)
+	}
+	for i := range raw {
+		raw[i] = 0x5A
+	}
+	if err := os.WriteFile(dbPath, raw, 0600); err != nil {
+		t.Fatalf("erro ao corromper: %v", err)
+	}
+
+	restored, detail, err := RestoreFromSnapshotIfCorruptedQuick(dbPath, backupDir, masterKey)
+	if err != nil {
+		t.Fatalf("RestoreFromSnapshotIfCorruptedQuick falhou: %v", err)
+	}
+	if !restored {
+		t.Fatalf("esperava a restauração, obtive: %s", detail)
+	}
+
+	db2, err := Open(dbPath)
+	if err != nil {
+		t.Fatalf("erro ao reabrir o banco restaurado: %v", err)
+	}
+	defer db2.Close()
+	var v string
+	if err := db2.QueryRow(`SELECT v FROM t WHERE id = '1'`).Scan(&v); err != nil {
+		t.Fatalf("o dado não sobreviveu à restauração: %v", err)
+	}
+	if v != "dado-importante" {
+		t.Errorf("esperava 'dado-importante', obteve %q", v)
+	}
+}
+
+// AC-BOOT-04: banco saudável não é tocado pelo caminho rápido.
+func TestRestoreFromSnapshotIfCorruptedQuick_BancoSaudavelNaoRestaura(t *testing.T) {
+	dir := t.TempDir()
+	dbPath := filepath.Join(dir, "vito.db")
+	backupDir := filepath.Join(dir, "backups")
+
+	db, err := Open(dbPath)
+	if err != nil {
+		t.Fatalf("erro ao abrir: %v", err)
+	}
+	if _, err := db.Exec(`CREATE TABLE t (id TEXT)`); err != nil {
+		t.Fatalf("erro ao criar tabela: %v", err)
+	}
+	_ = db.Close()
+
+	restored, detail, err := RestoreFromSnapshotIfCorruptedQuick(dbPath, backupDir, "chave-de-teste-com-16-caracteres")
+	if err != nil {
+		t.Fatalf("erro inesperado: %v", err)
+	}
+	if restored {
+		t.Errorf("banco íntegro não deveria ser restaurado (%s)", detail)
+	}
+}

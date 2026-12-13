@@ -53,7 +53,7 @@ describe('Design System v5 & vito-motion (Desktop)', () => {
     expect(getStaggerStyle(3)).toEqual({ '--stagger-i': 3 });
   });
 
-  it('Onda V2 Desktop: 5 abas na Sidebar, Chat v5 limpo sem Foco em e sem .vfab', () => {
+  it('Onda V2 + Plano 13 Desktop: 4 abas na Sidebar, Chat v5 limpo sem Foco em e sem .vfab', () => {
     const desktopSrc = path.resolve(__dirname, '../..');
     const sidebarSrc = fs.readFileSync(
       path.join(desktopSrc, 'components/layout/Sidebar.tsx'),
@@ -70,10 +70,10 @@ describe('Design System v5 & vito-motion (Desktop)', () => {
     const indexCss = fs.readFileSync(path.join(desktopSrc, 'index.css'), 'utf8');
 
     expect(sidebarSrc).toContain("label: 'Vito'");
-    expect(sidebarSrc).toContain("label: 'Agenda'");
-    expect(sidebarSrc).toContain("label: 'Tarefas'");
+    expect(sidebarSrc).toContain("label: 'Planos'");
     expect(sidebarSrc).toContain("label: 'Finanças'");
-    expect(sidebarSrc).toContain("label: 'Bots'");
+    expect(sidebarSrc).toContain("label: 'Rotinas'");
+    expect(sidebarSrc).not.toContain("label: 'Bots'");
     expect(sidebarSrc).toContain('triggerCircularThemeReveal');
 
     expect(chatInputSrc).not.toContain('Foco em');

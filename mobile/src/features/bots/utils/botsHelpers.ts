@@ -1,4 +1,4 @@
-import { parseMascotSkin } from '../mascot/mascotPalettes';
+import { parseMascotSkin } from '../../../components/mascot/mascotPalettes';
 import {
   ALWAYS_ASK_ACTIONS,
   ActionPolicy,
@@ -7,7 +7,7 @@ import {
   BotSkin,
 } from '../types/bots';
 
-export const BOTS_DEFAULT_SUBTITLE = 'Mini assistentes, cada um com uma função só';
+export const BOTS_DEFAULT_SUBTITLE = 'O que o Vito acompanha e faz por você';
 
 /**
  * AC-14: Subtítulo dinâmico do cabeçalho de Bots.

@@ -69,6 +69,7 @@ export interface ChatContextualPrompt {
   question: string;
   focusMode?: string;
   context?: 'agenda' | 'tasks' | 'triggers' | 'booking' | 'profile' | 'finance' | 'general';
+  botId?: string;
 }
 
 export type ChatPromptItem = string | ChatContextualPrompt;
@@ -113,9 +114,10 @@ class ChatPromptBus {
   askAssistant(
     question: string,
     focusMode?: string,
-    context?: ChatContextualPrompt['context']
+    context?: ChatContextualPrompt['context'],
+    botId?: string
   ): void {
-    this.notify({ question, focusMode, context });
+    this.notify({ question, focusMode, context, botId });
   }
 }
 

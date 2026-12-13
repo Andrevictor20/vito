@@ -1,13 +1,37 @@
 import React, { useState } from 'react';
-import { Palette, Sparkles, Puzzle, Plus, Send } from 'lucide-react';
+import { Sparkles, Puzzle, Plus, Send } from 'lucide-react';
 import { BotTemplate, SkillPackage } from '../../types/bot';
-import { BotMascotRig } from './BotMascotRig';
-import { MASCOT_PRESETS } from './mascotPalettes';
+import { RoutineIconBadge } from './RoutineIconBadge';
+
+type CatalogFilter = 'all' | 'interests' | 'finance' | 'communication' | 'projects';
+
+const CATALOG_FILTERS: ReadonlyArray<{ id: CatalogFilter; label: string }> = [
+  { id: 'all', label: 'Todos' },
+  { id: 'interests', label: 'Interesses' },
+  { id: 'finance', label: 'Finanças' },
+  { id: 'communication', label: 'Comunicação' },
+  { id: 'projects', label: 'Rotina & Projetos' },
+];
+
+function matchesFilter(tpl: BotTemplate, filter: CatalogFilter): boolean {
+  if (filter === 'all') return true;
+  const hay = `${tpl.category} ${tpl.name} ${tpl.goal}`.toLowerCase();
+  switch (filter) {
+    case 'interests':
+      return /passag|voo|pre[çc]o|promo|oferta|jogo|not[íi]cia|edital|concurso/.test(hay);
+    case 'finance':
+      return /finan|gasto|cobran|boleto|fatura|conta|or[çc]amento/.test(hay);
+    case 'communication':
+      return /comunica|follow|mensag|e-mail|gmail|whatsapp|resposta/.test(hay);
+    case 'projects':
+      return /projeto|trello|prazo|rotina|sair|agenda|compromisso/.test(hay);
+  }
+}
 
 interface BotCatalogTabProps {
   templates: BotTemplate[];
   skills: SkillPackage[];
-  onOpenMascotCreate: () => void;
+  onCreateFromScratch: () => void;
   onSelectTemplate: (template: BotTemplate) => void;
   onSelectSkill: (skill: SkillPackage) => void;
   onSuggestApp: (name: string, reason: string) => Promise<void>;
@@ -16,16 +40,18 @@ interface BotCatalogTabProps {
 export const BotCatalogTab: React.FC<BotCatalogTabProps> = ({
   templates,
   skills,
-  onOpenMascotCreate,
+  onCreateFromScratch,
   onSelectTemplate,
   onSelectSkill,
   onSuggestApp,
 }) => {
   const [subTab, setSubTab] = useState<'templates' | 'skills'>('templates');
+  const [filter, setFilter] = useState<CatalogFilter>('all');
   const [showSuggest, setShowSuggest] = useState(false);
   const [appName, setAppName] = useState('');
   const [appReason, setAppReason] = useState('');
   const [suggestSent, setSuggestSent] = useState(false);
+  const filteredTemplates = templates.filter((tpl) => matchesFilter(tpl, filter));
 
   const handleSuggest = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -42,7 +68,7 @@ export const BotCatalogTab: React.FC<BotCatalogTabProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Sub-abas: Bots prontos | Habilidades */}
+      {/* Sub-abas: Rotinas prontas | Habilidades */}
       <div className="inline-flex rounded-xl bg-[var(--surf)] p-1 border border-[var(--line)]">
         <button
           type="button"
@@ -53,7 +79,7 @@ export const BotCatalogTab: React.FC<BotCatalogTabProps> = ({
               : 'text-[var(--muted)] hover:text-[var(--ink)]'
           }`}
         >
-          Bots prontos ({templates.length})
+          Rotinas prontas ({templates.length})
         </button>
         <button
           type="button"
@@ -70,50 +96,61 @@ export const BotCatalogTab: React.FC<BotCatalogTabProps> = ({
 
       {subTab === 'templates' ? (
         <div className="space-y-3">
-          {/* Card destaque: Criar bot e escolher mascote */}
+          {/* Filtros do Catálogo */}
+          <div className="flex flex-wrap gap-1.5">
+            {CATALOG_FILTERS.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setFilter(f.id)}
+                className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
+                  filter === f.id
+                    ? 'bg-[var(--ink)] text-[var(--bg)]'
+                    : 'bg-[var(--surf)] text-[var(--muted)] hover:text-[var(--ink)]'
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Card destaque: Criar rotina do zero com o Vito */}
           <button
             type="button"
-            onClick={onOpenMascotCreate}
-            className="w-full text-left p-4 rounded-2xl border border-dashed border-[var(--acc)]/60 bg-[var(--green-bg)]/50 hover:bg-[var(--green-bg)] transition-colors flex items-center gap-3.5"
+            onClick={onCreateFromScratch}
+            className="w-full text-left p-4 rounded-2xl border border-dashed border-[var(--blue)]/40 bg-[var(--blue-bg)]/50 hover:bg-[var(--blue-bg)] transition-colors flex items-center gap-3.5"
           >
-            <div className="w-12 h-12 rounded-2xl bg-[var(--bg)] border border-[var(--line)] flex items-center justify-center shrink-0">
-              <Palette size={22} className="text-[var(--acc)]" />
-            </div>
+            <RoutineIconBadge icon="auto-awesome" color="blue" size="md" />
             <div className="flex-1 min-w-0">
               <div className="text-sm font-bold text-[var(--ink)] flex items-center gap-1.5">
-                Criar bot e escolher mascote
-                <Sparkles size={14} className="text-[var(--acc)]" />
+                Criar rotina do zero com o Vito
+                <Sparkles size={14} className="text-[var(--blue)]" />
               </div>
               <p className="text-xs text-[var(--muted)] mt-0.5">
-                Defina nome, função e personalize as 6 cores do seu bot do zero.
+                Descreva o que deseja acompanhar e defina os canais.
               </p>
             </div>
           </button>
 
-          {/* Grade de Bots Prontos */}
+          {/* Grade de Rotinas Prontas */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {templates.map((tpl, idx) => {
-              const preset = MASCOT_PRESETS[(idx + 1) % MASCOT_PRESETS.length];
-              return (
-                <button
-                  key={tpl.key}
-                  type="button"
-                  onClick={() => onSelectTemplate(tpl)}
-                  className="text-left p-4 rounded-2xl border border-[var(--line)] bg-[var(--bg)] hover:border-[var(--ink)]/50 transition-all flex items-start gap-3"
-                >
-                  <div className="w-12 h-12 rounded-xl bg-[var(--surf)] border border-[var(--line)] flex items-center justify-center shrink-0">
-                    <BotMascotRig skin={preset} state="idle" size={44} animated={false} />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
-                      {tpl.category}
-                    </span>
-                    <h4 className="text-sm font-bold text-[var(--ink)] truncate">{tpl.name}</h4>
-                    <p className="text-xs text-[var(--muted)] mt-1 line-clamp-2">{tpl.goal}</p>
-                  </div>
-                </button>
-              );
-            })}
+            {filteredTemplates.map((tpl) => (
+              <button
+                key={tpl.key}
+                type="button"
+                onClick={() => onSelectTemplate(tpl)}
+                className="text-left p-4 rounded-2xl border border-[var(--line)] bg-[var(--bg)] hover:border-[var(--ink)]/50 transition-all flex items-start gap-3"
+              >
+                <RoutineIconBadge icon={tpl.icon} color={tpl.color} category={tpl.category} size="md" />
+                <div className="flex-1 min-w-0">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
+                    {tpl.category}
+                  </span>
+                  <h4 className="text-sm font-bold text-[var(--ink)] truncate">{tpl.name}</h4>
+                  <p className="text-xs text-[var(--muted)] mt-1 line-clamp-2">{tpl.goal}</p>
+                </div>
+              </button>
+            ))}
           </div>
         </div>
       ) : (
@@ -159,7 +196,7 @@ export const BotCatalogTab: React.FC<BotCatalogTabProps> = ({
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--muted)] hover:text-[var(--ink)] transition-colors"
           >
             <Plus size={14} />
-            Sugerir um app para integrar aos bots
+            Sugerir um app para integrar às rotinas
           </button>
         ) : (
           <form onSubmit={handleSuggest} className="p-3.5 rounded-2xl border border-[var(--line)] bg-[var(--surf)] space-y-2.5">
@@ -176,7 +213,7 @@ export const BotCatalogTab: React.FC<BotCatalogTabProps> = ({
               type="text"
               value={appReason}
               onChange={(e) => setAppReason(e.target.value)}
-              placeholder="Como você gostaria de usar com um bot?"
+              placeholder="Como você gostaria de usar em uma rotina?"
               className="w-full px-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-xs text-[var(--ink)]"
             />
             <div className="flex items-center justify-end gap-2">

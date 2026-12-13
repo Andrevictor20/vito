@@ -1,7 +1,7 @@
 import {
   MASCOT_PRESETS as CANONICAL_MASCOT_PRESETS,
   type MascotPreset as CanonicalMascotPreset,
-} from '../mascot/mascotPalettes';
+} from '../../../components/mascot/mascotPalettes';
 import { BotSkin, SkillPackage } from '../types/bots';
 
 export interface MascotPreset {

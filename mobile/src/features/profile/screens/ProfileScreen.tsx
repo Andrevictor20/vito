@@ -13,7 +13,9 @@ import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import * as Updates from 'expo-updates';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../../../context/AuthContext';
+import { useMascotSkin } from '../../../context/MascotSkinContext';
 import { useTheme } from '../../../context/ThemeContext';
+import { MascotStudioModal } from '../../../components/mascot/MascotStudioModal';
 import { hapticFeedback } from '../../../theme/motion';
 import { StaggerItem } from '../../../theme/vitoMotion';
 import { api } from '../../../services/api';
@@ -43,12 +45,14 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   showBackHeader = false,
 }) => {
   const { user, logout } = useAuth();
+  const { skin, setSkin } = useMascotSkin();
   const { colors, themeMode, setThemeMode } = useTheme();
   const navigation = useNavigation();
   const aiModel = useProfileAiModel();
 
   const [phoneVisible, setPhoneVisible] = useState(false);
   const [devicesVisible, setDevicesVisible] = useState(false);
+  const [mascotStudioVisible, setMascotStudioVisible] = useState(false);
   const [logoutSheetOpen, setLogoutSheetOpen] = useState(false);
   const [userPhone, setUserPhone] = useState(user?.phone || '');
   const [connectedAppsCount, setConnectedAppsCount] = useState(0);
@@ -282,6 +286,21 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           </View>
           <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
         </TouchableOpacity>
+
+        <View style={[styles.divider, { backgroundColor: colors.line }]} />
+
+        <TouchableOpacity style={styles.li} onPress={() => setMascotStudioVisible(true)}>
+          <View style={[styles.liIconBox, { backgroundColor: colors.bg }]}>
+            <ProtoUiIcon name="palette" size={18} color={colors.ink} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.liTitle, { color: colors.ink }]}>Aparência do Vito</Text>
+            <Text style={[styles.liMeta, { color: colors.muted }]}>
+              Personalizar cores e estilo do mascote
+            </Text>
+          </View>
+          <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
+        </TouchableOpacity>
       </View>
       </StaggerItem>
 
@@ -387,6 +406,12 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         visible={devicesVisible}
         onClose={() => setDevicesVisible(false)}
         onSessionsChanged={(count) => setSessionsCount(count)}
+      />
+      <MascotStudioModal
+        visible={mascotStudioVisible}
+        onClose={() => setMascotStudioVisible(false)}
+        initialSkin={skin}
+        onSaveSkin={setSkin}
       />
       <ModelPickerSheet
         visible={aiModel.pickerVisible}

@@ -17,7 +17,7 @@ import {
 } from '../mascotPalettes';
 
 const MASCOT_DIR = path.resolve(__dirname, '..');
-const SRC_DIR = path.resolve(__dirname, '../../../..');
+const SRC_DIR = path.resolve(__dirname, '../../..');
 
 describe('Plano 07 — Unified Mascot Rig Mobile', () => {
   test('MAS-01/MAS-05: 10 presets canônicos + 5 extras de sorteio resolvem Light/Dark auto', () => {
@@ -84,13 +84,11 @@ describe('Plano 07 — Unified Mascot Rig Mobile', () => {
     const hookSrc = fs.readFileSync(path.join(MASCOT_DIR, 'useMascotAnimation.ts'), 'utf8');
     const buildersSrc = fs.readFileSync(path.join(MASCOT_DIR, 'mascotAnimationBuilders.ts'), 'utf8');
     const vitoSrc = fs.readFileSync(path.join(SRC_DIR, 'components/common/VitoMascot.tsx'), 'utf8');
-    const avatarSrc = fs.readFileSync(path.join(SRC_DIR, 'features/bots/components/BotMascotAvatar.tsx'), 'utf8');
-    const studioSrc = fs.readFileSync(path.join(SRC_DIR, 'features/bots/components/MascotStudioModal.tsx'), 'utf8');
+    const studioSrc = fs.readFileSync(path.join(SRC_DIR, 'components/mascot/MascotStudioModal.tsx'), 'utf8');
 
     assert.equal(vitoSrc.includes('mascot-body.png'), false);
     assert.equal(vitoSrc.includes('mascot-body-dark.png'), false);
     assert.equal(vitoSrc.includes('MascotVectorRig'), true);
-    assert.equal(avatarSrc.includes('MascotVectorRig'), true);
 
     const layers = [
       'rig-whole',
@@ -143,7 +141,7 @@ describe('Plano 07 — Unified Mascot Rig Mobile', () => {
       'MascotVectorRig deve retornar o canvas Skia nativo antes de instanciar hooks useAnimatedProps exclusivos da Web'
     );
 
-    for (const src of [rigSrc, hookSrc, buildersSrc, vitoSrc, avatarSrc, studioSrc]) {
+    for (const src of [rigSrc, hookSrc, buildersSrc, vitoSrc, studioSrc]) {
       assert.ok(src.split('\n').length < 500, 'Arquivo excedeu 500 linhas');
     }
   });
