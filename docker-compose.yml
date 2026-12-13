@@ -138,7 +138,7 @@ services:
       - tunnel
 
   # Browser headless ultra-leve opcional (Obscura via CDP na rede isolada browser_net).
-  # Para ativar localmente: BROWSER_CDP_URL=ws://obscura:9222/devtools/browser e `docker compose --profile browser up -d`.
+  # Para ativar no Pi: BROWSER_CDP_URL=ws://obscura:9222/devtools/browser e `docker compose --profile browser up -d obscura`.
   # Também compatível com Lightpanda (ws://lightpanda:9222) ou endpoint CDP remoto BYOK (wss://...).
   obscura:
     image: h4ckf0r0day/obscura:latest

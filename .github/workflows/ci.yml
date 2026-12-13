@@ -299,7 +299,7 @@ jobs:
             services_to_up="$services_to_up desktop"
           fi
           if [ "${{ needs.changes.outputs.compose }}" = "true" ]; then
-            services_to_pull="$services_to_pull searxng"
+            services_to_pull="searxng desktop backend"
             services_to_up="searxng desktop backend"
           else
             searxng_img=$(awk '/image:.*searxng\/searxng/{print $2; exit}' docker-compose.yml)
