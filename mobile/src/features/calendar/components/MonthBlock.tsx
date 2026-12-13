@@ -2,8 +2,29 @@ import React from 'react';
 import { StyleSheet, View, Text, TouchableOpacity } from 'react-native';
 import { tokens } from '../../../theme/tokens';
 import { useTheme } from '../../../context/ThemeContext';
-import { MonthCalendarData, MonthDayCell, getEventCompactEmoji } from '../utils/monthCalendarUtils';
+import { MonthCalendarData, MonthDayCell } from '../utils/monthCalendarUtils';
 import type { Event } from '../../../types';
+
+function getEventAccentColor(ev: Event, colors: ReturnType<typeof useTheme>['colors']): {
+  bar: string;
+  bg: string;
+  text: string;
+} {
+  const hay = `${ev.category || ''} ${ev.title || ''}`.toLowerCase();
+  if (hay.includes('finan') || hay.includes('boleto') || hay.includes('pagar') || hay.includes('fatura')) {
+    return { bar: colors.accents?.emerald || '#0B7A53', bg: colors.greenBg || 'rgba(11,122,83,0.12)', text: colors.ink };
+  }
+  if (hay.includes('saúde') || hay.includes('saude') || hay.includes('médic') || hay.includes('medic') || hay.includes('treino') || hay.includes('academia')) {
+    return { bar: colors.orange || '#EA580C', bg: colors.orangeBg || 'rgba(234,88,12,0.12)', text: colors.ink };
+  }
+  if (hay.includes('pessoal') || hay.includes('família') || hay.includes('familia') || hay.includes('anivers')) {
+    return { bar: colors.purple || '#7C3AED', bg: colors.purpleBg || 'rgba(124,58,237,0.12)', text: colors.ink };
+  }
+  if (hay.includes('urgent') || hay.includes('prazo') || hay.includes('entrega')) {
+    return { bar: colors.red || '#DC2626', bg: colors.redBg || 'rgba(220,38,38,0.12)', text: colors.ink };
+  }
+  return { bar: colors.blue || '#2563EB', bg: colors.blueBg || 'rgba(37,99,235,0.12)', text: colors.ink };
+}
 
 interface MonthBlockProps {
   monthData: MonthCalendarData;
@@ -52,7 +73,7 @@ export const MonthBlock: React.FC<MonthBlockProps> = ({
   return (
     <View style={styles.monthContainer}>
       {/* Título do Mês */}
-      <Text style={[styles.monthSectionTitle, { color: isDark ? '#A1A1AA' : '#52525B' }]}>
+      <Text style={[styles.monthSectionTitle, { color: colors.ink }]}>
         {capitalizedTitle}
       </Text>
 
@@ -80,8 +101,9 @@ export const MonthBlock: React.FC<MonthBlockProps> = ({
               key={cell.dateKey}
               style={[
                 styles.dayCellContainer,
+                { borderBottomColor: colors.hairline || colors.line },
                 isExpanded ? styles.cellContainerExpanded : styles.cellContainerCompact,
-                isSelected && { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.04)' },
+                isSelected && { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.04)' },
               ]}
               onPress={() => onSelectDay(cell.date)}
               activeOpacity={0.7}
@@ -93,11 +115,11 @@ export const MonthBlock: React.FC<MonthBlockProps> = ({
                 style={[
                   styles.dayBadge,
                   isToday && {
-                    backgroundColor: '#FFFFFF',
+                    backgroundColor: colors.ink,
                   },
                   isSelected && !isToday && {
                     borderWidth: 1.5,
-                    borderColor: colors.primary,
+                    borderColor: colors.ink,
                   },
                 ]}
               >
@@ -106,74 +128,79 @@ export const MonthBlock: React.FC<MonthBlockProps> = ({
                     styles.dayNumberText,
                     {
                       color: isToday
-                        ? '#000000'
-                        : isDark
-                        ? '#FFFFFF'
-                        : colors.onSurface,
-                      fontWeight: isToday || isSelected ? '800' : '600',
+                        ? colors.bg
+                        : cell.date.getDay() === 0 || cell.date.getDay() === 6
+                        ? colors.muted
+                        : colors.ink,
+                      fontWeight: isToday || isSelected ? '700' : '500',
                     },
                   ]}
                 >
-                  {cell.dayNumber < 10 ? `0${cell.dayNumber}` : cell.dayNumber}
+                  {cell.dayNumber}
                 </Text>
               </View>
 
-              {/* Indicadores de Eventos: Expandido (Cards com título e hora) ou Compacto (Emojis) */}
+              {/* Indicadores de Eventos: Expandido (Cards semânticos + badge +N) ou Compacto (Dots limpos) */}
               {dayEvents.length > 0 && (
                 <View style={styles.eventsWrapper}>
                   {isExpanded ? (
-                    dayEvents.slice(0, 2).map((ev) => {
-                      const isAllDay = !ev.end_at || ev.start_at.includes('T00:00:00');
-                      const timeStr = isAllDay
-                        ? 'Dia todo'
-                        : new Date(ev.start_at).toLocaleTimeString('pt-BR', {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          });
+                    <>
+                      {dayEvents.slice(0, 2).map((ev) => {
+                        const isAllDay = !ev.end_at || ev.start_at.includes('T00:00:00');
+                        const timeStr = isAllDay
+                          ? 'Dia todo'
+                          : new Date(ev.start_at).toLocaleTimeString('pt-BR', {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            });
+                        const accent = getEventAccentColor(ev, colors);
 
-                      return (
-                        <View
-                          key={ev.id}
-                          style={[
-                            styles.eventCard,
-                            {
-                              backgroundColor: isDark
-                                ? 'rgba(38, 77, 89, 0.65)'
-                                : '#E0F2FE',
-                              borderColor: isDark
-                                ? 'rgba(56, 189, 248, 0.25)'
-                                : '#BAE6FD',
-                            },
-                          ]}
-                        >
-                          <Text
+                        return (
+                          <View
+                            key={ev.id}
                             style={[
-                              styles.eventTitle,
-                              { color: isDark ? '#E0F2FE' : '#0369A1' },
+                              styles.eventCard,
+                              {
+                                backgroundColor: accent.bg,
+                                borderLeftColor: accent.bar,
+                              },
                             ]}
-                            numberOfLines={1}
                           >
-                            {ev.title}
-                          </Text>
-                          <Text
-                            style={[
-                              styles.eventTime,
-                              { color: isDark ? '#7DD3FC' : '#0284C7' },
-                            ]}
-                            numberOfLines={1}
-                          >
-                            {timeStr}
-                          </Text>
-                        </View>
-                      );
-                    })
-                  ) : (
-                    <View style={styles.emojiRow}>
-                      {dayEvents.slice(0, 3).map((ev) => (
-                        <Text key={ev.id} style={styles.emojiText}>
-                          {getEventCompactEmoji(ev)}
+                            <Text
+                              style={[styles.eventTitle, { color: accent.text }]}
+                              numberOfLines={1}
+                            >
+                              {ev.title}
+                            </Text>
+                            <Text
+                              style={[styles.eventTime, { color: colors.muted }]}
+                              numberOfLines={1}
+                            >
+                              {timeStr}
+                            </Text>
+                          </View>
+                        );
+                      })}
+                      {dayEvents.length > 2 && (
+                        <Text style={[styles.moreBadgeText, { color: colors.muted }]}>
+                          +{dayEvents.length - 2}
                         </Text>
-                      ))}
+                      )}
+                    </>
+                  ) : (
+                    <View style={styles.dotsRow}>
+                      {dayEvents.slice(0, 3).map((ev) => {
+                        const accent = getEventAccentColor(ev, colors);
+                        return (
+                          <View
+                            key={ev.id}
+                            style={[styles.eventDot, { backgroundColor: accent.bar }]}
+                          />
+                        );
+                      })}
+                      {dayEvents.length > 3 && (
+                        <Text style={[styles.dotPlus, { color: colors.muted }]}>+</Text>
+                      )}
                     </View>
                   )}
                 </View>
@@ -208,8 +235,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 4,
     paddingHorizontal: 2,
-    borderBottomWidth: 0.5,
-    borderBottomColor: 'rgba(255, 255, 255, 0.05)',
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   cellContainerCompact: {
     minHeight: 52,
@@ -228,30 +254,46 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   dayNumberText: {
+    fontFamily: 'Geist_500Medium',
     fontSize: 13,
     letterSpacing: -0.2,
+    fontVariant: ['tabular-nums'],
   },
   eventsWrapper: {
     width: '100%',
     alignItems: 'center',
     gap: 3,
   },
-  emojiRow: {
+  dotsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
-    marginTop: 2,
+    gap: 3,
+    marginTop: 4,
   },
-  emojiText: {
-    fontSize: 13,
+  eventDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+  },
+  dotPlus: {
+    fontSize: 9,
+    fontWeight: '700',
+    marginLeft: 1,
+  },
+  moreBadgeText: {
+    fontFamily: 'Geist_600SemiBold',
+    fontSize: 9,
+    fontVariant: ['tabular-nums'],
+    alignSelf: 'flex-start',
+    paddingLeft: 4,
   },
   eventCard: {
     width: '96%',
-    borderRadius: 6,
-    borderWidth: 0.5,
+    borderRadius: 5,
+    borderLeftWidth: 2.5,
     paddingHorizontal: 4,
-    paddingVertical: 3,
+    paddingVertical: 2.5,
   },
   eventTitle: {
     fontSize: 9.5,

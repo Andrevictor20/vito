@@ -274,8 +274,9 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 					if p.Thought {
 						if !emittedThinkingStatus {
 							emittedThinkingStatus = true
-							_ = onDelta(ai.StreamDelta{Type: "status", ToolName: "Analisando solicitação"})
+							_ = onDelta(ai.StreamDelta{Type: "status", ToolName: "Pensando"})
 						}
+						_ = onDelta(ai.StreamDelta{Type: "thought", ReasoningDelta: p.Text})
 					} else {
 						_ = onDelta(ai.StreamDelta{Type: "text", TextDelta: p.Text})
 					}

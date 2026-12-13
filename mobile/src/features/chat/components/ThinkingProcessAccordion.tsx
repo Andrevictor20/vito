@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { StyleSheet, View, Text, TouchableOpacity } from 'react-native';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
@@ -7,26 +7,48 @@ import { ChatThinkingIndicator } from './ChatThinkingIndicator';
 
 export interface ThinkingProcessAccordionProps {
   steps?: string[];
+  reasoning?: string;
+  durationSec?: number;
   isStreaming?: boolean;
 }
 
 /**
  * ThinkingProcessAccordion exibe o indicador orgânico de 3 pontos (.typing)
- * e, quando há etapas de ações emitidas pelo streaming SSE do ADK,
- * mostra um resumo limpo e expansível em timeline do que o Vito está fazendo.
+ * e, quando há etapas de ações ou raciocínio emitidos pelo streaming SSE do ADK,
+ * mostra um resumo editorial expansível acima da resposta do assistente.
  */
 export const ThinkingProcessAccordion: React.FC<ThinkingProcessAccordionProps> = ({
   steps = [],
+  reasoning,
+  durationSec,
   isStreaming = true,
 }) => {
   const { colors } = useTheme();
   const [expanded, setExpanded] = useState(false);
+  const [userToggled, setUserToggled] = useState(false);
+  const hasReasoning = Boolean(reasoning && reasoning.trim().length > 0);
 
-  if (steps.length === 0) {
+  useEffect(() => {
+    if (!isStreaming && !userToggled) {
+      setExpanded(false);
+    }
+  }, [isStreaming, userToggled]);
+
+  if (steps.length === 0 && !hasReasoning) {
     return isStreaming ? <ChatThinkingIndicator /> : null;
   }
 
-  const currentStep = steps[steps.length - 1];
+  const currentStep = steps.length > 0 ? steps[steps.length - 1] : 'Pensando...';
+  const summaryParts: string[] = [];
+  if (durationSec && durationSec > 0) {
+    summaryParts.push(`Pensou por ${durationSec}s`);
+  } else if (hasReasoning) {
+    summaryParts.push('Raciocínio');
+  }
+  if (steps.length > 0) {
+    summaryParts.push(`${steps.length} ${steps.length === 1 ? 'ação executada' : 'ações executadas'}`);
+  }
+  const summaryLabel = summaryParts.join(' · ') || 'Etapas concluídas';
 
   return (
     <View style={styles.wrapper}>
@@ -38,17 +60,19 @@ export const ThinkingProcessAccordion: React.FC<ThinkingProcessAccordionProps> =
             borderColor: colors.hairline || colors.line,
           },
         ]}
-        onPress={() => setExpanded((prev) => !prev)}
+        onPress={() => {
+          setUserToggled(true);
+          setExpanded((prev) => !prev);
+        }}
         hitSlop={tokens.hitSlop.sm}
         activeOpacity={0.75}
         accessibilityRole="button"
         accessibilityLabel="Ver etapas de execução do Vito"
+        accessibilityLiveRegion="polite"
       >
         <View style={[styles.badgeDot, { backgroundColor: colors.primary || colors.ink }]} />
         <Text style={[styles.headerText, { color: colors.ink }]} numberOfLines={1}>
-          {isStreaming
-            ? currentStep
-            : `${steps.length} ${steps.length === 1 ? 'etapa concluída' : 'etapas concluídas'}`}
+          {isStreaming ? currentStep : summaryLabel}
         </Text>
         <ProtoUiIcon
           name={expanded ? 'keyboard-arrow-up' : 'keyboard-arrow-down'}
@@ -67,6 +91,18 @@ export const ThinkingProcessAccordion: React.FC<ThinkingProcessAccordionProps> =
             },
           ]}
         >
+          {hasReasoning && (
+            <View
+              style={[
+                styles.reasoningBox,
+                { borderLeftColor: colors.hairline || colors.line },
+              ]}
+            >
+              <Text style={[styles.reasoningText, { color: colors.muted }]}>
+                {reasoning!.trim()}
+              </Text>
+            </View>
+          )}
           {steps.map((step, idx) => {
             const isLast = idx === steps.length - 1;
             const isActive = isStreaming && isLast;
@@ -183,5 +219,14 @@ const styles = StyleSheet.create({
   },
   stepTextActive: {
     fontWeight: '600',
+  },
+  reasoningBox: {
+    borderLeftWidth: 2,
+    paddingLeft: 10,
+    marginBottom: 10,
+  },
+  reasoningText: {
+    fontSize: 12.5,
+    lineHeight: 18,
   },
 });

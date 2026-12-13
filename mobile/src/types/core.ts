@@ -242,6 +242,8 @@ export interface ChatMessage {
   whatsapp_message?: ChatWhatsAppMessage;
   gmail_message?: ChatGmailMessage;
   thinkingSteps?: string[];
+  reasoning?: string;
+  thinkingDurationSec?: number;
   modelUsed?: string;
   byokWarning?: string;
 }

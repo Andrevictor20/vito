@@ -108,9 +108,9 @@ func TestEmailService_SendMeetingConfirmation(t *testing.T) {
 		"15:00 às 16:00",
 		"https://vito.rasppi.cloud/meet/123",
 	)
-	for _, token := range []string{"#0B0D10", "#14171C", "#1C2026", "#262B33", "#34D399"} {
+	for _, token := range []string{"#FAFAFA", "#FFFFFF", "#F4F4F5", "#111111", "#0B7A53", "#0A0A0A", "#10B981"} {
 		if !strings.Contains(htmlBody, token) {
-			t.Errorf("esperava token visual OLED %s no HTML do e-mail", token)
+			t.Errorf("esperava token visual Design System v5 %s no HTML do e-mail", token)
 		}
 	}
 }

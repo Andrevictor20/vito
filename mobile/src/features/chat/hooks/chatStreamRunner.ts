@@ -35,21 +35,47 @@ export async function runAssistantStreamTurn({
   const recentHistory = formatHistoryForStream(historySource);
 
   const streamMsgId = `vito-stream-${Date.now()}`;
+  const streamStartedAt = Date.now();
   let streamedText = '';
+  let streamedReasoning = '';
   const collectedSteps: string[] = [];
+  const stepIndexById = new Map<string, number>();
   const seenSteps = new Set<string>();
 
-  const pushSteps = (candidates: string[]) => {
-    let added = false;
-    for (const step of candidates) {
-      if (step && !seenSteps.has(step)) {
-        seenSteps.add(step);
-        collectedSteps.push(step);
-        added = true;
-      }
-    }
-    if (added) {
+  const emitStreamingMessage = () => {
+    setMessages([
+      ...baseMessages,
+      {
+        id: streamMsgId,
+        sender: 'vito',
+        text: streamedText,
+        thinkingSteps: collectedSteps.length > 0 ? [...collectedSteps] : undefined,
+        reasoning: streamedReasoning || undefined,
+        thinkingDurationSec: Math.max(1, Math.round((Date.now() - streamStartedAt) / 1000)),
+        timestamp: new Date().toISOString(),
+      },
+    ]);
+  };
+
+  const upsertStep = (stepId: string | undefined, label: string) => {
+    if (!label) return;
+    if (stepId && stepIndexById.has(stepId)) {
+      const idx = stepIndexById.get(stepId)!;
+      collectedSteps[idx] = label;
       setStreamingSteps([...collectedSteps]);
+      return;
+    }
+    if (!seenSteps.has(label)) {
+      seenSteps.add(label);
+      const idx = collectedSteps.push(label) - 1;
+      if (stepId) stepIndexById.set(stepId, idx);
+      setStreamingSteps([...collectedSteps]);
+    }
+  };
+
+  const pushSteps = (candidates: string[]) => {
+    for (const step of candidates) {
+      upsertStep(undefined, step);
     }
   };
 
@@ -67,27 +93,32 @@ export async function runAssistantStreamTurn({
   const res =
     typeof api.assistantChatStream === 'function' && !isMockedChat
       ? await api.assistantChatStream(prompt, chatOpts, (delta: ChatStreamDelta) => {
-          // Ignora tokens crus de reasoning do modelo para não poluir a lista de etapas
-          if (delta.type !== 'reasoning' && !delta.reasoning_delta) {
-            const mapped = extractDeltaSteps(delta)
-              .map((raw) => formatToolCallStepLabel({ tool: raw, operation: raw }))
-              .filter(Boolean);
-            pushSteps(mapped);
+          const dtype = delta.type || '';
+          if (dtype === 'thought' || dtype === 'reasoning' || delta.reasoning_delta) {
+            if (delta.reasoning_delta) {
+              streamedReasoning += delta.reasoning_delta;
+              emitStreamingMessage();
+            }
+            return;
           }
-          const isMetaEvent = delta.type === 'reasoning' || delta.type === 'status' || delta.type === 'tool_call';
+          if (dtype === 'step_start' || dtype === 'step_done' || dtype === 'step_error') {
+            const mapped = extractDeltaSteps(delta);
+            if (mapped.length > 0) {
+              upsertStep(delta.step_id || delta.tool_name, mapped[0]);
+              emitStreamingMessage();
+            }
+            return;
+          }
+          const mapped = extractDeltaSteps(delta)
+            .map((raw) => formatToolCallStepLabel({ tool: raw, operation: raw }))
+            .filter(Boolean);
+          pushSteps(mapped);
+
+          const isMetaEvent = dtype === 'status' || dtype === 'tool_call';
           const textChunk = delta.text_delta || (!isMetaEvent ? delta.content : '') || '';
           if (textChunk) {
             streamedText += textChunk;
-            setMessages([
-              ...baseMessages,
-              {
-                id: streamMsgId,
-                sender: 'vito',
-                text: streamedText,
-                thinkingSteps: collectedSteps.length > 0 ? [...collectedSteps] : undefined,
-                timestamp: new Date().toISOString(),
-              },
-            ]);
+            emitStreamingMessage();
           }
         })
       : await api.assistantChat(prompt, chatOpts);
@@ -99,6 +130,12 @@ export async function runAssistantStreamTurn({
   const vitoMsg = buildAssistantMessage('vito', res, 'Instrução processada com sucesso.');
   if (collectedSteps.length > 0) {
     vitoMsg.thinkingSteps = [...collectedSteps];
+  }
+  if (streamedReasoning) {
+    vitoMsg.reasoning = streamedReasoning;
+  }
+  if (collectedSteps.length > 0 || streamedReasoning) {
+    vitoMsg.thinkingDurationSec = Math.max(1, Math.round((Date.now() - streamStartedAt) / 1000));
   }
 
   return { res, vitoMsg };

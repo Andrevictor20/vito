@@ -1,0 +1,466 @@
+    :root {
+      color-scheme: light dark;
+      --bg: #FAFAFA;
+      --surface: #FFFFFF;
+      --surface-high: #F4F4F5;
+      --surface-higher: #E4E4E7;
+      --primary: #111111;
+      --on-primary: #FFFFFF;
+      --text: #111111;
+      --text-subtle: #595959;
+      --text-muted: #71717A;
+      --border: rgba(17, 17, 17, 0.08);
+      --border-focus: rgba(17, 17, 17, 0.24);
+      --accent: #0B7A53;
+      --accent-bg: rgba(11, 122, 83, 0.10);
+      --accent-border: rgba(11, 122, 83, 0.28);
+      --error: #DC2626;
+      --radius-card: 20px;
+      --radius-slot: 14px;
+      --radius-pill: 9999px;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0A0A0A;
+        --surface: #141414;
+        --surface-high: #1C1C1E;
+        --surface-higher: #27272A;
+        --primary: #F5F5F5;
+        --on-primary: #0A0A0A;
+        --text: #F5F5F5;
+        --text-subtle: #A1A1AA;
+        --text-muted: #71717A;
+        --border: rgba(255, 255, 255, 0.09);
+        --border-focus: rgba(255, 255, 255, 0.24);
+        --accent: #10B981;
+        --accent-bg: rgba(16, 185, 129, 0.12);
+        --accent-border: rgba(16, 185, 129, 0.32);
+        --error: #F87171;
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Geist', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 24px 16px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .container {
+      width: 100%;
+      max-width: 540px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .brand-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 4px;
+    }
+    .brand-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--text);
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+    }
+    .brand-badge svg {
+      color: var(--accent);
+    }
+    .live-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      background: rgba(52, 211, 153, 0.1);
+      border: 1px solid var(--accent-border);
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--accent);
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+    .live-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+      animation: pulse 2s infinite ease-in-out;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      padding: 24px;
+      box-shadow: 0 16px 40px -10px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+    .header-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-pill);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin-bottom: 14px;
+    }
+    .header-badge .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 3px;
+      background: var(--accent);
+    }
+    h1 {
+      font-size: 24px;
+      line-height: 30px;
+      font-weight: 800;
+      letter-spacing: -0.4px;
+      margin-bottom: 6px;
+    }
+    p.desc {
+      font-size: 14px;
+      color: var(--text-subtle);
+      line-height: 1.5;
+      margin-bottom: 14px;
+    }
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-subtle);
+      border-top: 1px solid var(--border);
+      padding-top: 14px;
+      margin-bottom: 16px;
+    }
+    .meta-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--surface-high);
+      border: 1px solid var(--border);
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+    }
+    .poll-summary-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--surface-high);
+      border: 1px solid var(--border);
+      margin-bottom: 16px;
+      gap: 10px;
+    }
+    .poll-summary-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .poll-summary-icon {
+      font-size: 18px;
+    }
+    .poll-summary-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .poll-summary-sub {
+      font-size: 11px;
+      color: var(--text-subtle);
+      font-variant-numeric: tabular-nums;
+    }
+    .poll-status-tag {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--surface-higher);
+      color: var(--text-subtle);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .poll-status-tag.confirmed {
+      background: var(--accent-bg);
+      color: var(--accent);
+      border-color: var(--accent-border);
+    }
+    .section-label {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-subtle);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .slot-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 22px;
+    }
+    .slot-item {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 14px 16px;
+      background: var(--surface-high);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-slot);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      font-variant-numeric: tabular-nums;
+      position: relative;
+      overflow: hidden;
+    }
+    .slot-item:hover {
+      border-color: var(--border-focus);
+      background: var(--surface-higher);
+    }
+    .slot-item.selected {
+      border-color: var(--primary);
+      background: rgba(255, 255, 255, 0.08);
+    }
+    .slot-item.winner {
+      border-color: var(--accent-border);
+    }
+    .slot-item.selected.winner {
+      border-color: var(--primary);
+    }
+    .slot-progress-bg {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      background: rgba(52, 211, 153, 0.12);
+      border-radius: var(--radius-slot);
+      pointer-events: none;
+      transition: width 0.4s ease;
+      z-index: 1;
+    }
+    .slot-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      position: relative;
+      z-index: 2;
+    }
+    .slot-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .check-circle {
+      width: 22px;
+      height: 22px;
+      border-radius: 7px;
+      border: 1.5px solid var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 800;
+      color: transparent;
+      transition: all 0.15s ease;
+      flex-shrink: 0;
+      background: var(--surface);
+    }
+    .slot-item.selected .check-circle {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--on-primary);
+    }
+    .slot-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .slot-date {
+      font-size: 12px;
+      color: var(--text-subtle);
+      font-weight: 600;
+    }
+    .slot-time {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--text);
+      letter-spacing: -0.2px;
+    }
+    .slot-badges {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .winner-pill {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      padding: 3px 8px;
+      border-radius: var(--radius-pill);
+      background: var(--accent-bg);
+      color: var(--accent);
+      border: 1px solid var(--accent-border);
+    }
+    .vote-pill {
+      font-size: 11px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 3px 9px;
+      border-radius: var(--radius-pill);
+      color: var(--text);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    .voters-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      padding-left: 34px;
+      position: relative;
+      z-index: 2;
+    }
+    .voters-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+    .voters-chips-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .voter-chip {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .form-group {
+      margin-bottom: 14px;
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-subtle);
+      margin-bottom: 6px;
+    }
+    input[type="text"] {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--surface-high);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    input[type="text"]::placeholder {
+      color: var(--text-muted);
+    }
+    input[type="text"]:focus {
+      border-color: var(--accent);
+    }
+    button.btn-primary {
+      width: 100%;
+      padding: 14px;
+      border-radius: 12px;
+      background: var(--primary);
+      color: var(--on-primary);
+      font-size: 15px;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+      margin-top: 4px;
+    }
+    button.btn-primary:hover:not(:disabled) {
+      opacity: 0.94;
+    }
+    button.btn-primary:active:not(:disabled) {
+      transform: scale(0.99);
+    }
+    button.btn-primary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .banner-confirmed {
+      background: var(--accent-bg);
+      border: 1px solid var(--accent-border);
+      color: var(--accent);
+      padding: 14px 16px;
+      border-radius: 14px;
+      margin-bottom: 18px;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.45;
+    }
+    .voted-cached-note {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      color: var(--text-subtle);
+      padding: 10px 14px;
+      border-radius: 10px;
+      margin-bottom: 14px;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+    .btn-change-vote {
+      background: rgba(56, 189, 248, 0.15);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      color: var(--primary);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      margin-top: 8px;
+      display: inline-block;
+    }
+    .btn-change-vote:hover {
+      background: var(--primary);
+      color: #0c1017;
+    }
+    .powered {
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+    .powered strong {
+      color: var(--text-subtle);
+    }

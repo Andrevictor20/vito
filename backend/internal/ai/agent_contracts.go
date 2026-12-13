@@ -43,6 +43,12 @@ type StreamDelta struct {
 	ToolName       string     `json:"tool_name,omitempty"`
 	TextDelta      string     `json:"text_delta,omitempty"`
 	ReasoningDelta string     `json:"reasoning_delta,omitempty"`
+	StepID         string     `json:"step_id,omitempty"`
+	Domain         string     `json:"domain,omitempty"`
+	Label          string     `json:"label,omitempty"`
+	Detail         string     `json:"detail,omitempty"`
+	ResultSummary  string     `json:"result_summary,omitempty"`
+	DurationMs     int64      `json:"duration_ms,omitempty"`
 	ToolCalls      []ToolCall `json:"tool_calls,omitempty"`
 	Done           bool       `json:"done,omitempty"`
 }

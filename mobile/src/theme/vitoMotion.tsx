@@ -62,14 +62,13 @@ export function useStaggeredEntrance(index: number, enabled = true, replayKey = 
       return;
     }
     if (!active) {
+      // Mantém visível ao sair de foco para evitar flash branco ao retornar (Plano 15 — F5)
       cancelAnimation(progress);
-      progress.value = 0;
       return;
     }
     cancelAnimation(progress);
-    progress.value = 0;
     const timing = withTiming(1, {
-      duration: MOTION_DURATIONS.staggerEnter,
+      duration: enterCount <= 1 ? MOTION_DURATIONS.staggerEnter : 180,
       easing: Easing.bezier(
         MOTION_CURVES.q[0],
         MOTION_CURVES.q[1],
@@ -77,7 +76,8 @@ export function useStaggeredEntrance(index: number, enabled = true, replayKey = 
         MOTION_CURVES.q[3]
       ),
     });
-    const delayMs = getStaggerDelayMs(index);
+    const delayMs = enterCount <= 1 ? getStaggerDelayMs(index) : 0;
+    progress.value = enterCount <= 1 ? 0 : 0.85;
     progress.value = delayMs > 0 ? withDelay(delayMs, timing) : timing;
     return () => cancelAnimation(progress);
   }, [index, enabled, reduceMotion, active, enterCount, replayKey, progress]);

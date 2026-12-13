@@ -6,6 +6,12 @@ export interface ChatStreamDelta {
   text_delta?: string;
   reasoning_delta?: string;
   tool_name?: string;
+  step_id?: string;
+  domain?: string;
+  label?: string;
+  detail?: string;
+  result_summary?: string;
+  duration_ms?: number;
   tool_calls?: Array<{ id?: string; name?: string }>;
 }
 
@@ -56,6 +62,13 @@ export function normalizeStreamResponse(data: any): AssistantChatResponse {
 
 export function extractDeltaSteps(delta: ChatStreamDelta): string[] {
   const steps: string[] = [];
+  if (delta.label && delta.label.trim()) {
+    const parts = [delta.label.trim()];
+    if (delta.detail && delta.detail.trim()) parts.push(delta.detail.trim());
+    if (delta.result_summary && delta.result_summary.trim()) parts.push(delta.result_summary.trim());
+    steps.push(parts.join(' · '));
+    return steps;
+  }
   if (delta.tool_name && delta.tool_name.trim()) {
     steps.push(delta.tool_name.trim());
   }
@@ -93,7 +106,8 @@ function handleParsedFrame(
   if (!parsed.data) return;
 
   const chunk = parsed.data.text_delta || parsed.data.content || '';
-  if (chunk && parsed.data.type !== 'reasoning' && parsed.data.type !== 'status') {
+  const metaTypes = new Set(['reasoning', 'thought', 'status', 'step_start', 'step_done', 'step_error', 'tool_call']);
+  if (chunk && !metaTypes.has(String(parsed.data.type || ''))) {
     state.accumulatedText += chunk;
   }
   onDelta?.({

@@ -10,6 +10,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { ScrollToBottomFab } from '../components/ScrollToBottomFab';
 import {
   ChatAttachmentOption,
   ChatAttachmentSheet,
@@ -109,6 +110,7 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
     const [isVoiceModeActive, setIsVoiceModeActive] = useState(false);
     const [keyboardHeight, setKeyboardHeight] = useState(0);
     const [deckGestureActive, setDeckGestureActive] = useState(false);
+    const [showScrollBottomBtn, setShowScrollBottomBtn] = useState(false);
     const { playingMessageId, togglePlayAudio } = useChatAudioPlayback();
 
     useEffect(() => {
@@ -346,6 +348,14 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
             { paddingBottom: isKeyboardOpen ? 28 : 12 },
           ]}
           keyboardShouldPersistTaps="handled"
+          scrollEventThrottle={32}
+          onScroll={(e) => {
+            const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent;
+            const nearBottom = layoutMeasurement.height + contentOffset.y >= contentSize.height - 96;
+            if (nearBottom === showScrollBottomBtn) {
+              setShowScrollBottomBtn(!nearBottom && messages.length > 0);
+            }
+          }}
           ListEmptyComponent={
             <ChatEmptyWelcome
               userName={firstName}
@@ -358,10 +368,19 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
             />
           }
           ListFooterComponent={
-            loading ? (
+            loading && !messages[messages.length - 1]?.id.startsWith('vito-stream-') ? (
               <ThinkingProcessAccordion steps={streamingSteps} isStreaming={true} />
             ) : null
           }
+        />
+
+        <ScrollToBottomFab
+          visible={showScrollBottomBtn}
+          bottomOffset={isKeyboardOpen ? 104 : 176}
+          onPress={() => {
+            flatListRef.current?.scrollToEnd({ animated: true });
+            setShowScrollBottomBtn(false);
+          }}
         />
 
         <View

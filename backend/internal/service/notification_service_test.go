@@ -199,7 +199,7 @@ func TestNotificationService_DomainChannelsSubtitlesAndCategories(t *testing.T) 
 		wantSub  string
 		wantCat  string
 	}{
-		{"bots", "bot_alert", "vito_bots", "Bots", "vito_bot"},
+		{"bots", "bot_alert", "vito_bots", "Rotinas", "vito_bot"},
 		{"finance", "finance_alert", "vito_finance", "Finanças", "vito_finance"},
 		{"events", "event_reminder", "vito_events", "Agenda", "vito_event"},
 		{"todos", "todo_due", "vito_todos", "Tarefas", "vito_todo"},

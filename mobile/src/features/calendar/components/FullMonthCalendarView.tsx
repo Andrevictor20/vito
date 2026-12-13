@@ -51,6 +51,7 @@ export const FullMonthCalendarView: React.FC<FullMonthCalendarViewProps> = ({
   );
   const [isExpanded, setIsExpanded] = useState<boolean>(true);
   const [inspectingDay, setInspectingDay] = useState<boolean>(false);
+  const [visibleMonthTitle, setVisibleMonthTitle] = useState<string>('');
   const scrollViewRef = useRef<ScrollView>(null);
   const monthOffsets = useRef<{ [key: string]: number }>({});
   const hasInitialScrolled = useRef<boolean>(false);
@@ -87,10 +88,27 @@ export const FullMonthCalendarView: React.FC<FullMonthCalendarViewProps> = ({
   };
 
   const currentMonthTitle = useMemo(() => {
+    if (visibleMonthTitle) return visibleMonthTitle;
     const mName = selectedDate.toLocaleDateString('pt-BR', { month: 'long' });
     const capitalized = mName.charAt(0).toUpperCase() + mName.slice(1);
     return `${capitalized} ${selectedDate.getFullYear()}`;
-  }, [selectedDate]);
+  }, [selectedDate, visibleMonthTitle]);
+
+  const handleScroll = (offsetY: number) => {
+    const threshold = offsetY + 60;
+    let activeTitle = '';
+    let bestY = -Infinity;
+    for (const m of months) {
+      const my = monthOffsets.current[m.id];
+      if (my !== undefined && my <= threshold && my > bestY) {
+        bestY = my;
+        activeTitle = m.title.charAt(0).toUpperCase() + m.title.slice(1);
+      }
+    }
+    if (activeTitle && activeTitle !== visibleMonthTitle) {
+      setVisibleMonthTitle(activeTitle);
+    }
+  };
 
   const weekdayNames = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 
@@ -159,6 +177,8 @@ export const FullMonthCalendarView: React.FC<FullMonthCalendarViewProps> = ({
         style={styles.scrollContainer}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        scrollEventThrottle={32}
+        onScroll={(e) => handleScroll(e.nativeEvent.contentOffset.y)}
       >
         {months.map((m) => (
           <View

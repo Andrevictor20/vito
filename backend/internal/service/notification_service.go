@@ -98,6 +98,20 @@ func (s *NotificationService) UnregisterDeviceToken(userID, token string) error 
 	return s.tokenRepo.Delete(userID, trimmedToken)
 }
 
+func sanitizeNotificationTitle(raw string) string {
+	s := strings.TrimSpace(raw)
+	for strings.HasPrefix(strings.ToUpper(s), "[TESTE]") {
+		s = strings.TrimSpace(s[len("[TESTE]"):])
+	}
+	for _, prefix := range []string{"⚡", "⏰", "📌", "✓"} {
+		s = strings.TrimSpace(strings.TrimPrefix(s, prefix))
+	}
+	if s == "" {
+		return strings.TrimSpace(raw)
+	}
+	return s
+}
+
 // SendPushToUser despacha uma notificação push para todos os dispositivos registrados do usuário.
 func (s *NotificationService) SendPushToUser(userID, title, body, priority string, data map[string]interface{}) (int, error) {
 	tokens, err := s.tokenRepo.FindByUserID(userID)
@@ -128,7 +142,7 @@ func (s *NotificationService) SendPushToUser(userID, title, body, priority strin
 		case "bot_run", "bot_alert", "bot_approval", "bot_report":
 			channelID = "vito_bots"
 		case "trigger_report", "RADAR_TRIGGERED":
-			channelID = "vito_radar"
+			channelID = "vito_bots"
 		case "finance_alert", "finance_sync", "bill_due", "budget_alert":
 			channelID = "vito_finance"
 		case "booking_appointment", "meeting_vote", "meeting_confirmed":
@@ -156,7 +170,7 @@ func (s *NotificationService) SendPushToUser(userID, title, body, priority strin
 		subtitle = "Tarefas"
 		categoryID = "vito_todo"
 	case "vito_bots", "vito_radar":
-		subtitle = "Bots"
+		subtitle = "Rotinas"
 		categoryID = "vito_bot"
 	case "vito_finance":
 		subtitle = "Finanças"
@@ -174,6 +188,7 @@ func (s *NotificationService) SendPushToUser(userID, title, body, priority strin
 		subtitle = strings.TrimSpace(customSub)
 	}
 
+	cleanTitle := sanitizeNotificationTitle(title)
 	var messages []PushMessage
 	seenTokens := make(map[string]struct{}, len(tokens))
 	for _, t := range tokens {
@@ -187,7 +202,7 @@ func (s *NotificationService) SendPushToUser(userID, title, body, priority strin
 		seenTokens[tok] = struct{}{}
 		messages = append(messages, PushMessage{
 			To:         tok,
-			Title:      title,
+			Title:      cleanTitle,
 			Subtitle:   subtitle,
 			Body:       body,
 			Data:       data,

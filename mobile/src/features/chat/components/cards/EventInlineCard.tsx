@@ -26,13 +26,18 @@ export const EventInlineCard: React.FC<EventInlineCardProps> = ({ event, onPress
   const startTime = startDate.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   const duration = formatEventDuration(event.start_at, event.end_at);
 
+  const metaPills = [formattedDate, startTime, duration || null, 'Google Agenda'].filter(Boolean) as string[];
+
   return (
     <BaseInlineCard
       icon={<CalIcon color={colors.blue} size={20} />}
       chipBg={colors.blueBg}
+      eyebrow={undone ? 'AGENDA · REMOVIDO' : 'AGENDA · ADICIONADO'}
+      eyebrowColor={colors.blue}
       title={event.title}
       titleLines={2}
-      subtitle={`${formattedDate}, ${startTime}${duration ? ` (${duration})` : ''} · Google Agenda`}
+      subtitle={event.location || ''}
+      metaPills={metaPills}
       dimmed={undone}
       hideActions={undone}
       secondaryAction={{
@@ -46,8 +51,8 @@ export const EventInlineCard: React.FC<EventInlineCardProps> = ({ event, onPress
         },
       }}
       primaryAction={{
-        label: 'Ver agenda',
-        accessibilityLabel: 'Ver agenda',
+        label: 'Abrir dia',
+        accessibilityLabel: 'Abrir dia na agenda',
         onPress: () => {
           hapticFeedback.selection();
           if (onPressDetail) onPressDetail();

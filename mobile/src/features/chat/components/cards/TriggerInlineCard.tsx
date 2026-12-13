@@ -16,13 +16,15 @@ export const TriggerInlineCard: React.FC<TriggerInlineCardProps> = ({ trigger, o
   const [undone, setUndone] = useState(false);
 
   const subtitleText = trigger.query
-    ? `${trigger.query} · Radar ativo`
-    : 'Monitorando diariamente · Alerta ativo';
+    ? `${trigger.query} · Rotina ativa`
+    : 'Monitorando diariamente · Rotina ativa';
 
   return (
     <BaseInlineCard
       icon={<RadarIcon color={colors.orange} size={20} />}
       chipBg={colors.orangeBg}
+      eyebrow={undone ? 'ROTINAS · REMOVIDA' : 'ROTINAS · ATIVA'}
+      eyebrowColor={colors.orange}
       title={trigger.title}
       titleLines={2}
       subtitle={subtitleText}
@@ -30,17 +32,17 @@ export const TriggerInlineCard: React.FC<TriggerInlineCardProps> = ({ trigger, o
       hideActions={undone}
       secondaryAction={{
         label: 'Desfazer',
-        accessibilityLabel: 'Desfazer bot',
+        accessibilityLabel: 'Desfazer rotina',
         onPress: () => {
           hapticFeedback.light();
           setUndone(true);
           if (onUndo) onUndo();
-          else chatPromptBus.notify(`Desfazer radar "${trigger.title}"`);
+          else chatPromptBus.notify(`Desfazer rotina "${trigger.title}"`);
         },
       }}
       primaryAction={{
-        label: 'Ver bots',
-        accessibilityLabel: 'Ver bots',
+        label: 'Ver rotinas',
+        accessibilityLabel: 'Ver rotinas',
         onPress: () => {
           hapticFeedback.selection();
           tabNavigationBus.notify('triggers');

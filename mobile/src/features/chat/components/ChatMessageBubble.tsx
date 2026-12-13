@@ -201,8 +201,13 @@ const ChatMessageBubbleComponent: React.FC<ChatMessageBubbleProps> = ({
       ) : (
         // RESPOSTA DA IA (VITO): Borderless, largura 100%, texto corrido editorial estilo Claude / Gemini
         <View style={styles.vitoResponseContainer}>
-          {message.thinkingSteps && message.thinkingSteps.length > 0 && (
-            <ThinkingProcessAccordion steps={message.thinkingSteps} isStreaming={false} />
+          {((message.thinkingSteps && message.thinkingSteps.length > 0) || Boolean(message.reasoning)) && (
+            <ThinkingProcessAccordion
+              steps={message.thinkingSteps}
+              reasoning={message.reasoning}
+              durationSec={message.thinkingDurationSec}
+              isStreaming={message.id.startsWith('vito-stream-')}
+            />
           )}
 
           {message.imageUri && (

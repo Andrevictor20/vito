@@ -41,11 +41,17 @@ export const ActionConfirmationCard: React.FC<ActionConfirmationCardProps> = ({
     }
   };
 
+  const title = card?.title || 'Confirmar ação';
+  const subtitle = card?.subtitle;
+  const confirmLabel = card?.action_label || 'Confirmar';
+
   if (effectiveStatus === 'confirmed') {
     return (
       <View style={[styles.resolvedBox, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
         <ProtoUiIcon name="check-circle" size={16} color={colors.accents.emerald} />
-        <Text style={[styles.resolvedText, { color: colors.ink }]}>Ação confirmada</Text>
+        <Text style={[styles.resolvedText, { color: colors.ink }]} numberOfLines={2}>
+          {card?.title ? `Confirmado · ${card.title}` : 'Ação confirmada'}
+        </Text>
       </View>
     );
   }
@@ -54,14 +60,12 @@ export const ActionConfirmationCard: React.FC<ActionConfirmationCardProps> = ({
     return (
       <View style={[styles.resolvedBox, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
         <ProtoUiIcon name="close" size={16} color={colors.muted} />
-        <Text style={[styles.resolvedText, { color: colors.muted }]}>Ação cancelada</Text>
+        <Text style={[styles.resolvedText, { color: colors.muted }]} numberOfLines={2}>
+          {card?.title ? `Cancelado · ${card.title}` : 'Ação cancelada'}
+        </Text>
       </View>
     );
   }
-
-  const title = card?.title || 'Confirmar ação';
-  const subtitle = card?.subtitle;
-  const confirmLabel = card?.action_label || 'Confirmar';
 
   return (
     <View style={[styles.card, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>

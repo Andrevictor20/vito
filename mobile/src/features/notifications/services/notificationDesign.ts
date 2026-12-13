@@ -61,8 +61,8 @@ export const VITO_CHANNEL_GROUPS: readonly VitoChannelGroupSpec[] = [
   },
   {
     id: 'vito_group_automations',
-    name: 'Bots e finanças',
-    description: 'Alertas dos seus bots autônomos e movimentações financeiras',
+    name: 'Rotinas e finanças',
+    description: 'Alertas das suas rotinas automáticas e movimentações financeiras',
   },
   {
     id: 'vito_group_system',
@@ -123,20 +123,8 @@ export const VITO_NOTIFICATION_CHANNELS: readonly VitoChannelSpec[] = [
   {
     id: 'vito_bots',
     groupId: 'vito_group_automations',
-    name: 'Bots',
-    description: 'Relatórios, novidades e pedidos de aprovação dos seus bots',
-    importance: 'high',
-    lightColor: '#0B7A53',
-    vibrate: true,
-    vibrationPattern: [0, 200, 140, 200],
-    sound: 'default',
-    showBadge: true,
-  },
-  {
-    id: 'vito_radar',
-    groupId: 'vito_group_automations',
-    name: 'Bots — alertas automáticos',
-    description: 'Alertas disparados por rotinas e monitoramentos dos bots',
+    name: 'Rotinas',
+    description: 'Relatórios, novidades e pedidos de aprovação das suas rotinas',
     importance: 'high',
     lightColor: '#0B7A53',
     vibrate: true,
@@ -198,8 +186,8 @@ export const NOTIFICATION_DOMAIN_META: Record<VitoNotificationChannelId, VitoNot
   vito_todos: { subtitle: 'Tarefas', color: '#7C3AED', categoryId: 'vito_todo' },
   vito_booking: { subtitle: 'Agendamentos', color: '#D97706' },
   vito_summaries: { subtitle: 'Resumo', color: '#0B7A53' },
-  vito_bots: { subtitle: 'Bots', color: '#0B7A53', categoryId: 'vito_bot' },
-  vito_radar: { subtitle: 'Bots', color: '#0B7A53', categoryId: 'vito_bot' },
+  vito_bots: { subtitle: 'Rotinas', color: '#0B7A53', categoryId: 'vito_bot' },
+  vito_radar: { subtitle: 'Rotinas', color: '#0B7A53', categoryId: 'vito_bot' },
   vito_finance: { subtitle: 'Finanças', color: '#0F766E', categoryId: 'vito_finance' },
   vito_default: { subtitle: 'Vito', color: '#0B7A53' },
   vito_urgent: { subtitle: 'Agora', color: '#DC2626', categoryId: 'vito_event' },
@@ -232,7 +220,7 @@ export const VITO_NOTIFICATION_CATEGORIES: readonly VitoCategorySpec[] = [
   },
   {
     id: 'vito_bot',
-    actions: [{ identifier: 'open_item', buttonTitle: 'Ver bot', opensAppToForeground: true }],
+    actions: [{ identifier: 'open_item', buttonTitle: 'Ver rotina', opensAppToForeground: true }],
   },
   {
     id: 'vito_finance',
@@ -317,6 +305,7 @@ export interface ExpoNotificationsLike {
     channelId: string,
     channel: Record<string, unknown>,
   ) => Promise<unknown>;
+  deleteNotificationChannelAsync?: (channelId: string) => Promise<unknown>;
   setNotificationCategoryAsync?: (
     identifier: string,
     actions: Array<{
@@ -373,6 +362,14 @@ export async function registerVitoNotificationChannelsAndCategories(
           // Ignora silenciosamente se API nativa falhar
         }
       }
+      // Remove canal duplicado legado (PL-02 / Plano 15) com guarda segura
+      if (typeof Notifications.deleteNotificationChannelAsync === 'function') {
+        try {
+          await Notifications.deleteNotificationChannelAsync('vito_radar');
+        } catch {
+          // Ignora se canal legado não existir
+        }
+      }
     }
   }
 
@@ -389,6 +386,14 @@ export async function registerVitoNotificationChannelsAndCategories(
         );
       } catch {
         // Ignora se plataforma não suportar categorias interativas
+      }
+      // Remove canal duplicado legado (PL-02 / Plano 15) com guarda segura
+      if (typeof Notifications.deleteNotificationChannelAsync === 'function') {
+        try {
+          await Notifications.deleteNotificationChannelAsync('vito_radar');
+        } catch {
+          // Ignora se canal legado não existir
+        }
       }
     }
   }

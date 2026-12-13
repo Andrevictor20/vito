@@ -14,6 +14,7 @@ export interface ChatMessageActionBarProps {
   timestamp: string;
   modelUsed?: string;
   onPlayAudio?: () => void;
+  onRegenerate?: () => void;
   isPlayingAudio?: boolean;
   disabled?: boolean;
 }
@@ -24,6 +25,7 @@ export const ChatMessageActionBar: React.FC<ChatMessageActionBarProps> = ({
   timestamp,
   modelUsed,
   onPlayAudio,
+  onRegenerate,
   isPlayingAudio = false,
   disabled = false,
 }) => {
@@ -141,6 +143,23 @@ export const ChatMessageActionBar: React.FC<ChatMessageActionBarProps> = ({
             color={feedback === 'dislike' ? '#EF4444' : iconColor}
           />
         </TouchableOpacity>
+
+        {/* Regenerar resposta */}
+        {onRegenerate && (
+          <TouchableOpacity
+            style={styles.iconButton}
+            onPress={() => {
+              hapticFeedback.light();
+              onRegenerate();
+            }}
+            hitSlop={tokens.hitSlop.sm}
+            activeOpacity={0.6}
+            accessibilityLabel="Regenerar resposta"
+            disabled={disabled}
+          >
+            <ProtoUiIcon name="refresh" size={15} color={iconColor} />
+          </TouchableOpacity>
+        )}
 
         {/* Compartilhar */}
         <TouchableOpacity

@@ -10,6 +10,7 @@ import (
 	"mime"
 	"net"
 	"net/smtp"
+	"net/url"
 	"strings"
 	"time"
 
@@ -209,8 +210,22 @@ func BuildConfirmationEmailPlainText(toName, meetingTitle, dateFormatted, timeRa
 	return sb.String()
 }
 
-// BuildConfirmationEmailHTML gera o template HTML seguindo o Design System Editorial Minimalist OLED do Vito
-// (--bg: #0B0D10, --surface: #14171C, --surface-high: #1C2026, --border: #262B33, --accent: #34D399).
+// BuildGoogleCalendarURL gera um link direto "Adicionar ao Google Agenda" pré-preenchido.
+func BuildGoogleCalendarURL(title, description string, startAt, endAt time.Time) string {
+	dates := startAt.UTC().Format("20060102T150405Z") + "/" + endAt.UTC().Format("20060102T150405Z")
+	q := url.Values{}
+	q.Set("action", "TEMPLATE")
+	q.Set("text", title)
+	q.Set("dates", dates)
+	if strings.TrimSpace(description) != "" {
+		q.Set("details", description)
+	}
+	return "https://calendar.google.com/calendar/render?" + q.Encode()
+}
+
+// BuildConfirmationEmailHTML gera o template HTML Light-first seguindo o Design System v5 do Vito
+// (--bg: #FAFAFA, --surface: #FFFFFF, --surface-2: #F4F4F5, --ink: #111111, --muted: #595959, --accent: #0B7A53)
+// com suporte progressivo a Dark Mode via prefers-color-scheme.
 func BuildConfirmationEmailHTML(toName, meetingTitle, dateFormatted, timeRange, publicURL string) string {
 	safeName := html.EscapeString(toName)
 	safeTitle := html.EscapeString(meetingTitle)
@@ -222,8 +237,8 @@ func BuildConfirmationEmailHTML(toName, meetingTitle, dateFormatted, timeRange, 
 		safeURL := html.EscapeString(publicURL)
 		ctaBlock = fmt.Sprintf(`
     <div style="margin: 0 0 24px 0;">
-      <a href="%s" style="display: block; text-align: center; background-color: #F4F4F6; color: #0B0D10; font-weight: 700; font-size: 14px; padding: 14px 20px; border-radius: 12px; text-decoration: none; letter-spacing: -0.1px;">
-        Ver Detalhes da Reunião
+      <a href="%s" class="vito-cta" style="display: block; text-align: center; background-color: #111111; color: #FFFFFF; font-weight: 600; font-size: 14px; padding: 13px 20px; border-radius: 12px; text-decoration: none; letter-spacing: -0.1px;">
+        Ver detalhes da reunião
       </a>
     </div>`, safeURL)
 	}
@@ -233,44 +248,55 @@ func BuildConfirmationEmailHTML(toName, meetingTitle, dateFormatted, timeRange, 
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="color-scheme" content="dark">
-  <meta name="supported-color-schemes" content="dark">
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
+  <style>
+    @media (prefers-color-scheme: dark) {
+      body { background-color: #0A0A0A !important; color: #F5F5F5 !important; }
+      .vito-card { background-color: #141414 !important; border-color: rgba(255,255,255,0.09) !important; }
+      .vito-sub { background-color: #1C1C1E !important; border-color: rgba(255,255,255,0.09) !important; }
+      .vito-ink { color: #F5F5F5 !important; }
+      .vito-muted { color: #A1A1AA !important; }
+      .vito-acc { color: #10B981 !important; }
+      .vito-cta { background-color: #F5F5F5 !important; color: #0A0A0A !important; }
+    }
+  </style>
 </head>
-<body style="font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #0B0D10; color: #F4F4F6; padding: 32px 16px; margin: 0; -webkit-font-smoothing: antialiased;">
-  <div style="max-width: 520px; margin: 0 auto; background-color: #14171C; border: 1px solid #262B33; border-radius: 16px; padding: 28px 24px;">
+<body style="font-family: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #FAFAFA; color: #111111; padding: 32px 16px; margin: 0; -webkit-font-smoothing: antialiased;">
+  <div class="vito-card" style="max-width: 520px; margin: 0 auto; background-color: #FFFFFF; border: 1px solid rgba(17,17,17,0.08); border-radius: 16px; padding: 28px 24px;">
     <div style="margin-bottom: 20px;">
-      <span style="display: inline-block; padding: 5px 12px; background-color: #1C2026; border: 1px solid #262B33; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; color: #9CA3AF;">
-        <span style="color: #34D399;">●</span>&nbsp; VITO · REUNIÕES
+      <span class="vito-sub vito-muted" style="display: inline-block; padding: 5px 12px; background-color: #F4F4F5; border: 1px solid rgba(17,17,17,0.08); border-radius: 999px; font-size: 11px; font-weight: 600; letter-spacing: 0.7px; text-transform: uppercase; color: #595959;">
+        <span class="vito-acc" style="color: #0B7A53;">●</span>&nbsp; VITO · REUNIÕES
       </span>
     </div>
 
-    <h1 style="margin: 0 0 10px 0; font-size: 22px; font-weight: 700; letter-spacing: -0.4px; color: #F4F4F6; line-height: 1.25;">
+    <h1 class="vito-ink" style="margin: 0 0 10px 0; font-size: 22px; font-weight: 600; letter-spacing: -0.4px; color: #111111; line-height: 1.25;">
       Reunião Confirmada
     </h1>
-    <p style="color: #9CA3AF; font-size: 14px; line-height: 1.6; margin: 0 0 22px 0;">
-      Olá <strong style="color: #F4F4F6;">%s</strong>, o horário oficial da reunião <strong style="color: #F4F4F6;">"%s"</strong> foi definido e reservado:
+    <p class="vito-muted" style="color: #595959; font-size: 14px; line-height: 1.6; margin: 0 0 22px 0;">
+      Olá <strong class="vito-ink" style="color: #111111;">%s</strong>, o horário oficial da reunião <strong class="vito-ink" style="color: #111111;">"%s"</strong> foi definido e reservado:
     </p>
 
-    <div style="background-color: #1C2026; border: 1px solid #262B33; border-left: 3px solid #34D399; border-radius: 12px; padding: 18px; margin-bottom: 22px;">
-      <div style="font-size: 11px; color: #34D399; font-weight: 700; text-transform: uppercase; letter-spacing: 0.7px; margin-bottom: 6px;">
-        ✓ Horário Oficial Confirmado
+    <div class="vito-sub" style="background-color: #F4F4F5; border: 1px solid rgba(17,17,17,0.08); border-left: 3px solid #0B7A53; border-radius: 12px; padding: 18px; margin-bottom: 22px;">
+      <div class="vito-acc" style="font-size: 11px; color: #0B7A53; font-weight: 600; text-transform: uppercase; letter-spacing: 0.7px; margin-bottom: 6px;">
+        ✓ Horário oficial confirmado
       </div>
-      <div style="font-size: 17px; font-weight: 700; color: #F4F4F6; letter-spacing: -0.2px;">
+      <div class="vito-ink" style="font-size: 17px; font-weight: 600; color: #111111; letter-spacing: -0.2px; font-variant-numeric: tabular-nums;">
         %s
       </div>
-      <div style="font-size: 14px; color: #9CA3AF; margin-top: 4px; font-weight: 500;">
+      <div class="vito-muted" style="font-size: 14px; color: #595959; margin-top: 4px; font-weight: 500; font-variant-numeric: tabular-nums;">
         %s · Horário de Brasília
       </div>
     </div>
 
-    <div style="background-color: #0B0D10; border: 1px solid #262B33; border-radius: 12px; padding: 14px 16px; margin-bottom: 22px;">
-      <p style="color: #9CA3AF; font-size: 13px; line-height: 1.5; margin: 0;">
-        📅 O convite oficial de calendário (<strong style="color: #F4F4F6;">invite.ics</strong>) acompanha este e-mail para sincronização direta com o Google Agenda, Apple Calendar ou Outlook.
+    <div class="vito-sub" style="background-color: #FAFAFA; border: 1px solid rgba(17,17,17,0.08); border-radius: 12px; padding: 14px 16px; margin-bottom: 22px;">
+      <p class="vito-muted" style="color: #595959; font-size: 13px; line-height: 1.5; margin: 0;">
+        O convite de calendário (<strong class="vito-ink" style="color: #111111;">invite.ics</strong>) acompanha este e-mail para adicionar ao Google Agenda, Apple Calendar ou Outlook.
       </p>
     </div>
 %s
-    <div style="border-top: 1px solid #262B33; padding-top: 16px; font-size: 12px; color: #6B7280; text-align: center;">
-      Organizado com <strong style="color: #9CA3AF;">Vito</strong> · Assistente Executivo com IA
+    <div class="vito-muted" style="border-top: 1px solid rgba(17,17,17,0.08); padding-top: 16px; font-size: 12px; color: #595959; text-align: center;">
+      Organizado com <strong class="vito-ink" style="color: #111111;">Vito</strong> · Assistente Executivo com IA
     </div>
   </div>
 </body>

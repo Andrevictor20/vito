@@ -350,12 +350,7 @@ func (g *GuardrailPlugin) BeforeTool(ctx agent.Context, t tool.Tool, args map[st
 		}, nil
 	}
 
-	if meta := TurnExecutionMetaFromContext(ctx); meta != nil && meta.OnDelta != nil {
-		_ = meta.OnDelta(ai.StreamDelta{
-			Type:     "tool_call",
-			ToolName: t.Name(),
-		})
-	}
+	emitStepStart(ctx, t.Name(), args)
 
 	return nil, nil
 }
@@ -479,6 +474,8 @@ func (g *GuardrailPlugin) AfterTool(ctx agent.Context, t tool.Tool, args, result
 			CreatedAt:         time.Now().UTC(),
 		})
 	}
+
+	emitStepDone(ctx, t.Name(), args, result, err)
 
 	return result, nil
 }

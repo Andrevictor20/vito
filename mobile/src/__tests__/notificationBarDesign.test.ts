@@ -52,7 +52,7 @@ describe('Notificação na Barra do Celular — Ícone Mascote v5 & Organizaçã
     assert.equal(monoXml.includes('M12,14c1.66,0'), false, 'ic_vito_monochrome.xml não deve mais usar microfone genérico');
   });
 
-  it('app.json e colors.xml usam paleta v5 (#0B7A53 / #DC2626)', () => {
+  it('app.json e colors.xml usam paleta v5 (#0B7A53) sem notification_alarm_color legado', () => {
     const appJson = JSON.parse(fs.readFileSync(path.join(MOBILE_ROOT, 'app.json'), 'utf8'));
     assert.equal(appJson.expo.notification.color, VITO_NOTIFICATION_ACCENT);
 
@@ -61,7 +61,7 @@ describe('Notificação na Barra do Celular — Ícone Mascote v5 & Organizaçã
       'utf8',
     );
     assert.equal(colorsXml.includes('notification_icon_color">#0B7A53<'), true);
-    assert.equal(colorsXml.includes('notification_alarm_color">#DC2626<'), true);
+    assert.equal(colorsXml.includes('notification_alarm_color'), false);
   });
 
   it('Canais organizados em 3 grupos, inclui Bots e Finanças, sem rótulo legado "Radares"', async () => {

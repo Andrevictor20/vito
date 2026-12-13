@@ -6,21 +6,36 @@
   <title>{{.Title}} · Vito Booking</title>
   <style>
     :root {
-      color-scheme: dark;
-      --primary: #FFFFFF;
-      --on-primary: #09090B;
-      --bg: #0B0D10;
-      --surface: #14171C;
-      --surface-high: #1C2026;
-      --text: #FAFAFA;
-      --text-subtle: #A1A1AA;
-      --text-muted: #52525B;
-      --border: #262B33;
-      --accent: #34D399;
-      --error: #F87171;
+      color-scheme: light dark;
+      --primary: #111111;
+      --on-primary: #FFFFFF;
+      --bg: #FAFAFA;
+      --surface: #FFFFFF;
+      --surface-high: #F4F4F5;
+      --text: #111111;
+      --text-subtle: #595959;
+      --text-muted: #71717A;
+      --border: rgba(17, 17, 17, 0.08);
+      --accent: #0B7A53;
+      --error: #DC2626;
       --radius: 20px;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --primary: #F5F5F5;
+        --on-primary: #0A0A0A;
+        --bg: #0A0A0A;
+        --surface: #141414;
+        --surface-high: #1C1C1E;
+        --text: #F5F5F5;
+        --text-subtle: #A1A1AA;
+        --text-muted: #71717A;
+        --border: rgba(255, 255, 255, 0.09);
+        --accent: #10B981;
+        --error: #F87171;
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Geist', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
     body { background-color: var(--bg); color: var(--text); display: flex; justify-content: center; min-height: 100vh; padding: 24px 16px; -webkit-font-smoothing: antialiased; }
     .container { width: 100%; max-width: 580px; display: flex; flex-direction: column; gap: 20px; }
     .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; }

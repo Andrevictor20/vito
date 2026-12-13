@@ -1,5 +1,57 @@
-import React from 'react';
-import { StyleSheet, View, Text, ScrollView, Linking } from 'react-native';
+import React, { useState } from 'react';
+import { StyleSheet, View, Text, ScrollView, Linking, TouchableOpacity } from 'react-native';
+import { copyToClipboard } from '../../../utils/device/clipboard';
+
+const CodeBlockCard: React.FC<{
+  code: string;
+  language: string;
+  isDark: boolean;
+  textColor: string;
+}> = ({ code, language, isDark, textColor }) => {
+  const [copied, setCopied] = useState(false);
+  const bg = isDark ? '#141618' : '#F4F5F4';
+  const border = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)';
+  const muted = isDark ? '#A1A1AA' : '#595959';
+
+  return (
+    <View style={[styles.codeBlock, { backgroundColor: bg, borderColor: border, padding: 0, overflow: 'hidden' }]}>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          paddingHorizontal: 12,
+          paddingVertical: 6,
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: border,
+        }}
+      >
+        <Text style={{ fontSize: 11, fontFamily: 'Geist_500Medium', color: muted, textTransform: 'uppercase' }}>
+          {language || 'código'}
+        </Text>
+        <TouchableOpacity
+          onPress={() => {
+            void copyToClipboard(code).then((ok) => {
+              if (ok) {
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1800);
+              }
+            });
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Copiar bloco de código"
+        >
+          <Text style={{ fontSize: 11, fontFamily: 'Geist_600SemiBold', color: copied ? '#0B7A53' : muted }}>
+            {copied ? '✓ Copiado' : 'Copiar'}
+          </Text>
+        </TouchableOpacity>
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ padding: 12 }}>
+        <Text style={[styles.codeBlockText, { color: textColor }]}>{code}</Text>
+      </ScrollView>
+    </View>
+  );
+};
 
 export const isTableSeparatorRow = (line: string): boolean => {
   const trimmed = line.trim();
@@ -78,10 +130,9 @@ const renderInlineFormatted = (raw: string, textColor: string, isDark: boolean) 
         </Text>
       );
     }
-    const sanitizedPart = part.replace(/\*/g, '');
     return (
       <Text key={idx} style={{ color: textColor }}>
-        {sanitizedPart}
+        {part}
       </Text>
     );
   });
@@ -107,6 +158,7 @@ export const FormattedChatMessageText: React.FC<FormattedChatMessageTextProps> =
 
     const lines = text.split('\n');
     let insideCodeBlock = false;
+    let codeBlockLang = '';
     let codeBlockBuffer: string[] = [];
     const elements: React.ReactNode[] = [];
     const borderColor = isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.10)';
@@ -121,22 +173,19 @@ export const FormattedChatMessageText: React.FC<FormattedChatMessageTextProps> =
         if (insideCodeBlock) {
           const codeContent = codeBlockBuffer.join('\n');
           elements.push(
-            <View
+            <CodeBlockCard
               key={`code-block-${lineIdx}`}
-              style={[
-                styles.codeBlock,
-                {
-                  backgroundColor: isDark ? '#141618' : '#F4F5F4',
-                  borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)',
-                },
-              ]}
-            >
-              <Text style={[styles.codeBlockText, { color: textColor }]}>{codeContent}</Text>
-            </View>
+              code={codeContent}
+              language={codeBlockLang}
+              isDark={isDark}
+              textColor={textColor}
+            />
           );
           codeBlockBuffer = [];
+          codeBlockLang = '';
           insideCodeBlock = false;
         } else {
+          codeBlockLang = trimmed.slice(3).trim();
           insideCodeBlock = true;
         }
         continue;
@@ -144,6 +193,42 @@ export const FormattedChatMessageText: React.FC<FormattedChatMessageTextProps> =
 
       if (insideCodeBlock) {
         codeBlockBuffer.push(line);
+        continue;
+      }
+
+      if (/^---+$/.test(trimmed)) {
+        elements.push(
+          <View
+            key={`hr-${lineIdx}`}
+            style={{
+              height: StyleSheet.hairlineWidth,
+              backgroundColor: borderColor,
+              marginVertical: 10,
+            }}
+          />
+        );
+        continue;
+      }
+
+      if (trimmed.startsWith('> ')) {
+        elements.push(
+          <View
+            key={`quote-${lineIdx}`}
+            style={{
+              borderLeftWidth: 3,
+              borderLeftColor: isDark ? 'rgba(255,255,255,0.22)' : 'rgba(17,17,17,0.18)',
+              backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.03)',
+              paddingHorizontal: 12,
+              paddingVertical: 6,
+              marginVertical: 4,
+              borderRadius: 6,
+            }}
+          >
+            <Text style={[style, { color: textColor, fontStyle: 'italic' }]}>
+              {renderInlineFormatted(trimmed.slice(2), textColor, isDark)}
+            </Text>
+          </View>
+        );
         continue;
       }
 

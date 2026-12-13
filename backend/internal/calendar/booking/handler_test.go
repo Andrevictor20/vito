@@ -130,9 +130,9 @@ func TestBookingHandler_PublicPageFollowsAppDarkTheme(t *testing.T) {
 	}
 
 	body := rec.Body.String()
-	for _, want := range []string{"#0B0D10", "#14171C", "#FFFFFF", "color-scheme: dark"} {
+	for _, want := range []string{"#FAFAFA", "#FFFFFF", "#0B7A53", "#0A0A0A", "#10B981", "color-scheme: light dark"} {
 		if !strings.Contains(body, want) {
-			t.Errorf("página deveria seguir o M3 Dark do app (faltando %q)", want)
+			t.Errorf("página deveria seguir o Design System v5 (faltando %q)", want)
 		}
 	}
 	for _, gone := range []string{"#4fd8eb", "#006874", "#0e1415", "#141c1e"} {
