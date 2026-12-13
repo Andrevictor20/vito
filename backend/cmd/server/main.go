@@ -13,6 +13,7 @@ import (
 	calsync "github.com/andrevmp/vito/backend/internal/calendar/sync"
 	"github.com/andrevmp/vito/backend/internal/finance"
 	"github.com/andrevmp/vito/backend/internal/gmail"
+	"github.com/andrevmp/vito/backend/internal/gworkspace"
 	"github.com/andrevmp/vito/backend/internal/tasks"
 	"github.com/andrevmp/vito/backend/internal/whatsapp"
 	waauth "github.com/andrevmp/vito/backend/internal/whatsapp/auth"
@@ -261,11 +262,14 @@ func main() {
 		// também continham as mensagens apagadas.
 		whatsappHandler.SetBackupManager(bkpMgr)
 	}
-	// Gmail Conector & Scanner
+	// Gmail Conector & Scanner + Google Workspace (Docs, Sheets & Drive)
 	gmailRepo := gmail.NewGmailRepository(db)
 	gmailSvc := gmail.NewGmailService(gmailRepo, cfg.DataEncryptionKey, cfg.GoogleClientID, cfg.GoogleClientSecret)
 	googleAuthSvc.SetGmailRepository(gmailRepo, cfg.DataEncryptionKey)
 	gmailHandler := gmail.NewGmailHandler(gmailSvc)
+	workspaceStore := gworkspace.NewTokenStore(db, cfg.DataEncryptionKey, cfg.GoogleClientID, cfg.GoogleClientSecret)
+	googleAuthSvc.SetWorkspaceConnector(workspaceStore)
+	workspaceHandler := gworkspace.NewWorkspaceHandler(workspaceStore)
 
 	// WhatsApp Passwordless Login OTP
 	waAuthRepo := waauth.NewWhatsAppAuthRepository(db)
@@ -359,6 +363,9 @@ func main() {
 	if agentSys.ConversationStore != nil {
 		chatHandler.SetConversationStore(agentSys.ConversationStore)
 	}
+	if agentSys.TraceRecorder != nil {
+		chatHandler.SetTraceRecorder(agentSys.TraceRecorder)
+	}
 
 	// 6. Servidor HTTP
 	srv := server.New(server.Config{
@@ -383,6 +390,7 @@ func main() {
 		ChatHandler:             chatHandler,
 		WhatsAppHandler:         whatsappHandler,
 		GmailHandler:            gmailHandler,
+		WorkspaceHandler:        workspaceHandler,
 		WhatsAppAuthHandler:     whatsappAuthHandler,
 		VoiceHandler:            voiceStreamHandler,
 		VoiceTTSHandler:         voiceTTSHandler,

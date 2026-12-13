@@ -12,6 +12,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/andrevmp/vito/backend/internal/ai"
 	"github.com/andrevmp/vito/backend/internal/domain"
 	"github.com/andrevmp/vito/backend/internal/handler"
 	"github.com/andrevmp/vito/backend/internal/handler/middleware"
@@ -101,5 +102,91 @@ func TestChatHandler_ThreadModelUpsertHydrationDeleteAndFeedback(t *testing.T) {
 	_ = db.QueryRow(`SELECT COUNT(*) FROM conversation_threads WHERE id = ?`, threadID).Scan(&count)
 	if count != 0 {
 		t.Errorf("esperava remoção da thread em conversation_threads após DeleteSession, count=%d", count)
+	}
+}
+
+type fakeTraceRecorder struct {
+	traces []ai.AITrace
+}
+
+func (f *fakeTraceRecorder) RecordAsync(trace ai.AITrace) {
+	f.traces = append(f.traces, trace)
+}
+
+func (f *fakeTraceRecorder) FlushNow(_ context.Context) error { return nil }
+
+func TestChatHandler_RecordMessageFeedbackWritesTraceRecorder(t *testing.T) {
+	db, err := database.Open(filepath.Join(t.TempDir(), "chat_feedback_trace.db"))
+	if err != nil {
+		t.Fatalf("falha ao abrir sqlite: %v", err)
+	}
+	defer db.Close()
+
+	chatSvc := service.NewChatService(repository.NewChatRepository(db))
+	h := handler.NewChatHandler(chatSvc)
+	fakeRec := &fakeTraceRecorder{}
+	h.SetTraceRecorder(fakeRec)
+
+	r := chi.NewRouter()
+	r.Use(func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			req = req.WithContext(context.WithValue(req.Context(), middleware.UserIDKey, "u-fb-1"))
+			next.ServeHTTP(w, req)
+		})
+	})
+	h.RegisterRoutes(r)
+
+	// Like com metadados completos
+	reqLike := httptest.NewRequest(http.MethodPost, "/chat/messages/feedback", strings.NewReader(`{
+		"message_id":"msg-10",
+		"session_id":"thread-10",
+		"rating":"like",
+		"channel":"voice",
+		"model_name":"gemini-2.5-flash",
+		"provider_name":"gemini",
+		"reason":"resposta objetiva",
+		"content":"Hoje você tem 2 reuniões."
+	}`))
+	rrLike := httptest.NewRecorder()
+	r.ServeHTTP(rrLike, reqLike)
+	if rrLike.Code != http.StatusOK {
+		t.Fatalf("esperava 200 em like, obteve %d: %s", rrLike.Code, rrLike.Body.String())
+	}
+
+	// Dislike sem metadados opcionais
+	reqDislike := httptest.NewRequest(http.MethodPost, "/chat/messages/feedback", strings.NewReader(`{
+		"message_id":"msg-11",
+		"session_id":"thread-10",
+		"rating":"dislike",
+		"content":"Resposta errada"
+	}`))
+	rrDislike := httptest.NewRecorder()
+	r.ServeHTTP(rrDislike, reqDislike)
+	if rrDislike.Code != http.StatusOK {
+		t.Fatalf("esperava 200 em dislike, obteve %d: %s", rrDislike.Code, rrDislike.Body.String())
+	}
+
+	// Rating inválido deve retornar 400 e não registrar trace
+	reqInvalid := httptest.NewRequest(http.MethodPost, "/chat/messages/feedback", strings.NewReader(`{
+		"message_id":"msg-12",
+		"rating":"invalid"
+	}`))
+	rrInvalid := httptest.NewRecorder()
+	r.ServeHTTP(rrInvalid, reqInvalid)
+	if rrInvalid.Code != http.StatusBadRequest {
+		t.Fatalf("esperava 400 em rating inválido, obteve %d", rrInvalid.Code)
+	}
+
+	if len(fakeRec.traces) != 2 {
+		t.Fatalf("esperava 2 traces gravados, obteve %d", len(fakeRec.traces))
+	}
+
+	t0 := fakeRec.traces[0]
+	if t0.TaskType != ai.TaskFeedback || t0.OperationCalled != "feedback_like" || t0.ThreadID != "thread-10" || t0.TurnID != "msg-10" || t0.ModelName != "gemini-2.5-flash" || t0.Channel != "voice" {
+		t.Errorf("trace like inesperado: %+v", t0)
+	}
+	t1 := fakeRec.traces[1]
+	if t1.TaskType != ai.TaskFeedback || t1.OperationCalled != "feedback_dislike" || t1.TurnID != "msg-11" {
+		t.Errorf("trace dislike inesperado: %+v", t1)
 	}
 }

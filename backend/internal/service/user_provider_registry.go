@@ -287,3 +287,20 @@ func (r *UserProviderRegistry) removeLocked(entry *registryCacheEntry) {
 func registryCacheKey(userID string, key domain.ProviderKey, modelID string) string {
 	return userID + "|" + string(key) + "|" + modelID
 }
+
+// ResolveImageBYOKKey decifra uma chave BYOK ativa compatível com geração de imagem (OpenAI ou Google Gemini).
+func (r *UserProviderRegistry) ResolveImageBYOKKey(ctx context.Context, userID string) (string, string, bool) {
+	if r == nil || r.repo == nil || r.vault == nil || strings.TrimSpace(userID) == "" {
+		return "", "", false
+	}
+	for _, key := range []domain.ProviderKey{domain.ProviderKeyOpenAI, domain.ProviderKeyGoogle} {
+		prov, err := r.repo.GetByUserAndKey(ctx, userID, key)
+		if err != nil || prov == nil || prov.Status != domain.ProviderStatusOK || prov.KeyCiphertext == "" {
+			continue
+		}
+		if plain, decErr := r.vault.Open(userID, prov.ProviderKey, prov.KeyCiphertext); decErr == nil && strings.TrimSpace(plain) != "" {
+			return string(key), plain, true
+		}
+	}
+	return "", "", false
+}

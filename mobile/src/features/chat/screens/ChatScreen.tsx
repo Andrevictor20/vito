@@ -103,6 +103,7 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
     const [attachSheetVisible, setAttachSheetVisible] = useState(false);
     const [historyVisible, setHistoryVisible] = useState(false);
     const [mascotStudioVisible, setMascotStudioVisible] = useState(false);
+    const [thinkMore, setThinkMore] = useState(false);
     const [actionsSheetVisible, setActionsSheetVisible] = useState(false);
     const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
     const pendingActionsState = useChatPendingActionsState(user?.id);
@@ -232,7 +233,7 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
         clearAttachments();
         void sendImage(uri, prompt, b64, mime);
       } else {
-        void sendMessage(text);
+        void sendMessage(text, undefined, undefined, thinkMore ? 'high' : undefined);
       }
       requestAnimationFrame(() => inputRef.current?.focus());
     };
@@ -410,6 +411,8 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
             modelLabel={chatModel.pillLabel}
             modelDotColor={chatModel.pillDotColor}
             onPressModel={() => chatModel.setPickerVisible(true)}
+            thinkMore={thinkMore}
+            onToggleThinkMore={() => setThinkMore((prev) => !prev)}
           />
         </View>
 

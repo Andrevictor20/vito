@@ -1,0 +1,202 @@
+package adkengine
+
+import (
+	"strings"
+
+	"google.golang.org/adk/v2/model"
+	"google.golang.org/genai"
+)
+
+// TurnIntent classifica a intenção cognitiva do turno para roteamento de esforço e modelo.
+type TurnIntent string
+
+const (
+	IntentSimple    TurnIntent = "simple"
+	IntentAction    TurnIntent = "action"
+	IntentAnalysis  TurnIntent = "analysis"
+	IntentMultiStep TurnIntent = "multi_step"
+)
+
+// EffortDecision resume o resultado do roteamento de esforço e escolha de tier de modelo.
+type EffortDecision struct {
+	Intent               TurnIntent
+	ThinkingBudget       int32
+	PreferReasoningModel bool
+	NeedsPlanner         bool
+	Source               string
+}
+
+// EffortClassifier permite plugar classificadores locais (ex.: Mini-Laya Go na Onda M5) antes do fallback por regras.
+type EffortClassifier interface {
+	Classify(text, channel string) (EffortDecision, bool)
+}
+
+var activeEffortClassifier EffortClassifier
+
+// SetEffortClassifier registra um classificador primário opcional (ex.: Mini-Laya Go).
+func SetEffortClassifier(c EffortClassifier) {
+	activeEffortClassifier = c
+}
+
+// ClassifyTurnEffort decide a intenção, o ThinkingBudget e se o turno requer modelo de raciocínio.
+func ClassifyTurnEffort(text, channel, effortOverride string) EffortDecision {
+	isVoice := strings.Contains(strings.ToLower(channel), "voice")
+	override := strings.ToLower(strings.TrimSpace(effortOverride))
+
+	switch override {
+	case "none", "0", "off":
+		return EffortDecision{Intent: IntentSimple, ThinkingBudget: 0, Source: "override"}
+	case "low":
+		budget := int32(512)
+		if isVoice {
+			budget = 256
+		}
+		return EffortDecision{Intent: IntentAction, ThinkingBudget: budget, Source: "override"}
+	case "med", "medium":
+		budget := int32(2048)
+		if isVoice {
+			budget = 512
+		}
+		return EffortDecision{Intent: IntentAnalysis, ThinkingBudget: budget, PreferReasoningModel: true, Source: "override"}
+	case "high":
+		budget := int32(8192)
+		if isVoice {
+			budget = 512
+		}
+		return EffortDecision{Intent: IntentMultiStep, ThinkingBudget: budget, PreferReasoningModel: true, Source: "override"}
+	}
+
+	if activeEffortClassifier != nil {
+		if d, ok := activeEffortClassifier.Classify(text, channel); ok {
+			return d
+		}
+	}
+
+	lower := strings.ToLower(strings.TrimSpace(text))
+	intent := inferRuleBasedIntent(lower)
+
+	if isVoice {
+		switch intent {
+		case IntentAction:
+			return EffortDecision{Intent: intent, ThinkingBudget: 256, Source: "rules_voice"}
+		case IntentAnalysis, IntentMultiStep:
+			return EffortDecision{Intent: intent, ThinkingBudget: 512, PreferReasoningModel: true, Source: "rules_voice"}
+		default:
+			return EffortDecision{Intent: IntentSimple, ThinkingBudget: 0, Source: "rules_voice"}
+		}
+	}
+
+	switch intent {
+	case IntentMultiStep:
+		return EffortDecision{Intent: intent, ThinkingBudget: 2048, PreferReasoningModel: true, NeedsPlanner: true, Source: "rules"}
+	case IntentAnalysis:
+		return EffortDecision{Intent: intent, ThinkingBudget: 1024, PreferReasoningModel: true, Source: "rules"}
+	case IntentAction:
+		return EffortDecision{Intent: intent, ThinkingBudget: 512, Source: "rules"}
+	default:
+		return EffortDecision{Intent: IntentSimple, ThinkingBudget: 0, Source: "rules"}
+	}
+}
+
+func inferRuleBasedIntent(lower string) TurnIntent {
+	if lower == "" {
+		return IntentSimple
+	}
+
+	domains := countMentionedDomains(lower)
+	multiConnectors := []string{" e depois ", " e cria ", " e crie ", " e agenda ", " e agende ", " e envia ", " e envie ", " e manda ", " e mande "}
+	hasConnector := false
+	for _, c := range multiConnectors {
+		if strings.Contains(lower, c) {
+			hasConnector = true
+			break
+		}
+	}
+	if domains >= 2 || hasConnector {
+		return IntentMultiStep
+	}
+
+	implicitOrAnalytical := []string{
+		"o que eu deveria fazer", "o que fazer hoje", "por onde começo", "por onde comeco",
+		"me ajuda a decidir", "melhor forma", "tô gastando", "to gastando", "estou gastando",
+		"analis", "planej", "compar", "estratég", "estrateg",
+		"reorganiz", "conflit", "relatóri", "relatori", "parcela",
+		"posso comprar", "vale a pena", "melhor cart", "melhor op",
+		"prioriz", "por que", "por quê", "sugira", "sugest", "diagnost",
+		"economiz", "se cortasse", "vale mais a pena",
+	}
+	for _, kw := range implicitOrAnalytical {
+		if strings.Contains(lower, kw) {
+			return IntentAnalysis
+		}
+	}
+	if len(lower) > 140 {
+		return IntentAnalysis
+	}
+
+	if containsActionVerb(lower) {
+		return IntentAction
+	}
+
+	return IntentSimple
+}
+
+func containsActionVerb(lower string) bool {
+	unambiguous := []string{
+		"marque ", "marcar ", "agende ", "agendar ", "crie ",
+		"adiciona ", "adicione ", "anota ", "anote ", "bota ", "bote ",
+		"cancela ", "cancele ", "exclui ", "exclua ", "apaga ", "apague ",
+		"conclui ", "conclua ", "manda ", "mande ", "envia ", "envie ",
+		"reagenda ", "reagende ", "lembra ", "lembre ", "pesquisa ", "pesquise ",
+	}
+	for _, verb := range unambiguous {
+		if strings.Contains(lower, verb) || strings.HasPrefix(lower, strings.TrimSpace(verb)) {
+			return true
+		}
+	}
+
+	// Formas que também são substantivos ("na agenda", "minha agenda", "a marca")
+	// só contam como verbo imperativo quando não precedidas de artigo/preposição/possessivo.
+	ambiguous := []string{"agenda ", "marca ", "cria "}
+	nounPrefixes := []string{"na ", "da ", "a ", "minha ", "sua ", "essa ", "esta ", "pela "}
+	for _, verb := range ambiguous {
+		if strings.HasPrefix(lower, verb) {
+			return true
+		}
+		if idx := strings.Index(lower, " "+verb); idx >= 0 {
+			before := lower[:idx+1]
+			isNoun := false
+			for _, np := range nounPrefixes {
+				if strings.HasSuffix(before, np) {
+					isNoun = true
+					break
+				}
+			}
+			if !isNoun {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func extractLastUserText(llmReq *model.LLMRequest) string {
+	if llmReq == nil {
+		return ""
+	}
+	var lastUserText string
+	for i := len(llmReq.Contents) - 1; i >= 0; i-- {
+		c := llmReq.Contents[i]
+		if c != nil && c.Role == genai.RoleUser {
+			for _, p := range c.Parts {
+				if p != nil && p.Text != "" {
+					lastUserText += " " + strings.ToLower(p.Text)
+				}
+			}
+			if strings.TrimSpace(lastUserText) != "" {
+				break
+			}
+		}
+	}
+	return strings.TrimSpace(lastUserText)
+}

@@ -13,6 +13,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../../context/ThemeContext';
 import { hapticFeedback } from '../../../theme/motion';
 import { api } from '../../../services/api';
+import { googleAuthService } from '../../../services/googleAuthService';
 import { calendarSyncService } from '../../calendar/services/calendarApi';
 import { VitoSheet } from '../../../components/ui/VitoSheet';
 import { CalendarSyncSettingsModal } from '../components/CalendarSyncSettingsModal';
@@ -43,6 +44,8 @@ export const IntegrationsScreen: React.FC = () => {
   const [calConnected, setCalConnected] = useState(false);
   const [gmailConnected, setGmailConnected] = useState(false);
   const [gmailEmail, setGmailEmail] = useState('');
+  const [workspaceConnected, setWorkspaceConnected] = useState(false);
+  const [workspaceEmail, setWorkspaceEmail] = useState('');
   const [waConnected, setWaConnected] = useState(false);
   const [activeApp, setActiveApp] = useState<IntegrationItem | null>(null);
   const [suggestOpen, setSuggestOpen] = useState(false);
@@ -58,14 +61,17 @@ export const IntegrationsScreen: React.FC = () => {
   };
 
   const loadStatuses = useCallback(async () => {
-    const [cals, gm, wa] = await Promise.all([
+    const [cals, gm, ws, wa] = await Promise.all([
       calendarSyncService.listIntegrations().catch(() => []),
       api.getGmailStatus().catch(() => ({ connected: false })),
+      api.getWorkspaceStatus().catch(() => ({ connected: false })),
       api.getWhatsAppStatus().catch(() => ({ status: 'disconnected' })),
     ]);
     setCalConnected(Array.isArray(cals) && cals.some((c) => c.status === 'active'));
     setGmailConnected(Boolean(gm?.connected));
     setGmailEmail((gm as { email?: string })?.email || '');
+    setWorkspaceConnected(Boolean(ws?.connected));
+    setWorkspaceEmail((ws as { email?: string })?.email || '');
     setWaConnected(wa?.status === 'connected');
   }, []);
 
@@ -108,11 +114,22 @@ export const IntegrationsScreen: React.FC = () => {
         detailSub: waConnected ? 'Sessão ativa e pronta' : 'Mensagens e avisos',
         actions: ['Enviar mensagem', 'Avisos no WhatsApp'],
       },
+      {
+        id: 'gdrive',
+        name: 'Google Docs & Sheets (Drive)',
+        desc: 'Documentos, planilhas e Drive',
+        category: 'Arquivos',
+        icon: 'folder-open',
+        color: '#0f9d58',
+        connected: workspaceConnected,
+        detailSub: workspaceEmail ? `${workspaceEmail} · Docs, Sheets e Drive ativos` : 'Documentos, planilhas e Drive',
+        actions: ['Buscar no Drive', 'Criar Google Docs', 'Atualizar Sheets'],
+      },
     ],
-    [calConnected, gmailConnected, gmailEmail, waConnected]
+    [calConnected, gmailConnected, gmailEmail, workspaceConnected, workspaceEmail, waConnected]
   );
 
-  const categories = ['Todas', 'Agenda', 'E-mail', 'Mensagens'];
+  const categories = ['Todas', 'Agenda', 'E-mail', 'Mensagens', 'Arquivos'];
   const q = query.trim().toLowerCase();
   const matches = (it: IntegrationItem) =>
     (selectedCat === 'Todas' || it.category === selectedCat) &&
@@ -128,6 +145,32 @@ export const IntegrationsScreen: React.FC = () => {
     if (app.id === 'gcal') return setCalModal(true);
     if (app.id === 'gmail') return setGmailModal(true);
     if (app.id === 'wa') return setWaModal(true);
+    if (app.id === 'gdrive') {
+      if (app.connected) {
+        try {
+          await api.disconnectWorkspace();
+          await loadStatuses();
+          showToast('Google Docs & Sheets desconectado');
+        } catch {
+          showToast('Falha ao desconectar Google Docs & Sheets');
+        }
+        return;
+      }
+      const token = api.getToken();
+      if (!token) {
+        showToast('Faça login novamente para conectar');
+        return;
+      }
+      try {
+        const res = await googleAuthService.connectWorkspace(api.getBaseUrl(), token);
+        await loadStatuses();
+        showToast(`Google Docs & Sheets conectado (${res.email || 'OK'})`);
+      } catch (err: any) {
+        if (!String(err?.message || '').includes('cancelad')) {
+          showToast(err?.message || 'Falha ao conectar Google Docs & Sheets');
+        }
+      }
+    }
   };
 
   return (

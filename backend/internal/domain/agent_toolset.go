@@ -17,8 +17,11 @@ const (
 	// ToolsetBots preserva a string literal histórica no SQLite para compatibilidade com registries gravados.
 	ToolsetBots          ToolsetName = "radar_and_trigger_manager"
 	ToolsetMemoryProfile ToolsetName = "memory_and_profile"
-	ToolsetWebSearch      ToolsetName = "web_and_vertical_search"
-	ToolsetFinance        ToolsetName = "finance_manager"
+	ToolsetWebSearch         ToolsetName = "web_and_vertical_search"
+	ToolsetFinance           ToolsetName = "finance_manager"
+	ToolsetBrowserAutomation ToolsetName = "browser_automation"
+	ToolsetGoogleWorkspace   ToolsetName = "google_workspace"
+	ToolsetDailyUtilities    ToolsetName = "daily_utilities"
 )
 
 // ToolExecutionContext carrega metadados de segurança e Taint Tracking do turno atual.
@@ -131,6 +134,7 @@ type UnifiedAssistantRequest struct {
 	Prompt               string                    `json:"prompt,omitempty"` // Alias compatível com clientes legados
 	FocusMode            string                    `json:"focus_mode,omitempty"`
 	StyleOverride        string                    `json:"style_override,omitempty"`
+	EffortOverride       string                    `json:"effort_override,omitempty"`
 	ConfirmPendingID     string                    `json:"confirm_pending_id,omitempty"`
 	RejectPendingID      string                    `json:"reject_pending_id,omitempty"`
 	QuotedContext        string                    `json:"quoted_context,omitempty"`

@@ -1,0 +1,40 @@
+name: AI Evals Nightly Benchmark (PT-BR 60)
+
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+    inputs:
+      models:
+        description: "Modelos avaliados na suíte PT-BR (separados por vírgula)"
+        type: string
+        default: "gemini-3.5-flash-lite,gemini-2.5-flash"
+
+jobs:
+  ptbr-benchmark:
+    name: Benchmark Quantitativo PT-BR (MLY-11)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: 'stable'
+          cache: false
+
+      - name: Cache Go Modules
+        uses: actions/cache@v4
+        with:
+          path: ~/go/pkg/mod
+          key: go-mod-${{ runner.os }}-${{ hashFiles('backend/go.sum') }}
+          restore-keys: |
+            go-mod-${{ runner.os }}-
+
+      - name: Run PT-BR 60 Benchmark & ADK Golden Evals
+        env:
+          VITO_EVAL_MODELS: ${{ github.event.inputs.models || 'gemini-3.5-flash-lite,gemini-2.5-flash' }}
+        run: |
+          cd backend
+          VITO_EVAL_SUMMARY_FILE="$GITHUB_STEP_SUMMARY" go test -v -race -run "TestMLY11_PTBRBenchmark60Suite|TestAC06_COG06_ADKGoldenEvalsSuiteAndBotScope" ./internal/ai/evals/...

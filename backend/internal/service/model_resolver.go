@@ -12,16 +12,20 @@ import (
 
 const (
 	ModelPrefServerAuto = "srv:auto"
+	ModelRoleReasoning  = "reasoning"
+	ModelRoleFast       = "fast"
 )
 
 // ModelResolveRequest descreve o contexto para resolução da precedência de modelo e esforço (§4).
 type ModelResolveRequest struct {
-	UserID       string
-	ThreadID     string
-	BotID        string
-	Channel      string
-	RequireTools bool
-	MinLevelIdx  int // usado em fallback após 404/recusa de tools para pular níveis já falhos
+	UserID         string
+	ThreadID       string
+	BotID          string
+	Channel        string
+	Role           string
+	EffortOverride string
+	RequireTools   bool
+	MinLevelIdx    int // usado em fallback após 404/recusa de tools para pular níveis já falhos
 }
 
 // ResolvedModel representa o modelo efetivamente selecionado para a chamada ADK.
@@ -31,6 +35,7 @@ type ResolvedModel struct {
 	ProviderKey       domain.ProviderKey
 	ModelID           string
 	DisplayName       string
+	Role              string
 	Effort            string
 	SupportsReasoning bool
 	UsedLevel         string // "thread" | "bot" | "default" | "server"
@@ -70,8 +75,9 @@ func NewModelResolver(
 
 // Resolve seleciona o modelo e esforço aplicáveis ao turno seguindo a precedência da §4.
 func (r *ModelResolver) Resolve(ctx context.Context, req ModelResolveRequest) (*ResolvedModel, error) {
+	role := normalizeModelRole(req.Role)
 	if r == nil {
-		return serverAutoResolved(domain.EffortAuto, 3), nil
+		return serverAutoResolved(firstNonEmptyEffort(req.EffortOverride, domain.EffortAuto), role, 3), nil
 	}
 
 	var threadPref, threadEffort string
@@ -98,15 +104,15 @@ func (r *ModelResolver) Resolve(ctx context.Context, req ModelResolveRequest) (*
 		}
 	}
 
-	effort := firstNonEmptyEffort(threadEffort, botEffort, defEffort, domain.EffortAuto)
+	effort := firstNonEmptyEffort(req.EffortOverride, threadEffort, botEffort, defEffort, domain.EffortAuto)
 
 	// Canal de voz permanece no Vito Auto (servidor) nesta entrega (§4).
 	if strings.Contains(strings.ToLower(req.Channel), "voice") {
-		return serverAutoResolved(effort, 3), nil
+		return serverAutoResolved(effort, role, 3), nil
 	}
 
 	if r.providerRepo == nil || r.registry == nil || strings.TrimSpace(req.UserID) == "" || req.UserID == "anonymous" {
-		return serverAutoResolved(effort, 3), nil
+		return serverAutoResolved(effort, role, 3), nil
 	}
 
 	levels := []struct {
@@ -124,7 +130,7 @@ func (r *ModelResolver) Resolve(ctx context.Context, req ModelResolveRequest) (*
 			continue
 		}
 		if strings.EqualFold(lvl.pref, ModelPrefServerAuto) {
-			return serverAutoResolved(effort, idx+1), nil
+			return serverAutoResolved(effort, role, idx+1), nil
 		}
 
 		pk, modelID, ok := ParseModelPref(lvl.pref)
@@ -165,6 +171,7 @@ func (r *ModelResolver) Resolve(ctx context.Context, req ModelResolveRequest) (*
 			ProviderKey:       pk,
 			ModelID:           modelInfo.ID,
 			DisplayName:       vllm.DisplayName,
+			Role:              role,
 			Effort:            effort,
 			SupportsReasoning: modelInfo.Reasoning,
 			UsedLevel:         lvl.name,
@@ -172,7 +179,7 @@ func (r *ModelResolver) Resolve(ctx context.Context, req ModelResolveRequest) (*
 		}, nil
 	}
 
-	return serverAutoResolved(effort, len(levels)), nil
+	return serverAutoResolved(effort, role, len(levels)), nil
 }
 
 // EvictModelAndMarkInvalid trata erro 404 (modelo removido pelo provedor) removendo do cache do usuário.
@@ -242,12 +249,36 @@ func firstNonEmptyEffort(vals ...string) string {
 	return domain.EffortAuto
 }
 
-func serverAutoResolved(effort string, nextIdx int) *ResolvedModel {
+// ResolveServerModelForRole retorna o modelo de servidor adequado ao papel ("fast" vs "reasoning").
+func ResolveServerModelForRole(role, fastModel, reasoningModel string) string {
+	fast := strings.TrimSpace(fastModel)
+	reasoning := strings.TrimSpace(reasoningModel)
+	if normalizeModelRole(role) == ModelRoleFast {
+		if fast != "" {
+			return fast
+		}
+		return reasoning
+	}
+	if reasoning != "" {
+		return reasoning
+	}
+	return fast
+}
+
+func normalizeModelRole(role string) string {
+	if strings.EqualFold(strings.TrimSpace(role), ModelRoleFast) {
+		return ModelRoleFast
+	}
+	return ModelRoleReasoning
+}
+
+func serverAutoResolved(effort, role string, nextIdx int) *ResolvedModel {
 	return &ResolvedModel{
 		Source:       "server",
 		ProviderKey:  domain.ProviderKeyServer,
 		ModelID:      "auto",
 		DisplayName:  "Vito Auto",
+		Role:         role,
 		Effort:       effort,
 		UsedLevel:    "server",
 		NextLevelIdx: nextIdx,

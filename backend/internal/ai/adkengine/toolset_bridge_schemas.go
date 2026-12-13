@@ -184,6 +184,9 @@ func newTypedAtomicTool[T any](b *ToolsetBridge, spec AtomicToolSpec, ts domain.
 }
 
 func (b *ToolsetBridge) buildTypedAtomicFunctionTool(spec AtomicToolSpec, ts domain.DomainToolset) (tool.Tool, error) {
+	if ft, handled, err := b.buildPlano14TypedTool(spec, ts); handled {
+		return ft, err
+	}
 	switch spec.AtomicName {
 	case "calendar_list_events":
 		return newTypedAtomicTool[CalendarListEventsArgs](b, spec, ts)

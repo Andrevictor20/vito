@@ -14,6 +14,7 @@ export interface RunAssistantStreamTurnParams {
   threadId: string;
   botId?: string;
   focusMode?: string;
+  effortOverride?: string;
   resetHistory?: boolean;
   signal: AbortSignal;
   setMessages: (next: ChatMessage[]) => void;
@@ -27,6 +28,7 @@ export async function runAssistantStreamTurn({
   threadId,
   botId,
   focusMode,
+  effortOverride,
   resetHistory,
   signal,
   setMessages,
@@ -87,6 +89,7 @@ export async function runAssistantStreamTurn({
     reset_history: resetHistory,
     signal,
     focus_mode: focusMode,
+    effort_override: effortOverride,
   };
 
   const isMockedChat = Boolean(Reflect.get(api.assistantChat, '_isMockFunction'));

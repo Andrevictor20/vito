@@ -8,6 +8,7 @@ import {
   Image as ImageIcon,
   Mic,
   Plus,
+  Sparkles,
   Square,
   X,
 } from 'lucide-react';
@@ -21,6 +22,8 @@ interface ChatInputDockProps {
   modelName?: string;
   modelColor?: string;
   onOpenModelPicker?: () => void;
+  thinkMore?: boolean;
+  onToggleThinkMore?: () => void;
 }
 
 export const ChatInputDock: React.FC<ChatInputDockProps> = ({
@@ -31,6 +34,8 @@ export const ChatInputDock: React.FC<ChatInputDockProps> = ({
   modelName = 'Vito Auto',
   modelColor = 'var(--ink)',
   onOpenModelPicker,
+  thinkMore = false,
+  onToggleThinkMore,
 }) => {
   const [inputValue, setInputValue] = useState('');
   const [attachOpen, setAttachOpen] = useState(false);
@@ -198,6 +203,24 @@ export const ChatInputDock: React.FC<ChatInputDockProps> = ({
             <span className="max-w-[180px] truncate">{modelName}</span>
             <ChevronDown size={12} className="text-[var(--muted)] shrink-0" />
           </button>
+
+          {onToggleThinkMore && (
+            <button
+              id="c-think-more"
+              type="button"
+              onClick={onToggleThinkMore}
+              aria-pressed={thinkMore}
+              title="Usar raciocínio profundo neste turno"
+              className={`v5-press inline-flex items-center gap-1.5 h-9 px-3 rounded-[14px] text-xs font-medium transition-colors ${
+                thinkMore
+                  ? 'bg-[var(--ink)] text-[var(--bg)]'
+                  : 'bg-[var(--btn)] text-[var(--ink)] hover:opacity-90'
+              }`}
+            >
+              <Sparkles size={13} className="shrink-0" />
+              <span>Pensar mais</span>
+            </button>
+          )}
         </div>
 
         {/* Linha 2: Input + #c-mic + slot dinâmico .wv <-> .send */}

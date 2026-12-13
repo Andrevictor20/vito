@@ -49,6 +49,8 @@ interface ChatInputDockProps {
   modelLabel?: string;
   modelDotColor?: string;
   onPressModel?: () => void;
+  thinkMore?: boolean;
+  onToggleThinkMore?: () => void;
 }
 
 export const ChatInputDock = forwardRef<ChatInputDockRef, ChatInputDockProps>(
@@ -68,6 +70,8 @@ export const ChatInputDock = forwardRef<ChatInputDockRef, ChatInputDockProps>(
       modelLabel = 'Vito Auto',
       modelDotColor,
       onPressModel,
+      thinkMore = false,
+      onToggleThinkMore,
     },
     ref
   ) => {
@@ -205,6 +209,34 @@ export const ChatInputDock = forwardRef<ChatInputDockRef, ChatInputDockProps>(
                   {modelLabel}
                 </Text>
                 <ChevronDownSvgIcon size={13} color={colors.muted} />
+              </TouchableOpacity>
+            )}
+
+            {onToggleThinkMore && (
+              <TouchableOpacity
+                style={[
+                  styles.thinkMorePill,
+                  {
+                    backgroundColor: thinkMore ? colors.ink : colors.btn,
+                  },
+                ]}
+                onPress={() => {
+                  hapticFeedback.light();
+                  onToggleThinkMore();
+                }}
+                activeOpacity={0.75}
+                hitSlop={tokens.hitSlop.sm}
+                accessibilityLabel="Pensar mais"
+                accessibilityState={{ selected: thinkMore }}
+                testID="c-think-more"
+              >
+                <ProtoUiIcon name="auto-awesome" size={13} color={thinkMore ? colors.bg : colors.ink} />
+                <Text
+                  style={[styles.modelText, { color: thinkMore ? colors.bg : colors.ink }]}
+                  numberOfLines={1}
+                >
+                  Pensar mais
+                </Text>
               </TouchableOpacity>
             )}
           </View>
@@ -360,6 +392,15 @@ const styles = StyleSheet.create({
     gap: 6,
     minHeight: 36,
     maxWidth: 170,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 14,
+  },
+  thinkMorePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    minHeight: 36,
     paddingHorizontal: 11,
     paddingVertical: 7,
     borderRadius: 14,

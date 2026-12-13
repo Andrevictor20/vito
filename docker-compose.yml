@@ -48,6 +48,9 @@ services:
       # Open Finance (Pluggy API)
       - PLUGGY_CLIENT_ID=${PLUGGY_CLIENT_ID:-}
       - PLUGGY_CLIENT_SECRET=${PLUGGY_CLIENT_SECRET:-}
+      # Browser CDP agnóstico (Obscura, Lightpanda ou Chromium remoto BYOK)
+      - BROWSER_CDP_URL=${BROWSER_CDP_URL:-}
+      - BROWSER_CDP_TOKEN=${BROWSER_CDP_TOKEN:-}
       # Teto de heap do Go: evita que o backend engula a RAM do Pi.
       - GOMEMLIMIT=${GOMEMLIMIT:-256MiB}
     volumes:
@@ -57,6 +60,7 @@ services:
         condition: service_started
     networks:
       - vito_net
+      - browser_net
     deploy:
       resources:
         limits:
@@ -65,8 +69,11 @@ services:
           memory: 128M
 
   # Metabuscador unificado SearXNG para os Radares e Motor de Busca com IA (porta 8185 externa)
+  # Tag FIXA (não `latest`): evita re-baixar/rebaixar a imagem a cada deploy
+  # (medido: 128s de pull por deploy) e congela o comportamento. Atualizar
+  # conscientemente quando houver motivo.
   searxng:
-    image: searxng/searxng:latest
+    image: searxng/searxng:2026.12.6-410179429
     container_name: vito-searxng
     restart: unless-stopped
     ports:
@@ -128,8 +135,33 @@ services:
       - production
       - tunnel
 
+  # Browser headless ultra-leve opcional (Obscura via CDP na rede isolada browser_net).
+  # Para ativar localmente: BROWSER_CDP_URL=ws://obscura:9222/devtools/browser e `docker compose --profile browser up -d`.
+  # Também compatível com Lightpanda (ws://lightpanda:9222) ou endpoint CDP remoto BYOK (wss://...).
+  obscura:
+    image: h4ckf0r0day/obscura:latest
+    container_name: vito-obscura
+    restart: unless-stopped
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+    networks:
+      - browser_net
+    profiles:
+      - browser
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+        reservations:
+          memory: 32M
+
 networks:
   vito_net:
+    driver: bridge
+  browser_net:
     driver: bridge
 
 volumes:

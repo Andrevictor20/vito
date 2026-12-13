@@ -103,7 +103,7 @@ func (r *CalendarSyncRepositorySQLite) ListIntegrationsByUser(userID string) ([]
 		       calendar_id, calendar_name, sync_token, channel_id, channel_expiration,
 		       status, last_synced_at, created_at, updated_at
 		FROM calendar_integrations
-		WHERE user_id = ?
+		WHERE user_id = ? AND provider != 'google_workspace'
 		ORDER BY created_at ASC
 	`
 	rows, err := r.db.Query(query, userID)

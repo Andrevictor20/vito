@@ -16,6 +16,7 @@ const (
 	TaskMemoryConsolid TaskCategory = "memory_consolidation"
 	TaskVision         TaskCategory = "vision"
 	TaskClassification TaskCategory = "classification"
+	TaskFeedback       TaskCategory = "feedback"
 )
 
 // PersonaStyle representa os 5 estilos selecionáveis pelo usuário (§5.5).

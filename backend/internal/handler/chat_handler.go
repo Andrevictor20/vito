@@ -10,6 +10,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/andrevmp/vito/backend/internal/ai"
 	"github.com/andrevmp/vito/backend/internal/domain"
 	"github.com/andrevmp/vito/backend/internal/handler/middleware"
 	"github.com/andrevmp/vito/backend/internal/repository"
@@ -20,6 +21,7 @@ import (
 type ChatHandler struct {
 	svc           *service.ChatService
 	aiProviderSvc *service.AIProviderService
+	traceRecorder ai.TraceRecorder
 }
 
 // NewChatHandler cria um novo handler de chat.
@@ -30,6 +32,11 @@ func NewChatHandler(svc *service.ChatService) *ChatHandler {
 // SetAIProviderService conecta o serviço de preferências BYOK para atualizar modelo por conversa.
 func (h *ChatHandler) SetAIProviderService(svc *service.AIProviderService) {
 	h.aiProviderSvc = svc
+}
+
+// SetTraceRecorder conecta o gravador de traces para registrar feedback explícito 👍/👎.
+func (h *ChatHandler) SetTraceRecorder(rec ai.TraceRecorder) {
+	h.traceRecorder = rec
 }
 
 // SetConversationStore conecta o repositório de threads ADK ao serviço de chat.
@@ -181,10 +188,14 @@ func (h *ChatHandler) RecordMessageFeedback(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	var req struct {
-		MessageID string `json:"message_id"`
-		SessionID string `json:"session_id,omitempty"`
-		Rating    string `json:"rating"`
-		Content   string `json:"content,omitempty"`
+		MessageID    string `json:"message_id"`
+		SessionID    string `json:"session_id,omitempty"`
+		Rating       string `json:"rating"`
+		Content      string `json:"content,omitempty"`
+		Channel      string `json:"channel,omitempty"`
+		ModelName    string `json:"model_name,omitempty"`
+		ProviderName string `json:"provider_name,omitempty"`
+		Reason       string `json:"reason,omitempty"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		httpx.WriteJSONError(w, http.StatusBadRequest, "payload inválido")
@@ -205,6 +216,38 @@ func (h *ChatHandler) RecordMessageFeedback(w http.ResponseWriter, r *http.Reque
 			label = "não gostou de"
 		}
 		service.EmitImplicitFeedback(userID, "Usuário "+label+" resposta no estilo: \""+snippet+"\"")
+	}
+	if h.traceRecorder != nil {
+		channel := strings.TrimSpace(req.Channel)
+		if channel == "" {
+			channel = "app_mobile"
+		}
+		providerName := strings.TrimSpace(req.ProviderName)
+		if providerName == "" {
+			providerName = "chat_feedback"
+		}
+		modelName := strings.TrimSpace(req.ModelName)
+		if modelName == "" {
+			modelName = "unknown"
+		}
+		note := strings.TrimSpace(req.Reason)
+		if note == "" {
+			note = snippet
+		}
+		h.traceRecorder.RecordAsync(ai.AITrace{
+			UserID:           userID,
+			ThreadID:         strings.TrimSpace(req.SessionID),
+			TurnID:           strings.TrimSpace(req.MessageID),
+			Channel:          channel,
+			AgentName:        "user_feedback",
+			TaskType:         ai.TaskFeedback,
+			CredentialSource: "feedback",
+			ProviderName:     providerName,
+			ModelName:        modelName,
+			OperationCalled:  "feedback_" + rating,
+			FallbackReason:   note,
+			StatusCode:       200,
+		})
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]string{
 		"status": "recorded",

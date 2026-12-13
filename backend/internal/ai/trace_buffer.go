@@ -4,10 +4,12 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"github.com/andrevmp/vito/backend/internal/ai/byok"
-	"github.com/andrevmp/vito/backend/internal/platform/database"
+	"strings"
 	"sync"
 	"time"
+
+	"github.com/andrevmp/vito/backend/internal/ai/byok"
+	"github.com/andrevmp/vito/backend/internal/platform/database"
 
 	"github.com/google/uuid"
 )
@@ -67,7 +69,7 @@ func (r *RingBufferTraceRecorder) RecordAsync(trace AITrace) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	if trace.CredentialSource != "byok" {
+	if trace.CredentialSource != "byok" && trace.TaskType != TaskFeedback {
 		r.serverTurns++
 		r.serverTokensIn += int64(trace.TokensIn)
 		r.serverTokensOut += int64(trace.TokensOut)
@@ -87,6 +89,39 @@ func (r *RingBufferTraceRecorder) ServerQuotaStats() (turns, tokensIn, tokensOut
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.serverTurns, r.serverTokensIn, r.serverTokensOut
+}
+
+// RecordFeedback registra avaliação explícita (like/dislike) do usuário vinculada ao turno/thread em ai_traces.
+func (r *RingBufferTraceRecorder) RecordFeedback(
+	userID, threadID, turnID, channel, providerName, modelName, rating, note string,
+) {
+	normRating := strings.ToLower(strings.TrimSpace(rating))
+	if normRating != "like" && normRating != "dislike" {
+		return
+	}
+	if strings.TrimSpace(channel) == "" {
+		channel = "app_mobile"
+	}
+	if strings.TrimSpace(providerName) == "" {
+		providerName = "chat_feedback"
+	}
+	if strings.TrimSpace(modelName) == "" {
+		modelName = "unknown"
+	}
+	r.RecordAsync(AITrace{
+		UserID:           userID,
+		ThreadID:         threadID,
+		TurnID:           turnID,
+		Channel:          channel,
+		AgentName:        "user_feedback",
+		TaskType:         TaskFeedback,
+		CredentialSource: "feedback",
+		ProviderName:     providerName,
+		ModelName:        modelName,
+		OperationCalled:  "feedback_" + normRating,
+		FallbackReason:   strings.TrimSpace(note),
+		StatusCode:       200,
+	})
 }
 
 // FlushNow força o esvaziamento imediato do buffer.

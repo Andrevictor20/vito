@@ -121,6 +121,9 @@ func setupBotSubsystem(
 		convRepo = agentSys.ConversationStore
 	}
 	botRunner := bots.NewBotRunner(botRepo, triggerRepo, convRepo, cat, botRuntime, notifSvc, budgetSvc)
+	if agentSys != nil && agentSys.MiniLaya != nil && agentSys.MiniLaya.Ready() {
+		botRunner.SetSemanticGate(bots.NewSemanticNoiseGate(agentSys.MiniLaya, 0))
+	}
 	if triggerRepo != nil {
 		botRunner.SetDeltaFetcher(func(fetchCtx context.Context, b *domain.Bot) ([]string, []string, error) {
 			return fetchTriggerDelta(fetchCtx, triggerRepo, triggerFromBot(b))

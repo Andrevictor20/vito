@@ -17,6 +17,9 @@ import (
 	"google.golang.org/genai"
 )
 
+// defaultOpenAICompatMaxTokens evita reserva excessiva de créditos (ex.: 65535 tokens no OpenRouter).
+const defaultOpenAICompatMaxTokens = 1024
+
 // OpenAICompatOption configura o adaptador OpenAICompatLLM.
 type OpenAICompatOption func(*OpenAICompatLLM)
 
@@ -132,14 +135,19 @@ func (o *OpenAICompatLLM) completionsEndpoint() string {
 	}
 }
 func (o *OpenAICompatLLM) buildRequestPayload(ctx context.Context, req *model.LLMRequest, stream bool) map[string]any {
-	payload := map[string]any{"model": effectiveModelName(req, o.modelID), "stream": stream}
+	maxToks := defaultOpenAICompatMaxTokens
+	if req != nil && req.Config != nil && req.Config.MaxOutputTokens > 0 {
+		maxToks = int(req.Config.MaxOutputTokens)
+	}
+	payload := map[string]any{
+		"model":      effectiveModelName(req, o.modelID),
+		"stream":     stream,
+		"max_tokens": maxToks,
+	}
 	var msgs []oaiCompatMessage
 	if req != nil && req.Config != nil {
 		if sys := joinSystemInstruction(req.Config.SystemInstruction); sys != "" {
 			msgs = append(msgs, oaiCompatMessage{Role: "system", Content: sys})
-		}
-		if req.Config.MaxOutputTokens > 0 {
-			payload["max_tokens"] = int(req.Config.MaxOutputTokens)
 		}
 		if req.Config.Temperature != nil {
 			payload["temperature"] = float64(*req.Config.Temperature)
@@ -244,6 +252,9 @@ func buildOpenAICompatMessages(contents []*genai.Content) []oaiCompatMessage {
 					tc.Function.Name, tc.Function.Arguments = p.FunctionCall.Name, string(argsBytes)
 					toolCalls = append(toolCalls, tc)
 				}
+			}
+			if len(textParts) == 0 && len(toolCalls) == 0 {
+				continue
 			}
 			msg := oaiCompatMessage{Role: "assistant", ToolCalls: toolCalls}
 			if len(textParts) > 0 {

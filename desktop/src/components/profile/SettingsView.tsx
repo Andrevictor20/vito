@@ -45,6 +45,7 @@ export const SettingsView: React.FC = () => {
 
   const [waStatus, setWaStatus] = useState<WhatsAppStatus | null>(null);
   const [gmailStatus, setGmailStatus] = useState<GmailStatus | null>(null);
+  const [wsStatus, setWsStatus] = useState<{ connected: boolean; email?: string } | null>(null);
   const [sessions, setSessions] = useState<SessionDevice[]>([]);
   const [intQuery, setIntQuery] = useState('');
   const [syncingCalendar, setSyncingCalendar] = useState(false);
@@ -59,10 +60,17 @@ export const SettingsView: React.FC = () => {
       const detail = (event as CustomEvent<SettingsTab>).detail;
       if (detail) setActiveTab(detail);
     };
+    const refreshIntegrations = () => {
+      api.getWhatsAppStatus().then(setWaStatus).catch(() => {});
+      api.getGmailStatus().then(setGmailStatus).catch(() => {});
+      api.getWorkspaceStatus().then(setWsStatus).catch(() => {});
+    };
     window.addEventListener('vito:open-settings-tab', onOpenTab);
+    window.addEventListener('focus', refreshIntegrations);
     Promise.allSettled([
       api.getWhatsAppStatus().then(setWaStatus),
       api.getGmailStatus().then(setGmailStatus),
+      api.getWorkspaceStatus().then(setWsStatus),
       api.getSessions().then(setSessions),
       api.getAISettings().then((s) => {
         if (s?.persona_style) setPersonaStyle(s.persona_style);
@@ -73,7 +81,10 @@ export const SettingsView: React.FC = () => {
         }
       }),
     ]);
-    return () => window.removeEventListener('vito:open-settings-tab', onOpenTab);
+    return () => {
+      window.removeEventListener('vito:open-settings-tab', onOpenTab);
+      window.removeEventListener('focus', refreshIntegrations);
+    };
   }, []);
 
   const handleSyncCalendarNow = async () => {
@@ -107,7 +118,13 @@ export const SettingsView: React.FC = () => {
     { id: 'outlook', name: 'Outlook', desc: 'E-mails e agenda da Microsoft', connected: false, soon: false },
     { id: 'maps', name: 'Google Maps', desc: 'Rotas e trânsito', connected: false, soon: false },
     { id: 'trello', name: 'Trello', desc: 'Quadros, listas e cartões', connected: false, soon: false },
-    { id: 'gdrive', name: 'Google Drive', desc: 'Arquivos e documentos', connected: false, soon: true },
+    {
+      id: 'gdrive',
+      name: 'Google Docs & Sheets (Drive)',
+      desc: wsStatus?.email ? `${wsStatus.email} · Docs, Sheets e Drive` : 'Documentos, planilhas e Drive',
+      connected: Boolean(wsStatus?.connected),
+      soon: false,
+    },
     { id: 'notion', name: 'Notion', desc: 'Páginas e bases de dados', connected: false, soon: true },
     { id: 'slack', name: 'Slack', desc: 'Mensagens e canais', connected: false, soon: true },
   ].filter((x) => !intQuery.trim() || `${x.name} ${x.desc}`.toLowerCase().includes(intQuery.trim().toLowerCase()));
@@ -247,15 +264,40 @@ export const SettingsView: React.FC = () => {
                                 <span className="text-xs text-[var(--muted)]">{it.desc}</span>
                               </div>
                             </div>
-                            <span
-                              className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                                it.connected
-                                  ? 'bg-[var(--green-bg)] text-[var(--acc)]'
-                                  : 'bg-[var(--surf)] text-[var(--muted)]'
-                              }`}
-                            >
-                              {it.soon ? 'Avisar-me' : it.connected ? 'Conectado' : 'Conectar'}
-                            </span>
+                            {it.id === 'gdrive' ? (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  if (it.connected) {
+                                    await api.disconnectWorkspace().catch(() => {});
+                                    setWsStatus({ connected: false });
+                                    return;
+                                  }
+                                  const redirect = `${window.location.origin}/oauth/callback`;
+                                  const res = await api.getWorkspaceAuthUrl(redirect).catch(() => null);
+                                  if (res?.url) {
+                                    window.open(res.url, '_blank', 'noopener,noreferrer');
+                                  }
+                                }}
+                                className={`px-3 py-1 rounded-full text-xs font-semibold cursor-pointer ${
+                                  it.connected
+                                    ? 'bg-[var(--green-bg)] text-[var(--acc)]'
+                                    : 'bg-[var(--ink)] text-[var(--bg)]'
+                                }`}
+                              >
+                                {it.connected ? 'Conectado (desconectar)' : 'Conectar'}
+                              </button>
+                            ) : (
+                              <span
+                                className={`px-3 py-1 rounded-full text-xs font-semibold ${
+                                  it.connected
+                                    ? 'bg-[var(--green-bg)] text-[var(--acc)]'
+                                    : 'bg-[var(--surf)] text-[var(--muted)]'
+                                }`}
+                              >
+                                {it.soon ? 'Avisar-me' : it.connected ? 'Conectado' : 'Conectar'}
+                              </span>
+                            )}
                           </div>
                         ))}
                       </div>

@@ -17,6 +17,7 @@ import (
 	calsync "github.com/andrevmp/vito/backend/internal/calendar/sync"
 	"github.com/andrevmp/vito/backend/internal/finance"
 	"github.com/andrevmp/vito/backend/internal/gmail"
+	"github.com/andrevmp/vito/backend/internal/gworkspace"
 	"github.com/andrevmp/vito/backend/internal/handler"
 	"github.com/andrevmp/vito/backend/internal/handler/middleware"
 	"github.com/andrevmp/vito/backend/internal/service"
@@ -56,6 +57,7 @@ type Config struct {
 	ChatHandler             *handler.ChatHandler
 	WhatsAppHandler         *whatsapp.WhatsAppHandler
 	GmailHandler            *gmail.GmailHandler
+	WorkspaceHandler        *gworkspace.WorkspaceHandler
 	WhatsAppAuthHandler     *waauth.WhatsAppAuthHandler
 	VoiceHandler            *handler.VoiceStreamHandler
 	VoiceTTSHandler         *handler.VoiceTTSHandler
@@ -184,6 +186,7 @@ func (s *Server) registerRoutes() {
 					c.SyncHandler.RegisterRoutes(protected)
 					c.WhatsAppHandler.RegisterRoutes(protected)
 					c.GmailHandler.RegisterRoutes(protected)
+					c.WorkspaceHandler.RegisterRoutes(protected)
 					c.BriefingHandler.RegisterRoutes(protected)
 					c.AISettingsHandler.RegisterRoutes(protected)
 					c.PendingHandler.RegisterRoutes(protected)

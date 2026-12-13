@@ -61,6 +61,14 @@ type AttentionBudgetService struct {
 	mu              sync.RWMutex
 	categoryEnabled map[string]map[string]bool // userID -> category -> enabled
 	inboxRecorder   InboxNotificationRecorder
+	urgencyScorer   func(text, channel string) (score float32, confidence float32)
+}
+
+// SetUrgencyScorer conecta um scorer semântico (ex.: Mini-Laya Score("urgency")) para urgência automática.
+func (s *AttentionBudgetService) SetUrgencyScorer(fn func(text, channel string) (float32, float32)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.urgencyScorer = fn
 }
 
 // SetInboxRecorder conecta o gravador da central de notificações (#s-notifs).
@@ -121,8 +129,8 @@ func (s *AttentionBudgetService) Evaluate(ctx context.Context, cand AttentionCan
 		category = "geral"
 	}
 	urgency := strings.ToLower(strings.TrimSpace(cand.Urgency))
-	if urgency == "" {
-		urgency = "normal"
+	if urgency == "" || urgency == "auto" {
+		urgency = s.inferUrgency(cand.Title+" "+cand.Body, cand.SourceWorker)
 	}
 	isCritical := urgency == "critical"
 
@@ -365,4 +373,27 @@ func buildSemanticDedupKey(title, body string) string {
 	}
 	sort.Strings(kept)
 	return strings.Join(kept, "_")
+}
+
+func (s *AttentionBudgetService) inferUrgency(text, channel string) string {
+	s.mu.RLock()
+	scorer := s.urgencyScorer
+	s.mu.RUnlock()
+	if scorer == nil || strings.TrimSpace(text) == "" {
+		return "normal"
+	}
+	score, conf := scorer(text, channel)
+	if conf < 0.45 {
+		return "normal"
+	}
+	switch {
+	case score >= 4.5:
+		return "critical"
+	case score >= 3.5:
+		return "high"
+	case score >= 2.2:
+		return "normal"
+	default:
+		return "low"
+	}
 }

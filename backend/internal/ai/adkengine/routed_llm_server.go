@@ -26,6 +26,7 @@ func (r *RoutedLLM) generateFromServerPool(
 	}
 
 	var lastErr error
+	escalatedFromWeak := false
 	for idx, entry := range ordered {
 		if entry.LLM == nil {
 			continue
@@ -34,18 +35,43 @@ func (r *RoutedLLM) generateFromServerPool(
 		yieldedAny := false
 		stepReq := cloneLLMRequestWithModel(req, entry.ModelID)
 
+		shouldBuffer := idx < len(ordered)-1 && (entry.Tier <= 2 || strings.EqualFold(entry.Role, "fast"))
+		var buffered []*model.LLMResponse
+
 		stepErr := consumeLLMStep(ctx, entry.LLM, stepReq, stream, func(resp *model.LLMResponse) {
-			if resp != nil {
-				yieldedAny = true
-				yield(resp, nil)
+			if resp == nil {
+				return
 			}
+			if shouldBuffer {
+				buffered = append(buffered, resp)
+				return
+			}
+			yieldedAny = true
+			yield(resp, nil)
 		})
+		if stepErr == nil && shouldBuffer {
+			if hasMeaningfulResponses(buffered) {
+				for _, r := range buffered {
+					yieldedAny = true
+					yield(r, nil)
+				}
+			} else {
+				escalatedFromWeak = true
+				log.Printf("⚠️ [ADK Server Pool] %s (%s) retornou resposta vazia/baixa confiança; escalonando", entry.DisplayName, entry.ModelID)
+				lastErr = fmt.Errorf("%s (%s): resposta vazia", entry.DisplayName, entry.ModelID)
+				continue
+			}
+		}
 		if stepErr == nil {
 			if idx > 0 && meta != nil {
 				meta.Mu.Lock()
 				meta.FallbackUsed = true
 				if meta.FallbackReason == "" {
-					meta.FallbackReason = "server_pool_failover"
+					if escalatedFromWeak {
+						meta.FallbackReason = "low_confidence_escalation"
+					} else {
+						meta.FallbackReason = "server_pool_failover"
+					}
 				}
 				meta.Mu.Unlock()
 			}
@@ -68,8 +94,42 @@ func (r *RoutedLLM) generateFromServerPool(
 	yield(nil, fmt.Errorf("erro na chamada ao pool do servidor: %w", lastErr))
 }
 
+func hasMeaningfulResponses(resps []*model.LLMResponse) bool {
+	for _, r := range resps {
+		if r == nil || r.Content == nil {
+			continue
+		}
+		for _, p := range r.Content.Parts {
+			if p == nil {
+				continue
+			}
+			if strings.TrimSpace(p.Text) != "" || p.FunctionCall != nil || p.FunctionResponse != nil {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func (r *RoutedLLM) orderServerPoolForTurn(meta *TurnExecutionMeta) []ServerPoolEntry {
-	if len(r.serverPool) <= 1 || meta == nil || strings.TrimSpace(meta.ThreadID) == "" {
+	if len(r.serverPool) <= 1 {
+		return r.serverPool
+	}
+	if meta != nil && (strings.EqualFold(meta.Effort, "high") || meta.PreferReasoning) {
+		reasoningEntries := make([]ServerPoolEntry, 0, len(r.serverPool))
+		otherEntries := make([]ServerPoolEntry, 0, len(r.serverPool))
+		for _, entry := range r.serverPool {
+			if strings.EqualFold(entry.Role, "reasoning") || entry.Tier >= 4 {
+				reasoningEntries = append(reasoningEntries, entry)
+			} else {
+				otherEntries = append(otherEntries, entry)
+			}
+		}
+		if len(reasoningEntries) > 0 {
+			return append(reasoningEntries, otherEntries...)
+		}
+	}
+	if meta == nil || strings.TrimSpace(meta.ThreadID) == "" {
 		return r.serverPool
 	}
 	r.stickyMu.RLock()

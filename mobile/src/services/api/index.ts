@@ -309,6 +309,12 @@ export class ApiService extends ApiClient {
   getGmailStatus(): Promise<GmailStatusResponse> {
     return this.gmailApi.getStatus();
   }
+  getWorkspaceStatus(): Promise<{ connected: boolean; email?: string }> {
+    return this.request<{ connected: boolean; email?: string }>('/api/v1/integrations/workspace/status');
+  }
+  disconnectWorkspace(): Promise<{ message: string }> {
+    return this.request<{ message: string }>('/api/v1/integrations/workspace/disconnect', { method: 'DELETE' });
+  }
   scanGmail(params?: { days?: number; limit?: number }): Promise<GmailScanResult> {
     return this.gmailApi.scanEmails(params);
   }

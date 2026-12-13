@@ -57,6 +57,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ initialPrompt, initialBotId,
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(false);
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
+  const [thinkMore, setThinkMore] = useState(false);
   const [threadModelPref, setThreadModelPref] = useState<string | null>(null);
   const [threadEffortPref, setThreadEffortPref] = useState<AiReasoningEffort>('auto');
   const [modelToast, setModelToast] = useState('');
@@ -176,6 +177,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ initialPrompt, initialBotId,
         ...(threadIdToSend ? { thread_id: threadIdToSend } : {}),
         ...(botIdToSend ? { bot_id: botIdToSend } : {}),
         ...(threadModelPref ? { model_pref: threadModelPref } : {}),
+        ...(thinkMore ? { effort_override: 'high' } : {}),
         ...(threadEffortPref && threadEffortPref !== 'auto' ? { effort_pref: threadEffortPref } : {}),
         ...(focus ? { focus_mode: focus.id, system_instruction_override: `Foco ativo do usuário: ${focus.title} - ${focus.description}.` } : {}),
       };
@@ -446,6 +448,8 @@ export const ChatView: React.FC<ChatViewProps> = ({ initialPrompt, initialBotId,
               modelName={resolvedChatModelDisplay.model.name}
               modelColor={resolvedChatModelDisplay.color}
               onOpenModelPicker={() => setModelPickerOpen(true)}
+              thinkMore={thinkMore}
+              onToggleThinkMore={() => setThinkMore((prev) => !prev)}
             />
           </div>
         </div>

@@ -29,14 +29,15 @@ type cachedPage struct {
 	expiresAt time.Time
 }
 
-// WebReaderService implementa o motor de leitura em dupla camada: nativo em Go (Camada 1)
-// com fallback automático e transparente para o Jina Reader (Camada 2).
+// WebReaderService implementa o motor de leitura em três camadas: nativo em Go (Camada 1),
+// browser CDP local/remoto opcional (Camada 2) e fallback para Jina Reader (Camada 3).
 type WebReaderService struct {
-	httpClient  *http.Client
-	jinaBaseURL string
-	cacheTTL    time.Duration
-	maxChars    int
-	cache       sync.Map
+	httpClient      *http.Client
+	jinaBaseURL     string
+	cacheTTL        time.Duration
+	maxChars        int
+	cache           sync.Map
+	browserFallback func(ctx context.Context, targetURL string) (*WebPageContent, error)
 }
 
 var (
@@ -52,6 +53,18 @@ func DefaultWebReader() WebReader {
 		return NewWebReaderService(nil)
 	}
 	return defaultWebReader
+}
+
+// SetDefaultWebReader substitui a instância global do leitor web (usado no wiring do servidor).
+func SetDefaultWebReader(wr WebReader) {
+	defaultWebReaderMu.Lock()
+	defer defaultWebReaderMu.Unlock()
+	defaultWebReader = wr
+}
+
+// SetBrowserFallback configura a Camada 2 via navegador CDP (Obscura/Lightpanda/Chromium).
+func (s *WebReaderService) SetBrowserFallback(fn func(ctx context.Context, targetURL string) (*WebPageContent, error)) {
+	s.browserFallback = fn
 }
 
 // NewWebReaderService cria uma nova instância do serviço de leitura web.
@@ -103,7 +116,19 @@ func (s *WebReaderService) ReadURL(ctx context.Context, targetURL string) (*WebP
 		return content, nil
 	}
 
-	// 3. Camada 2: Fallback Jina Reader (para SPAs, Cloudflare 403 ou conteúdo insuficiente)
+	// 3. Camada 2: Browser CDP local/remoto (Obscura / Lightpanda / Chromium) para SPAs JS-only
+	if s.browserFallback != nil {
+		if cdpContent, cdpErr := s.browserFallback(ctx, canonicalURL); cdpErr == nil && cdpContent != nil && len(strings.TrimSpace(cdpContent.Markdown)) >= 80 {
+			if cdpContent.Source == "" {
+				cdpContent.Source = "cdp_browser"
+			}
+			cdpContent.Markdown = TruncateMarkdown(cdpContent.Markdown, s.maxChars)
+			s.saveToCache(canonicalURL, cdpContent)
+			return cdpContent, nil
+		}
+	}
+
+	// 4. Camada 3: Fallback Jina Reader (último recurso para bloqueios/SPAs sem CDP)
 	jinaContent, jinaErr := s.fetchJinaL2(ctx, canonicalURL)
 	if jinaErr == nil {
 		s.saveToCache(canonicalURL, jinaContent)

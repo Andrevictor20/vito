@@ -12,6 +12,7 @@ import { GmailMessageInlineCard } from './GmailMessageInlineCard';
 import { DestructiveConfirmationCard } from './DestructiveConfirmationCard';
 import { ActionConfirmationCard } from './ActionConfirmationCard';
 import { FinanceSummaryCard, SpendingLimitAlertCard } from './FinanceInlineCards';
+import { WorkspaceResourceCard } from './WorkspaceResourceCard';
 import { SmoothCardEntrance } from './SmoothCardEntrance';
 
 export interface ChatStructuredCardsProps {
@@ -42,6 +43,9 @@ export const ChatStructuredCards: React.FC<ChatStructuredCardsProps> = ({
   const limitAlertCard = message.cards?.find((c) => c.type === 'spending_limit_alert') as
     | (ChatCardPayload & { data?: Record<string, unknown> })
     | undefined;
+  const workspaceCards = (message.cards || []).filter(
+    (c) => c.type === 'gdocs' || c.type === 'gsheets' || c.type === 'image'
+  );
   const pendingConfId = message.pending_confirmation_id || confirmCard?.id || '';
   const showActionConfirm =
     Boolean(message.requires_confirmation || confirmCard) &&
@@ -126,6 +130,11 @@ export const ChatStructuredCards: React.FC<ChatStructuredCardsProps> = ({
           <SpendingLimitAlertCard title={limitAlertCard.title} data={limitAlertCard.data} />
         </SmoothCardEntrance>
       )}
+      {workspaceCards.map((wc, idx) => (
+        <SmoothCardEntrance key={wc.id || `ws-${idx}`}>
+          <WorkspaceResourceCard card={wc} />
+        </SmoothCardEntrance>
+      ))}
       {showActionConfirm && (
         <SmoothCardEntrance>
           <ActionConfirmationCard

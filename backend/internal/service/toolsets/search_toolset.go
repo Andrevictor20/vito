@@ -11,13 +11,19 @@ import (
 	"github.com/andrevmp/vito/backend/internal/domain"
 )
 
-// SearchToolset implementa a Macro-Ferramenta web_and_vertical_search com coletores especializados
-// e leitor web aprofundado (read_page) com fallback Jina.
+// DeepResearchRunner abstrai a execução multi-passo ADK de pesquisa profunda sem ciclo de import.
+type DeepResearchRunner interface {
+	ExecuteDeepResearch(ctx context.Context, topic, depth, focus, channel string) (string, []domain.SearchSource, error)
+}
+
+// SearchToolset implementa a Macro-Ferramenta web_and_vertical_search com coletores especializados,
+// leitor web aprofundado (read_page) e Deep Research multi-frentes.
 type SearchToolset struct {
 	subagent          *search.VerticalSearchSubagent
 	financeCollector  *search.FinanceCollector
 	shoppingCollector *search.ShoppingCollector
 	webReader         search.WebReader
+	deepResearcher    DeepResearchRunner
 }
 
 // NewSearchToolset instancia o toolset conectando os coletores verticais, o subagente factual e o leitor web.
@@ -45,6 +51,10 @@ func (t *SearchToolset) SetWebReader(wr search.WebReader) {
 	t.webReader = wr
 }
 
+func (t *SearchToolset) SetDeepResearcher(dr DeepResearchRunner) {
+	t.deepResearcher = dr
+}
+
 func (t *SearchToolset) Name() domain.ToolsetName {
 	return domain.ToolsetWebSearch
 }
@@ -62,10 +72,16 @@ func (t *SearchToolset) Execute(ctx context.Context, execCtx *domain.ToolExecuti
 		Query    string `json:"query"`
 		Category string `json:"category"`
 		URL      string `json:"url"`
+		Topic    string `json:"topic"`
+		Depth    string `json:"depth"`
+		Focus    string `json:"focus"`
 		Params   *struct {
 			Query    string `json:"query"`
 			Category string `json:"category"`
 			URL      string `json:"url"`
+			Topic    string `json:"topic"`
+			Depth    string `json:"depth"`
+			Focus    string `json:"focus"`
 		} `json:"params"`
 	}
 	if len(rawParams) > 0 {
@@ -80,10 +96,53 @@ func (t *SearchToolset) Execute(ctx context.Context, execCtx *domain.ToolExecuti
 			if params.URL == "" {
 				params.URL = params.Params.URL
 			}
+			if params.Topic == "" {
+				params.Topic = params.Params.Topic
+			}
+			if params.Depth == "" {
+				params.Depth = params.Params.Depth
+			}
+			if params.Focus == "" {
+				params.Focus = params.Params.Focus
+			}
 		}
 	}
 
 	normOp := strings.ToLower(strings.TrimSpace(op))
+
+	if normOp == "deep_research" {
+		topic := strings.TrimSpace(params.Topic)
+		if topic == "" {
+			topic = strings.TrimSpace(params.Query)
+		}
+		if topic == "" {
+			return nil, fmt.Errorf("parâmetro topic é obrigatório para deep_research")
+		}
+		channel := ""
+		if execCtx != nil {
+			channel = execCtx.Channel
+		}
+		if strings.EqualFold(strings.TrimSpace(channel), "voice") {
+			return &domain.ToolExecutionResult{
+				Status:        "COMPLETED",
+				SummaryForLLM: "Pesquisa profunda (Deep Research) está disponível apenas no chat de texto.",
+			}, nil
+		}
+		if t.deepResearcher == nil {
+			return nil, fmt.Errorf("motor de deep_research não configurado")
+		}
+		summary, sources, err := t.deepResearcher.ExecuteDeepResearch(ctx, topic, params.Depth, params.Focus, channel)
+		if err != nil {
+			return nil, err
+		}
+		return &domain.ToolExecutionResult{
+			Status:                "COMPLETED",
+			SummaryForLLM:         summary,
+			Sources:               sources,
+			MarksContextAsTainted: true,
+			TaintSourceLabel:      "web_deep_research",
+		}, nil
+	}
 
 	// Roteamento para Leitura Aprofundada de Página (read_page)
 	if normOp == "read_page" || (normOp == "search" && strings.TrimSpace(params.URL) != "" && strings.TrimSpace(params.Query) == "") {

@@ -466,4 +466,34 @@ export const googleAuthService = {
 
     return { status, email };
   },
+
+  /**
+   * Inicia o fluxo OAuth incremental para Google Docs, Sheets & Drive.
+   */
+  async connectWorkspace(serverUrl: string, jwtToken: string): Promise<GmailConnectResult> {
+    if (WebBrowser === null || typeof WebBrowser.openAuthSessionAsync !== 'function') {
+      throw new Error('A integração com Google Docs/Sheets requer a versão mais recente do aplicativo.');
+    }
+
+    const redirectUrl = Linking.createURL('oauth/callback');
+    const authStartUrl = `${serverUrl.replace(/\/+$/, '')}/api/v1/auth/google/start?mode=workspace&token=${encodeURIComponent(jwtToken)}&redirect_scheme=${encodeURIComponent(redirectUrl)}`;
+
+    const callbackUrl = await openOAuthBrowserAndWait(
+      authStartUrl,
+      redirectUrl,
+      IN_APP_BROWSER_OPTIONS_WITH_PROXY,
+      {
+        label: 'workspace',
+        cancel: 'Conexão com Google Docs & Sheets cancelada.',
+        failure: 'Falha ao conectar com Google Docs & Sheets.',
+      }
+    );
+
+    const query = parseOAuthCallbackQuery(callbackUrl) || {};
+    if (query.error) {
+      throw new Error(`Permissão do Google Workspace negada ou erro: ${query.error}`);
+    }
+
+    return { status: query.status || 'success', email: query.email || '' };
+  },
 };

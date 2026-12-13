@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/andrevmp/vito/backend/internal/ai/adkengine"
+	"github.com/andrevmp/vito/backend/internal/ai/minilaya"
 	"github.com/andrevmp/vito/backend/internal/bots"
 	"github.com/andrevmp/vito/backend/internal/calendar"
 	"github.com/andrevmp/vito/backend/internal/domain"
@@ -88,6 +89,12 @@ func wireCognitiveRuntime(c CognitiveRuntimeConfig) CognitiveRuntimeResult {
 
 	if c.DB != nil && c.EventRepo != nil {
 		budgetSvc := service.NewAttentionBudgetService(c.DB, c.EventRepo)
+		if c.AgentSys != nil && c.AgentSys.MiniLaya != nil && c.AgentSys.MiniLaya.Ready() {
+			mly := c.AgentSys.MiniLaya
+			budgetSvc.SetUrgencyScorer(func(text, channel string) (float32, float32) {
+				return mly.Score("urgency", text, minilaya.MetaFeatures{Channel: channel})
+			})
+		}
 		res.BudgetSvc = budgetSvc
 		if c.ReminderWorker != nil {
 			c.ReminderWorker.SetAttentionBudget(budgetSvc)

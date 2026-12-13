@@ -19,6 +19,7 @@ export interface AssistantChatOptions {
   reset_history?: boolean;
   signal?: AbortSignal;
   focus_mode?: string;
+  effort_override?: string;
   screen_context?: string;
   voice?: string;
   include_tts?: boolean;

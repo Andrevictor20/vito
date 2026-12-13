@@ -6,17 +6,22 @@ import (
 	aimemory "github.com/andrevmp/vito/backend/internal/ai/memory"
 	"github.com/andrevmp/vito/backend/internal/ai/search"
 	"github.com/andrevmp/vito/backend/internal/bots"
+	"github.com/andrevmp/vito/backend/internal/browser"
 	"github.com/andrevmp/vito/backend/internal/calendar"
 	"github.com/andrevmp/vito/backend/internal/calendar/booking"
 	"github.com/andrevmp/vito/backend/internal/finance"
 	"github.com/andrevmp/vito/backend/internal/gmail"
+	"github.com/andrevmp/vito/backend/internal/gworkspace"
 	"github.com/andrevmp/vito/backend/internal/tasks"
+	"github.com/andrevmp/vito/backend/internal/utilities"
 	"github.com/andrevmp/vito/backend/internal/whatsapp"
 	"log"
+	"os"
 	"time"
 
 	"github.com/andrevmp/vito/backend/internal/ai"
 	"github.com/andrevmp/vito/backend/internal/ai/adkengine"
+	"github.com/andrevmp/vito/backend/internal/ai/minilaya"
 	"github.com/andrevmp/vito/backend/internal/bots/catalog"
 	"github.com/andrevmp/vito/backend/internal/domain"
 	"github.com/andrevmp/vito/backend/internal/handler"
@@ -50,6 +55,7 @@ type AgentSubsystem struct {
 	FinanceLimitRepo    finance.FinanceLimitRepository
 	FinanceSvc          *finance.FinanceService
 	FinanceLimitSvc     *finance.FinanceLimitService
+	MiniLaya            minilaya.DecisionEngine
 }
 
 // setupAgentSubsystem instancia e orquestra o cérebro único do assistente, ferramentas e memória.
@@ -118,9 +124,40 @@ func setupAgentSubsystem(
 
 	searchSubagent := search.NewVerticalSearchSubagent(searxClient)
 	if cfg.GeminiAPIKey != "" {
-		searchSubagent.SetGeminiConfig(cfg.GeminiAPIKey, cfg.GeminiModel, "")
+		fastSearchModel := cfg.GeminiFastModel
+		if fastSearchModel == "" {
+			fastSearchModel = cfg.GeminiModel
+		}
+		searchSubagent.SetGeminiConfig(cfg.GeminiAPIKey, fastSearchModel, "")
 	}
-	registry.Register(toolsets.NewSearchToolset(searchSubagent))
+	browserMgr := browser.NewSessionManager(browser.SessionConfig{
+		CDPURL:   cfg.BrowserCDPURL,
+		CDPToken: cfg.BrowserCDPToken,
+	})
+	registry.Register(browser.NewBrowserToolset(browserMgr))
+	webReaderSvc := search.NewWebReaderService(nil)
+	if browserMgr.Enabled() {
+		webReaderSvc.SetBrowserFallback(func(ctx context.Context, targetURL string) (*search.WebPageContent, error) {
+			title, md, finalURL, err := browserMgr.ReadPageSnapshot(ctx, targetURL)
+			if err != nil {
+				return nil, err
+			}
+			if finalURL == "" {
+				finalURL = targetURL
+			}
+			return &search.WebPageContent{
+				URL:       finalURL,
+				Title:     title,
+				Markdown:  md,
+				Source:    "cdp_browser",
+				FetchedAt: time.Now(),
+			}, nil
+		})
+	}
+	search.SetDefaultWebReader(webReaderSvc)
+	searchTS := toolsets.NewSearchToolset(searchSubagent)
+	searchTS.SetWebReader(webReaderSvc)
+	registry.Register(searchTS)
 	registry.Register(booking.NewMeetingBookingToolsetFromService(bookingSvc))
 	botTS := bots.NewBotTriggerToolsetFromService(triggerSvc)
 	var (
@@ -149,25 +186,50 @@ func setupAgentSubsystem(
 	} else {
 		registry.Register(toolsets.NewMemoryProfileToolset())
 	}
+	if db != nil {
+		wsStore := gworkspace.NewTokenStore(db, cfg.DataEncryptionKey, cfg.GoogleClientID, cfg.GoogleClientSecret)
+		registry.Register(gworkspace.NewGoogleWorkspaceToolset(wsStore, nil))
+	}
 
-	// 4. Pool de Modelos ADK v2 do Servidor (Gemini nativo + OpenRouter + Groq)
+	// 4. Pool de Modelos ADK v2 do Servidor (divisão por papel: fast + reasoning + OpenRouter + Groq)
 	var serverPool []adkengine.ServerPoolEntry
 	if cfg.GeminiAPIKey != "" {
-		geminiModel := cfg.GeminiModel
-		if geminiModel == "" {
-			geminiModel = "gemini-3.5-flash-lite"
+		fastModel := cfg.GeminiFastModel
+		if fastModel == "" {
+			fastModel = cfg.GeminiModel
 		}
-		if gLLM, gErr := adkengine.NewGeminiBYOKLLM(context.Background(), geminiModel, cfg.GeminiAPIKey); gErr == nil && gLLM != nil {
+		if fastModel == "" {
+			fastModel = "gemini-3.5-flash-lite"
+		}
+		if gLLM, gErr := adkengine.NewGeminiBYOKLLM(context.Background(), fastModel, cfg.GeminiAPIKey); gErr == nil && gLLM != nil {
 			serverPool = append(serverPool, adkengine.ServerPoolEntry{
 				ProviderKey: "gemini",
-				DisplayName: "Gemini",
-				ModelID:     geminiModel,
-				Tier:        3,
+				DisplayName: "Gemini Fast",
+				ModelID:     fastModel,
+				Role:        service.ModelRoleFast,
+				Tier:        2,
 				LLM:         gLLM,
 			})
-			log.Printf("🤖 [ADK Server Pool] Provedor Gemini nativo registrado (%s, Tier 3)", geminiModel)
+			log.Printf("🤖 [ADK Server Pool] Provedor Gemini fast registrado (%s, Tier 2)", fastModel)
 		} else if gErr != nil {
-			log.Printf("⚠️ [ADK Server Pool] Falha ao inicializar Gemini nativo: %v", gErr)
+			log.Printf("⚠️ [ADK Server Pool] Falha ao inicializar Gemini fast: %v", gErr)
+		}
+
+		reasoningModel := cfg.GeminiReasoningModel
+		if reasoningModel != "" && reasoningModel != fastModel {
+			if rLLM, rErr := adkengine.NewGeminiBYOKLLM(context.Background(), reasoningModel, cfg.GeminiAPIKey); rErr == nil && rLLM != nil {
+				serverPool = append(serverPool, adkengine.ServerPoolEntry{
+					ProviderKey: "gemini_reasoning",
+					DisplayName: "Gemini Reasoning",
+					ModelID:     reasoningModel,
+					Role:        service.ModelRoleReasoning,
+					Tier:        4,
+					LLM:         rLLM,
+				})
+				log.Printf("🤖 [ADK Server Pool] Provedor Gemini reasoning registrado (%s, Tier 4)", reasoningModel)
+			} else if rErr != nil {
+				log.Printf("⚠️ [ADK Server Pool] Falha ao inicializar Gemini reasoning: %v", rErr)
+			}
 		}
 	}
 
@@ -237,14 +299,35 @@ func setupAgentSubsystem(
 	contextEnricher.SetEntityLinkRepository(entityLinkRepo)
 
 	// 6. Worker de Consolidação com debounce de 150s + aimemory.SQLiteMemoryService Híbrido (FTS5 + Embeddings 036)
+	miniLayaPath := os.Getenv("MINILAYA_MODEL_PATH")
+	if miniLayaPath == "" {
+		miniLayaPath = "./data/models/vito_minilaya.bin"
+	}
+	miniLayaEng, mlyErr := minilaya.LoadOrNoop(miniLayaPath)
+	if mlyErr != nil {
+		log.Printf("⚠️ [Mini-Laya Go] Binário ausente/inválido (%s): %v — mantendo fluxo ADK padrão (MLY-04)", miniLayaPath, mlyErr)
+	} else if miniLayaEng.Ready() {
+		adkengine.SetEffortClassifier(adkengine.NewMiniLayaEffortClassifier(miniLayaEng))
+		log.Printf("⚡ [Mini-Laya Go] Motor System 1 carregado (%s)", miniLayaPath)
+	}
+
 	embedder := aimemory.BuildGenaiEmbedder(cfg.GeminiAPIKey)
 	sqliteMemorySvc := aimemory.NewSQLiteMemoryService(memoryRepo, memRepo, embedder)
+	if miniLayaEng != nil && miniLayaEng.Ready() {
+		sqliteMemorySvc.UseMiniLayaEmbedder(miniLayaEng)
+	}
 	consolidationWorker := service.NewMemoryConsolidationWorker(convRepo, memRepo, 150*time.Second)
 	consolidationWorker.SetFactRepository(memoryRepo, embedder)
 	confGate.SetFeedbackRecorder(consolidationWorker)
 
 	// 6.4 Provedores BYOK & Resolução de Modelos (§2-§5)
 	aiProviderRT := setupAIProviderSubsystem(cfg, db, aiSettingsRepo, convRepo)
+	registry.Register(utilities.NewDailyUtilitiesToolset(
+		nil,
+		nil,
+		todoSvc,
+		utilities.NewImageGenerator(aiProviderRT.Registry, nil),
+	))
 
 	// 6.5 Motor Google ADK Go v2 (ADKLoopFacade) plugado ao WhatsAppService, HTTP e Voz
 	var assistantEngine service.AssistantEngine
@@ -266,9 +349,11 @@ func setupAgentSubsystem(
 		ModelResolver:       aiProviderRT.Resolver,
 		AIProviderRepo:      aiProviderRT.Repo,
 		UserRegistry:        aiProviderRT.Registry,
+		MiniLaya:            miniLayaEng,
 	})
 	if adkErr == nil && adkFacade != nil {
 		consolidationWorker.SetSemanticExtractor(aimemory.NewADKMemoryExtractor(adkFacade.RoutedLLM()))
+		searchTS.SetDeepResearcher(adkengine.NewDeepResearchWorkflow(adkFacade.RoutedLLM(), searchSubagent, webReaderSvc))
 		assistantEngine = adkFacade
 		if waSvc != nil {
 			waSvc.SetAgentLoop(adkFacade)
@@ -306,5 +391,6 @@ func setupAgentSubsystem(
 		FinanceLimitRepo:    finLimitRepo,
 		FinanceSvc:          finSvc,
 		FinanceLimitSvc:     finLimitSvc,
+		MiniLaya:            miniLayaEng,
 	}
 }

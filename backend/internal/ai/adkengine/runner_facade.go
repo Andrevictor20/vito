@@ -15,6 +15,8 @@ import (
 	"google.golang.org/genai"
 
 	"github.com/andrevmp/vito/backend/internal/ai"
+	"github.com/andrevmp/vito/backend/internal/ai/fastpath"
+	"github.com/andrevmp/vito/backend/internal/ai/minilaya"
 	"github.com/andrevmp/vito/backend/internal/domain"
 	"github.com/andrevmp/vito/backend/internal/repository"
 	"github.com/andrevmp/vito/backend/internal/service"
@@ -65,6 +67,7 @@ type FacadeConfig struct {
 	ModelResolver       *service.ModelResolver
 	AIProviderRepo      domain.AIProviderRepository
 	UserRegistry        *service.UserProviderRegistry
+	MiniLaya            minilaya.DecisionEngine
 }
 
 // ADKLoopFacade encapsula o google.golang.org/adk/v2/runner.Runner mantendo 100% de compatibilidade
@@ -78,6 +81,7 @@ type ADKLoopFacade struct {
 	guardrail           *GuardrailPlugin
 	topology            *AgentTopology
 	adkRunner           *runner.Runner
+	fastPath            *fastpath.Router
 	userRepo            domain.UserRepository
 	aiSettingsRepo      domain.AISettingsRepository
 	contextEnricher     ContextEnricherProvider
@@ -126,6 +130,11 @@ func NewADKLoopFacade(cfg FacadeConfig) (*ADKLoopFacade, error) {
 		return nil, fmt.Errorf("falha ao inicializar adk/v2/runner.Runner: %w", err)
 	}
 
+	var fpRouter *fastpath.Router
+	if cfg.MiniLaya != nil && cfg.MiniLaya.Ready() {
+		fpRouter = fastpath.NewRouter(cfg.MiniLaya, cfg.Registry, cfg.ScopeGuard)
+	}
+
 	return &ADKLoopFacade{
 		cfg:                 cfg,
 		routedLLM:           routedLLM,
@@ -135,6 +144,7 @@ func NewADKLoopFacade(cfg FacadeConfig) (*ADKLoopFacade, error) {
 		guardrail:           guardrail,
 		topology:            topology,
 		adkRunner:           r,
+		fastPath:            fpRouter,
 		userRepo:            cfg.UserRepo,
 		aiSettingsRepo:      cfg.AISettingsRepo,
 		contextEnricher:     cfg.ContextEnricher,
@@ -162,6 +172,19 @@ func (f *ADKLoopFacade) SetUserRepositories(userRepo domain.UserRepository, aiSe
 // SetContextEnricher configura o enriquecedor de contexto Nível 1.
 func (f *ADKLoopFacade) SetContextEnricher(enricher ContextEnricherProvider) {
 	f.contextEnricher = enricher
+}
+
+// SetMiniLaya conecta ou atualiza o motor System 1 Mini-Laya Go e ativa o Fast-Path 0-LLM.
+func (f *ADKLoopFacade) SetMiniLaya(engine minilaya.DecisionEngine) {
+	if f == nil {
+		return
+	}
+	f.cfg.MiniLaya = engine
+	if engine != nil && engine.Ready() {
+		f.fastPath = fastpath.NewRouter(engine, f.cfg.Registry, f.cfg.ScopeGuard)
+	} else {
+		f.fastPath = nil
+	}
 }
 
 // SessionService retorna o SQLiteSessionService subjacente.
@@ -202,6 +225,14 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 		return confResp, confErr
 	}
 
+	// 2b. Fast-Path 0-LLM (< 30ms) para comandos diretos com alta confiança calibrada (MLY-05)
+	if f.fastPath != nil {
+		if fpResp, handled := f.fastPath.TryHandle(ctx, req, threadID, turnID, startTime, onDelta); handled {
+			f.persistCompletedTurn(ctx, threadID, turnID, req, fpResp.Text, fpResp.Cards, fpResp.ToolCalls, nil, fpResp.ModelUsed, startTime)
+			return fpResp, nil
+		}
+	}
+
 	// 3. Resolução de persona (Prefixo Estático Cacheável) + Contexto Volátil do Turno (inclui rotina selecionada)
 	activeBotID := f.resolveActiveBotID(ctx, userID, threadID, req)
 	userName, personaStyle, autonomyLevel, autonomyMode, autoFocusBlocks := f.resolveUserPersonaAndAutonomy(req, userID)
@@ -214,15 +245,20 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 	// 5. Preparação do contexto e collector do turno para os callbacks do ADK
 	collector := &TurnCollector{}
 	initialEffort := f.resolveInitialEffort(ctx, userID, threadID, activeBotID, req.Channel)
+	if strings.TrimSpace(req.EffortOverride) != "" {
+		initialEffort = strings.ToLower(strings.TrimSpace(req.EffortOverride))
+	}
+	effortDecision := ClassifyTurnEffort(req.Message, req.Channel, initialEffort)
 	meta := &TurnExecutionMeta{
-		UserID:    userID,
-		ThreadID:  threadID,
-		TurnID:    turnID,
-		BotID:     activeBotID,
-		Channel:   req.Channel,
-		FocusMode: req.FocusMode,
-		Effort:    initialEffort,
-		OnDelta:   onDelta,
+		UserID:          userID,
+		ThreadID:        threadID,
+		TurnID:          turnID,
+		BotID:           activeBotID,
+		Channel:         req.Channel,
+		FocusMode:       req.FocusMode,
+		Effort:          initialEffort,
+		PreferReasoning: effortDecision.PreferReasoningModel || strings.EqualFold(initialEffort, "high"),
+		OnDelta:         onDelta,
 	}
 	runCtx := WithTurnExecutionMeta(ctx, meta)
 	runCtx = context.WithValue(runCtx, collectorContextKey{}, collector)
@@ -252,7 +288,7 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 		userContent,
 		agent.RunConfig{
 			StreamingMode: streamingMode,
-			MaxLLMCalls:   DefaultMaxADKSteps,
+			MaxLLMCalls:   ResolveMaxADKSteps(req.Message),
 		},
 		runner.WithStateDelta(stateDelta),
 	) {

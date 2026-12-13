@@ -36,6 +36,14 @@ type BotRunner struct {
 	deltaFetcher    func(ctx context.Context, b *domain.Bot) (fresh []string, all []string, err error)
 	priceFetcher    func(ctx context.Context, b *domain.Bot) (value float64, display string, ok bool, err error)
 	appChecker      func(ctx context.Context, userID string) map[string]bool
+	semanticGate    *SemanticNoiseGate
+}
+
+// SetSemanticGate conecta o gate semântico local (Mini-Laya Go) para filtrar ruído antes de acordar o LLM.
+func (r *BotRunner) SetSemanticGate(g *SemanticNoiseGate) {
+	if r != nil {
+		r.semanticGate = g
+	}
 }
 
 // NewBotRunner instancia o executor autônomo de Bots com semáforo de concorrência = 2.
@@ -249,14 +257,25 @@ func (r *BotRunner) runDeterministicGates(ctx context.Context, bot *domain.Bot, 
 	// silenciaria até execuções legítimas (bot quiet nunca notificaria).
 	if !workerManaged && r.deltaFetcher != nil && bot.QuietOnlyOnChange {
 		fresh, all, err := r.deltaFetcher(ctx, bot)
-		if err == nil && len(fresh) == 0 {
-			if r.triggerRepo != nil && len(all) > 0 {
-				_ = r.triggerRepo.SetSeenHashes(bot.ID, all)
+		if err == nil {
+			if len(fresh) > 0 && r.semanticGate != nil {
+				var relevant []string
+				for _, item := range fresh {
+					if wake, _, _ := r.semanticGate.ShouldWakeLLM(bot.Goal, item); wake {
+						relevant = append(relevant, item)
+					}
+				}
+				fresh = relevant
 			}
-			return true, &domain.BotRunReport{
-				Summary:      botSilentSummary,
-				Verified:     []string{"Nenhuma novidade desde a última checagem"},
-				ShouldNotify: false,
+			if len(fresh) == 0 {
+				if r.triggerRepo != nil && len(all) > 0 {
+					_ = r.triggerRepo.SetSeenHashes(bot.ID, all)
+				}
+				return true, &domain.BotRunReport{
+					Summary:      botSilentSummary,
+					Verified:     []string{"Nenhuma novidade relevante desde a última checagem"},
+					ShouldNotify: false,
+				}
 			}
 		}
 	}

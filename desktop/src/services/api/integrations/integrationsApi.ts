@@ -64,6 +64,22 @@ export class IntegrationsApi {
     });
   }
 
+  // --- Google Docs, Sheets & Drive (Workspace) ---
+  async getWorkspaceStatus(): Promise<{ connected: boolean; email?: string }> {
+    return this.client.request('/api/v1/integrations/workspace/status');
+  }
+
+  async disconnectWorkspace(): Promise<{ message: string }> {
+    return this.client.request('/api/v1/integrations/workspace/disconnect', {
+      method: 'DELETE',
+    });
+  }
+
+  async getWorkspaceAuthUrl(redirectScheme: string): Promise<{ url: string }> {
+    const q = encodeURIComponent(redirectScheme);
+    return this.client.request(`/api/v1/auth/google/start?mode=workspace&json=true&redirect_scheme=${q}`);
+  }
+
   async createGmailDraft(draft: GmailDraftInput): Promise<GmailDraftResponse> {
     return this.client.request<GmailDraftResponse>('/api/v1/integrations/gmail/draft', {
       method: 'POST',

@@ -287,6 +287,15 @@ export class ApiService extends ApiClient {
   disconnectGmail(): Promise<{ message: string }> {
     return this.gmailApi.disconnect();
   }
+  getWorkspaceStatus(): Promise<{ connected: boolean; email?: string }> {
+    return this.integrationsApi.getWorkspaceStatus();
+  }
+  disconnectWorkspace(): Promise<{ message: string }> {
+    return this.integrationsApi.disconnectWorkspace();
+  }
+  getWorkspaceAuthUrl(redirectScheme: string): Promise<{ url: string }> {
+    return this.integrationsApi.getWorkspaceAuthUrl(redirectScheme);
+  }
   createGmailDraft(draft: GmailDraftInput): Promise<GmailDraftResponse> {
     return this.gmailApi.createDraft(draft);
   }

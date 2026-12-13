@@ -26,6 +26,19 @@ type AgentTopology struct {
 	ResearchAgent  agent.Agent
 	WorkspaceAgent agent.Agent
 	BotsAgent      agent.Agent
+	Instructions   map[string]string
+}
+
+// CollectTopologyInstructions retorna as instruções configuradas por agente para auditoria e testes.
+func CollectTopologyInstructions(t *AgentTopology) map[string]string {
+	if t == nil || len(t.Instructions) == 0 {
+		return map[string]string{}
+	}
+	out := make(map[string]string, len(t.Instructions))
+	for k, v := range t.Instructions {
+		out[k] = v
+	}
+	return out
 }
 
 // BuildAgentTopology constrói a árvore Multi-Agente do Google ADK v2 para o Vito (COG-03).
@@ -55,9 +68,12 @@ func BuildAgentTopologyWithOptions(llm model.LLM, bridge *ToolsetBridge, opts To
 		)
 		researchTools = bridge.BuildDomainTools(
 			domain.ToolsetWebSearch,
+			domain.ToolsetBrowserAutomation,
 		)
 		workspaceTools = bridge.BuildDomainTools(
 			domain.ToolsetMemoryProfile,
+			domain.ToolsetGoogleWorkspace,
+			domain.ToolsetDailyUtilities,
 		)
 		botsTools = bridge.BuildDomainTools(
 			domain.ToolsetBots,
@@ -72,44 +88,48 @@ func BuildAgentTopologyWithOptions(llm model.LLM, bridge *ToolsetBridge, opts To
 		rootTools = append(rootTools, loadmemorytool.New())
 	}
 
+	routineInstruction := "Você é o especialista de rotina do Vito. Gerencie compromissos na agenda, tarefas, pendências e links de agendamento com precisão em português. Use datas, compromissos e vínculos do contexto Nível 1 antes de perguntar detalhes óbvios. NUNCA chute parâmetros ausentes (data, horário, título ou ID); se faltar dado obrigatório, faça 1 pergunta curta em português. Ex.: 'Marca reunião com o João' -> pergunte dia e horário sem criar evento; 'Não marca reunião amanhã, só vê se tá livre' -> chame apenas calendar_list_events. Se o pedido exigir também outro domínio (finanças, comunicações ou pesquisa), conclua sua etapa e devolva ao coordenador `vito_executive`."
 	routineAgent, err := llmagent.New(llmagent.Config{
 		Name:        "vito_routine_agent",
 		Description: "Especialista em rotina pessoal: agenda (Google Calendar), tarefas, pendências, Vito Booking e reuniões.",
 		Model:       llm,
-		Instruction: "Você é o especialista de rotina do Vito. Gerencie compromissos na agenda, tarefas, pendências e links de agendamento com precisão em português. Use datas, compromissos e vínculos do contexto Nível 1 antes de perguntar detalhes óbvios. Se o pedido exigir também outro domínio (finanças, comunicações ou pesquisa), conclua sua etapa e devolva ao coordenador `vito_executive`.",
+		Instruction: routineInstruction,
 		Tools:       routineTools,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("falha ao criar vito_routine_agent: %w", err)
 	}
 
+	commsInstruction := "Você é o especialista de comunicações do Vito. Pesquise mensagens, redija rascunhos e prepare envios de WhatsApp e Gmail respeitando confirmação humana e aproveitando contatos/entidades vinculadas no contexto. NUNCA chute destinatário, assunto ou texto; se faltar qualquer parâmetro obrigatório, pergunte de forma curta. Ex.: 'Manda mensagem pro Carlos' -> pergunte o conteúdo antes de preparar o envio. Se o usuário também pediu ação de outro domínio, devolva ao coordenador após finalizar sua parte."
 	commsAgent, err := llmagent.New(llmagent.Config{
 		Name:        "vito_comms_agent",
 		Description: "Especialista em comunicações omnichannel: mensagens de WhatsApp, e-mails do Gmail, rascunhos e busca de conversas.",
 		Model:       llm,
-		Instruction: "Você é o especialista de comunicações do Vito. Pesquise mensagens, redija rascunhos e prepare envios de WhatsApp e Gmail respeitando confirmação humana e aproveitando contatos/entidades vinculadas no contexto. Se o usuário também pediu ação de outro domínio, devolva ao coordenador após finalizar sua parte.",
+		Instruction: commsInstruction,
 		Tools:       commsTools,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("falha ao criar vito_comms_agent: %w", err)
 	}
 
+	financeInstruction := "Você é o especialista financeiro do Vito. Analise gastos, saldo livre (Safe-to-Spend), cartões, faturas e limites com rigor matemático sem inventar valores. NUNCA chute período, conta ou categoria sem consultar as ferramentas reais. Em perguntas de decisão (\"posso comprar?\", \"melhor cartão?\"), consulte o resumo financeiro, cartões e status de limites antes de concluir. Se houver ação complementar em agenda/tarefas, devolva ao `vito_executive`."
 	financeAgent, err := llmagent.New(llmagent.Config{
 		Name:        "vito_finance_agent",
 		Description: "Especialista financeiro Open Finance: Safe-to-Spend, cartões, faturas, parcelas, transações e orçamentos.",
 		Model:       llm,
-		Instruction: "Você é o especialista financeiro do Vito. Analise gastos, saldo livre (Safe-to-Spend), cartões, faturas e limites com rigor matemático sem inventar valores. Em perguntas de decisão (\"posso comprar?\", \"melhor cartão?\"), consulte o resumo financeiro, cartões e status de limites antes de concluir. Se houver ação complementar em agenda/tarefas, devolva ao `vito_executive`.",
+		Instruction: financeInstruction,
 		Tools:       financeTools,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("falha ao criar vito_finance_agent: %w", err)
 	}
 
+	researchInstruction := "Você é o especialista de pesquisa factual do Vito. Consulte informações em tempo real na web (SearXNG, leitura de páginas, navegador interativo CDP para sites dinâmicos e web_deep_research para pesquisas comparativas profundas) e sintetize os fatos verificados com clareza, citando números e fontes reais sem inventar. NUNCA responda fatos recentes, cotações ou notícias de cabeça sem consultar a busca web."
 	researchAgent, err := llmagent.New(llmagent.Config{
 		Name:        "vito_research_agent",
-		Description: "Especialista em pesquisa factual na web (SearXNG), leitura aprofundada de páginas (Jina Reader), cotações, notícias e preços.",
+		Description: "Especialista em pesquisa factual na web (SearXNG), leitura aprofundada, navegação interativa CDP (SPAs) e Deep Research paralelo.",
 		Model:       llm,
-		Instruction: "Você é o especialista de pesquisa factual do Vito. Consulte informações em tempo real na web e sintetize os fatos verificados com clareza, citando números e fontes reais sem inventar.",
+		Instruction: researchInstruction,
 		Tools:       researchTools,
 	})
 	if err != nil {
@@ -118,9 +138,9 @@ func BuildAgentTopologyWithOptions(llm model.LLM, bridge *ToolsetBridge, opts To
 
 	workspaceAgent, err := llmagent.New(llmagent.Config{
 		Name:        "vito_workspace_agent",
-		Description: "Especialista em memória de longo prazo, perfil do usuário e integrações de produtividade e servidores MCP.",
+		Description: "Especialista em memória de longo prazo, Google Docs/Sheets/Drive, utilitários determinísticos (clima, cálculos, conversão, câmbio, lembretes, imagem BYOK) e integrações de workspace.",
 		Model:       llm,
-		Instruction: "Você é o especialista de memória e workspace do Vito. Quando precisar de fatos passados fora do contexto imediato, consulte a memória de longo prazo antes de responder e atualize preferências duradouras do usuário.",
+		Instruction: "Você é o especialista de memória, Google Workspace e utilitários do Vito. Use utilitários determinísticos (util_calculate, util_weather, util_convert, util_exchange_rate, util_quick_reminder) em vez de calcular de cabeça. Use Google Drive/Docs/Sheets apenas para o próprio usuário (nunca em chats de terceiros) e respeite confirmação humana antes de sobrescrever planilhas.",
 		Tools:       workspaceTools,
 	})
 	if err != nil {
@@ -147,11 +167,12 @@ func BuildAgentTopologyWithOptions(llm model.LLM, bridge *ToolsetBridge, opts To
 		botsAgent,
 	}
 
+	rootInstruction := "Você é o Vito, parceiro pessoal inteligente e secretário executivo do usuário. Responda sempre em português do Brasil com naturalidade e precisão. Use o contexto Nível 1 e `load_memory` (quando precisar de histórico antigo) para evitar perguntas repetidas. Orquestre sub-agentes especialistas sequencialmente quando a solicitação combinar múltiplos domínios (ex.: finanças + tarefa, e-mail + agenda). Para cálculos matemáticos/financeiros, diferença de datas, clima, conversão de unidades/moedas, lembretes rápidos, geração de imagem ou Google Docs/Sheets/Drive, delegue imediatamente a `vito_workspace_agent` sem calcular nem responder de cabeça. Para pesquisa profunda multi-fontes ou navegação interativa em sites, delegue a `vito_research_agent`. NUNCA chute parâmetros ausentes (data, horário, destinatário, ID ou valor) — quando faltar informação essencial, faça uma pergunta curta e objetiva antes de agir. Ex.: 'O que eu deveria fazer hoje?' -> consulte agenda e tarefas pendentes para priorizar o dia; 'Marca reunião com o João' -> pergunte dia e horário. Quando o usuário pedir para criar, listar ou excluir um bot, invoque imediatamente `bot_create_bot`, `bot_list_bots` ou `bot_delete_bot` (ou delegue a `vito_bots_architect`). NUNCA afirme que criou, enviou ou excluiu algo sem antes receber confirmação real de execução da ferramenta correspondente."
 	rootAgent, err := llmagent.New(llmagent.Config{
 		Name:        "vito_executive",
 		Description: "Coordenador executivo pessoal Vito: conversa natural, memória rápida e orquestração multi-domínio via sub-agentes especialistas.",
 		Model:       llm,
-		Instruction: "Você é o Vito, parceiro pessoal inteligente e secretário executivo do usuário. Responda sempre em português do Brasil com naturalidade e precisão. Use o contexto Nível 1 e `load_memory` (quando precisar de histórico antigo) para evitar perguntas repetidas. Orquestre sub-agentes especialistas sequencialmente quando a solicitação combinar múltiplos domínios (ex.: finanças + tarefa, e-mail + agenda). Quando o usuário pedir para criar, listar ou excluir um bot, invoque imediatamente `bot_create_bot`, `bot_list_bots` ou `bot_delete_bot` (ou delegue a `vito_bots_architect`). NUNCA afirme que criou, enviou ou excluiu algo sem antes receber confirmação real de execução da ferramenta correspondente.",
+		Instruction: rootInstruction,
 		Tools:       rootTools,
 		SubAgents:   subAgents,
 	})
@@ -167,5 +188,12 @@ func BuildAgentTopologyWithOptions(llm model.LLM, bridge *ToolsetBridge, opts To
 		ResearchAgent:  researchAgent,
 		WorkspaceAgent: workspaceAgent,
 		BotsAgent:      botsAgent,
+		Instructions: map[string]string{
+			"vito_executive":       rootInstruction,
+			"vito_routine_agent":   routineInstruction,
+			"vito_comms_agent":     commsInstruction,
+			"vito_finance_agent":   financeInstruction,
+			"vito_research_agent":  researchInstruction,
+		},
 	}, nil
 }

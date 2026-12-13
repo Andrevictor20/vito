@@ -29,7 +29,7 @@ func NewGoogleAuthHandler(googleAuthSvc *service.GoogleAuthService, authSvc *ser
 // Start inicia o fluxo OAuth2 redirecionando para a tela de consentimento do Google.
 func (h *GoogleAuthHandler) Start(w http.ResponseWriter, r *http.Request) {
 	mode := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("mode")))
-	if mode != "calendar" && mode != "gmail" {
+	if mode != "calendar" && mode != "gmail" && mode != "workspace" {
 		mode = "login"
 	}
 
@@ -61,8 +61,8 @@ func (h *GoogleAuthHandler) Start(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Se o modo for 'calendar' ou 'gmail', autenticação do usuário do Vito é mandatória
-	if (mode == "calendar" || mode == "gmail") && userID == "" {
+	// Se o modo for 'calendar', 'gmail' ou 'workspace', autenticação do usuário do Vito é mandatória
+	if (mode == "calendar" || mode == "gmail" || mode == "workspace") && userID == "" {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusUnauthorized)
 		_ = json.NewEncoder(w).Encode(map[string]string{

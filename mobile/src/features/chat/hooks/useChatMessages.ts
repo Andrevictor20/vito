@@ -43,7 +43,7 @@ export interface UseChatMessagesResult {
   streamingSteps: string[];
   saveMessages: (newMessages: ChatMessage[]) => void;
   setRoutineContext: (botId?: string) => void;
-  sendMessage: (text: string, focusMode?: string, botId?: string) => Promise<void>;
+  sendMessage: (text: string, focusMode?: string, botId?: string, effortOverride?: string) => Promise<void>;
   appendUserMessage: (text: string) => void;
   appendAssistantMessage: (text: string) => void;
   editAndResendMessage: (messageId: string, newText: string, focusMode?: string) => Promise<void>;
@@ -162,7 +162,7 @@ export function useChatMessages(
   );
 
   const sendMessage = useCallback(
-    async (text: string, focusMode?: string, botId?: string) => {
+    async (text: string, focusMode?: string, botId?: string, effortOverride?: string) => {
       if (!text.trim() || loading) return;
       if (botId !== undefined) {
         activeBotIdRef.current = botId;
@@ -179,6 +179,7 @@ export function useChatMessages(
             threadId: activeRef.current || activeSessionId,
             botId: botId ?? activeBotIdRef.current,
             focusMode,
+            effortOverride,
             signal,
             setMessages,
             setStreamingSteps,

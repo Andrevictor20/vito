@@ -27,6 +27,7 @@ type TurnExecutionMeta struct {
 	Channel           string
 	FocusMode         string
 	Effort            string
+	PreferReasoning   bool
 	AgentName         string
 	OnDelta           func(ai.StreamDelta) error
 	Mu                sync.Mutex
@@ -63,6 +64,7 @@ type ServerPoolEntry struct {
 	ProviderKey string
 	DisplayName string
 	ModelID     string
+	Role        string
 	Tier        int
 	LLM         model.LLM
 }

@@ -109,11 +109,18 @@ func NewToolsetBridge(registry *toolsets.ToolsetsRegistry) *ToolsetBridge {
 		atomicMap:  make(map[string]AtomicToolSpec),
 		actionKeys: make(map[string][]string),
 	}
-	for _, spec := range canonicalAtomicSpecs {
+	for _, spec := range allAtomicSpecs() {
 		b.atomicMap[spec.AtomicName] = spec
 		b.actionKeys[spec.ActionKey] = append(b.actionKeys[spec.ActionKey], spec.AtomicName)
 	}
 	return b
+}
+
+func allAtomicSpecs() []AtomicToolSpec {
+	out := make([]AtomicToolSpec, 0, len(canonicalAtomicSpecs)+len(plano14AtomicSpecs))
+	out = append(out, canonicalAtomicSpecs...)
+	out = append(out, plano14AtomicSpecs...)
+	return out
 }
 
 // ResolveCall resolve o nome da ferramenta e argumentos (seja uma functiontool atômica como "calendar_create_event"
@@ -212,7 +219,7 @@ func (b *ToolsetBridge) FilterByActionKeys(allowedActionKeys []string) []tool.To
 		}
 	}
 	var out []tool.Tool
-	for _, spec := range canonicalAtomicSpecs {
+	for _, spec := range allAtomicSpecs() {
 		if !allowed[spec.ActionKey] {
 			continue
 		}
@@ -247,7 +254,7 @@ func (b *ToolsetBridge) ToolsForBotContext(execCtx *domain.ToolExecutionContext)
 	}
 
 	var out []tool.Tool
-	for _, spec := range canonicalAtomicSpecs {
+	for _, spec := range allAtomicSpecs() {
 		if len(allowedTS) > 0 && !allowedTS[spec.ToolsetName] {
 			continue
 		}
@@ -307,7 +314,7 @@ func (b *ToolsetBridge) buildToolsFiltered(allowed map[domain.ToolsetName]bool) 
 		return nil
 	}
 	var out []tool.Tool
-	for _, spec := range canonicalAtomicSpecs {
+	for _, spec := range allAtomicSpecs() {
 		if allowed != nil && !allowed[spec.ToolsetName] {
 			continue
 		}
@@ -328,6 +335,14 @@ func (b *ToolsetBridge) newAtomicFunctionTool(spec AtomicToolSpec, ts domain.Dom
 }
 
 func (b *ToolsetBridge) executeResolved(ctx agent.Context, ts domain.DomainToolset, operation string, rawParams json.RawMessage) (map[string]any, error) {
+	if len(rawParams) > 0 {
+		var parsedArgs map[string]any
+		if json.Unmarshal(rawParams, &parsedArgs) == nil && parsedArgs != nil {
+			if valRes := ValidateToolArgs(operation, parsedArgs); !valRes.Valid {
+				return BuildToolRepairResponse(operation, valRes, 1), nil
+			}
+		}
+	}
 	execCtx := buildToolExecutionContextFromAgent(ctx)
 	res, err := ts.Execute(ctx, execCtx, operation, rawParams)
 	if err != nil {

@@ -18,6 +18,8 @@ type Config struct {
 	DataEncryptionKey            string
 	GeminiAPIKey                 string
 	GeminiModel                  string
+	GeminiFastModel              string
+	GeminiReasoningModel         string
 	OpenRouterAPIKey             string
 	OpenRouterModel              string
 	GroqAPIKey                   string
@@ -55,6 +57,9 @@ type Config struct {
 	TTSCacheDir string
 	// Metabuscador SearXNG
 	SearXNGURL string
+	// Browser CDP agnóstico (Obscura, Lightpanda ou remoto BYOK)
+	BrowserCDPURL   string
+	BrowserCDPToken string
 }
 
 // Load carrega a configuração a partir de variáveis de ambiente com fallbacks seguros.
@@ -89,6 +94,14 @@ func Load() *Config {
 	geminiModel := os.Getenv("GEMINI_MODEL")
 	if geminiModel == "" {
 		geminiModel = "gemini-3.5-flash-lite"
+	}
+	geminiFastModel := os.Getenv("GEMINI_FAST_MODEL")
+	if geminiFastModel == "" {
+		geminiFastModel = geminiModel
+	}
+	geminiReasoningModel := os.Getenv("GEMINI_REASONING_MODEL")
+	if geminiReasoningModel == "" {
+		geminiReasoningModel = "gemini-2.5-flash"
 	}
 
 	// Modelos de fallback via env (bug §8.7/8): sem IDs hardcoded inválidos.
@@ -142,6 +155,8 @@ func Load() *Config {
 		DataEncryptionKey:            dataKey,
 		GeminiAPIKey:                 geminiKey,
 		GeminiModel:                  geminiModel,
+		GeminiFastModel:              geminiFastModel,
+		GeminiReasoningModel:         geminiReasoningModel,
 		OpenRouterAPIKey:             os.Getenv("OPENROUTER_API_KEY"),
 		OpenRouterModel:              openRouterModel,
 		GroqAPIKey:                   os.Getenv("GROQ_API_KEY"),
@@ -185,9 +200,11 @@ func Load() *Config {
 		// compartilhada por todos os modelos do Gemini e é o gargalo do chat).
 		WhatsAppMediaVisionModel: getEnvOrDefault("WHATSAPP_MEDIA_VISION_MODEL", "google/gemini-3.5-flash-lite"),
 		// Síntese de fala neural (Edge-TTS pt-BR).
-		TTSVoice:    getEnvOrDefault("TTS_VOICE", "pt-BR-AntonioNeural"),
-		TTSCacheDir: getEnvOrDefault("TTS_CACHE_DIR", "./data/tts_cache"),
-		SearXNGURL:  getEnvOrDefault("SEARXNG_URL", "http://127.0.0.1:8185"),
+		TTSVoice:        getEnvOrDefault("TTS_VOICE", "pt-BR-AntonioNeural"),
+		TTSCacheDir:     getEnvOrDefault("TTS_CACHE_DIR", "./data/tts_cache"),
+		SearXNGURL:      getEnvOrDefault("SEARXNG_URL", "http://127.0.0.1:8185"),
+		BrowserCDPURL:   strings.TrimSpace(os.Getenv("BROWSER_CDP_URL")),
+		BrowserCDPToken: strings.TrimSpace(os.Getenv("BROWSER_CDP_TOKEN")),
 	}
 }
 

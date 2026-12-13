@@ -32,6 +32,7 @@ type TurnCollector struct {
 	WhatsAppMessage       *domain.ChatWhatsAppMessage
 	GmailMessage          *domain.ChatGmailMessage
 	Entities              ExtractedToolEntities
+	RepairAttempts        map[string]int
 	Tainted               bool
 }
 
@@ -109,71 +110,26 @@ func ApplyBeforeModelConfig(
 	}
 
 	isVoice := strings.Contains(strings.ToLower(channel), "voice")
+	lastUserText := extractLastUserText(llmReq)
+	decision := ClassifyTurnEffort(lastUserText, channel, effort)
+
 	if isVoice {
-		// COG-01: Canal voice mantém ThinkingBudget = 0 e MaxOutputTokens = 320
-		zeroBudget := int32(0)
+		// MLY-13: Voz mantém MaxOutputTokens=320 e libera ThinkingBudget 256-512 em ações/análise (0 em simples)
 		llmReq.Config.MaxOutputTokens = 320
+		budget := decision.ThinkingBudget
 		llmReq.Config.ThinkingConfig = &genai.ThinkingConfig{
-			ThinkingBudget: &zeroBudget,
+			IncludeThoughts: false,
+			ThinkingBudget:  &budget,
 		}
 		return
 	}
 
 	// 2. ThinkingBudget adaptativo para canais de texto
-	budget := computeAdaptiveThinkingBudget(llmReq, effort)
+	budget := decision.ThinkingBudget
 	llmReq.Config.ThinkingConfig = &genai.ThinkingConfig{
 		IncludeThoughts: budget > 0,
 		ThinkingBudget:  &budget,
 	}
-}
-
-func computeAdaptiveThinkingBudget(llmReq *model.LLMRequest, effort string) int32 {
-	switch strings.ToLower(strings.TrimSpace(effort)) {
-	case "none", "0", "off":
-		return 0
-	case "low":
-		return 512
-	case "med", "medium":
-		return 2048
-	case "high":
-		return 8192
-	}
-
-	// Em modo "auto" (padrão), analisa a complexidade do pedido do usuário
-	var lastUserText string
-	for i := len(llmReq.Contents) - 1; i >= 0; i-- {
-		c := llmReq.Contents[i]
-		if c != nil && c.Role == genai.RoleUser {
-			for _, p := range c.Parts {
-				if p != nil && p.Text != "" {
-					lastUserText += " " + strings.ToLower(p.Text)
-				}
-			}
-			if strings.TrimSpace(lastUserText) != "" {
-				break
-			}
-		}
-	}
-
-	analyticalKeywords := []string{
-		"analis", "planej", "compar", "finan", "orçament", "orcament",
-		"gasto", "fatura", "semana", "resum", "estratég", "estrateg",
-		"reorganiz", "conflit", "relatóri", "relatori", "parcela",
-		"posso comprar", "vale a pena", "melhor cart", "melhor op",
-		"prioriz", "por que", "por quê", "sugira", "sugest", "organiz", "diagnost",
-	}
-	if countMentionedDomains(lastUserText) >= 2 {
-		return 2048
-	}
-	for _, kw := range analyticalKeywords {
-		if strings.Contains(lastUserText, kw) {
-			return 1024
-		}
-	}
-	if len(lastUserText) > 140 {
-		return 1024
-	}
-	return 0
 }
 
 func countMentionedDomains(lower string) int {
@@ -251,9 +207,27 @@ func (g *GuardrailPlugin) BeforeTool(ctx agent.Context, t tool.Tool, args map[st
 		return nil, nil
 	}
 
-	res, ok := g.bridge.ResolveCall(t.Name(), args)
+	res, ok := ResolveMacroOrAtomicCall(g.bridge, t.Name(), args)
 	if !ok || res == nil {
 		return nil, nil
+	}
+
+	var parsedArgs map[string]any
+	if len(res.Params) > 0 {
+		_ = json.Unmarshal(res.Params, &parsedArgs)
+	}
+	if valRes := ValidateToolArgs(res.Operation, parsedArgs); !valRes.Valid {
+		attempt := 1
+		if col := turnCollectorFromAgentContext(ctx); col != nil {
+			col.Mu.Lock()
+			if col.RepairAttempts == nil {
+				col.RepairAttempts = make(map[string]int)
+			}
+			col.RepairAttempts[res.Operation]++
+			attempt = col.RepairAttempts[res.Operation]
+			col.Mu.Unlock()
+		}
+		return BuildToolRepairResponse(res.Operation, valRes, attempt), nil
 	}
 
 	execCtx := buildToolExecutionContextFromAgent(ctx)

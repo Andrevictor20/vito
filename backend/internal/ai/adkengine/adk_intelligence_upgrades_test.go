@@ -342,10 +342,10 @@ func TestAdaptiveThinkingBudget_SimpleAnalyticalAndMultiDomain(t *testing.T) {
 			wantBudget: 2048,
 		},
 		{
-			name:       "canal voz preserva teto e budget zero mesmo multi-domínio",
+			name:       "canal voz preserva teto 320 e usa budget leve 512 em análise multi-domínio (Plano 16 MLY-13)",
 			channel:    "voice",
 			message:    "Analise minha agenda, meus gastos no cartão e minhas mensagens do whatsapp",
-			wantBudget: 0,
+			wantBudget: 512,
 			wantMaxOut: 320,
 		},
 	}

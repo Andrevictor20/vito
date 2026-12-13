@@ -61,6 +61,9 @@ var defaultAppSpecs = []BotAppSpec{
 	{AppKey: "outlook", Name: "Outlook", Category: "e-mail", Description: "E-mails e agenda Microsoft"},
 	{AppKey: "maps", Name: "Google Maps", Category: "rotas", Description: "Rotas e hora de sair"},
 	{AppKey: "trello", Name: "Trello", Category: "projetos", Description: "Cartões e quadros"},
+	{AppKey: "google_workspace", Name: "Google Docs & Sheets", Category: "arquivos", Description: "Busca, leitura, criação e atualização no Drive, Docs e Sheets"},
+	{AppKey: "utilities", Name: "Utilitários", Category: "utilitários", Description: "Clima, câmbio, calculadora determinística e conversor", AlwaysLocal: true},
+	{AppKey: "browser", Name: "Navegador Web", Category: "pesquisa", Description: "Navegação interativa em páginas dinâmicas via CDP"},
 }
 
 type dbAppConnectionChecker struct {
@@ -69,12 +72,16 @@ type dbAppConnectionChecker struct {
 
 func (c *dbAppConnectionChecker) ConnectedApps(ctx context.Context, userID string) map[string]bool {
 	res := map[string]bool{
-		"vito": true,
-		"web":  true,
-		"fin":  true,
+		"vito":      true,
+		"web":       true,
+		"fin":       true,
+		"utilities": true,
 	}
 	if strings.TrimSpace(os.Getenv("GOOGLE_MAPS_API_KEY")) != "" {
 		res["maps"] = true
+	}
+	if strings.TrimSpace(os.Getenv("BROWSER_CDP_URL")) != "" {
+		res["browser"] = true
 	}
 	if c.db == nil || userID == "" {
 		return res
@@ -82,6 +89,10 @@ func (c *dbAppConnectionChecker) ConnectedApps(ctx context.Context, userID strin
 	var count int
 	if err := c.db.QueryRowContext(ctx, `SELECT COUNT(1) FROM calendar_integrations WHERE user_id = ? AND status = 'active' AND provider = 'google'`, userID).Scan(&count); err == nil && count > 0 {
 		res["gcal"] = true
+	}
+	count = 0
+	if err := c.db.QueryRowContext(ctx, `SELECT COUNT(1) FROM calendar_integrations WHERE user_id = ? AND status = 'active' AND provider = 'google_workspace'`, userID).Scan(&count); err == nil && count > 0 {
+		res["google_workspace"] = true
 	}
 	count = 0
 	if err := c.db.QueryRowContext(ctx, `SELECT COUNT(1) FROM gmail_integrations WHERE user_id = ? AND status = 'active'`, userID).Scan(&count); err == nil && count > 0 {

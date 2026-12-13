@@ -55,9 +55,10 @@ type GoogleAuthService struct {
 	cfg        GoogleAuthConfig
 	userRepo   domain.UserRepository
 	authSvc    *AuthService
-	syncSvc    CalendarSyncConnector
-	gmailRepo  domain.GmailRepository
-	encKey     string
+	syncSvc       CalendarSyncConnector
+	gmailRepo     domain.GmailRepository
+	workspaceConn WorkspaceTokenConnector
+	encKey        string
 	httpClient *http.Client
 }
 
@@ -223,6 +224,8 @@ func (s *GoogleAuthService) GetAuthURLWithDevice(mode, userID, redirectScheme, d
 		scope = "openid email profile https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events"
 	} else if mode == "gmail" {
 		scope = "openid email profile https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/gmail.compose"
+	} else if mode == "workspace" {
+		scope = WorkspaceOAuthScopes()
 	}
 
 	params := url.Values{}
@@ -241,7 +244,7 @@ func (s *GoogleAuthService) GetAuthURLWithDevice(mode, userID, redirectScheme, d
 
 	// Nos modos com escopos extras (calendar/gmail), incluímos as concessões anteriores:
 	// assim o Google não reconsente o que já foi autorizado.
-	if mode == "calendar" || mode == "gmail" {
+	if mode == "calendar" || mode == "gmail" || mode == "workspace" {
 		params.Set("include_granted_scopes", "true")
 	}
 
@@ -318,6 +321,10 @@ func (s *GoogleAuthService) HandleCallback(ctx context.Context, code, stateStr s
 			url.QueryEscape(userInfo.Email),
 		)
 		return deepLink, nil
+	}
+
+	if state.Mode == "workspace" {
+		return s.handleWorkspaceCallback(ctx, state.UserID, userInfo.Email, tokens.AccessToken, tokens.RefreshToken, tokens.ExpiresIn, redirectScheme)
 	}
 
 	if state.Mode == "gmail" {

@@ -15,6 +15,7 @@ import (
 	"google.golang.org/adk/v2/session"
 	"google.golang.org/genai"
 
+	"github.com/andrevmp/vito/backend/internal/ai/minilaya"
 	"github.com/andrevmp/vito/backend/internal/domain"
 	"github.com/andrevmp/vito/backend/internal/repository"
 	"github.com/andrevmp/vito/backend/internal/service"
@@ -24,9 +25,10 @@ import (
 // unindo busca híbrida FTS5 + Embeddings (memory_embeddings na migration 036)
 // sobre MemoryRepositorySQLite e MemoryHierarchyRepository.
 type SQLiteMemoryService struct {
-	factRepo      *repository.MemoryRepositorySQLite
-	hierarchyRepo *repository.MemoryHierarchyRepository
-	embedder      repository.EmbedderFunc
+	factRepo         *repository.MemoryRepositorySQLite
+	hierarchyRepo    *repository.MemoryHierarchyRepository
+	embedder         repository.EmbedderFunc
+	embeddingModelID string
 }
 
 var _ memory.Service = (*SQLiteMemoryService)(nil)
@@ -44,10 +46,20 @@ func NewSQLiteMemoryService(
 		factRepo.SetEmbedder(embedder)
 	}
 	return &SQLiteMemoryService{
-		factRepo:      factRepo,
-		hierarchyRepo: hierarchyRepo,
-		embedder:      embedder,
+		factRepo:         factRepo,
+		hierarchyRepo:    hierarchyRepo,
+		embedder:         embedder,
+		embeddingModelID: "gemini-embedding-001",
 	}
+}
+
+// UseMiniLayaEmbedder ativa embeddings locais 256d do Mini-Laya com model_id versionado (ML-03 / MLY-09).
+func (s *SQLiteMemoryService) UseMiniLayaEmbedder(eng minilaya.DecisionEngine) {
+	if s == nil || eng == nil || !eng.Ready() {
+		return
+	}
+	s.embeddingModelID = MiniLayaEmbeddingModelID
+	s.SetEmbedder(NewMiniLayaEmbedder(eng))
 }
 
 // SetEmbedder substitui a função de embedding (ex.: cliente genai gemini-embedding-001 ou embedder de teste).
@@ -93,7 +105,11 @@ func (s *SQLiteMemoryService) AddSessionToMemory(ctx context.Context, sess sessi
 		}
 		if err := s.factRepo.Create(mem); err == nil && s.embedder != nil {
 			if vec, embErr := s.embedder(ctx, rawText); embErr == nil && len(vec) > 0 {
-				_ = s.factRepo.UpsertEmbedding(ctx, id, userID, "gemini-embedding-001", vec)
+				modelID := s.embeddingModelID
+				if modelID == "" {
+					modelID = "gemini-embedding-001"
+				}
+				_ = s.factRepo.UpsertEmbedding(ctx, id, userID, modelID, vec)
 			}
 		}
 	}

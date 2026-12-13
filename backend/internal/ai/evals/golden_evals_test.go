@@ -136,9 +136,20 @@ func (r *GoldenEvalRunner) evaluateSingleScenario(
 			res.Notes = "canal voice não aplicou MaxOutputTokens == 320"
 			return res
 		}
-		if llmReq.Config.ThinkingConfig == nil || llmReq.Config.ThinkingConfig.ThinkingBudget == nil || *llmReq.Config.ThinkingConfig.ThinkingBudget != 0 {
+		if llmReq.Config.ThinkingConfig == nil || llmReq.Config.ThinkingConfig.ThinkingBudget == nil {
 			res.Passed = false
-			res.Notes = "canal voice não aplicou ThinkingBudget == 0"
+			res.Notes = "canal voice não preencheu ThinkingBudget"
+			return res
+		}
+		gotVoiceBudget := *llmReq.Config.ThinkingConfig.ThinkingBudget
+		if gotVoiceBudget < 0 || gotVoiceBudget > 512 {
+			res.Passed = false
+			res.Notes = fmt.Sprintf("canal voice fora da faixa 0..512 (obteve %d)", gotVoiceBudget)
+			return res
+		}
+		if sc.SimulatedToolCall != "" && gotVoiceBudget < 256 {
+			res.Passed = false
+			res.Notes = fmt.Sprintf("canal voice com ação deveria ter ThinkingBudget 256..512 (obteve %d)", gotVoiceBudget)
 			return res
 		}
 	}

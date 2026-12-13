@@ -13,6 +13,7 @@ import { PendingInlineCard } from './PendingInlineCard';
 import { TriggerInlineCard } from './TriggerInlineCard';
 import { FinanceSummaryCard } from './FinanceSummaryCard';
 import { SpendingLimitAlertCard } from './SpendingLimitAlertCard';
+import { WorkspaceResourceCard } from './WorkspaceResourceCard';
 import { SmoothCardEntrance } from './SmoothCardEntrance';
 
 export interface ChatStructuredCardsProps {
@@ -46,6 +47,9 @@ export const ChatStructuredCards: React.FC<ChatStructuredCardsProps> = ({
   const confirmCard = message.cards?.find((c) => c.type === 'confirm');
   const financeSummaryCard = message.cards?.find((c) => c.type === 'finance_summary');
   const limitAlertCard = message.cards?.find((c) => c.type === 'spending_limit_alert');
+  const workspaceCards = (message.cards || []).filter(
+    (c) => c.type === 'gdocs' || c.type === 'gsheets' || c.type === 'image'
+  );
   const pendingConfId = message.pending_confirmation_id || confirmCard?.id || '';
   const showActionConfirm =
     Boolean(message.requires_confirmation || confirmCard) &&
@@ -140,6 +144,11 @@ export const ChatStructuredCards: React.FC<ChatStructuredCardsProps> = ({
           />
         </SmoothCardEntrance>
       )}
+      {workspaceCards.map((wc, idx) => (
+        <SmoothCardEntrance key={wc.id || `ws-${idx}`}>
+          <WorkspaceResourceCard card={wc} />
+        </SmoothCardEntrance>
+      ))}
       {showActionConfirm && (
         <SmoothCardEntrance>
           <ActionConfirmationCard
