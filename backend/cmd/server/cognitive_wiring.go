@@ -113,6 +113,7 @@ func wireCognitiveRuntime(c CognitiveRuntimeConfig) CognitiveRuntimeResult {
 		}
 		if c.MorningBriefingWorker != nil {
 			c.MorningBriefingWorker.SetAttentionBudget(budgetSvc)
+			c.MorningBriefingWorker.SetProactiveIntel(service.NewProactiveIntelService(c.DB))
 		}
 		if c.BehavioralWorker != nil {
 			c.BehavioralWorker.SetAttentionBudget(budgetSvc)

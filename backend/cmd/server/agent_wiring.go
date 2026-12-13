@@ -301,7 +301,19 @@ func setupAgentSubsystem(
 	// 6. Worker de Consolidação com debounce de 150s + aimemory.SQLiteMemoryService Híbrido (FTS5 + Embeddings 036)
 	miniLayaPath := os.Getenv("MINILAYA_MODEL_PATH")
 	if miniLayaPath == "" {
-		miniLayaPath = "./data/models/vito_minilaya.bin"
+		for _, cand := range []string{
+			"./data/models/vito_minilaya.bin",
+			"./configs/models/vito_minilaya.bin",
+			"/app/models/vito_minilaya.bin",
+		} {
+			if _, statErr := os.Stat(cand); statErr == nil {
+				miniLayaPath = cand
+				break
+			}
+		}
+		if miniLayaPath == "" {
+			miniLayaPath = "./data/models/vito_minilaya.bin"
+		}
 	}
 	miniLayaEng, mlyErr := minilaya.LoadOrNoop(miniLayaPath)
 	if mlyErr != nil {

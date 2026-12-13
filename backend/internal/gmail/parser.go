@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/andrevmp/vito/backend/internal/domain"
+	"github.com/andrevmp/vito/backend/internal/platform/brparse"
 )
 
 var (
@@ -53,26 +54,47 @@ func parseBill(msgID, subject, from, text string) *domain.ScannedBill {
 		bill.Beneficiary = strings.TrimSpace(bill.Beneficiary)
 	}
 
-	// Valor R$
-	if m := amountRegex.FindStringSubmatch(text); len(m) > 1 {
-		rawVal := strings.ReplaceAll(m[1], ".", "")
-		rawVal = strings.ReplaceAll(rawVal, ",", ".")
-		if val, err := strconv.ParseFloat(rawVal, 64); err == nil {
-			bill.AmountBRL = val
+	// Extração determinística validada (módulo 10/11) via brparse antes do fallback regex
+	if boletos := brparse.ParseBoletos(text); len(boletos) > 0 && boletos[0].Valid {
+		b := boletos[0]
+		bill.Barcode = b.DigitableLine
+		if bill.Barcode == "" {
+			bill.Barcode = b.Barcode
+		}
+		if b.Amount > 0 {
+			bill.AmountBRL = b.Amount
+		}
+		if b.DueDate != nil {
+			bill.DueDate = b.DueDate
 		}
 	}
 
-	// Linha digitável / Código de barras
-	if m := barcodeRegex.FindStringSubmatch(text); len(m) > 1 {
-		bill.Barcode = strings.ReplaceAll(strings.ReplaceAll(m[1], " ", ""), ".", "")
+	// Valor R$ (fallback regex)
+	if bill.AmountBRL == 0 {
+		if m := amountRegex.FindStringSubmatch(text); len(m) > 1 {
+			rawVal := strings.ReplaceAll(m[1], ".", "")
+			rawVal = strings.ReplaceAll(rawVal, ",", ".")
+			if val, err := strconv.ParseFloat(rawVal, 64); err == nil {
+				bill.AmountBRL = val
+			}
+		}
 	}
 
-	// Data de vencimento
-	if m := dueDateRegex.FindStringSubmatch(text); len(m) > 1 {
-		dateStr := strings.ReplaceAll(m[1], "-", "/")
-		dateStr = strings.ReplaceAll(dateStr, ".", "/")
-		if t, err := time.Parse("02/01/2006", dateStr); err == nil {
-			bill.DueDate = &t
+	// Linha digitável / Código de barras (fallback regex)
+	if bill.Barcode == "" {
+		if m := barcodeRegex.FindStringSubmatch(text); len(m) > 1 {
+			bill.Barcode = strings.ReplaceAll(strings.ReplaceAll(m[1], " ", ""), ".", "")
+		}
+	}
+
+	// Data de vencimento (fallback regex)
+	if bill.DueDate == nil {
+		if m := dueDateRegex.FindStringSubmatch(text); len(m) > 1 {
+			dateStr := strings.ReplaceAll(m[1], "-", "/")
+			dateStr = strings.ReplaceAll(dateStr, ".", "/")
+			if t, err := time.Parse("02/01/2006", dateStr); err == nil {
+				bill.DueDate = &t
+			}
 		}
 	}
 

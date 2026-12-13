@@ -37,6 +37,7 @@ type MorningBriefingWorker struct {
 	notifSvc        *NotificationService
 	workflowRunner  BriefingWorkflowRunner
 	attentionBudget *AttentionBudgetService
+	proactiveIntel  *ProactiveIntelService
 	checkInterval   time.Duration
 	loop            *worker.PeriodicLoop
 	mu              sync.Mutex
@@ -49,6 +50,13 @@ func (w *MorningBriefingWorker) SetProactiveBridge(bridge *ProactiveConversation
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.bridge = bridge
+}
+
+// SetProactiveIntel injeta o serviço determinístico SQL (0 LLM) para enriquecer o briefing com anomalias e sobrecarga.
+func (w *MorningBriefingWorker) SetProactiveIntel(svc *ProactiveIntelService) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.proactiveIntel = svc
 }
 
 // NewMorningBriefingWorker cria uma nova instância do worker de briefing matinal.
@@ -196,7 +204,26 @@ func (w *MorningBriefingWorker) ProcessBriefings(now time.Time) (int, error) {
 		wfRunner := w.workflowRunner
 		budget := w.attentionBudget
 		bridge := w.bridge
+		proactive := w.proactiveIntel
 		w.mu.Unlock()
+
+		if proactive != nil {
+			detCtx, detCancel := context.WithTimeout(context.Background(), 2*time.Second)
+			var alerts []string
+			if det, err := proactive.BuildDeterministicMorningBriefing(detCtx, s.UserID, userNow); err == nil && det != nil && strings.TrimSpace(det.SummaryText) != "" {
+				alerts = append(alerts, det.SummaryText)
+			}
+			if anomalies, err := proactive.DetectFinancialAnomalies(detCtx, s.UserID, userNow); err == nil && len(anomalies) > 0 && strings.TrimSpace(anomalies[0].Title) != "" {
+				alerts = append(alerts, fmt.Sprintf("%s (+%.0f%%).", anomalies[0].Title, anomalies[0].DeltaPct))
+			}
+			if overload, err := proactive.DetectScheduleOverload(detCtx, s.UserID, userNow); err == nil && overload != nil && overload.Overloaded {
+				alerts = append(alerts, fmt.Sprintf("Agenda densa (%.1fh seguidas).", overload.MaxConsecutiveHours))
+			}
+			detCancel()
+			if len(alerts) > 0 {
+				body = strings.TrimSpace(body + "\n" + strings.Join(alerts, " "))
+			}
+		}
 
 		if wfRunner != nil {
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)

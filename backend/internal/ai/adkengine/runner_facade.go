@@ -82,6 +82,7 @@ type ADKLoopFacade struct {
 	topology            *AgentTopology
 	adkRunner           *runner.Runner
 	fastPath            *fastpath.Router
+	semanticCache       *aimemory.SemanticCache
 	userRepo            domain.UserRepository
 	aiSettingsRepo      domain.AISettingsRepository
 	contextEnricher     ContextEnricherProvider
@@ -131,8 +132,10 @@ func NewADKLoopFacade(cfg FacadeConfig) (*ADKLoopFacade, error) {
 	}
 
 	var fpRouter *fastpath.Router
+	var semCache *aimemory.SemanticCache
 	if cfg.MiniLaya != nil && cfg.MiniLaya.Ready() {
 		fpRouter = fastpath.NewRouter(cfg.MiniLaya, cfg.Registry, cfg.ScopeGuard)
+		semCache = buildMiniLayaSemanticCache(cfg.MiniLaya)
 	}
 
 	return &ADKLoopFacade{
@@ -145,6 +148,7 @@ func NewADKLoopFacade(cfg FacadeConfig) (*ADKLoopFacade, error) {
 		topology:            topology,
 		adkRunner:           r,
 		fastPath:            fpRouter,
+		semanticCache:       semCache,
 		userRepo:            cfg.UserRepo,
 		aiSettingsRepo:      cfg.AISettingsRepo,
 		contextEnricher:     cfg.ContextEnricher,
@@ -182,8 +186,10 @@ func (f *ADKLoopFacade) SetMiniLaya(engine minilaya.DecisionEngine) {
 	f.cfg.MiniLaya = engine
 	if engine != nil && engine.Ready() {
 		f.fastPath = fastpath.NewRouter(engine, f.cfg.Registry, f.cfg.ScopeGuard)
+		f.semanticCache = buildMiniLayaSemanticCache(engine)
 	} else {
 		f.fastPath = nil
+		f.semanticCache = nil
 	}
 }
 
@@ -231,6 +237,12 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 			f.persistCompletedTurn(ctx, threadID, turnID, req, fpResp.Text, fpResp.Cards, fpResp.ToolCalls, nil, fpResp.ModelUsed, startTime)
 			return fpResp, nil
 		}
+	}
+
+	// 2c. Cache Semântico 256d local (0 LLM) para perguntas informativas repetidas
+	if cacheResp, hit := trySemanticCacheHit(f.semanticCache, req, threadID, turnID, startTime, onDelta); hit {
+		f.persistCompletedTurn(ctx, threadID, turnID, req, cacheResp.Text, nil, nil, nil, cacheResp.ModelUsed, startTime)
+		return cacheResp, nil
 	}
 
 	// 3. Resolução de persona (Prefixo Estático Cacheável) + Contexto Volátil do Turno (inclui rotina selecionada)
@@ -379,6 +391,7 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 
 	// 8. Persistência no ConversationStore via DefaultWriterQueue() e notificação de consolidação
 	f.persistCompletedTurn(ctx, threadID, turnID, req, finalAnswer, collectedCards, executedTools, collectedReasoning, modelDisplay, startTime)
+	storeSemanticCacheIfSafe(f.semanticCache, req, finalAnswer, executedTools, requiresConf)
 	if !requiresConf && f.consolidationWorker != nil && userID != "" && threadID != "" {
 		f.consolidationWorker.NotifyActivity(threadID, userID)
 	}

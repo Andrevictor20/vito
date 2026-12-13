@@ -45,13 +45,14 @@ FROM alpine:3.22 AS runner
 RUN apk add --no-cache ca-certificates \
     && addgroup -S -g 10001 vito \
     && adduser -S -u 10001 -G vito vito \
-    && mkdir -p /app/data /app/backups \
+    && mkdir -p /app/data /app/backups /app/models \
     && chown -R vito:vito /app \
     && chmod 0700 /app/data /app/backups
 
 WORKDIR /app
 
 COPY --from=builder --chown=vito:vito /app/vito-server /app/vito-server
+COPY --from=builder --chown=vito:vito /app/configs/models/vito_minilaya.bin /app/models/vito_minilaya.bin
 
 USER vito
 
@@ -59,7 +60,8 @@ EXPOSE 8080 8180
 
 ENV PORT=8080 \
     APP_ENV=production \
-    DB_PATH=/app/data/vito.db
+    DB_PATH=/app/data/vito.db \
+    MINILAYA_MODEL_PATH=/app/models/vito_minilaya.bin
 
 # start-period maior: o boot (SQLite + whatsmeow) não é instantâneo; timeout
 # curto para o wget não pendurar o healthcheck do compose.

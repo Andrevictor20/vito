@@ -51,6 +51,8 @@ services:
       # Browser CDP agnóstico (Obscura, Lightpanda ou Chromium remoto BYOK)
       - BROWSER_CDP_URL=${BROWSER_CDP_URL:-}
       - BROWSER_CDP_TOKEN=${BROWSER_CDP_TOKEN:-}
+      # System 1 local (Mini-Laya Go INT8)
+      - MINILAYA_MODEL_PATH=${MINILAYA_MODEL_PATH:-/app/models/vito_minilaya.bin}
       # Teto de heap do Go: evita que o backend engula a RAM do Pi.
       - GOMEMLIMIT=${GOMEMLIMIT:-256MiB}
     volumes:
