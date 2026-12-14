@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Download, Plus, Search, ShieldAlert, VolumeX, Wallet } from 'lucide-react';
 import { api } from '../../services/api';
+import { FinanceProPanels } from './FinanceProPanels';
 import type {
   DesktopFinanceLimitRule,
   DesktopFinanceLimitStatus,
@@ -179,6 +180,9 @@ export const FinanceView: React.FC = () => {
           </button>
         </form>
       )}
+
+      {/* Painel Vito Finance Pro (Plano 07) */}
+      <FinanceProPanels />
 
       {/* Painel de Limites Multi-Escopo */}
       <div className="v5-card p-5 space-y-4">

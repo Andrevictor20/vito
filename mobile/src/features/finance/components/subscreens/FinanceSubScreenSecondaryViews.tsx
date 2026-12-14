@@ -1,42 +1,40 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { tokens, tabularNumbers } from '../../../../theme/tokens';
 import { useTheme } from '../../../../context/ThemeContext';
 import { AnimatedProgressBar, CountUpText, StaggerItem } from '../../../../theme/vitoMotion';
-import { getBankBrand } from '../../utils/bankBrands';
-import type {
-  FinanceAccount,
-  FinanceConnection,
-  FinancialSummary,
-} from '../../types/finance';
+import type { FinancialSummary } from '../../types/finance';
 import {
   formatBRL,
-  formatRelativeSync,
   getSubscriptionName,
   hasSubscriptionIncrease,
   maskBRL,
 } from '../../utils/financeHelpers';
 import {
   CategorySemanticBadge,
-  FinanceBankBadge,
   getFinanceChartPalette,
   GoalSemanticBadge,
   resolveCategoryVisual,
   TransactionSemanticBadge,
 } from '../shared/FinanceSemanticIcons';
 import { subScreenStyles as styles } from './financeSubScreenStyles';
+import { FinanceTagsManagerSheet } from '../sheets/FinanceTagsManagerSheet';
+export { ConnectionsSubView } from './FinanceConnectionsSubView';
 
 interface SubscriptionsSubViewProps {
   summary: FinancialSummary;
   isPrivacyHidden: boolean;
   onAskVito: (prompt: string) => void;
+  onOpenLeaks?: () => void;
+  onOpenBills?: () => void;
 }
 
 export const SubscriptionsSubView: React.FC<SubscriptionsSubViewProps> = ({
   summary,
   isPrivacyHidden,
   onAskVito,
+  onOpenLeaks,
+  onOpenBills,
 }) => {
   const { colors, isDark } = useTheme();
   const subs = summary.subscriptions;
@@ -58,6 +56,28 @@ export const SubscriptionsSubView: React.FC<SubscriptionsSubViewProps> = ({
           {subs.length} {subs.length === 1 ? 'serviço' : 'serviços'}
           {priceIncreases > 0 ? ` · ${priceIncreases} reajuste neste mês` : ''}
         </Text>
+        {onOpenBills && (
+          <TouchableOpacity
+            style={[localStyles.outlinePillBtn, { borderColor: colors.ink, marginTop: 12 }]}
+            onPress={onOpenBills}
+            activeOpacity={0.8}
+          >
+            <Text style={[localStyles.outlinePillBtnText, { color: colors.ink }]}>
+              Radar de boletos & contas a pagar
+            </Text>
+          </TouchableOpacity>
+        )}
+        {onOpenLeaks && (
+          <TouchableOpacity
+            style={[localStyles.outlinePillBtn, { borderColor: colors.hairline, marginTop: 10 }]}
+            onPress={onOpenLeaks}
+            activeOpacity={0.8}
+          >
+            <Text style={[localStyles.outlinePillBtnText, { color: colors.ink }]}>
+              Auditoria de tarifas, IOF e duplicadas
+            </Text>
+          </TouchableOpacity>
+        )}
       </StaggerItem>
 
       <StaggerItem index={1}>
@@ -135,25 +155,44 @@ interface GoalsSubViewProps {
   summary: FinancialSummary;
   isPrivacyHidden: boolean;
   onAskVito: (prompt: string) => void;
+  onOpenNewLimit?: () => void;
 }
 
 export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
   summary,
   isPrivacyHidden,
   onAskVito,
+  onOpenNewLimit,
 }) => {
   const { colors, isDark } = useTheme();
   const pal = getFinanceChartPalette(isDark);
   const goalColors = [pal[5], pal[2], pal[0], pal[4], pal[1]];
   const budgets = summary.budgets || [];
   const goals = summary.goals || [];
+  const [tagsSheetOpen, setTagsSheetOpen] = useState(false);
 
   return (
     <View>
       <View style={styles.secHeader}>
         <Text style={[styles.secTitle, { color: colors.ink }]}>Orçamentos do mês</Text>
-        <View style={[styles.countPill, { backgroundColor: colors.surf }]}>
-          <Text style={[styles.countText, { color: colors.muted }]}>alerta em 80%</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <TouchableOpacity
+            style={[styles.countPill, { backgroundColor: colors.surf }]}
+            onPress={() => setTagsSheetOpen(true)}
+          >
+            <Text style={[styles.countText, { color: colors.ink }]}>Tags & Viagem</Text>
+          </TouchableOpacity>
+          {onOpenNewLimit && (
+            <TouchableOpacity
+              style={[styles.countPill, { backgroundColor: colors.ink }]}
+              onPress={onOpenNewLimit}
+            >
+              <Text style={[styles.countText, { color: colors.bg }]}>+ Novo</Text>
+            </TouchableOpacity>
+          )}
+          <View style={[styles.countPill, { backgroundColor: colors.surf }]}>
+            <Text style={[styles.countText, { color: colors.muted }]}>alerta em 80%</Text>
+          </View>
         </View>
       </View>
 
@@ -174,16 +213,18 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
         </View>
       ) : (
         budgets.map((b, idx) => {
-          const pct = b.target_amount > 0 ? Math.round((b.used_amount / b.target_amount) * 100) : 0;
+          const effTarget = b.effective_limit && b.effective_limit > 0 ? b.effective_limit : b.target_amount;
+          const pct = effTarget > 0 ? Math.round((b.used_amount / effTarget) * 100) : 0;
           const isHot = pct >= (b.auto_alert_threshold ?? 80);
           const catVis = resolveCategoryVisual(b.title, isDark, idx);
           const barCol = pct >= 100 ? colors.red : isHot ? colors.orange : catVis.color;
+          const carry = b.rollover_carry ?? 0;
           return (
             <StaggerItem key={b.id || `bd_${idx}`} index={idx}>
             <TouchableOpacity
               style={[styles.card2, { backgroundColor: colors.surf, borderColor: colors.hairline }]}
               onPress={() =>
-                onAskVito(`Quero ajustar o limite do orçamento "${b.title}" (${formatBRL(b.target_amount, 0)}).`)
+                onAskVito(`Quero ajustar o limite do orçamento "${b.title}" (${formatBRL(effTarget, 0)}).`)
               }
               activeOpacity={0.8}
             >
@@ -196,11 +237,17 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
                     </Text>
                     <Text style={[styles.rowMeta, tabularNumbers, { color: colors.muted }]}>
                       {maskBRL(isPrivacyHidden, formatBRL(b.used_amount, 0))} de{' '}
-                      {maskBRL(isPrivacyHidden, formatBRL(b.target_amount, 0))}
+                      {maskBRL(isPrivacyHidden, formatBRL(effTarget, 0))}
                     </Text>
                   </View>
                 </View>
               </View>
+              {b.rollover_enabled && carry !== 0 && (
+                <Text style={[styles.rowMeta, { color: carry > 0 ? colors.acc : colors.orange, marginTop: 6 }]}>
+                  Base {maskBRL(isPrivacyHidden, formatBRL(b.target_amount, 0))} {carry > 0 ? '+' : '−'}{' '}
+                  {maskBRL(isPrivacyHidden, formatBRL(Math.abs(carry), 0))} acumulados
+                </Text>
+              )}
               <AnimatedProgressBar
                 pct={isPrivacyHidden ? 0 : Math.min(100, pct)}
                 color={barCol}
@@ -294,123 +341,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
           );
         })
       )}
-    </View>
-  );
-};
-
-interface ConnectionsSubViewProps {
-  connections: FinanceConnection[];
-  accounts: FinanceAccount[];
-  isPrivacyHidden: boolean;
-  onOpenPluggyModal: () => void;
-}
-
-export const ConnectionsSubView: React.FC<ConnectionsSubViewProps> = ({
-  connections,
-  accounts,
-  isPrivacyHidden,
-  onOpenPluggyModal,
-}) => {
-  const { colors } = useTheme();
-
-  return (
-    <View>
-      <View style={[localStyles.noticeCard, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
-        <View style={[styles.chip, { backgroundColor: colors.greenBg }]}>
-          <ProtoUiIcon name="verified-user" size={20} color={colors.acc} />
-        </View>
-        <Text style={[localStyles.noticeText, { color: colors.muted }]}>
-          Seus dados ficam em modo leitura no seu servidor privado. O Vito nunca movimenta dinheiro e você pode revogar quando quiser.
-        </Text>
-      </View>
-
-      <View style={styles.secHeader}>
-        <Text style={[styles.secTitle, { color: colors.ink }]}>Instituições</Text>
-        <View style={[styles.countPill, { backgroundColor: colors.surf }]}>
-          <Text style={[styles.countText, { color: colors.muted }]}>
-            {connections.length} conectadas
-          </Text>
-        </View>
-      </View>
-
-      {connections.length === 0 ? (
-        <View style={[styles.card2, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
-          <Text style={[styles.emptyText, { color: colors.muted }]}>
-            Nenhuma instituição conectada ainda via Open Finance.
-          </Text>
-        </View>
-      ) : (
-        connections.map((conn, idx) => {
-          const isOk = conn.status === 'UPDATED';
-          const brand = getBankBrand(conn.institution_name);
-          const connAccounts = accounts.filter(
-            (a) => a.connection_id === conn.id || a.institution_name === conn.institution_name
-          );
-
-          return (
-            <View
-              key={conn.id || `conn_${idx}`}
-              style={[styles.card2, { backgroundColor: colors.surf, borderColor: colors.hairline }]}
-            >
-              <View style={localStyles.connTop}>
-                <FinanceBankBadge institutionName={conn.institution_name} size={40} />
-                <View style={styles.rowBody}>
-                  <Text style={[styles.rowTitle, { color: colors.ink }]}>
-                    {conn.institution_name || brand.name}
-                  </Text>
-                  <Text style={[styles.rowMeta, { color: colors.muted }]}>
-                    Sincronizado {formatRelativeSync(conn.last_sync_at)}
-                  </Text>
-                </View>
-                <View
-                  style={[
-                    localStyles.statusPill,
-                    { backgroundColor: isOk ? colors.greenBg : colors.redBg },
-                  ]}
-                >
-                  <View
-                    style={[
-                      localStyles.statusDot,
-                      { backgroundColor: isOk ? colors.acc : colors.red },
-                    ]}
-                  />
-                  <Text style={[localStyles.statusText, { color: isOk ? colors.acc : colors.red }]}>
-                    {isOk ? 'Atualizado' : 'Reconectar'}
-                  </Text>
-                </View>
-              </View>
-
-              {connAccounts.length > 0 && (
-                <View style={localStyles.connAccountsList}>
-                  {connAccounts.map((acc, aIdx) => (
-                    <View
-                      key={acc.id || `ca_${aIdx}`}
-                      style={[localStyles.connAccRow, { borderTopColor: colors.line }]}
-                    >
-                      <Text style={[styles.rowMeta, { color: colors.muted, flex: 1 }]} numberOfLines={1}>
-                        {acc.name}
-                      </Text>
-                      <Text style={[styles.rowMeta, tabularNumbers, { color: colors.ink, fontWeight: '600' }]}>
-                        {maskBRL(isPrivacyHidden, formatBRL(acc.balance))}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-              )}
-            </View>
-          );
-        })
-      )}
-
-      <TouchableOpacity
-        style={[styles.primaryPillBtn, { backgroundColor: colors.ink, marginTop: 18 }]}
-        onPress={onOpenPluggyModal}
-        activeOpacity={0.82}
-      >
-        <Text style={[styles.primaryPillBtnText, { color: colors.bg }]}>
-          {connections.length > 0 ? 'Conectar ou gerenciar instituições' : 'Conectar primeira instituição'}
-        </Text>
-      </TouchableOpacity>
+      <FinanceTagsManagerSheet visible={tagsSheetOpen} onClose={() => setTagsSheetOpen(false)} />
     </View>
   );
 };
@@ -426,12 +357,4 @@ const localStyles = StyleSheet.create({
   goalTarget: { fontSize: 14, fontWeight: '600' },
   outlinePillBtn: { height: 42, borderRadius: 21, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', marginTop: 14 },
   outlinePillBtnText: { fontSize: 14, fontWeight: '600' },
-  noticeCard: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, borderWidth: 1, borderRadius: 18, padding: 14, marginTop: 10 },
-  noticeText: { flex: 1, fontSize: 13.5, lineHeight: 19 },
-  connTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  statusPill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 },
-  statusDot: { width: 6, height: 6, borderRadius: 3 },
-  statusText: { fontSize: 12, fontWeight: '600' },
-  connAccountsList: { marginTop: 10 },
-  connAccRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 8, marginTop: 8, borderTopWidth: 1 },
 });

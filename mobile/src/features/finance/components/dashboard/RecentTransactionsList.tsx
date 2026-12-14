@@ -27,7 +27,7 @@ export interface DayGroup {
 
 export function groupTransactionsByDay(transactions: FinanceTransaction[]): DayGroup[] {
   const groups: DayGroup[] = [];
-  for (const tx of transactions.slice(0, 5)) {
+  for (const tx of transactions.filter((t) => !t.exclude_from_totals && !t.is_internal_transfer).slice(0, 5)) {
     const label = formatShortTxDate(tx.occurred_at);
     const last = groups[groups.length - 1];
     if (last && last.dayLabel === label) {
@@ -104,6 +104,10 @@ export const RecentTransactionsList: React.FC<RecentTransactionsListProps> = ({
                       </Text>
                       <Text style={[styles.txMeta, { color: colors.muted }]} numberOfLines={1}>
                         {tx.category || 'Geral'}
+                        {tx.split_count && tx.split_count > 1 ? ` · Dividido (${tx.split_count})` : ''}
+                        {typeof tx.net_amount === 'number' && tx.reimbursed_amount
+                          ? ` · Líq. ${maskBRL(isPrivacyHidden, formatBRL(tx.net_amount))}`
+                          : ''}
                       </Text>
                     </View>
 

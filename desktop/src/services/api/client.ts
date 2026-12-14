@@ -68,6 +68,10 @@ export class ApiClient {
     return this.baseUrl;
   }
 
+  public getAccessToken(): string | null {
+    return this.accessToken;
+  }
+
   private async refreshAccessToken(): Promise<string | null> {
     if (this.refreshPromise) return this.refreshPromise;
 

@@ -60,7 +60,8 @@ describe('Polimento — Transições Direcionais, Navbar Animada, Gráficos Mult
     assert.equal(secondary.includes('TransactionSemanticBadge'), true, 'SubscriptionsSubView deve usar TransactionSemanticBadge');
     assert.equal(secondary.includes('CategorySemanticBadge'), true, 'GoalsSubView (orçamentos) deve usar CategorySemanticBadge');
     assert.equal(secondary.includes('GoalSemanticBadge'), true, 'GoalsSubView (metas) deve usar GoalSemanticBadge');
-    assert.equal(secondary.includes('FinanceBankBadge'), true, 'ConnectionsSubView deve usar FinanceBankBadge');
+    const connView = readSrc('features/finance/components/subscreens/FinanceConnectionsSubView.tsx');
+    assert.equal(connView.includes('FinanceBankBadge'), true, 'ConnectionsSubView deve usar FinanceBankBadge');
 
     const homeGoals = readSrc('features/finance/components/dashboard/FinanceGoalsCard.tsx');
     assert.equal(homeGoals.includes('CategorySemanticBadge'), true, 'FinanceGoalsCard na Home deve usar CategorySemanticBadge');

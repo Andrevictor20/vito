@@ -14,7 +14,13 @@ import (
 
 // StoreComplianceService gerencia assinaturas (#s-store), privacidade, LGPD e suporte.
 type StoreComplianceService struct {
-	repo domain.StoreComplianceRepository
+	repo                    domain.StoreComplianceRepository
+	onAccountDeleteSchedule func(ctx context.Context, userID string)
+}
+
+// SetOnAccountDeleteScheduled registra callback disparado ao agendar exclusão de conta (ex.: limpeza LGPD de recibos).
+func (s *StoreComplianceService) SetOnAccountDeleteScheduled(fn func(ctx context.Context, userID string)) {
+	s.onAccountDeleteSchedule = fn
 }
 
 // NewStoreComplianceService instancia o serviço de loja e conformidade LGPD.
@@ -192,6 +198,9 @@ func (s *StoreComplianceService) ScheduleAccountDeletion(
 	}
 	if err := s.repo.CreateComplianceRequest(ctx, req); err != nil {
 		return nil, err
+	}
+	if s.onAccountDeleteSchedule != nil {
+		s.onAccountDeleteSchedule(ctx, userID)
 	}
 	return req, nil
 }

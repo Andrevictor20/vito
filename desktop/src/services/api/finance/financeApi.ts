@@ -74,4 +74,65 @@ export class FinanceApi {
   async muteLimit(id: string): Promise<void> {
     await this.client.request<void>(`/api/v1/finance/limits/${id}/mute`, { method: 'POST' });
   }
+
+  async getWealthSummary(): Promise<{
+    net_worth: number;
+    investments_total: number;
+    liabilities_total: number;
+    emergency_fund_months: number;
+  }> {
+    return this.client.request('/api/v1/finance/wealth/summary');
+  }
+
+  async listPayableBills(): Promise<
+    Array<{ id: string; title: string; amount: number; due_date: string; status: string; barcode_line?: string; pix_copy_paste?: string }>
+  > {
+    const res = await this.client.request<
+      Array<{ id: string; title: string; amount: number; due_date: string; status: string; barcode_line?: string; pix_copy_paste?: string }>
+    >('/api/v1/finance/bills-payable?status=ALL');
+    return Array.isArray(res) ? res : [];
+  }
+
+  async markPayableBillPaid(id: string): Promise<void> {
+    await this.client.request(`/api/v1/finance/bills-payable/${id}/mark-paid`, { method: 'POST', body: '{}' });
+  }
+
+  async getLeaksAudit(): Promise<{ total_12m: number; groups: Array<{ group: string; total: number; count: number }> }> {
+    return this.client.request('/api/v1/finance/analytics/leaks?months=12');
+  }
+
+  async getTaxSummary(year: number): Promise<{ year: number; total_deductible: number; missing_receipts: number }> {
+    return this.client.request(`/api/v1/finance/tax/summary?year=${year}`);
+  }
+
+  async evaluateCanIBuy(amount: number, installments: number, category?: string): Promise<{
+    verdict: string;
+    summary: string;
+    safe_to_spend_before: number;
+    safe_to_spend_after: number;
+  }> {
+    return this.client.request('/api/v1/finance/advisor/can-i-buy', {
+      method: 'POST',
+      body: JSON.stringify({ amount, installments, category: category || undefined }),
+    });
+  }
+
+  async getFinanceRaioX(): Promise<{
+    savings_rate_pct: number;
+    net_savings: number;
+    limits_met: number;
+    limits_breached: number;
+    recommended_action: string;
+  }> {
+    return this.client.request('/api/v1/finance/raiox?period=monthly');
+  }
+
+  async downloadTaxExportZip(year: number): Promise<Blob> {
+    const token = this.client.getAccessToken();
+    const res = await fetch(`${this.client.getBaseUrl()}/api/v1/finance/tax/export?year=${year}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) throw new Error(`Erro HTTP ${res.status}`);
+    return res.blob();
+  }
 }

@@ -161,6 +161,13 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
     [fireTabSideEffects]
   );
 
+  useEffect(() => {
+    const sub = DeviceEventEmitter.addListener('vito:open-finance', () => {
+      handleSelectTab('finance');
+    });
+    return () => sub.remove();
+  }, [handleSelectTab]);
+
   const handleOpenNotifications = useCallback(() => {
     if (tryNavigateStackRoute('notifications')) return;
     setOverlaySubScreen('notifications');

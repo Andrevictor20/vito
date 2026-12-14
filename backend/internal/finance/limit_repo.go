@@ -5,9 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"github.com/andrevmp/vito/backend/internal/platform/database"
-	"strings"
 	"time"
 
 	"github.com/andrevmp/vito/backend/internal/domain"
@@ -42,14 +40,18 @@ const limitSelectCols = `
 	COALESCE(auto_alert_threshold, 80), COALESCE(alert_thresholds_json, '[80,100]'),
 	COALESCE(repeat_over_step_percent, 0), COALESCE(pace_alert_enabled, 1),
 	COALESCE(notify_channels_json, '["in_app","push"]'), COALESCE(include_pending, 1),
-	COALESCE(is_active, 1), muted_until, created_at, updated_at
+	COALESCE(is_active, 1), muted_until,
+	COALESCE(tag_id, ''), COALESCE(rollover_enabled, 0), COALESCE(rollover_mode, 'POSITIVE_ONLY'),
+	rollover_cap, COALESCE(rollover_carry_amount, 0),
+	created_at, updated_at
 `
 
 func scanLimitRule(scanner interface{ Scan(dest ...any) error }) (*domain.FinanceLimitRule, error) {
 	var r domain.FinanceLimitRule
 	var thresholdsJSON, channelsJSON string
-	var paceInt, pendingInt, activeInt int
+	var paceInt, pendingInt, activeInt, rolloverInt int
 	var mutedUntil sql.NullTime
+	var rolloverCap sql.NullFloat64
 
 	err := scanner.Scan(
 		&r.ID, &r.UserID, &r.Kind, &r.ScopeType, &r.Title,
@@ -59,7 +61,9 @@ func scanLimitRule(scanner interface{ Scan(dest ...any) error }) (*domain.Financ
 		&r.AutoAlertThreshold, &thresholdsJSON,
 		&r.RepeatOverStepPct, &paceInt,
 		&channelsJSON, &pendingInt,
-		&activeInt, &mutedUntil, &r.CreatedAt, &r.UpdatedAt,
+		&activeInt, &mutedUntil,
+		&r.TagID, &rolloverInt, &r.RolloverMode, &rolloverCap, &r.RolloverCarryAmount,
+		&r.CreatedAt, &r.UpdatedAt,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, domain.ErrFinanceInvalidPayload
@@ -71,6 +75,11 @@ func scanLimitRule(scanner interface{ Scan(dest ...any) error }) (*domain.Financ
 	r.PaceAlertEnabled = paceInt != 0
 	r.IncludePending = pendingInt != 0
 	r.IsActive = activeInt != 0
+	r.RolloverEnabled = rolloverInt != 0
+	if rolloverCap.Valid {
+		v := rolloverCap.Float64
+		r.RolloverCap = &v
+	}
 	if mutedUntil.Valid {
 		t := mutedUntil.Time.UTC()
 		r.MutedUntil = &t
@@ -149,6 +158,10 @@ func (r *sqliteFinanceLimitRepo) UpsertLimit(ctx context.Context, rule *domain.F
 		rule.NotifyChannels = []string{"in_app", "push"}
 	}
 
+	if rule.RolloverMode == "" {
+		rule.RolloverMode = "POSITIVE_ONLY"
+	}
+
 	thresholdsBytes, _ := json.Marshal(rule.AlertThresholds)
 	channelsBytes, _ := json.Marshal(rule.NotifyChannels)
 
@@ -159,8 +172,9 @@ func (r *sqliteFinanceLimitRepo) UpsertLimit(ctx context.Context, rule *domain.F
 			target_amount, current_amount, deadline_date, auto_alert_threshold,
 			alert_thresholds_json, repeat_over_step_percent, pace_alert_enabled,
 			notify_channels_json, include_pending, is_active, muted_until,
+			tag_id, rollover_enabled, rollover_mode, rollover_cap, rollover_carry_amount,
 			created_at, updated_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET
 			kind = excluded.kind,
 			scope_type = excluded.scope_type,
@@ -181,6 +195,11 @@ func (r *sqliteFinanceLimitRepo) UpsertLimit(ctx context.Context, rule *domain.F
 			include_pending = excluded.include_pending,
 			is_active = excluded.is_active,
 			muted_until = excluded.muted_until,
+			tag_id = excluded.tag_id,
+			rollover_enabled = excluded.rollover_enabled,
+			rollover_mode = excluded.rollover_mode,
+			rollover_cap = excluded.rollover_cap,
+			rollover_carry_amount = excluded.rollover_carry_amount,
 			updated_at = excluded.updated_at
 		WHERE finance_budgets_and_goals.user_id = excluded.user_id
 	`
@@ -191,6 +210,7 @@ func (r *sqliteFinanceLimitRepo) UpsertLimit(ctx context.Context, rule *domain.F
 			rule.TargetAmount, rule.CurrentAmount, nullIfEmpty(rule.DeadlineDate), rule.AutoAlertThreshold,
 			string(thresholdsBytes), rule.RepeatOverStepPct, boolToInt(rule.PaceAlertEnabled),
 			string(channelsBytes), boolToInt(rule.IncludePending), boolToInt(rule.IsActive), rule.MutedUntil,
+			nullIfEmpty(rule.TagID), boolToInt(rule.RolloverEnabled), rule.RolloverMode, rule.RolloverCap, rule.RolloverCarryAmount,
 			rule.CreatedAt, rule.UpdatedAt,
 		)
 		return err
@@ -208,179 +228,6 @@ func (r *sqliteFinanceLimitRepo) DeleteLimit(ctx context.Context, userID, limitI
 		return domain.ErrFinanceInvalidPayload
 	}
 	return nil
-}
-
-func resolveLimitWindow(db *sql.DB, userID string, rule domain.FinanceLimitRule, now time.Time) (start, end time.Time, periodKey string) {
-	loc := now.UTC()
-	switch rule.PeriodType {
-	case domain.LimitPeriodDaily:
-		start = time.Date(loc.Year(), loc.Month(), loc.Day(), 0, 0, 0, 0, time.UTC)
-		end = start.AddDate(0, 0, 1)
-		periodKey = start.Format("2006-01-02")
-	case domain.LimitPeriodWeekly:
-		weekday := int(loc.Weekday())
-		if weekday == 0 {
-			weekday = 7
-		}
-		start = time.Date(loc.Year(), loc.Month(), loc.Day()-(weekday-1), 0, 0, 0, 0, time.UTC)
-		end = start.AddDate(0, 0, 7)
-		year, week := start.ISOWeek()
-		periodKey = fmt.Sprintf("%04d-W%02d", year, week)
-	case domain.LimitPeriodBillingCycle:
-		closingDay := 0
-		if rule.AccountID != "" {
-			var cd sql.NullInt64
-			_ = db.QueryRow(`SELECT closing_day FROM finance_accounts WHERE user_id = ? AND id = ?`, userID, rule.AccountID).Scan(&cd)
-			if cd.Valid && cd.Int64 >= 1 && cd.Int64 <= 31 {
-				closingDay = int(cd.Int64)
-			}
-		}
-		if closingDay > 0 {
-			day := closingDay
-			if loc.Day() >= day {
-				start = time.Date(loc.Year(), loc.Month(), minInt(day, daysInMonth(loc.Year(), loc.Month())), 0, 0, 0, 0, time.UTC)
-				nextM := loc.AddDate(0, 1, 0)
-				end = time.Date(nextM.Year(), nextM.Month(), minInt(day, daysInMonth(nextM.Year(), nextM.Month())), 0, 0, 0, 0, time.UTC)
-			} else {
-				prevM := loc.AddDate(0, -1, 0)
-				start = time.Date(prevM.Year(), prevM.Month(), minInt(day, daysInMonth(prevM.Year(), prevM.Month())), 0, 0, 0, 0, time.UTC)
-				end = time.Date(loc.Year(), loc.Month(), minInt(day, daysInMonth(loc.Year(), loc.Month())), 0, 0, 0, 0, time.UTC)
-			}
-			periodKey = fmt.Sprintf("cycle:%s:%s", rule.AccountID, end.Format("2006-01-02"))
-			return start, end, periodKey
-		}
-		fallthrough
-	default:
-		start = time.Date(loc.Year(), loc.Month(), 1, 0, 0, 0, 0, time.UTC)
-		end = start.AddDate(0, 1, 0)
-		periodKey = start.Format("2006-01")
-	}
-	return start, end, periodKey
-}
-
-func (r *sqliteFinanceLimitRepo) ComputeLimitStatus(ctx context.Context, userID string, rule domain.FinanceLimitRule, now time.Time) (*domain.FinanceLimitStatus, error) {
-	start, end, periodKey := resolveLimitWindow(r.db, userID, rule, now)
-	status := &domain.FinanceLimitStatus{
-		Rule:       rule,
-		PeriodKey:  periodKey,
-		CycleStart: start,
-		CycleEnd:   end,
-	}
-
-	if rule.ScopeType == domain.LimitScopeSavingsGoal {
-		status.SpentAmount = rule.CurrentAmount
-		if rule.TargetAmount > 0 {
-			status.PercentUsed = (rule.CurrentAmount / rule.TargetAmount) * 100
-			status.RemainingAmount = rule.TargetAmount - rule.CurrentAmount
-		}
-		status.StatusLabel = "OK"
-		return status, nil
-	}
-
-	where := []string{
-		"t.user_id = ?",
-		"t.amount < 0",
-		"t.occurred_at >= ?",
-		"t.occurred_at < ?",
-	}
-	args := []any{userID, start, end}
-
-	if !rule.IncludePending {
-		where = append(where, "COALESCE(t.tx_status, 'POSTED') <> 'PENDING'")
-	}
-
-	switch rule.ScopeType {
-	case domain.LimitScopeCard:
-		if rule.AccountID != "" {
-			where = append(where, "t.account_id = ?")
-			args = append(args, rule.AccountID)
-		} else {
-			where = append(where, "EXISTS (SELECT 1 FROM finance_accounts a WHERE a.id = t.account_id AND a.account_type = 'CREDIT')")
-		}
-	case domain.LimitScopeCategory:
-		if rule.CategoryFilter != "" {
-			where = append(where, "LOWER(t.category) = LOWER(?)")
-			args = append(args, rule.CategoryFilter)
-		}
-	case domain.LimitScopeSubscriptions:
-		where = append(where, "t.is_recurring = 1")
-		if rule.MerchantID != "" {
-			where = append(where, "t.merchant_id = ?")
-			args = append(args, rule.MerchantID)
-		} else if rule.MerchantPattern != "" {
-			where = append(where, "(LOWER(t.description) LIKE ? OR LOWER(COALESCE(t.clean_merchant_name,'')) LIKE ?)")
-			pat := "%" + strings.ToLower(strings.TrimSpace(rule.MerchantPattern)) + "%"
-			args = append(args, pat, pat)
-		}
-	case domain.LimitScopeMerchant:
-		if rule.MerchantID != "" {
-			where = append(where, "t.merchant_id = ?")
-			args = append(args, rule.MerchantID)
-		} else if rule.MerchantPattern != "" {
-			where = append(where, "(LOWER(t.description) LIKE ? OR LOWER(COALESCE(t.clean_merchant_name,'')) LIKE ?)")
-			pat := "%" + strings.ToLower(strings.TrimSpace(rule.MerchantPattern)) + "%"
-			args = append(args, pat, pat)
-		}
-	}
-
-	sumQuery := `SELECT COALESCE(SUM(ABS(t.amount)), 0) FROM finance_transactions t WHERE ` + strings.Join(where, " AND ")
-	if err := r.db.QueryRowContext(ctx, sumQuery, args...).Scan(&status.SpentAmount); err != nil {
-		return nil, err
-	}
-
-	if rule.TargetAmount > 0 {
-		status.PercentUsed = (status.SpentAmount / rule.TargetAmount) * 100
-		status.RemainingAmount = rule.TargetAmount - status.SpentAmount
-	}
-
-	totalDays := end.Sub(start).Hours() / 24
-	elapsedDays := now.UTC().Sub(start).Hours() / 24
-	if elapsedDays < 1 {
-		elapsedDays = 1
-	}
-	if totalDays > 0 && elapsedDays <= totalDays {
-		status.ProjectedAmount = (status.SpentAmount / elapsedDays) * totalDays
-	} else {
-		status.ProjectedAmount = status.SpentAmount
-	}
-
-	status.StatusLabel = "OK"
-	if status.PercentUsed >= 100 {
-		status.StatusLabel = "EXCEEDED"
-	} else if len(rule.AlertThresholds) > 0 && status.PercentUsed >= float64(rule.AlertThresholds[0]) {
-		status.StatusLabel = "WARNING"
-	} else if rule.PaceAlertEnabled && totalDays > 0 && (elapsedDays/totalDays) >= 0.25 && status.ProjectedAmount > rule.TargetAmount && rule.TargetAmount > 0 {
-		status.StatusLabel = "PACE_RISK"
-	}
-
-	topQuery := `
-		SELECT t.id, t.user_id, COALESCE(t.account_id,''), t.pluggy_transaction_id,
-		       t.description, COALESCE(t.clean_merchant_name,''), t.amount, t.transaction_type,
-		       COALESCE(t.payment_method,''), COALESCE(t.category,'Outros'), t.is_recurring,
-		       t.occurred_at, t.created_at
-		FROM finance_transactions t
-		WHERE ` + strings.Join(where, " AND ") + `
-		ORDER BY ABS(t.amount) DESC
-		LIMIT 3
-	`
-	rows, err := r.db.QueryContext(ctx, topQuery, args...)
-	if err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var tx domain.FinanceTransaction
-			var rec int
-			if scanErr := rows.Scan(
-				&tx.ID, &tx.UserID, &tx.AccountID, &tx.PluggyTransactionID,
-				&tx.Description, &tx.CleanMerchantName, &tx.Amount, &tx.TransactionType,
-				&tx.PaymentMethod, &tx.Category, &rec, &tx.OccurredAt, &tx.CreatedAt,
-			); scanErr == nil {
-				tx.IsRecurring = rec != 0
-				status.TopContributors = append(status.TopContributors, tx)
-			}
-		}
-	}
-
-	return status, nil
 }
 
 func (r *sqliteFinanceLimitRepo) ListLimitAlertHistory(ctx context.Context, userID, limitID string, limit int) ([]domain.FinanceLimitAlertEvent, error) {
@@ -439,17 +286,6 @@ func (r *sqliteFinanceLimitRepo) RecordLimitAlertEvent(ctx context.Context, ev *
 		return false, err
 	}
 	return rows > 0, nil
-}
-
-func minInt(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
-}
-
-func daysInMonth(year int, month time.Month) int {
-	return time.Date(year, month+1, 0, 0, 0, 0, 0, time.UTC).Day()
 }
 
 func boolToInt(b bool) int {

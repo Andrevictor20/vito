@@ -68,6 +68,13 @@ func (t *FinanceToolset) Operations() []string {
 		"simulate_savings_plan",
 		"get_spending_limits_status",
 		"upsert_spending_limit",
+		"record_manual_transaction",
+		"link_reimbursement",
+		"manage_finance_tags",
+		"get_net_worth_and_investments",
+		"evaluate_purchase_impact",
+		"list_upcoming_payable_bills",
+		"manage_finance_calendar",
 	}
 }
 
@@ -82,6 +89,9 @@ func (t *FinanceToolset) readOnlyOperations() []string {
 		"detect_subscriptions_and_recurring",
 		"simulate_savings_plan",
 		"get_spending_limits_status",
+		"get_net_worth_and_investments",
+		"evaluate_purchase_impact",
+		"list_upcoming_payable_bills",
 	}
 }
 
@@ -113,10 +123,12 @@ func (t *FinanceToolset) SupportedOperationsForAction(actionKey string) []string
 }
 
 func (t *FinanceToolset) IsWriteOperation(op string, _ json.RawMessage) (bool, bool, map[string]any) {
-	if op == "upsert_spending_limit" {
-		return true, true, map[string]any{"action": "upsert_spending_limit"}
+	switch op {
+	case "upsert_spending_limit", "record_manual_transaction", "link_reimbursement":
+		return true, true, map[string]any{"action": op}
+	default:
+		return false, false, nil
 	}
-	return false, false, nil
 }
 
 func sanitizeFinanceText(raw string) string {
@@ -162,6 +174,10 @@ func (t *FinanceToolset) Execute(ctx context.Context, execCtx *domain.ToolExecut
 		return t.execLimitsStatus(ctx, execCtx.UserID, params.ScopeType)
 	case "upsert_spending_limit":
 		return t.execUpsertLimit(ctx, execCtx.UserID, params)
+	case "record_manual_transaction", "link_reimbursement", "manage_finance_tags",
+		"get_net_worth_and_investments", "evaluate_purchase_impact",
+		"list_upcoming_payable_bills", "manage_finance_calendar":
+		return t.execProOp(ctx, execCtx.UserID, op, rawParams)
 	default:
 		return nil, fmt.Errorf("operação financeira desconhecida: %s", op)
 	}

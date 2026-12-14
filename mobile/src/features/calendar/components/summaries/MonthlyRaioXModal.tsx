@@ -1,9 +1,12 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { StyleSheet, View, Text, TouchableOpacity, ScrollView } from 'react-native';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { tokens, MD3Shapes, tabularNumbers } from '../../../../theme/tokens';
 import { useTheme } from '../../../../context/ThemeContext';
 import { VitoSheet } from '../../../../components/ui/VitoSheet';
+import { api } from '../../../../services/api';
+import { formatBRL } from '../../../finance/utils/financeHelpers';
+import type { FinanceRaioXSummary } from '../../../finance/types/finance';
 
 interface MonthlyMetrics {
   totalHours: string;
@@ -37,6 +40,12 @@ export const MonthlyRaioXModal: React.FC<MonthlyRaioXModalProps> = ({
   onOpenChatWithPrompt,
 }) => {
   const { colors } = useTheme();
+  const [finRaioX, setFinRaioX] = useState<FinanceRaioXSummary | null>(null);
+
+  useEffect(() => {
+    if (!visible) return;
+    void api.finance.getFinanceRaioX('monthly').then(setFinRaioX).catch(() => {});
+  }, [visible]);
 
   const handleAskVito = () => {
     onClose();
@@ -85,6 +94,31 @@ export const MonthlyRaioXModal: React.FC<MonthlyRaioXModalProps> = ({
             Neste ciclo você registrou {monthlyMetrics.totalHours} horas reais em compromissos, com taxa de resolução em {monthlyMetrics.completionRate}%. Foco dividido em {monthlyMetrics.workRatio}% trabalho e {monthlyMetrics.personalRatio}% pessoal.
           </Text>
         </View>
+
+        {finRaioX && (finRaioX.income > 0 || finRaioX.expenses > 0 || finRaioX.net_worth !== 0) && (
+          <View
+            style={[
+              styles.modalNarrativeBox,
+              {
+                backgroundColor: colors.surfaceContainer,
+                borderColor: colors.outlineVariant,
+                marginTop: 12,
+              },
+            ]}
+          >
+            <View style={styles.synthesisHeaderBadge}>
+              <ProtoUiIcon name="account-balance-wallet" size={15} color={colors.primary} />
+              <Text style={[styles.bentoTag, { color: colors.primary }]}>SAÚDE FINANCEIRA</Text>
+            </View>
+            <Text style={[styles.modalNarrativeText, tabularNumbers, { color: colors.onSurface }]}>
+              Poupança: {finRaioX.savings_rate_pct.toFixed(1)}% ({formatBRL(finRaioX.net_savings, 0)}) · Limites:{' '}
+              {finRaioX.limits_met} cumpridos / {finRaioX.limits_breached} estourados
+            </Text>
+            <Text style={[styles.tipText, { color: colors.onSurfaceVariant }]}>
+              {finRaioX.recommended_action}
+            </Text>
+          </View>
+        )}
 
         <Text style={[styles.modalSectionHeading, { color: colors.onSurface, marginTop: 16 }]}>
           Recomendações do Vito

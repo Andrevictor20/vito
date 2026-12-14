@@ -2,6 +2,7 @@ package finance
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"github.com/andrevmp/vito/backend/internal/service"
 	"math"
@@ -13,8 +14,16 @@ import (
 // (limites, fatura iminente sem saldo, cobranças duplicadas < 10 min e reajuste de assinatura).
 type FinanceTriggerCollector struct {
 	finRepo   FinanceRepository
+	proRepo   FinanceProRepository
+	db        *sql.DB
 	evaluator *SpendingLimitEvaluator
 	attention *service.AttentionBudgetService
+}
+
+// SetProContext conecta o repositório Pro e o banco SQLite ao coletor de vigília financeira.
+func (c *FinanceTriggerCollector) SetProContext(db *sql.DB, proRepo FinanceProRepository) {
+	c.db = db
+	c.proRepo = proRepo
 }
 
 // NewFinanceTriggerCollector instancia o coletor de vigília financeira.
@@ -108,5 +117,94 @@ func (c *FinanceTriggerCollector) CollectAndNotify(ctx context.Context, userID s
 		}
 	}
 
+	if c.db != nil || c.proRepo != nil {
+		_ = RunPeriodicAutomations(ctx, c.db, c.proRepo, userID, now)
+	}
+
+	if c.proRepo != nil && c.attention != nil {
+		c.collectProAlerts(ctx, userID, now)
+	}
+
 	return nil
+}
+
+func (c *FinanceTriggerCollector) collectProAlerts(ctx context.Context, userID string, now time.Time) {
+	// 4. F9: Boletos vencendo em D-0..D-2
+	if bills, err := c.proRepo.ListPayableBills(ctx, userID, "PENDING"); err == nil {
+		today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+		for _, b := range bills {
+			due, pErr := time.Parse("2006-01-02", b.DueDate)
+			if pErr != nil {
+				continue
+			}
+			days := int(due.Sub(today).Hours() / 24)
+			if days < 0 || days > 2 {
+				continue
+			}
+			when := "hoje"
+			urgency := "high"
+			if days == 1 {
+				when = "amanhã"
+				urgency = "normal"
+			} else if days == 2 {
+				when = "em 2 dias"
+				urgency = "normal"
+			}
+			_, _ = c.attention.ShouldDeliver(ctx, service.AttentionCandidate{
+				UserID:       userID,
+				SourceWorker: "finance_trigger",
+				Category:     "financas",
+				Urgency:      urgency,
+				DedupKey:     fmt.Sprintf("finance_bill_due:%s:%d", b.ID, days),
+				Title:        fmt.Sprintf("Boleto %s vence %s", b.Title, when),
+				Body:         fmt.Sprintf("Valor de R$ %.2f (%s).", b.Amount, b.DueDate),
+				Now:          now,
+			})
+		}
+	}
+
+	// 5. F6: Auditoria de vazamentos silenciosos (tarifas, juros, IOF)
+	if rep, err := c.proRepo.GetLeaksAudit(ctx, userID, 1); err == nil && rep != nil && rep.Total12M > 0 {
+		_, _ = c.attention.ShouldDeliver(ctx, service.AttentionCandidate{
+			UserID:       userID,
+			SourceWorker: "finance_trigger",
+			Category:     "financas",
+			Urgency:      "normal",
+			DedupKey:     fmt.Sprintf("finance_leak:%s:%.2f", now.Format("2006-01"), rep.Total12M),
+			Title:        "Tarifa ou juro detectado",
+			Body:         fmt.Sprintf("Você teve R$ %.2f em tarifas, juros ou IOF neste ciclo.", rep.Total12M),
+			Now:          now,
+		})
+	}
+
+	// 6. F11: Entrega programada do Raio-X Financeiro (dia 1º >= 09h ou domingo >= 19h)
+	finSvc := &FinanceService{repo: c.finRepo, proRepo: c.proRepo, db: c.db}
+	if now.Day() == 1 && now.Hour() >= 9 {
+		if rx, err := finSvc.GetFinanceRaioX(ctx, userID, "monthly", now.AddDate(0, -1, 0).Format("2006-01"), now); err == nil && rx != nil {
+			_, _ = c.attention.ShouldDeliver(ctx, service.AttentionCandidate{
+				UserID:       userID,
+				SourceWorker: "finance_trigger",
+				Category:     "financas",
+				Urgency:      "normal",
+				DedupKey:     "finance_raiox_monthly:" + rx.RefMonth,
+				Title:        "Raio-X Financeiro de " + rx.RefMonth,
+				Body:         fmt.Sprintf("Poupança de %.1f%% · %d limite(s) cumprido(s). %s", rx.SavingsRatePct, rx.LimitsMet, rx.RecommendedAction),
+				Now:          now,
+			})
+		}
+	} else if now.Weekday() == time.Sunday && now.Hour() >= 19 {
+		if rx, err := finSvc.GetFinanceRaioX(ctx, userID, "weekly", now.Format("2006-01"), now); err == nil && rx != nil {
+			y, w := now.ISOWeek()
+			_, _ = c.attention.ShouldDeliver(ctx, service.AttentionCandidate{
+				UserID:       userID,
+				SourceWorker: "finance_trigger",
+				Category:     "financas",
+				Urgency:      "low",
+				DedupKey:     fmt.Sprintf("finance_raiox_weekly:%04d-W%02d", y, w),
+				Title:        "Pulso Financeiro da Semana",
+				Body:         fmt.Sprintf("Saldo líquido de R$ %.2f · %s", rx.NetSavings, rx.RecommendedAction),
+				Now:          now,
+			})
+		}
+	}
 }

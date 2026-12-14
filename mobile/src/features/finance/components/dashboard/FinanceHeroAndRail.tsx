@@ -6,18 +6,20 @@ import { tabularNumbers } from '../../../../theme/tokens';
 import { useTheme } from '../../../../context/ThemeContext';
 import { hapticFeedback } from '../../../../theme/motion';
 import { CountUpText } from '../../../../theme/vitoMotion';
-import type { FinanceAccount, FinanceConnection } from '../../types/finance';
+import type { FinanceAccount, FinanceConnection, FinanceWealthSummary } from '../../types/finance';
 import { getBankBrand, partitionBankAccounts } from '../../utils/bankBrands';
 import { formatBRL, maskBRL, withHexAlpha } from '../../utils/financeHelpers';
 
 interface FinanceHeroAndRailProps {
   totalBalance: number;
+  wealthSummary?: FinanceWealthSummary | null;
   monthSurplus: number;
   connectionsCount: number;
   accounts: FinanceAccount[];
   connections: FinanceConnection[];
   isPrivacyHidden: boolean;
   onPressConnections: () => void;
+  onPressWealth?: () => void;
   onPressAddBank: () => void;
   onSelectAccount: (account: FinanceAccount) => void;
 }
@@ -42,16 +44,19 @@ function resolveBankIconId(name: string): string {
 
 export const FinanceHeroAndRail: React.FC<FinanceHeroAndRailProps> = ({
   totalBalance,
+  wealthSummary,
   monthSurplus,
   connectionsCount,
   accounts,
   connections,
   isPrivacyHidden,
   onPressConnections,
+  onPressWealth,
   onPressAddBank,
   onSelectAccount,
 }) => {
   const { colors } = useTheme();
+  const [heroMode, setHeroMode] = React.useState<'cash' | 'wealth'>('cash');
   const { bankAccounts } = partitionBankAccounts(accounts);
   const currentMonth = MONTH_NAMES_LOWER[new Date().getMonth()];
 
@@ -76,17 +81,44 @@ export const FinanceHeroAndRail: React.FC<FinanceHeroAndRailProps> = ({
 
   return (
     <View>
-      {/* Bloco 1: .fx-hero (saldo aberto sem borda + pill delta + status sync) */}
+      {/* Bloco 1: .fx-hero (saldo aberto sem borda + pílula Saldo | Patrimônio + chip reserva) */}
       <View style={styles.hero}>
-        <Text style={[styles.lab, { color: colors.muted }]}>Saldo em contas</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <Text style={[styles.lab, { color: colors.muted }]}>
+            {heroMode === 'wealth' ? 'Patrimônio líquido' : 'Saldo em contas'}
+          </Text>
+          {wealthSummary && (
+            <View style={{ flexDirection: 'row', backgroundColor: colors.surf, borderRadius: 999, padding: 2 }}>
+              <TouchableOpacity
+                style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: heroMode === 'cash' ? colors.ink : 'transparent' }}
+                onPress={() => setHeroMode('cash')}
+              >
+                <Text style={{ fontSize: 11, fontWeight: '600', color: heroMode === 'cash' ? colors.bg : colors.muted }}>Saldo</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: heroMode === 'wealth' ? colors.ink : 'transparent' }}
+                onPress={() => setHeroMode('wealth')}
+              >
+                <Text style={{ fontSize: 11, fontWeight: '600', color: heroMode === 'wealth' ? colors.bg : colors.muted }}>Patrimônio</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
         <CountUpText
-          value={totalBalance}
+          value={heroMode === 'wealth' && wealthSummary ? wealthSummary.net_worth : totalBalance}
           decimals={2}
           prefix="R$ "
           privacyHidden={isPrivacyHidden}
           maskedText="R$ •••••"
           style={[styles.sal, tabularNumbers, { color: colors.ink }]}
         />
+        {wealthSummary && (wealthSummary.emergency_fund_months > 0 || heroMode === 'wealth') && onPressWealth && (
+          <TouchableOpacity onPress={onPressWealth} style={{ alignSelf: 'flex-start', marginBottom: 10, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: colors.surf }}>
+            <Text style={{ fontSize: 12, fontWeight: '600', color: colors.muted }}>
+              Reserva: {isPrivacyHidden ? '•• meses' : `${wealthSummary.emergency_fund_months.toFixed(1)} meses`} · Ver detalhes
+            </Text>
+          </TouchableOpacity>
+        )}
 
         <View style={styles.metaRow}>
           <View
@@ -184,9 +216,16 @@ export const FinanceHeroAndRail: React.FC<FinanceHeroAndRailProps> = ({
                 )}
               </View>
 
-              <Text style={[styles.accName, { color: colors.muted }]} numberOfLines={1}>
-                {acc.name || brand.name}
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <Text style={[styles.accName, { color: colors.muted, flexShrink: 1 }]} numberOfLines={1}>
+                  {acc.name || brand.name}
+                </Text>
+                {acc.source === 'MANUAL' && (
+                  <View style={{ paddingHorizontal: 5, paddingVertical: 1, borderRadius: 5, backgroundColor: colors.bg }}>
+                    <Text style={{ fontSize: 9.5, fontWeight: '600', color: colors.muted }}>Manual</Text>
+                  </View>
+                )}
+              </View>
               <CountUpText
                 value={acc.balance}
                 decimals={2}

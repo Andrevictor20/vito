@@ -4,6 +4,7 @@ import * as Notifications from 'expo-notifications';
 import { DOCK_TABS, type DockTabType } from '../components/common/FloatingTabBar';
 import { Header, HeaderRoundButton } from '../components/common/Header';
 import { chatPromptBus, dataSync, tabNavigationBus } from '../services/dataSync';
+import { runFinanceSync } from '../features/finance/services/financeSyncRunner';
 import { BotsScreen } from '../features/bots/screens/BotsScreen';
 import { ChatScreen, ChatScreenRef } from '../features/chat/screens/ChatScreen';
 import type { MainTabType } from '../utils/navigation/pagerNavigation';
@@ -93,8 +94,23 @@ export const ChatTabScreen: React.FC<{
 
 export const useRadarPushSync = (onSelectTab: (tab: MainTabType) => void) => {
   useEffect(() => {
+    const bootTimer = setTimeout(() => {
+      void runFinanceSync({ mode: 'quick_sync', isBackground: true }).then((report) => {
+        if (!report.skippedByLock && (report.totalAccounts > 0 || report.totalTransactions > 0)) {
+          dataSync.notify('refresh_finance');
+        }
+      }).catch(() => {});
+    }, 3500);
+
     const subReceived = Notifications.addNotificationReceivedListener((n) => {
       const data = (n.request?.content?.data || {}) as Record<string, unknown>;
+      if (data.type === 'finance_pluggy_sync') {
+        void runFinanceSync({ mode: 'quick_sync', isBackground: true }).then((report) => {
+          if (!report.skippedByLock) {
+            dataSync.notify('refresh_finance');
+          }
+        }).catch(() => {});
+      }
       if (data.type === 'RADAR_TRIGGERED') {
         dataSync.notify('refresh_triggers');
       }
@@ -124,6 +140,7 @@ export const useRadarPushSync = (onSelectTab: (tab: MainTabType) => void) => {
       }
     });
     return () => {
+      clearTimeout(bootTimer);
       subReceived.remove();
       subResponse.remove();
     };

@@ -68,6 +68,7 @@ type Config struct {
 	FinanceHandler          *finance.FinanceHandler
 	FinanceLimitHandler     *finance.FinanceLimitHandler
 	FinanceAnalyticsHandler *finance.FinanceAnalyticsHandler
+	PluggyWebhookHandler    *finance.PluggyWebhookHandler
 	AuthSvc                 *service.AuthService
 	// AllowedOrigins restringe o CORS (SEC-03). Vazio = ["*"] apenas fora
 	// de produção (dev/testes); em produção, vazio nega origens (fail-closed).
@@ -174,6 +175,9 @@ func (s *Server) registerRoutes() {
 			if c.TelegramHandler != nil {
 				c.TelegramHandler.RegisterPublicRoutes(r)
 			}
+			if c.PluggyWebhookHandler != nil {
+				r.Post("/webhooks/pluggy", c.PluggyWebhookHandler.HandleWebhook)
+			}
 
 			if c.AuthSvc != nil {
 				r.Group(func(protected chi.Router) {
@@ -209,6 +213,11 @@ func (s *Server) registerRoutes() {
 					c.P2PHandler.RegisterRoutes(protected)
 					c.ChatHandler.RegisterRoutes(protected)
 					finance.RegisterRoutes(protected, c.FinanceHandler, c.FinanceLimitHandler, c.FinanceAnalyticsHandler)
+					if c.PluggyWebhookHandler != nil {
+						protected.Get("/finance/webhook-config", c.PluggyWebhookHandler.GetWebhookConfig)
+						protected.Put("/finance/webhook-config", c.PluggyWebhookHandler.UpdateWebhookConfig)
+						protected.Post("/finance/webhook-config/rotate", c.PluggyWebhookHandler.RotateWebhookSecret)
+					}
 					c.BotHandler.RegisterRoutes(protected)
 					c.AIProviderHandler.RegisterRoutes(protected)
 					handler.RegisterNotificationRoutes(protected, c.NotifHandler, c.NotifInboxHandler)

@@ -95,13 +95,18 @@ func (r *sqliteFinanceRepo) ListTransactions(ctx context.Context, userID string,
 		limit = 50
 	}
 	query := `
-		SELECT id, user_id, account_id, pluggy_transaction_id, description,
-		       clean_merchant_name, amount, transaction_type, payment_method,
-		       category, is_recurring, occurred_at, created_at,
-		       installment_number, total_installments, payment_type, mcc, tx_status
-		FROM finance_transactions
-		WHERE user_id = ?
-		ORDER BY occurred_at DESC
+		SELECT t.id, t.user_id, t.account_id, t.pluggy_transaction_id, t.description,
+		       t.clean_merchant_name, t.amount, t.transaction_type, t.payment_method,
+		       t.category, t.is_recurring, t.occurred_at, t.created_at,
+		       t.installment_number, t.total_installments, t.payment_type, t.mcc, t.tx_status,
+		       COALESCE(t.source, 'OPEN_FINANCE'), COALESCE(t.is_internal_transfer, 0),
+		       COALESCE(t.exclude_from_totals, 0), COALESCE(t.linked_transaction_id, ''),
+		       COALESCE(t.tax_deductible_category, ''),
+		       (SELECT COUNT(*) FROM finance_transaction_splits sp WHERE sp.transaction_id = t.id),
+		       (SELECT COALESCE(SUM(rl.reimbursed_amount), 0) FROM finance_reimbursement_links rl WHERE rl.expense_tx_id = t.id)
+		FROM finance_transactions t
+		WHERE t.user_id = ?
+		ORDER BY t.occurred_at DESC
 		LIMIT ? OFFSET ?
 	`
 	rows, err := r.db.QueryContext(ctx, query, userID, limit, offset)
@@ -115,7 +120,7 @@ func (r *sqliteFinanceRepo) ListTransactions(ctx context.Context, userID string,
 		var t domain.FinanceTransaction
 		var clean sql.NullString
 		var payMethod sql.NullString
-		var isRec int
+		var isRec, isInternal, excludeTot int
 		var instNum, instTotal, mcc sql.NullInt64
 		var payType, status sql.NullString
 		err := rows.Scan(
@@ -123,12 +128,20 @@ func (r *sqliteFinanceRepo) ListTransactions(ctx context.Context, userID string,
 			&clean, &t.Amount, &t.TransactionType, &payMethod,
 			&t.Category, &isRec, &t.OccurredAt, &t.CreatedAt,
 			&instNum, &instTotal, &payType, &mcc, &status,
+			&t.Source, &isInternal, &excludeTot, &t.LinkedTransactionID, &t.TaxDeductibleCategory,
+			&t.SplitCount, &t.ReimbursedAmount,
 		)
 		if err != nil {
 			return nil, err
 		}
 		applyTxCardMeta(&t, instNum, instTotal, mcc, payType, status)
 		t.IsRecurring = (isRec == 1)
+		t.IsInternalTransfer = (isInternal == 1)
+		t.ExcludeFromTotals = (excludeTot == 1)
+		if t.ReimbursedAmount > 0 && t.Amount < 0 {
+			net := math.Max(0, math.Abs(t.Amount)-t.ReimbursedAmount)
+			t.NetAmount = &net
+		}
 		if clean.Valid {
 			t.CleanMerchantName = clean.String
 		}
@@ -238,44 +251,72 @@ func (r *sqliteFinanceRepo) GetFinancialSummary(ctx context.Context, userID stri
 	}
 	summary.OpenInvoicesTotal = creditSum
 
-	// 3. Despesas e Receitas do Mês Atual
+	// 3. Despesas e Receitas do Mês Atual (respeitando F1 anti-dupla contagem e F2 reembolso líquido)
 	err = r.db.QueryRowContext(ctx, `
-		SELECT COALESCE(SUM(ABS(amount)), 0.0)
-		FROM finance_transactions
-		WHERE user_id = ? AND occurred_at >= ? AND occurred_at < ?
-		  AND (amount < 0 OR transaction_type = 'DEBIT')
+		SELECT COALESCE(SUM(
+			MAX(0.0, ABS(t.amount) - COALESCE((SELECT SUM(rl.reimbursed_amount) FROM finance_reimbursement_links rl WHERE rl.expense_tx_id = t.id), 0.0))
+		), 0.0)
+		FROM finance_transactions t
+		WHERE t.user_id = ? AND t.occurred_at >= ? AND t.occurred_at < ?
+		  AND (t.amount < 0 OR t.transaction_type = 'DEBIT')
+		  AND COALESCE(t.exclude_from_totals, 0) = 0
 	`, userID, startOfMonth, startOfNextMonth).Scan(&summary.MonthExpenses)
 	if err != nil {
 		return nil, err
 	}
 
 	err = r.db.QueryRowContext(ctx, `
-		SELECT COALESCE(SUM(amount), 0.0)
-		FROM finance_transactions
-		WHERE user_id = ? AND occurred_at >= ? AND occurred_at < ?
-		  AND (amount > 0 OR transaction_type = 'CREDIT')
+		SELECT COALESCE(SUM(t.amount), 0.0)
+		FROM finance_transactions t
+		WHERE t.user_id = ? AND t.occurred_at >= ? AND t.occurred_at < ?
+		  AND (t.amount > 0 OR t.transaction_type = 'CREDIT')
+		  AND COALESCE(t.exclude_from_totals, 0) = 0
 	`, userID, startOfMonth, startOfNextMonth).Scan(&summary.MonthIncome)
 	if err != nil {
 		return nil, err
 	}
 
-	// 4. Safe-to-Spend Diário
-	sobraPrevista := summary.ConsolidatedBalance - summary.OpenInvoicesTotal
+	// 4. Safe-to-Spend Diário (F9: abate boletos PENDING/OVERDUE do mês corrente)
+	var pendingBillsMonth float64
+	monthStartStr := startOfMonth.Format("2006-01-02")
+	monthEndStr := startOfNextMonth.Format("2006-01-02")
+	_ = r.db.QueryRowContext(ctx, `
+		SELECT COALESCE(SUM(amount), 0.0)
+		FROM finance_payable_bills
+		WHERE user_id = ? AND status IN ('PENDING', 'OVERDUE')
+		  AND due_date >= ? AND due_date < ?
+	`, userID, monthStartStr, monthEndStr).Scan(&pendingBillsMonth)
+
+	sobraPrevista := summary.ConsolidatedBalance - summary.OpenInvoicesTotal - pendingBillsMonth
 	if sobraPrevista > 0 {
 		summary.SafeToSpendDaily = math.Round((sobraPrevista/float64(daysRemaining))*100) / 100
 	} else {
 		summary.SafeToSpendDaily = 0.0
 	}
 
-	// 5. Gastos por Categoria no mês
+	// 5. Gastos por Categoria no mês (considera splits F2 quando existem e abate reembolsos)
 	catRows, err := r.db.QueryContext(ctx, `
-		SELECT category, COALESCE(SUM(ABS(amount)), 0.0) as cat_total
-		FROM finance_transactions
-		WHERE user_id = ? AND occurred_at >= ? AND occurred_at < ?
-		  AND (amount < 0 OR transaction_type = 'DEBIT')
-		GROUP BY category
+		SELECT cat, COALESCE(SUM(eff_amt), 0.0) as cat_total
+		FROM (
+			SELECT t.category AS cat,
+			       MAX(0.0, ABS(t.amount) - COALESCE((SELECT SUM(rl.reimbursed_amount) FROM finance_reimbursement_links rl WHERE rl.expense_tx_id = t.id), 0.0)) AS eff_amt
+			FROM finance_transactions t
+			WHERE t.user_id = ? AND t.occurred_at >= ? AND t.occurred_at < ?
+			  AND (t.amount < 0 OR t.transaction_type = 'DEBIT')
+			  AND COALESCE(t.exclude_from_totals, 0) = 0
+			  AND NOT EXISTS (SELECT 1 FROM finance_transaction_splits sp WHERE sp.transaction_id = t.id)
+			UNION ALL
+			SELECT sp.category AS cat,
+			       ABS(sp.amount) AS eff_amt
+			FROM finance_transaction_splits sp
+			JOIN finance_transactions t ON t.id = sp.transaction_id
+			WHERE t.user_id = ? AND t.occurred_at >= ? AND t.occurred_at < ?
+			  AND (t.amount < 0 OR t.transaction_type = 'DEBIT')
+			  AND COALESCE(t.exclude_from_totals, 0) = 0
+		)
+		GROUP BY cat
 		ORDER BY cat_total DESC
-	`, userID, startOfMonth, startOfNextMonth)
+	`, userID, startOfMonth, startOfNextMonth, userID, startOfMonth, startOfNextMonth)
 	if err == nil {
 		defer catRows.Close()
 		for catRows.Next() {

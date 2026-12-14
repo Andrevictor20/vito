@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"github.com/andrevmp/vito/backend/internal/platform/database"
+	"math"
 	"strings"
 	"time"
 
@@ -41,45 +42,53 @@ func (r *sqliteFinanceAnalyticsRepo) SearchTransactions(ctx context.Context, use
 		offset = 0
 	}
 
-	where := []string{"user_id = ?"}
+	where := []string{"t.user_id = ?"}
 	args := []any{userID}
 
+	if filter.HideTransfers {
+		where = append(where, "COALESCE(t.exclude_from_totals, 0) = 0")
+	}
 	if q := strings.TrimSpace(filter.Query); q != "" {
 		pat := "%" + strings.ToLower(q) + "%"
-		where = append(where, "(LOWER(description) LIKE ? OR LOWER(COALESCE(clean_merchant_name,'')) LIKE ? OR LOWER(COALESCE(category,'')) LIKE ?)")
+		where = append(where, "(LOWER(t.description) LIKE ? OR LOWER(COALESCE(t.clean_merchant_name,'')) LIKE ? OR LOWER(COALESCE(t.category,'')) LIKE ?)")
 		args = append(args, pat, pat, pat)
 	}
 	if filter.AccountID != "" {
-		where = append(where, "account_id = ?")
+		where = append(where, "t.account_id = ?")
 		args = append(args, filter.AccountID)
 	}
 	if filter.Category != "" {
-		where = append(where, "LOWER(category) = LOWER(?)")
+		where = append(where, "LOWER(t.category) = LOWER(?)")
 		args = append(args, filter.Category)
 	}
 	if filter.TxType != "" {
-		where = append(where, "UPPER(transaction_type) = UPPER(?)")
+		where = append(where, "UPPER(t.transaction_type) = UPPER(?)")
 		args = append(args, filter.TxType)
 	}
 	if filter.From != nil {
-		where = append(where, "occurred_at >= ?")
+		where = append(where, "t.occurred_at >= ?")
 		args = append(args, filter.From.UTC())
 	}
 	if filter.To != nil {
-		where = append(where, "occurred_at <= ?")
+		where = append(where, "t.occurred_at <= ?")
 		args = append(args, filter.To.UTC())
 	}
 
 	args = append(args, limit, offset)
 	query := `
-		SELECT id, user_id, COALESCE(account_id,''), pluggy_transaction_id, description,
-		       COALESCE(clean_merchant_name,''), amount, transaction_type,
-		       COALESCE(payment_method,''), COALESCE(category,'Outros'), is_recurring,
-		       installment_number, total_installments, COALESCE(payment_type,''), mcc,
-		       COALESCE(tx_status,'POSTED'), occurred_at, created_at
-		FROM finance_transactions
+		SELECT t.id, t.user_id, COALESCE(t.account_id,''), t.pluggy_transaction_id, t.description,
+		       COALESCE(t.clean_merchant_name,''), t.amount, t.transaction_type,
+		       COALESCE(t.payment_method,''), COALESCE(t.category,'Outros'), t.is_recurring,
+		       t.installment_number, t.total_installments, COALESCE(t.payment_type,''), t.mcc,
+		       COALESCE(t.tx_status,'POSTED'), t.occurred_at, t.created_at,
+		       COALESCE(t.source,'OPEN_FINANCE'), COALESCE(t.is_internal_transfer,0),
+		       COALESCE(t.exclude_from_totals,0), COALESCE(t.linked_transaction_id,''),
+		       COALESCE(t.tax_deductible_category,''),
+		       (SELECT COUNT(*) FROM finance_transaction_splits sp WHERE sp.transaction_id = t.id),
+		       (SELECT COALESCE(SUM(rl.reimbursed_amount), 0) FROM finance_reimbursement_links rl WHERE rl.expense_tx_id = t.id)
+		FROM finance_transactions t
 		WHERE ` + strings.Join(where, " AND ") + `
-		ORDER BY occurred_at DESC
+		ORDER BY t.occurred_at DESC
 		LIMIT ? OFFSET ?
 	`
 	rows, err := r.db.QueryContext(ctx, query, args...)
@@ -91,7 +100,7 @@ func (r *sqliteFinanceAnalyticsRepo) SearchTransactions(ctx context.Context, use
 	var out []domain.FinanceTransaction
 	for rows.Next() {
 		var tx domain.FinanceTransaction
-		var rec int
+		var rec, isInt, excTot int
 		var instNum, totInst, mcc sql.NullInt64
 		if err := rows.Scan(
 			&tx.ID, &tx.UserID, &tx.AccountID, &tx.PluggyTransactionID, &tx.Description,
@@ -99,10 +108,18 @@ func (r *sqliteFinanceAnalyticsRepo) SearchTransactions(ctx context.Context, use
 			&tx.PaymentMethod, &tx.Category, &rec,
 			&instNum, &totInst, &tx.PaymentType, &mcc,
 			&tx.Status, &tx.OccurredAt, &tx.CreatedAt,
+			&tx.Source, &isInt, &excTot, &tx.LinkedTransactionID, &tx.TaxDeductibleCategory,
+			&tx.SplitCount, &tx.ReimbursedAmount,
 		); err != nil {
 			return nil, err
 		}
 		tx.IsRecurring = rec != 0
+		tx.IsInternalTransfer = isInt != 0
+		tx.ExcludeFromTotals = excTot != 0
+		if tx.ReimbursedAmount > 0 && tx.Amount < 0 {
+			net := math.Max(0, math.Abs(tx.Amount)-tx.ReimbursedAmount)
+			tx.NetAmount = &net
+		}
 		if instNum.Valid {
 			v := int(instNum.Int64)
 			tx.InstallmentNumber = &v
@@ -188,11 +205,12 @@ func (r *sqliteFinanceAnalyticsRepo) GetCashFlowAnalytics(ctx context.Context, u
 	}
 	start := time.Date(now.UTC().Year(), now.UTC().Month(), 1, 0, 0, 0, 0, time.UTC).AddDate(0, -(months - 1), 0)
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT strftime('%Y-%m', occurred_at) AS ym,
-		       COALESCE(SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END), 0) AS inc,
-		       COALESCE(SUM(CASE WHEN amount < 0 THEN ABS(amount) ELSE 0 END), 0) AS exp
-		FROM finance_transactions
-		WHERE user_id = ? AND occurred_at >= ?
+		SELECT strftime('%Y-%m', t.occurred_at) AS ym,
+		       COALESCE(SUM(CASE WHEN t.amount > 0 THEN t.amount ELSE 0 END), 0) AS inc,
+		       COALESCE(SUM(CASE WHEN t.amount < 0 THEN MAX(0.0, ABS(t.amount) - COALESCE((SELECT SUM(rl.reimbursed_amount) FROM finance_reimbursement_links rl WHERE rl.expense_tx_id = t.id), 0.0)) ELSE 0 END), 0) AS exp
+		FROM finance_transactions t
+		WHERE t.user_id = ? AND t.occurred_at >= ?
+		  AND COALESCE(t.exclude_from_totals, 0) = 0
 		GROUP BY ym
 		ORDER BY ym ASC
 	`, userID, start)

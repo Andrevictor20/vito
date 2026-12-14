@@ -1,10 +1,13 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { StyleSheet, View, Text, TouchableOpacity, ScrollView } from "react-native";
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { tokens, MD3Shapes, tabularNumbers } from "../../../../theme/tokens";
 import { useTheme } from "../../../../context/ThemeContext";
 import { VitoSheet } from "../../../../components/ui/VitoSheet";
 import { WeeklySummaryItem } from "../../utils/weeklySummaryCalculator";
+import { api } from "../../../../services/api";
+import type { FinanceRaioXSummary } from "../../../finance/types/finance";
+import { formatBRL } from "../../../finance/utils/financeHelpers";
 import { Event } from "../../../../types";
 
 interface WeeklyRaioXModalProps {
@@ -49,6 +52,19 @@ export const WeeklyRaioXModal: React.FC<WeeklyRaioXModalProps> = ({
   onOpenChatWithPrompt,
 }) => {
   const { colors } = useTheme();
+  const [finRaioX, setFinRaioX] = useState<FinanceRaioXSummary | null>(null);
+
+  useEffect(() => {
+    if (!visible) return;
+    let active = true;
+    void api.finance.getFinanceRaioX("weekly").then((res) => {
+      if (active && res) setFinRaioX(res);
+    });
+    return () => {
+      active = false;
+    };
+  }, [visible]);
+
   if (!selectedWeek) return null;
 
   const holidayDays = getHolidayDayIndices(selectedWeek, allEvents);
@@ -215,6 +231,25 @@ export const WeeklyRaioXModal: React.FC<WeeklyRaioXModalProps> = ({
               ))}
             </View>
           </>
+        )}
+
+        {finRaioX && (
+          <View
+            style={[
+              styles.modalNarrativeBox,
+              { backgroundColor: colors.surfaceContainer, borderColor: colors.outlineVariant, marginTop: 12 },
+            ]}
+          >
+            <Text style={[styles.bentoTag, { color: colors.primary }]}>SAÚDE FINANCEIRA DA SEMANA</Text>
+            <Text style={[styles.modalNarrativeText, tabularNumbers, { color: colors.onSurface }]}>
+              Saldo: {formatBRL(finRaioX.net_savings)} · Poupança: {finRaioX.savings_rate_pct.toFixed(1)}% · Limites: {finRaioX.limits_met} cumpridos / {finRaioX.limits_breached} estourados
+            </Text>
+            {!!finRaioX.recommended_action && (
+              <Text style={[styles.tipText, { color: colors.onSurfaceVariant }]}>
+                {finRaioX.recommended_action}
+              </Text>
+            )}
+          </View>
         )}
 
         <TouchableOpacity

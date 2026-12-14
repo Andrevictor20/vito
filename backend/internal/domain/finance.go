@@ -62,6 +62,9 @@ type FinanceConnection struct {
 	LastSyncAt            *time.Time       `json:"last_sync_at,omitempty"`
 	LastAttemptAt         *time.Time       `json:"last_attempt_at,omitempty"`
 	LastBankRefreshAt     *time.Time       `json:"last_bank_refresh_at,omitempty"`
+	PluggyLastUpdatedAt   *time.Time       `json:"pluggy_last_updated_at,omitempty"`
+	NextAutoSyncAt        *time.Time       `json:"next_auto_sync_at,omitempty"`
+	LastWebhookAt         *time.Time       `json:"last_webhook_at,omitempty"`
 	PluggyExecutionStatus string           `json:"pluggy_execution_status,omitempty"`
 	LastErrorCode         string           `json:"last_error_code,omitempty"`
 	LastErrorMessage      string           `json:"last_error_message,omitempty"`
@@ -79,6 +82,9 @@ type FinanceConnectionStatusUpdate struct {
 	LastErrorMessage      string           `json:"last_error_message,omitempty"`
 	LastAttemptAt         *time.Time       `json:"last_attempt_at,omitempty"`
 	LastBankRefreshAt     *time.Time       `json:"last_bank_refresh_at,omitempty"`
+	PluggyLastUpdatedAt   *time.Time       `json:"pluggy_last_updated_at,omitempty"`
+	NextAutoSyncAt        *time.Time       `json:"next_auto_sync_at,omitempty"`
+	LastWebhookAt         *time.Time       `json:"last_webhook_at,omitempty"`
 	ConsentExpiresAt      *time.Time       `json:"consent_expires_at,omitempty"`
 	ResetFailures         bool             `json:"reset_failures,omitempty"`
 }
@@ -100,6 +106,10 @@ type FinanceAccount struct {
 	ClosingDay           *int        `json:"closing_day,omitempty"` // dia do fechamento da fatura (cartão)
 	DueDay               *int        `json:"due_day,omitempty"`     // dia do vencimento da fatura (cartão)
 	MinimumPayment       *float64    `json:"minimum_payment,omitempty"`
+	Source               string      `json:"source,omitempty"` // OPEN_FINANCE | MANUAL
+	BrandKey             string      `json:"brand_key,omitempty"`
+	MonthlyCreditAmount  *float64    `json:"monthly_credit_amount,omitempty"`
+	MonthlyCreditDay     *int        `json:"monthly_credit_day,omitempty"`
 	UpdatedAt            time.Time   `json:"updated_at"`
 }
 
@@ -123,8 +133,16 @@ type FinanceTransaction struct {
 	InstallmentNumber *int   `json:"installment_number,omitempty"`
 	TotalInstallments *int   `json:"total_installments,omitempty"`
 	PaymentType       string `json:"payment_type,omitempty"` // INSTALLMENT, SINGLE
-	MCC               *int   `json:"mcc,omitempty"`
-	Status            string `json:"status,omitempty"` // PENDING, POSTED
+	MCC                   *int     `json:"mcc,omitempty"`
+	Status                string   `json:"status,omitempty"` // PENDING, POSTED
+	Source                string   `json:"source,omitempty"` // OPEN_FINANCE | MANUAL
+	IsInternalTransfer    bool     `json:"is_internal_transfer,omitempty"`
+	ExcludeFromTotals     bool     `json:"exclude_from_totals,omitempty"`
+	LinkedTransactionID   string   `json:"linked_transaction_id,omitempty"`
+	TaxDeductibleCategory string   `json:"tax_deductible_category,omitempty"`
+	NetAmount             *float64 `json:"net_amount,omitempty"`
+	SplitCount            int      `json:"split_count,omitempty"`
+	ReimbursedAmount      float64  `json:"reimbursed_amount,omitempty"`
 }
 
 // FinanceBudgetAndGoal representa um teto de gastos por categoria ou meta de economia.
@@ -206,11 +224,15 @@ type FinanceSyncPayload struct {
 	Status                ConnectionStatus     `json:"status,omitempty"`
 	PluggyExecutionStatus string               `json:"pluggy_execution_status,omitempty"`
 	LastBankRefreshAt     *time.Time           `json:"last_bank_refresh_at,omitempty"`
+	PluggyLastUpdatedAt   *time.Time           `json:"pluggy_last_updated_at,omitempty"`
+	NextAutoSyncAt        *time.Time           `json:"next_auto_sync_at,omitempty"`
 	ConsentExpiresAt      *time.Time           `json:"consent_expires_at,omitempty"`
 	LastErrorCode         string               `json:"last_error_code,omitempty"`
 	LastErrorMessage      string               `json:"last_error_message,omitempty"`
 	Accounts              []FinanceAccount     `json:"accounts"`
 	Transactions          []FinanceTransaction `json:"transactions"`
+	Investments           []FinanceInvestment  `json:"investments,omitempty"`
+	Loans                 []FinanceLoan        `json:"loans,omitempty"`
 }
 
 // FinanceByokBackup representa o blob opaco cifrado no cliente contendo as chaves BYOK do usuário.

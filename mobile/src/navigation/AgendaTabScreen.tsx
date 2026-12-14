@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { View, StyleSheet, Text, TouchableOpacity } from 'react-native';
+import { View, StyleSheet, Text, TouchableOpacity, DeviceEventEmitter } from 'react-native';
 import { Header, HeaderRoundButton } from '../components/common/Header';
 import { ExecutiveSummariesHubView } from '../features/calendar/screens/ExecutiveSummariesHubView';
 import { FullMonthCalendarView } from '../features/calendar/components/FullMonthCalendarView';
 import { AgendaView } from '../features/calendar/components/AgendaView';
 import { AgendaFilterModal } from '../features/calendar/components/AgendaFilterModal';
+import { FinanceCalendarEventSheet } from '../features/calendar/components/FinanceCalendarEventSheet';
 import { BookingScreen } from '../features/calendar/screens/BookingScreen';
 import { TasksScreen } from '../features/tasks/screens/TasksScreen';
 import { SmartActionSheetModal } from '../components/ui/SmartActionSheetModal';
@@ -72,6 +73,7 @@ export const AgendaTabScreen: React.FC<AgendaTabScreenProps> = ({
   const [filters, setFilters] = useState<AgendaFilterState>(DEFAULT_AGENDA_FILTER);
   const [filterModalVisible, setFilterModalVisible] = useState(false);
   const [actionEvent, setActionEvent] = useState<Event | null>(null);
+  const [financeEvent, setFinanceEvent] = useState<Event | null>(null);
 
   const activeFilterCount = countActiveAgendaFilters(filters);
   const isFiltering = activeFilterCount > 0 || !!filters.query;
@@ -88,11 +90,15 @@ export const AgendaTabScreen: React.FC<AgendaTabScreenProps> = ({
   }, [showSummaries, showFullCalendar, onSubViewChange]);
 
   useEffect(() => {
-    onModalChange(filterModalVisible || !!actionEvent);
-  }, [filterModalVisible, actionEvent, onModalChange]);
+    onModalChange(filterModalVisible || !!actionEvent || !!financeEvent);
+  }, [filterModalVisible, actionEvent, financeEvent, onModalChange]);
 
-  // Ação contextual de evento via Vito Action Sheet inteligente
+  // Ação contextual de evento via Vito Action Sheet inteligente (ou sheet financeiro F12)
   const handleEventAction = useCallback((item: Event) => {
+    if (item.source === 'vito_finance' || item.category === 'finance') {
+      setFinanceEvent(item);
+      return;
+    }
     setActionEvent(item);
   }, []);
 
@@ -289,6 +295,15 @@ export const AgendaTabScreen: React.FC<AgendaTabScreenProps> = ({
         filters={filters}
         onFiltersChange={setFilters}
         resultCount={totalResultsCount}
+      />
+
+      {/* Modal de Ações Rápidas para Marcos Financeiros na Agenda (F12) */}
+      <FinanceCalendarEventSheet
+        visible={!!financeEvent}
+        event={financeEvent}
+        onClose={() => setFinanceEvent(null)}
+        onOpenFinance={() => DeviceEventEmitter.emit('vito:open-finance')}
+        onAskVito={(prompt) => chatPromptBus.askAssistant(prompt)}
       />
 
       {/* Modal de Ações Contextuais Inteligentes (Padrão Vito) */}

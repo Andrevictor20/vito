@@ -12,6 +12,7 @@ const (
 	LimitScopeMerchant      SpendingLimitScope = "MERCHANT"
 	LimitScopeGlobalMonthly SpendingLimitScope = "GLOBAL_MONTHLY"
 	LimitScopeSavingsGoal   SpendingLimitScope = "SAVINGS_GOAL"
+	LimitScopeTag           SpendingLimitScope = "TAG"
 )
 
 // LimitPeriodType define a janela temporal de apuração do limite.
@@ -44,11 +45,16 @@ type FinanceLimitRule struct {
 	RepeatOverStepPct  int                `json:"repeat_over_step_percent"`
 	PaceAlertEnabled   bool               `json:"pace_alert_enabled"`
 	NotifyChannels     []string           `json:"notify_channels"`
-	IncludePending     bool               `json:"include_pending"`
-	IsActive           bool               `json:"is_active"`
-	MutedUntil         *time.Time         `json:"muted_until,omitempty"`
-	CreatedAt          time.Time          `json:"created_at"`
-	UpdatedAt          time.Time          `json:"updated_at"`
+	IncludePending      bool               `json:"include_pending"`
+	IsActive            bool               `json:"is_active"`
+	MutedUntil          *time.Time         `json:"muted_until,omitempty"`
+	TagID               string             `json:"tag_id,omitempty"`
+	RolloverEnabled     bool               `json:"rollover_enabled,omitempty"`
+	RolloverMode        string             `json:"rollover_mode,omitempty"` // POSITIVE_ONLY | CARRY_BOTH
+	RolloverCap         *float64           `json:"rollover_cap,omitempty"`
+	RolloverCarryAmount float64            `json:"rollover_carry_amount,omitempty"`
+	CreatedAt           time.Time          `json:"created_at"`
+	UpdatedAt           time.Time          `json:"updated_at"`
 }
 
 // FinanceLimitStatus combina a regra de limite com o consumo calculado em SQL/Go.
@@ -57,6 +63,8 @@ type FinanceLimitStatus struct {
 	PeriodKey       string               `json:"period_key"`
 	CycleStart      time.Time            `json:"cycle_start"`
 	CycleEnd        time.Time            `json:"cycle_end"`
+	EffectiveLimit  float64              `json:"effective_limit"`
+	RolloverCarry   float64              `json:"rollover_carry"`
 	SpentAmount     float64              `json:"spent_amount"`
 	PercentUsed     float64              `json:"percent_used"`
 	RemainingAmount float64              `json:"remaining_amount"`
@@ -93,14 +101,15 @@ type FinanceLimitAlertEvent struct {
 
 // FinanceTransactionFilter parametriza busca paginada no extrato analítico.
 type FinanceTransactionFilter struct {
-	Query     string
-	AccountID string
-	Category  string
-	TxType    string
-	From      *time.Time
-	To        *time.Time
-	Limit     int
-	Offset    int
+	Query        string
+	AccountID    string
+	Category     string
+	TxType       string
+	HideTransfers bool
+	From         *time.Time
+	To           *time.Time
+	Limit        int
+	Offset       int
 }
 
 // FinanceRecategorizeRequest redefine a categoria de uma transação e opcionalmente cria regra por merchant.

@@ -43,19 +43,65 @@ const EXTRACT_FILTERS: ReadonlyArray<{ key: ExtractFilterKey; label: string }> =
   { key: 'pix', label: 'Pix' },
 ];
 
-export const ExtractSubView: React.FC<SubViewCommonProps> = ({
+export const ExtractSubView: React.FC<SubViewCommonProps & {
+  onSelectTransaction?: (tx: FinanceTransaction) => void;
+  onOpenManualExpense?: () => void;
+  onOpenTaxFolder?: () => void;
+}> = ({
   transactions,
   isPrivacyHidden,
   onAskVito,
+  onSelectTransaction,
+  onOpenManualExpense,
+  onOpenTaxFolder,
 }) => {
   const { colors, isDark } = useTheme();
   const [filter, setFilter] = useState<ExtractFilterKey>('all');
+  const [hideTransfers, setHideTransfers] = useState(true);
 
-  const filtered = filterExtractTransactions(transactions, filter);
+  const visibleTxs = hideTransfers
+    ? transactions.filter((t) => !t.exclude_from_totals && !t.is_internal_transfer)
+    : transactions;
+  const filtered = filterExtractTransactions(visibleTxs, filter);
   const groups = groupTransactionsByDay(filtered);
 
   return (
     <View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, gap: 8 }}>
+        <TouchableOpacity
+          style={[
+            styles.filterChip,
+            {
+              backgroundColor: hideTransfers ? colors.ink : colors.surf,
+              borderColor: hideTransfers ? colors.ink : colors.hairline,
+            },
+          ]}
+          onPress={() => setHideTransfers((p) => !p)}
+          activeOpacity={0.78}
+        >
+          <Text style={[styles.filterChipText, { color: hideTransfers ? colors.bg : colors.ink }]}>
+            {hideTransfers ? 'Ocultar transferências' : 'Mostrando tudo'}
+          </Text>
+        </TouchableOpacity>
+        {onOpenManualExpense && (
+          <TouchableOpacity
+            style={[styles.filterChip, { backgroundColor: colors.surf, borderColor: colors.hairline }]}
+            onPress={onOpenManualExpense}
+            activeOpacity={0.78}
+          >
+            <Text style={[styles.filterChipText, { color: colors.ink }]}>+ Gasto manual</Text>
+          </TouchableOpacity>
+        )}
+        {onOpenTaxFolder && (
+          <TouchableOpacity
+            style={[styles.filterChip, { backgroundColor: colors.surf, borderColor: colors.hairline }]}
+            onPress={onOpenTaxFolder}
+            activeOpacity={0.78}
+          >
+            <Text style={[styles.filterChipText, { color: colors.ink }]}>IRPF</Text>
+          </TouchableOpacity>
+        )}
+      </View>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -106,11 +152,15 @@ export const ExtractSubView: React.FC<SubViewCommonProps> = ({
                       styles.txRow,
                       idx > 0 && { borderTopWidth: 1, borderTopColor: colors.line },
                     ]}
-                    onPress={() =>
-                      onAskVito(
-                        `Me explique ou ajude a recategorizar este lançamento: "${merchantName}" (${formatBRL(tx.amount)})`
-                      )
-                    }
+                    onPress={() => {
+                      if (onSelectTransaction) {
+                        onSelectTransaction(tx);
+                      } else {
+                        onAskVito(
+                          `Me explique ou ajude a recategorizar este lançamento: "${merchantName}" (${formatBRL(tx.amount)})`
+                        );
+                      }
+                    }}
                     activeOpacity={0.75}
                   >
                     <TransactionSemanticBadge
@@ -123,11 +173,27 @@ export const ExtractSubView: React.FC<SubViewCommonProps> = ({
                       size={38}
                     />
                     <View style={styles.rowBody}>
-                      <Text style={[styles.rowTitle, { color: colors.ink }]} numberOfLines={1}>
-                        {merchantName}
-                      </Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <Text style={[styles.rowTitle, { color: colors.ink, flexShrink: 1 }]} numberOfLines={1}>
+                          {merchantName}
+                        </Text>
+                        {tx.status === 'PENDING' && (
+                          <View style={{ backgroundColor: colors.surf, borderColor: colors.hairline, borderWidth: 1, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6 }}>
+                            <Text style={{ fontSize: 10, fontWeight: '600', color: colors.orange }}>Pendente</Text>
+                          </View>
+                        )}
+                        {tx.is_internal_transfer && (
+                          <View style={{ backgroundColor: colors.surf, borderColor: colors.hairline, borderWidth: 1, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6 }}>
+                            <Text style={{ fontSize: 10, fontWeight: '600', color: colors.muted }}>Transf. interna</Text>
+                          </View>
+                        )}
+                      </View>
                       <Text style={[styles.rowMeta, { color: colors.muted }]} numberOfLines={1}>
-                        {tx.category || 'Geral'} · {method === 'pix' ? 'Pix' : 'Cartão / Conta'}
+                        {tx.category || 'Geral'} · {method === 'pix' ? 'Pix' : tx.source === 'MANUAL' ? 'Manual' : 'Cartão / Conta'}
+                        {tx.split_count && tx.split_count > 1 ? ` · Dividido (${tx.split_count})` : ''}
+                        {typeof tx.net_amount === 'number' && tx.reimbursed_amount
+                          ? ` · Líq. ${maskBRL(isPrivacyHidden, formatBRL(tx.net_amount))}`
+                          : ''}
                       </Text>
                     </View>
                     <Text

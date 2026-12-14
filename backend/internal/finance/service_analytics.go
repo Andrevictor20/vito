@@ -104,3 +104,109 @@ func (s *FinanceService) GetInstallmentsOverview(ctx context.Context, userID str
 func (s *FinanceService) GetFinanceCalendar(ctx context.Context, userID string, from, to time.Time) ([]domain.FinanceCalendarEvent, error) {
 	return s.analyticsRepo.GetFinanceCalendar(ctx, userID, from, to)
 }
+
+func (s *FinanceService) PatchTransaction(ctx context.Context, userID, txID string, in domain.FinanceTransactionPatchInput) error {
+	if s.proRepo == nil {
+		return domain.ErrFinanceInvalidPayload
+	}
+	if in.Category != nil && in.ApplyToMerchant && s.analyticsRepo != nil {
+		_, _ = s.analyticsRepo.RecategorizeTransaction(ctx, userID, txID, *in.Category, true)
+	}
+	if err := s.proRepo.PatchTransaction(ctx, userID, txID, in); err != nil {
+		return err
+	}
+	if s.onSyncComplete != nil {
+		go s.onSyncComplete(context.Background(), userID)
+	}
+	return nil
+}
+
+func (s *FinanceService) GetTransactionSplits(ctx context.Context, userID, txID string) ([]domain.FinanceTransactionSplit, error) {
+	if s.proRepo == nil {
+		return nil, domain.ErrFinanceInvalidPayload
+	}
+	return s.proRepo.GetTransactionSplits(ctx, userID, txID)
+}
+
+func (s *FinanceService) ReplaceTransactionSplits(ctx context.Context, userID, txID string, items []domain.FinanceTransactionSplitItem) ([]domain.FinanceTransactionSplit, error) {
+	if s.proRepo == nil {
+		return nil, domain.ErrFinanceInvalidPayload
+	}
+	splits, err := s.proRepo.ReplaceTransactionSplits(ctx, userID, txID, items)
+	if err == nil && s.onSyncComplete != nil {
+		go s.onSyncComplete(context.Background(), userID)
+	}
+	return splits, err
+}
+
+func (s *FinanceService) ListReimbursements(ctx context.Context, userID, txID string) ([]domain.FinanceReimbursementLink, error) {
+	if s.proRepo == nil {
+		return nil, domain.ErrFinanceInvalidPayload
+	}
+	return s.proRepo.ListReimbursements(ctx, userID, txID)
+}
+
+func (s *FinanceService) AddReimbursement(ctx context.Context, userID, expenseTxID string, in domain.FinanceReimbursementInput) (*domain.FinanceReimbursementLink, error) {
+	if s.proRepo == nil {
+		return nil, domain.ErrFinanceInvalidPayload
+	}
+	link, err := s.proRepo.AddReimbursement(ctx, userID, expenseTxID, in)
+	if err == nil && s.onSyncComplete != nil {
+		go s.onSyncComplete(context.Background(), userID)
+	}
+	return link, err
+}
+
+func (s *FinanceService) DeleteReimbursement(ctx context.Context, userID, expenseTxID, linkID string) error {
+	if s.proRepo == nil {
+		return domain.ErrFinanceInvalidPayload
+	}
+	err := s.proRepo.DeleteReimbursement(ctx, userID, expenseTxID, linkID)
+	if err == nil && s.onSyncComplete != nil {
+		go s.onSyncComplete(context.Background(), userID)
+	}
+	return err
+}
+
+func (s *FinanceService) ListReimbursementCandidates(ctx context.Context, userID, expenseTxID string) ([]domain.FinanceTransaction, error) {
+	if s.proRepo == nil {
+		return nil, domain.ErrFinanceInvalidPayload
+	}
+	return s.proRepo.ListReimbursementCandidates(ctx, userID, expenseTxID)
+}
+
+func (s *FinanceService) UpsertManualAccount(ctx context.Context, userID string, in domain.ManualAccountInput) (*domain.FinanceAccount, error) {
+	if s.proRepo == nil {
+		return nil, domain.ErrFinanceInvalidPayload
+	}
+	return s.proRepo.UpsertManualAccount(ctx, userID, in)
+}
+
+func (s *FinanceService) DeleteManualAccount(ctx context.Context, userID, accountID string) error {
+	if s.proRepo == nil {
+		return domain.ErrFinanceInvalidPayload
+	}
+	return s.proRepo.DeleteManualAccount(ctx, userID, accountID)
+}
+
+func (s *FinanceService) CreateManualTransaction(ctx context.Context, userID string, in domain.ManualTransactionInput) (*domain.FinanceTransaction, error) {
+	if s.proRepo == nil {
+		return nil, domain.ErrFinanceInvalidPayload
+	}
+	tx, err := s.proRepo.CreateManualTransaction(ctx, userID, in)
+	if err == nil && s.onSyncComplete != nil {
+		go s.onSyncComplete(context.Background(), userID)
+	}
+	return tx, err
+}
+
+func (s *FinanceService) DeleteManualTransaction(ctx context.Context, userID, txID string) error {
+	if s.proRepo == nil {
+		return domain.ErrFinanceInvalidPayload
+	}
+	err := s.proRepo.DeleteManualTransaction(ctx, userID, txID)
+	if err == nil && s.onSyncComplete != nil {
+		go s.onSyncComplete(context.Background(), userID)
+	}
+	return err
+}

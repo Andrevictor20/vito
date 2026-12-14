@@ -1,4 +1,3 @@
-import { api } from '../../../services/api';
 import type { FinanceAccount, FinanceConnection, FinanceSyncPayload } from '../types/finance';
 import {
   getItem,
@@ -8,7 +7,7 @@ import {
   type PluggyHttpOptions,
   type PluggyItem,
 } from './pluggyService';
-import * as byokStore from './byokStore';
+import { fetchInvestmentsAndLoans } from './pluggyWealthSync';
 
 /**
  * SyncEngine v2 (Edge-Sync Zero IP Leak):
@@ -17,7 +16,7 @@ import * as byokStore from './byokStore';
  * - Coleta incremental com overlap de 10 dias para capturar PENDING -> POSTED e estornos
  * - Auto-renova apiKey em 401 quando callback onRefreshApiKey é fornecido
  */
-export type SyncMode = 'quick_sync' | 'bank_refresh' | 'manual';
+export type SyncMode = 'quick_sync' | 'bank_refresh' | 'manual' | 'force_bank';
 
 export interface PluggySyncResult {
   accountsCount: number;
@@ -27,6 +26,10 @@ export interface PluggySyncResult {
   status: FinanceConnection['status'];
   needsReconnect?: boolean;
   skippedNoChange?: boolean;
+  pendingFollowUp?: boolean;
+  cooldownBlocked?: boolean;
+  pluggyLastUpdatedAt?: string;
+  nextAutoSyncAt?: string;
   errorMessage?: string;
 }
 
@@ -35,8 +38,12 @@ export interface SyncPluggyItemOptions {
   connectionId?: string;
   lastSyncAt?: string;
   lastBankRefreshAt?: string;
+  pluggyLastUpdatedAt?: string;
   isBackground?: boolean;
+  clientUserId?: string;
   onRefreshApiKey?: () => Promise<string>;
+  onUpdateStatusCallback?: (connectionId: string, update: import('../types/finance').FinanceConnectionStatusUpdate) => Promise<void>;
+  onSyncCompleteCallback?: (payload: FinanceSyncPayload) => Promise<unknown>;
   httpOptions?: PluggyHttpOptions;
 }
 
@@ -45,9 +52,9 @@ interface RawRecord {
 }
 
 const AUTO_REFRESH_COOLDOWN_MS = 2 * 60 * 60 * 1000;
-const MANUAL_REFRESH_COOLDOWN_MS = 15 * 60 * 1000;
+const MANUAL_REFRESH_COOLDOWN_MS = 60 * 60 * 1000;
 const INCREMENTAL_OVERLAP_MS = 10 * 24 * 60 * 60 * 1000;
-const POLL_DELAYS_MS = [2000, 4000, 6000, 10000];
+const POLL_DELAYS_MS = [2000, 3000, 5000, 8000, 10000, 12000];
 
 const RECURRING_PATTERNS = [
   /netflix/i, /spotify/i, /google/i, /prime/i, /amazon/i, /apple/i, /icloud/i,
@@ -104,15 +111,32 @@ async function fetchPluggyJson(
     resp = await exec(state.apiKey);
   }
   if (!resp.ok) {
-    throw new PluggyError('http', `Pluggy respondeu HTTP ${resp.status} em ${url.split('?')[0]}`, resp.status);
+    let codeDesc: string | undefined;
+    try {
+      const errBody = (await resp.json()) as { codeDescription?: string; code?: string; message?: string };
+      codeDesc = errBody?.codeDescription || errBody?.code || errBody?.message;
+    } catch {
+      // ignora corpo não JSON
+    }
+    if (resp.status === 409 || resp.status === 429) {
+      throw new PluggyError(
+        'rate_limited',
+        `Pluggy em cooldown (HTTP ${resp.status}) em ${url.split('?')[0]}`,
+        resp.status,
+        codeDesc,
+      );
+    }
+    throw new PluggyError('http', `Pluggy respondeu HTTP ${resp.status} em ${url.split('?')[0]}`, resp.status, codeDesc);
   }
   return (await resp.json()) as RawRecord | RawRecord[];
 }
 
-function shouldTriggerBankRefresh(mode: SyncMode, lastBankRefreshAt?: string): boolean {
+function shouldTriggerBankRefresh(mode: SyncMode, lastBankRefreshAt?: string, pluggyLastUpdatedAt?: string): boolean {
   if (mode === 'quick_sync') return false;
-  if (!lastBankRefreshAt) return true;
-  const lastMs = Date.parse(lastBankRefreshAt);
+  if (mode === 'force_bank') return true;
+  const referenceIso = lastBankRefreshAt || pluggyLastUpdatedAt;
+  if (!referenceIso) return true;
+  const lastMs = Date.parse(referenceIso);
   if (Number.isNaN(lastMs)) return true;
   const cooldown = mode === 'manual' ? MANUAL_REFRESH_COOLDOWN_MS : AUTO_REFRESH_COOLDOWN_MS;
   return Date.now() - lastMs >= cooldown;
@@ -122,23 +146,28 @@ async function refreshAndPollItem(
   resolved: string,
   state: { apiKey: string },
   options?: SyncPluggyItemOptions,
-): Promise<{ item: PluggyItem | null; refreshedAt?: string }> {
+): Promise<{ item: PluggyItem | null; refreshedAt?: string; cooldownBlocked: boolean }> {
   const mode = options?.mode ?? 'quick_sync';
   const sleepImpl = options?.httpOptions?.sleepImpl ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
   let refreshedAt: string | undefined;
+  let cooldownBlocked = false;
 
-  if (shouldTriggerBankRefresh(mode, options?.lastBankRefreshAt)) {
+  if (shouldTriggerBankRefresh(mode, options?.lastBankRefreshAt, options?.pluggyLastUpdatedAt)) {
     try {
       await fetchPluggyJson(`https://api.pluggy.ai/items/${encodeURIComponent(resolved)}`, state, options, {
         method: 'PATCH',
+        body: JSON.stringify({}),
       });
       refreshedAt = new Date().toISOString();
-    } catch {
-      // Se PATCH falhar por cota/conector, segue para leitura do item atual
+    } catch (err) {
+      if (err instanceof PluggyError && err.kind === 'rate_limited') {
+        cooldownBlocked = true;
+      }
+      // Segue para leitura do item atual mesmo se PATCH estiver em cooldown (409/429)
     }
   }
 
-  const maxBudgetMs = options?.isBackground ? 90_000 : 45_000;
+  const maxBudgetMs = options?.isBackground ? 90_000 : 60_000;
   const startedAt = Date.now();
   let item = await getItem(state.apiKey, resolved, options?.httpOptions?.fetchImpl).catch(() => null);
   let pollIdx = 0;
@@ -150,7 +179,7 @@ async function refreshAndPollItem(
     item = await getItem(state.apiKey, resolved, options?.httpOptions?.fetchImpl).catch(() => item);
   }
 
-  return { item, refreshedAt };
+  return { item, refreshedAt, cooldownBlocked };
 }
 
 export async function syncPluggyItem(
@@ -163,7 +192,7 @@ export async function syncPluggyItem(
   let resolved = itemId ? itemId.trim() : undefined;
   if (!resolved || resolved.startsWith('item_')) {
     try {
-      const clientUserId = await byokStore.getClientUserId().catch(() => '');
+      const clientUserId = options?.clientUserId ?? '';
       let items: PluggyItem[] = [];
       if (clientUserId) items = await listItems(keyState.apiKey, clientUserId).catch(() => []);
       if (!items || items.length === 0) items = await listItems(keyState.apiKey).catch(() => []);
@@ -182,21 +211,28 @@ export async function syncPluggyItem(
 
   onProgress?.(3);
 
-  const { item: itemDetails, refreshedAt } = await refreshAndPollItem(resolved, keyState, options);
+  const { item: itemDetails, refreshedAt, cooldownBlocked } = await refreshAndPollItem(resolved, keyState, options);
   const mappedStatus = mapPluggyStatus(itemDetails?.status);
   const instFallback = itemDetails?.connector?.name || 'Meu Pluggy';
 
   if (mappedStatus === 'WAITING_USER_INPUT' || mappedStatus === 'LOGIN_ERROR' || mappedStatus === 'OUTDATED') {
     if (options?.connectionId) {
-      await api.finance
-        .updateConnectionStatus(options.connectionId, {
-          status: mappedStatus,
-          pluggy_execution_status: itemDetails?.executionStatus || itemDetails?.status,
-          last_error_code: String(itemDetails?.error?.code || mappedStatus),
-          last_error_message: String(itemDetails?.error?.message || 'Reconexão necessária no banco.'),
-          last_bank_refresh_at: refreshedAt,
-        })
-        .catch(() => {});
+      const upd: import('../types/finance').FinanceConnectionStatusUpdate = {
+        status: mappedStatus,
+        pluggy_execution_status: itemDetails?.executionStatus || itemDetails?.status,
+        last_error_code: String(itemDetails?.error?.code || mappedStatus),
+        last_error_message: String(itemDetails?.error?.message || 'Reconexão necessária no banco.'),
+        last_bank_refresh_at: refreshedAt,
+        pluggy_last_updated_at: itemDetails?.lastUpdatedAt,
+        next_auto_sync_at: itemDetails?.nextAutoSyncAt,
+        consent_expires_at: itemDetails?.consentExpiresAt,
+      };
+      if (options.onUpdateStatusCallback) {
+        await options.onUpdateStatusCallback(options.connectionId, upd).catch(() => {});
+      } else {
+        const { api } = require('../../../services/api') as typeof import('../../../services/api');
+        await api.finance.updateConnectionStatus(options.connectionId, upd).catch(() => {});
+      }
     }
     return {
       accountsCount: 0,
@@ -205,18 +241,27 @@ export async function syncPluggyItem(
       institutionName: instFallback,
       status: mappedStatus,
       needsReconnect: true,
+      cooldownBlocked,
+      pluggyLastUpdatedAt: itemDetails?.lastUpdatedAt,
+      nextAutoSyncAt: itemDetails?.nextAutoSyncAt,
     };
   }
 
   if (mappedStatus === 'UPDATING') {
+    // Não queima last_bank_refresh_at enquanto ainda está UPDATING para não impedir follow-up.
     if (options?.connectionId) {
-      await api.finance
-        .updateConnectionStatus(options.connectionId, {
-          status: 'UPDATING',
-          pluggy_execution_status: itemDetails?.executionStatus || 'UPDATING',
-          last_bank_refresh_at: refreshedAt,
-        })
-        .catch(() => {});
+      const upd: import('../types/finance').FinanceConnectionStatusUpdate = {
+        status: 'UPDATING',
+        pluggy_execution_status: itemDetails?.executionStatus || 'UPDATING',
+        pluggy_last_updated_at: itemDetails?.lastUpdatedAt,
+        next_auto_sync_at: itemDetails?.nextAutoSyncAt,
+      };
+      if (options.onUpdateStatusCallback) {
+        await options.onUpdateStatusCallback(options.connectionId, upd).catch(() => {});
+      } else {
+        const { api } = require('../../../services/api') as typeof import('../../../services/api');
+        await api.finance.updateConnectionStatus(options.connectionId, upd).catch(() => {});
+      }
     }
     return {
       accountsCount: 0,
@@ -224,6 +269,10 @@ export async function syncPluggyItem(
       itemId: resolved,
       institutionName: instFallback,
       status: 'UPDATING',
+      pendingFollowUp: true,
+      cooldownBlocked,
+      pluggyLastUpdatedAt: itemDetails?.lastUpdatedAt,
+      nextAutoSyncAt: itemDetails?.nextAutoSyncAt,
     };
   }
 
@@ -279,15 +328,33 @@ export async function syncPluggyItem(
   onProgress?.(4);
 
   const cutoffMs = options?.lastSyncAt ? Date.parse(options.lastSyncAt) - INCREMENTAL_OVERLAP_MS : NaN;
+  const createdAtFromIso = !Number.isNaN(cutoffMs) ? new Date(cutoffMs).toISOString() : undefined;
   const transactions: NonNullable<FinanceSyncPayload['transactions']> = [];
 
   for (const acc of accounts) {
     const pluggyAccountId = String(acc.pluggy_account_id);
-    let nextUrl: string | null = `https://api.pluggy.ai/v2/transactions?accountId=${encodeURIComponent(pluggyAccountId)}`;
+    const baseTxUrl = `https://api.pluggy.ai/v2/transactions?accountId=${encodeURIComponent(pluggyAccountId)}`;
+    let nextUrl: string | null = createdAtFromIso
+      ? `${baseTxUrl}&createdAtFrom=${encodeURIComponent(createdAtFromIso)}`
+      : baseTxUrl;
     let pagesFetched = 0;
 
     while (nextUrl && pagesFetched < 10) {
-      const pageData = await fetchPluggyJson(nextUrl, keyState, options);
+      let pageData: RawRecord | RawRecord[] | null;
+      try {
+        pageData = await fetchPluggyJson(nextUrl, keyState, options);
+      } catch (txErr) {
+        if (
+          pagesFetched === 0 &&
+          createdAtFromIso &&
+          txErr instanceof PluggyError &&
+          txErr.status === 400
+        ) {
+          pageData = await fetchPluggyJson(baseTxUrl, keyState, options);
+        } else {
+          throw txErr;
+        }
+      }
       const txs = results(pageData);
       let allOlderThanCutoff = !Number.isNaN(cutoffMs) && txs.length > 0;
 
@@ -350,7 +417,11 @@ export async function syncPluggyItem(
   }
   onProgress?.(5);
 
-  await api.finance.sync({
+  const { investments, loans } = await fetchInvestmentsAndLoans(resolved, institutionName, (url) =>
+    fetchPluggyJson(url, keyState, options),
+  );
+
+  const syncPayload: FinanceSyncPayload = {
     connection_id: options?.connectionId,
     pluggy_item_id: resolved,
     connector_id: itemDetails?.connector?.id ?? 200,
@@ -358,9 +429,20 @@ export async function syncPluggyItem(
     status: 'UPDATED',
     pluggy_execution_status: itemDetails?.executionStatus || 'SUCCESS',
     last_bank_refresh_at: refreshedAt,
+    pluggy_last_updated_at: itemDetails?.lastUpdatedAt,
+    next_auto_sync_at: itemDetails?.nextAutoSyncAt,
+    consent_expires_at: itemDetails?.consentExpiresAt,
     accounts,
     transactions,
-  });
+    ...(investments.length > 0 ? { investments } : {}),
+    ...(loans.length > 0 ? { loans } : {}),
+  };
+  if (options?.onSyncCompleteCallback) {
+    await options.onSyncCompleteCallback(syncPayload);
+  } else {
+    const { api } = require('../../../services/api') as typeof import('../../../services/api');
+    await api.finance.sync(syncPayload);
+  }
   onProgress?.(6);
 
   return {
@@ -369,6 +451,9 @@ export async function syncPluggyItem(
     itemId: resolved,
     institutionName,
     status: 'UPDATED',
+    cooldownBlocked,
+    pluggyLastUpdatedAt: itemDetails?.lastUpdatedAt,
+    nextAutoSyncAt: itemDetails?.nextAutoSyncAt,
   };
 }
 
@@ -380,7 +465,7 @@ export async function syncAllDiscoveredItems(
 ): Promise<PluggySyncResult[]> {
   let items: PluggyItem[] = [];
   try {
-    const clientUserId = await byokStore.getClientUserId().catch(() => '');
+    const clientUserId = options?.clientUserId ?? '';
     if (clientUserId) items = await listItems(apiKey, clientUserId).catch(() => []);
     if (!items || items.length === 0) items = await listItems(apiKey).catch(() => []);
   } catch (e) {

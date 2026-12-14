@@ -51,7 +51,18 @@ try {
   if (Notifications && typeof Notifications.setNotificationHandler === 'function') {
     Notifications.setNotificationHandler({
       handleNotification: async (notification: any) => {
-        const priority = notification?.request?.content?.data?.priority as NotificationPriority | undefined;
+        const data = (notification?.request?.content?.data || {}) as Record<string, unknown>;
+        const priority = data?.priority as NotificationPriority | string | undefined;
+        const isSilentSync = data?.silent === true || data?.type === 'finance_pluggy_sync' || priority === 'silent';
+        if (isSilentSync) {
+          return {
+            shouldShowAlert: false,
+            shouldPlaySound: false,
+            shouldSetBadge: false,
+            shouldShowBanner: false,
+            shouldShowList: false,
+          };
+        }
         return {
           shouldShowAlert: true,
           shouldPlaySound: priority !== 'silent',

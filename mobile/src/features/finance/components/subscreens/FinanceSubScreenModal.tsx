@@ -22,6 +22,7 @@ import type {
   FinanceConnection,
   FinanceSubScreenKey,
   FinanceTransaction,
+  FinanceWealthSummary,
   FinancialSummary,
 } from '../../types/finance';
 import { ExtractSubView, SpendingSubView } from './FinanceSubScreenViews';
@@ -31,6 +32,10 @@ import {
   GoalsSubView,
   SubscriptionsSubView,
 } from './FinanceSubScreenSecondaryViews';
+import { FinanceWealthSubView } from './FinanceWealthSubView';
+import { FinanceLeaksSubView } from './FinanceLeaksSubView';
+import { FinanceBillsSubView } from './FinanceBillsSubView';
+import { FinanceTaxSubView } from './FinanceTaxSubView';
 
 const SUB_SCREEN_META: Record<
   FinanceSubScreenKey,
@@ -71,12 +76,33 @@ const SUB_SCREEN_META: Record<
     subtitle: 'Open Finance, somente leitura',
     aiPrompt: 'Qual é o status atual das minhas contas conectadas via Open Finance?',
   },
+  wealth: {
+    title: 'Patrimônio líquido',
+    subtitle: 'Contas, investimentos, dívidas e reserva',
+    aiPrompt: 'Analise meu patrimônio líquido, minha alocação e quantos meses minha reserva cobre.',
+  },
+  leaks: {
+    title: 'Vazamentos silenciosos',
+    subtitle: 'Tarifas, anuidades, juros, IOF e duplicadas',
+    aiPrompt: 'Quais tarifas, juros ou assinaturas duplicadas posso eliminar para economizar?',
+  },
+  bills: {
+    title: 'Boletos e contas fixas',
+    subtitle: 'Vencimentos pendentes, Pix e código de barras',
+    aiPrompt: 'Quais boletos e contas fixas vencem nos próximos dias?',
+  },
+  tax: {
+    title: 'Pasta IRPF & Recibos',
+    subtitle: 'Dedutíveis em Saúde, Educação e comprovantes',
+    aiPrompt: 'Como está minha pasta de dedutíveis para o IRPF este ano?',
+  },
 };
 
 interface FinanceSubScreenModalProps {
   visible: boolean;
   screenKey: FinanceSubScreenKey;
   summary: FinancialSummary;
+  wealthSummary?: FinanceWealthSummary | null;
   accounts: FinanceAccount[];
   transactions: FinanceTransaction[];
   connections: FinanceConnection[];
@@ -84,12 +110,19 @@ interface FinanceSubScreenModalProps {
   onClose: () => void;
   onAskVito: (prompt: string) => void;
   onOpenPluggyModal: () => void;
+  onSelectTransaction?: (tx: FinanceTransaction) => void;
+  onOpenManualWallet?: () => void;
+  onOpenManualExpense?: () => void;
+  onOpenNewLimit?: () => void;
+  onChangeSubScreen?: (key: FinanceSubScreenKey) => void;
+  onOpenCalendarSync?: () => void;
 }
 
 export const FinanceSubScreenModal: React.FC<FinanceSubScreenModalProps> = ({
   visible,
   screenKey,
   summary,
+  wealthSummary,
   accounts,
   transactions,
   connections,
@@ -97,6 +130,12 @@ export const FinanceSubScreenModal: React.FC<FinanceSubScreenModalProps> = ({
   onClose,
   onAskVito,
   onOpenPluggyModal,
+  onSelectTransaction,
+  onOpenManualWallet,
+  onOpenManualExpense,
+  onOpenNewLimit,
+  onChangeSubScreen,
+  onOpenCalendarSync,
 }) => {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -210,6 +249,9 @@ export const FinanceSubScreenModal: React.FC<FinanceSubScreenModalProps> = ({
               transactions={transactions}
               isPrivacyHidden={isPrivacyHidden}
               onAskVito={handleAsk}
+              onSelectTransaction={onSelectTransaction}
+              onOpenManualExpense={onOpenManualExpense}
+              onOpenTaxFolder={() => onChangeSubScreen?.('tax')}
             />
           )}
           {screenKey === 'spend' && (
@@ -244,6 +286,32 @@ export const FinanceSubScreenModal: React.FC<FinanceSubScreenModalProps> = ({
               summary={summary}
               isPrivacyHidden={isPrivacyHidden}
               onAskVito={handleAsk}
+              onOpenLeaks={() => onChangeSubScreen?.('leaks')}
+              onOpenBills={() => onChangeSubScreen?.('bills')}
+            />
+          )}
+          {screenKey === 'wealth' && (
+            <FinanceWealthSubView
+              initialWealth={wealthSummary}
+              isPrivacyHidden={isPrivacyHidden}
+            />
+          )}
+          {screenKey === 'leaks' && (
+            <FinanceLeaksSubView
+              isPrivacyHidden={isPrivacyHidden}
+              onAskVito={handleAsk}
+            />
+          )}
+          {screenKey === 'bills' && (
+            <FinanceBillsSubView
+              isPrivacyHidden={isPrivacyHidden}
+              onOpenCalendarSync={onOpenCalendarSync}
+            />
+          )}
+          {screenKey === 'tax' && (
+            <FinanceTaxSubView
+              isPrivacyHidden={isPrivacyHidden}
+              onAskVito={handleAsk}
             />
           )}
           {screenKey === 'goal' && (
@@ -251,6 +319,7 @@ export const FinanceSubScreenModal: React.FC<FinanceSubScreenModalProps> = ({
               summary={summary}
               isPrivacyHidden={isPrivacyHidden}
               onAskVito={handleAsk}
+              onOpenNewLimit={onOpenNewLimit}
             />
           )}
           {screenKey === 'conn' && (
@@ -259,6 +328,7 @@ export const FinanceSubScreenModal: React.FC<FinanceSubScreenModalProps> = ({
               accounts={accounts}
               isPrivacyHidden={isPrivacyHidden}
               onOpenPluggyModal={handleOpenPluggy}
+              onOpenManualWallet={onOpenManualWallet}
             />
           )}
         </ScrollView>

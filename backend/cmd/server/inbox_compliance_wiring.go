@@ -13,6 +13,7 @@ import (
 type inboxComplianceSubsystem struct {
 	NotifInboxHandler      *handler.NotificationsInboxHandler
 	StoreComplianceHandler *handler.StoreComplianceHandler
+	StoreComplianceSvc     *service.StoreComplianceService
 }
 
 func setupInboxComplianceSubsystem(
@@ -43,5 +44,6 @@ func setupInboxComplianceSubsystem(
 	return inboxComplianceSubsystem{
 		NotifInboxHandler:      handler.NewNotificationsInboxHandler(inboxSvc),
 		StoreComplianceHandler: handler.NewStoreComplianceHandler(storeSvc),
+		StoreComplianceSvc:     storeSvc,
 	}
 }

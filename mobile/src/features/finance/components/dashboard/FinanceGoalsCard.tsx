@@ -160,8 +160,15 @@ export const FinanceGoalsCard: React.FC<FinanceGoalsCardProps> = ({
                       {left >= 0
                         ? `Faltam ${maskBRL(isPrivacyHidden, formatBRL(left, 0))}`
                         : `Passou ${maskBRL(isPrivacyHidden, formatBRL(-left, 0))}`}{' '}
-                      de {maskBRL(isPrivacyHidden, formatBRL(b.target_amount, 0))}
+                      de {maskBRL(isPrivacyHidden, formatBRL(b.effective_limit || b.target_amount, 0))}
                     </Text>
+                    {b.rollover_enabled && (b.rollover_carry ?? 0) !== 0 && (
+                      <Text style={[styles.budSub, { color: (b.rollover_carry ?? 0) > 0 ? colors.acc : colors.orange }]}>
+                        Base {maskBRL(isPrivacyHidden, formatBRL(b.target_amount, 0))}{' '}
+                        {(b.rollover_carry ?? 0) > 0 ? '+' : '−'}{' '}
+                        {maskBRL(isPrivacyHidden, formatBRL(Math.abs(b.rollover_carry ?? 0), 0))} acumulados
+                      </Text>
+                    )}
                   </View>
                 </View>
               );

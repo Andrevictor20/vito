@@ -48,14 +48,15 @@ func (h *FinanceAnalyticsHandler) SearchTransactions(w http.ResponseWriter, r *h
 	}
 
 	txs, err := h.finSvc.SearchTransactions(r.Context(), userID, domain.FinanceTransactionFilter{
-		Query:     q.Get("q"),
-		AccountID: q.Get("account_id"),
-		Category:  q.Get("category"),
-		TxType:    q.Get("type"),
-		From:      fromPtr,
-		To:        toPtr,
-		Limit:     limit,
-		Offset:    offset,
+		Query:         q.Get("q"),
+		AccountID:     q.Get("account_id"),
+		Category:      q.Get("category"),
+		TxType:        q.Get("type"),
+		HideTransfers: q.Get("hide_transfers") == "true" || q.Get("hide_transfers") == "1",
+		From:          fromPtr,
+		To:            toPtr,
+		Limit:         limit,
+		Offset:        offset,
 	})
 	if err != nil {
 		httpx.WriteJSONError(w, http.StatusInternalServerError, "erro ao buscar transações")

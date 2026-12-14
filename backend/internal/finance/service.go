@@ -2,6 +2,7 @@ package finance
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"regexp"
 	"strings"
@@ -24,6 +25,8 @@ var (
 type FinanceService struct {
 	repo           FinanceRepository
 	analyticsRepo  FinanceAnalyticsRepository
+	proRepo        FinanceProRepository
+	db             *sql.DB
 	onSyncComplete func(ctx context.Context, userID string)
 }
 
@@ -33,7 +36,15 @@ func NewFinanceService(repo FinanceRepository, analyticsRepo ...FinanceAnalytics
 	if len(analyticsRepo) > 0 {
 		aRepo = analyticsRepo[0]
 	}
-	return &FinanceService{repo: repo, analyticsRepo: aRepo}
+	var db *sql.DB
+	if sr, ok := repo.(*sqliteFinanceRepo); ok {
+		db = sr.db
+	}
+	var proRepo FinanceProRepository
+	if db != nil {
+		proRepo = NewFinanceProRepository(db)
+	}
+	return &FinanceService{repo: repo, analyticsRepo: aRepo, proRepo: proRepo, db: db}
 }
 
 // SetAnalyticsRepository injeta o repositório analítico financeiro.
@@ -89,6 +100,8 @@ func (s *FinanceService) IngestSyncPayload(ctx context.Context, userID string, p
 			LastSyncAt:            &now,
 			LastAttemptAt:         &now,
 			LastBankRefreshAt:     payload.LastBankRefreshAt,
+			PluggyLastUpdatedAt:   payload.PluggyLastUpdatedAt,
+			NextAutoSyncAt:        payload.NextAutoSyncAt,
 			PluggyExecutionStatus: payload.PluggyExecutionStatus,
 			LastErrorCode:         payload.LastErrorCode,
 			LastErrorMessage:      payload.LastErrorMessage,
@@ -127,6 +140,31 @@ func (s *FinanceService) IngestSyncPayload(ctx context.Context, userID string, p
 		if err := s.repo.UpsertTransactionsBatch(ctx, userID, payload.Transactions); err != nil {
 			return fmt.Errorf("falha ao persistir transações: %w", err)
 		}
+		if s.db != nil {
+			_, _ = MatchInternalTransfers(ctx, s.db, userID)
+		}
+		if s.proRepo != nil {
+			_, _ = s.proRepo.ApplyAutoTagsForUser(ctx, userID)
+			_, _ = s.proRepo.ReconcilePayableBills(ctx, userID)
+			_, _ = s.proRepo.ProjectToAgenda(ctx, userID, time.Now().UTC())
+		}
+	}
+
+	// 4. F4: Persistir investimentos e empréstimos do Edge-Sync BYOK (opcional)
+	if s.proRepo != nil {
+		if len(payload.Investments) > 0 {
+			for i := range payload.Investments {
+				payload.Investments[i].Name = SanitizeFinancialDescription(payload.Investments[i].Name)
+			}
+			_ = s.proRepo.UpsertInvestmentsBatch(ctx, userID, connID, payload.Investments)
+		}
+		if len(payload.Loans) > 0 {
+			for i := range payload.Loans {
+				payload.Loans[i].ProductName = SanitizeFinancialDescription(payload.Loans[i].ProductName)
+			}
+			_ = s.proRepo.UpsertLoansBatch(ctx, userID, connID, payload.Loans)
+		}
+		_ = RunPeriodicAutomations(ctx, s.db, s.proRepo, userID, time.Now().UTC())
 	}
 
 	if s.onSyncComplete != nil {
@@ -134,6 +172,14 @@ func (s *FinanceService) IngestSyncPayload(ctx context.Context, userID string, p
 	}
 
 	return nil
+}
+
+// IngestScannedBills grava boletos detectados no Gmail/WhatsApp em finance_payable_bills sem duplicar.
+func (s *FinanceService) IngestScannedBills(ctx context.Context, userID, source string, bills []domain.ScannedBill) (int, error) {
+	if s.proRepo == nil {
+		return 0, nil
+	}
+	return s.proRepo.IngestScannedBills(ctx, userID, source, bills)
 }
 
 // UpdateConnectionStatus atualiza o status operacional e telemetria de uma conexão Open Finance.

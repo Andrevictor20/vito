@@ -346,7 +346,9 @@ func RegisterRoutes(r chi.Router, finH *FinanceHandler, limH *FinanceLimitHandle
 		}
 		if anaH != nil {
 			fr.Get("/transactions", anaH.SearchTransactions)
-			fr.Patch("/transactions/{id}", anaH.RecategorizeTransaction)
+			if finH == nil || finH.financeSvc == nil || finH.financeSvc.proRepo == nil {
+				fr.Patch("/transactions/{id}", anaH.RecategorizeTransaction)
+			}
 			fr.Get("/analytics/spending", anaH.GetSpendingAnalytics)
 			fr.Get("/analytics/cashflow", anaH.GetCashFlowAnalytics)
 			fr.Get("/cards", anaH.GetCardsOverview)
@@ -354,6 +356,13 @@ func RegisterRoutes(r chi.Router, finH *FinanceHandler, limH *FinanceLimitHandle
 			fr.Get("/installments", anaH.GetInstallmentsOverview)
 			fr.Get("/installments/projection", anaH.GetInstallmentsOverview)
 			fr.Get("/calendar", anaH.GetFinanceCalendar)
+		}
+		if finH != nil && finH.financeSvc != nil && finH.financeSvc.proRepo != nil {
+			proH := NewFinanceProHandler(finH.financeSvc)
+			proH.RegisterRoutes(fr)
+			proH.RegisterP2Routes(fr)
+			proH.RegisterP3Routes(fr)
+			proH.RegisterP4Routes(fr)
 		}
 	})
 }

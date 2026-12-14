@@ -1,4 +1,4 @@
-export type FinanceSubScreenKey = 'ext' | 'spend' | 'flow' | 'card' | 'sub' | 'goal' | 'conn';
+export type FinanceSubScreenKey = 'ext' | 'spend' | 'flow' | 'card' | 'sub' | 'goal' | 'conn' | 'wealth' | 'leaks' | 'bills' | 'tax';
 
 export type ExtractFilterKey = 'all' | 'in' | 'out' | 'card' | 'pix';
 
@@ -12,6 +12,9 @@ export interface FinanceConnection {
   last_sync_at?: string;
   last_attempt_at?: string;
   last_bank_refresh_at?: string;
+  pluggy_last_updated_at?: string;
+  next_auto_sync_at?: string;
+  last_webhook_at?: string;
   pluggy_execution_status?: string;
   last_error_code?: string;
   last_error_message?: string;
@@ -28,6 +31,8 @@ export interface FinanceConnectionStatusUpdate {
   last_error_message?: string;
   last_attempt_at?: string;
   last_bank_refresh_at?: string;
+  pluggy_last_updated_at?: string;
+  next_auto_sync_at?: string;
   consent_expires_at?: string;
   reset_failures?: boolean;
 }
@@ -39,7 +44,7 @@ export interface FinanceAccount {
   pluggy_account_id: string;
   institution_name: string;
   account_type: 'BANK' | 'CREDIT';
-  account_subtype?: 'CHECKING_ACCOUNT' | 'SAVINGS_ACCOUNT' | 'CREDIT_CARD';
+  account_subtype?: 'CHECKING_ACCOUNT' | 'SAVINGS_ACCOUNT' | 'CREDIT_CARD' | 'CASH' | 'MEAL_VOUCHER' | 'FOOD_VOUCHER';
   name: string;
   balance: number;
   credit_limit?: number;
@@ -48,6 +53,10 @@ export interface FinanceAccount {
   closing_day?: number;
   due_day?: number;
   minimum_payment?: number;
+  source?: 'OPEN_FINANCE' | 'MANUAL' | string;
+  brand_key?: string;
+  monthly_credit_amount?: number;
+  monthly_credit_day?: number;
   updated_at: string;
 }
 
@@ -61,7 +70,7 @@ export interface FinanceTransaction {
   clean_merchant_name?: string;
   amount: number;
   transaction_type: 'DEBIT' | 'CREDIT';
-  payment_method?: 'PIX' | 'CREDIT_CARD' | 'BOLETO' | 'DEBIT_CARD' | string;
+  payment_method?: 'PIX' | 'CREDIT_CARD' | 'BOLETO' | 'DEBIT_CARD' | 'MANUAL' | string;
   category: string;
   is_recurring?: boolean | number;
   occurred_at: string;
@@ -71,6 +80,14 @@ export interface FinanceTransaction {
   payment_type?: string;
   mcc?: number;
   status?: string;
+  source?: 'OPEN_FINANCE' | 'MANUAL' | string;
+  is_internal_transfer?: boolean;
+  exclude_from_totals?: boolean;
+  linked_transaction_id?: string;
+  tax_deductible_category?: string;
+  net_amount?: number;
+  split_count?: number;
+  reimbursed_amount?: number;
 }
 
 export interface FinanceAlert {
@@ -122,6 +139,9 @@ export interface FinanceBudgetItem {
   category_filter?: string;
   used_amount: number;
   target_amount: number;
+  effective_limit?: number;
+  rollover_carry?: number;
+  rollover_enabled?: boolean;
   auto_alert_threshold?: number;
 }
 
@@ -169,12 +189,16 @@ export interface FinanceSyncPayload {
   status?: 'UPDATED' | 'UPDATING' | 'LOGIN_ERROR' | 'OUTDATED' | 'WAITING_USER_INPUT';
   pluggy_execution_status?: string;
   last_bank_refresh_at?: string;
+  pluggy_last_updated_at?: string;
+  next_auto_sync_at?: string;
   consent_expires_at?: string;
   last_error_code?: string;
   last_error_message?: string;
   connections?: Partial<FinanceConnection>[];
   accounts?: Partial<FinanceAccount>[];
   transactions?: Partial<FinanceTransaction>[];
+  investments?: Partial<FinanceInvestment>[];
+  loans?: Partial<FinanceLoan>[];
 }
 
 export interface FinanceConnectTokenResponse {
@@ -189,7 +213,8 @@ export type SpendingLimitScope =
   | 'SUBSCRIPTIONS'
   | 'MERCHANT'
   | 'GLOBAL_MONTHLY'
-  | 'SAVINGS_GOAL';
+  | 'SAVINGS_GOAL'
+  | 'TAG';
 
 export type LimitPeriodType = 'MONTHLY' | 'BILLING_CYCLE' | 'WEEKLY' | 'DAILY';
 
@@ -215,6 +240,11 @@ export interface FinanceLimitRule {
   include_pending?: boolean;
   is_active?: boolean;
   muted_until?: string;
+  tag_id?: string;
+  rollover_enabled?: boolean;
+  rollover_mode?: 'POSITIVE_ONLY' | 'CARRY_BOTH' | string;
+  rollover_cap?: number;
+  rollover_carry_amount?: number;
 }
 
 export interface FinanceLimitStatus {
@@ -222,12 +252,219 @@ export interface FinanceLimitStatus {
   period_key: string;
   cycle_start: string;
   cycle_end: string;
+  effective_limit?: number;
+  rollover_carry?: number;
   spent_amount: number;
   percent_used: number;
   remaining_amount: number;
   projected_amount: number;
   status_label: 'OK' | 'WARNING' | 'PACE_RISK' | 'EXCEEDED' | string;
   top_contributors?: FinanceTransaction[];
+}
+
+export interface FinanceTransactionSplit {
+  id: string;
+  transaction_id: string;
+  category: string;
+  amount: number;
+  tag_id?: string;
+  note?: string;
+  created_at: string;
+}
+
+export interface FinanceTransactionSplitItem {
+  category: string;
+  amount: number;
+  tag_id?: string;
+  note?: string;
+}
+
+export interface FinanceReimbursementLink {
+  id: string;
+  expense_tx_id: string;
+  credit_tx_id?: string;
+  reimbursed_amount: number;
+  note?: string;
+  created_at: string;
+}
+
+export interface ManualAccountInput {
+  id?: string;
+  name: string;
+  account_subtype: 'CASH' | 'MEAL_VOUCHER' | 'FOOD_VOUCHER';
+  brand_key?: string;
+  balance: number;
+  monthly_credit_amount?: number;
+  monthly_credit_day?: number;
+}
+
+export interface ManualTransactionInput {
+  account_id: string;
+  description: string;
+  amount: number;
+  transaction_type: 'DEBIT' | 'CREDIT';
+  category?: string;
+  occurred_at?: string;
+}
+
+export interface FinanceInvestment {
+  id?: string;
+  pluggy_investment_id: string;
+  institution_name: string;
+  name: string;
+  asset_type: string;
+  subtype?: string;
+  balance: number;
+  amount_original?: number;
+  annual_rate?: number;
+  liquidity_type?: string;
+  due_date?: string;
+}
+
+export interface FinanceLoan {
+  id?: string;
+  pluggy_loan_id: string;
+  institution_name: string;
+  product_name: string;
+  outstanding_balance: number;
+  total_amount?: number;
+  installment_amount?: number;
+  interest_rate?: number;
+  due_date?: string;
+}
+
+export interface FinanceNetWorthSnapshot {
+  snapshot_month: string;
+  bank_balance: number;
+  cash_balance: number;
+  investments_total: number;
+  liabilities_total: number;
+  net_worth: number;
+  emergency_months: number;
+}
+
+export interface FinanceWealthSummary {
+  net_worth: number;
+  bank_balance: number;
+  cash_balance: number;
+  investments_total: number;
+  liabilities_total: number;
+  liquid_assets: number;
+  avg_monthly_expenses_3m: number;
+  emergency_fund_months: number;
+  investments: FinanceInvestment[];
+  loans: FinanceLoan[];
+  allocation: Array<{ asset_type: string; total: number; percentage: number }>;
+}
+
+export interface FinanceTag {
+  id?: string;
+  name: string;
+  color_token?: string;
+  icon_key?: string;
+  auto_start_date?: string;
+  auto_end_date?: string;
+  is_active?: boolean;
+}
+
+export interface FinanceLeaksReport {
+  total_12m: number;
+  months: number;
+  groups: Array<{
+    group: string;
+    total: number;
+    count: number;
+    items: Array<{ id: string; title: string; group: string; amount: number; occurred_at: string; account_name?: string }>;
+  }>;
+  overlapping_subscriptions: Array<{
+    category: string;
+    monthly_total: number;
+    services: Array<{ merchant_name?: string; name?: string; amount: number }>;
+  }>;
+}
+
+export interface FinancePayableBill {
+  id?: string;
+  title: string;
+  issuer_name?: string;
+  amount: number;
+  due_date: string;
+  barcode_line?: string;
+  pix_copy_paste?: string;
+  category?: string;
+  source?: string;
+  status?: 'PENDING' | 'PAID' | 'OVERDUE' | 'DISMISSED' | string;
+}
+
+export interface FinanceTaxSummary {
+  year: number;
+  total_deductible: number;
+  missing_receipts: number;
+  categories: Array<{ category: string; total: number; count: number; missing_receipt_count: number }>;
+  items: Array<{
+    transaction_id: string;
+    description: string;
+    occurred_at: string;
+    amount: number;
+    tax_category: string;
+    has_receipt: boolean;
+    receipt_count: number;
+  }>;
+}
+
+export interface FinanceCalendarSyncPrefs {
+  user_id?: string;
+  enabled: boolean;
+  sync_card_due: boolean;
+  sync_card_closing: boolean;
+  sync_payable_bills: boolean;
+  sync_recurring: boolean;
+  sync_loans_investments: boolean;
+  sync_wallet_recharge: boolean;
+  push_to_external_calendar: boolean;
+  hide_amounts_in_calendar: boolean;
+  external_calendar_id?: string;
+  reminder_days_before?: number[];
+}
+
+export interface BestCardTodayResponse {
+  account_id: string;
+  card_name: string;
+  institution_name: string;
+  days_until_due: number;
+  available_limit: number;
+  reason: string;
+}
+
+export interface PurchaseAdvisorResponse {
+  verdict: 'SAFE' | 'CAUTION' | 'BREACH' | string;
+  summary: string;
+  safe_to_spend_before: number;
+  safe_to_spend_after: number;
+  monthly_installment: number;
+  future_months_impact: number[];
+  affected_limits: Array<{
+    limit_id: string;
+    title: string;
+    current_percent: number;
+    projected_percent: number;
+    will_breach: boolean;
+  }>;
+  recommended_card?: BestCardTodayResponse;
+}
+
+export interface FinanceRaioXSummary {
+  period: string;
+  ref_month: string;
+  income: number;
+  expenses: number;
+  net_savings: number;
+  savings_rate_pct: number;
+  limits_met: number;
+  limits_breached: number;
+  net_worth: number;
+  leaks_total: number;
+  recommended_action: string;
 }
 
 export interface FinanceLimitSuggestion {

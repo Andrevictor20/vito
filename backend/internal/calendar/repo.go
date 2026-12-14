@@ -159,6 +159,7 @@ func (r *EventRepositorySQLite) CheckConflict(userID string, startAt, endAt time
 		FROM events
 		WHERE user_id = ? 
 		  AND id != ?
+		  AND COALESCE(source, '') <> 'vito_finance'
 		  AND LOWER(category) NOT IN ('holiday', 'feriado')
 		  AND start_at < ? 
 		  AND end_at > ?

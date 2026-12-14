@@ -27,13 +27,19 @@ type GmailStatusResponse struct {
 
 // GmailService orquestra a comunicação segura e triagem com a Gmail API.
 type GmailService struct {
-	repo         domain.GmailRepository
-	encKey       string
-	clientID     string
-	clientSecret string
-	baseURL      string
-	tokenURL     string
-	httpClient   *http.Client
+	repo           domain.GmailRepository
+	encKey         string
+	clientID       string
+	clientSecret   string
+	baseURL        string
+	tokenURL       string
+	httpClient     *http.Client
+	onBillsScanned func(ctx context.Context, userID string, bills []domain.ScannedBill)
+}
+
+// SetOnBillsScanned registra callback chamado ao detectar boletos/faturas em ScanEmailsWithOptions.
+func (s *GmailService) SetOnBillsScanned(fn func(ctx context.Context, userID string, bills []domain.ScannedBill)) {
+	s.onBillsScanned = fn
 }
 
 // NewGmailService instancia o serviço com defaults seguros.
@@ -419,6 +425,9 @@ func (s *GmailService) ScanEmailsWithOptions(ctx context.Context, userID string,
 	}
 
 	_ = s.repo.UpdateLastScanned(ctx, userID, "", result.ScannedAt)
+	if s.onBillsScanned != nil && len(result.Bills) > 0 {
+		s.onBillsScanned(ctx, userID, result.Bills)
+	}
 	return result, nil
 }
 

@@ -139,16 +139,20 @@ func (e *SpendingLimitEvaluator) tryFire(
 		urgency = "critical"
 	}
 
+	targetLimit := status.EffectiveLimit
+	if targetLimit <= 0 {
+		targetLimit = status.Rule.TargetAmount
+	}
 	title := fmt.Sprintf("Limite %s em %.0f%%", status.Rule.Title, status.PercentUsed)
 	body := fmt.Sprintf(
 		"Você já gastou R$ %.2f de R$ %.2f neste ciclo (restam R$ %.2f).",
-		status.SpentAmount, status.Rule.TargetAmount, status.RemainingAmount,
+		status.SpentAmount, targetLimit, status.RemainingAmount,
 	)
 	if triggerKind == "PACE_PROJECTION" {
 		title = fmt.Sprintf("Ritmo acelerado: %s", status.Rule.Title)
 		body = fmt.Sprintf(
 			"Nesse ritmo, você deve fechar o ciclo em R$ %.2f (teto R$ %.2f).",
-			status.ProjectedAmount, status.Rule.TargetAmount,
+			status.ProjectedAmount, targetLimit,
 		)
 	} else if status.PercentUsed >= 100 {
 		title = fmt.Sprintf("Limite ultrapassado: %s", status.Rule.Title)

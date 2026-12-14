@@ -16,6 +16,7 @@ type FinanceRepository interface {
 	UpsertConnection(ctx context.Context, conn *domain.FinanceConnection) error
 	GetConnection(ctx context.Context, userID, connectionID string) (*domain.FinanceConnection, error)
 	GetConnectionByPluggyItemID(ctx context.Context, userID, pluggyItemID string) (*domain.FinanceConnection, error)
+	FindConnectionByPluggyItemID(ctx context.Context, pluggyItemID string) (*domain.FinanceConnection, error)
 	ListConnections(ctx context.Context, userID string) ([]domain.FinanceConnection, error)
 	UpdateConnectionStatus(ctx context.Context, userID, connectionID string, upd domain.FinanceConnectionStatusUpdate) error
 	DeleteConnection(ctx context.Context, userID, connectionID string) error
@@ -59,9 +60,10 @@ func (r *sqliteFinanceRepo) UpsertConnection(ctx context.Context, conn *domain.F
 		INSERT INTO finance_connections (
 			id, user_id, pluggy_item_id, connector_id, institution_name, status,
 			last_sync_at, last_attempt_at, last_bank_refresh_at,
+			pluggy_last_updated_at, next_auto_sync_at, last_webhook_at,
 			pluggy_execution_status, last_error_code, last_error_message,
 			consecutive_failures, consent_expires_at, created_at, updated_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(pluggy_item_id) DO UPDATE SET
 			connector_id = CASE WHEN excluded.connector_id > 0 THEN excluded.connector_id ELSE finance_connections.connector_id END,
 			institution_name = excluded.institution_name,
@@ -69,6 +71,9 @@ func (r *sqliteFinanceRepo) UpsertConnection(ctx context.Context, conn *domain.F
 			last_sync_at = COALESCE(excluded.last_sync_at, finance_connections.last_sync_at),
 			last_attempt_at = COALESCE(excluded.last_attempt_at, finance_connections.last_attempt_at),
 			last_bank_refresh_at = COALESCE(excluded.last_bank_refresh_at, finance_connections.last_bank_refresh_at),
+			pluggy_last_updated_at = COALESCE(excluded.pluggy_last_updated_at, finance_connections.pluggy_last_updated_at),
+			next_auto_sync_at = COALESCE(excluded.next_auto_sync_at, finance_connections.next_auto_sync_at),
+			last_webhook_at = COALESCE(excluded.last_webhook_at, finance_connections.last_webhook_at),
 			pluggy_execution_status = excluded.pluggy_execution_status,
 			last_error_code = excluded.last_error_code,
 			last_error_message = excluded.last_error_message,
@@ -81,6 +86,7 @@ func (r *sqliteFinanceRepo) UpsertConnection(ctx context.Context, conn *domain.F
 		return r.db.ExecContext(ctx, query,
 			conn.ID, conn.UserID, conn.PluggyItemID, conn.ConnectorID, conn.InstitutionName,
 			conn.Status, conn.LastSyncAt, conn.LastAttemptAt, conn.LastBankRefreshAt,
+			conn.PluggyLastUpdatedAt, conn.NextAutoSyncAt, conn.LastWebhookAt,
 			conn.PluggyExecutionStatus, conn.LastErrorCode, conn.LastErrorMessage,
 			conn.ConsecutiveFailures, conn.ConsentExpiresAt, conn.CreatedAt, conn.UpdatedAt,
 		)
@@ -97,6 +103,7 @@ func (r *sqliteFinanceRepo) UpsertConnection(ctx context.Context, conn *domain.F
 const connectionSelectCols = `
 	id, user_id, pluggy_item_id, connector_id, institution_name, status,
 	last_sync_at, last_attempt_at, last_bank_refresh_at,
+	pluggy_last_updated_at, next_auto_sync_at, last_webhook_at,
 	COALESCE(pluggy_execution_status, ''), COALESCE(last_error_code, ''), COALESCE(last_error_message, ''),
 	COALESCE(consecutive_failures, 0), consent_expires_at, created_at, updated_at
 `
@@ -113,12 +120,19 @@ func (r *sqliteFinanceRepo) GetConnectionByPluggyItemID(ctx context.Context, use
 	return scanConnection(row)
 }
 
+func (r *sqliteFinanceRepo) FindConnectionByPluggyItemID(ctx context.Context, pluggyItemID string) (*domain.FinanceConnection, error) {
+	query := `SELECT ` + connectionSelectCols + ` FROM finance_connections WHERE pluggy_item_id = ? LIMIT 1`
+	row := r.db.QueryRowContext(ctx, query, pluggyItemID)
+	return scanConnection(row)
+}
+
 func scanConnection(scanner interface{ Scan(dest ...any) error }) (*domain.FinanceConnection, error) {
 	var conn domain.FinanceConnection
-	var lastSync, lastAttempt, lastRefresh, consentExp sql.NullTime
+	var lastSync, lastAttempt, lastRefresh, pluggyUpdated, nextAutoSync, lastWebhook, consentExp sql.NullTime
 	err := scanner.Scan(
 		&conn.ID, &conn.UserID, &conn.PluggyItemID, &conn.ConnectorID, &conn.InstitutionName,
 		&conn.Status, &lastSync, &lastAttempt, &lastRefresh,
+		&pluggyUpdated, &nextAutoSync, &lastWebhook,
 		&conn.PluggyExecutionStatus, &conn.LastErrorCode, &conn.LastErrorMessage,
 		&conn.ConsecutiveFailures, &consentExp, &conn.CreatedAt, &conn.UpdatedAt,
 	)
@@ -139,6 +153,18 @@ func scanConnection(scanner interface{ Scan(dest ...any) error }) (*domain.Finan
 	if lastRefresh.Valid {
 		t := lastRefresh.Time.UTC()
 		conn.LastBankRefreshAt = &t
+	}
+	if pluggyUpdated.Valid {
+		t := pluggyUpdated.Time.UTC()
+		conn.PluggyLastUpdatedAt = &t
+	}
+	if nextAutoSync.Valid {
+		t := nextAutoSync.Time.UTC()
+		conn.NextAutoSyncAt = &t
+	}
+	if lastWebhook.Valid {
+		t := lastWebhook.Time.UTC()
+		conn.LastWebhookAt = &t
 	}
 	if consentExp.Valid {
 		t := consentExp.Time.UTC()
@@ -180,6 +206,9 @@ func (r *sqliteFinanceRepo) UpdateConnectionStatus(ctx context.Context, userID, 
 		    last_error_message = ?,
 		    last_attempt_at = ?,
 		    last_bank_refresh_at = COALESCE(?, last_bank_refresh_at),
+		    pluggy_last_updated_at = COALESCE(?, pluggy_last_updated_at),
+		    next_auto_sync_at = COALESCE(?, next_auto_sync_at),
+		    last_webhook_at = COALESCE(?, last_webhook_at),
 		    consent_expires_at = COALESCE(?, consent_expires_at),
 		    consecutive_failures = CASE WHEN ? THEN 0 ELSE consecutive_failures + 1 END,
 		    updated_at = ?
@@ -189,7 +218,9 @@ func (r *sqliteFinanceRepo) UpdateConnectionStatus(ctx context.Context, userID, 
 		return r.db.ExecContext(ctx, query,
 			upd.Status, upd.PluggyExecutionStatus,
 			upd.LastErrorCode, upd.LastErrorMessage,
-			attemptAt, upd.LastBankRefreshAt, upd.ConsentExpiresAt,
+			attemptAt, upd.LastBankRefreshAt,
+			upd.PluggyLastUpdatedAt, upd.NextAutoSyncAt, upd.LastWebhookAt,
+			upd.ConsentExpiresAt,
 			upd.ResetFailures, now,
 			userID, connectionID,
 		)
@@ -284,7 +315,9 @@ func (r *sqliteFinanceRepo) ListAccounts(ctx context.Context, userID string) ([]
 	query := `
 		SELECT id, user_id, connection_id, pluggy_account_id, institution_name,
 		       account_type, account_subtype, name, balance, credit_limit,
-		       available_credit_limit, currency_code, closing_day, due_day, minimum_payment, updated_at
+		       available_credit_limit, currency_code, closing_day, due_day, minimum_payment,
+		       COALESCE(source, 'OPEN_FINANCE'), COALESCE(brand_key, ''),
+		       monthly_credit_amount, monthly_credit_day, updated_at
 		FROM finance_accounts
 		WHERE user_id = ?
 		ORDER BY institution_name ASC, name ASC
@@ -299,12 +332,13 @@ func (r *sqliteFinanceRepo) ListAccounts(ctx context.Context, userID string) ([]
 	for rows.Next() {
 		var a domain.FinanceAccount
 		var connID, sub sql.NullString
-		var credLimit, availLimit, minPay sql.NullFloat64
-		var closing, due sql.NullInt64
+		var credLimit, availLimit, minPay, mCreditAmt sql.NullFloat64
+		var closing, due, mCreditDay sql.NullInt64
 		err := rows.Scan(
 			&a.ID, &a.UserID, &connID, &a.PluggyAccountID, &a.InstitutionName,
 			&a.AccountType, &sub, &a.Name, &a.Balance, &credLimit,
-			&availLimit, &a.CurrencyCode, &closing, &due, &minPay, &a.UpdatedAt,
+			&availLimit, &a.CurrencyCode, &closing, &due, &minPay,
+			&a.Source, &a.BrandKey, &mCreditAmt, &mCreditDay, &a.UpdatedAt,
 		)
 		if err != nil {
 			return nil, err
@@ -324,6 +358,14 @@ func (r *sqliteFinanceRepo) ListAccounts(ctx context.Context, userID string) ([]
 			v := availLimit.Float64
 			a.AvailableCreditLimit = &v
 		}
+		if mCreditAmt.Valid {
+			v := mCreditAmt.Float64
+			a.MonthlyCreditAmount = &v
+		}
+		if mCreditDay.Valid {
+			v := int(mCreditDay.Int64)
+			a.MonthlyCreditDay = &v
+		}
 		accounts = append(accounts, a)
 	}
 	return accounts, rows.Err()
@@ -333,19 +375,22 @@ func (r *sqliteFinanceRepo) GetAccount(ctx context.Context, userID, accountID st
 	query := `
 		SELECT id, user_id, connection_id, pluggy_account_id, institution_name,
 		       account_type, account_subtype, name, balance, credit_limit,
-		       available_credit_limit, currency_code, closing_day, due_day, minimum_payment, updated_at
+		       available_credit_limit, currency_code, closing_day, due_day, minimum_payment,
+		       COALESCE(source, 'OPEN_FINANCE'), COALESCE(brand_key, ''),
+		       monthly_credit_amount, monthly_credit_day, updated_at
 		FROM finance_accounts
 		WHERE user_id = ? AND id = ?
 	`
 	row := r.db.QueryRowContext(ctx, query, userID, accountID)
 	var a domain.FinanceAccount
 	var connID, sub sql.NullString
-	var credLimit, availLimit, minPay sql.NullFloat64
-	var closing, due sql.NullInt64
+	var credLimit, availLimit, minPay, mCreditAmt sql.NullFloat64
+	var closing, due, mCreditDay sql.NullInt64
 	err := row.Scan(
 		&a.ID, &a.UserID, &connID, &a.PluggyAccountID, &a.InstitutionName,
 		&a.AccountType, &sub, &a.Name, &a.Balance, &credLimit,
-		&availLimit, &a.CurrencyCode, &closing, &due, &minPay, &a.UpdatedAt,
+		&availLimit, &a.CurrencyCode, &closing, &due, &minPay,
+		&a.Source, &a.BrandKey, &mCreditAmt, &mCreditDay, &a.UpdatedAt,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, domain.ErrFinanceAccountNotFound
@@ -367,6 +412,14 @@ func (r *sqliteFinanceRepo) GetAccount(ctx context.Context, userID, accountID st
 	if availLimit.Valid {
 		v := availLimit.Float64
 		a.AvailableCreditLimit = &v
+	}
+	if mCreditAmt.Valid {
+		v := mCreditAmt.Float64
+		a.MonthlyCreditAmount = &v
+	}
+	if mCreditDay.Valid {
+		v := int(mCreditDay.Int64)
+		a.MonthlyCreditDay = &v
 	}
 	return &a, nil
 }

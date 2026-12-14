@@ -6,7 +6,7 @@ import { tabularNumbers } from '../../../../theme/tokens';
 import { useTheme } from '../../../../context/ThemeContext';
 import { hapticFeedback } from '../../../../theme/motion';
 import { AnimatedSegmentedBar, CountUpText } from '../../../../theme/vitoMotion';
-import type { FinanceAccount, FinanceSubScreenKey, FinancialSummary } from '../../types/finance';
+import type { BestCardTodayResponse, FinanceAccount, FinanceSubScreenKey, FinancialSummary } from '../../types/finance';
 import { getBankBrand } from '../../utils/bankBrands';
 import {
   computeCreditCardStats,
@@ -24,6 +24,7 @@ import {
 interface FinanceMonthAndCardsProps {
   summary: FinancialSummary;
   accounts: FinanceAccount[];
+  bestCard?: BestCardTodayResponse | null;
   isPrivacyHidden: boolean;
   onOpenSubScreen: (key: FinanceSubScreenKey) => void;
   onPressSafeToSpend: () => void;
@@ -37,6 +38,7 @@ const MONTH_NAMES = [
 export const FinanceMonthAndCards: React.FC<FinanceMonthAndCardsProps> = ({
   summary,
   accounts,
+  bestCard,
   isPrivacyHidden,
   onOpenSubScreen,
   onPressSafeToSpend,
@@ -251,6 +253,13 @@ export const FinanceMonthAndCards: React.FC<FinanceMonthAndCardsProps> = ({
           </View>
           <ProtoUiIcon name="chevron-right" size={16} color={colors.muted} />
         </View>
+        {bestCard && (
+          <View style={{ alignSelf: 'flex-start', marginBottom: 10, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: withHexAlpha(colors.acc, 0.14) }}>
+            <Text style={{ fontSize: 11.5, fontWeight: '600', color: colors.acc }}>
+              Melhor cartão hoje: {bestCard.card_name} ({bestCard.days_until_due}d p/ pagar)
+            </Text>
+          </View>
+        )}
 
         <View style={styles.fxCrow}>
           <ProtoRingChart

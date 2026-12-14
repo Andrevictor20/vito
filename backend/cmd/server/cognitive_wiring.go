@@ -132,6 +132,7 @@ func wireCognitiveRuntime(c CognitiveRuntimeConfig) CognitiveRuntimeResult {
 		}
 		if c.FinanceSvc != nil && c.FinanceRepo != nil {
 			collector := finance.NewFinanceTriggerCollector(c.FinanceRepo, c.SpendingLimitEval, budgetSvc)
+			collector.SetProContext(c.DB, finance.NewFinanceProRepository(c.DB))
 			c.FinanceSvc.SetOnSyncComplete(func(ctx context.Context, userID string) {
 				_ = collector.CollectAndNotify(ctx, userID, time.Now().UTC())
 			})

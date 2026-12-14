@@ -293,6 +293,12 @@ func main() {
 
 	// 5.5 Inteligência Conversacional v2 (Loop de Agente, Toolsets e Memória Hierárquica)
 	agentSys := setupAgentSubsystem(cfg, db, calSvc, todoSvc, waSvc, gmailSvc, userRepo, aiSettingsRepo, triggerSvc, bookingSvc, memoryRepo, waWiring.Directory)
+	if agentSys.FinanceSvc != nil {
+		agentSys.FinanceSvc.SetCalendarPusher(syncSvc)
+		gmailSvc.SetOnBillsScanned(func(scanCtx context.Context, uid string, bills []domain.ScannedBill) {
+			_, _ = agentSys.FinanceSvc.IngestScannedBills(scanCtx, uid, "GMAIL", bills)
+		})
+	}
 	if agentSys.AssistantEngine != nil {
 		todoHandler.SetAssistantEngine(agentSys.AssistantEngine)
 	}
@@ -312,6 +318,7 @@ func main() {
 	financeHandler := finance.NewFinanceHandler(agentSys.FinanceSvc)
 	financeLimitHandler := finance.NewFinanceLimitHandler(agentSys.FinanceLimitSvc)
 	financeAnalyticsHandler := finance.NewFinanceAnalyticsHandler(agentSys.FinanceSvc)
+	pluggyWebhookHandler := finance.NewPluggyWebhookHandler(agentSys.FinanceRepo, notifSvc, cfg.PluggyWebhookSecret, cfg.PublicBaseURL)
 
 	// Injeta ponte proativa e governança cognitiva (Ondas 2 e 3: AttentionBudget, CrossDomainBriefing e EntityLinks)
 	proactiveBridge := service.NewProactiveConversationBridge(agentSys.ConversationStore)
@@ -330,6 +337,11 @@ func main() {
 		triggerWorker.SetEvaluator(botRunner)
 	}
 	inboxSys := setupInboxComplianceSubsystem(db, cognitiveRes.BudgetSvc, agentSys, todoRepo)
+	if inboxSys.StoreComplianceSvc != nil {
+		inboxSys.StoreComplianceSvc.SetOnAccountDeleteScheduled(func(_ context.Context, uid string) {
+			_ = finance.PurgeUserReceiptsDir(db, uid)
+		})
+	}
 
 	if agentSys.CommuteSvc != nil {
 		reminderWorker.SetCommuteEvaluator(agentSys.CommuteSvc)
@@ -411,6 +423,7 @@ func main() {
 		FinanceHandler:          financeHandler,
 		FinanceLimitHandler:     financeLimitHandler,
 		FinanceAnalyticsHandler: financeAnalyticsHandler,
+		PluggyWebhookHandler:    pluggyWebhookHandler,
 		AuthSvc:                 authSvc,
 		AllowedOrigins:          cfg.AllowedOrigins(),
 		Environment:             cfg.Environment,

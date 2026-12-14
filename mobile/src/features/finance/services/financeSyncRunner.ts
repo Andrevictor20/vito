@@ -7,6 +7,8 @@ import { syncPluggyItem, type PluggySyncResult, type SyncMode } from './pluggySy
 const SYNC_LOCK_KEY = 'vito:finance:sync_lock_until';
 const LOCK_TTL_MS = 120_000;
 const MAX_CONCURRENCY = 2;
+const FOLLOW_UP_DELAY_MS = 35_000;
+const MAX_FOLLOW_UP_ATTEMPTS = 2;
 
 export interface SyncItemReport {
   connectionId: string;
@@ -17,6 +19,8 @@ export interface SyncItemReport {
   accountsCount: number;
   transactionsCount: number;
   needsReconnect?: boolean;
+  pendingFollowUp?: boolean;
+  cooldownBlocked?: boolean;
   error?: string;
 }
 
@@ -25,15 +29,19 @@ export interface SyncRunReport {
   totalAccounts: number;
   items: SyncItemReport[];
   skippedByLock?: boolean;
+  pendingFollowUp?: boolean;
 }
 
 export interface RunFinanceSyncOptions {
   mode?: SyncMode;
+  connectionId?: string;
   isBackground?: boolean;
+  followUpAttempt?: number;
   onItemProgress?: (report: SyncItemReport) => void;
 }
 
 let inFlightPromise: Promise<SyncRunReport> | null = null;
+let followUpTimer: ReturnType<typeof setTimeout> | null = null;
 
 async function acquireStorageLock(): Promise<boolean> {
   try {
@@ -104,7 +112,12 @@ export async function runFinanceSync(options: RunFinanceSyncOptions = {}): Promi
       }
 
       const apiKey = await getOrRefreshPluggyApiKey(keys.clientId, keys.clientSecret);
-      const validConns = conns.filter((c) => Boolean(c.pluggy_item_id));
+      const clientUserId = await byokStore.getClientUserId().catch(() => '');
+      const validConns = conns.filter((c) => {
+        if (!c.pluggy_item_id) return false;
+        if (options.connectionId && c.id !== options.connectionId) return false;
+        return true;
+      });
 
       const tasks = validConns.map((c) => async (): Promise<SyncItemReport> => {
         try {
@@ -113,7 +126,9 @@ export async function runFinanceSync(options: RunFinanceSyncOptions = {}): Promi
             connectionId: c.id,
             lastSyncAt: c.last_sync_at,
             lastBankRefreshAt: c.last_bank_refresh_at,
+            pluggyLastUpdatedAt: c.pluggy_last_updated_at,
             isBackground: options.isBackground,
+            clientUserId,
             onRefreshApiKey: () => {
               clearPluggyApiKeyCache();
               return getOrRefreshPluggyApiKey(keys.clientId, keys.clientSecret, true);
@@ -128,6 +143,8 @@ export async function runFinanceSync(options: RunFinanceSyncOptions = {}): Promi
             accountsCount: res.accountsCount,
             transactionsCount: res.transactionsCount,
             needsReconnect: res.needsReconnect,
+            pendingFollowUp: res.pendingFollowUp,
+            cooldownBlocked: res.cooldownBlocked,
           };
           options.onItemProgress?.(itemReport);
           return itemReport;
@@ -173,7 +190,28 @@ export async function runFinanceSync(options: RunFinanceSyncOptions = {}): Promi
 
       const totalTransactions = items.reduce((acc, i) => acc + i.transactionsCount, 0);
       const totalAccounts = items.reduce((acc, i) => acc + i.accountsCount, 0);
-      return { totalTransactions, totalAccounts, items };
+      const pendingFollowUp = items.some((i) => i.pendingFollowUp);
+      const attempt = options.followUpAttempt ?? 0;
+
+      if (pendingFollowUp && attempt < MAX_FOLLOW_UP_ATTEMPTS) {
+        if (followUpTimer) clearTimeout(followUpTimer);
+        followUpTimer = setTimeout(() => {
+          followUpTimer = null;
+          void runFinanceSync({
+            mode: 'quick_sync',
+            connectionId: options.connectionId,
+            isBackground: true,
+            followUpAttempt: attempt + 1,
+          }).then((followReport) => {
+            if (!followReport.skippedByLock && followReport.totalAccounts > 0) {
+              const { dataSync } = require('../../../services/dataSync') as typeof import('../../../services/dataSync');
+              dataSync.notify('refresh_finance');
+            }
+          });
+        }, FOLLOW_UP_DELAY_MS);
+      }
+
+      return { totalTransactions, totalAccounts, items, pendingFollowUp };
     } finally {
       await releaseStorageLock();
       inFlightPromise = null;
@@ -189,4 +227,11 @@ export async function runFinanceSync(options: RunFinanceSyncOptions = {}): Promi
 export async function syncAllUserConnections(): Promise<number> {
   const report = await runFinanceSync({ mode: 'manual' });
   return report.totalTransactions;
+}
+
+/**
+ * Dispara atualização forçada no banco (PATCH /items/{id}) para uma conexão específica ou todas.
+ */
+export async function forceBankRefresh(connectionId?: string): Promise<SyncRunReport> {
+  return runFinanceSync({ mode: 'force_bank', connectionId });
 }

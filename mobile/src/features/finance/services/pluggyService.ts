@@ -5,17 +5,25 @@
 
 const BASE = 'https://api.pluggy.ai';
 
-export type PluggyErrorKind = 'invalid_keys' | 'list_items_disabled' | 'network' | 'http';
+export type PluggyErrorKind =
+  | 'invalid_keys'
+  | 'list_items_disabled'
+  | 'webhooks_api_disabled'
+  | 'rate_limited'
+  | 'network'
+  | 'http';
 
 export class PluggyError extends Error {
   kind: PluggyErrorKind;
   status?: number;
+  codeDescription?: string;
 
-  constructor(kind: PluggyErrorKind, message: string, status?: number) {
+  constructor(kind: PluggyErrorKind, message: string, status?: number, codeDescription?: string) {
     super(message);
     this.name = 'PluggyError';
     this.kind = kind;
     this.status = status;
+    this.codeDescription = codeDescription;
   }
 }
 
@@ -31,6 +39,13 @@ async function call(fetchImpl: typeof fetch, path: string, init: RequestInit): P
       throw new PluggyError(
         'list_items_disabled',
         'Listagem em lote (/items) desabilitada nesta conta Pluggy; o itemId virá direto do Pluggy Connect.',
+        res.status,
+      );
+    }
+    if (path.startsWith('/webhooks')) {
+      throw new PluggyError(
+        'webhooks_api_disabled',
+        'API de webhooks não habilitada nesta conta Pluggy; cadastre a URL manualmente no painel.',
         res.status,
       );
     }
@@ -91,6 +106,10 @@ export interface PluggyItem {
   connector?: { id?: number; name?: string };
   status?: string;
   executionStatus?: string;
+  lastUpdatedAt?: string;
+  nextAutoSyncAt?: string;
+  consentExpiresAt?: string;
+  parameter?: Record<string, unknown>;
   error?: Record<string, unknown>;
 }
 
@@ -243,4 +262,54 @@ export async function pluggyFetchWithRetry(
     'network',
     lastErr instanceof Error ? lastErr.message : 'Falha de rede ao comunicar com a Pluggy.',
   );
+}
+
+export interface PluggyWebhook {
+  id: string;
+  event: string;
+  url: string;
+  createdAt?: string;
+  disabledAt?: string | null;
+}
+
+/** Registra um webhook BYOK diretamente na conta Pluggy do usuário (Zero IP Leak). */
+export async function createPluggyWebhook(
+  apiKey: string,
+  url: string,
+  secret: string,
+  event = 'all',
+  fetchImpl: typeof fetch = fetch,
+): Promise<PluggyWebhook> {
+  const res = await call(fetchImpl, '/webhooks', {
+    method: 'POST',
+    headers: authHeaders(apiKey),
+    body: JSON.stringify({
+      event,
+      url,
+      headers: {
+        'X-Pluggy-Webhook-Secret': secret,
+      },
+    }),
+  });
+  return (await res.json()) as PluggyWebhook;
+}
+
+/** Remove um webhook BYOK diretamente na conta Pluggy do usuário (best-effort). */
+export async function deletePluggyWebhook(
+  apiKey: string,
+  webhookId: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<void> {
+  if (!webhookId) return;
+  try {
+    await call(fetchImpl, `/webhooks/${encodeURIComponent(webhookId)}`, {
+      method: 'DELETE',
+      headers: authHeaders(apiKey),
+    });
+  } catch (err) {
+    if (err instanceof PluggyError && (err.status === 404 || err.kind === 'webhooks_api_disabled')) {
+      return;
+    }
+    throw err;
+  }
 }
