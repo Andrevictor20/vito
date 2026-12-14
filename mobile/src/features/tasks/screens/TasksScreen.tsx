@@ -260,7 +260,7 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({
     : null;
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.bg }]}>
+    <View style={[styles.container, { backgroundColor: 'transparent' }]}>
       {isSearchOpen && externalSearchOpen === undefined && (
         <View style={styles.searchSection}>
           <View style={[styles.searchBar, { backgroundColor: colors.surf, borderColor: colors.line }]}>

@@ -124,8 +124,8 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
   return (
     <View style={{ flex: 1 }}>
       <ScrollView
-        style={[styles.scroll, { backgroundColor: colors.surface }]}
-        contentContainerStyle={[styles.content, { backgroundColor: colors.surface }]}
+        style={[styles.scroll, { backgroundColor: 'transparent' }]}
+        contentContainerStyle={styles.content}
         nestedScrollEnabled={true}
         keyboardShouldPersistTaps="handled"
         refreshControl={

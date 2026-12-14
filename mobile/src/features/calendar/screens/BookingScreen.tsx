@@ -191,7 +191,7 @@ export const BookingScreen: React.FC<BookingScreenProps> = ({
   const receivedCount = appointments.length + meetings.length;
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.bg }]}>
+    <View style={[styles.container, { backgroundColor: showBackHeader ? colors.bg : 'transparent' }]}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
 
       {showBackHeader && (

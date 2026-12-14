@@ -144,4 +144,37 @@ describe('Plano 13 — 4 Abas (Vito · Planos · Finanças · Rotinas), Redesign
     assert.equal(sidebar.includes("id: 'tasks'"), false);
     assert.equal(sidebar.includes('Sparkles'), true);
   });
+
+  test('PLANOS-BG: Sub-views de Planos preservam transparência para não cortar o AmbientGlassWash do topo', () => {
+    const agendaView = readMobile('features/calendar/components/AgendaView.tsx');
+    assert.equal(
+      agendaView.includes('backgroundColor: colors.surface'),
+      false,
+      'AgendaView não deve aplicar backgroundColor: colors.surface opaco no ScrollView'
+    );
+    assert.equal(
+      agendaView.includes("backgroundColor: 'transparent'"),
+      true,
+      "AgendaView deve usar backgroundColor: 'transparent' no ScrollView"
+    );
+
+    const tasksScreen = readMobile('features/tasks/screens/TasksScreen.tsx');
+    assert.equal(
+      tasksScreen.includes('[styles.container, { backgroundColor: colors.bg }]'),
+      false,
+      'TasksScreen não deve cobrir o AmbientGlassWash com colors.bg no container raiz'
+    );
+    assert.equal(
+      tasksScreen.includes("[styles.container, { backgroundColor: 'transparent' }]"),
+      true,
+      "TasksScreen deve usar backgroundColor: 'transparent' no container raiz"
+    );
+
+    const bookingScreen = readMobile('features/calendar/screens/BookingScreen.tsx');
+    assert.equal(
+      bookingScreen.includes("[styles.container, { backgroundColor: showBackHeader ? colors.bg : 'transparent' }]"),
+      true,
+      "BookingScreen deve usar backgroundColor: showBackHeader ? colors.bg : 'transparent' no container raiz"
+    );
+  });
 });
