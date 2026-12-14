@@ -7,6 +7,7 @@ import (
 	"github.com/andrevmp/vito/backend/internal/platform/timeutil"
 	"github.com/andrevmp/vito/backend/internal/platform/worker"
 	"log"
+	"strings"
 	"sync"
 	"time"
 
@@ -22,6 +23,8 @@ type ExecutiveSummaryWorker struct {
 	userRepo        domain.UserRepository
 	notifSvc        *NotificationService
 	attentionBudget *AttentionBudgetService
+	proactiveIntel  *ProactiveIntelService
+	correlator      *CrossChannelCorrelator
 	checkInterval   time.Duration
 	location        *time.Location
 	loop            *worker.PeriodicLoop
@@ -33,6 +36,20 @@ func (w *ExecutiveSummaryWorker) SetAttentionBudget(ab *AttentionBudgetService) 
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.attentionBudget = ab
+}
+
+// SetProactiveIntel conecta a inteligência SQL para enriquecer resumos com alertas de sobrecarga.
+func (w *ExecutiveSummaryWorker) SetProactiveIntel(pi *ProactiveIntelService) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.proactiveIntel = pi
+}
+
+// SetCorrelator conecta o correlacionador entre canais para detectar pendências em notificações/conversas.
+func (w *ExecutiveSummaryWorker) SetCorrelator(c *CrossChannelCorrelator) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.correlator = c
 }
 
 func (w *ExecutiveSummaryWorker) getAttentionBudget() *AttentionBudgetService {
@@ -140,7 +157,7 @@ func (w *ExecutiveSummaryWorker) CheckAndDispatchSummaries(now time.Time) (int, 
 			periodKey := userNow.Format("2006-01-02")
 			if !w.isAlreadyDispatched(userID, "daily", periodKey) {
 				title := "🌅 Balanço do Dia Concluído"
-				body := "O Vito fechou o panorama do seu dia. Veja tarefas concluídas e compromissos na Central de Resumos."
+				body := w.buildDailySummaryBody(context.Background(), userID, userNow)
 				data := map[string]interface{}{
 					"type":      "daily_summary",
 					"date":      periodKey,
@@ -231,6 +248,46 @@ func (w *ExecutiveSummaryWorker) CheckAndDispatchSummaries(now time.Time) (int, 
 	}
 
 	return dispatchedCount, nil
+}
+
+func (w *ExecutiveSummaryWorker) buildDailySummaryBody(ctx context.Context, userID string, userNow time.Time) string {
+	base := "O Vito fechou o panorama do seu dia. Veja tarefas concluídas e compromissos na Central de Resumos."
+	w.mu.Lock()
+	pi := w.proactiveIntel
+	corr := w.correlator
+	w.mu.Unlock()
+
+	var extras []string
+	if pi != nil {
+		if ov, err := pi.DetectScheduleOverload(ctx, userID, userNow.Add(24*time.Hour)); err == nil && ov != nil && ov.Overloaded {
+			extras = append(extras, fmt.Sprintf("Amanhã há bloco de %.1fh seguidas na agenda — considere reservar pausa.", ov.MaxConsecutiveHours))
+		}
+	}
+	if corr != nil && w.db != nil {
+		rows, err := w.db.QueryContext(ctx, `
+			SELECT channel, content, created_at FROM conversation_turns
+			WHERE user_id = ? AND role = 'user' AND created_at >= ?
+			ORDER BY created_at DESC LIMIT 8
+		`, userID, userNow.Add(-24*time.Hour).UTC())
+		if err == nil {
+			var signals []ChannelSignal
+			for rows.Next() {
+				var ch, content string
+				var ts time.Time
+				if scanErr := rows.Scan(&ch, &content, &ts); scanErr == nil {
+					signals = append(signals, ChannelSignal{Channel: ch, Content: content, Timestamp: ts})
+				}
+			}
+			_ = rows.Close()
+			if sugs := corr.CorrelateSignals(signals, nil, userNow); len(sugs) > 0 {
+				extras = append(extras, fmt.Sprintf("Sugestão rápida: %s", sugs[0].Title))
+			}
+		}
+	}
+	if len(extras) == 0 {
+		return base
+	}
+	return base + " " + strings.Join(extras, " ")
 }
 
 // Start inicia o loop de background do worker de resumos.

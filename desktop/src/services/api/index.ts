@@ -213,6 +213,15 @@ export class ApiService extends ApiClient {
   syncChatSession(session: any, messages: any[]): Promise<any> {
     return this.chatApi.syncChatSession(session, messages);
   }
+  sendMessageFeedback(payload: {
+    message_id: string;
+    session_id?: string;
+    rating: 'like' | 'dislike';
+    content?: string;
+    model_name?: string;
+  }): Promise<void> {
+    return this.chatApi.sendMessageFeedback(payload);
+  }
 
   // --- Booking & Appointments ---
   getBookingTypes(): Promise<BookingType[]> {

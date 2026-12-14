@@ -78,10 +78,16 @@ func (f *ADKLoopFacade) resolveActiveBotID(ctx context.Context, userID, threadID
 	return ""
 }
 
+// ProactiveContextProvider carrega o contexto de notificações proativas recentes (MLY-18).
+type ProactiveContextProvider interface {
+	GetRecentProactiveContext(ctx context.Context, userID, threadID string, within time.Duration) string
+}
+
 func (f *ADKLoopFacade) buildVolatileTurnContext(
 	ctx context.Context,
 	req domain.UnifiedAssistantRequest,
 	userID string,
+	threadID string,
 	activeBotID string,
 	startTime time.Time,
 	autonomyMode domain.AutonomyMode,
@@ -104,6 +110,11 @@ func (f *ADKLoopFacade) buildVolatileTurnContext(
 	if f.contextEnricher != nil && userID != "" {
 		if lvl1 := f.contextEnricher.BuildLevel1Context(ctx, userID, req.Message, startTime); lvl1 != "" {
 			volatileParts = append(volatileParts, lvl1)
+		}
+	}
+	if f.proactiveBridge != nil && userID != "" {
+		if nudgeCtx := f.proactiveBridge.GetRecentProactiveContext(ctx, userID, threadID, 6*time.Hour); nudgeCtx != "" {
+			volatileParts = append(volatileParts, nudgeCtx)
 		}
 	}
 	if strings.TrimSpace(req.QuotedContext) != "" {

@@ -15,16 +15,27 @@ import (
 	"github.com/andrevmp/vito/backend/internal/service"
 )
 
+// BackgroundTaskLister expõe tarefas assíncronas em background por usuário sem acoplar o pacote handler ao motor ADK.
+type BackgroundTaskLister interface {
+	ListUserTasks(userID string) any
+}
+
 // AssistantStreamHandler expõe os endpoints unificados REST, SSE e multimodais para o motor ADK.
 type AssistantStreamHandler struct {
 	engine      service.AssistantEngine
 	transcriber aivoice.AudioTranscriber
 	ttsService  aivoice.TTSService
+	bgTasks     BackgroundTaskLister
 }
 
 // NewAssistantStreamHandler cria o handler.
 func NewAssistantStreamHandler(engine service.AssistantEngine) *AssistantStreamHandler {
 	return &AssistantStreamHandler{engine: engine}
+}
+
+// SetBackgroundTasks conecta o listador de tarefas em background para consulta via HTTP.
+func (h *AssistantStreamHandler) SetBackgroundTasks(lister BackgroundTaskLister) {
+	h.bgTasks = lister
 }
 
 // SetTranscriber configura o transcritor Whisper para áudio.
@@ -176,4 +187,18 @@ func (h *AssistantStreamHandler) Confirm(w http.ResponseWriter, r *http.Request)
 	}
 
 	httpx.WriteJSON(w, http.StatusOK, resp)
+}
+
+// ListBackgroundTasks retorna o estado e progresso das tarefas longas em segundo plano do usuário.
+func (h *AssistantStreamHandler) ListBackgroundTasks(w http.ResponseWriter, r *http.Request) {
+	userID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok || userID == "" {
+		httpx.WriteJSONError(w, http.StatusUnauthorized, "não autorizado")
+		return
+	}
+	if h.bgTasks == nil {
+		httpx.WriteJSON(w, http.StatusOK, map[string]any{"tasks": []any{}})
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"tasks": h.bgTasks.ListUserTasks(userID)})
 }

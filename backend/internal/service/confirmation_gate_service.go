@@ -195,6 +195,13 @@ func (s *ConfirmationGateService) ResumeWithInputs(ctx context.Context, id, user
 	p.ArgumentsJSON = mergedJSON
 	p.Status = StatusResumed
 	p.ResolvedAt = &now
+	if s.feedbackRecorder != nil && len(inputs) > 0 {
+		keys := make([]string, 0, len(inputs))
+		for k := range inputs {
+			keys = append(keys, k)
+		}
+		_ = s.feedbackRecorder.RecordImplicitFeedback(ctx, p.UserID, p.ToolsetName, p.Operation, fmt.Sprintf("usuário ajustou parâmetros (%s) antes de confirmar %s", strings.Join(keys, ", "), p.Operation))
+	}
 	return p, nil
 }
 

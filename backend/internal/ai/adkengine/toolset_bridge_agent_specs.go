@@ -162,6 +162,25 @@ type TelegramSendMessageArgs struct {
 	Text         string `json:"text" jsonschema:"Texto da mensagem a enviar no Telegram."`
 }
 
+// --- Schemas tipados para Code Sandbox (Plano 16 - Onda M7) ---
+
+type SandboxEvalArgs struct {
+	Expression string `json:"expression" jsonschema:"Expressão matemática ou financeira (suporta round, abs, min, max, sqrt, pow, compound, pmt)."`
+}
+
+type SandboxAnalyzeCSVArgs struct {
+	CSV        string `json:"csv" jsonschema:"Conteúdo CSV completo em texto para análise estatística em memória."`
+	GroupByCol string `json:"group_by_col,omitempty" jsonschema:"Nome opcional da coluna de agrupamento (ex.: categoria)."`
+	ValueCol   string `json:"value_col,omitempty" jsonschema:"Nome opcional da coluna numérica a somar no agrupamento."`
+}
+
+type SandboxFormatTableArgs struct {
+	Headers  []string   `json:"headers" jsonschema:"Cabeçalhos das colunas da tabela."`
+	Rows     [][]string `json:"rows" jsonschema:"Linhas da tabela."`
+	LabelCol int        `json:"label_col,omitempty" jsonschema:"Índice opcional da coluna de rótulo para série de gráfico."`
+	ValueCol int        `json:"value_col,omitempty" jsonschema:"Índice opcional da coluna numérica para série de gráfico."`
+}
+
 var plano14AtomicSpecs = []AtomicToolSpec{
 	// Browser Automation (Onda A1)
 	{AtomicName: "browser_open", ToolsetName: domain.ToolsetBrowserAutomation, Operation: "open", Description: "Abre uma URL dinâmica/SPA no navegador interativo e extrai texto e contagem de elementos.", ActionKey: "browser:read"},
@@ -196,6 +215,10 @@ var plano14AtomicSpecs = []AtomicToolSpec{
 	// Telegram Bot (Plano 08 - Bloco 1)
 	{AtomicName: "telegram_send_owner_briefing", ToolsetName: domain.ToolsetTelegram, Operation: "send_owner_briefing", Description: "Envia aviso ou briefing diretamente ao proprietário no Telegram.", ActionKey: "tg:notify"},
 	{AtomicName: "telegram_send_message", ToolsetName: domain.ToolsetTelegram, Operation: "send_message", Description: "Envia mensagem via Telegram (envio para terceiros sempre exige confirmação humana).", ActionKey: "tg:send"},
+	// Code Sandbox (Plano 16 - Onda M7)
+	{AtomicName: "sandbox_eval_expression", ToolsetName: domain.ToolsetCodeSandbox, Operation: "eval_expression", Description: "Avalia expressão matemática/financeira exata (juros compostos, parcela Price) em sandbox sem rede.", ActionKey: "sandbox:eval"},
+	{AtomicName: "sandbox_analyze_csv", ToolsetName: domain.ToolsetCodeSandbox, Operation: "analyze_csv", Description: "Analisa dados CSV em memória (soma, média, mediana, min/max e agrupamento por categoria).", ActionKey: "sandbox:csv"},
+	{AtomicName: "sandbox_format_table", ToolsetName: domain.ToolsetCodeSandbox, Operation: "format_table", Description: "Formata tabela Markdown e extrai série estruturada para visualização.", ActionKey: "sandbox:table"},
 }
 
 func (b *ToolsetBridge) buildPlano14TypedTool(spec AtomicToolSpec, ts domain.DomainToolset) (tool.Tool, bool, error) {
@@ -280,6 +303,15 @@ func (b *ToolsetBridge) buildPlano14TypedTool(spec AtomicToolSpec, ts domain.Dom
 		return ft, true, err
 	case "telegram_send_message":
 		ft, err := newTypedAtomicTool[TelegramSendMessageArgs](b, spec, ts)
+		return ft, true, err
+	case "sandbox_eval_expression":
+		ft, err := newTypedAtomicTool[SandboxEvalArgs](b, spec, ts)
+		return ft, true, err
+	case "sandbox_analyze_csv":
+		ft, err := newTypedAtomicTool[SandboxAnalyzeCSVArgs](b, spec, ts)
+		return ft, true, err
+	case "sandbox_format_table":
+		ft, err := newTypedAtomicTool[SandboxFormatTableArgs](b, spec, ts)
 		return ft, true, err
 	default:
 		return nil, false, nil

@@ -95,6 +95,17 @@ def export_from_huggingface(model_id: str, train_path: Path, max_vocab: int = MA
             corpus_tokens.update(tokenize_ptbr(json.loads(line)["text"]))
 
     vocab = [tok for tok, _ in corpus_tokens.most_common(max_vocab)]
+    if hasattr(static_model, "tokenizer") and hasattr(static_model.tokenizer, "get_vocab"):
+        seen = set(vocab)
+        for tok in static_model.tokenizer.get_vocab().keys():
+            if len(vocab) >= max_vocab:
+                break
+            clean = tok.lstrip("▁#")
+            if clean and clean not in seen and clean.isascii() or any("á" <= c.lower() <= "ú" or c.lower() in "ãõçâêô" for c in clean):
+                if len(clean) >= 2 and not clean.startswith("["):
+                    seen.add(clean)
+                    vocab.append(clean)
+
     vecs = static_model.encode(vocab, show_progress_bar=False)
     if vecs.shape[1] != EMBED_DIM:
         vecs = vecs[:, :EMBED_DIM]
@@ -105,6 +116,7 @@ def export_from_huggingface(model_id: str, train_path: Path, max_vocab: int = MA
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--source", choices=["corpus", "huggingface"], default="corpus")
+    parser.add_argument("--use-model2vec", action="store_true", help="Atalho para --source huggingface (com fallback seguro ao corpus se model2vec não estiver instalado).")
     parser.add_argument("--hf-model", default="minishlab/potion-multilingual-128M")
     args = parser.parse_args()
 
@@ -112,15 +124,21 @@ def main() -> None:
     if not train_path.exists():
         raise FileNotFoundError(f"Arquivo de treino não encontrado: {train_path}")
 
-    if args.source == "huggingface":
-        vocab, emb_int8, emb_scales = export_from_huggingface(args.hf_model, train_path)
+    source = "huggingface" if args.use_model2vec else args.source
+    if source == "huggingface":
+        try:
+            vocab, emb_int8, emb_scales = export_from_huggingface(args.hf_model, train_path)
+        except ImportError:
+            print("⚠️ Pacote 'model2vec' não instalado; mantendo fallback determinístico via corpus TF-IDF+SVD.")
+            source = "corpus"
+            vocab, emb_int8, emb_scales = export_from_corpus(train_path)
     else:
         vocab, emb_int8, emb_scales = export_from_corpus(train_path)
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     out_path = OUT_DIR / "embeddings_int8.npz"
     np.savez_compressed(out_path, vocab=np.array(vocab, dtype=object), emb_int8=emb_int8, emb_scales=emb_scales)
-    print(f"Embeddings INT8 exportados ({args.source}): vocab={len(vocab)}, shape={emb_int8.shape} -> {out_path}")
+    print(f"Embeddings INT8 exportados ({source}): vocab={len(vocab)}, shape={emb_int8.shape} -> {out_path}")
 
 
 if __name__ == "__main__":

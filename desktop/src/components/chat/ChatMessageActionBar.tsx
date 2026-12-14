@@ -7,6 +7,7 @@ export interface ChatMessageActionBarProps {
   modelUsed?: string;
   onRetry?: () => void;
   onPlayAudio?: () => void;
+  onFeedback?: (rating: 'like' | 'dislike') => void;
   isPlayingAudio?: boolean;
   disabled?: boolean;
 }
@@ -17,6 +18,7 @@ export const ChatMessageActionBar: React.FC<ChatMessageActionBarProps> = ({
   modelUsed,
   onRetry,
   onPlayAudio,
+  onFeedback,
   isPlayingAudio = false,
   disabled = false,
 }) => {
@@ -36,7 +38,13 @@ export const ChatMessageActionBar: React.FC<ChatMessageActionBarProps> = ({
 
   const handleFeedback = (type: 'like' | 'dislike') => {
     if (disabled) return;
-    setFeedback((prev) => (prev === type ? null : type));
+    setFeedback((prev) => {
+      const next = prev === type ? null : type;
+      if (next !== null) {
+        onFeedback?.(next);
+      }
+      return next;
+    });
   };
 
   return (

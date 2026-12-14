@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	aimemory "github.com/andrevmp/vito/backend/internal/ai/memory"
+	"github.com/andrevmp/vito/backend/internal/ai/sandbox"
 	"github.com/andrevmp/vito/backend/internal/ai/search"
 	"github.com/andrevmp/vito/backend/internal/bots"
 	"github.com/andrevmp/vito/backend/internal/browser"
@@ -308,6 +309,9 @@ func setupAgentSubsystem(
 	contextEnricher.SetMemoryHierarchyRepository(memRepo)
 	contextEnricher.SetFinanceSnapshotProvider(finance.NewSQLiteFinanceSnapshotProvider(finRepo))
 	contextEnricher.SetEntityLinkRepository(entityLinkRepo)
+	if memoryRepo != nil {
+		contextEnricher.SetImplicitFeedbackService(service.NewImplicitFeedbackService(memoryRepo))
+	}
 
 	// 6. Worker de Consolidação com debounce de 150s + aimemory.SQLiteMemoryService Híbrido (FTS5 + Embeddings 036)
 	miniLayaPath := os.Getenv("MINILAYA_MODEL_PATH")
@@ -351,6 +355,10 @@ func setupAgentSubsystem(
 		todoSvc,
 		utilities.NewImageGenerator(aiProviderRT.Registry, nil),
 	))
+	registry.Register(sandbox.NewSandboxToolset(sandbox.DefaultConfigFromEnv()))
+
+	proactiveBridge := service.NewProactiveConversationBridge(convRepo)
+	bgTasks := adkengine.NewBackgroundTaskManager(proactiveBridge, traceRecorder)
 
 	// 6.5 Motor Google ADK Go v2 (ADKLoopFacade) plugado ao WhatsAppService, HTTP e Voz
 	var assistantEngine service.AssistantEngine
@@ -373,6 +381,8 @@ func setupAgentSubsystem(
 		AIProviderRepo:      aiProviderRT.Repo,
 		UserRegistry:        aiProviderRT.Registry,
 		MiniLaya:            miniLayaEng,
+		BackgroundTasks:     bgTasks,
+		ProactiveBridge:     proactiveBridge,
 	})
 	if adkErr == nil && adkFacade != nil {
 		consolidationWorker.SetSemanticExtractor(aimemory.NewADKMemoryExtractor(adkFacade.RoutedLLM()))
@@ -394,6 +404,7 @@ func setupAgentSubsystem(
 
 	// 7. Handlers HTTP REST e SSE
 	streamHandler := handler.NewAssistantStreamHandler(assistantEngine)
+	streamHandler.SetBackgroundTasks(bgTasksAdapter{mgr: bgTasks})
 	memoryHandler := handler.NewMemoryHandler(memRepo)
 	memoryHandler.SetFactRepository(memoryRepo, embedder)
 
@@ -428,4 +439,15 @@ func setupAgentSubsystem(
 		SlackManager:        intRT.SlackManager,
 		CommuteSvc:          intRT.CommuteSvc,
 	}
+}
+
+type bgTasksAdapter struct {
+	mgr *adkengine.BackgroundTaskManager
+}
+
+func (a bgTasksAdapter) ListUserTasks(userID string) any {
+	if a.mgr == nil {
+		return []adkengine.BackgroundTaskInfo{}
+	}
+	return a.mgr.ListByUser(userID)
 }

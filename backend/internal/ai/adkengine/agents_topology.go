@@ -78,6 +78,7 @@ func BuildAgentTopologyWithOptions(llm model.LLM, bridge *ToolsetBridge, opts To
 			domain.ToolsetMemoryProfile,
 			domain.ToolsetGoogleWorkspace,
 			domain.ToolsetDailyUtilities,
+			domain.ToolsetCodeSandbox,
 			domain.ToolsetConnectedAppsHub,
 			domain.ToolsetNotion,
 			domain.ToolsetLinear,

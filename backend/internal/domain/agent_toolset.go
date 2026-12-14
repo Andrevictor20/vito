@@ -30,6 +30,7 @@ const (
 	ToolsetMapsCommute       ToolsetName = "maps_commute"
 	ToolsetOutlook           ToolsetName = "outlook_assistant"
 	ToolsetTrello            ToolsetName = "trello_board"
+	ToolsetCodeSandbox       ToolsetName = "code_sandbox"
 )
 
 // PolicyDecision representa o veredito granular de aprovação por parâmetro (Plano 08 - Bloco 0).
@@ -149,6 +150,14 @@ type ConversationHistoryItem struct {
 	Content string `json:"content"`
 }
 
+// AssistantAttachment representa um arquivo multimodal enviado direto no turno (PDF, fatura, áudio longo, CSV/TXT).
+type AssistantAttachment struct {
+	Filename    string `json:"filename,omitempty"`
+	MimeType    string `json:"mime_type"`
+	DataB64     string `json:"data_b64,omitempty"`
+	TextExtract string `json:"text_extract,omitempty"`
+}
+
 // UnifiedAssistantRequest é o contrato único de entrada para Mobile, Desktop, WhatsApp e Voz.
 type UnifiedAssistantRequest struct {
 	UserID               string                    `json:"user_id"`
@@ -166,6 +175,7 @@ type UnifiedAssistantRequest struct {
 	QuotedContext        string                    `json:"quoted_context,omitempty"`
 	ImageB64             string                    `json:"image_b64,omitempty"`
 	ImageMime            string                    `json:"image_mime,omitempty"`
+	Attachments          []AssistantAttachment     `json:"attachments,omitempty"`
 	History              []ConversationHistoryItem `json:"history,omitempty"`
 	ResetHistory         bool                      `json:"reset_history,omitempty"`
 	IsNewSession         bool                      `json:"is_new_session,omitempty"`

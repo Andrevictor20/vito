@@ -41,6 +41,7 @@ type AssistantContextEnricher struct {
 	memoryRepo      domain.MemoryRepository
 	hierarchyRepo   *repository.MemoryHierarchyRepository
 	entityLinkRepo  *repository.EntityLinkRepository
+	feedbackSvc     *ImplicitFeedbackService
 	financeProvider FinanceSnapshotProvider
 	calSvc          CalendarContextLister
 	todoSvc         TodoContextLister
@@ -100,6 +101,11 @@ func (e *AssistantContextEnricher) SetMemoryHierarchyRepository(repo *repository
 // SetFinanceSnapshotProvider conecta o provedor de snapshot financeiro enxuto (Safe-to-Spend).
 func (e *AssistantContextEnricher) SetFinanceSnapshotProvider(provider FinanceSnapshotProvider) {
 	e.financeProvider = provider
+}
+
+// SetImplicitFeedbackService conecta as preferências aprendidas por rejeições/edições HITL ao contexto Nível 1.
+func (e *AssistantContextEnricher) SetImplicitFeedbackService(svc *ImplicitFeedbackService) {
+	e.feedbackSvc = svc
 }
 
 func runEnrichTask(wg *sync.WaitGroup, ctx context.Context, fn func()) {
@@ -234,6 +240,7 @@ func (e *AssistantContextEnricher) BuildLevel1Context(ctx context.Context, userI
 	loc := timeutil.SaoPauloLocation()
 	var (
 		coreProfileLines, memoryLines, themeLines, entityLines []string
+		learnedPrefLines                                       []string
 		scheduleLines, todoLines, triggerLines                 []string
 		financeLine                                            string
 		wg                                                     sync.WaitGroup
@@ -250,6 +257,9 @@ func (e *AssistantContextEnricher) BuildLevel1Context(ctx context.Context, userI
 	}
 	if e.entityLinkRepo != nil && strings.TrimSpace(userMessage) != "" {
 		runEnrichTask(&wg, enrichCtx, func() { entityLines = e.resolveEntityLinksInMessage(enrichCtx, userID, userMessage) })
+	}
+	if e.feedbackSvc != nil {
+		runEnrichTask(&wg, enrichCtx, func() { learnedPrefLines = e.feedbackSvc.ListLearnedPreferences(enrichCtx, userID, 5) })
 	}
 	if e.financeProvider != nil && isFinanceRelevantQuery(userMessage) {
 		runEnrichTask(&wg, enrichCtx, func() {
@@ -268,7 +278,7 @@ func (e *AssistantContextEnricher) BuildLevel1Context(ctx context.Context, userI
 
 	wg.Wait()
 
-	if len(coreProfileLines) == 0 && len(memoryLines) == 0 && len(themeLines) == 0 && len(entityLines) == 0 && financeLine == "" && len(scheduleLines) == 0 && len(todoLines) == 0 && len(triggerLines) == 0 {
+	if len(coreProfileLines) == 0 && len(memoryLines) == 0 && len(themeLines) == 0 && len(entityLines) == 0 && len(learnedPrefLines) == 0 && financeLine == "" && len(scheduleLines) == 0 && len(todoLines) == 0 && len(triggerLines) == 0 {
 		return ""
 	}
 
@@ -279,6 +289,7 @@ func (e *AssistantContextEnricher) BuildLevel1Context(ctx context.Context, userI
 	appendContextSection(&sb, "* Memórias Pessoais e Fatos Relevantes:", memoryLines)
 	appendContextSection(&sb, "* Resumos Temáticos Consolidados:", themeLines)
 	appendContextSection(&sb, "* Entidades Vinculadas (Cross-Canal):", entityLines)
+	appendContextSection(&sb, "* Preferências Aprendidas (HITL):", learnedPrefLines)
 	if financeLine != "" {
 		appendContextSection(&sb, "* Snapshot Financeiro (Safe-to-Spend):", []string{financeLine})
 	}

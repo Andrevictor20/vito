@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"log"
 	"strings"
 	"time"
@@ -105,15 +106,19 @@ func wireCognitiveRuntime(c CognitiveRuntimeConfig) CognitiveRuntimeResult {
 		if c.PendingNudgeWorker != nil {
 			c.PendingNudgeWorker.SetAttentionBudget(budgetSvc)
 		}
+		proactiveIntel := service.NewProactiveIntelService(c.DB)
+		correlator := service.NewCrossChannelCorrelator()
 		if c.ExecutiveSummaryWorker != nil {
 			c.ExecutiveSummaryWorker.SetAttentionBudget(budgetSvc)
+			c.ExecutiveSummaryWorker.SetProactiveIntel(proactiveIntel)
+			c.ExecutiveSummaryWorker.SetCorrelator(correlator)
 		}
 		if c.TriggerWorker != nil {
 			c.TriggerWorker.SetAttentionBudget(budgetSvc)
 		}
 		if c.MorningBriefingWorker != nil {
 			c.MorningBriefingWorker.SetAttentionBudget(budgetSvc)
-			c.MorningBriefingWorker.SetProactiveIntel(service.NewProactiveIntelService(c.DB))
+			c.MorningBriefingWorker.SetProactiveIntel(proactiveIntel)
 		}
 		if c.BehavioralWorker != nil {
 			c.BehavioralWorker.SetAttentionBudget(budgetSvc)
@@ -134,7 +139,27 @@ func wireCognitiveRuntime(c CognitiveRuntimeConfig) CognitiveRuntimeResult {
 			collector := finance.NewFinanceTriggerCollector(c.FinanceRepo, c.SpendingLimitEval, budgetSvc)
 			collector.SetProContext(c.DB, finance.NewFinanceProRepository(c.DB))
 			c.FinanceSvc.SetOnSyncComplete(func(ctx context.Context, userID string) {
-				_ = collector.CollectAndNotify(ctx, userID, time.Now().UTC())
+				now := time.Now().UTC()
+				_ = collector.CollectAndNotify(ctx, userID, now)
+				if alerts, err := proactiveIntel.DetectFinancialAnomalies(ctx, userID, now); err == nil && len(alerts) > 0 && c.NotifSvc != nil {
+					top := alerts[0]
+					body := fmt.Sprintf("%s (%.0f%% acima da média recente).", top.Title, top.DeltaPct)
+					cand := service.AttentionCandidate{
+						UserID:       userID,
+						SourceWorker: "proactive_intel_finance",
+						Category:     "finance",
+						Urgency:      "normal",
+						DedupKey:     fmt.Sprintf("anomaly:%s:%s:%s", userID, top.Kind, now.Format("2006-01-02")),
+						Title:        "Alerta Financeiro Proativo",
+						Body:         body,
+						Now:          now,
+					}
+					if allowed, _ := budgetSvc.ShouldDeliver(ctx, cand); allowed {
+						_, _ = c.NotifSvc.SendPushToUser(userID, cand.Title, cand.Body, "normal", map[string]interface{}{
+							"type": "finance_anomaly",
+						})
+					}
+				}
 			})
 		}
 	}

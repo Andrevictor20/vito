@@ -3,7 +3,9 @@ package adkengine
 import (
 	"strings"
 
+	"google.golang.org/adk/v2/model"
 	"google.golang.org/adk/v2/tool"
+	"google.golang.org/genai"
 
 	"github.com/andrevmp/vito/backend/internal/domain"
 )
@@ -179,8 +181,11 @@ func inferRelevantToolsets(lower string) []domain.ToolsetName {
 	if containsAnyCue(lower, "drive", "docs", "doc ", "documento", "planilha", "sheets", "google doc", "google sheet") {
 		add(domain.ToolsetGoogleWorkspace)
 	}
+	if containsAnyCue(lower, "csv", "extrato", "tabela", "sandbox", "gráfico", "grafico") {
+		add(domain.ToolsetCodeSandbox)
+	}
 	if containsAnyCue(lower, "clima", "tempo", "chuva", "previsão", "previsao", "calcul", "juros", "parcela", "conver", "câmbio", "cambio", "lembrete", "imagem", "gere uma imagem") {
-		add(domain.ToolsetDailyUtilities)
+		add(domain.ToolsetDailyUtilities, domain.ToolsetCodeSandbox)
 	}
 	if containsAnyCue(lower, "notion") {
 		add(domain.ToolsetNotion)
@@ -222,4 +227,139 @@ func containsAnyCue(text string, cues ...string) bool {
 		}
 	}
 	return false
+}
+
+// PruneLLMRequestTools reduz dinamicamente o schema enviado ao modelo para no máximo `maxTools`
+// declarações no BeforeModel, preservando tools estruturais (transfer_to_agent, load_memory)
+// e priorizando declarações dos domínios da intenção do turno (D4 / MLY-14).
+func PruneLLMRequestTools(llmReq *model.LLMRequest, userText string, maxTools int) {
+	if llmReq == nil || llmReq.Config == nil || len(llmReq.Config.Tools) == 0 {
+		return
+	}
+	if maxTools <= 0 {
+		maxTools = HardMaxToolsPerTurn
+	}
+
+	total := 0
+	for _, gt := range llmReq.Config.Tools {
+		if gt != nil {
+			total += len(gt.FunctionDeclarations)
+		}
+	}
+	if total <= maxTools {
+		return
+	}
+
+	relevantList := inferRelevantToolsets(strings.ToLower(strings.TrimSpace(userText)))
+	relevantSet := make(map[domain.ToolsetName]bool, len(relevantList))
+	for _, ts := range relevantList {
+		relevantSet[ts] = true
+	}
+
+	type indexedDecl struct {
+		toolIdx int
+		decl    *genai.FunctionDeclaration
+		score   int
+	}
+
+	var candidates []indexedDecl
+	for ti, gt := range llmReq.Config.Tools {
+		if gt == nil {
+			continue
+		}
+		for _, fd := range gt.FunctionDeclarations {
+			if fd == nil {
+				continue
+			}
+			score := scoreToolDeclaration(fd.Name, relevantSet)
+			candidates = append(candidates, indexedDecl{toolIdx: ti, decl: fd, score: score})
+		}
+	}
+
+	// Mantém ordem estável por prioridade: estruturais (2) -> domínio relevante (1) -> demais (0)
+	selected := make([]indexedDecl, 0, maxTools)
+	for prio := 2; prio >= 0 && len(selected) < maxTools; prio-- {
+		for _, c := range candidates {
+			if c.score == prio {
+				selected = append(selected, c)
+				if len(selected) >= maxTools {
+					break
+				}
+			}
+		}
+	}
+
+	byTool := make(map[int][]*genai.FunctionDeclaration, len(llmReq.Config.Tools))
+	for _, s := range selected {
+		byTool[s.toolIdx] = append(byTool[s.toolIdx], s.decl)
+	}
+	for ti, gt := range llmReq.Config.Tools {
+		if gt == nil {
+			continue
+		}
+		if len(gt.FunctionDeclarations) > 0 {
+			gt.FunctionDeclarations = byTool[ti]
+		}
+	}
+}
+
+func scoreToolDeclaration(name string, relevant map[domain.ToolsetName]bool) int {
+	n := strings.ToLower(strings.TrimSpace(name))
+	if n == "transfer_to_agent" || n == "load_memory" {
+		return 2
+	}
+	ts := inferToolsetFromDeclName(n)
+	if ts != "" && relevant[ts] {
+		return 1
+	}
+	return 0
+}
+
+func inferToolsetFromDeclName(n string) domain.ToolsetName {
+	switch {
+	case strings.HasPrefix(n, "calendar_"):
+		return domain.ToolsetCalendar
+	case strings.HasPrefix(n, "todo_"), strings.HasPrefix(n, "task_"):
+		return domain.ToolsetTaskPending
+	case strings.HasPrefix(n, "booking_"), strings.HasPrefix(n, "meeting_"):
+		return domain.ToolsetMeetingBooking
+	case strings.HasPrefix(n, "whatsapp_"):
+		return domain.ToolsetWhatsApp
+	case strings.HasPrefix(n, "gmail_"):
+		return domain.ToolsetGmail
+	case strings.HasPrefix(n, "finance_"):
+		return domain.ToolsetFinance
+	case strings.HasPrefix(n, "web_"):
+		return domain.ToolsetWebSearch
+	case strings.HasPrefix(n, "browser_"):
+		return domain.ToolsetBrowserAutomation
+	case strings.HasPrefix(n, "gdrive_"), strings.HasPrefix(n, "gdocs_"), strings.HasPrefix(n, "gsheets_"):
+		return domain.ToolsetGoogleWorkspace
+	case strings.HasPrefix(n, "util_"):
+		return domain.ToolsetDailyUtilities
+	case strings.HasPrefix(n, "sandbox_"):
+		return domain.ToolsetCodeSandbox
+	case strings.HasPrefix(n, "hub_"):
+		return domain.ToolsetConnectedAppsHub
+	case strings.HasPrefix(n, "bot_"):
+		return domain.ToolsetBots
+	case strings.HasPrefix(n, "memory_"):
+		return domain.ToolsetMemoryProfile
+	case strings.HasPrefix(n, "telegram_"):
+		return domain.ToolsetTelegram
+	case strings.HasPrefix(n, "notion_"):
+		return domain.ToolsetNotion
+	case strings.HasPrefix(n, "linear_"):
+		return domain.ToolsetLinear
+	case strings.HasPrefix(n, "slack_"):
+		return domain.ToolsetSlack
+	case strings.HasPrefix(n, "maps_"):
+		return domain.ToolsetMapsCommute
+	case strings.HasPrefix(n, "outlook_"):
+		return domain.ToolsetOutlook
+	case strings.HasPrefix(n, "trello_"):
+		return domain.ToolsetTrello
+	default:
+		return ""
+	}
 }

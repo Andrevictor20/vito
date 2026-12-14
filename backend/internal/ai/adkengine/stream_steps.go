@@ -28,6 +28,16 @@ func stepTimerKey(ctx agent.Context, toolName string) string {
 func ClassifyToolStep(toolName string) (domainName, label string) {
 	n := strings.ToLower(strings.TrimSpace(toolName))
 	switch {
+	case strings.Contains(n, "sandbox") || strings.Contains(n, "code_sandbox") || strings.Contains(n, "eval_expression") || strings.Contains(n, "analyze_csv"):
+		return "sandbox", "Executando cálculo em sandbox..."
+	case strings.Contains(n, "drive") || strings.Contains(n, "docs") || strings.Contains(n, "sheet") || strings.Contains(n, "workspace"):
+		return "workspace", "Acessando Google Workspace..."
+	case strings.Contains(n, "util_") || strings.Contains(n, "weather") || strings.Contains(n, "exchange") || strings.Contains(n, "convert"):
+		return "utilities", "Consultando utilitários..."
+	case strings.Contains(n, "maps") || strings.Contains(n, "commute") || strings.Contains(n, "route"):
+		return "maps", "Calculando deslocamento..."
+	case strings.Contains(n, "connected_apps") || strings.Contains(n, "mcp") || strings.Contains(n, "notion") || strings.Contains(n, "linear") || strings.Contains(n, "slack") || strings.Contains(n, "telegram") || strings.Contains(n, "outlook") || strings.Contains(n, "trello"):
+		return "integrations", "Consultando integração conectada..."
 	case strings.Contains(n, "whatsapp"):
 		return "whatsapp", "Verificando WhatsApp"
 	case strings.Contains(n, "gmail") || strings.Contains(n, "email") || strings.Contains(n, "mail"):

@@ -254,4 +254,20 @@ export class ChatApi {
       }),
     });
   }
+
+  async sendMessageFeedback(payload: {
+    message_id: string;
+    session_id?: string;
+    rating: 'like' | 'dislike';
+    content?: string;
+    model_name?: string;
+  }): Promise<void> {
+    await this.client.request('/api/v1/chat/messages/feedback', {
+      method: 'POST',
+      body: JSON.stringify({
+        ...payload,
+        channel: 'app_desktop',
+      }),
+    });
+  }
 }

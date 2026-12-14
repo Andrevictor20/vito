@@ -9,6 +9,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"path/filepath"
 	"strings"
 
 	"github.com/google/uuid"
@@ -252,15 +253,17 @@ func (h *AssistantStreamHandler) VisionChat(w http.ResponseWriter, r *http.Reque
 	var mime string
 	var prompt string
 	var threadID string
+	var attachments []domain.AssistantAttachment
 
 	contentType := r.Header.Get("Content-Type")
 	if strings.Contains(contentType, "application/json") {
 		var req struct {
-			ThreadID  string `json:"thread_id,omitempty"`
-			ImageB64  string `json:"image_b64"`
-			MimeType  string `json:"mime_type,omitempty"`
-			ImageMime string `json:"image_mime,omitempty"`
-			Prompt    string `json:"prompt,omitempty"`
+			ThreadID    string                       `json:"thread_id,omitempty"`
+			ImageB64    string                       `json:"image_b64"`
+			MimeType    string                       `json:"mime_type,omitempty"`
+			ImageMime   string                       `json:"image_mime,omitempty"`
+			Prompt      string                       `json:"prompt,omitempty"`
+			Attachments []domain.AssistantAttachment `json:"attachments,omitempty"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			httpx.WriteJSONError(w, http.StatusBadRequest, "payload JSON inválido")
@@ -273,6 +276,7 @@ func (h *AssistantStreamHandler) VisionChat(w http.ResponseWriter, r *http.Reque
 			mime = req.ImageMime
 		}
 		prompt = req.Prompt
+		attachments = req.Attachments
 	} else {
 		if err := r.ParseMultipartForm(15 << 20); err != nil {
 			httpx.WriteJSONError(w, http.StatusBadRequest, "falha ao processar formulário multipart")
@@ -289,26 +293,40 @@ func (h *AssistantStreamHandler) VisionChat(w http.ResponseWriter, r *http.Reque
 		defer file.Close()
 		readBytes, err := io.ReadAll(file)
 		if err != nil {
-			httpx.WriteJSONError(w, http.StatusBadRequest, "falha ao ler imagem")
+			httpx.WriteJSONError(w, http.StatusBadRequest, "falha ao ler arquivo")
 			return
 		}
-		imgB64 = base64.StdEncoding.EncodeToString(readBytes)
-		mime = header.Header.Get("Content-Type")
+		encoded := base64.StdEncoding.EncodeToString(readBytes)
+		mime = resolveUploadedMIME(header.Header.Get("Content-Type"), header.Filename)
+		if strings.HasPrefix(mime, "image/") {
+			imgB64 = encoded
+		} else {
+			attachments = append(attachments, domain.AssistantAttachment{
+				Filename: header.Filename,
+				MimeType: mime,
+				DataB64:  encoded,
+			})
+		}
 		prompt = r.FormValue("prompt")
 		threadID = strings.TrimSpace(r.FormValue("thread_id"))
 	}
 
 	if prompt == "" {
-		prompt = "Analise esta imagem e extraia quaisquer dados relevantes, comprovantes ou tarefas."
+		if len(attachments) > 0 && imgB64 == "" {
+			prompt = "Analise este arquivo e extraia quaisquer dados relevantes, faturas, boletos ou tarefas."
+		} else {
+			prompt = "Analise esta imagem e extraia quaisquer dados relevantes, comprovantes ou tarefas."
+		}
 	}
 
 	unifiedReq := domain.UnifiedAssistantRequest{
-		UserID:    userID,
-		ThreadID:  threadID,
-		Channel:   "app_mobile",
-		Message:   prompt,
-		ImageB64:  imgB64,
-		ImageMime: mime,
+		UserID:      userID,
+		ThreadID:    threadID,
+		Channel:     "app_mobile",
+		Message:     prompt,
+		ImageB64:    imgB64,
+		ImageMime:   mime,
+		Attachments: attachments,
 	}
 
 	if h.engine == nil {
@@ -379,5 +397,39 @@ func enrichAssistantEntityFields(result map[string]any, resp *domain.UnifiedAssi
 	}
 	if resp.FallbackNotice != "" {
 		result["fallback_notice"] = resp.FallbackNotice
+	}
+}
+
+func resolveUploadedMIME(headerMIME, filename string) string {
+	m := strings.ToLower(strings.TrimSpace(headerMIME))
+	if idx := strings.Index(m, ";"); idx != -1 {
+		m = strings.TrimSpace(m[:idx])
+	}
+	if m != "" && m != "application/octet-stream" {
+		return m
+	}
+	switch strings.ToLower(filepath.Ext(strings.TrimSpace(filename))) {
+	case ".pdf":
+		return "application/pdf"
+	case ".ogg":
+		return "audio/ogg"
+	case ".mp3":
+		return "audio/mpeg"
+	case ".mp4", ".m4a":
+		return "audio/mp4"
+	case ".wav":
+		return "audio/wav"
+	case ".webm":
+		return "audio/webm"
+	case ".csv":
+		return "text/csv"
+	case ".txt":
+		return "text/plain"
+	case ".png":
+		return "image/png"
+	case ".webp":
+		return "image/webp"
+	default:
+		return "image/jpeg"
 	}
 }

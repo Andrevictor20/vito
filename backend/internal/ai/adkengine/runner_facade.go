@@ -2,7 +2,6 @@ package adkengine
 
 import (
 	"context"
-	"encoding/base64"
 	"fmt"
 	aimemory "github.com/andrevmp/vito/backend/internal/ai/memory"
 	"strings"
@@ -68,6 +67,8 @@ type FacadeConfig struct {
 	AIProviderRepo      domain.AIProviderRepository
 	UserRegistry        *service.UserProviderRegistry
 	MiniLaya            minilaya.DecisionEngine
+	BackgroundTasks     *BackgroundTaskManager
+	ProactiveBridge     ProactiveContextProvider
 }
 
 // ADKLoopFacade encapsula o google.golang.org/adk/v2/runner.Runner mantendo 100% de compatibilidade
@@ -83,6 +84,8 @@ type ADKLoopFacade struct {
 	adkRunner           *runner.Runner
 	fastPath            *fastpath.Router
 	semanticCache       *aimemory.SemanticCache
+	backgroundTasks     *BackgroundTaskManager
+	proactiveBridge     ProactiveContextProvider
 	userRepo            domain.UserRepository
 	aiSettingsRepo      domain.AISettingsRepository
 	contextEnricher     ContextEnricherProvider
@@ -149,6 +152,8 @@ func NewADKLoopFacade(cfg FacadeConfig) (*ADKLoopFacade, error) {
 		adkRunner:           r,
 		fastPath:            fpRouter,
 		semanticCache:       semCache,
+		backgroundTasks:     cfg.BackgroundTasks,
+		proactiveBridge:     cfg.ProactiveBridge,
 		userRepo:            cfg.UserRepo,
 		aiSettingsRepo:      cfg.AISettingsRepo,
 		contextEnricher:     cfg.ContextEnricher,
@@ -191,6 +196,21 @@ func (f *ADKLoopFacade) SetMiniLaya(engine minilaya.DecisionEngine) {
 		f.fastPath = nil
 		f.semanticCache = nil
 	}
+}
+
+// SetBackgroundTaskManager configura o gerenciador de tarefas assíncronas em segundo plano.
+func (f *ADKLoopFacade) SetBackgroundTaskManager(mgr *BackgroundTaskManager) {
+	if f != nil {
+		f.backgroundTasks = mgr
+	}
+}
+
+// BackgroundTasks retorna o gerenciador de tarefas em background configurado no facade.
+func (f *ADKLoopFacade) BackgroundTasks() *BackgroundTaskManager {
+	if f == nil {
+		return nil
+	}
+	return f.backgroundTasks
 }
 
 // SessionService retorna o SQLiteSessionService subjacente.
@@ -249,18 +269,27 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 	activeBotID := f.resolveActiveBotID(ctx, userID, threadID, req)
 	userName, personaStyle, autonomyLevel, autonomyMode, autoFocusBlocks := f.resolveUserPersonaAndAutonomy(req, userID)
 	staticPrompt := ai.BuildStaticPersonaSystemPrompt(personaStyle, userName, req.Channel)
-	volatileContext := f.buildVolatileTurnContext(ctx, req, userID, activeBotID, startTime, autonomyMode, autoFocusBlocks)
+	volatileContext := f.buildVolatileTurnContext(ctx, req, userID, threadID, activeBotID, startTime, autonomyMode, autoFocusBlocks)
 
 	// 4. Sincronização de histórico enviado pelo cliente (ou reset explícito ao editar/reenviar)
 	f.seedClientHistoryIfPresent(ctx, userID, threadID, req.History, req.ResetHistory)
 
-	// 5. Preparação do contexto e collector do turno para os callbacks do ADK
+	// 5. Preparação do contexto, plano multi-etapa (Planner) e collector do turno
 	collector := &TurnCollector{}
 	initialEffort := f.resolveInitialEffort(ctx, userID, threadID, activeBotID, req.Channel)
 	if strings.TrimSpace(req.EffortOverride) != "" {
 		initialEffort = strings.ToLower(strings.TrimSpace(req.EffortOverride))
 	}
 	effortDecision := ClassifyTurnEffort(req.Message, req.Channel, initialEffort)
+	execPlan := BuildExecutionPlan(req.Message, effortDecision)
+	if execPlan != nil {
+		if planText := execPlan.FormatPlanForContext(); planText != "" {
+			volatileContext = strings.TrimSpace(volatileContext + "\n\n" + planText)
+		}
+		if onDelta != nil {
+			_ = onDelta(ai.StreamDelta{Type: "status", ToolName: "planner", Label: "Planejando etapas..."})
+		}
+	}
 	meta := &TurnExecutionMeta{
 		UserID:          userID,
 		ThreadID:        threadID,
@@ -275,7 +304,10 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 	runCtx := WithTurnExecutionMeta(ctx, meta)
 	runCtx = context.WithValue(runCtx, collectorContextKey{}, collector)
 
-	userContent := buildUserGenaiContent(req)
+	userContent, attachmentInsights := buildUserGenaiContent(req)
+	if attachmentInsights != "" {
+		volatileContext = strings.TrimSpace(volatileContext + "\n\n" + attachmentInsights)
+	}
 	streamingMode := agent.StreamingModeNone
 	if onDelta != nil {
 		streamingMode = agent.StreamingModeSSE
@@ -381,9 +413,17 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 		finalAnswer = strings.TrimSpace(finalAnswerParts[len(finalAnswerParts)-1])
 	}
 
-	// 7. Garantia de Síntese Final Factual caso o modelo tenha chamado tools mas encerrado sem texto final
+	// 7. Garantia de Síntese Final Factual e Verificação pós-execução (Verifier)
 	if strings.TrimSpace(finalAnswer) == "" {
 		finalAnswer = f.synthesizeFallbackAnswer(runCtx, req, threadID, staticPrompt, volatileContext, executedTools)
+	}
+	if !requiresConf && (execPlan != nil || len(executedTools) > 0) {
+		if onDelta != nil {
+			_ = onDelta(ai.StreamDelta{Type: "status", ToolName: "verifier", Label: "Verificando resultado..."})
+		}
+		if verRes := VerifyTurnOutcome(req, execPlan, executedTools, requiresConf, finalAnswer); !verRes.Passed {
+			finalAnswer = SelfCorrectVerifiedAnswer(runCtx, f.routedLLM, req, executedTools, verRes, finalAnswer)
+		}
 	}
 
 	if onDelta != nil {
@@ -440,28 +480,4 @@ func (f *ADKLoopFacade) GuardrailPlugin() *GuardrailPlugin {
 		return nil
 	}
 	return f.guardrail
-}
-
-func buildUserGenaiContent(req domain.UnifiedAssistantRequest) *genai.Content {
-	var parts []*genai.Part
-	msg := strings.TrimSpace(req.Message)
-	if msg == "" {
-		msg = "Olá"
-	}
-	parts = append(parts, genai.NewPartFromText(msg))
-
-	if strings.TrimSpace(req.ImageB64) != "" {
-		if rawBytes, err := base64.StdEncoding.DecodeString(req.ImageB64); err == nil && len(rawBytes) > 0 {
-			mime := req.ImageMime
-			if mime == "" {
-				mime = "image/jpeg"
-			}
-			parts = append(parts, genai.NewPartFromBytes(rawBytes, mime))
-		}
-	}
-
-	return &genai.Content{
-		Role:  genai.RoleUser,
-		Parts: parts,
-	}
 }

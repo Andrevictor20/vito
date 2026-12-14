@@ -44,6 +44,7 @@ func (h *AssistantStreamHandler) RegisterRoutes(r chi.Router) {
 	r.Post("/assistant/confirm", h.Confirm)
 	r.Post("/assistant/audio", h.AudioChat)
 	r.Post("/assistant/vision", h.VisionChat)
+	r.Get("/assistant/tasks", h.ListBackgroundTasks)
 }
 
 // RegisterRoutes registra os endpoints de síntese de voz (TTS).

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Bell, PanelLeft, PanelLeftClose, Plus } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useAiProviders, useChat } from '../../hooks';
+import { api } from '../../services/api';
 import type { AiReasoningEffort, ChatMessage, ConversationSession } from '../../types';
 import {
   buildDesktopAssistantMessage,
@@ -419,6 +420,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ initialPrompt, initialBotId,
                       messageText={msg.text}
                       timestamp={msg.timestamp}
                       modelUsed={msg.model_used}
+                      onFeedback={(rating) => void api.sendMessageFeedback({ message_id: msg.id, session_id: activeSessionId || undefined, rating, content: msg.text, model_name: msg.model_used }).catch(() => {})}
                     />
                   </div>
                 );
