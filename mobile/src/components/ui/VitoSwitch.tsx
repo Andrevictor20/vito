@@ -1,20 +1,22 @@
 import React, { useEffect } from 'react';
 import {
-  TouchableWithoutFeedback,
+  Pressable,
   StyleSheet,
   ViewStyle,
   StyleProp,
 } from 'react-native';
 import Animated, {
-  Easing,
   Extrapolation,
+  cancelAnimation,
   interpolate,
   interpolateColor,
   useAnimatedStyle,
   useSharedValue,
-  withTiming,
+  withSpring,
 } from 'react-native-reanimated';
 import { useTheme } from '../../context/ThemeContext';
+import { hapticFeedback, springs } from '../../theme/motion';
+import { useReduceMotion } from '../../theme/useReduceMotion';
 
 export interface VitoSwitchProps {
   value: boolean;
@@ -25,9 +27,8 @@ export interface VitoSwitchProps {
 }
 
 /**
- * Switch customizado (.sw) de 46x28px na UI thread (Reanimated 4).
- * - Desligado: background var(--line), thumb em x=3
- * - Ligado: background var(--ink), thumb em x=21
+ * Switch customizado (.sw) de 48x28px na UI thread (Reanimated 4) com
+ * física elástica Liquid Glass, stretch horizontal ao toque e háptico.
  */
 export const VitoSwitch: React.FC<VitoSwitchProps> = ({
   value,
@@ -36,37 +37,55 @@ export const VitoSwitch: React.FC<VitoSwitchProps> = ({
   accessibilityLabel,
   style,
 }) => {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
+  const reduceMotion = useReduceMotion();
   const progress = useSharedValue(value ? 1 : 0);
+  const pressStretch = useSharedValue(0);
 
   useEffect(() => {
-    progress.value = withTiming(value ? 1 : 0, {
-      duration: 200,
-      easing: Easing.bezier(0.2, 0.8, 0.2, 1),
-    });
-  }, [value, progress]);
+    cancelAnimation(progress);
+    if (reduceMotion) {
+      progress.value = value ? 1 : 0;
+      return;
+    }
+    progress.value = withSpring(value ? 1 : 0, springs.elasticSwitch);
+  }, [value, reduceMotion, progress]);
 
   const offColor = colors.line;
   const onColor = colors.ink;
+  const thumbColor = value ? colors.bg : isDark ? colors.ink : colors.bg;
 
   const trackStyle = useAnimatedStyle(() => ({
     backgroundColor: interpolateColor(progress.value, [0, 1], [offColor, onColor]),
   }), [offColor, onColor]);
 
-  const thumbStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: interpolate(progress.value, [0, 1], [3, 21], Extrapolation.CLAMP) },
-    ],
-  }));
+  const thumbStyle = useAnimatedStyle(() => {
+    const extraW = interpolate(pressStretch.value, [0, 1], [0, 5], Extrapolation.CLAMP);
+    const baseX = interpolate(progress.value, [0, 1], [3, 23], Extrapolation.CLAMP);
+    const compensateX = progress.value > 0.5 ? -extraW : 0;
+    return {
+      width: 22 + extraW,
+      transform: [{ translateX: baseX + compensateX }],
+    };
+  });
 
   const toggle = () => {
     if (disabled) return;
+    void hapticFeedback.selection();
     onValueChange(!value);
   };
 
   return (
-    <TouchableWithoutFeedback
+    <Pressable
       onPress={toggle}
+      onPressIn={() => {
+        if (disabled || reduceMotion) return;
+        pressStretch.value = withSpring(1, springs.tactilePress);
+      }}
+      onPressOut={() => {
+        if (reduceMotion) return;
+        pressStretch.value = withSpring(0, springs.tactilePress);
+      }}
       disabled={disabled}
       accessibilityRole="switch"
       accessibilityLabel={accessibilityLabel}
@@ -80,15 +99,15 @@ export const VitoSwitch: React.FC<VitoSwitchProps> = ({
           style,
         ]}
       >
-        <Animated.View style={[styles.thumb, thumbStyle]} />
+        <Animated.View style={[styles.thumb, { backgroundColor: thumbColor }, thumbStyle]} />
       </Animated.View>
-    </TouchableWithoutFeedback>
+    </Pressable>
   );
 };
 
 const styles = StyleSheet.create({
   track: {
-    width: 46,
+    width: 48,
     height: 28,
     borderRadius: 14,
     justifyContent: 'center',
@@ -98,11 +117,10 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: '#FFFFFF',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.28,
-    shadowRadius: 2.5,
+    shadowOpacity: 0.24,
+    shadowRadius: 3,
     elevation: 2,
   },
 });

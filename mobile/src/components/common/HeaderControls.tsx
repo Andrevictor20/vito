@@ -1,10 +1,11 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import { ProtoUiIcon } from '../../icons/ProtoUiIcons';
 import { tokens } from '../../theme/tokens';
 import { getFloatingSurfaceShadow, getSbarGlassStyle } from '../../theme/surfaces';
 import { PressableScale, useReduceMotion } from '../../theme/vitoMotion';
 import { useTheme } from '../../context/ThemeContext';
+import { VitoGlassSurface } from '../glass';
 
 export type HeaderRoundButtonVariant = 'default' | 'primary';
 
@@ -17,6 +18,7 @@ export interface HeaderRoundButtonProps {
   testID?: string;
   disabled?: boolean;
   badgeCount?: number;
+  grouped?: boolean;
 }
 
 /**
@@ -32,6 +34,7 @@ export const HeaderRoundButton: React.FC<HeaderRoundButtonProps> = ({
   testID,
   disabled = false,
   badgeCount = 0,
+  grouped = false,
 }) => {
   const { colors, isDark } = useTheme();
   const reduceMotion = useReduceMotion();
@@ -82,10 +85,11 @@ export const HeaderRoundButton: React.FC<HeaderRoundButtonProps> = ({
       testID={testID}
       style={[
         controlStyles.roundBtn,
-        getFloatingSurfaceShadow(isDark),
+        grouped ? controlStyles.roundBtnGrouped : getFloatingSurfaceShadow(isDark),
         {
-          backgroundColor: isPri ? colors.ink : colors.bg,
-          borderColor: isPri ? colors.ink : colors.hairline,
+          backgroundColor: isPri ? colors.ink : grouped ? 'transparent' : colors.glassTintPill,
+          borderWidth: grouped ? 0 : StyleSheet.hairlineWidth,
+          borderColor: isPri ? colors.ink : colors.glassStroke,
         },
         disabled && controlStyles.btnDisabled,
       ]}
@@ -199,18 +203,12 @@ export const SubScreenHeader: React.FC<SubScreenHeaderProps> = ({
 }) => {
   const { colors, isDark } = useTheme();
   return (
-    <View
-      style={[
-        controlStyles.sbarWrapper,
-        getSbarGlassStyle(isDark),
-        Platform.OS === 'web'
-          ? ({
-              backdropFilter: 'blur(16px)',
-              WebkitBackdropFilter: 'blur(16px)',
-            } as Record<string, string>)
-          : null,
-      ]}
+    <VitoGlassSurface
+      variant="header"
+      borderRadius={0}
+      showBorder={false}
       accessibilityRole="header"
+      style={[controlStyles.sbarWrapper, getSbarGlassStyle(isDark)]}
     >
       <HeaderRoundButton
         icon="arrow-back"
@@ -229,7 +227,7 @@ export const SubScreenHeader: React.FC<SubScreenHeaderProps> = ({
         )}
       </View>
       {rightAction ? <View style={controlStyles.acts}>{rightAction}</View> : null}
-    </View>
+    </VitoGlassSurface>
   );
 };
 
@@ -267,6 +265,11 @@ const controlStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
+  },
+  roundBtnGrouped: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
   },
   bellBadgeRing: {
     position: 'absolute',

@@ -1,7 +1,6 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import {
   Animated,
-  Easing,
   Image,
   StyleSheet,
   Text,
@@ -19,9 +18,10 @@ import {
   WaveSvgIcon,
 } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
+import { VitoGlassSurface } from '../../../components/glass';
 import { getFloatingSurfaceShadow } from '../../../theme/surfaces';
 import { tokens, v5Radii } from '../../../theme/tokens';
-import { MOTION_CURVES, hapticFeedback } from '../../../theme/motion';
+import { hapticFeedback } from '../../../theme/motion';
 import { useReduceMotion } from '../../../theme/vitoMotion';
 import { prepareEditDraft } from '../utils/chatActions';
 import { shouldTriggerSend } from '../utils/chatSendGuard';
@@ -88,11 +88,11 @@ export const ChatInputDock = forwardRef<ChatInputDockRef, ChatInputDockProps>(
 
     useEffect(() => {
       if (hasTextOrImage && !prevHasText.current && !reduceMotion) {
-        sendPopAnim.setValue(0.6);
-        Animated.timing(sendPopAnim, {
+        sendPopAnim.setValue(0.62);
+        Animated.spring(sendPopAnim, {
           toValue: 1,
-          duration: 300,
-          easing: Easing.bezier(...MOTION_CURVES.q),
+          friction: 7,
+          tension: 260,
           useNativeDriver: true,
         }).start();
       }
@@ -164,16 +164,11 @@ export const ChatInputDock = forwardRef<ChatInputDockRef, ChatInputDockProps>(
           </View>
         )}
 
-        {/* Composer limpo de 2 linhas (.cmp) */}
-        <View
-          style={[
-            styles.cmp,
-            getFloatingSurfaceShadow(isDark),
-            {
-              backgroundColor: colors.bg,
-              borderColor: colors.hairline,
-            },
-          ]}
+        {/* Composer limpo de 2 linhas (.cmp) com Apple Liquid Glass */}
+        <VitoGlassSurface
+          variant="pill"
+          borderRadius={v5Radii.sheet}
+          style={[styles.cmp, getFloatingSurfaceShadow(isDark)]}
         >
           {/* Linha 1: + Anexos e Pill de Modelo (#c-model) */}
           <View style={styles.crowTop}>
@@ -330,7 +325,7 @@ export const ChatInputDock = forwardRef<ChatInputDockRef, ChatInputDockProps>(
               </TouchableOpacity>
             )}
           </View>
-        </View>
+        </VitoGlassSurface>
       </View>
     );
   }
@@ -364,7 +359,6 @@ const styles = StyleSheet.create({
   },
   cmp: {
     borderRadius: v5Radii.sheet,
-    borderWidth: 1,
     paddingHorizontal: 12,
     paddingVertical: 10,
   },

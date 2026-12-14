@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { StyleSheet, View, Platform, StatusBar as RNStatusBar } from 'react-native';
+import * as Haptics from 'expo-haptics';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
@@ -145,6 +146,11 @@ export const AppRoot: React.FC = () => {
     GeistMono_700Bold,
   });
   const [fontTimedOut, setFontTimedOut] = useState(false);
+
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    (globalThis as { __VITO_HAPTICS__?: unknown }).__VITO_HAPTICS__ = Haptics;
+  }, []);
 
   useEffect(() => {
     if (fontsLoaded || fontError) return;

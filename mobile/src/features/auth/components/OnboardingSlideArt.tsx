@@ -9,6 +9,7 @@ import {
 } from 'react-native'
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg'
 import type { LoginPalette } from '../utils/loginPalette'
+import { VitoGlassSurface } from '../../../components/glass'
 import { MascotVectorRig } from '../../../components/mascot/MascotVectorRig'
 import { Bar, EnterItem, Floaty, TaskRow, usePulse } from './onboardingArtParts'
 import {
@@ -47,9 +48,11 @@ export const OnboardingSlideArt: React.FC<OnboardingSlideArtProps> = ({
         ms={ONBOARDING_FLOAT_MS}
         phase={phase}
         fade
-        style={[styles.pill, pos, { backgroundColor: palette.bg }]}
+        style={[styles.pillFloat, pos]}
       >
-        <Text style={[styles.pillText, { color: palette.ink }]}>{label}</Text>
+        <VitoGlassSurface variant="chip" borderRadius={999} style={styles.pill}>
+          <Text style={[styles.pillText, { color: palette.ink }]}>{label}</Text>
+        </VitoGlassSurface>
       </Floaty>
     )
     return (
@@ -175,11 +178,13 @@ const styles = StyleSheet.create({
     borderRadius: 135,
     overflow: 'hidden',
   } as ViewStyle,
-  pill: {
+  pillFloat: {
     position: 'absolute',
+    alignSelf: 'flex-start',
+  } as ViewStyle,
+  pill: {
     paddingHorizontal: 14,
     paddingVertical: 7,
-    borderRadius: 16,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,

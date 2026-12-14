@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, View, Text, TouchableOpacity } from 'react-native';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
-import { MOTION_CURVES } from '../../../theme/motion';
+import { GlassActionGroup } from '../../../components/glass';
+import { MOTION_CURVES, hapticFeedback } from '../../../theme/motion';
 import { tokens } from '../../../theme/tokens';
 import { useTheme } from '../../../context/ThemeContext';
 import { useReduceMotion } from '../../../theme/vitoMotion';
@@ -119,6 +120,7 @@ export const AgendaWeekStrip: React.FC<AgendaWeekStripProps> = ({
 
   // Navegação de passo (< e >)
   const handleStep = (step: number) => {
+    void hapticFeedback.selection();
     if (isMonthView) {
       const nextMonth = new Date(selectedDate.getFullYear(), selectedDate.getMonth() + step, 1);
       onSelectDate(nextMonth);
@@ -182,29 +184,34 @@ export const AgendaWeekStrip: React.FC<AgendaWeekStripProps> = ({
         </TouchableOpacity>
 
         <View style={styles.mhActions}>
-          <TouchableOpacity
-            style={[styles.miniSq, { backgroundColor: colors.surf }]}
-            onPress={() => handleStep(-1)}
-            activeOpacity={0.7}
-            accessibilityLabel="Anterior"
-            accessibilityRole="button"
-          >
-            <ProtoUiIcon name="chevron-left" size={18} color={colors.ink} />
-          </TouchableOpacity>
+          <GlassActionGroup style={styles.stepCapsule}>
+            <TouchableOpacity
+              style={styles.miniSq}
+              onPress={() => handleStep(-1)}
+              activeOpacity={0.7}
+              accessibilityLabel="Anterior"
+              accessibilityRole="button"
+            >
+              <ProtoUiIcon name="chevron-left" size={18} color={colors.ink} />
+            </TouchableOpacity>
 
-          <TouchableOpacity
-            style={[styles.miniSq, { backgroundColor: colors.surf }]}
-            onPress={() => handleStep(1)}
-            activeOpacity={0.7}
-            accessibilityLabel="Próxima"
-            accessibilityRole="button"
-          >
-            <ProtoUiIcon name="chevron-right" size={18} color={colors.ink} />
-          </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.miniSq}
+              onPress={() => handleStep(1)}
+              activeOpacity={0.7}
+              accessibilityLabel="Próxima"
+              accessibilityRole="button"
+            >
+              <ProtoUiIcon name="chevron-right" size={18} color={colors.ink} />
+            </TouchableOpacity>
+          </GlassActionGroup>
 
           <TouchableOpacity
             style={[styles.miniBtn, { backgroundColor: colors.surf }]}
-            onPress={() => setIsMonthView((prev) => !prev)}
+            onPress={() => {
+              void hapticFeedback.selection();
+              setIsMonthView((prev) => !prev);
+            }}
             activeOpacity={0.7}
             accessibilityLabel={isMonthView ? 'Ver modo Semana' : 'Ver modo Mês'}
             accessibilityRole="button"
@@ -216,7 +223,10 @@ export const AgendaWeekStrip: React.FC<AgendaWeekStripProps> = ({
 
           <TouchableOpacity
             style={[styles.miniSq, { backgroundColor: colors.surf }]}
-            onPress={onExpandCalendar}
+            onPress={() => {
+              void hapticFeedback.light();
+              onExpandCalendar();
+            }}
             activeOpacity={0.7}
             accessibilityLabel="Abrir calendário infinito"
             accessibilityRole="button"
@@ -238,7 +248,10 @@ export const AgendaWeekStrip: React.FC<AgendaWeekStripProps> = ({
               <TouchableOpacity
                 key={idx}
                 style={styles.dayBtn}
-                onPress={() => onSelectDate(d)}
+                onPress={() => {
+                  void hapticFeedback.selection();
+                  onSelectDate(d);
+                }}
                 activeOpacity={0.7}
                 accessibilityLabel={`${DN[d.getDay()]}, dia ${d.getDate()}`}
                 accessibilityRole="button"
@@ -310,7 +323,10 @@ export const AgendaWeekStrip: React.FC<AgendaWeekStripProps> = ({
                 <TouchableOpacity
                   key={idx}
                   style={styles.gridDayCol}
-                  onPress={() => onSelectDate(d)}
+                  onPress={() => {
+                  void hapticFeedback.selection();
+                  onSelectDate(d);
+                }}
                   activeOpacity={0.7}
                   accessibilityLabel={`${d.getDate()} de ${MN[d.getMonth()]}`}
                   accessibilityRole="button"

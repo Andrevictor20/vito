@@ -146,6 +146,26 @@ export const springs = {
     stiffness: 180,
     mass: 1.0,
   },
+  liquidTab: {
+    damping: 20,
+    stiffness: 240,
+    mass: 0.9,
+  },
+  tactilePress: {
+    damping: 16,
+    stiffness: 320,
+    mass: 0.6,
+  },
+  elasticSwitch: {
+    damping: 16,
+    stiffness: 280,
+    mass: 0.8,
+  },
+  fluidSheet: {
+    damping: 26,
+    stiffness: 280,
+    mass: 1.0,
+  },
 };
 
 export const hapticFeedback = {

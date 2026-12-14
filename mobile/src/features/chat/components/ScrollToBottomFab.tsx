@@ -2,6 +2,9 @@ import React from 'react';
 import { StyleSheet, TouchableOpacity } from 'react-native';
 import { useTheme } from '../../../context/ThemeContext';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
+import { getFloatingSurfaceShadow } from '../../../theme/surfaces';
+import { hapticFeedback } from '../../../theme/motion';
+import { VitoGlassSurface } from '../../../components/glass';
 
 export interface ScrollToBottomFabProps {
   visible: boolean;
@@ -14,25 +17,27 @@ export const ScrollToBottomFab: React.FC<ScrollToBottomFabProps> = ({
   bottomOffset,
   onPress,
 }) => {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   if (!visible) return null;
 
   return (
-    <TouchableOpacity
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel="Ir para o final da conversa"
-      style={[
-        styles.btn,
-        {
-          bottom: bottomOffset,
-          backgroundColor: colors.surf,
-          borderColor: colors.hairline || colors.line,
-        },
-      ]}
+    <VitoGlassSurface
+      variant="chip"
+      borderRadius={18}
+      style={[styles.btn, getFloatingSurfaceShadow(isDark), { bottom: bottomOffset }]}
     >
-      <ProtoUiIcon name="arrow-downward" size={18} color={colors.ink} />
-    </TouchableOpacity>
+      <TouchableOpacity
+        onPress={() => {
+          void hapticFeedback.light();
+          onPress();
+        }}
+        accessibilityRole="button"
+        accessibilityLabel="Ir para o final da conversa"
+        style={styles.hit}
+      >
+        <ProtoUiIcon name="arrow-downward" size={18} color={colors.ink} />
+      </TouchableOpacity>
+    </VitoGlassSurface>
   );
 };
 
@@ -42,10 +47,11 @@ const styles = StyleSheet.create({
     right: 16,
     width: 36,
     height: 36,
-    borderRadius: 18,
-    borderWidth: 1,
+    zIndex: 10,
+  },
+  hit: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    zIndex: 10,
   },
 });

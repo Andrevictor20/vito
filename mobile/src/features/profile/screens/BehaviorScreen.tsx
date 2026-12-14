@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { VitoSwitch } from '../../../components/ui/VitoSwitch';
+import { LiquidSegmentedControl } from '../../../components/glass';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../../context/ThemeContext';
@@ -115,31 +116,14 @@ export const BehaviorScreen: React.FC = () => {
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
-        <View style={[styles.seg, { backgroundColor: colors.surf, borderColor: colors.line }]}>
-          {[
-            { id: 'assisted' as const, label: 'Assistido' },
-            { id: 'proactive' as const, label: 'Proativo' },
-          ].map((opt) => {
-            const active = autMode === opt.id;
-            return (
-              <TouchableOpacity
-                key={opt.id}
-                style={[styles.segBtn, active && { backgroundColor: colors.ink }]}
-                onPress={() => handleAutonomy(opt.id)}
-              >
-                <Text
-                  style={[
-                    styles.segText,
-                    { color: active ? colors.bg : colors.muted },
-                    active && styles.segTextActive,
-                  ]}
-                >
-                  {opt.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+        <LiquidSegmentedControl
+          value={autMode}
+          onChange={(id) => handleAutonomy(id as 'assisted' | 'proactive')}
+          options={[
+            { id: 'assisted', label: 'Assistido' },
+            { id: 'proactive', label: 'Proativo' },
+          ]}
+        />
         <Text style={[styles.desc, { color: colors.muted }]}>
           {autMode === 'assisted'
             ? 'O Vito sugere e espera seu OK antes de agir.'
@@ -246,10 +230,6 @@ const styles = StyleSheet.create({
   h1: { fontSize: 22, fontWeight: '600', letterSpacing: -0.4 },
   sub: { fontSize: 12.5, marginTop: 1 },
   content: { padding: 16, paddingBottom: 60 },
-  seg: { flexDirection: 'row', borderRadius: 999, borderWidth: 1, padding: 4, gap: 4 },
-  segBtn: { flex: 1, height: 40, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  segText: { fontFamily: 'Geist_500Medium', fontSize: 13.5 },
-  segTextActive: { fontFamily: 'Geist_600SemiBold' },
   desc: { fontSize: 13, marginTop: 10, marginBottom: 16, lineHeight: 19 },
   card: { borderRadius: 20, borderWidth: 1, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },

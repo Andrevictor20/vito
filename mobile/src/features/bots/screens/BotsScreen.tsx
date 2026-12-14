@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, BackHandler, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, BackHandler, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
   Extrapolation,
@@ -11,6 +11,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useAuth } from '../../../context/AuthContext';
 import { useTheme } from '../../../context/ThemeContext';
+import { LiquidSegmentedControl } from '../../../components/glass';
 import { MOTION_CURVES } from '../../../theme/motion';
 import { useBots } from '../hooks/useBots';
 import { usePendingItems } from '../../tasks/hooks/usePendingItems';
@@ -47,7 +48,7 @@ export const BotsScreen: React.FC<BotsScreenProps> = ({
   onSubtitleChange,
   createRequestId,
 }) => {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const { user } = useAuth();
   const reduceMotion = useReduceMotion();
   const tabFade = useSharedValue(1);
@@ -244,73 +245,20 @@ export const BotsScreen: React.FC<BotsScreenProps> = ({
 
   return (
     <View style={[styles.container, { backgroundColor: colors.surface }]}>
-      {/* Segmento 2 abas: Minhas rotinas | Catálogo */}
+      {/* Segmento 2 abas: Minhas rotinas | Catálogo (LiquidSegmentedControl) */}
       <StaggerItem index={0} style={styles.segmentContainer}>
-        <View style={[styles.segmentTrack, { backgroundColor: colors.surf, borderColor: colors.line }]}>
-          <TouchableOpacity
-            style={[
-              styles.segmentTab,
-              activeTab === 'my_bots' && { backgroundColor: colors.ink },
-            ]}
-            onPress={() => setActiveTab('my_bots')}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: activeTab === 'my_bots' }}
-          >
-            <Text
-              style={[
-                styles.segmentText,
-                { color: activeTab === 'my_bots' ? colors.bg : colors.muted },
-                activeTab === 'my_bots' && styles.segmentTextActive,
-              ]}
-            >
-              Minhas rotinas
-            </Text>
-            {bots.length > 0 && (
-              <View
-                style={[
-                  styles.segBadge,
-                  {
-                    backgroundColor:
-                      activeTab === 'my_bots'
-                        ? isDark
-                          ? 'rgba(0,0,0,0.18)'
-                          : 'rgba(255,255,255,0.22)'
-                        : colors.line,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.segBadgeText,
-                    { color: activeTab === 'my_bots' ? colors.bg : colors.muted },
-                  ]}
-                >
-                  {bots.length}
-                </Text>
-              </View>
-            )}
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.segmentTab,
-              activeTab === 'catalog' && { backgroundColor: colors.ink },
-            ]}
-            onPress={() => setActiveTab('catalog')}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: activeTab === 'catalog' }}
-          >
-            <Text
-              style={[
-                styles.segmentText,
-                { color: activeTab === 'catalog' ? colors.bg : colors.muted },
-                activeTab === 'catalog' && styles.segmentTextActive,
-              ]}
-            >
-              Catálogo
-            </Text>
-          </TouchableOpacity>
-        </View>
+        <LiquidSegmentedControl
+          value={activeTab}
+          onChange={(id) => setActiveTab(id as BotsTab)}
+          options={[
+            {
+              id: 'my_bots',
+              label: 'Minhas rotinas',
+              badge: bots.length > 0 ? bots.length : undefined,
+            },
+            { id: 'catalog', label: 'Catálogo' },
+          ]}
+        />
       </StaggerItem>
 
       <StaggerItem index={1} style={{ flex: 1 }}>
@@ -416,37 +364,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 6,
     paddingBottom: 8,
-  },
-  segmentTrack: {
-    flexDirection: 'row',
-    padding: 4,
-    borderRadius: 999,
-    borderWidth: 1,
-    gap: 4,
-  },
-  segmentTab: {
-    flex: 1,
-    height: 40,
-    borderRadius: 999,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 7,
-  },
-  segmentText: {
-    fontFamily: 'Geist_500Medium',
-    fontSize: 13.5,
-  },
-  segmentTextActive: {
-    fontFamily: 'Geist_600SemiBold',
-  },
-  segBadge: {
-    paddingHorizontal: 7,
-    paddingVertical: 1.5,
-    borderRadius: 999,
-  },
-  segBadgeText: {
-    fontFamily: 'Geist_600SemiBold',
-    fontSize: 11.5,
   },
 });

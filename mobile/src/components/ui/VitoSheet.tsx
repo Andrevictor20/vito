@@ -27,7 +27,7 @@ import { ProtoUiIcon } from '../../icons/ProtoUiIcons';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
-import { hapticFeedback } from '../../theme/motion';
+import { hapticFeedback, springs } from '../../theme/motion';
 import { resolveKeyboardHeight } from '../../utils/device/keyboardHeight';
 import { useReduceMotion } from '../../theme/useReduceMotion';
 
@@ -132,10 +132,7 @@ export const VitoSheet: React.FC<VitoSheetProps> = ({
       }
       progress.value = 0;
       scrim.value = 0;
-      progress.value = withTiming(1, {
-        duration: 460,
-        easing: Easing.bezier(0.22, 1, 0.36, 1),
-      });
+      progress.value = withSpring(1, springs.fluidSheet);
       scrim.value = withTiming(1, {
         duration: 340,
         easing: Easing.bezier(0.2, 0.8, 0.2, 1),
@@ -181,7 +178,7 @@ export const VitoSheet: React.FC<VitoSheetProps> = ({
           if (shouldClose) {
             scheduleOnRN(handleClose);
           } else {
-            dragY.value = withSpring(0, { damping: 24, stiffness: 260, mass: 1 });
+            dragY.value = withSpring(0, springs.fluidSheet);
           }
         }),
     [dragY, handleClose]
@@ -229,6 +226,8 @@ export const VitoSheet: React.FC<VitoSheetProps> = ({
             styles.sheet,
             {
               backgroundColor: sheetBg,
+              borderTopColor: colors.glassRimTop,
+              borderTopWidth: StyleSheet.hairlineWidth,
               maxHeight: windowHeight * 0.94,
               paddingBottom: bottomPad,
             },
@@ -292,8 +291,8 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 30,
     paddingTop: 8,
     paddingHorizontal: 20,
     overflow: 'hidden',

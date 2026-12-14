@@ -15,6 +15,7 @@ import { getFloatingSurfaceShadow } from '../../theme/surfaces';
 import { PressableScale } from '../../theme/vitoMotion';
 import { useTheme } from '../../context/ThemeContext';
 import { tabNavigationBus } from '../../services/dataSync';
+import { GlassActionGroup, VitoGlassSurface } from '../glass';
 import type { MainTabType } from '../../utils/navigation/pagerNavigation';
 import {
   HeaderIconButton,
@@ -174,22 +175,21 @@ export const Header: React.FC<HeaderProps> = ({
   ) : null;
 
   return (
-    <View
+    <VitoGlassSurface
+      variant="header"
+      borderRadius={0}
+      showBorder={false}
+      showSpecularRim={showDivider}
+      opaqueFallback={!showDivider}
+      accessibilityRole="header"
       style={[
         styles.headerWrapper,
         {
-          backgroundColor: colors.headerGlass,
-          borderBottomColor: colors.hairline,
-          borderBottomWidth: showDivider ? 1 : 0,
+          backgroundColor: showDivider ? colors.glassTintHeader : 'transparent',
+          borderBottomColor: colors.glassStroke,
+          borderBottomWidth: showDivider ? StyleSheet.hairlineWidth : 0,
         },
-        Platform.OS === 'web'
-          ? ({
-              backdropFilter: 'blur(16px)',
-              WebkitBackdropFilter: 'blur(16px)',
-            } as Record<string, string>)
-          : null,
       ]}
-      accessibilityRole="header"
     >
       <View style={[styles.head, centered && styles.headCentered]}>
         {hasLeft ? (
@@ -225,49 +225,99 @@ export const Header: React.FC<HeaderProps> = ({
         )}
 
         <View style={styles.acts}>
-          {shouldRenderSearchButton && (
-            <HeaderRoundButton
-              icon="search"
-              onPress={handleToggleSearch}
-              accessibilityLabel={isSearching ? 'Fechar busca' : 'Buscar'}
-              variant={isSearching ? 'primary' : 'default'}
-              size={20}
-            />
+          {shouldRenderSearchButton && isCalendar ? (
+            <GlassActionGroup>
+              <HeaderRoundButton
+                grouped
+                icon="search"
+                onPress={handleToggleSearch}
+                accessibilityLabel={isSearching ? 'Fechar busca' : 'Buscar'}
+                variant={isSearching ? 'primary' : 'default'}
+                size={20}
+              />
+              <HeaderRoundButton
+                grouped
+                icon="link"
+                onPress={onPressBooking ?? (() => tabNavigationBus.notify('booking'))}
+                accessibilityLabel="Links de agendamento"
+                variant="default"
+                size={20}
+                testID="open-book"
+              />
+            </GlassActionGroup>
+          ) : (
+            <>
+              {shouldRenderSearchButton && (
+                <HeaderRoundButton
+                  icon="search"
+                  onPress={handleToggleSearch}
+                  accessibilityLabel={isSearching ? 'Fechar busca' : 'Buscar'}
+                  variant={isSearching ? 'primary' : 'default'}
+                  size={20}
+                />
+              )}
+
+              {isCalendar && (
+                <HeaderRoundButton
+                  icon="link"
+                  onPress={onPressBooking ?? (() => tabNavigationBus.notify('booking'))}
+                  accessibilityLabel="Links de agendamento"
+                  variant="default"
+                  size={20}
+                  testID="open-book"
+                />
+              )}
+            </>
           )}
 
-          {isCalendar && (
-            <HeaderRoundButton
-              icon="link"
-              onPress={onPressBooking ?? (() => tabNavigationBus.notify('booking'))}
-              accessibilityLabel="Links de agendamento"
-              variant="default"
-              size={20}
-              testID="open-book"
-            />
-          )}
+          {isChat && onPressNotifications && onPressNewChat ? (
+            <GlassActionGroup>
+              <HeaderRoundButton
+                grouped
+                icon="notifications-none"
+                onPress={onPressNotifications}
+                accessibilityLabel="Notificações"
+                variant="default"
+                size={20}
+                badgeCount={unreadNotificationsCount}
+                testID="c-notifs"
+              />
+              <HeaderRoundButton
+                grouped
+                icon="add"
+                onPress={onPressNewChat}
+                accessibilityLabel="Nova conversa"
+                variant="default"
+                size={20}
+                testID="c-new"
+              />
+            </GlassActionGroup>
+          ) : (
+            <>
+              {isChat && onPressNotifications && (
+                <HeaderRoundButton
+                  icon="notifications-none"
+                  onPress={onPressNotifications}
+                  accessibilityLabel="Notificações"
+                  variant="default"
+                  size={20}
+                  badgeCount={unreadNotificationsCount}
+                  testID="c-notifs"
+                />
+              )}
 
-          {isChat && onPressNotifications && (
-            <HeaderRoundButton
-              icon="notifications-none"
-              onPress={onPressNotifications}
-              accessibilityLabel="Notificações"
-              variant="default"
-              size={20}
-              badgeCount={unreadNotificationsCount}
-              testID="c-notifs"
-            />
+              {isChat && onPressNewChat ? (
+                <HeaderRoundButton
+                  icon="add"
+                  onPress={onPressNewChat}
+                  accessibilityLabel="Nova conversa"
+                  variant="default"
+                  size={20}
+                  testID="c-new"
+                />
+              ) : null}
+            </>
           )}
-
-          {isChat && onPressNewChat ? (
-            <HeaderRoundButton
-              icon="add"
-              onPress={onPressNewChat}
-              accessibilityLabel="Nova conversa"
-              variant="default"
-              size={20}
-              testID="c-new"
-            />
-          ) : null}
 
           {isChat && onPressProfile && (
             <PressableScale
@@ -349,7 +399,7 @@ export const Header: React.FC<HeaderProps> = ({
           </View>
         </View>
       )}
-    </View>
+    </VitoGlassSurface>
   );
 };
 

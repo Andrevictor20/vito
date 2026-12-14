@@ -16,6 +16,7 @@ import { hapticFeedback } from '../../../theme/motion';
 import { api } from '../../../services/api';
 import { MemoriesApi, MemoriesResponse } from '../services/memoriesApi';
 import { VitoSheet } from '../../../components/ui/VitoSheet';
+import { LiquidSegmentedControl } from '../../../components/glass';
 
 type MemTab = 'themes' | 'episodes' | 'facts';
 
@@ -151,35 +152,16 @@ export const MemoryScreen: React.FC = () => {
       </View>
 
       <View style={styles.segWrap}>
-        <View style={[styles.seg, { backgroundColor: colors.surf, borderColor: colors.line }]}>
-          {[
-            { id: 'themes' as MemTab, label: `Temas (${data.themes.length})` },
-            { id: 'episodes' as MemTab, label: `Episódios (${data.episodes.length})` },
-            { id: 'facts' as MemTab, label: `Fatos (${data.facts.length})` },
-          ].map((t) => {
-            const active = tab === t.id;
-            return (
-              <TouchableOpacity
-                key={t.id}
-                style={[styles.segBtn, active && { backgroundColor: colors.ink }]}
-                onPress={() => {
-                  hapticFeedback.selection();
-                  setTab(t.id);
-                }}
-              >
-                <Text
-                  style={[
-                    styles.segText,
-                    { color: active ? colors.bg : colors.muted },
-                    active && styles.segTextActive,
-                  ]}
-                >
-                  {t.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+        <LiquidSegmentedControl
+          size="sm"
+          value={tab}
+          onChange={(id) => setTab(id as MemTab)}
+          options={[
+            { id: 'themes', label: `Temas (${data.themes.length})` },
+            { id: 'episodes', label: `Episódios (${data.episodes.length})` },
+            { id: 'facts', label: `Fatos (${data.facts.length})` },
+          ]}
+        />
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
@@ -309,10 +291,6 @@ const styles = StyleSheet.create({
   h1: { fontSize: 22, fontWeight: '600', letterSpacing: -0.4 },
   sub: { fontSize: 12.5, marginTop: 1 },
   segWrap: { paddingHorizontal: 16, paddingTop: 12 },
-  seg: { flexDirection: 'row', borderRadius: 999, borderWidth: 1, padding: 4, gap: 4 },
-  segBtn: { flex: 1, height: 40, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  segText: { fontFamily: 'Geist_500Medium', fontSize: 13, fontVariant: ['tabular-nums'] },
-  segTextActive: { fontFamily: 'Geist_600SemiBold' },
   content: { padding: 16, paddingBottom: 60, gap: 10 },
   card: { borderRadius: 20, borderWidth: 1, padding: 16, gap: 8 },
   cardHd: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },

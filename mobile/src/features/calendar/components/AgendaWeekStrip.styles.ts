@@ -30,7 +30,12 @@ export const agendaWeekStripStyles = StyleSheet.create({
   mhActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 6,
+  },
+  stepCapsule: {
+    height: 34,
+    paddingHorizontal: 2,
+    paddingVertical: 1,
   },
   miniSq: {
     width: 32,

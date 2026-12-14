@@ -111,12 +111,20 @@ export const lightColors = {
   fin: '#d98a00',
   finBg: '#fff2d6',
 
-  // Hairline & Glassmorphism v5
+  // Hairline & Glassmorphism v5 + Liquid Glass óptico
   hairline: 'rgba(10, 10, 10, 0.065)',
   hairlineHighlight: 'rgba(255, 255, 255, 0.0)',
   surfaceGlass: 'rgba(244, 244, 244, 0.80)',
   headerGlass: 'rgba(255, 255, 255, 0.86)',
   glassBorder: 'rgba(10, 10, 10, 0.08)',
+  glassRimTop: 'rgba(255, 255, 255, 0.92)',
+  glassRimBottom: 'rgba(10, 10, 14, 0.06)',
+  glassStroke: 'rgba(10, 10, 14, 0.075)',
+  glassTintDock: 'rgba(250, 250, 252, 0.66)',
+  glassTintHeader: 'rgba(255, 255, 255, 0.84)',
+  glassTintPill: 'rgba(255, 255, 255, 0.72)',
+  glassTintChip: 'rgba(255, 255, 255, 0.68)',
+  glassTintSheet: 'rgba(252, 252, 254, 0.88)',
 
   // Primary / Secondary / Tertiary aliases
   primary: '#0a0a0a',
@@ -218,12 +226,20 @@ export const darkColors = {
   fin: '#ffb938',
   finBg: '#3a2b0b',
 
-  // Hairline & Glassmorphism v5
+  // Hairline & Glassmorphism v5 + Liquid Glass óptico
   hairline: 'rgba(255, 255, 255, 0.07)',
   hairlineHighlight: 'rgba(255, 255, 255, 0.045)',
   surfaceGlass: 'rgba(24, 24, 26, 0.78)',
   headerGlass: 'rgba(10, 10, 10, 0.86)',
   glassBorder: 'rgba(255, 255, 255, 0.10)',
+  glassRimTop: 'rgba(255, 255, 255, 0.22)',
+  glassRimBottom: 'rgba(255, 255, 255, 0.04)',
+  glassStroke: 'rgba(255, 255, 255, 0.11)',
+  glassTintDock: 'rgba(26, 26, 32, 0.64)',
+  glassTintHeader: 'rgba(14, 14, 18, 0.82)',
+  glassTintPill: 'rgba(30, 30, 36, 0.68)',
+  glassTintChip: 'rgba(28, 28, 34, 0.64)',
+  glassTintSheet: 'rgba(20, 20, 25, 0.88)',
 
   // Primary / Secondary / Tertiary aliases
   primary: '#f5f5f5',
@@ -478,3 +494,10 @@ export const tabularNumbers: TextStyle = {
 };
 
 export const BOTTOM_NAV_CLEARANCE = 140;
+
+/**
+ * Calcula o raio concêntrico de um elemento interno a partir do container pai (Apple HIG).
+ */
+export function concentricRadius(outerRadius: number, padding: number, minRadius = 8): number {
+  return Math.max(minRadius, Math.round(outerRadius - padding));
+}

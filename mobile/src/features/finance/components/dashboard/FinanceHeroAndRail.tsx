@@ -2,7 +2,8 @@ import React from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { BrandLogo } from '../../../../icons/IconRegistry';
-import { tabularNumbers } from '../../../../theme/tokens';
+import { ScrollEdgeFade } from '../../../../components/glass';
+import { concentricRadius, tabularNumbers, v5Radii } from '../../../../theme/tokens';
 import { useTheme } from '../../../../context/ThemeContext';
 import { hapticFeedback } from '../../../../theme/motion';
 import { CountUpText } from '../../../../theme/vitoMotion';
@@ -170,6 +171,7 @@ export const FinanceHeroAndRail: React.FC<FinanceHeroAndRailProps> = ({
       </View>
 
       {/* Bloco 3: .fx-rail (carrossel horizontal de contas + botão + Adicionar banco) */}
+      <View style={styles.railWrapper}>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -263,6 +265,8 @@ export const FinanceHeroAndRail: React.FC<FinanceHeroAndRailProps> = ({
           <Text style={[styles.addLabel, { color: colors.muted }]}>Adicionar banco</Text>
         </TouchableOpacity>
       </ScrollView>
+      <ScrollEdgeFade edge="right" size={32} maxOpacity={0.92} style={styles.railEdgeRight} />
+      </View>
     </View>
   );
 };
@@ -316,24 +320,32 @@ const styles = StyleSheet.create({
     fontFamily: 'Geist',
     fontSize: 13,
   },
-  rail: {
+  railWrapper: {
+    position: 'relative',
     marginHorizontal: -20,
     marginTop: 18,
   },
+  rail: {
+    marginTop: 0,
+  },
+  railEdgeRight: {
+    zIndex: 2,
+  },
   railContent: {
-    paddingHorizontal: 20,
+    paddingLeft: 20,
+    paddingRight: 36,
     gap: 10,
   },
   accCard: {
     width: 156,
     padding: 14,
-    borderRadius: 22,
+    borderRadius: v5Radii.card,
     alignItems: 'flex-start',
   },
   bankAvatar: {
     width: 38,
     height: 38,
-    borderRadius: 19,
+    borderRadius: concentricRadius(v5Radii.card, 12),
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 14,

@@ -2,6 +2,8 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
+import { concentricRadius, v5Radii } from '../../../theme/tokens';
+import { hapticFeedback } from '../../../theme/motion';
 import { APP_CATALOG_META } from '../data/botsCatalogFallback';
 import { Bot, BotPendingApproval, PendingResolutionDecision } from '../types/bots';
 import { formatTimeAgoPt, isAlwaysAskAction } from '../utils/botsHelpers';
@@ -48,7 +50,7 @@ export const BotCard: React.FC<BotCardProps> = ({
         styles.card,
         {
           backgroundColor: colors.bg,
-          borderColor: firstPending ? colors.orange : colors.line,
+          borderColor: colors.hairline,
           opacity: isActive ? 1 : 0.78,
         },
       ]}
@@ -90,7 +92,6 @@ export const BotCard: React.FC<BotCardProps> = ({
             styles.pendBox,
             {
               backgroundColor: colors.orangeBg,
-              borderColor: colors.orange,
             },
           ]}
         >
@@ -106,7 +107,10 @@ export const BotCard: React.FC<BotCardProps> = ({
           <View style={styles.pendActions}>
             <TouchableOpacity
               style={[styles.pendBtn, { backgroundColor: colors.bg, borderColor: colors.line }]}
-              onPress={() => onResolvePending(bot.id, firstPending, 'deny')}
+              onPress={() => {
+                void hapticFeedback.light();
+                onResolvePending(bot.id, firstPending, 'deny');
+              }}
               disabled={resolvingId === firstPending.confirmation_id}
             >
               <Text style={[styles.pendBtnText, { color: colors.red }]}>Recusar</Text>
@@ -114,7 +118,10 @@ export const BotCard: React.FC<BotCardProps> = ({
 
             <TouchableOpacity
               style={[styles.pendBtn, { backgroundColor: colors.ink, borderColor: colors.ink }]}
-              onPress={() => onResolvePending(bot.id, firstPending, 'allow_once')}
+              onPress={() => {
+                void hapticFeedback.medium();
+                onResolvePending(bot.id, firstPending, 'allow_once');
+              }}
               disabled={resolvingId === firstPending.confirmation_id}
             >
               <Text style={[styles.pendBtnText, { color: colors.bg }]}>Aprovar</Text>
@@ -182,8 +189,8 @@ export const BotCard: React.FC<BotCardProps> = ({
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 20,
-    borderWidth: 1,
+    borderRadius: v5Radii.card,
+    borderWidth: StyleSheet.hairlineWidth,
     padding: 14,
     marginBottom: 12,
   },
@@ -214,9 +221,8 @@ const styles = StyleSheet.create({
   },
   pendBox: {
     marginTop: 12,
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 10,
+    borderRadius: concentricRadius(v5Radii.card, 8),
+    padding: 12,
     gap: 6,
   },
   pendHeader: {

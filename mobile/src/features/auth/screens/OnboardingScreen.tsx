@@ -13,16 +13,15 @@ import {
   type ViewStyle,
 } from 'react-native'
 import Reanimated, {
-  Easing as ReanimatedEasing,
   cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
-  withTiming,
+  withSpring,
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTheme } from '../../../context/ThemeContext'
 import { loginPalette } from '../utils/loginPalette'
-import { MOTION_CURVES } from '../../../theme/motion'
+import { MOTION_CURVES, hapticFeedback, springs } from '../../../theme/motion'
 import { MascotVectorRig } from '../../../components/mascot/MascotVectorRig'
 import {
   ONBOARDING_DESC_DELAY_MS,
@@ -87,16 +86,12 @@ const RiseText: React.FC<{
   )
 }
 
-/** .ob-dots button: largura 7 -> 24 em .35s (Reanimated 4 UI thread). */
+/** .ob-dots button: largura 7 -> 24 com mola física (Reanimated 4 UI thread). */
 const Dot: React.FC<{ active: boolean; on: string; off: string }> = ({ active, on, off }) => {
   const w = useSharedValue(active ? 24 : 7)
   useEffect(() => {
-    const [x1, y1, x2, y2] = MOTION_CURVES.q
     cancelAnimation(w)
-    w.value = withTiming(active ? 24 : 7, {
-      duration: ONBOARDING_DOT_MS,
-      easing: ReanimatedEasing.bezier(x1, y1, x2, y2),
-    })
+    w.value = withSpring(active ? 24 : 7, springs.liquidTab)
     return () => cancelAnimation(w)
   }, [active, w])
   const animStyle = useAnimatedStyle(() => ({
@@ -143,6 +138,9 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
   const goToSlide = useCallback(
     (next: number) => {
       const clamped = Math.max(0, Math.min(last, next))
+      if (clamped !== indexRef.current) {
+        void hapticFeedback.selection()
+      }
       indexRef.current = clamped
       setIndex(clamped)
       Animated.parallel([

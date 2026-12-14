@@ -18,12 +18,14 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import { getDockGlassStyle } from '../../theme/surfaces';
-import { MOTION_CURVES, MOTION_DURATIONS, PRESS_SCALE, hapticFeedback } from '../../theme/motion';
+import { MOTION_CURVES, MOTION_DURATIONS, PRESS_SCALE, hapticFeedback, springs } from '../../theme/motion';
+import { v5Radii } from '../../theme/tokens';
 import { useReduceMotion } from '../../theme/vitoMotion';
+import { ScrollEdgeFade, VitoGlassSurface } from '../glass';
 import type { MainTabType } from '../../utils/navigation/pagerNavigation';
 
 export type DockTabType = 'chat' | 'calendar' | 'finance' | 'triggers';
@@ -253,8 +255,8 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
         indicatorOpacity.value = 1;
         return;
       }
-      indicatorX.value = withSpring(m.x, DOCK_SPRING);
-      indicatorW.value = withSpring(m.width, DOCK_SPRING);
+      indicatorX.value = withSpring(m.x, springs.liquidTab);
+      indicatorW.value = withSpring(m.width, springs.liquidTab);
       indicatorOpacity.value = 1;
     },
     [indicatorOpacity, indicatorW, indicatorX, reduceMotion],
@@ -331,39 +333,24 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
       accessibilityElementsHidden={!visible}
       importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}
     >
-      {/* Gradiente `.dock`: transparente → bg em 36% (L160). */}
-      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-        <Svg width="100%" height="100%" preserveAspectRatio="none">
-          <Defs>
-            <LinearGradient id="vitoDockFade" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={colors.bg} stopOpacity="0" />
-              <Stop offset="0.36" stopColor={colors.bg} stopOpacity="1" />
-              <Stop offset="1" stopColor={colors.bg} stopOpacity="1" />
-            </LinearGradient>
-          </Defs>
-          <Rect x="0" y="0" width="100%" height="100%" fill="url(#vitoDockFade)" />
-        </Svg>
-      </View>
+      <ScrollEdgeFade edge="bottom" size={76} maxOpacity={0.55} />
 
-      <View
-        style={[
-          styles.dockPill,
-          getDockGlassStyle(isDark),
-          Platform.OS === 'web'
-            ? ({
-                backdropFilter: 'blur(22px) saturate(180%)',
-                WebkitBackdropFilter: 'blur(22px) saturate(180%)',
-              } as Record<string, string>)
-            : null,
-        ]}
+      <VitoGlassSurface
+        variant="dock"
+        borderRadius={v5Radii.dock}
         accessibilityRole="tablist"
+        style={[styles.dockPill, getDockGlassStyle(isDark)]}
       >
         {/** Indicador deslizante ativo (pílula que viaja com mola entre as abas) */}
         <Animated.View
           pointerEvents="none"
           style={[
             styles.slidingIndicator,
-            { backgroundColor: colors.ink },
+            {
+              backgroundColor: colors.ink,
+              borderTopWidth: StyleSheet.hairlineWidth,
+              borderTopColor: colors.glassRimTop,
+            },
             indicatorStyle,
           ]}
         />
@@ -379,7 +366,7 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
             reduceMotion={reduceMotion}
           />
         ))}
-      </View>
+      </VitoGlassSurface>
     </Animated.View>
   );
 };
