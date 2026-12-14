@@ -12,13 +12,14 @@ FROM alpine:3.22
 RUN apk add --no-cache ca-certificates \
     && addgroup -S -g 10001 vito \
     && adduser -S -u 10001 -G vito vito \
-    && mkdir -p /app/data /app/backups \
+    && mkdir -p /app/data /app/backups /app/models \
     && chown -R vito:vito /app \
     && chmod 0700 /app/data /app/backups
 
 WORKDIR /app
 
 COPY --chown=vito:vito --chmod=0755 vito-server /app/vito-server
+COPY --chown=vito:vito --chmod=0644 vito_minilaya.bin /app/models/vito_minilaya.bin
 
 USER vito
 
@@ -26,7 +27,8 @@ EXPOSE 8080 8180
 
 ENV PORT=8080 \
     APP_ENV=production \
-    DB_PATH=/app/data/vito.db
+    DB_PATH=/app/data/vito.db \
+    MINILAYA_MODEL_PATH=/app/models/vito_minilaya.bin
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=6 \
     CMD wget -qO- --timeout=4 http://localhost:${PORT:-8080}/healthz || exit 1
