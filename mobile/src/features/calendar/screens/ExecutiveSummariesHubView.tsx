@@ -1,21 +1,30 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   StyleSheet,
   View,
-  Text,
   ScrollView,
-  TouchableOpacity,
   ActivityIndicator,
   RefreshControl,
   SafeAreaView,
   Share,
   BackHandler,
 } from 'react-native';
+import Animated, {
+  Easing,
+  Extrapolation,
+  cancelAnimation,
+  interpolate,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { StatusBar } from 'expo-status-bar';
-import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
+import { SubScreenHeader, HeaderRoundButton } from '../../../components/common/Header';
+import { AmbientGlassWash, LiquidSegmentedControl } from '../../../components/glass';
 import { tokens } from '../../../theme/tokens';
 import { useTheme } from '../../../context/ThemeContext';
-import { hapticFeedback } from '../../../theme/motion';
+import { MOTION_CURVES, hapticFeedback } from '../../../theme/motion';
+import { useReduceMotion } from '../../../theme/vitoMotion';
 import { api } from '../../../services/api';
 import { Event, Todo } from '../../../types';
 import {
@@ -40,13 +49,49 @@ interface ExecutiveSummariesHubViewProps {
 
 type SummaryHorizon = 'daily' | 'weekly' | 'monthly';
 
+const HORIZON_OPTIONS: readonly { id: SummaryHorizon; label: string }[] = [
+  { id: 'daily', label: 'Diário' },
+  { id: 'weekly', label: 'Semanal' },
+  { id: 'monthly', label: 'Mensal' },
+];
+
 export const ExecutiveSummariesHubView: React.FC<ExecutiveSummariesHubViewProps> = ({
   onBack,
   onOpenChatWithPrompt,
 }) => {
   const { colors, isDark } = useTheme();
+  const reduceMotion = useReduceMotion();
 
   const [horizon, setHorizon] = useState<SummaryHorizon>('daily');
+  const horizonFade = useSharedValue(1);
+  const firstHorizonRender = useRef(true);
+
+  useEffect(() => {
+    if (firstHorizonRender.current) {
+      firstHorizonRender.current = false;
+      return;
+    }
+    if (reduceMotion) {
+      cancelAnimation(horizonFade);
+      horizonFade.value = 1;
+      return;
+    }
+    const [x1, y1, x2, y2] = MOTION_CURVES.q;
+    cancelAnimation(horizonFade);
+    horizonFade.value = 0;
+    horizonFade.value = withTiming(1, {
+      duration: 260,
+      easing: Easing.bezier(x1, y1, x2, y2),
+    });
+    return () => cancelAnimation(horizonFade);
+  }, [horizon, reduceMotion, horizonFade]);
+
+  const horizonContentStyle = useAnimatedStyle(() => ({
+    flex: 1,
+    minHeight: 0,
+    opacity: horizonFade.value,
+    transform: [{ translateY: interpolate(horizonFade.value, [0, 1], [8, 0], Extrapolation.CLAMP) }],
+  }));
   const [events, setEvents] = useState<Event[]>([]);
   const [todos, setTodos] = useState<Todo[]>([]);
   const [loading, setLoading] = useState(true);
@@ -166,77 +211,34 @@ export const ExecutiveSummariesHubView: React.FC<ExecutiveSummariesHubViewProps>
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.bg }]}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
+      <AmbientGlassWash />
 
-      {/* Barra Superior .sbar fiel a vito-telas.html */}
-      <View style={[styles.sbar, { backgroundColor: colors.bg }]}>
-        <TouchableOpacity
-          style={[styles.rb, { backgroundColor: colors.bg, borderColor: colors.line }]}
-          onPress={() => {
-            hapticFeedback.light();
-            onBack();
-          }}
-          activeOpacity={0.7}
-          accessibilityLabel="Voltar"
-        >
-          <ProtoUiIcon name="arrow-back" size={20} color={colors.ink} />
-        </TouchableOpacity>
+      <SubScreenHeader
+        title="Resumos"
+        subtitle={horizonSubtitles[horizon]}
+        onPressBack={onBack}
+        rightAction={
+          <HeaderRoundButton
+            icon="share"
+            onPress={handleShareHorizon}
+            accessibilityLabel="Compartilhar resumo"
+            variant="default"
+            size={20}
+          />
+        }
+      />
 
-        <View style={styles.ttl}>
-          <Text style={[styles.h1, { color: colors.ink }]}>Resumos</Text>
-          <Text style={[styles.sub, { color: colors.muted }]}>
-            {horizonSubtitles[horizon]}
-          </Text>
-        </View>
-
-        <TouchableOpacity
-          style={[styles.rb, { backgroundColor: colors.bg, borderColor: colors.line }]}
-          onPress={handleShareHorizon}
-          activeOpacity={0.7}
-          accessibilityLabel="Compartilhar resumo"
-        >
-          <ProtoUiIcon name="share" size={20} color={colors.ink} />
-        </TouchableOpacity>
-      </View>
-
-      {/* Segmented Control .seg ("Diário", "Semanal", "Mensal") */}
+      {/* Segmented Control Liquid Glass ("Diário", "Semanal", "Mensal") */}
       <View style={styles.segWrapper}>
-        <View style={[styles.seg, { backgroundColor: colors.surf, borderColor: colors.line }]}>
-          {(['daily', 'weekly', 'monthly'] as SummaryHorizon[]).map((h) => {
-            const isActive = horizon === h;
-            const labels: Record<SummaryHorizon, string> = {
-              daily: 'Diário',
-              weekly: 'Semanal',
-              monthly: 'Mensal',
-            };
-
-            return (
-              <TouchableOpacity
-                key={h}
-                style={[
-                  styles.segBtn,
-                  isActive && [styles.segBtnActive, { backgroundColor: colors.ink }],
-                ]}
-                onPress={() => {
-                  hapticFeedback.selection();
-                  setHorizon(h);
-                }}
-                activeOpacity={0.8}
-              >
-                <Text
-                  style={[
-                    styles.segBtnText,
-                    { color: isActive ? colors.bg : colors.muted },
-                    isActive && styles.segBtnTextActive,
-                  ]}
-                >
-                  {labels[h]}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+        <LiquidSegmentedControl
+          options={HORIZON_OPTIONS}
+          value={horizon}
+          onChange={(id) => setHorizon(id as SummaryHorizon)}
+          testID="resumos-segmented"
+        />
       </View>
 
+      <Animated.View style={horizonContentStyle}>
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.contentContainer}
@@ -285,6 +287,7 @@ export const ExecutiveSummariesHubView: React.FC<ExecutiveSummariesHubViewProps>
           />
         )}
       </ScrollView>
+      </Animated.View>
 
       {/* Modais de Raio-X */}
       <WeeklyRaioXModal
@@ -310,60 +313,12 @@ export const ExecutiveSummariesHubView: React.FC<ExecutiveSummariesHubViewProps>
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-  },
-  sbar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: tokens.spacing.md,
-    paddingVertical: 10,
-  },
-  rb: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ttl: {
-    flex: 1,
-  },
-  h1: {
-    fontSize: 24,
-    fontFamily: 'Geist_500Medium',
-    letterSpacing: -0.6,
-  },
-  sub: {
-    fontFamily: 'Geist',
-    fontSize: 13,
-    marginTop: 1,
+    position: 'relative',
   },
   segWrapper: {
-    paddingHorizontal: tokens.spacing.md,
-    marginBottom: 4,
-  },
-  seg: {
-    flexDirection: 'row',
-    borderRadius: 999,
-    borderWidth: 1,
-    padding: 4,
-    gap: 4,
-  },
-  segBtn: {
-    flex: 1,
-    height: 40,
-    borderRadius: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  segBtnActive: {},
-  segBtnText: {
-    fontSize: 13.5,
-    fontFamily: 'Geist_500Medium',
-  },
-  segBtnTextActive: {
-    fontFamily: 'Geist_600SemiBold',
+    paddingHorizontal: 20,
+    paddingTop: 4,
+    paddingBottom: 10,
   },
   container: {
     flex: 1,

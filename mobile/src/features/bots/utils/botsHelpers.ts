@@ -84,6 +84,47 @@ export function formatTimeAgoPt(isoDate?: string): string {
   return `Há ${diffD} d`;
 }
 
+const ROUTINE_CATEGORY_PT: Record<string, string> = {
+  shopping: 'Compras',
+  compras: 'Compras',
+  news: 'Notícias',
+  noticias: 'Notícias',
+  notícias: 'Notícias',
+  commute: 'Trânsito',
+  transito: 'Trânsito',
+  trânsito: 'Trânsito',
+  finance: 'Finanças',
+  financas: 'Finanças',
+  finanças: 'Finanças',
+  productivity: 'Produtividade',
+  produtividade: 'Produtividade',
+  health: 'Saúde',
+  saude: 'Saúde',
+  saúde: 'Saúde',
+  general: 'Geral',
+  geral: 'Geral',
+  email: 'E-mail',
+  calendar: 'Agenda',
+  agenda: 'Agenda',
+  social: 'Mensagens',
+  home: 'Casa',
+  travel: 'Viagens',
+};
+
+/**
+ * Converte categorias em inglês ou com underscores para rótulos limpos em português.
+ */
+export function formatRoutineCategoryPt(category?: string): string {
+  const raw = (category || '').trim();
+  if (!raw) return 'Geral';
+  const normalized = raw.toLowerCase().replace(/[_-]+/g, ' ').trim();
+  if (ROUTINE_CATEGORY_PT[normalized]) {
+    return ROUTINE_CATEGORY_PT[normalized];
+  }
+  const clean = normalized.replace(/\s+/g, ' ');
+  return clean.charAt(0).toUpperCase() + clean.slice(1);
+}
+
 /**
  * AC-13: Validador puro para garantir zero ocorrências de "radar" ou "radares"
  * em strings visíveis da UI.

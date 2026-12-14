@@ -1,6 +1,17 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { View, StyleSheet, Text, TouchableOpacity, DeviceEventEmitter } from 'react-native';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { View, StyleSheet, DeviceEventEmitter } from 'react-native';
+import Animated, {
+  Easing,
+  Extrapolation,
+  cancelAnimation,
+  interpolate,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { Header, HeaderRoundButton } from '../components/common/Header';
+import { LiquidSegmentedControl } from '../components/glass';
+import { MOTION_CURVES } from '../theme/motion';
 import { ExecutiveSummariesHubView } from '../features/calendar/screens/ExecutiveSummariesHubView';
 import { FullMonthCalendarView } from '../features/calendar/components/FullMonthCalendarView';
 import { AgendaView } from '../features/calendar/components/AgendaView';
@@ -64,6 +75,36 @@ export const AgendaTabScreen: React.FC<AgendaTabScreenProps> = ({
     },
     [onChangeSubTab]
   );
+
+  const subTabFade = useSharedValue(1);
+  const firstSubTabRender = useRef(true);
+
+  useEffect(() => {
+    if (firstSubTabRender.current) {
+      firstSubTabRender.current = false;
+      return;
+    }
+    if (reduceMotion) {
+      cancelAnimation(subTabFade);
+      subTabFade.value = 1;
+      return;
+    }
+    const [x1, y1, x2, y2] = MOTION_CURVES.q;
+    cancelAnimation(subTabFade);
+    subTabFade.value = 0;
+    subTabFade.value = withTiming(1, {
+      duration: 260,
+      easing: Easing.bezier(x1, y1, x2, y2),
+    });
+    return () => cancelAnimation(subTabFade);
+  }, [activeSubTab, reduceMotion, subTabFade]);
+
+  const subTabContentStyle = useAnimatedStyle(() => ({
+    flex: 1,
+    minHeight: 0,
+    opacity: subTabFade.value,
+    transform: [{ translateY: interpolate(subTabFade.value, [0, 1], [8, 0], Extrapolation.CLAMP) }],
+  }));
 
   const [showFullCalendar, setShowFullCalendar] = useState(false);
 
@@ -156,7 +197,7 @@ export const AgendaTabScreen: React.FC<AgendaTabScreenProps> = ({
   }, [activeSubTab, home.dayEvents.length, pendingTodos, completedTodosList.length]);
 
   return (
-    <View style={[styles.tabRoot, { backgroundColor: colors.surface }]}>
+    <View style={[styles.tabRoot, { backgroundColor: 'transparent' }]}>
       <Header
         activeTab="calendar"
         align="left"
@@ -190,34 +231,17 @@ export const AgendaTabScreen: React.FC<AgendaTabScreenProps> = ({
         }
       />
 
-      {/* Switcher Dia · Tarefas · Booking (Plano 13) */}
+      {/* Switcher Dia · Tarefas · Booking (LiquidSegmentedControl unificado com Rotinas) */}
       <View style={styles.switcherWrap}>
-        <View style={[styles.switcherTrack, { backgroundColor: colors.btn }]}>
-          {PLANOS_SUBTABS.map((tab) => {
-            const active = activeSubTab === tab.id;
-            return (
-              <TouchableOpacity
-                key={tab.id}
-                style={[styles.switcherBtn, active && { backgroundColor: colors.bg }]}
-                onPress={() => setSubTab(tab.id)}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: active }}
-              >
-                <Text
-                  style={[
-                    styles.switcherText,
-                    { color: active ? colors.ink : colors.muted },
-                    active && styles.switcherTextActive,
-                  ]}
-                >
-                  {tab.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+        <LiquidSegmentedControl
+          options={PLANOS_SUBTABS}
+          value={activeSubTab}
+          onChange={(id) => setSubTab(id as PlanosSubTab)}
+          testID="planos-segmented"
+        />
       </View>
 
+      <Animated.View style={subTabContentStyle}>
       {activeSubTab === 'day' ? (
         <AgendaView
           events={home.events}
@@ -287,6 +311,7 @@ export const AgendaTabScreen: React.FC<AgendaTabScreenProps> = ({
       ) : (
         <BookingScreen onSubViewChange={onBookingSubViewChange} />
       )}
+      </Animated.View>
 
       {/* Modal de Filtros Avançados da Agenda */}
       <AgendaFilterModal
@@ -378,27 +403,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 4,
     paddingBottom: 8,
-  },
-  switcherTrack: {
-    flexDirection: 'row',
-    borderRadius: 999,
-    padding: 4,
-    gap: 4,
-  },
-  switcherBtn: {
-    flex: 1,
-    height: 36,
-    borderRadius: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  switcherText: {
-    fontFamily: 'Geist_500Medium',
-    fontSize: 13.5,
-    fontWeight: '500',
-  },
-  switcherTextActive: {
-    fontFamily: 'Geist_600SemiBold',
   },
   subOverlay: {
     ...StyleSheet.absoluteFill,

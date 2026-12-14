@@ -174,22 +174,8 @@ export const Header: React.FC<HeaderProps> = ({
     </View>
   ) : null;
 
-  return (
-    <VitoGlassSurface
-      variant="header"
-      borderRadius={0}
-      showBorder={false}
-      showSpecularRim={showDivider}
-      opaqueFallback={false}
-      accessibilityRole="header"
-      style={[
-        styles.headerWrapper,
-        {
-          borderBottomColor: colors.glassStroke,
-          borderBottomWidth: showDivider ? StyleSheet.hairlineWidth : 0,
-        },
-      ]}
-    >
+  const headerBody = (
+    <>
       <View style={[styles.head, centered && styles.headCentered]}>
         {hasLeft ? (
           <View style={styles.leftSlot}>
@@ -398,6 +384,34 @@ export const Header: React.FC<HeaderProps> = ({
           </View>
         </View>
       )}
+    </>
+  );
+
+  if (!showDivider) {
+    return (
+      <View accessibilityRole="header" style={styles.headerWrapper}>
+        {headerBody}
+      </View>
+    );
+  }
+
+  return (
+    <VitoGlassSurface
+      variant="header"
+      borderRadius={0}
+      showBorder={false}
+      showSpecularRim
+      opaqueFallback={false}
+      accessibilityRole="header"
+      style={[
+        styles.headerWrapper,
+        {
+          borderBottomColor: colors.glassStroke,
+          borderBottomWidth: StyleSheet.hairlineWidth,
+        },
+      ]}
+    >
+      {headerBody}
     </VitoGlassSurface>
   );
 };

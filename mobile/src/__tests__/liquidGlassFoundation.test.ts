@@ -20,9 +20,16 @@ const REQUIRED_OPTICAL_TOKENS = [
   'glassTintPill',
   'glassTintChip',
   'glassTintSheet',
+  'glassTintCard',
+  'glassSpecularStart',
+  'glassSpecularMid',
+  'glassSpecularEnd',
+  'glassInnerGlow',
+  'glassActivePillBg',
+  'glassActivePillBorder',
 ] as const;
 
-const GLASS_VARIANTS: readonly GlassVariant[] = ['dock', 'header', 'pill', 'chip', 'sheet'];
+const GLASS_VARIANTS: readonly GlassVariant[] = ['dock', 'header', 'pill', 'chip', 'sheet', 'card'];
 
 describe('Liquid Glass & Apple HIG Foundation (Fases 1 e 2)', () => {
   it('lightColors e darkColors expõem todos os tokens ópticos do Liquid Glass', () => {
@@ -48,8 +55,12 @@ describe('Liquid Glass & Apple HIG Foundation (Fases 1 e 2)', () => {
         assert.ok(cfg.tintColor.startsWith('rgba('));
         assert.ok(cfg.rimTopColor.startsWith('rgba('));
         assert.ok(cfg.strokeColor.startsWith('rgba('));
+        assert.strictEqual(cfg.specularColors.length, 3);
+        assert.ok(cfg.specularColors.every((c) => c.startsWith('rgba(')));
+        assert.ok(cfg.innerGlowColor.startsWith('rgba('));
         assert.ok(cfg.blurIntensity > 0);
         assert.ok(cfg.webBackdropFilter.includes('blur('));
+        assert.ok(typeof cfg.webBoxShadow === 'string' && cfg.webBoxShadow.length > 0);
       }
     }
   });
@@ -88,5 +99,48 @@ describe('Liquid Glass & Apple HIG Foundation (Fases 1 e 2)', () => {
     assert.ok(finRail.includes('ScrollEdgeFade'));
     assert.ok(weekStrip.includes('GlassActionGroup'));
     assert.strictEqual(botCard.includes('firstPending ? colors.orange : colors.line'), false);
+
+    const glassSurface = fs.readFileSync(path.join(SRC_DIR, 'components/glass/VitoGlassSurface.tsx'), 'utf8');
+    const segControl = fs.readFileSync(path.join(SRC_DIR, 'components/glass/LiquidSegmentedControl.tsx'), 'utf8');
+    const vitoSheet = fs.readFileSync(path.join(SRC_DIR, 'components/ui/VitoSheet.tsx'), 'utf8');
+    const historyDrawer = fs.readFileSync(path.join(SRC_DIR, 'features/chat/components/ChatHistoryDrawer.tsx'), 'utf8');
+
+    assert.ok(glassSurface.includes('LinearGradient'));
+    assert.ok(glassSurface.includes('innerBevel'));
+    assert.ok(segControl.includes('VitoGlassSurface'));
+    assert.ok(vitoSheet.includes('VitoGlassSurface'));
+    assert.ok(historyDrawer.includes('VitoGlassSurface'));
+    assert.ok(historyDrawer.includes("from 'react-native-reanimated'"));
+    assert.strictEqual(historyDrawer.includes('useNativeDriver'), false);
+
+    const onboarding = fs.readFileSync(path.join(SRC_DIR, 'features/auth/screens/OnboardingScreen.tsx'), 'utf8');
+    const loginHeader = fs.readFileSync(path.join(SRC_DIR, 'features/auth/components/LoginHeader.tsx'), 'utf8');
+    const authFooter = fs.readFileSync(path.join(SRC_DIR, 'features/auth/components/AuthActionsFooter.tsx'), 'utf8');
+    const emailSheet = fs.readFileSync(path.join(SRC_DIR, 'features/auth/components/EmailSheet.tsx'), 'utf8');
+
+    assert.ok(onboarding.includes('VitoGlassSurface'));
+    assert.ok(onboarding.includes('Gesture.Pan()'));
+    assert.ok(onboarding.includes('clampWithRubberBand'));
+    assert.strictEqual(onboarding.includes('PanResponder'), false);
+    assert.ok(loginHeader.includes('VitoGlassSurface'));
+    assert.ok(authFooter.includes('VitoGlassSurface'));
+    assert.ok(emailSheet.includes('VitoSheet'));
+
+    const agendaTab = fs.readFileSync(path.join(SRC_DIR, 'navigation/AgendaTabScreen.tsx'), 'utf8');
+    const profileScreen = fs.readFileSync(path.join(SRC_DIR, 'features/profile/screens/ProfileScreen.tsx'), 'utf8');
+    const profileCard = fs.readFileSync(path.join(SRC_DIR, 'features/profile/components/ProfileUserCard.tsx'), 'utf8');
+    const finGoals = fs.readFileSync(path.join(SRC_DIR, 'features/finance/components/dashboard/FinanceGoalsCard.tsx'), 'utf8');
+    const notifCard = fs.readFileSync(path.join(SRC_DIR, 'features/notifications/components/NotificationItemCard.tsx'), 'utf8');
+    const slideArt = fs.readFileSync(path.join(SRC_DIR, 'features/auth/components/OnboardingSlideArt.tsx'), 'utf8');
+    const baseInline = fs.readFileSync(path.join(SRC_DIR, 'features/chat/components/cards/BaseInlineCard.tsx'), 'utf8');
+
+    assert.ok(agendaTab.includes('LiquidSegmentedControl'));
+    assert.ok(profileScreen.includes('VitoGlassSurface'));
+    assert.ok(profileCard.includes('VitoGlassSurface'));
+    assert.ok(botCard.includes('VitoGlassSurface'));
+    assert.ok(finGoals.includes('VitoGlassSurface'));
+    assert.ok(notifCard.includes('VitoGlassSurface'));
+    assert.ok(slideArt.includes('VitoGlassSurface'));
+    assert.ok(baseInline.includes('VitoGlassSurface'));
   });
 });

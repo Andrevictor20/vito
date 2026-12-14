@@ -66,14 +66,15 @@ func (t *FinanceToolset) execProOp(ctx context.Context, userID, op string, rawPa
 			return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: "Informe conta/carteira manual, descrição e valor positivo para registrar."}, nil
 		}
 		return &domain.ToolExecutionResult{
-			Status:        "COMPLETED",
-			SummaryForLLM: fmt.Sprintf("Lançamento registrado: %s de R$ %.2f em %s.", sanitizeFinanceText(tx.Description), -tx.Amount, sanitizeFinanceText(tx.Category)),
-			Data:          tx,
+			Status:         "COMPLETED",
+			SummaryForLLM:  fmt.Sprintf("Lançamento registrado: %s de R$ %.2f em %s.", sanitizeFinanceText(tx.Description), -tx.Amount, sanitizeFinanceText(tx.Category)),
+			SummaryForUser: fmt.Sprintf("Lançamento registrado: **%s** de %s em %s.", sanitizeFinanceText(tx.Description), formatBRL(math.Abs(tx.Amount)), sanitizeFinanceText(tx.Category)),
+			Data:           tx,
 			Cards: []domain.ChatCard{{
 				ID:          tx.ID,
 				Type:        "finance",
 				Title:       sanitizeFinanceText(tx.Description),
-				Subtitle:    fmt.Sprintf("R$ %.2f · %s", math.Abs(tx.Amount), sanitizeFinanceText(tx.Category)),
+				Subtitle:    fmt.Sprintf("%s · %s", formatBRL(math.Abs(tx.Amount)), sanitizeFinanceText(tx.Category)),
 				ActionLabel: "Ver finanças",
 			}},
 		}, nil
@@ -88,14 +89,15 @@ func (t *FinanceToolset) execProOp(ctx context.Context, userID, op string, rawPa
 			return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: "Não foi possível vincular o reembolso. Informe a despesa e o valor ou Pix recebido."}, nil
 		}
 		return &domain.ToolExecutionResult{
-			Status:        "COMPLETED",
-			SummaryForLLM: fmt.Sprintf("Reembolso de R$ %.2f vinculado à despesa.", link.ReimbursedAmount),
-			Data:          link,
+			Status:         "COMPLETED",
+			SummaryForLLM:  fmt.Sprintf("Reembolso de R$ %.2f vinculado à despesa.", link.ReimbursedAmount),
+			SummaryForUser: fmt.Sprintf("Reembolso de **%s** vinculado à despesa.", formatBRL(link.ReimbursedAmount)),
+			Data:           link,
 			Cards: []domain.ChatCard{{
 				ID:          link.ID,
 				Type:        "finance",
 				Title:       "Reembolso vinculado",
-				Subtitle:    fmt.Sprintf("R$ %.2f", link.ReimbursedAmount),
+				Subtitle:    formatBRL(link.ReimbursedAmount),
 				ActionLabel: "Ver finanças",
 			}},
 		}, nil
@@ -140,9 +142,10 @@ func (t *FinanceToolset) execProOp(ctx context.Context, userID, op string, rawPa
 			return nil, err
 		}
 		return &domain.ToolExecutionResult{
-			Status:        "COMPLETED",
-			SummaryForLLM: fmt.Sprintf("Patrimônio líquido: R$ %.2f | Investimentos: R$ %.2f | Passivos: R$ %.2f | Reserva: %.1f meses.", w.NetWorth, w.InvestmentsTotal, w.LiabilitiesTotal, w.EmergencyFundMonths),
-			Data:          w,
+			Status:         "COMPLETED",
+			SummaryForLLM:  fmt.Sprintf("Patrimônio líquido: R$ %.2f | Investimentos: R$ %.2f | Passivos: R$ %.2f | Reserva: %.1f meses.", w.NetWorth, w.InvestmentsTotal, w.LiabilitiesTotal, w.EmergencyFundMonths),
+			SummaryForUser: fmt.Sprintf("**Patrimônio**\n- **Patrimônio líquido:** %s\n- **Investimentos:** %s\n- **Passivos:** %s\n- **Reserva de emergência:** %.1f meses", formatBRL(w.NetWorth), formatBRL(w.InvestmentsTotal), formatBRL(w.LiabilitiesTotal), w.EmergencyFundMonths),
+			Data:           w,
 		}, nil
 
 	case "evaluate_purchase_impact":
@@ -153,16 +156,18 @@ func (t *FinanceToolset) execProOp(ctx context.Context, userID, op string, rawPa
 			AccountID:    p.AccountID,
 		}, time.Now().UTC())
 		if err != nil {
-			return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: "Informe o valor da compra para simular."}, nil
+			msg := "Informe o valor da compra para simular."
+			return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: msg, SummaryForUser: msg}, nil
 		}
 		extra := ""
 		if res.RecommendedCard != nil {
 			extra = " Melhor cartão hoje: " + res.RecommendedCard.Reason
 		}
 		return &domain.ToolExecutionResult{
-			Status:        "COMPLETED",
-			SummaryForLLM: fmt.Sprintf("[%s] %s%s", res.Verdict, res.Summary, extra),
-			Data:          res,
+			Status:         "COMPLETED",
+			SummaryForLLM:  fmt.Sprintf("[%s] %s%s", res.Verdict, res.Summary, extra),
+			SummaryForUser: strings.TrimSpace(res.Summary + extra),
+			Data:           res,
 		}, nil
 
 	case "list_upcoming_payable_bills":
@@ -171,16 +176,20 @@ func (t *FinanceToolset) execProOp(ctx context.Context, userID, op string, rawPa
 			return nil, err
 		}
 		if len(bills) == 0 {
-			return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: "Nenhum boleto pendente encontrado.", Data: bills}, nil
+			msg := "Nenhum boleto pendente encontrado."
+			return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: msg, SummaryForUser: msg, Data: bills}, nil
 		}
 		lines := make([]string, 0, len(bills))
+		userLines := make([]string, 0, len(bills))
 		for _, b := range bills {
 			lines = append(lines, fmt.Sprintf("- %s: R$ %.2f (vence %s)", sanitizeFinanceText(b.Title), b.Amount, b.DueDate))
+			userLines = append(userLines, fmt.Sprintf("- **%s:** %s (vence %s)", sanitizeFinanceText(b.Title), formatBRL(b.Amount), b.DueDate))
 		}
 		return &domain.ToolExecutionResult{
-			Status:        "COMPLETED",
-			SummaryForLLM: fmt.Sprintf("Boletos pendentes (%d):\n%s", len(bills), strings.Join(lines, "\n")),
-			Data:          bills,
+			Status:         "COMPLETED",
+			SummaryForLLM:  fmt.Sprintf("Boletos pendentes (%d):\n%s", len(bills), strings.Join(lines, "\n")),
+			SummaryForUser: fmt.Sprintf("**Boletos pendentes (%d)**\n%s", len(bills), strings.Join(userLines, "\n")),
+			Data:           bills,
 		}, nil
 
 	case "manage_finance_calendar":

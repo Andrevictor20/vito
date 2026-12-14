@@ -168,6 +168,83 @@ func BotRunReportOutputSchema() *genai.Schema {
 				Items:       &genai.Schema{Type: genai.TypeString},
 				Description: "Lista de itens que não puderam ser verificados (fonte falhou ou app desconectado).",
 			},
+			"structured": {
+				Type:        genai.TypeObject,
+				Description: "Dados estruturados opcionais para exibição visual do último resultado (kind: price | news | commute | finance | agenda | general).",
+				Properties: map[string]*genai.Schema{
+					"kind": {
+						Type:        genai.TypeString,
+						Description: "Tipo visual da rotina: price, news, commute, finance, agenda ou general.",
+					},
+					"price": {
+						Type: genai.TypeObject,
+						Properties: map[string]*genai.Schema{
+							"item_name":    {Type: genai.TypeString},
+							"best_price":   {Type: genai.TypeNumber},
+							"best_display": {Type: genai.TypeString},
+							"best_store":   {Type: genai.TypeString},
+							"offers": {
+								Type: genai.TypeArray,
+								Items: &genai.Schema{
+									Type: genai.TypeObject,
+									Properties: map[string]*genai.Schema{
+										"store":       {Type: genai.TypeString},
+										"price":       {Type: genai.TypeNumber},
+										"display":     {Type: genai.TypeString},
+										"installment": {Type: genai.TypeString},
+										"url":         {Type: genai.TypeString},
+									},
+								},
+							},
+						},
+					},
+					"news": {
+						Type: genai.TypeArray,
+						Items: &genai.Schema{
+							Type: genai.TypeObject,
+							Properties: map[string]*genai.Schema{
+								"title":   {Type: genai.TypeString},
+								"source":  {Type: genai.TypeString},
+								"summary": {Type: genai.TypeString},
+								"url":     {Type: genai.TypeString},
+								"tag":     {Type: genai.TypeString},
+							},
+						},
+					},
+					"commute": {
+						Type: genai.TypeObject,
+						Properties: map[string]*genai.Schema{
+							"origin":          {Type: genai.TypeString},
+							"destination":     {Type: genai.TypeString},
+							"duration_sec":    {Type: genai.TypeInteger},
+							"distance_meters": {Type: genai.TypeInteger},
+							"summary":         {Type: genai.TypeString},
+							"leave_at":        {Type: genai.TypeString},
+							"traffic_status":  {Type: genai.TypeString},
+						},
+					},
+					"finance": {
+						Type: genai.TypeObject,
+						Properties: map[string]*genai.Schema{
+							"headline_label": {Type: genai.TypeString},
+							"headline_value": {Type: genai.TypeString},
+							"limit_label":    {Type: genai.TypeString},
+							"progress_ratio": {Type: genai.TypeNumber},
+						},
+					},
+					"agenda": {
+						Type: genai.TypeArray,
+						Items: &genai.Schema{
+							Type: genai.TypeObject,
+							Properties: map[string]*genai.Schema{
+								"time":     {Type: genai.TypeString},
+								"title":    {Type: genai.TypeString},
+								"subtitle": {Type: genai.TypeString},
+							},
+						},
+					},
+				},
+			},
 		},
 		Required: []string{"summary", "should_notify", "verified", "did", "waiting", "cant"},
 	}

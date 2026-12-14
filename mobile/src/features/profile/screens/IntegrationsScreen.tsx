@@ -3,6 +3,7 @@ import {
   RefreshControl,
   SafeAreaView,
   ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
@@ -11,9 +12,13 @@ import {
 import { ProtoUiIcon, type ProtoUiIconName } from '../../../icons/ProtoUiIcons';
 import { BrandLogo } from '../../../icons/IconRegistry';
 import { useNavigation } from '@react-navigation/native';
+import { HeaderRoundButton, SubScreenHeader } from '../../../components/common/Header';
+import { AmbientGlassWash, VitoGlassSurface } from '../../../components/glass';
 import { useTheme } from '../../../context/ThemeContext';
 import { hapticFeedback } from '../../../theme/motion';
+import { PressableScale } from '../../../theme/vitoMotion';
 import { api } from '../../../services/api';
+import { withHexAlpha } from '../../finance/utils/financeHelpers';
 import { googleAuthService } from '../../../services/googleAuthService';
 import { calendarSyncService } from '../../calendar/services/calendarApi';
 import { VitoSheet } from '../../../components/ui/VitoSheet';
@@ -134,14 +139,14 @@ export const IntegrationsScreen: React.FC = () => {
       },
       {
         id: 'gdrive',
-        name: 'Google Docs & Sheets (Drive)',
+        name: 'Google Drive (Docs e Planilhas)',
         desc: 'Documentos, planilhas e Drive',
         category: 'Arquivos',
         icon: 'folder-open',
         color: '#0f9d58',
         connected: workspaceConnected,
-        detailSub: workspaceEmail ? `${workspaceEmail} · Docs, Sheets e Drive ativos` : 'Documentos, planilhas e Drive',
-        actions: ['Buscar no Drive', 'Criar Google Docs', 'Atualizar Sheets'],
+        detailSub: workspaceEmail ? `${workspaceEmail} · Docs e Planilhas ativos` : 'Documentos, planilhas e Drive',
+        actions: ['Buscar no Drive', 'Criar documento', 'Atualizar planilha'],
       },
       ...vaultProviders.map((vp): IntegrationItem => ({
         id: vp.provider_key,
@@ -151,8 +156,8 @@ export const IntegrationsScreen: React.FC = () => {
         icon: 'extension',
         color: '#2563eb',
         connected: Boolean(vp.connected),
-        detailSub: vp.account_label ? `${vp.account_label} · ${vp.health_status || 'ativo'}` : vp.description,
-        actions: ['Descoberta no Hub', 'Execução via Vito'],
+        detailSub: vp.account_label ? `${vp.account_label} · ativo` : vp.description,
+        actions: ['Consultar dados', 'Executar pelo Vito'],
         vaultSpec: vp,
       })),
     ],
@@ -209,28 +214,21 @@ export const IntegrationsScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
-      <View style={[styles.sbar, { borderBottomColor: colors.line }]}>
-        <TouchableOpacity
-          style={[styles.rb, { backgroundColor: colors.surf, borderColor: colors.line }]}
-          onPress={() => navigation.goBack()}
-          accessibilityLabel="Voltar"
-        >
-          <ProtoUiIcon name="arrow-back" size={20} color={colors.ink} />
-        </TouchableOpacity>
-        <View style={styles.ttl}>
-          <Text style={[styles.h1, { color: colors.ink }]}>Integrações</Text>
-          <Text style={[styles.sub, { color: colors.muted }]}>
-            {totalConnected} conectadas · {totalAvailable} disponíveis
-          </Text>
-        </View>
-        <TouchableOpacity
-          style={[styles.rb, { backgroundColor: colors.ink, borderColor: colors.ink }]}
-          onPress={() => setSuggestOpen(true)}
-          accessibilityLabel="Sugerir um app"
-        >
-          <ProtoUiIcon name="add" size={22} color={colors.bg} />
-        </TouchableOpacity>
-      </View>
+      <AmbientGlassWash />
+      <SubScreenHeader
+        title="Integrações"
+        subtitle={`${totalConnected} conectadas · ${totalAvailable} disponíveis`}
+        onPressBack={() => navigation.goBack()}
+        rightAction={
+          <HeaderRoundButton
+            icon="add"
+            onPress={() => setSuggestOpen(true)}
+            accessibilityLabel="Sugerir integração"
+            variant="primary"
+            size={22}
+          />
+        }
+      />
 
       <ScrollView
         contentContainerStyle={styles.content}
@@ -239,7 +237,7 @@ export const IntegrationsScreen: React.FC = () => {
           <RefreshControl refreshing={refreshing} onRefresh={() => void loadStatuses()} tintColor={colors.ink} />
         }
       >
-        <View style={[styles.searchBox, { backgroundColor: colors.surf, borderColor: colors.line }]}>
+        <VitoGlassSurface variant="pill" borderRadius={22} style={styles.searchBox}>
           <ProtoUiIcon name="search" size={18} color={colors.muted} />
           <TextInput
             style={[styles.searchInput, { color: colors.ink }]}
@@ -248,35 +246,37 @@ export const IntegrationsScreen: React.FC = () => {
             placeholder="Buscar integrações"
             placeholderTextColor={colors.muted}
           />
-        </View>
+        </VitoGlassSurface>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
           {categories.map((cat) => {
             const active = selectedCat === cat;
             return (
-              <TouchableOpacity
+              <PressableScale
                 key={cat}
-                style={[
-                  styles.chip,
-                  {
-                    backgroundColor: active ? colors.ink : colors.surf,
-                    borderColor: active ? colors.ink : colors.line,
-                  },
-                ]}
                 onPress={() => {
                   hapticFeedback.selection();
                   setSelectedCat(cat);
                 }}
+                accessibilityRole="button"
               >
-                <Text style={[styles.chipText, { color: active ? colors.bg : colors.ink }]}>{cat}</Text>
-              </TouchableOpacity>
+                {active ? (
+                  <View style={[styles.chip, { backgroundColor: colors.ink, borderColor: colors.ink }]}>
+                    <Text style={[styles.chipText, { color: colors.bg }]}>{cat}</Text>
+                  </View>
+                ) : (
+                  <VitoGlassSurface variant="chip" borderRadius={999} style={styles.chip}>
+                    <Text style={[styles.chipText, { color: colors.ink }]}>{cat}</Text>
+                  </VitoGlassSurface>
+                )}
+              </PressableScale>
             );
           })}
         </ScrollView>
 
         {[
-          { title: 'Conectadas', list: connectedList, soon: false },
-          { title: 'Disponíveis', list: availableList, soon: false },
+          { title: 'Conectadas', list: connectedList },
+          { title: 'Disponíveis', list: availableList },
         ].map((sec) =>
           sec.list.length > 0 ? (
             <View key={sec.title} style={styles.section}>
@@ -284,43 +284,36 @@ export const IntegrationsScreen: React.FC = () => {
                 <Text style={[styles.secTitle, { color: colors.ink }]}>{sec.title}</Text>
                 <Text style={[styles.secCount, { color: colors.muted }]}>{sec.list.length}</Text>
               </View>
-              <View style={[styles.card, { backgroundColor: colors.surf, borderColor: colors.line }]}>
+              <VitoGlassSurface variant="card" borderRadius={22} style={styles.card}>
                 {sec.list.map((it, idx) => (
-                    <TouchableOpacity
-                      key={it.id}
+                  <TouchableOpacity
+                    key={it.id}
+                    style={[
+                      styles.row,
+                      idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
+                    ]}
+                    onPress={() => setActiveApp(it)}
+                  >
+                    <View style={[styles.appIcon, { backgroundColor: withHexAlpha(colors.ink, 0.05) }]}>
+                      <BrandLogo group="app" id={it.id} size={22} color={it.color} />
+                    </View>
+                    <View style={styles.rowText}>
+                      <Text style={[styles.rowTitle, { color: colors.ink }]}>{it.name}</Text>
+                      <Text style={[styles.rowSub, { color: colors.muted }]}>{it.desc}</Text>
+                    </View>
+                    <View
                       style={[
-                        styles.row,
-                        idx > 0 && { borderTopWidth: 0.5, borderTopColor: colors.line },
+                        styles.statusPill,
+                        { backgroundColor: it.connected ? colors.greenBg : withHexAlpha(colors.ink, 0.06) },
                       ]}
-                      onPress={() => setActiveApp(it)}
                     >
-                      <View style={[styles.appIcon, { backgroundColor: colors.bg }]}>
-                        <BrandLogo group="app" id={it.id} size={22} color={it.color} />
-                      </View>
-                      <View style={styles.rowText}>
-                        <Text style={[styles.rowTitle, { color: colors.ink }]}>{it.name}</Text>
-                        <Text style={[styles.rowSub, { color: colors.muted }]}>{it.desc}</Text>
-                      </View>
-                      <View
-                        style={[
-                          styles.statusPill,
-                          {
-                            backgroundColor: it.connected ? colors.greenBg : colors.bg,
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.statusPillText,
-                            { color: it.connected ? colors.acc : colors.ink },
-                          ]}
-                        >
-                          {it.connected ? '✓ Conectado' : 'Conectar'}
-                        </Text>
-                      </View>
-                    </TouchableOpacity>
+                      <Text style={[styles.statusPillText, { color: it.connected ? colors.acc : colors.ink }]}>
+                        {it.connected ? '✓ Conectado' : 'Conectar'}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
                 ))}
-              </View>
+              </VitoGlassSurface>
             </View>
           ) : null
         )}
@@ -331,20 +324,20 @@ export const IntegrationsScreen: React.FC = () => {
 
         <View style={styles.section}>
           <View style={styles.secHeader}>
-            <Text style={[styles.secTitle, { color: colors.ink }]}>Servidores MCP conectados</Text>
+            <Text style={[styles.secTitle, { color: colors.ink }]}>Conexões avançadas</Text>
             <TouchableOpacity
               onPress={() => {
                 const mcpSpec = vaultProviders.find((v) => v.provider_key === 'mcp_custom');
                 if (mcpSpec) setVaultSheetProvider(mcpSpec);
               }}
             >
-              <Text style={{ color: colors.acc, fontSize: 13, fontWeight: '600' }}>+ Adicionar MCP</Text>
+              <Text style={{ color: colors.acc, fontSize: 13, fontWeight: '600' }}>+ Adicionar conexão</Text>
             </TouchableOpacity>
           </View>
           {mcpServers.length > 0 ? (
-            <View style={[styles.card, { backgroundColor: colors.surf, borderColor: colors.line }]}>
+            <VitoGlassSurface variant="card" borderRadius={22} style={styles.card}>
               {mcpServers.map((srv, idx) => (
-                <View key={srv.id} style={[styles.row, idx > 0 && { borderTopWidth: 0.5, borderTopColor: colors.line }]}>
+                <View key={srv.id} style={[styles.row, idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline }]}>
                   <View style={styles.rowText}>
                     <Text style={[styles.rowTitle, { color: colors.ink }]}>{srv.display_name}</Text>
                     <Text style={[styles.rowSub, { color: colors.muted }]} numberOfLines={1}>{srv.url}</Text>
@@ -360,10 +353,10 @@ export const IntegrationsScreen: React.FC = () => {
                   </TouchableOpacity>
                 </View>
               ))}
-            </View>
+            </VitoGlassSurface>
           ) : (
             <Text style={[styles.empty, { color: colors.muted, paddingVertical: 8 }]}>
-              Nenhum servidor MCP externo conectado ainda.
+              Nenhuma conexão personalizada adicionada ainda.
             </Text>
           )}
         </View>

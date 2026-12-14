@@ -29,7 +29,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import { hapticFeedback, springs } from '../../theme/motion';
 import { resolveKeyboardHeight } from '../../utils/device/keyboardHeight';
-import { useReduceMotion } from '../../theme/useReduceMotion';
+import { PressableScale, useReduceMotion } from '../../theme/vitoMotion';
+import { withHexAlpha } from '../../features/finance/utils/financeHelpers';
+import { VitoGlassSurface } from '../glass';
 
 export interface VitoSheetProps {
   visible: boolean;
@@ -141,7 +143,7 @@ export const VitoSheet: React.FC<VitoSheetProps> = ({
     }
 
     if (!mounted) return;
-    if (reduceMotion) {
+    if (reduceMotion || dragY.value >= windowHeight * 0.85) {
       progress.value = 0;
       scrim.value = 0;
       dragY.value = 0;
@@ -151,7 +153,7 @@ export const VitoSheet: React.FC<VitoSheetProps> = ({
     progress.value = withTiming(
       0,
       {
-        duration: 300,
+        duration: 280,
         easing: Easing.bezier(0.4, 0, 1, 1),
       },
       (finished) => {
@@ -162,26 +164,44 @@ export const VitoSheet: React.FC<VitoSheetProps> = ({
       }
     );
     scrim.value = withTiming(0, {
-      duration: 340,
+      duration: 280,
       easing: Easing.bezier(0.2, 0.8, 0.2, 1),
     });
-  }, [visible, reduceMotion, progress, scrim, dragY, mounted]);
+  }, [visible, reduceMotion, progress, scrim, dragY, mounted, windowHeight]);
 
   const panGesture = useMemo(
     () =>
       Gesture.Pan()
         .onUpdate((e) => {
-          dragY.value = Math.max(0, e.translationY);
+          if (e.translationY < 0) {
+            const up = Math.abs(e.translationY);
+            dragY.value = -(up * 0.16) / (1 + up * 0.004);
+          } else {
+            dragY.value = e.translationY;
+          }
         })
         .onEnd((e) => {
           const shouldClose = e.translationY > 110 || e.velocityY > 750;
           if (shouldClose) {
-            scheduleOnRN(handleClose);
+            if (reduceMotion) {
+              scheduleOnRN(handleClose);
+              return;
+            }
+            scrim.value = withTiming(0, { duration: 200, easing: Easing.bezier(0.4, 0, 1, 1) });
+            dragY.value = withTiming(
+              windowHeight,
+              { duration: 210, easing: Easing.bezier(0.4, 0, 1, 1) },
+              (finished) => {
+                if (finished) {
+                  scheduleOnRN(handleClose);
+                }
+              }
+            );
           } else {
-            dragY.value = withSpring(0, springs.fluidSheet);
+            dragY.value = withSpring(0, { ...springs.fluidSheet, velocity: e.velocityY });
           }
         }),
-    [dragY, handleClose]
+    [dragY, handleClose, reduceMotion, scrim, windowHeight]
   );
 
   const scrimAnimatedStyle = useAnimatedStyle(() => {
@@ -199,8 +219,9 @@ export const VitoSheet: React.FC<VitoSheetProps> = ({
   if (!mounted) return null;
 
   const scrimColor = 'rgba(0, 0, 0, 0.4)';
-  const sheetBg = colors.surface ?? colors.bg;
-  const bottomPad = keyboardHeight > 0 ? keyboardHeight + 8 : insets.bottom + 20;
+  const isFloating = keyboardHeight === 0;
+  const floatingBottom = Math.max(insets.bottom, 10);
+  const handleBg = withHexAlpha(colors.ink, isDark ? 0.28 : 0.18);
 
   return (
     <Modal visible={mounted} transparent animationType="none" statusBarTranslucent onRequestClose={handleClose}>
@@ -224,57 +245,71 @@ export const VitoSheet: React.FC<VitoSheetProps> = ({
         <Animated.View
           style={[
             styles.sheet,
-            {
-              backgroundColor: sheetBg,
-              borderTopColor: colors.glassRimTop,
-              borderTopWidth: StyleSheet.hairlineWidth,
-              maxHeight: windowHeight * 0.94,
-              paddingBottom: bottomPad,
-            },
+            isFloating
+              ? {
+                  left: 8,
+                  right: 8,
+                  bottom: floatingBottom,
+                  borderRadius: 32,
+                  maxHeight: windowHeight * 0.9,
+                }
+              : {
+                  left: 0,
+                  right: 0,
+                  bottom: keyboardHeight,
+                  borderTopLeftRadius: 30,
+                  borderTopRightRadius: 30,
+                  maxHeight: windowHeight * 0.92,
+                },
             sheetAnimatedStyle,
           ]}
         >
-          {showHandle ? (
-            <GestureDetector gesture={panGesture}>
-              <Pressable
-                onPress={handleClose}
-                style={styles.handleHit}
-                accessibilityLabel="Arrastar ou fechar"
-                accessibilityRole="button"
-                hitSlop={8}
-              >
-                <View style={[styles.handleBar, { backgroundColor: colors.outlineVariant }]} />
-              </Pressable>
-            </GestureDetector>
-          ) : null}
+          <VitoGlassSurface
+            variant="sheet"
+            borderRadius={isFloating ? 32 : 30}
+            bottomFlat={!isFloating}
+            style={[
+              styles.sheetGlass,
+              { paddingBottom: isFloating ? 18 : 14 },
+            ]}
+          >
+            {showHandle ? (
+              <GestureDetector gesture={panGesture}>
+                <Pressable
+                  onPress={handleClose}
+                  style={styles.handleHit}
+                  accessibilityLabel="Arrastar ou fechar"
+                  accessibilityRole="button"
+                  hitSlop={8}
+                >
+                  <View style={[styles.handleBar, { backgroundColor: handleBg }]} />
+                </Pressable>
+              </GestureDetector>
+            ) : null}
 
-          {title || subtitle ? (
-            <View style={styles.headerRow}>
-              <View style={styles.titleWrap}>
-                {title ? <Text style={[styles.title, { color: colors.onSurface }]}>{title}</Text> : null}
-                {subtitle ? (
-                  <Text style={[styles.subtitle, { color: colors.textMuted }]}>{subtitle}</Text>
-                ) : null}
+            {title || subtitle ? (
+              <View style={styles.headerRow}>
+                <View style={styles.titleWrap}>
+                  {title ? <Text style={[styles.title, { color: colors.onSurface }]}>{title}</Text> : null}
+                  {subtitle ? (
+                    <Text style={[styles.subtitle, { color: colors.textMuted }]}>{subtitle}</Text>
+                  ) : null}
+                </View>
+                <PressableScale
+                  onPress={handleClose}
+                  accessibilityLabel="Fechar"
+                  accessibilityRole="button"
+                  hitSlop={6}
+                >
+                  <VitoGlassSurface variant="chip" borderRadius={19} style={styles.closeBtn}>
+                    <ProtoUiIcon name="close" size={18} color={colors.onSurface} />
+                  </VitoGlassSurface>
+                </PressableScale>
               </View>
-              <Pressable
-                onPress={handleClose}
-                style={[
-                  styles.closeBtn,
-                  {
-                    borderColor: colors.outlineVariant,
-                    backgroundColor: colors.surfaceVariant,
-                  },
-                ]}
-                accessibilityLabel="Fechar"
-                accessibilityRole="button"
-                hitSlop={6}
-              >
-                <ProtoUiIcon name="close" size={18} color={colors.onSurface} />
-              </Pressable>
-            </View>
-          ) : null}
+            ) : null}
 
-          <View style={styles.body}>{children}</View>
+            <View style={styles.body}>{children}</View>
+          </VitoGlassSurface>
         </Animated.View>
       </View>
     </Modal>
@@ -288,36 +323,33 @@ const styles = StyleSheet.create({
   },
   sheet: {
     position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    borderTopLeftRadius: 30,
-    borderTopRightRadius: 30,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: -8 },
+    shadowOpacity: 0.22,
+    shadowRadius: 28,
+  },
+  sheetGlass: {
     paddingTop: 8,
     paddingHorizontal: 20,
-    overflow: 'hidden',
-    elevation: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -10 },
-    shadowOpacity: 0.2,
-    shadowRadius: 20,
   },
   handleHit: {
     minHeight: 18,
-    paddingVertical: 7,
+    paddingVertical: 6,
     alignItems: 'center',
     justifyContent: 'center',
   },
   handleBar: {
-    width: 38,
-    height: 4,
-    borderRadius: 2,
+    width: 44,
+    height: 4.5,
+    borderRadius: 3,
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
     gap: 12,
+    paddingTop: 6,
+    marginBottom: 14,
   },
   titleWrap: {
     flex: 1,
@@ -326,7 +358,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: 'Geist_500Medium',
-    fontSize: 20,
+    fontSize: 21,
     fontWeight: '500',
     letterSpacing: -0.5,
   },
@@ -336,14 +368,11 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   closeBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1,
+    width: 38,
+    height: 38,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: -4,
-    marginRight: -4,
+    marginTop: -2,
   },
   body: {
     flexShrink: 1,

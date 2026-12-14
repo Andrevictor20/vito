@@ -1,19 +1,17 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
   StyleSheet,
   Text,
   TextInput as RNTextInput,
   TouchableOpacity,
-  TouchableWithoutFeedback,
   View,
   type StyleProp,
   type ViewStyle,
   type TextStyle,
 } from 'react-native'
+import { VitoSheet } from '../../../components/ui/VitoSheet'
+import { PressableScale } from '../../../theme/vitoMotion'
 import { useTheme } from '../../../context/ThemeContext'
 import { loginPalette } from '../utils/loginPalette'
 import { EyeIcon } from '../../../icons/AppGlyphs'
@@ -120,49 +118,17 @@ export const EmailSheet: React.FC<EmailSheetProps> = ({
   const displayedError = localError || error
 
   return (
-    <Modal
+    <VitoSheet
       visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-      style={style}
+      onClose={onClose}
+      title={isRegister ? 'Criar conta' : 'Entrar com e-mail'}
+      subtitle={
+        isRegister
+          ? 'Comece em segundos com sua conta Vito'
+          : 'Acesse sua agenda, tarefas, finanças e bots'
+      }
     >
-      <KeyboardAvoidingView
-        style={styles.modalRoot}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <TouchableWithoutFeedback onPress={onClose}>
-          <View style={styles.scrim} />
-        </TouchableWithoutFeedback>
-
-        <View
-          style={[
-            styles.sheet,
-            { backgroundColor: palette.bg },
-          ]}
-        >
-          <TouchableOpacity
-            onPress={onClose}
-            hitSlop={{ top: 12, bottom: 12, left: 24, right: 24 }}
-            accessibilityRole="button"
-            accessibilityLabel="Fechar"
-          >
-            <View
-              style={[
-                styles.handle,
-                { backgroundColor: palette.line },
-              ]}
-            />
-          </TouchableOpacity>
-
-          <Text style={[styles.title, { color: palette.ink }]}>
-            {isRegister ? 'Criar conta' : 'Entrar com e-mail'}
-          </Text>
-          <Text style={[styles.subtitle, { color: palette.muted }]}>
-            {isRegister
-              ? 'Comece em segundos com sua conta Vito'
-              : 'Acesse sua agenda, tarefas, finanças e bots'}
-          </Text>
+      <View style={[styles.formWrap, style]}>
 
           {isRegister ? (
             <View style={styles.inpWrap}>
@@ -260,9 +226,8 @@ export const EmailSheet: React.FC<EmailSheetProps> = ({
             </Text>
           ) : null}
 
-          <TouchableOpacity
+          <PressableScale
             onPress={handleSubmit}
-            activeOpacity={0.85}
             disabled={isLoading}
             accessibilityRole="button"
             accessibilityLabel={isRegister ? 'Criar conta' : 'Entrar'}
@@ -275,7 +240,7 @@ export const EmailSheet: React.FC<EmailSheetProps> = ({
                 {isRegister ? 'Criar conta' : 'Entrar'}
               </Text>
             )}
-          </TouchableOpacity>
+          </PressableScale>
 
           <View style={styles.footerLinks}>
             {onSwitchMode ? (
@@ -313,51 +278,15 @@ export const EmailSheet: React.FC<EmailSheetProps> = ({
               </TouchableOpacity>
             ) : null}
           </View>
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
+      </View>
+    </VitoSheet>
   )
 }
 
 const styles = StyleSheet.create({
-  modalRoot: {
-    flex: 1,
-    justifyContent: 'flex-end',
+  formWrap: {
+    marginTop: 14,
   } as ViewStyle,
-  scrim: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-  } as ViewStyle,
-  sheet: {
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingHorizontal: 22,
-    paddingTop: 10,
-    paddingBottom: 28,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -10 },
-    shadowOpacity: 0.2,
-    shadowRadius: 40,
-    elevation: 16,
-  } as ViewStyle,
-  handle: {
-    alignSelf: 'center',
-    width: 38,
-    height: 4,
-    borderRadius: 2,
-    marginBottom: 14,
-  } as ViewStyle,
-  title: {
-    fontFamily: 'Geist_600SemiBold',
-    fontSize: 22,
-    letterSpacing: -0.44,
-    marginBottom: 4,
-  } as TextStyle,
-  subtitle: {
-    fontFamily: 'Geist_400Regular',
-    fontSize: 14,
-    marginBottom: 16,
-  } as TextStyle,
   inpWrap: {
     position: 'relative',
     marginBottom: 10,

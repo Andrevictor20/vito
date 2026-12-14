@@ -1,11 +1,12 @@
 import React, { useMemo } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { ProtoRingChart } from '../../../../charts/ProtoRingChart';
+import { VitoGlassSurface } from '../../../../components/glass';
 import { useTheme } from '../../../../context/ThemeContext';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { hapticFeedback } from '../../../../theme/motion';
 import { tabularNumbers } from '../../../../theme/tokens';
-import { CountUpText, StaggerItem, useReduceMotion } from '../../../../theme/vitoMotion';
+import { CountUpText, PressableScale, StaggerItem, useReduceMotion } from '../../../../theme/vitoMotion';
 import type { MonthWeekItem } from '../../utils/summaryCalculators';
 import type { WeeklySummaryItem } from '../../utils/weeklySummaryCalculator';
 import { withHexAlpha } from '../../../finance/utils/financeHelpers';
@@ -84,8 +85,28 @@ export const MonthlySummarySection: React.FC<MonthlySummarySectionProps> = ({
   }, [weeklySummaries]);
 
   const totalHoursNum = parseFloat(metrics.totalHours) || 0;
+  const activeWeeksCount = effectiveWeeks.filter((w) => w.h > 0).length;
+  const constancyPct = Math.round((activeWeeksCount / Math.max(1, effectiveWeeks.length)) * 100);
+  const hasTodoMetrics = metrics.totalTodos > 0;
+  const heroPct = hasTodoMetrics ? metrics.completionRate : constancyPct;
+  const heroRingSubtitle = hasTodoMetrics ? 'resolvido' : 'constância';
+  const weeklyAvg = totalHoursNum / Math.max(1, effectiveWeeks.length);
+  const workHoursLabel = ((totalHoursNum * metrics.workRatio) / 100).toFixed(1).replace('.', ',');
+  const personalHoursLabel = ((totalHoursNum * metrics.personalRatio) / 100).toFixed(1).replace('.', ',');
+
+  const WEEK_RANGE_LABELS: Record<string, string> = {
+    'Sem 1': '1–7',
+    'Sem 2': '8–14',
+    'Sem 3': '15–21',
+    'Sem 4': '22–31',
+  };
   const trendPoints = useMemo(
-    () => effectiveWeeks.map((w) => ({ label: w.l.replace('Sem ', 'S'), value: w.h })),
+    () =>
+      effectiveWeeks.map((w) => ({
+        label: WEEK_RANGE_LABELS[w.l] ?? w.l.replace('Sem ', 'S'),
+        value: w.h,
+        cur: Boolean(w.cur),
+      })),
     [effectiveWeeks]
   );
 
@@ -94,15 +115,18 @@ export const MonthlySummarySection: React.FC<MonthlySummarySectionProps> = ({
       {/* Bloco 1: Hero .rs-c.rs-hero com anel azul 104px + horas + chip eventos */}
       <StaggerItem index={0}>
         <SummaryHeroCard>
-          <SummaryEyebrow label={`${monthName} · eficácia`} icon="calendar-month" />
+          <SummaryEyebrow
+            label={`${monthName} · ${hasTodoMetrics ? 'eficácia' : 'ritmo'}`}
+            icon="calendar-month"
+          />
           <View style={styles.heroRow}>
             <ProtoRingChart
-              pct={metrics.completionRate}
+              pct={heroPct}
               size={104}
               strokeWidth={10}
               color={colors.blue}
               trackColor={withHexAlpha(colors.blue, 0.16)}
-              subtitle="resolvido"
+              subtitle={heroRingSubtitle}
               animateLabel
               durationMs={1250}
               isDark={isDark}
@@ -116,10 +140,12 @@ export const MonthlySummarySection: React.FC<MonthlySummarySectionProps> = ({
                   durationMs={1150}
                   style={[styles.big, { color: colors.ink }]}
                 />
-                <Text style={[styles.bigSmall, { color: colors.muted }]}> h</Text>
+                <Text style={[styles.bigSmall, { color: colors.muted }]}>h</Text>
               </View>
-              <Text style={[styles.subText, { color: colors.muted }]}>
-                em compromissos no mês
+              <Text style={[styles.subText, tabularNumbers, { color: colors.muted }]}>
+                {hasTodoMetrics
+                  ? `em compromissos · ${metrics.totalTodos} ${metrics.totalTodos === 1 ? 'tarefa' : 'tarefas'}`
+                  : `${activeWeeksCount} de ${effectiveWeeks.length} semanas ativas · média ${weeklyAvg.toFixed(1).replace('.', ',')}h/sem`}
               </Text>
               <View style={[styles.eventsChip, { backgroundColor: colors.btn }]}>
                 <Text style={[styles.eventsChipText, tabularNumbers, { color: colors.ink }]}>
@@ -152,17 +178,27 @@ export const MonthlySummarySection: React.FC<MonthlySummarySectionProps> = ({
               <View style={styles.legendRow}>
                 <View style={[styles.legendDot, { backgroundColor: colors.ink }]} />
                 <Text style={[styles.legendText, tabularNumbers, { color: colors.ink }]}>
-                  Trabalho {metrics.workRatio}%
+                  Trabalho · {workHoursLabel}h ({metrics.workRatio}%)
                 </Text>
               </View>
               <View style={styles.legendRow}>
                 <View style={[styles.legendDot, { backgroundColor: colors.acc }]} />
                 <Text style={[styles.legendText, tabularNumbers, { color: colors.ink }]}>
-                  Pessoal {metrics.personalRatio}%
+                  Pessoal · {personalHoursLabel}h ({metrics.personalRatio}%)
                 </Text>
               </View>
+              {aggregatedCategories[0] ? (
+                <Text style={[styles.focusHint, tabularNumbers, { color: colors.muted }]} numberOfLines={1}>
+                  Foco principal: {aggregatedCategories[0].name} ({aggregatedCategories[0].hours.toFixed(1).replace('.', ',')}h)
+                </Text>
+              ) : null}
             </View>
           </View>
+          {diagnosisText ? (
+            <Text style={[styles.diagnosisLine, { color: colors.muted }]} numberOfLines={2}>
+              {diagnosisText}
+            </Text>
+          ) : null}
         </SummaryCard>
       </StaggerItem>
 
@@ -179,29 +215,31 @@ export const MonthlySummarySection: React.FC<MonthlySummarySectionProps> = ({
       {/* Bloco 5: Alinhar semana + Abrir Raio-X */}
       <StaggerItem index={aggregatedCategories.length > 0 ? 4 : 3}>
         {onAlignWeek ? (
-          <TouchableOpacity
+          <PressableScale
             style={[styles.priBtn, { backgroundColor: colors.ink }]}
             onPress={() => {
               hapticFeedback.light();
               onAlignWeek();
             }}
-            activeOpacity={0.82}
+            accessibilityRole="button"
           >
             <Text style={[styles.priBtnText, { color: colors.bg }]}>Alinhar semana</Text>
-          </TouchableOpacity>
+          </PressableScale>
         ) : null}
 
-        <TouchableOpacity
-          style={[styles.lnkBtn, { backgroundColor: colors.surf }]}
+        <PressableScale
+          style={styles.lnkBtnWrap}
           onPress={() => {
             hapticFeedback.light();
             onOpenRaioX();
           }}
-          activeOpacity={0.78}
+          accessibilityRole="button"
         >
-          <Text style={[styles.lnkText, { color: colors.ink }]}>Abrir Raio-X</Text>
-          <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
-        </TouchableOpacity>
+          <VitoGlassSurface variant="card" borderRadius={18} style={styles.lnkBtn}>
+            <Text style={[styles.lnkText, { color: colors.ink }]}>Abrir Raio-X</Text>
+            <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
+          </VitoGlassSurface>
+        </PressableScale>
       </StaggerItem>
     </View>
   );
@@ -222,6 +260,7 @@ const styles = StyleSheet.create({
   bigLine: {
     flexDirection: 'row',
     alignItems: 'baseline',
+    gap: 4,
   },
   big: {
     fontFamily: 'Geist_500Medium',
@@ -271,7 +310,18 @@ const styles = StyleSheet.create({
   },
   legendText: {
     fontFamily: 'Geist_500Medium',
-    fontSize: 14,
+    fontSize: 13.5,
+  },
+  focusHint: {
+    fontFamily: 'Geist',
+    fontSize: 12,
+    marginTop: 2,
+  },
+  diagnosisLine: {
+    fontFamily: 'Geist',
+    fontSize: 12.5,
+    lineHeight: 18,
+    marginTop: 14,
   },
   priBtn: {
     height: 46,
@@ -284,14 +334,16 @@ const styles = StyleSheet.create({
     fontFamily: 'Geist_600SemiBold',
     fontSize: 14.5,
   },
+  lnkBtnWrap: {
+    marginTop: 10,
+    width: '100%',
+  },
   lnkBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 10,
     minHeight: 48,
     paddingHorizontal: 18,
-    borderRadius: 20,
   },
   lnkText: {
     fontFamily: 'Geist_500Medium',

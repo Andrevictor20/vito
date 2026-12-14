@@ -157,14 +157,105 @@ type BotMemory struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
+// BotPriceOffer representa uma oferta encontrada em monitoramentos de preço.
+type BotPriceOffer struct {
+	Store       string  `json:"store"`
+	Price       float64 `json:"price,omitempty"`
+	Display     string  `json:"display"`
+	Installment string  `json:"installment,omitempty"`
+	URL         string  `json:"url,omitempty"`
+}
+
+// BotPricePoint representa um ponto histórico de preço em execuções anteriores.
+type BotPricePoint struct {
+	Label string  `json:"label"`
+	Value float64 `json:"value"`
+	At    string  `json:"at,omitempty"`
+}
+
+// BotPriceResult reúne o resumo comparativo e histórico de um monitoramento de preços.
+type BotPriceResult struct {
+	ItemName      string          `json:"item_name,omitempty"`
+	Currency      string          `json:"currency,omitempty"`
+	BestPrice     float64         `json:"best_price,omitempty"`
+	BestDisplay   string          `json:"best_display,omitempty"`
+	TargetPrice   float64         `json:"target_price,omitempty"`
+	TargetDisplay string          `json:"target_display,omitempty"`
+	DeltaPercent  float64         `json:"delta_percent,omitempty"`
+	BestStore     string          `json:"best_store,omitempty"`
+	Offers        []BotPriceOffer `json:"offers,omitempty"`
+	History       []BotPricePoint `json:"history,omitempty"`
+}
+
+// BotNewsItem representa uma notícia ou item de resumo estruturado.
+type BotNewsItem struct {
+	Title       string `json:"title"`
+	Source      string `json:"source,omitempty"`
+	Summary     string `json:"summary,omitempty"`
+	URL         string `json:"url,omitempty"`
+	PublishedAt string `json:"published_at,omitempty"`
+	Tag         string `json:"tag,omitempty"`
+}
+
+// BotCommuteResult representa os dados de deslocamento/trânsito de uma rotina.
+type BotCommuteResult struct {
+	Origin         string  `json:"origin,omitempty"`
+	Destination    string  `json:"destination,omitempty"`
+	DurationSec    int     `json:"duration_sec,omitempty"`
+	DistanceMeters int     `json:"distance_meters,omitempty"`
+	Summary        string  `json:"summary,omitempty"`
+	LeaveAt        string  `json:"leave_at,omitempty"`
+	OriginLat      float64 `json:"origin_lat,omitempty"`
+	OriginLng      float64 `json:"origin_lng,omitempty"`
+	DestLat        float64 `json:"dest_lat,omitempty"`
+	DestLng        float64 `json:"dest_lng,omitempty"`
+	TrafficStatus  string  `json:"traffic_status,omitempty"`
+}
+
+// BotFinanceMetric representa um indicador financeiro pontual.
+type BotFinanceMetric struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
+	Tone  string `json:"tone,omitempty"`
+}
+
+// BotFinanceResult representa o resumo financeiro estruturado de uma rotina.
+type BotFinanceResult struct {
+	HeadlineLabel string             `json:"headline_label,omitempty"`
+	HeadlineValue string             `json:"headline_value,omitempty"`
+	LimitLabel    string             `json:"limit_label,omitempty"`
+	ProgressRatio float64            `json:"progress_ratio,omitempty"`
+	Items         []BotFinanceMetric `json:"items,omitempty"`
+}
+
+// BotAgendaItem representa um compromisso ou item de pauta do dia.
+type BotAgendaItem struct {
+	Time     string `json:"time,omitempty"`
+	Title    string `json:"title"`
+	Subtitle string `json:"subtitle,omitempty"`
+	Status   string `json:"status,omitempty"`
+}
+
+// BotStructuredResult organiza o último resultado da rotina conforme o seu assunto.
+type BotStructuredResult struct {
+	Kind      string            `json:"kind"`
+	UpdatedAt string            `json:"updated_at,omitempty"`
+	Price     *BotPriceResult   `json:"price,omitempty"`
+	News      []BotNewsItem     `json:"news,omitempty"`
+	Commute   *BotCommuteResult `json:"commute,omitempty"`
+	Finance   *BotFinanceResult `json:"finance,omitempty"`
+	Agenda    []BotAgendaItem   `json:"agenda,omitempty"`
+}
+
 // BotRunReport estrutura o payload v2 de trigger_logs para execuções de bots.
 type BotRunReport struct {
-	Summary                string   `json:"summary"`
-	Verified               []string `json:"verified"`
-	Did                    []string `json:"did"`
-	Waiting                []string `json:"waiting"`
-	Cant                   []string `json:"cant"`
-	PendingConfirmationIDs []string `json:"pending_confirmation_ids,omitempty"`
-	ModelUsed              string   `json:"model_used,omitempty"`
-	ShouldNotify           bool     `json:"should_notify,omitempty"`
+	Summary                string               `json:"summary"`
+	Verified               []string             `json:"verified"`
+	Did                    []string             `json:"did"`
+	Waiting                []string             `json:"waiting"`
+	Cant                   []string             `json:"cant"`
+	PendingConfirmationIDs []string             `json:"pending_confirmation_ids,omitempty"`
+	ModelUsed              string               `json:"model_used,omitempty"`
+	ShouldNotify           bool                 `json:"should_notify,omitempty"`
+	Structured             *BotStructuredResult `json:"structured,omitempty"`
 }

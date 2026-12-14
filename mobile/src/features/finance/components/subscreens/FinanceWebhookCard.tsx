@@ -1,8 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { VitoGlassSurface } from '../../../../components/glass';
+import { VitoSwitch } from '../../../../components/ui/VitoSwitch';
 import { useTheme } from '../../../../context/ThemeContext';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { api } from '../../../../services/api';
+import { hapticFeedback } from '../../../../theme/motion';
+import { v5Radii } from '../../../../theme/tokens';
+import { PressableScale } from '../../../../theme/vitoMotion';
 import { copyToClipboard } from '../../../../utils/device/clipboard';
 import { getKeys, restoreBackupKeys, type PluggyKeys } from '../../services/byokStore';
 import type { FinanceWebhookConfigResponse } from '../../services/financeApi';
@@ -39,7 +44,7 @@ export const FinanceWebhookCard: React.FC = () => {
         setManualUrlHint(res.enabled && !res.pluggy_webhook_id);
       })
       .catch(() => {
-        if (active) setFeedback('Não foi possível carregar o status do webhook.');
+        if (active) setFeedback('Não foi possível verificar a atualização automática.');
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -81,10 +86,10 @@ export const FinanceWebhookCard: React.FC = () => {
         setCfg(updated);
         if (reg.mode === 'auto') {
           setManualUrlHint(false);
-          setFeedback('Webhook registrado automaticamente na Pluggy.');
+          setFeedback('Atualização automática ativada com sucesso.');
         } else {
           setManualUrlHint(true);
-          setFeedback('Copie a URL abaixo e cole em Applications → Webhooks no painel da Pluggy.');
+          setFeedback('Copie o link abaixo e cole nas notificações do painel da sua conexão bancária.');
         }
       } else {
         if (current.pluggy_webhook_id) {
@@ -99,10 +104,10 @@ export const FinanceWebhookCard: React.FC = () => {
         const updated = await api.finance.updateWebhookConfig({ enabled: false, pluggy_webhook_id: '' });
         setCfg(updated);
         setManualUrlHint(false);
-        setFeedback('Webhook desativado.');
+        setFeedback('Atualização automática desativada.');
       }
     } catch {
-      setFeedback('Falha ao atualizar webhook. Tente novamente em instantes.');
+      setFeedback('Não foi possível alterar agora. Tente novamente em instantes.');
     } finally {
       setBusy(false);
     }
@@ -111,7 +116,11 @@ export const FinanceWebhookCard: React.FC = () => {
   const handleCopyUrl = async () => {
     if (!cfg?.webhook_url) return;
     const ok = await copyToClipboard(cfg.webhook_url);
-    setFeedback(ok ? 'URL do webhook copiada.' : 'Não foi possível copiar a URL.');
+    setFeedback(
+      ok
+        ? 'Link copiado. Cole nas notificações do painel da sua conexão.'
+        : 'Não foi possível copiar o link.',
+    );
   };
 
   const handleRotate = async () => {
@@ -139,15 +148,15 @@ export const FinanceWebhookCard: React.FC = () => {
         setManualUrlHint(reg.mode === 'manual');
         setFeedback(
           reg.mode === 'auto'
-            ? 'Segredo renovado e atualizado na Pluggy.'
-            : 'Segredo renovado. Atualize a URL no painel da Pluggy.',
+            ? 'Novo link de segurança gerado e atualizado automaticamente.'
+            : 'Novo link gerado. Substitua o link anterior no painel da sua conexão.',
         );
       } else {
-        setFeedback('Segredo renovado.');
+        setFeedback('Novo link gerado.');
       }
       setCfg(nextCfg);
     } catch {
-      setFeedback('Erro ao renovar segredo do webhook.');
+      setFeedback('Não foi possível gerar um novo link agora.');
     } finally {
       setBusy(false);
     }
@@ -156,21 +165,25 @@ export const FinanceWebhookCard: React.FC = () => {
   const enabled = Boolean(cfg?.enabled);
 
   return (
-    <View style={[styles.card2, localStyles.wrapper, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
+    <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={localStyles.wrapper}>
       <View style={localStyles.headerRow}>
         <View style={[styles.chip, { backgroundColor: enabled ? colors.greenBg : colors.surface }]}>
           <ProtoUiIcon name="bolt" size={18} color={enabled ? colors.acc : colors.muted} />
         </View>
         <View style={styles.rowBody}>
-          <Text style={[styles.rowTitle, { color: colors.ink }]}>Sincronização em tempo real (Webhook)</Text>
+          <Text style={[styles.rowTitle, { color: colors.ink }]}>Atualização automática</Text>
           <Text style={[styles.rowMeta, { color: colors.muted }]}>
-            Recebe avisos da Pluggy sem configurar .env no servidor
+            Mantém saldo e gastos em dia assim que houver movimentação
           </Text>
         </View>
         {loading || busy ? (
           <ActivityIndicator size="small" color={colors.ink} />
         ) : (
-          <Switch value={enabled} onValueChange={(v) => void handleToggle(v)} />
+          <VitoSwitch
+            value={enabled}
+            onValueChange={(v) => void handleToggle(v)}
+            accessibilityLabel="Atualização automática"
+          />
         )}
       </View>
 
@@ -179,13 +192,13 @@ export const FinanceWebhookCard: React.FC = () => {
           <Text style={[styles.rowMeta, { color: enabled ? colors.acc : colors.muted }]}>
             {enabled
               ? cfg.pluggy_webhook_id
-                ? 'Ativo · Registro automático BYOK'
-                : 'Ativo · Cadastro manual via URL'
-              : 'Inativo · Edge-Sync sob demanda'}
+                ? 'Ativo · Sincronização automática'
+                : 'Ativo · Falta colar o link no painel da conexão'
+              : 'Desativado · Atualiza ao abrir ou tocar em atualizar'}
           </Text>
           {!!cfg.last_triggered_at && (
             <Text style={[styles.rowMeta, { color: colors.muted }]}>
-              Último aviso {formatRelativeSync(cfg.last_triggered_at)}
+              Última atualização automática {formatRelativeSync(cfg.last_triggered_at)}
             </Text>
           )}
         </View>
@@ -193,37 +206,45 @@ export const FinanceWebhookCard: React.FC = () => {
 
       {enabled && cfg && (
         <View style={localStyles.actionsRow}>
-          <TouchableOpacity
-            style={[localStyles.smallBtn, { borderColor: colors.hairline }]}
-            onPress={() => void handleCopyUrl()}
-            activeOpacity={0.75}
+          <PressableScale
+            onPress={() => {
+              hapticFeedback.selection();
+              void handleCopyUrl();
+            }}
+            accessibilityRole="button"
           >
-            <ProtoUiIcon name="content-copy" size={13} color={colors.ink} />
-            <Text style={[localStyles.smallBtnText, { color: colors.ink }]}>
-              {manualUrlHint ? 'Copiar URL do Webhook' : 'Copiar URL'}
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[localStyles.smallBtn, { borderColor: colors.hairline }]}
-            onPress={() => void handleRotate()}
+            <VitoGlassSurface variant="chip" borderRadius={999} style={localStyles.smallBtn}>
+              <ProtoUiIcon name="content-copy" size={13} color={colors.ink} />
+              <Text style={[localStyles.smallBtnText, { color: colors.ink }]}>
+                {manualUrlHint ? 'Copiar link de atualização' : 'Copiar link'}
+              </Text>
+            </VitoGlassSurface>
+          </PressableScale>
+          <PressableScale
+            onPress={() => {
+              hapticFeedback.selection();
+              void handleRotate();
+            }}
             disabled={busy}
-            activeOpacity={0.75}
+            accessibilityRole="button"
           >
-            <ProtoUiIcon name="refresh" size={13} color={colors.ink} />
-            <Text style={[localStyles.smallBtnText, { color: colors.ink }]}>Renovar segredo</Text>
-          </TouchableOpacity>
+            <VitoGlassSurface variant="chip" borderRadius={999} style={localStyles.smallBtn}>
+              <ProtoUiIcon name="refresh" size={13} color={colors.ink} />
+              <Text style={[localStyles.smallBtnText, { color: colors.ink }]}>Gerar novo link</Text>
+            </VitoGlassSurface>
+          </PressableScale>
         </View>
       )}
 
       {!!feedback && (
         <Text style={[styles.rowMeta, { color: colors.muted, marginTop: 8 }]}>{feedback}</Text>
       )}
-    </View>
+    </VitoGlassSurface>
   );
 };
 
 const localStyles = StyleSheet.create({
-  wrapper: { marginTop: 12 },
+  wrapper: { marginTop: 12, padding: 16 },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   statusRow: { marginTop: 10, paddingTop: 10, borderTopWidth: 1, gap: 2 },
   actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
@@ -231,10 +252,8 @@ const localStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 999,
-    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
   },
-  smallBtnText: { fontSize: 12, fontWeight: '600' },
+  smallBtnText: { fontFamily: 'Geist_500Medium', fontSize: 12.5 },
 });

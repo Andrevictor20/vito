@@ -15,6 +15,7 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withDelay,
+  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import {
@@ -24,6 +25,7 @@ import {
   computeCountUpValue,
   formatCountUpValue,
   getStaggerDelayMs,
+  springs,
 } from './motion';
 import { useScreenFocus } from './screenFocusContext';
 import { useReduceMotion } from './useReduceMotion';
@@ -67,18 +69,21 @@ export function useStaggeredEntrance(index: number, enabled = true, replayKey = 
       return;
     }
     cancelAnimation(progress);
-    const timing = withTiming(1, {
-      duration: enterCount <= 1 ? MOTION_DURATIONS.staggerEnter : 180,
-      easing: Easing.bezier(
-        MOTION_CURVES.q[0],
-        MOTION_CURVES.q[1],
-        MOTION_CURVES.q[2],
-        MOTION_CURVES.q[3]
-      ),
-    });
     const delayMs = enterCount <= 1 ? getStaggerDelayMs(index) : 0;
-    progress.value = enterCount <= 1 ? 0 : 0.85;
-    progress.value = delayMs > 0 ? withDelay(delayMs, timing) : timing;
+    progress.value = enterCount <= 1 ? 0 : 0.88;
+    const anim =
+      enterCount <= 1
+        ? withSpring(1, springs.entrance)
+        : withTiming(1, {
+            duration: 180,
+            easing: Easing.bezier(
+              MOTION_CURVES.q[0],
+              MOTION_CURVES.q[1],
+              MOTION_CURVES.q[2],
+              MOTION_CURVES.q[3]
+            ),
+          });
+    progress.value = delayMs > 0 ? withDelay(delayMs, anim) : anim;
     return () => cancelAnimation(progress);
   }, [index, enabled, reduceMotion, active, enterCount, replayKey, progress]);
 
@@ -86,7 +91,10 @@ export function useStaggeredEntrance(index: number, enabled = true, replayKey = 
     opacity: progress.value,
     transform: [
       {
-        translateY: interpolate(progress.value, [0, 1], [16, 0], Extrapolation.CLAMP),
+        translateY: interpolate(progress.value, [0, 1], [12, 0], Extrapolation.CLAMP),
+      },
+      {
+        scale: interpolate(progress.value, [0, 1], [0.98, 1], Extrapolation.CLAMP),
       },
     ],
   }));
@@ -267,12 +275,17 @@ export function usePressScale(targetScale = PRESS_SCALE) {
 }
 
 export const PressableScale: React.FC<
-  PressableProps & { style?: StyleProp<ViewStyle>; scaleTo?: number }
-> = ({ style, scaleTo = PRESS_SCALE, onPressIn, onPressOut, children, ...rest }) => {
+  PressableProps & {
+    style?: StyleProp<ViewStyle>;
+    containerStyle?: StyleProp<ViewStyle>;
+    scaleTo?: number;
+  }
+> = ({ style, containerStyle, scaleTo = PRESS_SCALE, onPressIn, onPressOut, children, ...rest }) => {
   const press = usePressScale(scaleTo);
   return (
     <Pressable
       {...rest}
+      style={containerStyle}
       onPressIn={(e) => {
         press.onPressIn();
         onPressIn?.(e);

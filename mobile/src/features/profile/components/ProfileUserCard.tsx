@@ -1,7 +1,8 @@
 import React from 'react';
 import { StyleSheet, View, Text, TouchableOpacity } from 'react-native';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
-import { tokens } from '../../../theme/tokens';
+import { VitoGlassSurface } from '../../../components/glass';
+import { tokens, v5Radii } from '../../../theme/tokens';
 import { useTheme } from '../../../context/ThemeContext';
 import { formatPhoneNumber } from '../../../utils/formatting/phoneFormat';
 
@@ -29,7 +30,7 @@ export const ProfileUserCard: React.FC<ProfileUserCardProps> = ({
     .toUpperCase() || 'U';
 
   return (
-    <View style={[styles.pf, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
+    <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.pf}>
       {/* Avatar circular (.av) */}
       <View style={[styles.av, { backgroundColor: colors.ink }]}>
         <Text style={[styles.avText, { color: colors.bg }]}>
@@ -64,7 +65,7 @@ export const ProfileUserCard: React.FC<ProfileUserCardProps> = ({
           </TouchableOpacity>
         ) : null}
       </View>
-    </View>
+    </VitoGlassSurface>
   );
 };
 
@@ -75,7 +76,6 @@ const styles = StyleSheet.create({
     gap: 14,
     borderRadius: 24,
     padding: 16,
-    borderWidth: 1,
     marginTop: 6,
     marginBottom: 8,
   },

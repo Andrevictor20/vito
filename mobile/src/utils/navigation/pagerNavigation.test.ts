@@ -6,6 +6,8 @@ import {
   getTabForIndex,
   calculatePageIndex,
   calculateScrollTarget,
+  clampWithRubberBand,
+  resolveSwipeTargetIndex,
   shouldPreventSwipe,
   determineBackAction,
   pushTabHistory,
@@ -184,6 +186,86 @@ describe('Pager Navigation Unit Tests (TDD)', () => {
       // Back em chat => EXIT_APP
       const a4 = determineBackAction({ activeTab: 'chat', hasSubScreen: false, hasModal: false, tabHistory: history });
       assert.deepEqual(a4, { type: 'EXIT_APP', handled: false });
+    });
+  });
+
+  describe('Continuous Swipe Physics (Rubber-band & Target Resolution)', () => {
+    test('clampWithRubberBand preserves in-bounds values and resists out-of-bounds edges', () => {
+      assert.equal(clampWithRubberBand(1.4, 0, 3), 1.4);
+      const leftOver = clampWithRubberBand(-0.5, 0, 3);
+      assert.ok(leftOver < 0 && leftOver > -0.2);
+      const rightOver = clampWithRubberBand(3.5, 0, 3);
+      assert.ok(rightOver > 3 && rightOver < 3.2);
+    });
+
+    test('resolveSwipeTargetIndex cancels short slow swipes and commits threshold/velocity swipes', () => {
+      // Short slow swipe from 1 -> stays at 1
+      assert.equal(
+        resolveSwipeTargetIndex({
+          startIndex: 1,
+          currentProgress: 1.12,
+          velocityX: -120,
+          pageWidth: 390,
+          count: 4,
+        }),
+        1
+      );
+
+      // Distance threshold passed -> advances to 2
+      assert.equal(
+        resolveSwipeTargetIndex({
+          startIndex: 1,
+          currentProgress: 1.3,
+          velocityX: -80,
+          pageWidth: 390,
+          count: 4,
+        }),
+        2
+      );
+
+      // High velocity flick even with short distance -> goes back to 0
+      assert.equal(
+        resolveSwipeTargetIndex({
+          startIndex: 1,
+          currentProgress: 0.92,
+          velocityX: 650,
+          pageWidth: 390,
+          count: 4,
+        }),
+        0
+      );
+
+      // Never skips 2 tabs in a single swipe and clamps bounds [0, count - 1]
+      assert.equal(
+        resolveSwipeTargetIndex({
+          startIndex: 0,
+          currentProgress: 2.5,
+          velocityX: -2000,
+          pageWidth: 390,
+          count: 4,
+        }),
+        1
+      );
+      assert.equal(
+        resolveSwipeTargetIndex({
+          startIndex: 0,
+          currentProgress: -0.4,
+          velocityX: 1200,
+          pageWidth: 390,
+          count: 4,
+        }),
+        0
+      );
+      assert.equal(
+        resolveSwipeTargetIndex({
+          startIndex: 3,
+          currentProgress: 3.4,
+          velocityX: -1200,
+          pageWidth: 390,
+          count: 4,
+        }),
+        3
+      );
     });
   });
 });

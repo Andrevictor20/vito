@@ -6,7 +6,9 @@ import { api } from '../../services/api';
 import type { AiReasoningEffort, ChatMessage, ConversationSession } from '../../types';
 import {
   buildDesktopAssistantMessage,
+  formatDesktopModelLabel,
   mergeDesktopSessionMessages,
+  sanitizeChatDisplayText,
   saveDesktopSessionMessages,
 } from '../../utils/chatCardExtractors';
 import { handleAssistantSideEffects } from '../../hooks/chatMessageEffects';
@@ -389,9 +391,8 @@ export const ChatView: React.FC<ChatViewProps> = ({ initialPrompt, initialBotId,
                 return (
                   <div key={msg.id} className="w-full flex flex-col space-y-3 pt-1 animate-rise">
                     <div className="text-[15px] text-[var(--ink)] leading-[1.45]">
-                      <FormattedChatMessageText text={msg.text} isUser={false} />
+                      <FormattedChatMessageText text={sanitizeChatDisplayText(msg.text)} isUser={false} />
                     </div>
-
                     <ChatStructuredCards
                       message={msg}
                       onNavigateTab={onNavigateTab}
@@ -402,7 +403,6 @@ export const ChatView: React.FC<ChatViewProps> = ({ initialPrompt, initialBotId,
                       }}
                       onResolveConfirmation={handleResolveConfirmation}
                     />
-
                     {msg.fallback_notice && (
                       <div className="px-3.5 py-2 rounded-2xl bg-[var(--orange-bg)] text-xs text-[var(--orange)] flex items-center justify-between gap-3">
                         <span>{msg.fallback_notice}</span>
@@ -415,12 +415,11 @@ export const ChatView: React.FC<ChatViewProps> = ({ initialPrompt, initialBotId,
                         </button>
                       </div>
                     )}
-
                     <ChatMessageActionBar
-                      messageText={msg.text}
+                      messageText={sanitizeChatDisplayText(msg.text)}
                       timestamp={msg.timestamp}
-                      modelUsed={msg.model_used}
-                      onFeedback={(rating) => void api.sendMessageFeedback({ message_id: msg.id, session_id: activeSessionId || undefined, rating, content: msg.text, model_name: msg.model_used }).catch(() => {})}
+                      modelUsed={formatDesktopModelLabel(msg.model_used)}
+                      onFeedback={(rating) => void api.sendMessageFeedback({ message_id: msg.id, session_id: activeSessionId || undefined, rating, content: sanitizeChatDisplayText(msg.text), model_name: formatDesktopModelLabel(msg.model_used) }).catch(() => {})}
                     />
                   </div>
                 );

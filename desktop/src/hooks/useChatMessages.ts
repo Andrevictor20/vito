@@ -5,6 +5,7 @@ import {
   buildAssistantMessage,
   handleAssistantSideEffects,
 } from './chatMessageEffects';
+import { formatDesktopToolStepLabel } from '../utils/chatCardExtractors';
 
 export interface UseChatMessagesOptions {
   activeSessionIdRef?: React.MutableRefObject<string>;
@@ -132,8 +133,11 @@ export function useChatMessages(
         const res = await api.assistantChatStream(
           text.trim(),
           (delta) => {
-            if (delta.tool_name && !streamedReasoning.includes(delta.tool_name)) {
-              streamedReasoning = [...streamedReasoning, delta.tool_name];
+            if (delta.tool_name) {
+              const stepLabel = formatDesktopToolStepLabel(delta.tool_name);
+              if (stepLabel && !streamedReasoning.includes(stepLabel)) {
+                streamedReasoning = [...streamedReasoning, stepLabel];
+              }
             }
             if (delta.text_delta) {
               streamedText += delta.text_delta;

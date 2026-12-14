@@ -1,8 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import { ProtoUiIcon } from '../../icons/ProtoUiIcons';
-import { tokens } from '../../theme/tokens';
-import { getFloatingSurfaceShadow, getSbarGlassStyle } from '../../theme/surfaces';
+import { tokens, v5Radii } from '../../theme/tokens';
+import { getFloatingSurfaceShadow } from '../../theme/surfaces';
 import { PressableScale, useReduceMotion } from '../../theme/vitoMotion';
 import { useTheme } from '../../context/ThemeContext';
 import { VitoGlassSurface } from '../glass';
@@ -75,6 +75,8 @@ export const HeaderRoundButton: React.FC<HeaderRoundButtonProps> = ({
     outputRange: [0.55, 0, 0],
   });
 
+  const glassRound = !isPri && !grouped;
+
   return (
     <PressableScale
       onPress={onPress}
@@ -86,15 +88,29 @@ export const HeaderRoundButton: React.FC<HeaderRoundButtonProps> = ({
       style={[
         controlStyles.roundBtn,
         grouped ? controlStyles.roundBtnGrouped : getFloatingSurfaceShadow(isDark),
-        {
-          backgroundColor: isPri ? colors.ink : grouped ? 'transparent' : colors.glassTintPill,
-          borderWidth: grouped ? 0 : StyleSheet.hairlineWidth,
-          borderColor: isPri ? colors.ink : colors.glassStroke,
-        },
+        glassRound
+          ? { backgroundColor: 'transparent', borderWidth: 0 }
+          : {
+              backgroundColor: isPri ? colors.ink : 'transparent',
+              borderWidth: grouped ? 0 : StyleSheet.hairlineWidth,
+              borderColor: isPri ? colors.ink : colors.glassStroke,
+            },
         disabled && controlStyles.btnDisabled,
       ]}
     >
-      <ProtoUiIcon name={icon} size={size} color={isPri ? colors.bg : colors.ink} />
+      {glassRound ? (
+        <VitoGlassSurface
+          variant="chip"
+          borderRadius={22}
+          style={StyleSheet.absoluteFill}
+        >
+          <View style={controlStyles.roundBtnInner}>
+            <ProtoUiIcon name={icon} size={size} color={colors.ink} />
+          </View>
+        </VitoGlassSurface>
+      ) : (
+        <ProtoUiIcon name={icon} size={size} color={isPri ? colors.bg : colors.ink} />
+      )}
       {badgeCount > 0 && (
         <>
           {!reduceMotion && (
@@ -159,19 +175,10 @@ export const HeaderPill: React.FC<HeaderPillProps> = ({
   variant = 'solid',
   icon,
 }) => {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const ghost = variant === 'ghost';
-  return (
-    <PressableScale
-      style={[
-        controlStyles.pill,
-        ghost ? { backgroundColor: colors.btn } : { backgroundColor: colors.ink },
-      ]}
-      onPress={onPress}
-      hitSlop={tokens.hitSlop.md}
-      accessibilityLabel={accessibilityLabel}
-      accessibilityRole="button"
-    >
+  const pillInner = (
+    <>
       {icon ? (
         <ProtoUiIcon name={icon} size={16} color={ghost ? colors.ink : colors.bg} />
       ) : null}
@@ -181,6 +188,28 @@ export const HeaderPill: React.FC<HeaderPillProps> = ({
       >
         {label}
       </Text>
+    </>
+  );
+
+  return (
+    <PressableScale
+      style={ghost ? undefined : [controlStyles.pill, { backgroundColor: colors.ink }]}
+      onPress={onPress}
+      hitSlop={tokens.hitSlop.md}
+      accessibilityLabel={accessibilityLabel}
+      accessibilityRole="button"
+    >
+      {ghost ? (
+        <VitoGlassSurface
+          variant="chip"
+          borderRadius={v5Radii.pill}
+          style={[controlStyles.pill, getFloatingSurfaceShadow(isDark)]}
+        >
+          {pillInner}
+        </VitoGlassSurface>
+      ) : (
+        pillInner
+      )}
     </PressableScale>
   );
 };
@@ -190,26 +219,23 @@ export interface SubScreenHeaderProps {
   subtitle?: string;
   onPressBack: () => void;
   rightAction?: React.ReactNode;
+  showDivider?: boolean;
 }
 
 /**
  * Header fixo translúcido (.sbar) para sub-telas v5 (Booking, Perfil, Notificações, etc.).
+ * Quando `!showDivider`, mantém o topo contínuo com o fundo sem faixa retangular.
  */
 export const SubScreenHeader: React.FC<SubScreenHeaderProps> = ({
   title,
   subtitle,
   onPressBack,
   rightAction,
+  showDivider = false,
 }) => {
-  const { colors, isDark } = useTheme();
-  return (
-    <VitoGlassSurface
-      variant="header"
-      borderRadius={0}
-      showBorder={false}
-      accessibilityRole="header"
-      style={[controlStyles.sbarWrapper, getSbarGlassStyle(isDark), { backgroundColor: 'transparent' }]}
-    >
+  const { colors } = useTheme();
+  const headerContent = (
+    <>
       <HeaderRoundButton
         icon="arrow-back"
         onPress={onPressBack}
@@ -227,6 +253,32 @@ export const SubScreenHeader: React.FC<SubScreenHeaderProps> = ({
         )}
       </View>
       {rightAction ? <View style={controlStyles.acts}>{rightAction}</View> : null}
+    </>
+  );
+
+  if (!showDivider) {
+    return (
+      <View accessibilityRole="header" style={controlStyles.sbarWrapper}>
+        {headerContent}
+      </View>
+    );
+  }
+
+  return (
+    <VitoGlassSurface
+      variant="header"
+      borderRadius={0}
+      showBorder={false}
+      accessibilityRole="header"
+      style={[
+        controlStyles.sbarWrapper,
+        {
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: colors.glassStroke,
+        },
+      ]}
+    >
+      {headerContent}
     </VitoGlassSurface>
   );
 };
@@ -289,6 +341,11 @@ const controlStyles = StyleSheet.create({
     borderWidth: 2,
   },
   btnDisabled: { opacity: 0.4 },
+  roundBtnInner: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',

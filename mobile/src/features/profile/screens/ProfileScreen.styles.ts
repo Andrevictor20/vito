@@ -47,8 +47,6 @@ export const profileStyles = StyleSheet.create({
   },
   lst: {
     borderRadius: 22,
-    borderWidth: 1,
-    overflow: 'hidden',
     marginBottom: 6,
   },
   li: {

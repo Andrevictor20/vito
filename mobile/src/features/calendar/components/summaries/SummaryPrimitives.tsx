@@ -11,6 +11,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '../../../../context/ThemeContext';
+import { VitoGlassSurface } from '../../../../components/glass';
 import { ProtoUiIcon, type ProtoUiIconName } from '../../../../icons/ProtoUiIcons';
 import { tabularNumbers } from '../../../../theme/tokens';
 import { AnimatedProgressBar, useReduceMotion } from '../../../../theme/vitoMotion';
@@ -29,21 +30,21 @@ export const SummaryHeroCard: React.FC<{
 }> = ({ children, style }) => {
   const { colors, isDark } = useTheme();
   return (
-    <View style={[styles.heroCard, { backgroundColor: colors.bg }, style]}>
+    <VitoGlassSurface variant="card" borderRadius={24} style={[styles.heroCard, style]}>
       <LinearGradient
         pointerEvents="none"
         colors={[
-          withHexAlpha(colors.blue, isDark ? 0.22 : 0.16),
-          withHexAlpha(colors.purple, isDark ? 0.16 : 0.12),
-          colors.bg,
+          withHexAlpha(colors.blue, isDark ? 0.18 : 0.13),
+          withHexAlpha(colors.purple, isDark ? 0.12 : 0.09),
+          'transparent',
         ]}
-        locations={[0, 0.68, 1]}
+        locations={[0, 0.65, 1]}
         start={{ x: 0, y: 0 }}
         end={{ x: 0.9, y: 1 }}
         style={StyleSheet.absoluteFill}
       />
       {children}
-    </View>
+    </VitoGlassSurface>
   );
 };
 
@@ -51,8 +52,11 @@ export const SummaryCard: React.FC<{
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
 }> = ({ children, style }) => {
-  const { colors } = useTheme();
-  return <View style={[styles.card, { backgroundColor: colors.surf }, style]}>{children}</View>;
+  return (
+    <VitoGlassSurface variant="card" borderRadius={24} style={[styles.card, style]}>
+      {children}
+    </VitoGlassSurface>
+  );
 };
 
 export const SummaryEyebrow: React.FC<{
@@ -89,24 +93,30 @@ export const SummaryCategoryBreakdown: React.FC<{
   return (
     <View style={styles.catList}>
       {items.map((item, idx) => {
-        const pct = Math.max(4, Math.round((item.hours / total) * 100));
+        const sharePct = Math.round((item.hours / total) * 100);
+        const barPct = Math.max(4, sharePct);
         return (
           <View key={`${item.name}_${idx}`} style={styles.catRow}>
-            <View style={[styles.catDot, { backgroundColor: item.color }]} />
-            <View style={styles.catBarCol}>
-              <AnimatedProgressBar
-                pct={pct}
-                color={item.color}
-                trackColor={colors.bg}
-                height={6}
-                delayMs={200 + idx * 100}
-                durationMs={900}
-                replayKey={replayKey}
-              />
+            <View style={styles.catHeadRow}>
+              <View style={styles.catNameRow}>
+                <View style={[styles.catDot, { backgroundColor: item.color }]} />
+                <Text style={[styles.catName, { color: colors.ink }]} numberOfLines={1}>
+                  {item.name}
+                </Text>
+              </View>
+              <Text style={[styles.catVal, tabularNumbers, { color: colors.muted }]} numberOfLines={1}>
+                {item.hours.toFixed(1).replace('.', ',')}h · {sharePct}%
+              </Text>
             </View>
-            <Text style={[styles.catVal, tabularNumbers, { color: colors.muted }]} numberOfLines={1}>
-              {item.name} · {item.hours.toFixed(1).replace('.', ',')}h ({Math.round((item.hours / total) * 100)}%)
-            </Text>
+            <AnimatedProgressBar
+              pct={barPct}
+              color={item.color}
+              trackColor={withHexAlpha(colors.ink, 0.08)}
+              height={7}
+              delayMs={200 + idx * 100}
+              durationMs={900}
+              replayKey={replayKey}
+            />
           </View>
         );
       })}
@@ -158,10 +168,12 @@ const styles = StyleSheet.create({
   card: { width: '100%', borderRadius: 24, padding: 18 },
   ebRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   eyebrow: { fontFamily: 'Geist_500Medium', fontSize: 11.5, letterSpacing: 0.7, textTransform: 'uppercase' },
-  catList: { marginTop: 14, gap: 10 },
-  catRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  catDot: { width: 10, height: 10, borderRadius: 5 },
-  catBarCol: { flex: 1, minWidth: 60 },
+  catList: { marginTop: 14, gap: 12 },
+  catRow: { gap: 6 },
+  catHeadRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  catNameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 },
+  catDot: { width: 9, height: 9, borderRadius: 4.5 },
+  catName: { fontFamily: 'Geist_500Medium', fontSize: 13.5 },
   catVal: { fontFamily: 'Geist_500Medium', fontSize: 12.5, flexShrink: 0 },
   nowMarker: { position: 'absolute', top: -4, width: 3, height: 24, borderRadius: 2, marginLeft: -1.5 },
 });

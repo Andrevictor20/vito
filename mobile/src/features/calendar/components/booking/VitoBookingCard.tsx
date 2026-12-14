@@ -7,6 +7,7 @@ import {
   Share,
 } from 'react-native';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
+import { VitoGlassSurface } from '../../../../components/glass';
 import { tokens } from '../../../../theme/tokens';
 import { useTheme } from '../../../../context/ThemeContext';
 import { BookingType, Meeting } from '../../../../types';
@@ -112,14 +113,10 @@ export const VitoBookingCard: React.FC<VitoBookingCardProps> = ({
   };
 
   return (
-    <View
-      style={[
-        styles.bcard,
-        {
-          backgroundColor: colors.bg,
-          borderColor: colors.line,
-        },
-      ]}
+    <VitoGlassSurface
+      variant="card"
+      borderRadius={18}
+      style={styles.bcard}
     >
       {/* Header: Chip + Title + Status Pill */}
       <View style={styles.rtop}>
@@ -330,21 +327,15 @@ export const VitoBookingCard: React.FC<VitoBookingCardProps> = ({
           </TouchableOpacity>
         </View>
       )}
-    </View>
+    </VitoGlassSurface>
   );
 };
 
 const styles = StyleSheet.create({
   bcard: {
-    borderWidth: 1,
     borderRadius: 18,
     padding: 14,
     marginBottom: 10,
-    shadowColor: 'rgba(20,25,22,0.04)',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
-    elevation: 1,
   },
   rtop: {
     flexDirection: 'row',

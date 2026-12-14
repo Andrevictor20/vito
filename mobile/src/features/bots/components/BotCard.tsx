@@ -6,9 +6,10 @@ import { concentricRadius, v5Radii } from '../../../theme/tokens';
 import { hapticFeedback } from '../../../theme/motion';
 import { APP_CATALOG_META } from '../data/botsCatalogFallback';
 import { Bot, BotPendingApproval, PendingResolutionDecision } from '../types/bots';
-import { formatTimeAgoPt, isAlwaysAskAction } from '../utils/botsHelpers';
+import { formatRoutineCategoryPt, formatTimeAgoPt, isAlwaysAskAction } from '../utils/botsHelpers';
 import { extractAppKey } from '../utils/botsNormalizers';
 import { VitoSwitch } from '../../../components/ui/VitoSwitch';
+import { VitoGlassSurface } from '../../../components/glass';
 import { RoutineIconBadge } from './RoutineIconBadge';
 
 export interface BotCardProps {
@@ -43,17 +44,15 @@ export const BotCard: React.FC<BotCardProps> = ({
   const actionsCount = bot.actions?.length ?? 0;
 
   return (
+    <VitoGlassSurface
+      variant="card"
+      borderRadius={v5Radii.card}
+      style={[styles.cardWrap, { opacity: isActive ? 1 : 0.78 }]}
+    >
     <TouchableOpacity
       activeOpacity={0.88}
       onPress={() => onPress(bot)}
-      style={[
-        styles.card,
-        {
-          backgroundColor: colors.bg,
-          borderColor: colors.hairline,
-          opacity: isActive ? 1 : 0.78,
-        },
-      ]}
+      style={styles.card}
       accessibilityRole="button"
       accessibilityLabel={`Rotina ${bot.title}`}
     >
@@ -70,7 +69,7 @@ export const BotCard: React.FC<BotCardProps> = ({
             {bot.title}
           </Text>
           <Text style={[styles.meta, { color: colors.muted }]} numberOfLines={1}>
-            {bot.category} · {bot.trigger_label || 'Sob demanda'}
+            {formatRoutineCategoryPt(bot.category)} · {bot.trigger_label || 'Sob demanda'}
           </Text>
         </View>
 
@@ -140,13 +139,35 @@ export const BotCard: React.FC<BotCardProps> = ({
         </View>
       )}
 
+      {!!(bot.last_structured?.price?.best_display || bot.last_structured?.commute?.leave_at) && (
+        <View style={styles.highlightRow}>
+          {!!bot.last_structured?.price?.best_display && (
+            <View style={[styles.highlightPill, { backgroundColor: colors.greenBg }]}>
+              <ProtoUiIcon name="shopping-bag" size={12} color={colors.acc} />
+              <Text style={[styles.highlightText, { color: colors.acc }]} numberOfLines={1}>
+                Menor preço: {bot.last_structured.price.best_display}
+                {bot.last_structured.price.best_store ? ` · ${bot.last_structured.price.best_store}` : ''}
+              </Text>
+            </View>
+          )}
+          {!!bot.last_structured?.commute?.leave_at && (
+            <View style={[styles.highlightPill, { backgroundColor: colors.blueBg }]}>
+              <ProtoUiIcon name="schedule" size={12} color={colors.blue} />
+              <Text style={[styles.highlightText, { color: colors.blue }]} numberOfLines={1}>
+                Sair às {bot.last_structured.commute.leave_at}
+              </Text>
+            </View>
+          )}
+        </View>
+      )}
+
       {!!bot.last_line && (
         <Text style={[styles.lastLine, { color: colors.muted }]} numberOfLines={1}>
           {bot.last_line}
         </Text>
       )}
 
-      <View style={[styles.footer, { borderTopColor: colors.line }]}>
+      <View style={[styles.footer, { borderTopColor: colors.hairline }]}>
         <View style={styles.appStack}>
           {appKeys.map((appKey, idx) => {
             const meta = APP_CATALOG_META[appKey] ?? {
@@ -184,15 +205,16 @@ export const BotCard: React.FC<BotCardProps> = ({
         </View>
       </View>
     </TouchableOpacity>
+    </VitoGlassSurface>
   );
 };
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: v5Radii.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 14,
+  cardWrap: {
     marginBottom: 12,
+  },
+  card: {
+    padding: 14,
   },
   topRow: {
     flexDirection: 'row',
@@ -259,6 +281,24 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginTop: 10,
     fontStyle: 'italic',
+  },
+  highlightRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 10,
+  },
+  highlightPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  highlightText: {
+    fontSize: 11.5,
+    fontWeight: '700',
   },
   footer: {
     marginTop: 10,

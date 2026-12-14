@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { StyleSheet, View, Text, TouchableOpacity } from 'react-native';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
-import { MD3Shapes, tabularNumbers } from '../../../../theme/tokens';
+import { VitoGlassSurface } from '../../../../components/glass';
+import { MD3Shapes, tabularNumbers, v5Radii } from '../../../../theme/tokens';
 import { useTheme } from '../../../../context/ThemeContext';
 import { Meeting } from '../../../../types';
 import { hapticFeedback } from '../../../../theme/motion';
@@ -34,7 +35,7 @@ export const MeetingPollHeroCard: React.FC<MeetingPollHeroCardProps> = ({
   };
 
   return (
-    <View style={[styles.heroCard, { backgroundColor: colors.surfaceContainer, borderColor: colors.outlineVariant }]}>
+    <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.heroCard}>
       <View style={styles.heroTopRow}>
         <View style={[styles.tagPill, { backgroundColor: colors.surfaceContainerHigh }]}>
           <ProtoUiIcon name="groups" size={14} color={colors.primary} />
@@ -113,7 +114,7 @@ export const MeetingPollHeroCard: React.FC<MeetingPollHeroCardProps> = ({
           </TouchableOpacity>
         </View>
       ) : null}
-    </View>
+    </VitoGlassSurface>
   );
 };
 
@@ -121,7 +122,6 @@ const styles = StyleSheet.create({
   heroCard: {
     padding: 18,
     borderRadius: MD3Shapes.large,
-    borderWidth: 1,
     gap: 12,
   },
   heroTopRow: {

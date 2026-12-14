@@ -16,7 +16,9 @@ import { useAuth } from '../../../context/AuthContext';
 import { useMascotSkin } from '../../../context/MascotSkinContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { MascotStudioModal } from '../../../components/mascot/MascotStudioModal';
+import { AmbientGlassWash, VitoGlassSurface } from '../../../components/glass';
 import { hapticFeedback } from '../../../theme/motion';
+import { v5Radii } from '../../../theme/tokens';
 import { StaggerItem } from '../../../theme/vitoMotion';
 import { api } from '../../../services/api';
 import { calendarSyncService } from '../../calendar/services/calendarApi';
@@ -153,7 +155,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 
   const body = (
     <ScrollView
-      style={[styles.scroll, { backgroundColor: colors.bg }]}
+      style={[styles.scroll, { backgroundColor: 'transparent' }]}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
       refreshControl={
@@ -172,13 +174,14 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       </StaggerItem>
 
       {/* Integrações -> #s-int */}
-      <StaggerItem index={1} style={[styles.lst, { backgroundColor: colors.surf, borderColor: colors.hairline, marginTop: 12 }]}>
+      <StaggerItem index={1}>
+      <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={[styles.lst, { marginTop: 12 }]}>
         <TouchableOpacity
           style={styles.li}
           onPress={() => navigateToScreen('integrations')}
           activeOpacity={0.75}
         >
-          <View style={[styles.liIconBox, { backgroundColor: colors.bg }]}>
+          <View style={[styles.liIconBox, { backgroundColor: colors.glassTintChip }]}>
             <ProtoUiIcon name="extension" size={18} color={colors.blue} />
           </View>
           <View style={{ flex: 1 }}>
@@ -189,18 +192,19 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           </View>
           <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
         </TouchableOpacity>
+      </VitoGlassSurface>
       </StaggerItem>
 
       {/* Comportamento & autonomia -> #s-behavior */}
       <StaggerItem index={2}>
       <Text style={[styles.lbl, { color: colors.muted }]}>Comportamento & autonomia</Text>
-      <View style={[styles.lst, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
+      <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.lst}>
         <TouchableOpacity
           style={styles.li}
           onPress={() => navigateToScreen('behavior')}
           activeOpacity={0.75}
         >
-          <View style={[styles.liIconBox, { backgroundColor: colors.bg }]}>
+          <View style={[styles.liIconBox, { backgroundColor: colors.glassTintChip }]}>
             <ProtoUiIcon name="tune" size={18} color={colors.ink} />
           </View>
           <View style={{ flex: 1 }}>
@@ -209,7 +213,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           </View>
           <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
         </TouchableOpacity>
-      </View>
+      </VitoGlassSurface>
       </StaggerItem>
 
       {/* Inteligência artificial -> #s-ai + ModelPickerSheet */}
@@ -225,13 +229,13 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       {/* Preferências (Tema inline + Memória #s-memory + Voz #s-voice-cfg) */}
       <StaggerItem index={4}>
       <Text style={[styles.lbl, { color: colors.muted }]}>Preferências</Text>
-      <View style={[styles.lst, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
+      <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.lst}>
         <View style={styles.li}>
-          <View style={[styles.liIconBox, { backgroundColor: colors.bg }]}>
+          <View style={[styles.liIconBox, { backgroundColor: colors.glassTintChip }]}>
             <ProtoUiIcon name="wb-sunny" size={18} color={colors.ink} />
           </View>
           <Text style={[styles.liTitle, { color: colors.ink }]}>Tema</Text>
-          <View style={[styles.themeSeg, { backgroundColor: colors.bg }]}>
+          <VitoGlassSurface variant="pill" borderRadius={v5Radii.pill} style={styles.themeSeg}>
             {(['light', 'dark', 'system'] as const).map((mode) => {
               const active = themeMode === mode;
               const labels = { light: 'Claro', dark: 'Escuro', system: 'Sistema' };
@@ -256,7 +260,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                 </TouchableOpacity>
               );
             })}
-          </View>
+          </VitoGlassSurface>
         </View>
 
         <View style={[styles.divider, { backgroundColor: colors.line }]} />
@@ -301,13 +305,13 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           </View>
           <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
         </TouchableOpacity>
-      </View>
+      </VitoGlassSurface>
       </StaggerItem>
 
       {/* Sistema */}
       <StaggerItem index={5}>
       <Text style={[styles.lbl, { color: colors.muted }]}>Sistema</Text>
-      <View style={[styles.lst, { backgroundColor: colors.surf, borderColor: colors.line }]}>
+      <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.lst}>
         <TouchableOpacity style={styles.li} onPress={() => setDevicesVisible(true)}>
           <View style={[styles.liIconBox, { backgroundColor: colors.bg }]}>
             <ProtoUiIcon name="devices" size={18} color={colors.ink} />
@@ -333,13 +337,13 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           )}
           <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
         </TouchableOpacity>
-      </View>
+      </VitoGlassSurface>
       </StaggerItem>
 
       {/* Conta e assinatura -> #s-store */}
       <StaggerItem index={6}>
       <Text style={[styles.lbl, { color: colors.muted }]}>Conta e assinatura</Text>
-      <View style={[styles.lst, { backgroundColor: colors.surf, borderColor: colors.line }]}>
+      <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.lst}>
         {[
           { page: 'pro' as const, icon: 'workspace-premium' as const, title: 'Planos Pro e Ultra', sub: planLabel, right: planCta },
           { page: 'priv' as const, icon: 'verified-user' as const, title: 'Privacidade e dados', sub: 'Permissões, IA e exclusão de conta' },
@@ -362,7 +366,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             </TouchableOpacity>
           </React.Fragment>
         ))}
-      </View>
+      </VitoGlassSurface>
       </StaggerItem>
 
       {/* Rodapé: Trocar / Sair / Excluir conta + OTA */}
@@ -387,7 +391,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       </TouchableOpacity>
 
       <Text style={[styles.ver, { color: colors.muted }]}>
-        Vito {appVersion} · build OTA 01a1663
+        Vito {appVersion}
       </Text>
       </StaggerItem>
 
@@ -459,6 +463,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+      <AmbientGlassWash />
       <View style={styles.sbar}>
         <TouchableOpacity
           style={[styles.rb, { backgroundColor: colors.bg, borderColor: colors.hairline }]}

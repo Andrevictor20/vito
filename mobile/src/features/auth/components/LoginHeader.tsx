@@ -3,7 +3,6 @@ import {
   StatusBar,
   View,
   Text,
-  TouchableOpacity,
   StyleSheet,
   type StyleProp,
   type ViewStyle,
@@ -12,6 +11,9 @@ import {
 import { MascotVectorRig } from '../../../components/mascot/MascotVectorRig'
 import { HeadlineReel } from './HeadlineReel'
 import { SunIcon } from '../../../icons/AppGlyphs'
+import { VitoGlassSurface } from '../../../components/glass'
+import { hapticFeedback } from '../../../theme/motion'
+import { PressableScale } from '../../../theme/vitoMotion'
 import { loginPalette } from '../utils/loginPalette'
 import { headlineColor, type DemoTone } from '../demo/demoScenes'
 
@@ -44,6 +46,7 @@ export const LoginHeader: React.FC<LoginHeaderProps> = ({
 
   const handleThemePress = useCallback(
     (e: { nativeEvent?: { pageX?: number; pageY?: number } }) => {
+      void hapticFeedback.light()
       const x = e?.nativeEvent?.pageX
       const y = e?.nativeEvent?.pageY
       if (typeof x === 'number' && typeof y === 'number') {
@@ -70,23 +73,21 @@ export const LoginHeader: React.FC<LoginHeaderProps> = ({
           </Text>
         </View>
 
-        <TouchableOpacity
+        <PressableScale
           testID="lg-th-tgl"
-          style={[
-            styles.themeButton,
-            {
-              backgroundColor: palette.surf,
-              borderColor: palette.line,
-            },
-          ]}
           onPress={handleThemePress}
-          activeOpacity={0.75}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           accessibilityRole="button"
           accessibilityLabel="Alternar tema claro ou escuro"
         >
-          <SunIcon color={palette.ink} size={18} />
-        </TouchableOpacity>
+          <VitoGlassSurface
+            variant="chip"
+            borderRadius={THEME_BTN_SIZE / 2}
+            style={styles.themeButton}
+          >
+            <SunIcon color={palette.ink} size={18} />
+          </VitoGlassSurface>
+        </PressableScale>
       </View>
 
       <View style={styles.titleBlock}>
@@ -133,8 +134,6 @@ const styles = StyleSheet.create({
   themeButton: {
     width: THEME_BTN_SIZE,
     height: THEME_BTN_SIZE,
-    borderRadius: THEME_BTN_SIZE / 2,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   } as ViewStyle,

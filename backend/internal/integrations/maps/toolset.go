@@ -64,7 +64,7 @@ func (t *MapsCommuteToolset) Execute(ctx context.Context, execCtx *domain.ToolEx
 	}
 
 	switch operation {
-	case "check_route":
+	case "check_route", "compute_route":
 		est, err := t.svc.CheckRoute(ctx, userID, params.Origin, params.Destination)
 		if err != nil {
 			return nil, err
@@ -72,9 +72,10 @@ func (t *MapsCommuteToolset) Execute(ctx context.Context, execCtx *domain.ToolEx
 		return &domain.ToolExecutionResult{
 			Status:        "COMPLETED",
 			Data:          est,
+			Cards:         []domain.ChatCard{buildRouteMapCard(est, "")},
 			SummaryForLLM: fmt.Sprintf("Trajeto estimado: %s (fonte: %s).", est.Summary, est.CacheSource),
 		}, nil
-	case "leave_alert":
+	case "leave_alert", "departure_time":
 		startAt, err := time.Parse(time.RFC3339, strings.TrimSpace(params.EventStart))
 		if err != nil {
 			return nil, fmt.Errorf("event_start deve estar em RFC3339: %w", err)
@@ -83,15 +84,42 @@ func (t *MapsCommuteToolset) Execute(ctx context.Context, execCtx *domain.ToolEx
 		if err != nil {
 			return nil, err
 		}
+		leaveISO := leaveAt.Format(time.RFC3339)
 		return &domain.ToolExecutionResult{
 			Status: "COMPLETED",
 			Data: map[string]any{
-				"leave_at": leaveAt.Format(time.RFC3339),
+				"leave_at": leaveISO,
 				"route":    est,
 			},
+			Cards:         []domain.ChatCard{buildRouteMapCard(est, leaveISO)},
 			SummaryForLLM: fmt.Sprintf("Saia às %s (%s de trânsito).", leaveAt.Local().Format("15:04"), est.Summary),
 		}, nil
 	default:
 		return nil, fmt.Errorf("operação desconhecida no maps_commute: %s", operation)
+	}
+}
+
+func buildRouteMapCard(est *RouteEstimate, leaveAt string) domain.ChatCard {
+	if est == nil {
+		return domain.ChatCard{Type: "route_map", Title: "Rota estimada"}
+	}
+	id := "route-" + RoundLocationKey(est.Origin) + "-" + RoundLocationKey(est.Destination)
+	data := map[string]any{
+		"origin":          est.Origin,
+		"destination":     est.Destination,
+		"duration_sec":    est.DurationSec,
+		"distance_meters": est.DistanceMeters,
+		"summary":         est.Summary,
+		"cache_source":    est.CacheSource,
+	}
+	if leaveAt != "" {
+		data["leave_at"] = leaveAt
+	}
+	return domain.ChatCard{
+		ID:       id,
+		Type:     "route_map",
+		Title:    fmt.Sprintf("%s → %s", est.Origin, est.Destination),
+		Subtitle: est.Summary,
+		Data:     data,
 	}
 }

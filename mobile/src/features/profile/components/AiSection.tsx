@@ -1,8 +1,9 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
+import { VitoGlassSurface } from '../../../components/glass';
 import { useTheme } from '../../../context/ThemeContext';
-import { tokens } from '../../../theme/tokens';
+import { tokens, v5Radii } from '../../../theme/tokens';
 import type { AIProviderKey, UserAIProvider } from '../../../types/aiProviders';
 import { summarizeOwnProviders } from '../../../services/ai/aiProviderCatalog';
 import { AiProviderLogoStack } from './ai/AiProviderLogo';
@@ -29,7 +30,7 @@ export const AiSection: React.FC<AiSectionProps> = ({
   return (
     <>
       <Text style={[styles.lbl, { color: colors.muted }]}>Inteligência artificial</Text>
-      <View style={[styles.lst, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
+      <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.lst}>
         <TouchableOpacity
           style={styles.li}
           onPress={onPressProviders}
@@ -67,7 +68,7 @@ export const AiSection: React.FC<AiSectionProps> = ({
           </View>
           <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
         </TouchableOpacity>
-      </View>
+      </VitoGlassSurface>
     </>
   );
 };
@@ -84,8 +85,6 @@ const styles = StyleSheet.create({
   },
   lst: {
     borderRadius: 22,
-    borderWidth: 1,
-    overflow: 'hidden',
     marginBottom: 6,
   },
   li: {

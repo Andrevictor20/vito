@@ -87,6 +87,7 @@ type ToolExecutionResult struct {
 	Status                string         `json:"status"` // "COMPLETED", "AWAITING_USER_CONFIRMATION", "ERROR"
 	Data                  any            `json:"data,omitempty"`
 	SummaryForLLM         string         `json:"summary_for_llm"`
+	SummaryForUser        string         `json:"summary_for_user,omitempty"`
 	Cards                 []ChatCard     `json:"cards,omitempty"`
 	Sources               []SearchSource `json:"sources,omitempty"`
 	MarksContextAsTainted bool           `json:"marks_context_as_tainted,omitempty"`
@@ -106,7 +107,7 @@ type SearchSource struct {
 // ChatCard representa um card estruturado renderizável no chat (Mobile e Desktop).
 type ChatCard struct {
 	ID          string         `json:"id"`
-	Type        string         `json:"type"` // "event", "todo", "booking", "meeting", "trigger", "pending", "gmail", "whatsapp"
+	Type        string         `json:"type"` // "event", "todo", "booking", "meeting", "trigger", "pending", "gmail", "whatsapp", "route_map"
 	Title       string         `json:"title"`
 	Subtitle    string         `json:"subtitle,omitempty"`
 	ActionLabel string         `json:"action_label,omitempty"`
@@ -114,6 +115,7 @@ type ChatCard struct {
 	Confirm     bool           `json:"confirm,omitempty"`
 	Dismiss     bool           `json:"dismiss,omitempty"`
 	InputSchema map[string]any `json:"input_schema,omitempty"`
+	Data        map[string]any `json:"data,omitempty"`
 }
 
 // DomainToolset é a interface implementada por cada uma das 9 Macro-Ferramentas.

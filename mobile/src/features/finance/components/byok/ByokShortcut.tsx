@@ -1,6 +1,8 @@
 import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
+import { VitoGlassSurface } from '../../../../components/glass';
+import { PressableScale } from '../../../../theme/vitoMotion';
 import { useTheme } from '../../../../context/ThemeContext';
 import { tokens } from '../../../../theme/tokens';
 import type { useByokSetup } from '../../hooks/useByokSetup';
@@ -20,43 +22,43 @@ export const ByokShortcut: React.FC<{ setup: Setup }> = ({ setup: s }) => {
       <Text style={[styles.sub, { color: colors.muted }]}>Suas chaves Pluggy já estão guardadas neste celular.</Text>
 
       <View style={styles.cards}>
-        <TouchableOpacity
-          style={[styles.card, { borderColor: colors.line, backgroundColor: colors.bg }]}
+        <PressableScale
           onPress={() => void s.openConnectWidget()}
           disabled={s.busy}
-          activeOpacity={0.8}
           accessibilityRole="button"
           accessibilityLabel="Conectar bancos no Vito"
         >
-          <View style={[styles.chip, { backgroundColor: finBg }]}>
-            <ProtoUiIcon name="account-balance" size={20} color={fin} />
-          </View>
-          <View style={styles.cardBody}>
-            <Text style={[styles.cardTitle, { color: colors.ink }]}>Conectar ou trocar banco</Text>
-            <Text style={[styles.cardMeta, { color: colors.muted }]}>Abre o Pluggy Connect direto no Vito</Text>
-          </View>
-        </TouchableOpacity>
+          <VitoGlassSurface variant="card" borderRadius={20} style={styles.card}>
+            <View style={[styles.chip, { backgroundColor: finBg }]}>
+              <ProtoUiIcon name="account-balance" size={20} color={fin} />
+            </View>
+            <View style={styles.cardBody}>
+              <Text style={[styles.cardTitle, { color: colors.ink }]}>Conectar ou trocar banco</Text>
+              <Text style={[styles.cardMeta, { color: colors.muted }]}>Escolha um novo banco com segurança</Text>
+            </View>
+          </VitoGlassSurface>
+        </PressableScale>
 
-        <TouchableOpacity
-          style={[styles.card, { borderColor: colors.line, backgroundColor: colors.bg }]}
+        <PressableScale
           onPress={s.syncNow}
           disabled={s.busy}
-          activeOpacity={0.8}
           accessibilityRole="button"
           accessibilityLabel="Sincronizar no Vito"
         >
-          <View style={[styles.chip, { backgroundColor: finBg }]}>
-            {s.busy ? (
-              <ActivityIndicator size="small" color={fin} />
-            ) : (
-              <ProtoUiIcon name="account-balance" size={20} color={fin} />
-            )}
-          </View>
-          <View style={styles.cardBody}>
-            <Text style={[styles.cardTitle, { color: colors.ink }]}>Sincronizar no Vito</Text>
-            <Text style={[styles.cardMeta, { color: colors.muted }]}>Etapa 3 · um toque</Text>
-          </View>
-        </TouchableOpacity>
+          <VitoGlassSurface variant="card" borderRadius={20} style={styles.card}>
+            <View style={[styles.chip, { backgroundColor: finBg }]}>
+              {s.busy ? (
+                <ActivityIndicator size="small" color={fin} />
+              ) : (
+                <ProtoUiIcon name="sync" size={20} color={fin} />
+              )}
+            </View>
+            <View style={styles.cardBody}>
+              <Text style={[styles.cardTitle, { color: colors.ink }]}>Atualizar contas agora</Text>
+              <Text style={[styles.cardMeta, { color: colors.muted }]}>Importar saldos e extrato em um toque</Text>
+            </View>
+          </VitoGlassSurface>
+        </PressableScale>
       </View>
 
       <View style={styles.kmeta}>
@@ -94,8 +96,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    borderWidth: 1,
-    borderRadius: 18,
     padding: 14,
   },
   chip: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },

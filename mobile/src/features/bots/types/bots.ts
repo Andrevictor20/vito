@@ -69,6 +69,95 @@ export interface BotMemoryItem {
   created_at: string;
 }
 
+export type BotStructuredResultKind =
+  | 'price'
+  | 'news'
+  | 'commute'
+  | 'finance'
+  | 'agenda'
+  | 'general';
+
+export interface BotPriceOffer {
+  store: string;
+  price?: number;
+  display: string;
+  installment?: string;
+  url?: string;
+}
+
+export interface BotPricePoint {
+  label: string;
+  value: number;
+  at?: string;
+}
+
+export interface BotPriceResult {
+  item_name?: string;
+  currency?: string;
+  best_price?: number;
+  best_display?: string;
+  target_price?: number;
+  target_display?: string;
+  delta_percent?: number;
+  best_store?: string;
+  offers?: BotPriceOffer[];
+  history?: BotPricePoint[];
+}
+
+export interface BotNewsItem {
+  title: string;
+  source?: string;
+  summary?: string;
+  url?: string;
+  published_at?: string;
+  tag?: string;
+}
+
+export interface BotCommuteResult {
+  origin?: string;
+  destination?: string;
+  duration_sec?: number;
+  distance_meters?: number;
+  summary?: string;
+  leave_at?: string;
+  origin_lat?: number;
+  origin_lng?: number;
+  dest_lat?: number;
+  dest_lng?: number;
+  traffic_status?: string;
+}
+
+export interface BotFinanceMetric {
+  label: string;
+  value: string;
+  tone?: 'positive' | 'negative' | 'neutral';
+}
+
+export interface BotFinanceResult {
+  headline_label?: string;
+  headline_value?: string;
+  limit_label?: string;
+  progress_ratio?: number;
+  items?: BotFinanceMetric[];
+}
+
+export interface BotAgendaItem {
+  time?: string;
+  title: string;
+  subtitle?: string;
+  status?: string;
+}
+
+export interface BotStructuredResult {
+  kind: BotStructuredResultKind;
+  updated_at?: string;
+  price?: BotPriceResult;
+  news?: BotNewsItem[];
+  commute?: BotCommuteResult;
+  finance?: BotFinanceResult;
+  agenda?: BotAgendaItem[];
+}
+
 export interface BotRunReport {
   id: string;
   bot_id: string;
@@ -79,6 +168,7 @@ export interface BotRunReport {
   actions_done: string[];
   pending: string[];
   cant: string[];
+  structured?: BotStructuredResult;
 }
 
 export interface Bot {
@@ -105,6 +195,7 @@ export interface Bot {
   actions_summary?: string;
   last_line?: string;
   last_run_at?: string;
+  last_structured?: BotStructuredResult;
   failure_count?: number;
   runs?: BotRunReport[];
   memories?: BotMemoryItem[];

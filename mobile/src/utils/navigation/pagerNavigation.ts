@@ -37,6 +37,63 @@ export function calculateScrollTarget(tab: MainTabType, screenWidth: number): nu
 }
 
 /**
+ * Aplica resistência elástica (rubber-band) progressiva quando o progresso
+ * ultrapassa os limites [min, max] do pager.
+ */
+export function clampWithRubberBand(
+  value: number,
+  min: number,
+  max: number,
+  factor = 0.24
+): number {
+  'worklet';
+  if (!Number.isFinite(value)) return min;
+  if (value < min) {
+    const excess = min - value;
+    return min - (excess * factor) / (1 + excess * 0.6);
+  }
+  if (value > max) {
+    const excess = value - max;
+    return max + (excess * factor) / (1 + excess * 0.6);
+  }
+  return value;
+}
+
+/**
+ * Resolve o índice alvo de um swipe horizontal contínuo considerando deslocamento,
+ * velocidade do dedo e proteção contra pulo acidental de múltiplas abas.
+ */
+export function resolveSwipeTargetIndex(params: {
+  startIndex: number;
+  currentProgress: number;
+  velocityX: number;
+  pageWidth: number;
+  count: number;
+  distanceThreshold?: number;
+  velocityThreshold?: number;
+}): number {
+  'worklet';
+  const maxIndex = Math.max(0, params.count - 1);
+  if (maxIndex === 0) return 0;
+
+  const start = Math.max(0, Math.min(maxIndex, Math.round(params.startIndex)));
+  const distanceThreshold = params.distanceThreshold ?? 0.22;
+  const velocityThreshold = params.velocityThreshold ?? 480;
+  const delta = params.currentProgress - start;
+
+  let target = start;
+  if (delta > distanceThreshold || params.velocityX < -velocityThreshold) {
+    target = start + 1;
+  } else if (delta < -distanceThreshold || params.velocityX > velocityThreshold) {
+    target = start - 1;
+  } else {
+    target = Math.round(params.currentProgress);
+  }
+
+  return Math.max(0, Math.min(maxIndex, Math.max(start - 1, Math.min(start + 1, target))));
+}
+
+/**
  * Avalia se o gesto de swipe horizontal deve ser temporariamente prevenido
  * (por exemplo, quando o usuário está digitando no chat ou interagindo com modal/sub-tela).
  */

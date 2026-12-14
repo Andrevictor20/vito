@@ -9,9 +9,11 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
+import { useSharedValue } from 'react-native-reanimated';
 import { AdaptivePager, AdaptivePagerRef } from '../components/common/AdaptivePager';
 import { ErrorBoundary } from '../components/common/ErrorBoundary';
 import { DOCK_TABS, FloatingTabBar, type DockTabType } from '../components/common/FloatingTabBar';
+import { AmbientGlassWash } from '../components/glass';
 import { HeaderRoundButton, SubScreenHeader } from '../components/common/Header';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -75,6 +77,7 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
 
   const chatRef = useRef<ChatScreenRef>(null);
   const pagerRef = useRef<AdaptivePagerRef>(null);
+  const pagerProgress = useSharedValue(0);
   const { width: windowWidth } = useWindowDimensions();
   const [containerWidth, setContainerWidth] = useState(windowWidth || 390);
   const profileInitials = useMemo(() => getInitials(user?.name), [user?.name]);
@@ -339,12 +342,14 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
         }
       }}
     >
+      <AmbientGlassWash />
       <AdaptivePager
         ref={pagerRef}
         style={styles.pager}
         initialPage={0}
         scrollEnabled={pagerScrollEnabled}
         onPageSelected={handlePageSelected}
+        progressSV={pagerProgress}
       >
         <View key="0" style={[styles.pageWrapper, { width: containerWidth }]} collapsable={false}>
           <ErrorBoundary
@@ -406,6 +411,7 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
         reduceMotion={reduceMotion}
         style={[styles.overlaySubScreen, { backgroundColor: colors.bg }]}
       >
+        <AmbientGlassWash />
         <SubScreenHeader
           title="Agendamentos"
           subtitle="Links e votações de horário"
@@ -432,6 +438,7 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
         reduceMotion={reduceMotion}
         style={[styles.overlaySubScreen, { backgroundColor: colors.bg }]}
       >
+        <AmbientGlassWash />
         <SubScreenHeader
           title="Perfil"
           subtitle="Conta, autonomia e integrações"
@@ -450,12 +457,14 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
         reduceMotion={reduceMotion}
         style={[styles.overlaySubScreen, { backgroundColor: colors.bg }]}
       >
+        <AmbientGlassWash />
         <NotificationsScreen onBack={() => setOverlaySubScreen(null)} />
       </SectionTransition>
 
       <FloatingTabBar
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
+        pagerProgress={pagerProgress}
         visible={!keyboardOpen && overlaySubScreen === null && !inAgendaSubView && !inTriggersSubView}
       />
 

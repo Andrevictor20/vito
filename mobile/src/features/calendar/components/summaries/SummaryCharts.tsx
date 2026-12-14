@@ -31,10 +31,11 @@ const AnimatedSummaryBarColumn: React.FC<{
   item: SummaryBarDatum;
   index: number;
   heightPx: number;
+  compact: boolean;
   selectable: boolean;
   replayKey: number;
   onPress?: () => void;
-}> = ({ item, index, heightPx, selectable, replayKey, onPress }) => {
+}> = ({ item, index, heightPx, compact, selectable, replayKey, onPress }) => {
   const { colors, isDark } = useTheme();
   const reduceMotion = useReduceMotion();
   const { active, enterCount } = useScreenFocus();
@@ -97,7 +98,10 @@ const AnimatedSummaryBarColumn: React.FC<{
           style={[
             styles.barTopText,
             tabularNumbers,
-            { color: isActiveBar ? colors.ink : colors.muted },
+            {
+              color: isActiveBar ? colors.ink : colors.muted,
+              backgroundColor: isDark ? 'rgba(24,24,27,0.72)' : 'rgba(255,255,255,0.82)',
+            },
             topStyle,
           ]}
           numberOfLines={1}
@@ -110,6 +114,7 @@ const AnimatedSummaryBarColumn: React.FC<{
       <Animated.View
         style={[
           styles.barPill,
+          { maxWidth: compact ? 22 : 34 },
           !hasValue && styles.barPillEmpty,
           { height: heightPx, backgroundColor: isActiveBar ? colors.blue : inactiveBg },
           barStyle,
@@ -189,11 +194,11 @@ export const SummaryInteractiveBars: React.FC<{
   const { colors, isDark } = useTheme();
   if (items.length === 0) return null;
 
-  const maxBarH = compact ? 58 : 84;
-  const labelFooterH = 22;
+  const maxBarH = compact ? 64 : 88;
+  const labelFooterH = 24;
   const maxVal = Math.max(0.5, ...items.map((i) => i.value));
   const avgVal = items.reduce((sum, i) => sum + i.value, 0) / items.length;
-  const avgBottom = Math.round((avgVal / maxVal) * maxBarH) + labelFooterH;
+  const avgBottom = Math.round((avgVal / maxVal) * maxBarH) + labelFooterH + 6;
   const avgFormatted = `${avgVal.toFixed(1).replace('.', ',')}h`;
 
   return (
@@ -203,7 +208,7 @@ export const SummaryInteractiveBars: React.FC<{
           <View style={[styles.avgHeaderPill, { backgroundColor: withHexAlpha(colors.ink, isDark ? 0.1 : 0.06) }]}>
             <View style={[styles.avgDashSample, { borderTopColor: withHexAlpha(colors.muted, 0.8) }]} />
             <Text style={[styles.avgLabel, tabularNumbers, { color: colors.muted }]}>
-              média · {avgFormatted}
+              média · {avgFormatted}/sem
             </Text>
           </View>
         </View>
@@ -215,7 +220,7 @@ export const SummaryInteractiveBars: React.FC<{
             pointerEvents="none"
             style={[
               styles.gridLine,
-              { bottom: Math.round(maxBarH * 0.5) + labelFooterH, borderTopColor: withHexAlpha(colors.line, 0.7) },
+              { bottom: Math.round(maxBarH * 0.5) + labelFooterH + 6, borderTopColor: withHexAlpha(colors.line, 0.7) },
             ]}
           />
         ) : null}
@@ -238,6 +243,7 @@ export const SummaryInteractiveBars: React.FC<{
               item={item}
               index={idx}
               heightPx={barH}
+              compact={compact}
               selectable={selectable}
               replayKey={replayKey}
               onPress={onSelectIndex ? () => onSelectIndex(idx) : undefined}
@@ -253,18 +259,18 @@ const styles = StyleSheet.create({
   avgHeaderRow: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 10, marginBottom: -4 },
   avgHeaderPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
   avgDashSample: { width: 12, borderTopWidth: 1.5, borderStyle: 'dashed' },
-  barsWrap: { flexDirection: 'row', alignItems: 'flex-end', gap: 10, height: 140, paddingTop: 22, marginTop: 12, position: 'relative' },
-  barsWrapSm: { height: 110, gap: 7, paddingTop: 20 },
+  barsWrap: { flexDirection: 'row', alignItems: 'flex-end', gap: 10, height: 172, paddingTop: 28, marginTop: 12, position: 'relative' },
+  barsWrapSm: { height: 146, gap: 6, paddingTop: 26 },
   barsWrapWithAvg: { marginTop: 8 },
   gridLine: { position: 'absolute', left: 0, right: 0, borderTopWidth: 1, borderStyle: 'dashed', zIndex: 0 },
-  barCol: { flex: 1, height: '100%', justifyContent: 'flex-end', alignItems: 'center', gap: 5, minWidth: 0, zIndex: 2 },
-  barTopText: { fontFamily: 'Geist_500Medium', fontSize: 11 },
-  barTopSpacer: { height: 15 },
-  barPill: { width: '100%', maxWidth: 46, borderTopLeftRadius: 12, borderTopRightRadius: 12, borderBottomLeftRadius: 6, borderBottomRightRadius: 6, overflow: 'hidden' },
-  barPillEmpty: { borderRadius: 3 },
-  barLblWrap: { alignItems: 'center', height: 18 },
+  barCol: { flex: 1, height: '100%', justifyContent: 'flex-end', alignItems: 'center', gap: 6, minWidth: 0, zIndex: 2 },
+  barTopText: { fontFamily: 'Geist_500Medium', fontSize: 11, paddingHorizontal: 4, paddingVertical: 1, borderRadius: 6, overflow: 'hidden', zIndex: 3 },
+  barTopSpacer: { height: 18 },
+  barPill: { width: '100%', borderTopLeftRadius: 9, borderTopRightRadius: 9, borderBottomLeftRadius: 4, borderBottomRightRadius: 4, overflow: 'hidden' },
+  barPillEmpty: { borderRadius: 2 },
+  barLblWrap: { alignItems: 'center', height: 24, justifyContent: 'center' },
   barLbl: { fontSize: 11 },
-  barTodayDot: { width: 4, height: 4, borderRadius: 2, marginTop: 1 },
-  avgLine: { position: 'absolute', left: 0, right: 0, borderTopWidth: 1.5, borderStyle: 'dashed', zIndex: 1 },
+  barTodayDot: { width: 4, height: 4, borderRadius: 2, marginTop: 2 },
+  avgLine: { position: 'absolute', left: 0, right: 0, borderTopWidth: 1.5, borderStyle: 'dashed', zIndex: 0 },
   avgLabel: { fontFamily: 'Geist_500Medium', fontSize: 10.5 },
 });

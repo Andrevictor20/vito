@@ -8,6 +8,7 @@ import { ChatStructuredCards } from './cards/ChatStructuredCards';
 import { FormattedChatMessageText } from './FormattedChatMessageText';
 import { ChatMessageActionBar } from './ChatMessageActionBar';
 import { ThinkingProcessAccordion } from './ThinkingProcessAccordion';
+import { sanitizeChatDisplayText } from '../utils/chatMessageBuilder';
 import { navigateToAiProviders } from '../../../navigation/navigationRef';
 
 interface ChatMessageBubbleProps {
@@ -43,16 +44,17 @@ const ChatMessageBubbleComponent: React.FC<ChatMessageBubbleProps> = ({
   }, [message.text]);
 
   const displayText = React.useMemo(() => {
+    const baseText = isUser ? message.text : sanitizeChatDisplayText(message.text);
     if (!message.whatsapp_message && !message.gmail_message) {
-      return message.text;
+      return baseText;
     }
-    const lines = message.text.split('\n').filter((l) => l.trim().length > 0);
+    const lines = baseText.split('\n').filter((l) => l.trim().length > 0);
     const firstLine = lines[0] || '';
-    if (message.text.includes('Posso enviar?') && lines.length > 1) {
+    if (baseText.includes('Posso enviar?') && lines.length > 1) {
       return `${firstLine}\n\nPosso enviar?`;
     }
     return firstLine;
-  }, [message.text, message.whatsapp_message, message.gmail_message]);
+  }, [isUser, message.text, message.whatsapp_message, message.gmail_message]);
 
   const handleStartEdit = () => {
     if (disabled) return;

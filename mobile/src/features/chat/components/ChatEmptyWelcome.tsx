@@ -1,11 +1,23 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import Animated, {
+  Extrapolation,
+  cancelAnimation,
+  interpolate,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withSpring,
+} from 'react-native-reanimated';
 import { useTheme } from '../../../context/ThemeContext';
 import { useMascotSkin } from '../../../context/MascotSkinContext';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
-import { MOTION_CURVES, hapticFeedback } from '../../../theme/motion';
-import { useReduceMotion } from '../../../theme/vitoMotion';
+import { VitoGlassSurface } from '../../../components/glass';
+import { useOptionalHomeDataContext } from '../../../navigation/HomeDataProvider';
+import { hapticFeedback, springs } from '../../../theme/motion';
+import { PressableScale, useReduceMotion } from '../../../theme/vitoMotion';
 import { VitoMascot } from '../../../components/common/VitoMascot';
+import { buildContextualIdeaCards } from '../utils/chatIdeasDeckMotion';
 import { ChatIdeasDeck } from './ChatIdeasDeck';
 
 const HERO_CYCLE_STATES = ['gentleman', 'happy', 'curious', 'dance', 'idle'] as const;
@@ -31,34 +43,71 @@ export const ChatEmptyWelcome: React.FC<ChatEmptyWelcomeProps> = ({
 }) => {
   const { colors } = useTheme();
   const { skin } = useMascotSkin();
+  const home = useOptionalHomeDataContext();
   const reduceMotion = useReduceMotion();
   const [heroIndex, setHeroIndex] = useState(0);
-  const heroAnim = useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
-  const deckAnim = useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
+  const heroAnim = useSharedValue(reduceMotion ? 1 : 0);
+  const deckAnim = useSharedValue(reduceMotion ? 1 : 0);
 
   useEffect(() => {
+    cancelAnimation(heroAnim);
+    cancelAnimation(deckAnim);
     if (reduceMotion) {
-      heroAnim.setValue(1);
-      deckAnim.setValue(1);
+      heroAnim.value = 1;
+      deckAnim.value = 1;
       return;
     }
-    heroAnim.setValue(0);
-    deckAnim.setValue(0);
-    Animated.stagger(70, [
-      Animated.timing(heroAnim, {
-        toValue: 1,
-        duration: 620,
-        easing: Easing.bezier(...MOTION_CURVES.q),
-        useNativeDriver: true,
-      }),
-      Animated.timing(deckAnim, {
-        toValue: 1,
-        duration: 620,
-        easing: Easing.bezier(...MOTION_CURVES.q),
-        useNativeDriver: true,
-      }),
-    ]).start();
+    heroAnim.value = 0;
+    deckAnim.value = 0;
+    heroAnim.value = withSpring(1, springs.entrance);
+    deckAnim.value = withDelay(70, withSpring(1, springs.entrance));
+    return () => {
+      cancelAnimation(heroAnim);
+      cancelAnimation(deckAnim);
+    };
   }, [reduceMotion, heroAnim, deckAnim]);
+
+  const contextualCards = useMemo(() => {
+    const dayEvents = home?.dayEvents ?? [];
+    const todos = home?.todos ?? [];
+    const pendingTodos = todos.filter((t) => t.status !== 'completed');
+    const dayStart = new Date();
+    dayStart.setHours(0, 0, 0, 0);
+    const overdueTodos = pendingTodos.filter((t) => {
+      if (!t.due_date) return false;
+      const ms = new Date(t.due_date.length === 10 ? `${t.due_date}T23:59:59` : t.due_date).getTime();
+      return !Number.isNaN(ms) && ms < dayStart.getTime();
+    });
+    const nowMs = Date.now();
+    const upcomingToday = dayEvents
+      .filter((ev) => {
+        const ms = new Date(ev.start_at).getTime();
+        return !Number.isNaN(ms) && ms >= nowMs - 15 * 60_000;
+      })
+      .sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime())[0] ?? dayEvents[0];
+    const nextEventTime = upcomingToday?.start_at
+      ? new Date(upcomingToday.start_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+      : undefined;
+
+    return buildContextualIdeaCards({
+      dayEventsCount: dayEvents.length,
+      nextEventTitle: upcomingToday?.title,
+      nextEventTime,
+      pendingTodosCount: pendingTodos.length,
+      overdueTodosCount: overdueTodos.length,
+      pendingActionsCount,
+    });
+  }, [home?.dayEvents, home?.todos, pendingActionsCount]);
+
+  const heroAnimStyle = useAnimatedStyle(() => ({
+    opacity: heroAnim.value,
+    transform: [{ translateY: interpolate(heroAnim.value, [0, 1], [10, 0], Extrapolation.CLAMP) }],
+  }));
+
+  const deckAnimStyle = useAnimatedStyle(() => ({
+    opacity: deckAnim.value,
+    transform: [{ translateY: interpolate(deckAnim.value, [0, 1], [10, 0], Extrapolation.CLAMP) }],
+  }));
 
   const currentHeroState: HeroMascotState = HERO_CYCLE_STATES[heroIndex];
   const mascotStateProp = loading ? 'thinking' : currentHeroState;
@@ -72,47 +121,29 @@ export const ChatEmptyWelcome: React.FC<ChatEmptyWelcomeProps> = ({
 
   return (
     <View style={styles.cheroContainer}>
-      <Animated.View
-        style={[
-          styles.heroBlock,
-          {
-            opacity: heroAnim,
-            transform: [
-              {
-                translateY: heroAnim.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [10, 0],
-                }),
-              },
-            ],
-          },
-        ]}
-      >
+      <Animated.View style={[styles.heroBlock, heroAnimStyle]}>
         {pendingActionsCount > 0 && onOpenPendingActions && (
-          <TouchableOpacity
-            style={[
-              styles.pendingPill,
-              { backgroundColor: colors.blueBg, borderColor: colors.hairline },
-            ]}
+          <PressableScale
             onPress={onOpenPendingActions}
-            activeOpacity={0.82}
             accessibilityRole="button"
             accessibilityLabel={`${pendingActionsCount} ações aguardando você`}
+            style={styles.pendingPillWrap}
           >
-            <ProtoUiIcon name="auto-awesome" size={14} color={colors.blue} />
-            <Text style={[styles.pendingPillText, { color: colors.blue }]}>
-              {pendingActionsCount === 1
-                ? '1 ação aguardando você →'
-                : `${pendingActionsCount} ações aguardando você →`}
-            </Text>
-          </TouchableOpacity>
+            <VitoGlassSurface variant="chip" borderRadius={999} style={styles.pendingPill}>
+              <ProtoUiIcon name="auto-awesome" size={14} color={colors.blue} />
+              <Text style={[styles.pendingPillText, { color: colors.blue }]}>
+                {pendingActionsCount === 1
+                  ? '1 ação aguardando você →'
+                  : `${pendingActionsCount} ações aguardando você →`}
+              </Text>
+            </VitoGlassSurface>
+          </PressableScale>
         )}
 
-        <TouchableOpacity
+        <PressableScale
           style={styles.mascotWrapper}
           onPress={handleCycleHero}
           onLongPress={onOpenMascotStudio}
-          activeOpacity={0.85}
           accessibilityRole="button"
           accessibilityLabel="Interagir com o mascote Vito"
           testID="chero-rig"
@@ -124,24 +155,22 @@ export const ChatEmptyWelcome: React.FC<ChatEmptyWelcomeProps> = ({
             state={mascotStateProp}
             interactiveParts={false}
           />
-        </TouchableOpacity>
+        </PressableScale>
 
         {onOpenMascotStudio && (
-          <TouchableOpacity
-            style={[
-              styles.studioPill,
-              { backgroundColor: colors.surf, borderColor: colors.hairline },
-            ]}
+          <PressableScale
             onPress={onOpenMascotStudio}
-            activeOpacity={0.8}
             accessibilityRole="button"
             accessibilityLabel="Personalizar meu Vito"
+            style={styles.studioPillWrap}
           >
-            <ProtoUiIcon name="palette" size={12} color={colors.muted} />
-            <Text style={[styles.studioPillText, { color: colors.muted }]}>
-              Personalizar meu Vito
-            </Text>
-          </TouchableOpacity>
+            <VitoGlassSurface variant="chip" borderRadius={999} style={styles.studioPill}>
+              <ProtoUiIcon name="palette" size={12} color={colors.muted} />
+              <Text style={[styles.studioPillText, { color: colors.muted }]}>
+                Personalizar meu Vito
+              </Text>
+            </VitoGlassSurface>
+          </PressableScale>
         )}
 
         <Text style={[styles.heroTitle, { color: colors.ink }]}>
@@ -150,23 +179,12 @@ export const ChatEmptyWelcome: React.FC<ChatEmptyWelcomeProps> = ({
       </Animated.View>
 
       {onSelectIdea && (
-        <Animated.View
-          style={[
-            styles.deckWrap,
-            {
-              opacity: deckAnim,
-              transform: [
-                {
-                  translateY: deckAnim.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [10, 0],
-                  }),
-                },
-              ],
-            },
-          ]}
-        >
-          <ChatIdeasDeck onUseIdea={onSelectIdea} disabled={loading} />
+        <Animated.View style={[styles.deckWrap, deckAnimStyle]}>
+          <ChatIdeasDeck
+            cards={contextualCards}
+            onUseIdea={onSelectIdea}
+            disabled={loading}
+          />
         </Animated.View>
       )}
     </View>
@@ -205,20 +223,23 @@ const styles = StyleSheet.create({
     width: '100%',
     alignItems: 'center',
   },
+  pendingPillWrap: {
+    marginBottom: 12,
+  },
   pendingPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: 14,
     paddingVertical: 7,
-    borderRadius: 999,
-    borderWidth: 1,
-    marginBottom: 12,
   },
   pendingPillText: {
     fontFamily: 'Geist_500Medium',
     fontSize: 12.5,
     fontWeight: '500',
+  },
+  studioPillWrap: {
+    marginBottom: 8,
   },
   studioPill: {
     flexDirection: 'row',
@@ -226,9 +247,6 @@ const styles = StyleSheet.create({
     gap: 5,
     paddingHorizontal: 11,
     paddingVertical: 5,
-    borderRadius: 999,
-    borderWidth: 1,
-    marginBottom: 8,
   },
   studioPillText: {
     fontFamily: 'Geist_500Medium',

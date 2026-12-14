@@ -131,6 +131,12 @@ function normalizeRunReport(raw: unknown, fallbackBotId: string): BotRunReport {
       ? statusRaw
       : 'ok';
 
+  const structured =
+    (report?.structured as BotRunReport['structured']) ??
+    (r.structured && typeof r.structured === 'object'
+      ? (r.structured as BotRunReport['structured'])
+      : undefined);
+
   return {
     id: asString(r.id) || `${fallbackBotId}-${asString(r.triggered_at) || Date.now()}`,
     bot_id: asString(r.bot_id, fallbackBotId),
@@ -141,6 +147,7 @@ function normalizeRunReport(raw: unknown, fallbackBotId: string): BotRunReport {
     actions_done: asStringArray(report?.did ?? r.actions_done),
     pending: asStringArray(report?.waiting ?? r.pending),
     cant: asStringArray(report?.cant ?? r.cant),
+    structured,
   };
 }
 
@@ -186,6 +193,13 @@ export function normalizeBot(raw: unknown): Bot {
     last_line: asString(r.last_line) || asString(lastObj?.summary) || undefined,
     last_run_at:
       asString(r.last_run_at) || asString(lastObj?.at) || asString(r.last_checked_at) || undefined,
+    last_structured:
+      (lastObj?.structured && typeof lastObj.structured === 'object'
+        ? (lastObj.structured as Bot['last_structured'])
+        : undefined) ??
+      (r.last_structured && typeof r.last_structured === 'object'
+        ? (r.last_structured as Bot['last_structured'])
+        : undefined),
     runs: runsSource ? runsSource.map((item) => normalizeRunReport(item, id)) : undefined,
     memories: Array.isArray(r.memories) ? r.memories : undefined,
   };

@@ -4,13 +4,15 @@ import {
   Platform,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
   type TextStyle,
   type ViewStyle,
 } from 'react-native'
 import { GoogleIcon } from '../../../icons/GoogleBrandLogos'
 import { MailIcon, WhatsAppGlyph } from '../../../icons/AppGlyphs'
+import { VitoGlassSurface } from '../../../components/glass'
+import { hapticFeedback } from '../../../theme/motion'
+import { PressableScale } from '../../../theme/vitoMotion'
 import { useTheme } from '../../../context/ThemeContext'
 import { loginPalette } from '../utils/loginPalette'
 import type { LegalDocKind } from './LegalDocModal'
@@ -41,11 +43,13 @@ export const AuthActionsFooter: React.FC<AuthActionsFooterProps> = ({
 
   return (
     <View style={styles.authFooter}>
-      <TouchableOpacity
+      <PressableScale
         testID="lg-google"
-        onPress={onGoogle}
+        onPress={() => {
+          void hapticFeedback.light()
+          onGoogle()
+        }}
         disabled={loading}
-        activeOpacity={0.86}
         accessibilityRole="button"
         accessibilityLabel="Continuar com Google"
         style={[
@@ -66,50 +70,48 @@ export const AuthActionsFooter: React.FC<AuthActionsFooterProps> = ({
         <Text style={[styles.primaryBtnText, { color: palette.bg }]}>
           Continuar com Google
         </Text>
-      </TouchableOpacity>
+      </PressableScale>
 
       <View style={styles.secRow}>
-        <TouchableOpacity
+        <PressableScale
           testID="lg-wa"
-          onPress={onWhatsApp}
+          onPress={() => {
+            void hapticFeedback.light()
+            onWhatsApp()
+          }}
           disabled={loading}
-          activeOpacity={0.82}
           accessibilityRole="button"
           accessibilityLabel="Entrar com WhatsApp"
-          style={[
-            styles.secBtn,
-            {
-              backgroundColor: palette.surf,
-              borderColor: palette.hairline,
-            },
-          ]}
+          containerStyle={styles.secBtnWrap}
+          style={styles.secBtnInner}
         >
-          <WhatsAppGlyph color={palette.wa} size={18} />
-          <Text style={[styles.secBtnText, { color: palette.ink }]}>
-            WhatsApp
-          </Text>
-        </TouchableOpacity>
+          <VitoGlassSurface variant="pill" borderRadius={999} style={styles.secBtn}>
+            <WhatsAppGlyph color={palette.wa} size={18} />
+            <Text style={[styles.secBtnText, { color: palette.ink }]} numberOfLines={1}>
+              WhatsApp
+            </Text>
+          </VitoGlassSurface>
+        </PressableScale>
 
-        <TouchableOpacity
+        <PressableScale
           testID="lg-mail"
-          onPress={onEmail}
+          onPress={() => {
+            void hapticFeedback.light()
+            onEmail()
+          }}
           disabled={loading}
-          activeOpacity={0.82}
           accessibilityRole="button"
           accessibilityLabel="Entrar com E-mail"
-          style={[
-            styles.secBtn,
-            {
-              backgroundColor: palette.surf,
-              borderColor: palette.hairline,
-            },
-          ]}
+          containerStyle={styles.secBtnWrap}
+          style={styles.secBtnInner}
         >
-          <MailIcon color={palette.ink} size={18} />
-          <Text style={[styles.secBtnText, { color: palette.ink }]}>
-            E-mail
-          </Text>
-        </TouchableOpacity>
+          <VitoGlassSurface variant="pill" borderRadius={999} style={styles.secBtn}>
+            <MailIcon color={palette.ink} size={18} />
+            <Text style={[styles.secBtnText, { color: palette.ink }]} numberOfLines={1}>
+              E-mail
+            </Text>
+          </VitoGlassSurface>
+        </PressableScale>
       </View>
 
       <Text style={[styles.legalText, { color: palette.muted }]}>
@@ -177,11 +179,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 10,
   } as ViewStyle,
-  secBtn: {
+  secBtnWrap: {
     flex: 1,
+    minWidth: 0,
+  } as ViewStyle,
+  secBtnInner: {
+    width: '100%',
+  } as ViewStyle,
+  secBtn: {
+    width: '100%',
     height: 48,
-    borderRadius: 999,
-    borderWidth: 1,
+    paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

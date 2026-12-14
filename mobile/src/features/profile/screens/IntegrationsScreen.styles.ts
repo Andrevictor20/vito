@@ -1,7 +1,7 @@
 import { StyleSheet } from 'react-native';
 
 export const integrationsStyles = StyleSheet.create({
-  safe: { flex: 1 },
+  safe: { flex: 1, position: 'relative' },
   sbar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -16,23 +16,21 @@ export const integrationsStyles = StyleSheet.create({
   sub: { fontFamily: 'Geist', fontSize: 13, marginTop: 1 },
   content: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 60 },
   searchBox: {
-    height: 44,
-    borderRadius: 14,
-    borderWidth: 1,
-    paddingHorizontal: 12,
+    height: 46,
+    paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
   searchInput: { flex: 1, fontSize: 14.5 },
   chipsRow: { gap: 8, paddingVertical: 12 },
-  chip: { height: 36, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, justifyContent: 'center' },
+  chip: { height: 36, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center' },
   chipText: { fontSize: 13, fontWeight: '600' },
   section: { marginTop: 12 },
   secHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, paddingHorizontal: 2 },
   secTitle: { fontSize: 15, fontWeight: '600' },
   secCount: { fontSize: 12.5, fontVariant: ['tabular-nums'] },
-  card: { borderRadius: 22, borderWidth: 1, overflow: 'hidden' },
+  card: { borderRadius: 22, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
   appIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   rowText: { flex: 1 },

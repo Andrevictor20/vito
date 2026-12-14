@@ -124,6 +124,9 @@ func TestMLY06_HardNegativesAndAmbiguousFallBackToADK(t *testing.T) {
 		{UserID: "u1", Channel: "app_mobile", Message: "Quanto eu poderia economizar se cortasse o ifood pela metade?"},
 		{UserID: "u1", Channel: "app_mobile", Message: "Olha meu Safe-to-Spend e me diz se cabe um jantar hoje com base na agenda"},
 		{UserID: "u1", Channel: "app_mobile", Message: "O que tenho na agenda hoje?", EffortOverride: "high"},
+		{UserID: "u1", Channel: "app_mobile", Message: "Qual desses celulares tem o processador mais forte, com base no Antutu?"},
+		{UserID: "u1", Channel: "app_mobile", Message: "Qual deles tem melhor câmera?"},
+		{UserID: "u1", Channel: "app_mobile", Message: "Compara esses dois"},
 	}
 
 	for _, req := range mustFallbackToADK {

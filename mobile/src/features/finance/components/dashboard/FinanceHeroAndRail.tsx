@@ -2,7 +2,7 @@ import React from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { BrandLogo } from '../../../../icons/IconRegistry';
-import { ScrollEdgeFade } from '../../../../components/glass';
+import { ScrollEdgeFade, VitoGlassSurface } from '../../../../components/glass';
 import { concentricRadius, tabularNumbers, v5Radii } from '../../../../theme/tokens';
 import { useTheme } from '../../../../context/ThemeContext';
 import { hapticFeedback } from '../../../../theme/motion';
@@ -19,6 +19,7 @@ interface FinanceHeroAndRailProps {
   accounts: FinanceAccount[];
   connections: FinanceConnection[];
   isPrivacyHidden: boolean;
+  compactOverview?: boolean;
   onPressConnections: () => void;
   onPressWealth?: () => void;
   onPressAddBank: () => void;
@@ -51,13 +52,13 @@ export const FinanceHeroAndRail: React.FC<FinanceHeroAndRailProps> = ({
   accounts,
   connections,
   isPrivacyHidden,
+  compactOverview = false,
   onPressConnections,
   onPressWealth,
   onPressAddBank,
   onSelectAccount,
 }) => {
   const { colors } = useTheme();
-  const [heroMode, setHeroMode] = React.useState<'cash' | 'wealth'>('cash');
   const { bankAccounts } = partitionBankAccounts(accounts);
   const currentMonth = MONTH_NAMES_LOWER[new Date().getMonth()];
 
@@ -82,44 +83,16 @@ export const FinanceHeroAndRail: React.FC<FinanceHeroAndRailProps> = ({
 
   return (
     <View>
-      {/* Bloco 1: .fx-hero (saldo aberto sem borda + pílula Saldo | Patrimônio + chip reserva) */}
       <View style={styles.hero}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-          <Text style={[styles.lab, { color: colors.muted }]}>
-            {heroMode === 'wealth' ? 'Patrimônio líquido' : 'Saldo em contas'}
-          </Text>
-          {wealthSummary && (
-            <View style={{ flexDirection: 'row', backgroundColor: colors.surf, borderRadius: 999, padding: 2 }}>
-              <TouchableOpacity
-                style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: heroMode === 'cash' ? colors.ink : 'transparent' }}
-                onPress={() => setHeroMode('cash')}
-              >
-                <Text style={{ fontSize: 11, fontWeight: '600', color: heroMode === 'cash' ? colors.bg : colors.muted }}>Saldo</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: heroMode === 'wealth' ? colors.ink : 'transparent' }}
-                onPress={() => setHeroMode('wealth')}
-              >
-                <Text style={{ fontSize: 11, fontWeight: '600', color: heroMode === 'wealth' ? colors.bg : colors.muted }}>Patrimônio</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-        </View>
+        <Text style={[styles.lab, { color: colors.muted }]}>Disponível agora</Text>
         <CountUpText
-          value={heroMode === 'wealth' && wealthSummary ? wealthSummary.net_worth : totalBalance}
+          value={totalBalance}
           decimals={2}
           prefix="R$ "
           privacyHidden={isPrivacyHidden}
           maskedText="R$ •••••"
           style={[styles.sal, tabularNumbers, { color: colors.ink }]}
         />
-        {wealthSummary && (wealthSummary.emergency_fund_months > 0 || heroMode === 'wealth') && onPressWealth && (
-          <TouchableOpacity onPress={onPressWealth} style={{ alignSelf: 'flex-start', marginBottom: 10, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: colors.surf }}>
-            <Text style={{ fontSize: 12, fontWeight: '600', color: colors.muted }}>
-              Reserva: {isPrivacyHidden ? '•• meses' : `${wealthSummary.emergency_fund_months.toFixed(1)} meses`} · Ver detalhes
-            </Text>
-          </TouchableOpacity>
-        )}
 
         <View style={styles.metaRow}>
           <View
@@ -170,7 +143,8 @@ export const FinanceHeroAndRail: React.FC<FinanceHeroAndRailProps> = ({
         </View>
       </View>
 
-      {/* Bloco 3: .fx-rail (carrossel horizontal de contas + botão + Adicionar banco) */}
+      {/* Bloco 3: .fx-rail (oculto no modo resumo compacto para evitar duplicar com a aba Contas) */}
+      {!compactOverview && (
       <View style={styles.railWrapper}>
       <ScrollView
         horizontal
@@ -188,16 +162,18 @@ export const FinanceHeroAndRail: React.FC<FinanceHeroAndRailProps> = ({
           const bankIconId = resolveBankIconId(acc.institution_name || brand.name);
 
           return (
-            <TouchableOpacity
+            <VitoGlassSurface
               key={acc.id || acc.pluggy_account_id || `acc_${idx}`}
-              style={[
-                styles.accCard,
-                { backgroundColor: colors.surf },
-                outdated && {
-                  borderWidth: 1.5,
-                  borderColor: withHexAlpha(colors.red, 0.45),
-                },
-              ]}
+              variant="card"
+              borderRadius={v5Radii.card}
+              style={
+                outdated
+                  ? { borderWidth: 1.5, borderColor: withHexAlpha(colors.red, 0.45) }
+                  : undefined
+              }
+            >
+            <TouchableOpacity
+              style={styles.accCard}
               onPress={() => {
                 hapticFeedback.light();
                 if (outdated) {
@@ -247,6 +223,7 @@ export const FinanceHeroAndRail: React.FC<FinanceHeroAndRailProps> = ({
                 {outdated ? 'Reconectar' : `${sharePct}% do saldo`}
               </Text>
             </TouchableOpacity>
+            </VitoGlassSurface>
           );
         })}
 
@@ -267,6 +244,7 @@ export const FinanceHeroAndRail: React.FC<FinanceHeroAndRailProps> = ({
       </ScrollView>
       <ScrollEdgeFade edge="right" size={32} maxOpacity={0.92} style={styles.railEdgeRight} />
       </View>
+      )}
     </View>
   );
 };

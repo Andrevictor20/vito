@@ -97,7 +97,7 @@ export const CanIBuySimulatorSheet: React.FC<CanIBuySimulatorSheetProps> = ({
               <Text style={[styles.verdict, { color: verdictColor }]}>{verdictLabel}</Text>
               <Text style={{ fontSize: 13.5, color: colors.ink }}>{result.summary}</Text>
               <Text style={{ fontSize: 12.5, color: colors.muted }}>
-                Safe-to-Spend: {maskBRL(isPrivacyHidden, formatBRL(result.safe_to_spend_before))} →{' '}
+                Livre por dia: {maskBRL(isPrivacyHidden, formatBRL(result.safe_to_spend_before))} →{' '}
                 {maskBRL(isPrivacyHidden, formatBRL(result.safe_to_spend_after))}/dia
               </Text>
               {result.recommended_card && (

@@ -9,6 +9,9 @@ import {
 } from 'react-native';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { AmbientGlassWash, VitoGlassSurface } from '../../../components/glass';
+import { PressableScale } from '../../../theme/vitoMotion';
+import { withHexAlpha } from '../../finance/utils/financeHelpers';
 import { tokens, MD3Shapes } from '../../../theme/tokens';
 import { useTheme } from '../../../context/ThemeContext';
 import { MonthBlock } from './MonthBlock';
@@ -114,49 +117,60 @@ export const FullMonthCalendarView: React.FC<FullMonthCalendarViewProps> = ({
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.bg }]} edges={['top', 'bottom']}>
+      <AmbientGlassWash />
       {/* Header Calendário Infinito */}
-      <View style={[styles.header, { borderBottomColor: colors.line }]}>
+      <View style={styles.header}>
         <View style={styles.headerLeft}>
-          <TouchableOpacity
-            style={[styles.backButton, { backgroundColor: colors.surf }]}
+          <PressableScale
             onPress={onBack}
             accessibilityRole="button"
             accessibilityLabel="Voltar para a agenda"
           >
-            <ProtoUiIcon name="arrow-back" size={20} color={colors.ink} />
-          </TouchableOpacity>
+            <VitoGlassSurface variant="chip" borderRadius={19} style={styles.backButton}>
+              <ProtoUiIcon name="arrow-back" size={20} color={colors.ink} />
+            </VitoGlassSurface>
+          </PressableScale>
           <Text style={[styles.headerTitle, { color: colors.ink }]}>
             {currentMonthTitle}
           </Text>
         </View>
 
         <View style={styles.headerRight}>
-          <TouchableOpacity
-            style={[styles.todayButton, { backgroundColor: colors.surf }]}
+          <PressableScale
             onPress={handleGoToday}
             accessibilityRole="button"
             accessibilityLabel="Ir para hoje"
           >
-            <Text style={[styles.todayButtonText, { color: colors.ink }]}>
-              Hoje
-            </Text>
-          </TouchableOpacity>
+            <VitoGlassSurface variant="chip" borderRadius={17} style={styles.todayButton}>
+              <Text style={[styles.todayButtonText, { color: colors.ink }]}>
+                Hoje
+              </Text>
+            </VitoGlassSurface>
+          </PressableScale>
 
           {onCreateEvent && (
-            <TouchableOpacity
+            <PressableScale
               style={[styles.addBtn, { backgroundColor: colors.ink }]}
               onPress={onCreateEvent}
               accessibilityRole="button"
               accessibilityLabel="Novo evento"
             >
               <ProtoUiIcon name="add" size={20} color={colors.bg} />
-            </TouchableOpacity>
+            </PressableScale>
           )}
         </View>
       </View>
 
       {/* Barra Fixa dos Dias da Semana */}
-      <View style={[styles.weekdayHeader, { borderBottomColor: colors.line, backgroundColor: colors.bg }]}>
+      <View
+        style={[
+          styles.weekdayHeader,
+          {
+            borderBottomColor: colors.hairline,
+            backgroundColor: withHexAlpha(colors.ink, 0.03),
+          },
+        ]}
+      >
         {weekdayNames.map((name, index) => (
           <View key={index} style={styles.weekdayCol}>
             <Text
@@ -211,12 +225,13 @@ export const FullMonthCalendarView: React.FC<FullMonthCalendarViewProps> = ({
 
       {/* Painel inferior de inspeção rápida do dia selecionado */}
       {inspectingDay && (
-        <View
+        <VitoGlassSurface
+          variant="sheet"
+          borderRadius={26}
+          bottomFlat
           style={[
             styles.inspectorSheet,
             {
-              backgroundColor: colors.bg,
-              borderTopColor: colors.line,
               shadowColor: isDark ? '#000' : '#141916',
             },
           ]}
@@ -242,7 +257,7 @@ export const FullMonthCalendarView: React.FC<FullMonthCalendarViewProps> = ({
             onDeleteEvent={onDeleteEvent}
             onCreateEvent={onCreateEvent}
           />
-        </View>
+        </VitoGlassSurface>
       )}
 
       {/* Slider Vertical Flutuante de Densidade (Zoom) */}
@@ -265,7 +280,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: tokens.spacing.md,
-    borderBottomWidth: 1,
   },
   headerLeft: {
     flexDirection: 'row',
@@ -273,9 +287,8 @@ const styles = StyleSheet.create({
     gap: tokens.spacing.sm,
   },
   backButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 38,
+    height: 38,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -293,7 +306,6 @@ const styles = StyleSheet.create({
   todayButton: {
     height: 34,
     paddingHorizontal: 14,
-    borderRadius: MD3Shapes.full,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -330,9 +342,6 @@ const styles = StyleSheet.create({
     paddingBottom: 140,
   },
   inspectorSheet: {
-    borderTopWidth: 1,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 96,

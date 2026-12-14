@@ -33,7 +33,7 @@ export const FinanceSummaryCard: React.FC<FinanceSummaryCardProps> = ({
       </div>
       <div className="grid grid-cols-3 gap-2 text-xs">
         <div className="p-2 rounded-lg bg-[var(--surf)]">
-          <div className="text-[var(--muted)]">Safe-to-Spend</div>
+          <div className="text-[var(--muted)]">Livre por dia</div>
           <div className="font-semibold text-[var(--fin)] tabular-nums">{fmt(data.safe_to_spend_daily)}/dia</div>
         </div>
         <div className="p-2 rounded-lg bg-[var(--surf)]">

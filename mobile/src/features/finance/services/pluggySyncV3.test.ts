@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { syncPluggyItem } from './pluggySync';
 import { createPluggyWebhook, deletePluggyWebhook, PluggyError } from './pluggyService';
+import { ensurePluggyWebhookEnabled } from './pluggyWebhookAuto';
 
 type FetchCall = { url: string; init?: RequestInit };
 
@@ -162,5 +163,130 @@ describe('SyncEngine v3 (Onda 0)', () => {
 
     const notFoundFetch = (async () => ({ ok: false, status: 404, json: async () => ({}) }) as Response) as unknown as typeof fetch;
     await deletePluggyWebhook('api-k', 'wh-missing', notFoundFetch);
+  });
+
+  it('auto-ativa webhook BYOK após conexão quando desativado e API da Pluggy permite', async () => {
+    let createdArgs: { apiKey: string; url: string; secret: string; event: string } | null = null;
+    let updatedPayload: { enabled: boolean; pluggy_webhook_id?: string } | null = null;
+
+    const result = await ensurePluggyWebhookEnabled({
+      apiKey: 'api-fresh',
+      deps: {
+        getWebhookConfig: async () => ({
+          enabled: false,
+          webhook_url: 'https://vito.rasppi.cloud/api/v1/webhooks/pluggy?secret=sec-1',
+          base_webhook_url: 'https://vito.rasppi.cloud/api/v1/webhooks/pluggy',
+          secret: 'sec-1',
+          secret_required: true,
+          header_name: 'X-Pluggy-Webhook-Secret',
+          pluggy_webhook_id: '',
+          recommended_events: ['item/updated'],
+        }),
+        createWebhook: async (apiKey, url, secret, event = 'all') => {
+          createdArgs = { apiKey, url, secret, event };
+          return { id: 'wh-auto-1', event, url };
+        },
+        updateWebhookConfig: async (payload) => {
+          updatedPayload = payload;
+          return {
+            enabled: payload.enabled,
+            webhook_url: 'https://vito.rasppi.cloud/api/v1/webhooks/pluggy?secret=sec-1',
+            base_webhook_url: 'https://vito.rasppi.cloud/api/v1/webhooks/pluggy',
+            secret: 'sec-1',
+            secret_required: true,
+            header_name: 'X-Pluggy-Webhook-Secret',
+            pluggy_webhook_id: payload.pluggy_webhook_id ?? '',
+            recommended_events: ['item/updated'],
+          };
+        },
+      },
+    });
+
+    assert.equal(result.status, 'enabled');
+    assert.equal(result.webhookId, 'wh-auto-1');
+    assert.deepEqual(createdArgs, {
+      apiKey: 'api-fresh',
+      url: 'https://vito.rasppi.cloud/api/v1/webhooks/pluggy?secret=sec-1',
+      secret: 'sec-1',
+      event: 'all',
+    });
+    assert.deepEqual(updatedPayload, { enabled: true, pluggy_webhook_id: 'wh-auto-1' });
+  });
+
+  it('não recria webhook na Pluggy quando já está ativo', async () => {
+    let createCalls = 0;
+    let updateCalls = 0;
+
+    const result = await ensurePluggyWebhookEnabled({
+      apiKey: 'api-fresh',
+      deps: {
+        getWebhookConfig: async () => ({
+          enabled: true,
+          webhook_url: 'https://vito.rasppi.cloud/api/v1/webhooks/pluggy?secret=sec-1',
+          base_webhook_url: 'https://vito.rasppi.cloud/api/v1/webhooks/pluggy',
+          secret: 'sec-1',
+          secret_required: true,
+          header_name: 'X-Pluggy-Webhook-Secret',
+          pluggy_webhook_id: 'wh-existing',
+          recommended_events: ['item/updated'],
+        }),
+        createWebhook: async () => {
+          createCalls += 1;
+          return { id: 'wh-dup', event: 'all', url: '' };
+        },
+        updateWebhookConfig: async () => {
+          updateCalls += 1;
+          throw new Error('não deveria atualizar');
+        },
+      },
+    });
+
+    assert.equal(result.status, 'already_enabled');
+    assert.equal(result.webhookId, 'wh-existing');
+    assert.equal(createCalls, 0);
+    assert.equal(updateCalls, 0);
+  });
+
+  it('retorna manual_required sem ativar no backend quando Pluggy bloqueia API de webhooks (403)', async () => {
+    let updateCalls = 0;
+
+    const result = await ensurePluggyWebhookEnabled({
+      apiKey: 'api-fresh',
+      deps: {
+        getWebhookConfig: async () => ({
+          enabled: false,
+          webhook_url: 'https://vito.rasppi.cloud/api/v1/webhooks/pluggy?secret=sec-1',
+          base_webhook_url: 'https://vito.rasppi.cloud/api/v1/webhooks/pluggy',
+          secret: 'sec-1',
+          secret_required: true,
+          header_name: 'X-Pluggy-Webhook-Secret',
+          pluggy_webhook_id: '',
+          recommended_events: ['item/updated'],
+        }),
+        createWebhook: async () => {
+          throw new PluggyError('webhooks_api_disabled', 'API de webhooks indisponível', 403);
+        },
+        updateWebhookConfig: async () => {
+          updateCalls += 1;
+          throw new Error('não deveria ativar sem webhook registrado');
+        },
+      },
+    });
+
+    assert.equal(result.status, 'manual_required');
+    assert.equal(updateCalls, 0);
+  });
+
+  it('tolera falhas de rede em modo best-effort sem lançar exceção', async () => {
+    const result = await ensurePluggyWebhookEnabled({
+      apiKey: 'api-fresh',
+      deps: {
+        getWebhookConfig: async () => {
+          throw new Error('offline');
+        },
+      },
+    });
+
+    assert.equal(result.status, 'failed');
   });
 });

@@ -5,14 +5,13 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
-import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AmbientGlassWash } from '../../../../components/glass';
+import { HeaderRoundButton } from '../../../../components/common/Header';
 import { tokens } from '../../../../theme/tokens';
 import { useTheme } from '../../../../context/ThemeContext';
-import { hapticFeedback } from '../../../../theme/motion';
 import { pagerSwipeLockBus } from '../../../../services/dataSync';
 import { resolveModalBottomInset, resolveModalTopInset } from '../../../../utils/device/safeArea';
 import { SectionTransition } from '../../../../components/common/SectionTransition';
@@ -73,13 +72,13 @@ const SUB_SCREEN_META: Record<
   },
   conn: {
     title: 'Contas conectadas',
-    subtitle: 'Open Finance, somente leitura',
-    aiPrompt: 'Qual é o status atual das minhas contas conectadas via Open Finance?',
+    subtitle: 'Conexão bancária, somente leitura',
+    aiPrompt: 'Qual é o status atual dos meus bancos conectados?',
   },
   wealth: {
-    title: 'Patrimônio líquido',
-    subtitle: 'Contas, investimentos, dívidas e reserva',
-    aiPrompt: 'Analise meu patrimônio líquido, minha alocação e quantos meses minha reserva cobre.',
+    title: 'Saldo real',
+    subtitle: 'O que você tem, reserva e dívidas',
+    aiPrompt: 'Analise meu saldo real, minha reserva de segurança e minhas dívidas.',
   },
   leaks: {
     title: 'Vazamentos silenciosos',
@@ -199,19 +198,16 @@ export const FinanceSubScreenModal: React.FC<FinanceSubScreenModalProps> = ({
             },
           ]}
         >
+        <AmbientGlassWash />
         {/* Header padrão sbar: botão voltar circular, título/subtítulo e botão circular primário Spark */}
         <View style={styles.sbar}>
-          <TouchableOpacity
-            style={[styles.rb, { backgroundColor: colors.bg, borderColor: colors.hairline }]}
-            onPress={() => {
-              hapticFeedback.light();
-              onClose();
-            }}
-            hitSlop={tokens.hitSlop.sm}
+          <HeaderRoundButton
+            icon="arrow-back"
+            onPress={onClose}
             accessibilityLabel="Voltar"
-          >
-            <ProtoUiIcon name="arrow-back" size={20} color={colors.ink} />
-          </TouchableOpacity>
+            variant="default"
+            size={20}
+          />
 
           <View style={styles.ttl}>
             <Text style={[styles.title, { color: colors.ink }]} numberOfLines={1}>
@@ -222,17 +218,13 @@ export const FinanceSubScreenModal: React.FC<FinanceSubScreenModalProps> = ({
             </Text>
           </View>
 
-          <TouchableOpacity
-            style={[styles.rb, { backgroundColor: colors.ink, borderColor: colors.ink }]}
-            onPress={() => {
-              hapticFeedback.selection();
-              handleAsk(meta.aiPrompt);
-            }}
-            hitSlop={tokens.hitSlop.sm}
+          <HeaderRoundButton
+            icon="auto-awesome"
+            onPress={() => handleAsk(meta.aiPrompt)}
             accessibilityLabel="Pedir ao Vito"
-          >
-            <ProtoUiIcon name="auto-awesome" size={19} color={colors.bg} />
-          </TouchableOpacity>
+            variant="primary"
+            size={19}
+          />
         </View>
 
         <ScrollView
@@ -348,14 +340,6 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingHorizontal: 20,
     paddingBottom: 10,
-  },
-  rb: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   ttl: {
     flex: 1,

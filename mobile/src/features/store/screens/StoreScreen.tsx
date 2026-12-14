@@ -6,11 +6,11 @@ import {
   Share,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
-import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { useNavigation, useRoute } from '@react-navigation/native';
+import { SubScreenHeader } from '../../../components/common/Header';
+import { AmbientGlassWash } from '../../../components/glass';
 import { useTheme } from '../../../context/ThemeContext';
 import { useAuth } from '../../../context/AuthContext';
 import { api } from '../../../services/api';
@@ -171,7 +171,7 @@ export const StoreScreen: React.FC = () => {
         await copyToClipboard(jsonStr);
       }
       setExportDone(true);
-      showToast('Cópia JSON dos seus dados pronta');
+      showToast('Cópia dos seus dados pronta');
     } catch {
       setActiveSheet(null);
       showToast('Não foi possível exportar os dados agora.');
@@ -180,19 +180,12 @@ export const StoreScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
-      <View style={[styles.sbar, { borderBottomColor: colors.line }]}>
-        <TouchableOpacity
-          style={[styles.rb, { backgroundColor: colors.surf, borderColor: colors.line }]}
-          onPress={() => navigation.goBack()}
-          accessibilityLabel="Voltar"
-        >
-          <ProtoUiIcon name="arrow-back" size={20} color={colors.ink} />
-        </TouchableOpacity>
-        <View style={styles.ttl}>
-          <Text style={[styles.h1, { color: colors.ink }]}>{title}</Text>
-          <Text style={[styles.sub, { color: colors.muted }]}>{subtitle}</Text>
-        </View>
-      </View>
+      <AmbientGlassWash />
+      <SubScreenHeader
+        title={title}
+        subtitle={subtitle}
+        onPressBack={() => navigation.goBack()}
+      />
 
       <ScrollView contentContainerStyle={styles.content}>
         {page === 'pro' && (
@@ -329,20 +322,8 @@ export const StoreScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  safe: { flex: 1 },
-  sbar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  rb: { width: 42, height: 42, borderRadius: 21, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  ttl: { flex: 1 },
-  h1: { fontSize: 22, fontWeight: '600', letterSpacing: -0.4 },
-  sub: { fontSize: 12.5, marginTop: 1 },
-  content: { padding: 16, paddingBottom: 60 },
+  safe: { flex: 1, position: 'relative' },
+  content: { padding: 20, paddingBottom: 60 },
   toast: { position: 'absolute', bottom: 24, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 999 },
   toastText: { fontSize: 13, fontWeight: '600' },
 });

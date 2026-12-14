@@ -10,6 +10,7 @@ import {
 import Animated, {
   Easing,
   Extrapolation,
+  type SharedValue,
   cancelAnimation,
   interpolate,
   useAnimatedStyle,
@@ -21,7 +22,7 @@ import Animated, {
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
-import { getDockGlassStyle } from '../../theme/surfaces';
+import { getFloatingSurfaceShadow } from '../../theme/surfaces';
 import { MOTION_CURVES, MOTION_DURATIONS, PRESS_SCALE, hapticFeedback, springs } from '../../theme/motion';
 import { v5Radii } from '../../theme/tokens';
 import { useReduceMotion } from '../../theme/vitoMotion';
@@ -44,6 +45,7 @@ export const DOCK_TABS: readonly {
 interface FloatingTabBarProps {
   activeTab: MainTabType;
   onSelectTab: (tab: MainTabType) => void;
+  pagerProgress?: SharedValue<number>;
   visible?: boolean;
 }
 
@@ -226,6 +228,7 @@ const DockTabButton: React.FC<{
 export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
   activeTab,
   onSelectTab,
+  pagerProgress,
   visible = true,
 }) => {
   const { colors, isDark } = useTheme();
@@ -237,12 +240,14 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
   const slide = useSharedValue(visible ? 1 : 0);
   const fade = useSharedValue(visible ? 1 : 0);
 
-  // Pílula deslizante do item ativo na navbar (Reanimated 4 UI thread spring)
+  // Pílula deslizante do item ativo na navbar (Reanimated 4 UI thread spring + drag sync)
   const layoutsRef = useRef<Partial<Record<DockTabType, { x: number; width: number }>>>({});
   const indicatorReadyRef = useRef(false);
   const indicatorX = useSharedValue(8);
   const indicatorW = useSharedValue(0);
   const indicatorOpacity = useSharedValue(0);
+  const tabXsSV = useSharedValue<number[]>([0, 0, 0, 0]);
+  const tabWsSV = useSharedValue<number[]>([0, 0, 0, 0]);
 
   const syncIndicator = useCallback(
     (tabId: DockTabType, animate: boolean) => {
@@ -265,11 +270,20 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
   const handleMeasureTab = useCallback(
     (id: DockTabType, x: number, width: number) => {
       layoutsRef.current[id] = { x, width };
+      const idx = DOCK_TABS.findIndex((t) => t.id === id);
+      if (idx >= 0) {
+        const nextXs = [...tabXsSV.value];
+        const nextWs = [...tabWsSV.value];
+        nextXs[idx] = x;
+        nextWs[idx] = width;
+        tabXsSV.value = nextXs;
+        tabWsSV.value = nextWs;
+      }
       if (id === activeTab) {
         syncIndicator(id, indicatorReadyRef.current);
       }
     },
-    [activeTab, syncIndicator],
+    [activeTab, syncIndicator, tabWsSV, tabXsSV],
   );
 
   useEffect(() => {
@@ -278,11 +292,32 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
     }
   }, [activeTab, syncIndicator]);
 
-  const indicatorStyle = useAnimatedStyle(() => ({
-    opacity: indicatorOpacity.value,
-    width: indicatorW.value,
-    transform: [{ translateX: indicatorX.value }],
-  }));
+  const indicatorStyle = useAnimatedStyle(() => {
+    if (pagerProgress && indicatorOpacity.value > 0) {
+      const maxIdx = DOCK_TABS.length - 1;
+      const clamped = Math.max(0, Math.min(maxIdx, pagerProgress.value));
+      const nearest = Math.round(clamped);
+      if (Math.abs(clamped - nearest) >= 0.005) {
+        const baseIdx = Math.min(maxIdx - 1, Math.floor(clamped));
+        const nextIdx = baseIdx + 1;
+        const frac = clamped - baseIdx;
+        const xs = tabXsSV.value;
+        const ws = tabWsSV.value;
+        if (ws[baseIdx] > 0 && ws[nextIdx] > 0) {
+          return {
+            opacity: indicatorOpacity.value,
+            width: ws[baseIdx] + (ws[nextIdx] - ws[baseIdx]) * frac,
+            transform: [{ translateX: xs[baseIdx] + (xs[nextIdx] - xs[baseIdx]) * frac }],
+          };
+        }
+      }
+    }
+    return {
+      opacity: indicatorOpacity.value,
+      width: indicatorW.value,
+      transform: [{ translateX: indicatorX.value }],
+    };
+  });
 
   useEffect(() => {
     if (reduceMotion) {
@@ -339,7 +374,16 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
         variant="dock"
         borderRadius={v5Radii.dock}
         accessibilityRole="tablist"
-        style={[styles.dockPill, getDockGlassStyle(isDark), { backgroundColor: 'transparent' }]}
+        style={[
+          styles.dockPill,
+          getFloatingSurfaceShadow(isDark),
+          {
+            shadowOffset: { width: 0, height: isDark ? 12 : 10 },
+            shadowOpacity: isDark ? 0.55 : 0.12,
+            shadowRadius: isDark ? 34 : 30,
+            elevation: isDark ? 12 : 8,
+          },
+        ]}
       >
         {/** Indicador deslizante ativo (pílula que viaja com mola entre as abas) */}
         <Animated.View

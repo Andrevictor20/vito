@@ -9,6 +9,9 @@ import {
 } from 'react-native';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
+import { VitoGlassSurface } from '../../../components/glass';
+import { PressableScale } from '../../../theme/vitoMotion';
+import { withHexAlpha } from '../../finance/utils/financeHelpers';
 import { ActionPolicy, Bot } from '../types/bots';
 import {
   formatTimeAgoPt,
@@ -16,6 +19,15 @@ import {
   getPolicyLabel,
 } from '../utils/botsHelpers';
 import { VitoSwitch } from '../../../components/ui/VitoSwitch';
+import { RoutineLastResultCard } from './results/RoutineLastResultCard';
+
+const RUN_STATUS_PT: Record<string, string> = {
+  ok: 'Concluída',
+  ok_silent: 'Sem novidades',
+  pending: 'Aguardando aprovação',
+  error: 'Com falha',
+  partial: 'Parcial',
+};
 
 export interface BotDetailsTabProps {
   bot: Bot;
@@ -53,13 +65,17 @@ export const BotDetailsTab: React.FC<BotDetailsTabProps> = ({
 
   return (
     <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      {/* Card contextual do último resultado */}
+      <RoutineLastResultCard bot={bot} runningNow={runningNow} onRunNow={onRunNow} />
+
       {/* Resumo da função + Executar agora */}
-      <View style={[styles.card, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
+      <VitoGlassSurface variant="card" borderRadius={22} style={styles.card}>
         <Text style={[styles.sectionLabel, { color: colors.muted }]}>Função da rotina</Text>
         <Text style={[styles.goalText, { color: colors.ink }]}>{bot.goal}</Text>
         <View style={styles.heroActions}>
-          <TouchableOpacity
-            style={[styles.primaryBtn, styles.heroBtnFlex, { backgroundColor: colors.ink }]}
+          <PressableScale
+            containerStyle={styles.heroBtnFlex}
+            style={[styles.primaryBtn, { backgroundColor: colors.ink }]}
             onPress={onRunNow}
             disabled={runningNow}
           >
@@ -71,28 +87,26 @@ export const BotDetailsTab: React.FC<BotDetailsTabProps> = ({
             <Text style={[styles.primaryBtnText, { color: colors.bg }]}>
               {runningNow ? 'Executando...' : 'Executar agora'}
             </Text>
-          </TouchableOpacity>
+          </PressableScale>
           {onTalkWithVito && (
-            <TouchableOpacity
-              style={[
-                styles.secondaryBtn,
-                styles.heroBtnFlex,
-                { backgroundColor: colors.bg, borderColor: colors.line },
-              ]}
+            <PressableScale
+              containerStyle={styles.heroBtnFlex}
               onPress={onTalkWithVito}
               accessibilityLabel="Conversar sobre rotina"
             >
-              <ProtoUiIcon name="auto-awesome" size={16} color={colors.ink} />
-              <Text style={[styles.secondaryBtnText, { color: colors.ink }]}>
-                Conversar sobre rotina
-              </Text>
-            </TouchableOpacity>
+              <VitoGlassSurface variant="chip" borderRadius={999} style={styles.secondaryBtn}>
+                <ProtoUiIcon name="auto-awesome" size={16} color={colors.ink} />
+                <Text style={[styles.secondaryBtnText, { color: colors.ink }]}>
+                  Conversar sobre rotina
+                </Text>
+              </VitoGlassSurface>
+            </PressableScale>
           )}
         </View>
-      </View>
+      </VitoGlassSurface>
 
       {/* Acordeão 1: Ações e Habilidades */}
-      <View style={[styles.accordion, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
+      <VitoGlassSurface variant="card" borderRadius={22} style={styles.accordion}>
         <TouchableOpacity
           style={styles.accHeader}
           onPress={() => setOpenActions((p) => !p)}
@@ -100,11 +114,9 @@ export const BotDetailsTab: React.FC<BotDetailsTabProps> = ({
           <Text style={[styles.accTitle, { color: colors.ink }]}>
             Ações ({(bot.actions ?? []).length}) · Habilidades ({(bot.skills ?? []).length})
           </Text>
-          <ProtoUiIcon
-            name={openActions ? 'expand-less' : 'expand-more'}
-            size={22}
-            color={colors.muted}
-          />
+          <View style={{ transform: [{ rotate: openActions ? '180deg' : '0deg' }] }}>
+            <ProtoUiIcon name="keyboard-arrow-down" size={22} color={colors.muted} />
+          </View>
         </TouchableOpacity>
 
         {openActions && (
@@ -112,7 +124,7 @@ export const BotDetailsTab: React.FC<BotDetailsTabProps> = ({
             {(bot.skills ?? []).map((skill) => (
               <View
                 key={skill.skill_key}
-                style={[styles.skillRow, { backgroundColor: colors.surf, borderColor: colors.line }]}
+                style={[styles.skillRow, { backgroundColor: withHexAlpha(colors.ink, 0.04) }]}
               >
                 <View style={styles.rowCol}>
                   <Text style={[styles.itemTitle, { color: colors.ink }]}>
@@ -154,13 +166,12 @@ export const BotDetailsTab: React.FC<BotDetailsTabProps> = ({
                     {policies.map((pol) => {
                       const selected = act.policy === pol;
                       return (
-                        <TouchableOpacity
+                        <PressableScale
                           key={pol}
                           style={[
                             styles.policyChip,
                             {
-                              backgroundColor: selected ? colors.ink : colors.surf,
-                              borderColor: selected ? colors.ink : colors.line,
+                              backgroundColor: selected ? colors.ink : withHexAlpha(colors.ink, 0.06),
                             },
                           ]}
                           onPress={() => onUpdateActionPolicy(act.action_key, pol, act.always_ask)}
@@ -173,7 +184,7 @@ export const BotDetailsTab: React.FC<BotDetailsTabProps> = ({
                           >
                             {getPolicyLabel(pol)}
                           </Text>
-                        </TouchableOpacity>
+                        </PressableScale>
                       );
                     })}
                   </View>
@@ -182,37 +193,37 @@ export const BotDetailsTab: React.FC<BotDetailsTabProps> = ({
             })}
 
             <View style={styles.addBtnsRow}>
-              <TouchableOpacity
-                style={[styles.addBtn, { borderColor: colors.line }]}
+              <PressableScale
+                containerStyle={{ flex: 1 }}
+                style={[styles.addBtn, { backgroundColor: withHexAlpha(colors.ink, 0.05) }]}
                 onPress={onOpenAddSkill}
               >
                 <ProtoUiIcon name="add" size={16} color={colors.ink} />
                 <Text style={[styles.addBtnText, { color: colors.ink }]}>Habilidade</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.addBtn, { borderColor: colors.line }]}
+              </PressableScale>
+              <PressableScale
+                containerStyle={{ flex: 1 }}
+                style={[styles.addBtn, { backgroundColor: withHexAlpha(colors.ink, 0.05) }]}
                 onPress={onOpenAddAction}
               >
                 <ProtoUiIcon name="add" size={16} color={colors.ink} />
                 <Text style={[styles.addBtnText, { color: colors.ink }]}>Ação</Text>
-              </TouchableOpacity>
+              </PressableScale>
             </View>
           </View>
         )}
-      </View>
+      </VitoGlassSurface>
 
       {/* Acordeão 2: Quando executar + Alterar modelo */}
-      <View style={[styles.accordion, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
+      <VitoGlassSurface variant="card" borderRadius={22} style={styles.accordion}>
         <TouchableOpacity
           style={styles.accHeader}
           onPress={() => setOpenSchedule((p) => !p)}
         >
           <Text style={[styles.accTitle, { color: colors.ink }]}>Quando executar</Text>
-          <ProtoUiIcon
-            name={openSchedule ? 'expand-less' : 'expand-more'}
-            size={22}
-            color={colors.muted}
-          />
+          <View style={{ transform: [{ rotate: openSchedule ? '180deg' : '0deg' }] }}>
+            <ProtoUiIcon name="keyboard-arrow-down" size={22} color={colors.muted} />
+          </View>
         </TouchableOpacity>
         {openSchedule && (
           <View style={styles.accBody}>
@@ -226,8 +237,8 @@ export const BotDetailsTab: React.FC<BotDetailsTabProps> = ({
                 onValueChange={onToggleQuiet}
               />
             </View>
-            <TouchableOpacity
-              style={[styles.modelBtn, { backgroundColor: colors.surf, borderColor: colors.line }]}
+            <PressableScale
+              style={[styles.modelBtn, { backgroundColor: withHexAlpha(colors.ink, 0.04) }]}
               onPress={onOpenModelPicker}
             >
               <ProtoUiIcon name="psychology" size={18} color={colors.ink} />
@@ -238,23 +249,21 @@ export const BotDetailsTab: React.FC<BotDetailsTabProps> = ({
                 </Text>
               </View>
               <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
-            </TouchableOpacity>
+            </PressableScale>
           </View>
         )}
-      </View>
+      </VitoGlassSurface>
 
       {/* Acordeão 3: Histórico e regras */}
-      <View style={[styles.accordion, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
+      <VitoGlassSurface variant="card" borderRadius={22} style={styles.accordion}>
         <TouchableOpacity
           style={styles.accHeader}
           onPress={() => setOpenHistory((p) => !p)}
         >
           <Text style={[styles.accTitle, { color: colors.ink }]}>Histórico e regras</Text>
-          <ProtoUiIcon
-            name={openHistory ? 'expand-less' : 'expand-more'}
-            size={22}
-            color={colors.muted}
-          />
+          <View style={{ transform: [{ rotate: openHistory ? '180deg' : '0deg' }] }}>
+            <ProtoUiIcon name="keyboard-arrow-down" size={22} color={colors.muted} />
+          </View>
         </TouchableOpacity>
         {openHistory && (
           <View style={styles.accBody}>
@@ -267,10 +276,10 @@ export const BotDetailsTab: React.FC<BotDetailsTabProps> = ({
               (bot.runs ?? []).slice(0, 5).map((run) => (
                 <View
                   key={run.id}
-                  style={[styles.runBox, { backgroundColor: colors.surf, borderColor: colors.line }]}
+                  style={[styles.runBox, { backgroundColor: withHexAlpha(colors.ink, 0.04) }]}
                 >
                   <Text style={[styles.itemTitle, { color: colors.ink }]}>
-                    {formatTimeAgoPt(run.ran_at)} · {run.status}
+                    {formatTimeAgoPt(run.ran_at)} · {RUN_STATUS_PT[run.status] || run.status}
                   </Text>
                   <Text style={[styles.rowSub, { color: colors.muted }]}>{run.summary}</Text>
                   {(run.verified ?? []).length > 0 && (
@@ -324,40 +333,38 @@ export const BotDetailsTab: React.FC<BotDetailsTabProps> = ({
             )}
           </View>
         )}
-      </View>
+      </VitoGlassSurface>
 
       {/* Excluir rotina */}
-      <TouchableOpacity
-        style={[styles.deleteBtn, { borderColor: colors.red, backgroundColor: colors.redBg }]}
+      <PressableScale
+        style={[styles.deleteBtn, { backgroundColor: colors.redBg }]}
         onPress={onDeleteBot}
       >
         <ProtoUiIcon name="delete-outline" size={18} color={colors.red} />
         <Text style={[styles.deleteBtnText, { color: colors.red }]}>Excluir rotina</Text>
-      </TouchableOpacity>
+      </PressableScale>
     </ScrollView>
   );
 };
 
 const styles = StyleSheet.create({
   scrollContent: { padding: 16, paddingBottom: 110, gap: 12 },
-  card: { borderRadius: 20, borderWidth: 1, padding: 14, gap: 10 },
+  card: { padding: 14, gap: 10 },
   sectionLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 0.7 },
   goalText: { fontSize: 14, lineHeight: 20 },
   heroActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   heroBtnFlex: { flex: 1, minWidth: 140 },
   primaryBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 11, paddingHorizontal: 14, borderRadius: 999 },
   primaryBtnText: { fontSize: 14, fontWeight: '700' },
-  secondaryBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 11, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1 },
+  secondaryBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 11, paddingHorizontal: 14 },
   secondaryBtnText: { fontSize: 13.5, fontWeight: '700' },
-  rowCard: { flexDirection: 'row', alignItems: 'center', padding: 14, borderRadius: 18, borderWidth: 1, gap: 12 },
   rowCol: { flex: 1, gap: 2 },
-  rowTitle: { fontSize: 15, fontWeight: '700' },
   rowSub: { fontSize: 12, lineHeight: 17 },
-  accordion: { borderRadius: 18, borderWidth: 1, overflow: 'hidden' },
+  accordion: { overflow: 'hidden' },
   accHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 14 },
   accTitle: { fontSize: 15, fontWeight: '700' },
   accBody: { paddingHorizontal: 14, paddingBottom: 14, gap: 10 },
-  skillRow: { flexDirection: 'row', alignItems: 'center', padding: 10, borderRadius: 12, borderWidth: 1, gap: 8 },
+  skillRow: { flexDirection: 'row', alignItems: 'center', padding: 10, borderRadius: 14, gap: 8 },
   upgradeBtn: { alignSelf: 'flex-start', marginTop: 4, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
   upgradeText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
   actionRow: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10, gap: 6 },
@@ -365,15 +372,15 @@ const styles = StyleSheet.create({
   itemTitle: { fontSize: 13, fontWeight: '700' },
   warnText: { fontSize: 11, fontWeight: '600' },
   policyRow: { flexDirection: 'row', gap: 6 },
-  policyChip: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, borderWidth: 1 },
+  policyChip: { paddingHorizontal: 11, paddingVertical: 6, borderRadius: 999 },
   policyText: { fontSize: 11, fontWeight: '700' },
   addBtnsRow: { flexDirection: 'row', gap: 8, marginTop: 4 },
-  addBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingVertical: 9, borderRadius: 999, borderWidth: 1 },
+  addBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingVertical: 10, borderRadius: 999 },
   addBtnText: { fontSize: 13, fontWeight: '700' },
   switchLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  modelBtn: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1 },
-  runBox: { padding: 10, borderRadius: 12, borderWidth: 1, gap: 3 },
+  modelBtn: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14 },
+  runBox: { padding: 11, borderRadius: 14, gap: 4 },
   runList: { fontSize: 11, lineHeight: 16 },
-  deleteBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 12, borderRadius: 999, borderWidth: 1, marginTop: 6 },
+  deleteBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 13, borderRadius: 999, marginTop: 6 },
   deleteBtnText: { fontSize: 14, fontWeight: '700' },
 });

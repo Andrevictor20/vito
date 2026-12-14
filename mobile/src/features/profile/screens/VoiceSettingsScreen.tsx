@@ -5,17 +5,20 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
-import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { useNavigation } from '@react-navigation/native';
+import { HeaderRoundButton, SubScreenHeader } from '../../../components/common/Header';
+import { AmbientGlassWash, VitoGlassSurface } from '../../../components/glass';
 import { useTheme } from '../../../context/ThemeContext';
-import { hapticFeedback } from '../../../theme/motion';
-import { api } from '../../../services/api';
-import { voiceActivationService } from '../services/voice/voiceActivationService';
-import { VoiceSelector } from '../components/VoiceSelector';
+import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { navigateToTab } from '../../../navigation/screensNav';
+import { api } from '../../../services/api';
+import { hapticFeedback } from '../../../theme/motion';
+import { PressableScale } from '../../../theme/vitoMotion';
+import { withHexAlpha } from '../../finance/utils/financeHelpers';
+import { VoiceSelector } from '../components/VoiceSelector';
+import { voiceActivationService } from '../services/voice/voiceActivationService';
 
 export const VoiceSettingsScreen: React.FC = () => {
   const { colors } = useTheme();
@@ -52,7 +55,7 @@ export const VoiceSettingsScreen: React.FC = () => {
     hapticFeedback.selection();
     setSelectedVoice(voice);
     await api.updateAISettings({ preferred_voice: voice }).catch(() => {});
-    showToast(`Voz atualizada: ${voice === 'kore' ? 'Feminina (Kore)' : 'Masculina (Puck)'}`);
+    showToast(`Voz atualizada: ${voice === 'kore' ? 'Feminina' : 'Masculina'}`);
   };
 
   const handleRequestRole = async () => {
@@ -81,53 +84,51 @@ export const VoiceSettingsScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
-      <View style={styles.sbar}>
-        <TouchableOpacity
-          style={[styles.rb, { backgroundColor: colors.bg, borderColor: colors.hairline }]}
-          onPress={() => navigation.goBack()}
-          accessibilityLabel="Voltar"
-        >
-          <ProtoUiIcon name="arrow-back" size={20} color={colors.ink} />
-        </TouchableOpacity>
-        <View style={styles.ttl}>
-          <Text style={[styles.h1, { color: colors.ink }]}>Voz e Ativação</Text>
-          <Text style={[styles.sub, { color: colors.muted }]}>Voz neural e assistente Android</Text>
-        </View>
-        <TouchableOpacity
-          style={[styles.rb, { backgroundColor: colors.surf, borderColor: colors.line }]}
-          onPress={() => {
-            navigation.goBack();
-            navigateToTab('chat');
-          }}
-          accessibilityLabel="Testar conversa por voz"
-        >
-          <ProtoUiIcon name="mic" size={20} color={colors.ink} />
-        </TouchableOpacity>
-      </View>
+      <AmbientGlassWash />
+      <SubScreenHeader
+        title="Voz e Ativação"
+        subtitle="Voz do assistente e atalho no aparelho"
+        onPressBack={() => navigation.goBack()}
+        rightAction={
+          <HeaderRoundButton
+            icon="mic"
+            onPress={() => {
+              navigation.goBack();
+              navigateToTab('chat');
+            }}
+            accessibilityLabel="Testar conversa por voz"
+            variant="default"
+            size={20}
+          />
+        }
+      />
 
       <ScrollView contentContainerStyle={styles.content}>
         <VoiceSelector value={selectedVoice} onChange={handleVoiceChange} />
 
         <Text style={[styles.sectionLabel, { color: colors.muted }]}>Atalho no aparelho</Text>
-        <View
+        <VitoGlassSurface
+          variant="card"
+          borderRadius={20}
           style={[
             styles.statusCard,
-            {
-              backgroundColor: colors.surf,
-              borderColor: isDefault ? colors.acc : colors.line,
-            },
+            isDefault && { borderColor: colors.acc, borderWidth: 1.5 },
           ]}
         >
           <View style={styles.statusRow}>
             <View
               style={[
                 styles.statusIcon,
-                { backgroundColor: isDefault ? colors.greenBg : colors.bg },
+                {
+                  backgroundColor: isDefault
+                    ? colors.greenBg
+                    : withHexAlpha(colors.ink, 0.06),
+                },
               ]}
             >
               <ProtoUiIcon
-                name={isDefault ? 'check-circle' : 'radio-button-unchecked'}
-                size={22}
+                name={isDefault ? 'check-circle' : 'mic'}
+                size={20}
                 color={isDefault ? colors.acc : colors.muted}
               />
             </View>
@@ -145,34 +146,38 @@ export const VoiceSettingsScreen: React.FC = () => {
               <Text style={[styles.statusDesc, { color: colors.muted }]}>
                 {isDefault
                   ? 'Segure o botão Liga/Desliga de qualquer tela para falar com o Vito. Sem microfone em segundo plano.'
-                  : 'Ative o Vito nas configurações do Android para chamá-lo de qualquer tela.'}
+                  : 'Ative o Vito nas configurações do aparelho para chamá-lo de qualquer tela.'}
               </Text>
             </View>
           </View>
-        </View>
+        </VitoGlassSurface>
 
         {loading && <ActivityIndicator style={{ marginVertical: 12 }} color={colors.ink} />}
 
         {!isDefault && (
-          <TouchableOpacity
+          <PressableScale
             style={[styles.priBtn, { backgroundColor: colors.ink }]}
             onPress={handleRequestRole}
             disabled={loading}
+            accessibilityRole="button"
           >
             <ProtoUiIcon name="sync" size={18} color={colors.bg} />
             <Text style={[styles.priBtnText, { color: colors.bg }]}>
               Ativar como assistente padrão
             </Text>
-          </TouchableOpacity>
+          </PressableScale>
         )}
 
-        <TouchableOpacity
-          style={[styles.secBtn, { backgroundColor: colors.surf, borderColor: colors.line }]}
+        <PressableScale
+          style={styles.secBtnWrap}
           onPress={handleOpenSettings}
           disabled={loading}
+          accessibilityRole="button"
         >
-          <Text style={[styles.secBtnText, { color: colors.ink }]}>Configurações do Android</Text>
-        </TouchableOpacity>
+          <VitoGlassSurface variant="pill" borderRadius={23} style={styles.secBtn}>
+            <Text style={[styles.secBtnText, { color: colors.ink }]}>Configurações do aparelho</Text>
+          </VitoGlassSurface>
+        </PressableScale>
       </ScrollView>
 
       {!!toast && (
@@ -185,30 +190,18 @@ export const VoiceSettingsScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  safe: { flex: 1 },
-  sbar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  rb: { width: 42, height: 42, borderRadius: 21, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  ttl: { flex: 1 },
-  h1: { fontSize: 22, fontWeight: '600', letterSpacing: -0.4 },
-  sub: { fontSize: 12.5, marginTop: 1 },
-  content: { padding: 16, paddingBottom: 60 },
-  sectionLabel: { fontSize: 12, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.6, marginTop: 22, marginBottom: 8 },
-  statusCard: { borderRadius: 20, borderWidth: 1, padding: 16 },
+  safe: { flex: 1, position: 'relative' },
+  content: { padding: 20, paddingBottom: 60 },
+  sectionLabel: { fontFamily: 'Geist_500Medium', fontSize: 13, marginTop: 22, marginBottom: 8, paddingHorizontal: 4 },
+  statusCard: { padding: 16 },
   statusRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   statusIcon: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   statusInfo: { flex: 1 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  statusTitle: { fontSize: 15, fontWeight: '600' },
+  statusTitle: { fontFamily: 'Geist_600SemiBold', fontSize: 15 },
   okBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
-  okBadgeText: { fontSize: 11, fontWeight: '600' },
-  statusDesc: { fontSize: 13, marginTop: 4, lineHeight: 19 },
+  okBadgeText: { fontFamily: 'Geist_600SemiBold', fontSize: 11 },
+  statusDesc: { fontFamily: 'Geist', fontSize: 13, marginTop: 4, lineHeight: 19 },
   priBtn: {
     height: 48,
     borderRadius: 999,
@@ -218,16 +211,15 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: 16,
   },
-  priBtnText: { fontSize: 14.5, fontWeight: '600' },
+  priBtnText: { fontFamily: 'Geist_600SemiBold', fontSize: 14.5 },
+  secBtnWrap: { marginTop: 10, width: '100%' },
   secBtn: {
     height: 46,
-    borderRadius: 999,
-    borderWidth: 1,
+    width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 10,
   },
-  secBtnText: { fontSize: 14, fontWeight: '600' },
+  secBtnText: { fontFamily: 'Geist_600SemiBold', fontSize: 14 },
   toast: { position: 'absolute', bottom: 24, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 999 },
-  toastText: { fontSize: 13, fontWeight: '600' },
+  toastText: { fontFamily: 'Geist_600SemiBold', fontSize: 13 },
 });

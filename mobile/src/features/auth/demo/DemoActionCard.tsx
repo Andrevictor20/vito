@@ -9,6 +9,7 @@ import {
   type TextStyle,
 } from 'react-native'
 import type { DemoScene } from './demoScenes'
+import { VitoGlassSurface } from '../../../components/glass'
 import { useTheme } from '../../../context/ThemeContext'
 import { loginPalette, type LoginPalette } from '../utils/loginPalette'
 import {
@@ -66,38 +67,37 @@ export const DemoActionCard: React.FC<DemoActionCardProps> = ({
     return (
       <Animated.View
         style={[
-          styles.card,
-          styles.cardCol,
+          styles.cardWrap,
           {
-            backgroundColor: palette.surf,
-            borderColor: palette.hairline,
             opacity,
             transform: [{ translateY }],
           },
         ]}
       >
-        <Text style={[styles.colHeader, { color: palette.muted }]}>
-          {card.title}
-        </Text>
-
-        <View
-          style={[
-            styles.waBubble,
-            {
-              backgroundColor:
-                card.bubbleTone === 'red' ? palette.redBg : palette.greenBg,
-            },
-          ]}
-        >
-          {card.bubbleTitle ? (
-            <Text style={[styles.bubbleTitle, { color: palette.ink }]}>
-              {card.bubbleTitle}
-            </Text>
-          ) : null}
-          <Text style={[styles.bubbleText, { color: palette.ink }]}>
-            {card.bubbleText}
+        <VitoGlassSurface variant="card" borderRadius={18} style={[styles.card, styles.cardCol]}>
+          <Text style={[styles.colHeader, { color: palette.muted }]}>
+            {card.title}
           </Text>
-        </View>
+
+          <View
+            style={[
+              styles.waBubble,
+              {
+                backgroundColor:
+                  card.bubbleTone === 'red' ? palette.redBg : palette.greenBg,
+              },
+            ]}
+          >
+            {card.bubbleTitle ? (
+              <Text style={[styles.bubbleTitle, { color: palette.ink }]}>
+                {card.bubbleTitle}
+              </Text>
+            ) : null}
+            <Text style={[styles.bubbleText, { color: palette.ink }]}>
+              {card.bubbleText}
+            </Text>
+          </View>
+        </VitoGlassSurface>
       </Animated.View>
     )
   }
@@ -105,44 +105,44 @@ export const DemoActionCard: React.FC<DemoActionCardProps> = ({
   return (
     <Animated.View
       style={[
-        styles.card,
+        styles.cardWrap,
         {
-          backgroundColor: palette.surf,
-          borderColor: palette.hairline,
           opacity,
           transform: [{ translateY }],
         },
       ]}
     >
-      <View
-        style={[
-          styles.chip,
-          { backgroundColor: getChipBg(card.kind, palette) },
-        ]}
-      >
-        {renderChipIcon(card.kind, palette)}
-      </View>
-
-      <View style={styles.body}>
-        <Text
-          style={[styles.title, { color: palette.ink }]}
-          numberOfLines={1}
+      <VitoGlassSurface variant="card" borderRadius={18} style={styles.card}>
+        <View
+          style={[
+            styles.chip,
+            { backgroundColor: getChipBg(card.kind, palette) },
+          ]}
         >
-          {card.title}
-        </Text>
-        {card.subtitle ? (
+          {renderChipIcon(card.kind, palette)}
+        </View>
+
+        <View style={styles.body}>
           <Text
-            style={[styles.subtitle, { color: palette.muted }]}
+            style={[styles.title, { color: palette.ink }]}
             numberOfLines={1}
           >
-            {card.subtitle}
+            {card.title}
           </Text>
-        ) : null}
-      </View>
+          {card.subtitle ? (
+            <Text
+              style={[styles.subtitle, { color: palette.muted }]}
+              numberOfLines={1}
+            >
+              {card.subtitle}
+            </Text>
+          ) : null}
+        </View>
 
-      <View style={styles.trailing}>
-        {renderTrailing(card, palette)}
-      </View>
+        <View style={styles.trailing}>
+          {renderTrailing(card, palette)}
+        </View>
+      </VitoGlassSurface>
     </Animated.View>
   )
 }
@@ -230,15 +230,17 @@ function renderTrailing(card: DemoScene['card'], palette: LoginPalette) {
 }
 
 const styles = StyleSheet.create({
+  cardWrap: {
+    marginTop: 9,
+    width: '100%',
+  } as ViewStyle,
   card: {
-    borderWidth: 1,
     borderRadius: 18,
     paddingHorizontal: 14,
     paddingVertical: 12,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    marginTop: 9,
     width: '100%',
     ...Platform.select({
       ios: {

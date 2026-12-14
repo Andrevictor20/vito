@@ -172,7 +172,7 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
             <View style={{ flex: 1 }}>
               <Text style={[styles.rowTitle, { color: colors.ink }]}>Ignorar nos cálculos</Text>
               <Text style={[styles.rowMeta, { color: colors.muted }]}>
-                Exclui de gastos, Safe-to-Spend e limites (ex.: Pix próprio)
+                Exclui de gastos, saldo livre diário e limites (ex.: Pix próprio)
               </Text>
             </View>
             {saving ? (

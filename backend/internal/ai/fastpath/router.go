@@ -59,9 +59,12 @@ func (r *Router) TryHandle(
 		return nil, false
 	}
 
-	// Trava dura anti-falso-positivo (ML-01 / MLY-06): negação, análise ou multi-etapa sempre vão para o ADK.
+	// Trava dura anti-falso-positivo (ML-01 / MLY-06): negação, análise, multi-etapa ou anáfora contextual sempre vão para o ADK.
 	feats := minilaya.ExtractFeaturesPTBR(msg, req.Channel)
-	if feats[0] > 0 || feats[14] > 0 || feats[15] > 0 {
+	if feats[0] > 0 || feats[14] > 0 || feats[15] > 0 || hasContextualReference(msg) {
+		return nil, false
+	}
+	if !matchesRouteDomainGuard(choice.Label, msg, feats) {
 		return nil, false
 	}
 
@@ -140,4 +143,46 @@ func (r *Router) executeToolset(
 		return nil, false
 	}
 	return res, true
+}
+
+var contextualRefCues = []string{
+	" desses ", " dessas ", " desse ", " dessa ", " disso ",
+	" deles ", " delas ", " deste ", " desta ", " destes ", " destas ",
+	" anterior ", " acima ", " citados ", " mencionados ",
+}
+
+var agendaPhraseCues = []string{
+	"o que tenho", "minha agenda", "meus compromissos",
+}
+
+func hasContextualReference(msg string) bool {
+	padded := " " + strings.ToLower(strings.TrimSpace(msg)) + " "
+	for _, cue := range contextualRefCues {
+		if strings.Contains(padded, cue) {
+			return true
+		}
+	}
+	return false
+}
+
+func matchesRouteDomainGuard(label, msg string, feats [minilaya.NumFeatures]float32) bool {
+	switch label {
+	case "fast_finance_summary", "fast_finance_cards", "fast_finance_limits":
+		return feats[16] > 0
+	case "fast_agenda_today", "fast_agenda_week":
+		if feats[17] > 0 {
+			return true
+		}
+		lower := strings.ToLower(msg)
+		for _, cue := range agendaPhraseCues {
+			if strings.Contains(lower, cue) {
+				return true
+			}
+		}
+		return false
+	case "fast_todo_list", "fast_todo_create", "fast_todo_complete":
+		return feats[18] > 0 || todoIDPattern.MatchString(msg) || feats[11] > 0 || feats[12] > 0
+	default:
+		return true
+	}
 }

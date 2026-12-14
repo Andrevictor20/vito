@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { VitoGlassSurface } from '../../../../components/glass';
 import { useTheme } from '../../../../context/ThemeContext';
 import { PressableScale } from '../../../../theme/vitoMotion';
 
@@ -46,10 +47,11 @@ export const BaseInlineCard: React.FC<BaseInlineCardProps> = ({
 
   return (
     <View style={styles.wrapper}>
-      <View
+      <VitoGlassSurface
+        variant="card"
+        borderRadius={18}
         style={[
           styles.card,
-          { backgroundColor: colors.surf, borderColor: colors.hairline || colors.line },
           dimmed && { opacity: 0.55 },
         ]}
       >
@@ -124,7 +126,7 @@ export const BaseInlineCard: React.FC<BaseInlineCardProps> = ({
             )}
           </View>
         )}
-      </View>
+      </VitoGlassSurface>
     </View>
   );
 };
@@ -136,8 +138,6 @@ const styles = StyleSheet.create({
   },
   card: {
     borderRadius: 18,
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
   },
   eyebrowRow: {
     flexDirection: 'row',

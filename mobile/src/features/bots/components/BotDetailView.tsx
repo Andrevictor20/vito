@@ -2,9 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
+import { AmbientGlassWash, VitoGlassSurface } from '../../../components/glass';
+import { PressableScale } from '../../../theme/vitoMotion';
 import { api } from '../../../services/api';
 import { navigateToAiProviders } from '../../../navigation/navigationRef';
 import type { ModelProviderGroup, ReasoningEffort } from '../../../types/aiProviders';
+import { formatRoutineCategoryPt } from '../utils/botsHelpers';
 import {
   ActionPolicy,
   Bot,
@@ -99,16 +102,19 @@ export const BotDetailView: React.FC<BotDetailViewProps> = ({
   const isActive = bot.status === 'active';
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.surface }]}>
-      {/* Cabeçalho #s-rdd */}
+    <View style={[styles.container, { backgroundColor: colors.bg }]}>
+      <AmbientGlassWash />
+      {/* Cabeçalho */}
       <View style={styles.header}>
-        <TouchableOpacity
-          style={[styles.backBtn, { backgroundColor: colors.bg, borderColor: colors.hairline }]}
+        <PressableScale
           onPress={onBack}
+          accessibilityRole="button"
           accessibilityLabel="Voltar"
         >
-          <ProtoUiIcon name="arrow-back" size={20} color={colors.ink} />
-        </TouchableOpacity>
+          <VitoGlassSurface variant="chip" borderRadius={21} style={styles.backBtn}>
+            <ProtoUiIcon name="arrow-back" size={20} color={colors.ink} />
+          </VitoGlassSurface>
+        </PressableScale>
         <RoutineIconBadge
           size={52}
           icon={bot.icon}
@@ -120,7 +126,7 @@ export const BotDetailView: React.FC<BotDetailViewProps> = ({
             {bot.title}
           </Text>
           <Text style={[styles.subtitle, { color: colors.muted }]} numberOfLines={1}>
-            {bot.category} · {isActive ? 'Ativa' : 'Pausada'}
+            {formatRoutineCategoryPt(bot.category)} · {isActive ? 'Ativa' : 'Pausada'}
           </Text>
         </View>
         <VitoSwitch
@@ -227,10 +233,8 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   backBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1,
+    width: 42,
+    height: 42,
     alignItems: 'center',
     justifyContent: 'center',
   },

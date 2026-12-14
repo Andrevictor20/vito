@@ -166,6 +166,22 @@ export const springs = {
     stiffness: 280,
     mass: 1.0,
   },
+  pagerSnap: {
+    damping: 26,
+    stiffness: 280,
+    mass: 0.9,
+    overshootClamping: true,
+  },
+  drawer: {
+    damping: 28,
+    stiffness: 290,
+    mass: 0.95,
+  },
+  entrance: {
+    damping: 22,
+    stiffness: 260,
+    mass: 0.85,
+  },
 };
 
 export const hapticFeedback = {

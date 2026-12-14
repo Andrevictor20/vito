@@ -19,6 +19,10 @@ describe('chatPreview', () => {
     );
     assert.equal(humanizePreview('https://x.com/abc erro HTTP 500'), 'Falha de conexão — toque para resgatar a conversa');
     assert.equal(humanizePreview('Olá, tudo bem?'), 'Olá, tudo bem?');
+    assert.equal(humanizePreview('Bot **Rastreamento de Preços**'), 'Bot Rastreamento de Preços');
+    assert.equal(humanizePreview('Safe-to-Spend diário: R$ 52.59'), 'Disponível para gastar diário: R$ 52.59');
+    assert.equal(humanizePreview('*(Geração Interrompida)*'), 'Resposta interrompida');
+    assert.equal(humanizePreview('max number of llm calls exceeded'), 'A resposta precisou ser interrompida');
     assert.equal(humanizePreview(''), 'Sem mensagens');
   });
 });

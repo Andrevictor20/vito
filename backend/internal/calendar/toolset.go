@@ -205,9 +205,16 @@ func (t *CalendarToolset) Execute(ctx context.Context, execCtx *domain.ToolExecu
 		}
 		var cards []domain.ChatCard
 		var sb strings.Builder
+		var userSb strings.Builder
 		sb.WriteString(fmt.Sprintf("Eventos encontrados (%d):\n", len(evts)))
+		if len(evts) == 0 {
+			userSb.WriteString("Nenhum compromisso encontrado para esse período.")
+		} else {
+			userSb.WriteString(fmt.Sprintf("**Compromissos (%d)**\n", len(evts)))
+		}
 		for _, e := range evts {
 			sb.WriteString(fmt.Sprintf("- %s: %s às %s [ID: %s]\n", e.Title, e.StartAt.Format("02/01 15:04"), e.EndAt.Format("15:04"), e.ID))
+			userSb.WriteString(fmt.Sprintf("- **%s:** %s às %s\n", e.Title, e.StartAt.Format("02/01 15:04"), e.EndAt.Format("15:04")))
 			cards = append(cards, domain.ChatCard{
 				ID:          e.ID,
 				Type:        "event",
@@ -217,10 +224,11 @@ func (t *CalendarToolset) Execute(ctx context.Context, execCtx *domain.ToolExecu
 			})
 		}
 		return &domain.ToolExecutionResult{
-			Status:        "COMPLETED",
-			Data:          evts,
-			SummaryForLLM: sb.String(),
-			Cards:         cards,
+			Status:         "COMPLETED",
+			Data:           evts,
+			SummaryForLLM:  sb.String(),
+			SummaryForUser: strings.TrimSpace(userSb.String()),
+			Cards:          cards,
 		}, nil
 	}
 }

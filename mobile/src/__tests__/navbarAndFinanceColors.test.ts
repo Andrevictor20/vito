@@ -13,16 +13,13 @@ function readSrc(rel: string): string {
 }
 
 describe('Polimento — Transições Direcionais, Navbar Animada, Gráficos Multicoloridos e Ícones Semânticos', () => {
-  it('AdaptivePager: transição direcional (translateX + scale + fade) sem corte do enter quando leaving termina', () => {
+  it('AdaptivePager: trilho contínuo direcional (translateX + scale + fade) sem flash nem corte ao finalizar swipe', () => {
     const pager = readSrc('components/common/AdaptivePager.tsx');
     assert.equal(pager.includes('TAB_SLIDE_X'), true, 'AdaptivePager deve ter deslocamento horizontal direcional');
-    assert.equal(pager.includes('direction.value'), true, 'AdaptivePager deve acompanhar a direção da troca de aba');
-    assert.equal(pager.includes('leavingRef'), true, 'AdaptivePager deve isolar leavingRef do useEffect para não cortar enter');
-    assert.equal(
-      pager.includes('}, [transitionId, reduceMotion, enter, leave]);'),
-      true,
-      'useEffect de transição não deve depender do estado leavingIndex'
-    );
+    assert.equal(pager.includes('pageProgress'), true, 'AdaptivePager deve usar trilho contínuo pageProgress na UI thread');
+    assert.equal(pager.includes('jumpDir.value'), true, 'AdaptivePager deve acompanhar a direção nos saltos não-adjacentes');
+    assert.equal(pager.includes('jumpProgress'), true, 'AdaptivePager deve isolar saltos não-adjacentes sem expor aba intermediária');
+    assert.equal(pager.includes('leavingIndex'), false, 'AdaptivePager não deve usar estado bifurcado leavingIndex que causa flash');
   });
 
   it('FloatingTabBar: indicador de pílula deslizante com withSpring + bounce elástico no ícone', () => {

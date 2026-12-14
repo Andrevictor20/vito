@@ -317,7 +317,7 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
         style={[
           styles.container,
           {
-            backgroundColor: colors.bg,
+            backgroundColor: 'transparent',
             paddingBottom: Platform.OS === 'android' ? keyboardHeight : 0,
           },
         ]}

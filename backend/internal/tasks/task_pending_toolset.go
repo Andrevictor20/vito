@@ -188,9 +188,24 @@ func (t *TaskPendingToolset) Execute(ctx context.Context, execCtx *domain.ToolEx
 		}
 		var cards []domain.ChatCard
 		var sb strings.Builder
+		var userSb strings.Builder
 		sb.WriteString(fmt.Sprintf("Tarefas ativas (%d):\n", len(todos)))
+		if len(todos) == 0 {
+			userSb.WriteString("Nenhuma tarefa pendente no momento.")
+		} else {
+			userSb.WriteString(fmt.Sprintf("**Tarefas (%d)**\n", len(todos)))
+		}
 		for _, td := range todos {
 			sb.WriteString(fmt.Sprintf("- [%s] %s (%s) [ID: %s]\n", td.Status, td.Title, td.Category, td.ID))
+			statusLabel := "Pendente"
+			if strings.EqualFold(string(td.Status), "DONE") || strings.EqualFold(string(td.Status), "COMPLETED") {
+				statusLabel = "Concluída"
+			}
+			catSuffix := ""
+			if strings.TrimSpace(td.Category) != "" {
+				catSuffix = " · " + strings.TrimSpace(td.Category)
+			}
+			userSb.WriteString(fmt.Sprintf("- **%s** (%s%s)\n", td.Title, statusLabel, catSuffix))
 			cards = append(cards, domain.ChatCard{
 				ID:          td.ID,
 				Type:        "todo",
@@ -200,10 +215,11 @@ func (t *TaskPendingToolset) Execute(ctx context.Context, execCtx *domain.ToolEx
 			})
 		}
 		return &domain.ToolExecutionResult{
-			Status:        "COMPLETED",
-			Data:          todos,
-			SummaryForLLM: sb.String(),
-			Cards:         cards,
+			Status:         "COMPLETED",
+			Data:           todos,
+			SummaryForLLM:  sb.String(),
+			SummaryForUser: strings.TrimSpace(userSb.String()),
+			Cards:          cards,
 		}, nil
 	}
 }

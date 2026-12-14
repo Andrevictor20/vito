@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   IDEA_CARDS,
   CAROUSEL_TIMING,
+  buildContextualIdeaCards,
   getCardOffset,
   getCardVisualSpec,
 } from '../../utils/chatIdeasDeckMotion';
@@ -90,5 +91,32 @@ describe('ChatIdeasDeck — Física de Gestos e Animações 3D', () => {
     pagerSwipeLockBus.notify(true);
 
     assert.deepEqual(events, [true, false]);
+  });
+
+  it('buildContextualIdeaCards adapta conteúdo ao estado real do app mantendo 7 cards sem emojis e último radar', () => {
+    const empty = buildContextualIdeaCards();
+    assert.equal(empty.length, 7);
+    assert.equal(empty[empty.length - 1].layout, 'radar');
+
+    const rich = buildContextualIdeaCards({
+      dayEventsCount: 3,
+      nextEventTitle: 'Alinhamento de produto',
+      nextEventTime: '14:30',
+      pendingTodosCount: 5,
+      overdueTodosCount: 2,
+      pendingActionsCount: 1,
+    });
+    assert.equal(rich.length, 7);
+    assert.equal(rich[rich.length - 1].layout, 'radar');
+    assert.ok(rich[0].tag.includes('3 eventos'));
+    assert.ok(rich[0].title.includes('Alinhamento de produto'));
+    assert.ok(rich[0].subtitle.includes('14:30'));
+    assert.ok(rich[1].tag.includes('2 atrasadas'));
+    assert.ok(rich[3].tag.includes('1 pendente'));
+    assert.ok(rich[6].subtitle.includes('3 eventos'));
+    for (const card of rich) {
+      assert.equal(/[\u{1F300}-\u{1F9FF}]/u.test(card.title), false);
+      assert.equal(/[\u{1F300}-\u{1F9FF}]/u.test(card.tag), false);
+    }
   });
 });

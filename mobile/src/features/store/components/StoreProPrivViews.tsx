@@ -1,9 +1,11 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { LiquidSegmentedControl, VitoGlassSurface } from '../../../components/glass';
 import { VitoSwitch } from '../../../components/ui/VitoSwitch';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
 import { VitoMascot } from '../../../components/common/VitoMascot';
+import { PressableScale } from '../../../theme/vitoMotion';
 import type {
   BillingCycle,
   PrivacyPermissionsState,
@@ -48,14 +50,14 @@ export const StoreProView: React.FC<StoreProViewProps> = ({
     const currentDef = STORE_PLANS.find((p) => p.id === subscription.plan) || STORE_PLANS[0];
     return (
       <View style={styles.section}>
-        <View style={[styles.noteCard, { backgroundColor: colors.greenBg }]}>
-          <Text style={[styles.noteBold, { color: colors.ink }]}>Vito {currentDef.name} ativo</Text>
+        <VitoGlassSurface variant="card" borderRadius={22} style={styles.noteCard}>
+          <Text style={[styles.noteBold, { color: colors.acc }]}>Vito {currentDef.name} ativo</Text>
           <Text style={[styles.noteText, { color: colors.ink }]}>
             {isYearly ? 'Anual' : 'Mensal'} · teste grátis ativo. Cobrança: {formatBRL(priceFor(currentDef))}.
           </Text>
-        </View>
+        </VitoGlassSurface>
         <Text style={[styles.lbl, { color: colors.muted }]}>Gerenciar</Text>
-        <View style={[styles.lst, { backgroundColor: colors.surf, borderColor: colors.line }]}>
+        <VitoGlassSurface variant="card" borderRadius={22} style={styles.lst}>
           <TouchableOpacity style={styles.row} onPress={onRestore}>
             <ProtoUiIcon name="check-circle-outline" size={20} color={colors.acc} />
             <View style={styles.rowText}>
@@ -66,7 +68,7 @@ export const StoreProView: React.FC<StoreProViewProps> = ({
             </View>
             <ProtoUiIcon name="chevron-right" size={20} color={colors.muted} />
           </TouchableOpacity>
-        </View>
+        </VitoGlassSurface>
       </View>
     );
   }
@@ -74,89 +76,74 @@ export const StoreProView: React.FC<StoreProViewProps> = ({
   return (
     <View style={styles.section}>
       <View style={styles.hero}>
-        <View style={[styles.heroIcon, { backgroundColor: colors.surf, borderColor: colors.line }]}>
+        <VitoGlassSurface variant="card" borderRadius={22} style={styles.heroIcon}>
           <VitoMascot size={46} state="idle" />
-        </View>
+        </VitoGlassSurface>
         <Text style={[styles.heroTitle, { color: colors.ink }]}>Vito Pro e Ultra</Text>
         <Text style={[styles.heroSub, { color: colors.muted }]}>
           Teste grátis por 7 dias. Cancele quando quiser.
         </Text>
       </View>
 
-      <View style={[styles.seg, { backgroundColor: colors.surf, borderColor: colors.line }]}>
-        {[
-          { id: 'month' as BillingCycle, label: 'Mensal' },
-          { id: 'year' as BillingCycle, label: 'Anual · economize até 30%' },
-        ].map((b) => {
-          const on = billing === b.id;
-          return (
-            <TouchableOpacity
-              key={b.id}
-              style={[styles.segBtn, on && { backgroundColor: colors.ink }]}
-              onPress={() => onChangeBilling(b.id)}
-            >
-              <Text
-                style={[
-                  styles.segText,
-                  { color: on ? colors.bg : colors.muted },
-                  on && styles.segTextActive,
-                ]}
-                numberOfLines={1}
-              >
-                {b.label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+      <LiquidSegmentedControl
+        size="sm"
+        value={billing}
+        onChange={(id) => onChangeBilling(id as BillingCycle)}
+        options={[
+          { id: 'month', label: 'Mensal' },
+          { id: 'year', label: 'Anual · até 30% off' },
+        ]}
+      />
 
       {STORE_PLANS.map((plan) => {
         const selected = selectedPlan === plan.id;
         const price = priceFor(plan);
         return (
-          <TouchableOpacity
+          <PressableScale
             key={plan.id}
-            style={[
-              styles.planCard,
-              {
-                backgroundColor: selected ? colors.surf : colors.bg,
-                borderColor: selected ? colors.ink : colors.line,
-              },
-            ]}
             onPress={() => onSelectPlan(plan.id)}
-            activeOpacity={0.85}
+            accessibilityRole="button"
           >
-            <View style={[styles.radio, { borderColor: selected ? colors.ink : colors.line }]}>
-              {selected && <View style={[styles.radioDot, { backgroundColor: colors.ink }]} />}
-            </View>
-            <View style={styles.planBody}>
-              <View style={styles.planTitleRow}>
-                <Text style={[styles.planName, { color: colors.ink }]}>{plan.name}</Text>
-                <View style={[styles.planBadge, { backgroundColor: colors.acc }]}>
-                  <Text style={styles.planBadgeText}>{plan.badge}</Text>
+            <VitoGlassSurface
+              variant="card"
+              borderRadius={22}
+              style={[
+                styles.planCard,
+                selected && { borderColor: colors.ink, borderWidth: 1.5 },
+              ]}
+            >
+              <View style={[styles.radio, { borderColor: selected ? colors.ink : colors.line }]}>
+                {selected && <View style={[styles.radioDot, { backgroundColor: colors.ink }]} />}
+              </View>
+              <View style={styles.planBody}>
+                <View style={styles.planTitleRow}>
+                  <Text style={[styles.planName, { color: colors.ink }]}>{plan.name}</Text>
+                  <View style={[styles.planBadge, { backgroundColor: colors.acc }]}>
+                    <Text style={styles.planBadgeText}>{plan.badge}</Text>
+                  </View>
+                </View>
+                <Text style={[styles.planPrice, { color: colors.ink }]}>
+                  {formatBRL(price)}
+                  <Text style={[styles.planUnit, { color: colors.muted }]}>
+                    {isYearly ? ' /ano' : ' /mês'}
+                  </Text>
+                </Text>
+                {isYearly && (
+                  <Text style={[styles.planSubPrice, { color: colors.muted }]}>
+                    {formatBRL(plan.yearlyPrice / 12)}/mês
+                  </Text>
+                )}
+                <View style={styles.featList}>
+                  {plan.features.map((f) => (
+                    <View key={f} style={styles.featRow}>
+                      <ProtoUiIcon name="check" size={15} color={colors.acc} />
+                      <Text style={[styles.featText, { color: colors.ink }]}>{f}</Text>
+                    </View>
+                  ))}
                 </View>
               </View>
-              <Text style={[styles.planPrice, { color: colors.ink }]}>
-                {formatBRL(price)}
-                <Text style={[styles.planUnit, { color: colors.muted }]}>
-                  {isYearly ? ' /ano' : ' /mês'}
-                </Text>
-              </Text>
-              {isYearly && (
-                <Text style={[styles.planSubPrice, { color: colors.muted }]}>
-                  {formatBRL(plan.yearlyPrice / 12)}/mês
-                </Text>
-              )}
-              <View style={styles.featList}>
-                {plan.features.map((f) => (
-                  <View key={f} style={styles.featRow}>
-                    <ProtoUiIcon name="check" size={15} color={colors.acc} />
-                    <Text style={[styles.featText, { color: colors.ink }]}>{f}</Text>
-                  </View>
-                ))}
-              </View>
-            </View>
-          </TouchableOpacity>
+            </VitoGlassSurface>
+          </PressableScale>
         );
       })}
 
@@ -164,15 +151,16 @@ export const StoreProView: React.FC<StoreProViewProps> = ({
         Plano gratuito: agenda, tarefas e chat com limites diários.
       </Text>
 
-      <TouchableOpacity
+      <PressableScale
         style={[styles.buyBtn, { backgroundColor: colors.ink, opacity: busy ? 0.6 : 1 }]}
         onPress={onStartTrial}
         disabled={busy}
+        accessibilityRole="button"
       >
         <Text style={[styles.buyBtnText, { color: colors.bg }]}>
           {busy ? 'Processando…' : `Testar ${activePlan.name} por 7 dias grátis`}
         </Text>
-      </TouchableOpacity>
+      </PressableScale>
 
       <Text style={[styles.fineCenter, { color: colors.muted }]}>
         7 dias grátis, depois {formatBRL(priceFor(activePlan))}
@@ -219,20 +207,20 @@ export const StorePrivView: React.FC<StorePrivViewProps> = ({
   const { colors } = useTheme();
   return (
     <View style={styles.section}>
-      <View style={[styles.noteCard, { backgroundColor: colors.blueBg }]}>
+      <VitoGlassSurface variant="card" borderRadius={22} style={styles.noteCard}>
         <Text style={[styles.noteText, { color: colors.ink }]}>
           Seus dados são criptografados e nunca vendidos. O Vito é uma IA e pode errar: confira informações importantes. Não substitui aconselhamento financeiro, jurídico ou médico.
         </Text>
-      </View>
+      </VitoGlassSurface>
 
       <Text style={[styles.lbl, { color: colors.muted }]}>Permissões do aparelho</Text>
-      <View style={[styles.lst, { backgroundColor: colors.surf, borderColor: colors.line }]}>
+      <VitoGlassSurface variant="card" borderRadius={22} style={styles.lst}>
         {DEVICE_PERMISSION_ROWS.map((p, idx) => (
           <View
             key={p.key}
             style={[
               styles.row,
-              idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+              idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
             ]}
           >
             <View style={styles.rowText}>
@@ -245,15 +233,15 @@ export const StorePrivView: React.FC<StorePrivViewProps> = ({
             />
           </View>
         ))}
-      </View>
+      </VitoGlassSurface>
 
       <Text style={[styles.lbl, { color: colors.muted }]}>Compartilhamento</Text>
-      <View style={[styles.lst, { backgroundColor: colors.surf, borderColor: colors.line }]}>
+      <VitoGlassSurface variant="card" borderRadius={22} style={styles.lst}>
         <View style={styles.row}>
           <View style={styles.rowText}>
             <Text style={[styles.rowTitle, { color: colors.ink }]}>Processar com provedores de IA</Text>
             <Text style={[styles.rowSub, { color: colors.muted }]}>
-              Seu texto e voz são enviados a OpenAI, Google ou Anthropic para gerar respostas
+              Seu texto e voz são enviados aos provedores de IA para gerar respostas
             </Text>
           </View>
           <VitoSwitch
@@ -261,7 +249,7 @@ export const StorePrivView: React.FC<StorePrivViewProps> = ({
             onValueChange={onToggleAi}
           />
         </View>
-        <View style={[styles.row, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line }]}>
+        <View style={[styles.row, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline }]}>
           <View style={styles.rowText}>
             <Text style={[styles.rowTitle, { color: colors.ink }]}>Análises e diagnósticos</Text>
             <Text style={[styles.rowSub, { color: colors.muted }]}>
@@ -273,25 +261,29 @@ export const StorePrivView: React.FC<StorePrivViewProps> = ({
             onValueChange={onToggleDiag}
           />
         </View>
-      </View>
+      </VitoGlassSurface>
 
-      <Text style={[styles.lbl, { color: colors.muted }]}>Seus direitos (LGPD)</Text>
-      <View style={[styles.lst, { backgroundColor: colors.surf, borderColor: colors.line }]}>
+      <Text style={[styles.lbl, { color: colors.muted }]}>Seus direitos</Text>
+      <VitoGlassSurface variant="card" borderRadius={22} style={styles.lst}>
         <TouchableOpacity style={styles.row} onPress={onExport}>
           <ProtoUiIcon name="download" size={20} color={colors.ink} />
           <View style={styles.rowText}>
             <Text style={[styles.rowTitle, { color: colors.ink }]}>Baixar meus dados</Text>
             <Text style={[styles.rowSub, { color: colors.muted }]}>
-              Receba uma cópia em JSON por e-mail
+              Receba uma cópia dos seus dados por e-mail
             </Text>
           </View>
           <ProtoUiIcon name="chevron-right" size={20} color={colors.muted} />
         </TouchableOpacity>
-      </View>
+      </VitoGlassSurface>
 
-      <TouchableOpacity style={[styles.delBtn, { borderColor: colors.red }]} onPress={onDeleteAccount}>
+      <PressableScale
+        style={[styles.delBtn, { borderColor: colors.red }]}
+        onPress={onDeleteAccount}
+        accessibilityRole="button"
+      >
         <Text style={[styles.delBtnText, { color: colors.red }]}>Excluir minha conta</Text>
-      </TouchableOpacity>
+      </PressableScale>
       <Text style={[styles.fineCenter, { color: colors.muted }]}>
         A exclusão remove conversas, agenda, tarefas e integrações em até 30 dias.
       </Text>
@@ -305,18 +297,12 @@ const styles = StyleSheet.create({
   heroIcon: {
     width: 68,
     height: 68,
-    borderRadius: 22,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  heroTitle: { fontSize: 24, fontWeight: '600', marginTop: 12, letterSpacing: -0.5 },
-  heroSub: { fontSize: 13.5, marginTop: 4, textAlign: 'center' },
-  seg: { flexDirection: 'row', borderRadius: 999, borderWidth: 1, padding: 4, gap: 4 },
-  segBtn: { flex: 1, height: 38, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
-  segText: { fontFamily: 'Geist_500Medium', fontSize: 12.5 },
-  segTextActive: { fontFamily: 'Geist_600SemiBold' },
-  planCard: { borderRadius: 20, borderWidth: 1.5, padding: 16, flexDirection: 'row', gap: 12 },
+  heroTitle: { fontFamily: 'Geist_500Medium', fontSize: 24, marginTop: 12, letterSpacing: -0.5 },
+  heroSub: { fontFamily: 'Geist', fontSize: 13.5, marginTop: 4, textAlign: 'center' },
+  planCard: { padding: 16, flexDirection: 'row', gap: 12 },
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
   radioDot: { width: 10, height: 10, borderRadius: 5 },
   planBody: { flex: 1 },
@@ -336,11 +322,11 @@ const styles = StyleSheet.create({
   fineCenter: { fontSize: 11.5, lineHeight: 17, textAlign: 'center' },
   legalLinks: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 4 },
   linkText: { fontSize: 12, fontWeight: '600', textDecorationLine: 'underline' },
-  noteCard: { borderRadius: 16, padding: 14, gap: 4 },
+  noteCard: { padding: 16, gap: 4 },
   noteBold: { fontSize: 14, fontWeight: '600' },
   noteText: { fontSize: 13, lineHeight: 19 },
-  lbl: { fontSize: 12, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.6, marginTop: 10 },
-  lst: { borderRadius: 20, borderWidth: 1, overflow: 'hidden' },
+  lbl: { fontFamily: 'Geist_500Medium', fontSize: 13, marginTop: 10, paddingHorizontal: 4 },
+  lst: { overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
   rowText: { flex: 1 },
   rowTitle: { fontSize: 14.5, fontWeight: '600' },

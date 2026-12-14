@@ -166,6 +166,7 @@ export interface ChatCardPayload {
   confirm?: boolean;
   dismiss?: boolean;
   input_schema?: ChatCardInputSchema;
+  data?: Record<string, unknown>;
 }
 
 export interface IntegrationProviderFieldSpec {

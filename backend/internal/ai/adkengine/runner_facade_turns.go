@@ -141,8 +141,11 @@ func (f *ADKLoopFacade) tryHandlePendingConfirmation(
 	resBytes, _ := json.Marshal(res)
 	_ = f.cfg.ConfirmationGate.SaveExecutionResult(ctx, resumed.ID, string(resBytes))
 
-	successMsg := res.SummaryForLLM
-	if strings.TrimSpace(successMsg) == "" {
+	successMsg := strings.TrimSpace(res.SummaryForUser)
+	if successMsg == "" {
+		successMsg = domain.SanitizeUserFacingText(strings.TrimSpace(res.SummaryForLLM))
+	}
+	if successMsg == "" {
 		successMsg = fmt.Sprintf("Ação '%s' executada com sucesso.", resumed.Operation)
 	}
 

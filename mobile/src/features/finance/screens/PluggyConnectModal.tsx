@@ -3,6 +3,8 @@ import { ActivityIndicator, Alert, Modal, ScrollView, StyleSheet, Text, Touchabl
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { BrandLogo } from '../../../icons/IconRegistry';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AmbientGlassWash, VitoGlassSurface } from '../../../components/glass';
+import { PressableScale } from '../../../theme/vitoMotion';
 import { useTheme } from '../../../context/ThemeContext';
 import { hapticFeedback } from '../../../theme/motion';
 import { api } from '../../../services/api';
@@ -134,9 +136,7 @@ export const PluggyConnectModal: React.FC<PluggyConnectModalProps> = ({
         ? setup.syncPhase === 'done'
           ? 'Conectar bancos'
           : 'Sincronizando'
-        : setup.shortcut
-          ? 'Conectar bancos'
-          : 'Configurar Open Finance';
+        : 'Conectar seus bancos';
 
   const showConnectionsSection =
     setup.ready && setup.step !== 'tutorial' && !inSyncScreen && (setup.shortcut || connections.length > 0);
@@ -212,15 +212,17 @@ export const PluggyConnectModal: React.FC<PluggyConnectModalProps> = ({
           },
         ]}
       >
+        <AmbientGlassWash />
         <View style={styles.ftop}>
-          <TouchableOpacity
+          <PressableScale
             onPress={onClose}
-            style={[styles.closeCircle, { borderColor: colors.line, backgroundColor: colors.bg }]}
             accessibilityRole="button"
             accessibilityLabel="Fechar"
           >
-            <ProtoUiIcon name="close" size={20} color={colors.ink} />
-          </TouchableOpacity>
+            <VitoGlassSurface variant="chip" borderRadius={21} style={styles.closeCircle}>
+              <ProtoUiIcon name="close" size={20} color={colors.ink} />
+            </VitoGlassSurface>
+          </PressableScale>
           <Text style={[styles.contextLabel, { color: colors.muted }]}>{contextLabel}</Text>
         </View>
 
@@ -242,7 +244,7 @@ export const PluggyConnectModal: React.FC<PluggyConnectModalProps> = ({
                 connections.map((item) => {
                   const ok = item.status === 'UPDATED';
                   return (
-                    <View key={item.id} style={[styles.connCard, { backgroundColor: colors.bg, borderColor: colors.line }]}>
+                    <VitoGlassSurface key={item.id} variant="card" borderRadius={20} style={styles.connCard}>
                       <View style={{ marginRight: 12 }}>
                         {['Nubank', 'Itaú', 'Inter', 'Banco do Brasil', 'Bradesco', 'Santander', 'C6 Bank', 'Caixa'].includes(item.institution_name || '') ? (
                           <BrandLogo group="bank" id={item.institution_name!} size={22} color={colors.ink} />
@@ -259,15 +261,15 @@ export const PluggyConnectModal: React.FC<PluggyConnectModalProps> = ({
                         </Text>
                       </View>
                       {!ok && (
-                        <TouchableOpacity
+                        <PressableScale
                           onPress={() => void setup.openReconnectWidget(item.pluggy_item_id)}
                           style={[styles.reconnectBtn, { borderColor: colors.red }]}
                           accessibilityLabel="Reconectar banco"
                         >
                           <Text style={[styles.reconnectText, { color: colors.red }]}>Reconectar</Text>
-                        </TouchableOpacity>
+                        </PressableScale>
                       )}
-                      <TouchableOpacity
+                      <PressableScale
                         onPress={() => handleSyncConnection(item)}
                         disabled={syncingId === item.id}
                         style={styles.iconBtn}
@@ -278,15 +280,15 @@ export const PluggyConnectModal: React.FC<PluggyConnectModalProps> = ({
                         ) : (
                           <ProtoUiIcon name="sync" size={22} color={colors.ink} />
                         )}
-                      </TouchableOpacity>
-                      <TouchableOpacity
+                      </PressableScale>
+                      <PressableScale
                         onPress={() => handleDeleteConnection(item)}
                         style={styles.iconBtn}
                         accessibilityLabel="Desconectar banco"
                       >
                         <ProtoUiIcon name="delete-outline" size={22} color={colors.red} />
-                      </TouchableOpacity>
-                    </View>
+                      </PressableScale>
+                    </VitoGlassSurface>
                   );
                 })
               )}
@@ -312,7 +314,7 @@ export const PluggyConnectModal: React.FC<PluggyConnectModalProps> = ({
 const styles = StyleSheet.create({
   screen: { flex: 1, paddingHorizontal: 22 },
   ftop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
-  closeCircle: { width: 42, height: 42, borderRadius: 21, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  closeCircle: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
   contextLabel: { fontSize: 12.5, fontWeight: '500' },
   scrollContent: { flexGrow: 1, paddingBottom: 28 },
   linkBtn: { minHeight: 40, justifyContent: 'center', alignItems: 'center', marginTop: 4 },
@@ -320,7 +322,7 @@ const styles = StyleSheet.create({
   connSection: { marginTop: 22 },
   section: { fontSize: 11.5, fontWeight: '600', letterSpacing: 0.7, marginBottom: 10 },
   empty: { fontSize: 13 },
-  connCard: { flexDirection: 'row', alignItems: 'center', padding: 14, borderRadius: 18, borderWidth: 1, marginBottom: 8 },
+  connCard: { flexDirection: 'row', alignItems: 'center', padding: 14, marginBottom: 8 },
   connName: { fontSize: 14.5, fontWeight: '600' },
   connStatus: { fontSize: 12, fontWeight: '600', marginTop: 2 },
   reconnectBtn: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1, marginRight: 4 },

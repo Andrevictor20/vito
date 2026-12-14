@@ -106,7 +106,10 @@ func extractTodoTitle(msg string) string {
 }
 
 func buildFastResponse(tsName domain.ToolsetName, op string, res *domain.ToolExecutionResult) *domain.UnifiedAssistantResponse {
-	text := strings.TrimSpace(res.SummaryForLLM)
+	text := strings.TrimSpace(res.SummaryForUser)
+	if text == "" {
+		text = domain.SanitizeUserFacingText(strings.TrimSpace(res.SummaryForLLM))
+	}
 	if text == "" {
 		text = "Pronto, consultei as informações solicitadas."
 	}

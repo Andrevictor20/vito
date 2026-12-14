@@ -1,7 +1,8 @@
 import React from 'react';
 import { StyleSheet, View, Text, TouchableOpacity } from 'react-native';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
-import { tokens } from '../../../theme/tokens';
+import { VitoGlassSurface } from '../../../components/glass';
+import { tokens, v5Radii } from '../../../theme/tokens';
 import { useTheme } from '../../../context/ThemeContext';
 import { hapticFeedback } from '../../../theme/motion';
 import { RoutineIconBadge } from '../../bots/components/RoutineIconBadge';
@@ -28,19 +29,11 @@ export const NotificationItemCard: React.FC<NotificationItemCardProps> = ({
   busy = false,
   onAction,
 }) => {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const isBot = Boolean(item.bot_id || item.source_domain === 'bots');
 
   return (
-    <View
-      style={[
-        styles.card,
-        {
-          backgroundColor: colors.surf,
-          borderColor: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(10,10,10,0.065)',
-        },
-      ]}
-    >
+    <VitoGlassSurface variant="card" borderRadius={v5Radii.lg} style={styles.card}>
       {item.is_unread && (
         <View
           style={[styles.unreadDot, { backgroundColor: colors.ink }]}
@@ -135,14 +128,13 @@ export const NotificationItemCard: React.FC<NotificationItemCardProps> = ({
           ))}
         </View>
       )}
-    </View>
+    </VitoGlassSurface>
   );
 };
 
 const styles = StyleSheet.create({
   card: {
     borderRadius: 20,
-    borderWidth: 1,
     padding: 14,
     marginBottom: 10,
     position: 'relative',

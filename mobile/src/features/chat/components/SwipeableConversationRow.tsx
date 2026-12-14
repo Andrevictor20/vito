@@ -13,6 +13,7 @@ import Svg, { Path } from 'react-native-svg';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { ConversationSession } from '../../../types';
 import { useTheme } from '../../../context/ThemeContext';
+import { withHexAlpha } from '../../finance/utils/financeHelpers';
 import { humanizePreview } from '../utils/chatPreview';
 import {
   formatDrawerRowTime,
@@ -217,7 +218,7 @@ export const SwipeableConversationRow: React.FC<SwipeableConversationRowProps> =
           style={[
             styles.row,
             {
-              backgroundColor: isActive ? colors.surf : colors.bg,
+              backgroundColor: isActive ? withHexAlpha(colors.ink, 0.08) : 'transparent',
             },
           ]}
           activeOpacity={0.82}

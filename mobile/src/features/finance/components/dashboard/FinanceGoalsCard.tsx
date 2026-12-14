@@ -1,7 +1,8 @@
 import React from 'react';
 import { StyleSheet, View, Text, TouchableOpacity } from 'react-native';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
-import { tabularNumbers } from '../../../../theme/tokens';
+import { VitoGlassSurface } from '../../../../components/glass';
+import { tabularNumbers, v5Radii } from '../../../../theme/tokens';
 import { useTheme } from '../../../../context/ThemeContext';
 import { hapticFeedback } from '../../../../theme/motion';
 import { AnimatedProgressBar, CountUpText } from '../../../../theme/vitoMotion';
@@ -42,8 +43,9 @@ export const FinanceGoalsCard: React.FC<FinanceGoalsCardProps> = ({
       : fallbackPct;
 
   return (
+    <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.cardWrap}>
     <TouchableOpacity
-      style={[styles.card, { backgroundColor: colors.surf }]}
+      style={styles.card}
       onPress={() => {
         hapticFeedback.light();
         onPress();
@@ -177,14 +179,16 @@ export const FinanceGoalsCard: React.FC<FinanceGoalsCardProps> = ({
         </>
       )}
     </TouchableOpacity>
+    </VitoGlassSurface>
   );
 };
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: 24,
-    padding: 16,
+  cardWrap: {
     marginTop: 14,
+  },
+  card: {
+    padding: 16,
   },
   topRow: {
     flexDirection: 'row',

@@ -21,6 +21,7 @@ import {
 } from '../utils/pluggyKeys';
 import { authenticate, PluggyError } from '../services/pluggyService';
 import { syncAllDiscoveredItems, syncPluggyItem, PluggySyncResult } from '../services/pluggySync';
+import { ensurePluggyWebhookEnabled } from '../services/pluggyWebhookAuto';
 import { api } from '../../../services/api';
 import type { FinanceLimitSuggestion } from '../types/finance';
 import * as store from '../services/byokStore';
@@ -341,6 +342,7 @@ export function useByokSetup({ visible, isDark, onSynced }: Options) {
           );
           return;
         }
+        void ensurePluggyWebhookEnabled({ apiKey });
         finalizeSyncSuccess(resultsList, foundBanks);
       } catch (e) {
         setSyncPhase('error');
@@ -466,19 +468,16 @@ export function useByokSetup({ visible, isDark, onSynced }: Options) {
     void launchConnectSession(reconnectId);
   }, [launchConnectSession, widgetSession]);
 
-  const resetLocalFlow = useCallback(
-    (targetStep: ByokStep) => {
-      clearPendingTimer();
-      pendingApiKeyRef.current = '';
-      setWidgetSession(null);
-      setClientId(''); setClientSecret(''); setConnectionItemId(''); setClipboardUuids([]);
-      setValidated(false); setAuthStatus('idle'); setValidationNote('');
-      setStep2Status('idle'); setFoundBanks([]); setLimitSuggestions([]);
-      setSyncPhase('idle'); setShortcut(false);
-      goTo(targetStep);
-    },
-    [clearPendingTimer, goTo],
-  );
+  const resetLocalFlow = useCallback((targetStep: ByokStep) => {
+    clearPendingTimer();
+    pendingApiKeyRef.current = '';
+    setWidgetSession(null);
+    setClientId(''); setClientSecret(''); setConnectionItemId(''); setClipboardUuids([]);
+    setValidated(false); setAuthStatus('idle'); setValidationNote('');
+    setStep2Status('idle'); setFoundBanks([]); setLimitSuggestions([]);
+    setSyncPhase('idle'); setShortcut(false);
+    goTo(targetStep);
+  }, [clearPendingTimer, goTo]);
 
   const changeKeys = useCallback(async () => { await store.clearKeys(); resetLocalFlow('1'); }, [resetLocalFlow]);
   const resetFromScratch = useCallback(async () => { await store.resetAllFromScratch(); resetLocalFlow('tutorial'); }, [resetLocalFlow]);

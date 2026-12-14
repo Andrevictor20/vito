@@ -2,11 +2,12 @@ import React, { useState } from 'react';
 import { StyleSheet, View, Text, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { ProtoUiIcon } from '../../icons/ProtoUiIcons';
 import * as Updates from 'expo-updates';
-import { tokens, MD3Shapes } from '../../theme/tokens';
+import { tokens, MD3Shapes, v5Radii } from '../../theme/tokens';
 import { useTheme } from '../../context/ThemeContext';
+import { VitoGlassSurface } from '../glass';
 
 export const UpdateBanner: React.FC = () => {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const { isChecking, isDownloading, isUpdatePending, isUpdateAvailable } = Updates.useUpdates();
   const [dismissed, setDismissed] = useState(false);
 
@@ -35,28 +36,28 @@ export const UpdateBanner: React.FC = () => {
     <View style={styles.container}>
       {/* 1. Verificando atualizações */}
       {isChecking && !isDownloading && !isUpdatePending && !isUpdateAvailable && (
-        <View style={[styles.pill, { backgroundColor: colors.surfaceContainerHighest, borderColor: colors.outlineVariant }]}>
+        <VitoGlassSurface variant="pill" borderRadius={v5Radii.pill} style={styles.pill}>
           <ActivityIndicator size="small" color={colors.primary} />
           <Text style={[styles.text, { color: colors.onSurface }]}>Buscando atualizações...</Text>
-        </View>
+        </VitoGlassSurface>
       )}
 
       {/* 2. Baixando nova versão */}
       {isDownloading && (
-        <View style={[styles.pill, { backgroundColor: colors.surfaceContainerHighest, borderColor: colors.primary }]}>
+        <VitoGlassSurface variant="pill" borderRadius={v5Radii.pill} style={[styles.pill, { borderColor: colors.primary }]}>
           <ActivityIndicator size="small" color={colors.primary} />
           <Text style={[styles.text, { color: colors.onSurface, fontWeight: '600' }]}>
             Baixando atualização do Vito...
           </Text>
-        </View>
+        </VitoGlassSurface>
       )}
 
       {/* 3. Atualização pronta para reiniciar */}
       {isUpdatePending && (
-        <View style={[styles.pill, { backgroundColor: colors.surfaceContainerHighest, borderColor: colors.outlineVariant }]}>
+        <VitoGlassSurface variant="pill" borderRadius={v5Radii.pill} style={styles.pill}>
           <View style={styles.leftRow}>
-            <View style={[styles.iconBox, { backgroundColor: isDark ? '#1E293B' : '#E0F2FE' }]}>
-              <ProtoUiIcon name="auto-awesome" size={16} color={colors.primary} />
+            <View style={[styles.iconBox, { backgroundColor: colors.blueBg }]}>
+              <ProtoUiIcon name="auto-awesome" size={16} color={colors.blue} />
             </View>
             <Text style={[styles.text, { color: colors.onSurface, fontWeight: '700' }]}>
               Nova versão pronta
@@ -70,15 +71,15 @@ export const UpdateBanner: React.FC = () => {
           >
             <Text style={[styles.actionBtnText, { color: colors.onPrimary }]}>Reiniciar</Text>
           </TouchableOpacity>
-        </View>
+        </VitoGlassSurface>
       )}
 
       {/* 4. Atualização encontrada disponível */}
       {isUpdateAvailable && !isDownloading && !isUpdatePending && (
-        <View style={[styles.pill, { backgroundColor: colors.surfaceContainerHighest, borderColor: colors.outlineVariant }]}>
+        <VitoGlassSurface variant="pill" borderRadius={v5Radii.pill} style={styles.pill}>
           <View style={styles.leftRow}>
-            <View style={[styles.iconBox, { backgroundColor: isDark ? '#1E293B' : '#E0F2FE' }]}>
-              <ProtoUiIcon name="system-update" size={16} color={colors.primary} />
+            <View style={[styles.iconBox, { backgroundColor: colors.blueBg }]}>
+              <ProtoUiIcon name="system-update" size={16} color={colors.blue} />
             </View>
             <Text style={[styles.text, { color: colors.onSurface }]}>
               Atualização disponível
@@ -101,7 +102,7 @@ export const UpdateBanner: React.FC = () => {
               <ProtoUiIcon name="close" size={16} color={colors.onSurfaceVariant} />
             </TouchableOpacity>
           </View>
-        </View>
+        </VitoGlassSurface>
       )}
     </View>
   );

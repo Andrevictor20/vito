@@ -74,6 +74,30 @@ export function normalizeSummary(raw: Partial<FinancialSummary> | null | undefin
 
 export { formatBRL, maskBRL } from '../../../utils/formatting/currency';
 
+export function formatAccountDisplayName(rawName?: string): string {
+  if (!rawName) return '';
+  let s = rawName.trim();
+  const suffixes = [
+    / - Institui[cç][aã]o de Pagamento/gi,
+    / Institui[cç][aã]o de Pagamento/gi,
+    / S\.A\./gi,
+    / S\/A/gi,
+    / LTDA\.?/gi,
+  ];
+  for (const re of suffixes) {
+    s = s.replace(re, '');
+  }
+  s = s.replace(/\s{2,}/g, ' ').replace(/^[-\s·]+|[-\s·]+$/g, '');
+  if (s && s === s.toUpperCase()) {
+    s = s
+      .toLowerCase()
+      .split(/\s+/)
+      .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ''))
+      .join(' ');
+  }
+  return s;
+}
+
 export function withHexAlpha(hex: string, alpha: number): string {
   const clean = hex.replace('#', '');
   if (clean.length !== 6) return hex;

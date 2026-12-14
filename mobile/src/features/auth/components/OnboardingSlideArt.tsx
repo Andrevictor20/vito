@@ -109,7 +109,7 @@ export const OnboardingSlideArt: React.FC<OnboardingSlideArtProps> = ({
   if (slideIndex === 2) {
     return (
       <EnterItem active={active} reduceMotion={reduceMotion} style={styles.finWrap}>
-        <View style={[styles.finCard, { backgroundColor: palette.surf, borderColor: palette.cardRing }]}>
+        <VitoGlassSurface variant="card" borderRadius={22} style={styles.finCard}>
           <Text style={[styles.finLabel, { color: palette.muted }]}>Saldo conectado</Text>
           <Text style={[styles.finBal, { color: palette.ink }]}>
             R$ 4.280<Text style={{ fontSize: 20, color: palette.muted }}>,50</Text>
@@ -130,7 +130,7 @@ export const OnboardingSlideArt: React.FC<OnboardingSlideArtProps> = ({
             <Animated.View style={[styles.bankDot, { backgroundColor: palette.acc }, pulse]} />
             <Text style={[styles.bankText, { color: palette.ink }]}>Open Finance · 3 contas conectadas</Text>
           </View>
-        </View>
+        </VitoGlassSurface>
       </EnterItem>
     )
   }
@@ -145,7 +145,7 @@ export const OnboardingSlideArt: React.FC<OnboardingSlideArtProps> = ({
     <View style={styles.stack}>
       {bots.map((b, i) => (
         <EnterItem key={b.title} {...E(i)}>
-          <View style={[styles.botRow, { backgroundColor: palette.surf }]}>
+          <VitoGlassSurface variant="card" borderRadius={18} style={styles.botRow}>
             <View style={[styles.botIconBox, { backgroundColor: b.bg }]}>
               <Animated.View style={[styles.botDot, { backgroundColor: b.color }, pulse]} />
             </View>
@@ -156,7 +156,7 @@ export const OnboardingSlideArt: React.FC<OnboardingSlideArtProps> = ({
             <View style={[styles.botCta, { backgroundColor: b.primary ? palette.ink : palette.btn }]}>
               <Text style={[styles.botCtaText, { color: b.primary ? palette.bg : palette.ink }]}>{b.cta}</Text>
             </View>
-          </View>
+          </VitoGlassSurface>
         </EnterItem>
       ))}
     </View>
@@ -248,12 +248,6 @@ const styles = StyleSheet.create({
     maxWidth: 310,
     padding: 18,
     borderRadius: 22,
-    borderWidth: 1,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 24,
-    elevation: 2,
   } as ViewStyle,
   finLabel: {
     fontFamily: 'Geist_500Medium',

@@ -18,3 +18,7 @@ export const useHomeDataContext = (): HomeData => {
   if (!ctx) throw new Error('useHomeDataContext fora do HomeDataProvider');
   return ctx;
 };
+
+export const useOptionalHomeDataContext = (): HomeData | null => {
+  return useContext(HomeDataContext);
+};

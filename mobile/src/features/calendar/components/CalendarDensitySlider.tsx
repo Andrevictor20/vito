@@ -2,6 +2,8 @@ import React from 'react';
 import { StyleSheet, View, TouchableOpacity } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
+import { VitoGlassSurface } from '../../../components/glass';
+import { PressableScale } from '../../../theme/vitoMotion';
 import { MD3Shapes } from '../../../theme/tokens';
 import { useTheme } from '../../../context/ThemeContext';
 
@@ -23,16 +25,8 @@ export const CalendarDensitySlider: React.FC<CalendarDensitySliderProps> = ({
 
   return (
     <View style={[styles.floatingContainer, { bottom: bottomOffset }]} pointerEvents="box-none">
-      {/* Slider Vertical de Densidade */}
-      <View
-        style={[
-          styles.sliderTrack,
-          {
-            backgroundColor: isDark ? 'rgba(30, 30, 30, 0.92)' : 'rgba(230, 230, 230, 0.92)',
-            borderColor: isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.1)',
-          },
-        ]}
-      >
+      {/* Slider Vertical de Densidade em Liquid Glass */}
+      <VitoGlassSurface variant="pill" borderRadius={16} style={styles.sliderTrack}>
         <TouchableOpacity
           style={styles.sliderHalfTop}
           onPress={() => onSetExpanded(true)}
@@ -54,7 +48,7 @@ export const CalendarDensitySlider: React.FC<CalendarDensitySliderProps> = ({
           style={[
             styles.sliderThumb,
             isExpanded ? styles.thumbTop : styles.thumbBottom,
-            { backgroundColor: '#FFFFFF' },
+            { backgroundColor: colors.ink },
           ]}
         />
 
@@ -65,28 +59,22 @@ export const CalendarDensitySlider: React.FC<CalendarDensitySliderProps> = ({
           accessibilityLabel="Diminuir zoom do calendário para visualização compacta"
           accessibilityRole="button"
         />
-      </View>
+      </VitoGlassSurface>
 
-      {/* Botão Flutuante de Toggle Rápido ⤢ */}
-      <TouchableOpacity
-        style={[
-          styles.expandToggleFab,
-          {
-            backgroundColor: isDark ? '#27272A' : '#F4F4F5',
-            borderColor: colors.outlineVariant,
-          },
-        ]}
+      {/* Botão Flutuante de Toggle Rápido */}
+      <PressableScale
         onPress={onToggleExpanded}
-        activeOpacity={0.8}
-        accessibilityLabel={isExpanded ? 'Visualização compacta com emojis' : 'Visualização expandida com cards'}
+        accessibilityLabel={isExpanded ? 'Visualização compacta do mês' : 'Visualização expandida com eventos'}
         accessibilityRole="button"
       >
-        <ProtoUiIcon
-          name={isExpanded ? 'zoom-in-map' : 'zoom-out-map'}
-          size={20}
-          color={colors.onSurface}
-        />
-      </TouchableOpacity>
+        <VitoGlassSurface variant="chip" borderRadius={22} style={styles.expandToggleFab}>
+          <ProtoUiIcon
+            name={isExpanded ? 'calendar-month' : 'open-in-full'}
+            size={19}
+            color={colors.ink}
+          />
+        </VitoGlassSurface>
+      </PressableScale>
     </View>
   );
 };
@@ -101,10 +89,8 @@ const styles = StyleSheet.create({
     zIndex: 90,
   },
   sliderTrack: {
-    width: 28,
+    width: 32,
     height: 110,
-    borderRadius: 14,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
@@ -152,14 +138,7 @@ const styles = StyleSheet.create({
   expandToggleFab: {
     width: 44,
     height: 44,
-    borderRadius: MD3Shapes.full,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 6,
-    elevation: 6,
   },
 });

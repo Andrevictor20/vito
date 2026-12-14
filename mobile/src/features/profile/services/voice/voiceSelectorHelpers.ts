@@ -11,15 +11,15 @@ export const VOICE_OPTIONS: VoiceOption[] = [
     id: 'puck',
     gender: 'masculino',
     label: 'Voz Masculina',
-    sub: 'Tom natural, conversacional e firme (Gemini Puck)',
-    badge: 'Gemini Neural',
+    sub: 'Tom natural, conversacional e firme',
+    badge: 'Natural',
   },
   {
     id: 'kore',
     gender: 'feminino',
     label: 'Voz Feminina',
-    sub: 'Tom natural, caloroso e expressivo (Gemini Kore)',
-    badge: 'Gemini Neural',
+    sub: 'Tom natural, caloroso e expressivo',
+    badge: 'Natural',
   },
 ];
 

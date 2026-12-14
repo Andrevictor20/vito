@@ -1,9 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { LiquidSegmentedControl, VitoGlassSurface } from '../../../../components/glass';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { VitoSheet } from '../../../../components/ui/VitoSheet';
 import { useTheme } from '../../../../context/ThemeContext';
 import { tokens } from '../../../../theme/tokens';
+import { PressableScale } from '../../../../theme/vitoMotion';
+import { withHexAlpha } from '../../../finance/utils/financeHelpers';
 import {
   AI_PROVIDER_CATALOG,
   EFFORT_OPTIONS,
@@ -85,7 +88,7 @@ export const ModelPickerSheet: React.FC<ModelPickerSheetProps> = ({
   return (
     <VitoSheet visible={visible} onClose={onClose} title="Modelo" subtitle={scopeLabel}>
       {totalModels > 5 && (
-        <View style={[styles.searchBox, { backgroundColor: colors.surf, borderColor: colors.line }]}>
+        <VitoGlassSurface variant="pill" borderRadius={18} style={styles.searchBox}>
           <ProtoUiIcon name="search" size={16} color={colors.muted} />
           <TextInput
             style={[styles.searchInput, { color: colors.ink }]}
@@ -101,7 +104,7 @@ export const ModelPickerSheet: React.FC<ModelPickerSheetProps> = ({
               <ProtoUiIcon name="close" size={15} color={colors.muted} />
             </TouchableOpacity>
           )}
-        </View>
+        </VitoGlassSurface>
       )}
 
       {vm.connectedGroups.length > 1 && (
@@ -111,42 +114,42 @@ export const ModelPickerSheet: React.FC<ModelPickerSheetProps> = ({
           contentContainerStyle={styles.tabsRow}
           style={styles.tabsScroll}
         >
-          <TouchableOpacity
-            style={[
-              styles.tabChip,
-              {
-                backgroundColor: activeProviderTab === 'all' ? colors.ink : colors.surf,
-                borderColor: activeProviderTab === 'all' ? colors.ink : colors.line,
-              },
-            ]}
-            onPress={() => setActiveProviderTab('all')}
-            activeOpacity={0.75}
-          >
-            <Text style={[styles.tabChipText, { color: activeProviderTab === 'all' ? colors.bg : colors.ink }]}>
-              Todos ({totalModels})
-            </Text>
-          </TouchableOpacity>
+          <PressableScale onPress={() => setActiveProviderTab('all')} accessibilityRole="button">
+            {activeProviderTab === 'all' ? (
+              <View style={[styles.tabChip, { backgroundColor: colors.ink, borderColor: colors.ink, borderWidth: 1 }]}>
+                <Text style={[styles.tabChipText, { color: colors.bg }]}>Todos ({totalModels})</Text>
+              </View>
+            ) : (
+              <VitoGlassSurface variant="chip" borderRadius={999} style={styles.tabChip}>
+                <Text style={[styles.tabChipText, { color: colors.ink }]}>Todos ({totalModels})</Text>
+              </VitoGlassSurface>
+            )}
+          </PressableScale>
           {vm.connectedGroups.map((g) => {
             const active = activeProviderTab === g.provider_key;
             const accent = AI_PROVIDER_CATALOG[g.provider_key]?.accentColor || colors.ink;
             return (
-              <TouchableOpacity
+              <PressableScale
                 key={g.provider_key}
-                style={[
-                  styles.tabChip,
-                  {
-                    backgroundColor: active ? colors.ink : colors.surf,
-                    borderColor: active ? colors.ink : colors.line,
-                  },
-                ]}
                 onPress={() => setActiveProviderTab(g.provider_key)}
-                activeOpacity={0.75}
+                accessibilityRole="button"
               >
-                <View style={[styles.tabDot, { backgroundColor: active ? colors.bg : accent }]} />
-                <Text style={[styles.tabChipText, { color: active ? colors.bg : colors.ink }]}>
-                  {g.name} ({g.models.length})
-                </Text>
-              </TouchableOpacity>
+                {active ? (
+                  <View style={[styles.tabChip, { backgroundColor: colors.ink, borderColor: colors.ink, borderWidth: 1 }]}>
+                    <View style={[styles.tabDot, { backgroundColor: colors.bg }]} />
+                    <Text style={[styles.tabChipText, { color: colors.bg }]}>
+                      {g.name} ({g.models.length})
+                    </Text>
+                  </View>
+                ) : (
+                  <VitoGlassSurface variant="chip" borderRadius={999} style={styles.tabChip}>
+                    <View style={[styles.tabDot, { backgroundColor: accent }]} />
+                    <Text style={[styles.tabChipText, { color: colors.ink }]}>
+                      {g.name} ({g.models.length})
+                    </Text>
+                  </VitoGlassSurface>
+                )}
+              </PressableScale>
             );
           })}
         </ScrollView>
@@ -154,33 +157,35 @@ export const ModelPickerSheet: React.FC<ModelPickerSheetProps> = ({
 
       <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         {allowInherit && !searchQuery.trim() && activeProviderTab === 'all' && (
-          <TouchableOpacity
-            style={[
-              styles.inheritRow,
-              {
-                backgroundColor: colors.surf,
-                borderColor: !vm.hasExplicitValidSelection ? colors.ink : colors.line,
-              },
-            ]}
+          <PressableScale
             onPress={() => {
               onSelectModel(null);
               onClose();
             }}
-            activeOpacity={0.75}
+            accessibilityRole="button"
           >
-            <View style={[styles.dot, { backgroundColor: colors.ink }]} />
-            <View style={styles.pickInfo}>
-              <Text style={[styles.pickTitle, { color: colors.ink }]} numberOfLines={1}>
-                Padrão ({vm.inheritedResolved.model.name})
-              </Text>
-              <Text style={[styles.pickSub, { color: colors.muted }]} numberOfLines={1}>
-                Segue a configuração mais geral
-              </Text>
-            </View>
-            {!vm.hasExplicitValidSelection && (
-              <ProtoUiIcon name="check" size={16} color={colors.ink} />
-            )}
-          </TouchableOpacity>
+            <VitoGlassSurface
+              variant="card"
+              borderRadius={16}
+              style={[
+                styles.inheritRow,
+                !vm.hasExplicitValidSelection && { borderColor: colors.ink, borderWidth: 1.5 },
+              ]}
+            >
+              <View style={[styles.dot, { backgroundColor: colors.ink }]} />
+              <View style={styles.pickInfo}>
+                <Text style={[styles.pickTitle, { color: colors.ink }]} numberOfLines={1}>
+                  Padrão ({vm.inheritedResolved.model.name})
+                </Text>
+                <Text style={[styles.pickSub, { color: colors.muted }]} numberOfLines={1}>
+                  Segue a configuração mais geral
+                </Text>
+              </View>
+              {!vm.hasExplicitValidSelection && (
+                <ProtoUiIcon name="check" size={16} color={colors.acc} />
+              )}
+            </VitoGlassSurface>
+          </PressableScale>
         )}
 
         {visibleGroups.length === 0 ? (
@@ -201,7 +206,7 @@ export const ModelPickerSheet: React.FC<ModelPickerSheetProps> = ({
                   <View style={styles.groupHeaderLeft}>
                     <View style={[styles.dot, { backgroundColor: accent }]} />
                     <Text style={[styles.groupLabel, { color: colors.muted }]}>
-                      {group.name.toUpperCase()}
+                      {group.name}
                     </Text>
                     <Text style={[styles.groupCount, { color: colors.muted }]}>
                       · {group.models.length}
@@ -209,7 +214,7 @@ export const ModelPickerSheet: React.FC<ModelPickerSheetProps> = ({
                   </View>
                   {activeProviderTab === 'all' && (
                     <ProtoUiIcon
-                      name={isCollapsed ? 'chevron-right' : 'expand-more'}
+                      name={isCollapsed ? 'chevron-right' : 'keyboard-arrow-down'}
                       size={16}
                       color={colors.muted}
                     />
@@ -217,7 +222,7 @@ export const ModelPickerSheet: React.FC<ModelPickerSheetProps> = ({
                 </TouchableOpacity>
 
                 {!isCollapsed && (
-                  <View style={[styles.groupCard, { backgroundColor: colors.surf, borderColor: colors.line }]}>
+                  <VitoGlassSurface variant="card" borderRadius={20} style={styles.groupCard}>
                     {group.models.map((model, idx) => {
                       const value = `${group.provider_key}:${model.id}`;
                       const isSelected = allowInherit
@@ -228,8 +233,8 @@ export const ModelPickerSheet: React.FC<ModelPickerSheetProps> = ({
                           key={value}
                           style={[
                             styles.compactRow,
-                            idx > 0 && { borderTopWidth: 1, borderTopColor: colors.line },
-                            isSelected && { backgroundColor: colors.bg },
+                            idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
+                            isSelected && { backgroundColor: withHexAlpha(colors.ink, 0.06) },
                           ]}
                           onPress={() => {
                             onSelectModel(value);
@@ -249,23 +254,23 @@ export const ModelPickerSheet: React.FC<ModelPickerSheetProps> = ({
                                   </Text>
                                 )}
                                 {model.reasoning && (
-                                  <Text style={[styles.capTag, { color: colors.muted, borderColor: colors.line }]}>
+                                  <Text style={[styles.capTag, { color: colors.muted, borderColor: colors.hairline }]}>
                                     Raciocínio
                                   </Text>
                                 )}
                                 {model.supports_vision && group.provider_key !== 'srv' && (
-                                  <Text style={[styles.capTag, { color: colors.muted, borderColor: colors.line }]}>
+                                  <Text style={[styles.capTag, { color: colors.muted, borderColor: colors.hairline }]}>
                                     Visão
                                   </Text>
                                 )}
                               </View>
                             )}
                           </View>
-                          {isSelected && <ProtoUiIcon name="check" size={16} color={accent} />}
+                          {isSelected && <ProtoUiIcon name="check" size={16} color={colors.acc} />}
                         </TouchableOpacity>
                       );
                     })}
-                  </View>
+                  </VitoGlassSurface>
                 )}
               </View>
             );
@@ -274,45 +279,28 @@ export const ModelPickerSheet: React.FC<ModelPickerSheetProps> = ({
 
         {vm.showReasoningSelector && (
           <View style={styles.effortSection}>
-            <Text style={[styles.groupLabel, { color: colors.muted, marginBottom: 6 }]}>RACIOCÍNIO</Text>
-            <View style={[styles.effortSeg, { backgroundColor: colors.surf, borderColor: colors.line }]}>
-              {EFFORT_OPTIONS.map((opt) => {
-                const active = activeEffort === opt.value;
-                return (
-                  <TouchableOpacity
-                    key={opt.value}
-                    style={[
-                      styles.effortBtn,
-                      active && { backgroundColor: colors.ink },
-                    ]}
-                    onPress={() => onSelectEffort(opt.value)}
-                    activeOpacity={0.8}
-                  >
-                    <Text
-                      style={[
-                        styles.effortText,
-                        { color: active ? colors.bg : colors.ink },
-                      ]}
-                    >
-                      {opt.label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+            <Text style={[styles.groupLabel, { color: colors.muted, marginBottom: 8 }]}>Raciocínio</Text>
+            <LiquidSegmentedControl
+              size="sm"
+              value={activeEffort}
+              onChange={(val) => onSelectEffort(val as ReasoningEffort)}
+              options={EFFORT_OPTIONS.map((opt) => ({ id: opt.value, label: opt.label }))}
+            />
           </View>
         )}
 
-        <TouchableOpacity
-          style={[styles.footerBtn, { backgroundColor: colors.surf, borderColor: colors.line }]}
+        <PressableScale
+          style={styles.footerWrap}
           onPress={() => {
             onClose();
             onManageProviders();
           }}
-          activeOpacity={0.75}
+          accessibilityRole="button"
         >
-          <Text style={[styles.footerBtnText, { color: colors.ink }]}>Gerenciar provedores</Text>
-        </TouchableOpacity>
+          <VitoGlassSurface variant="pill" borderRadius={22} style={styles.footerBtn}>
+            <Text style={[styles.footerBtnText, { color: colors.ink }]}>Gerenciar provedores</Text>
+          </VitoGlassSurface>
+        </PressableScale>
       </ScrollView>
     </VitoSheet>
   );
@@ -323,10 +311,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    minHeight: 38,
+    paddingHorizontal: 14,
+    minHeight: 42,
     marginBottom: 8,
   },
   searchInput: { flex: 1, fontSize: 13.5, paddingVertical: 6 },
@@ -337,23 +323,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     borderRadius: 999,
-    borderWidth: 1,
-    paddingHorizontal: 11,
-    paddingVertical: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
   },
   tabDot: { width: 6, height: 6, borderRadius: 3 },
-  tabChipText: { fontSize: 12, fontWeight: '600' },
+  tabChipText: { fontFamily: 'Geist_600SemiBold', fontSize: 12 },
   scroll: { maxHeight: 420 },
   inheritRow: {
-    minHeight: 46,
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    minHeight: 48,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    marginBottom: 6,
+    marginBottom: 8,
   },
   groupWrap: { marginTop: 10 },
   groupHeader: {
@@ -365,30 +348,27 @@ const styles = StyleSheet.create({
   },
   groupHeaderLeft: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   groupLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.7,
+    fontFamily: 'Geist_500Medium',
+    fontSize: 12.5,
   },
-  groupCount: { fontSize: 11, fontWeight: '600' },
+  groupCount: { fontSize: 11.5, fontWeight: '600' },
   groupCard: {
-    borderRadius: 14,
-    borderWidth: 1,
     overflow: 'hidden',
     marginTop: 4,
   },
   compactRow: {
-    minHeight: 42,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    minHeight: 46,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
   dot: { width: 7, height: 7, borderRadius: 3.5 },
   pickInfo: { flex: 1, minWidth: 0 },
-  pickTitle: { fontSize: 13.5, fontWeight: '600' },
+  pickTitle: { fontFamily: 'Geist_500Medium', fontSize: 14 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
-  pickSub: { fontSize: 11.5 },
+  pickSub: { fontFamily: 'Geist', fontSize: 12 },
   capTag: {
     fontSize: 10,
     fontWeight: '600',
@@ -399,30 +379,12 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   emptyText: { fontSize: 13, textAlign: 'center', paddingVertical: 20 },
-  effortSection: { marginTop: 12 },
-  effortSeg: {
-    flexDirection: 'row',
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 3,
-    gap: 3,
-  },
-  effortBtn: {
-    flex: 1,
-    minHeight: 38,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  effortText: { fontSize: 12.5, fontWeight: '600' },
+  effortSection: { marginTop: 14 },
+  footerWrap: { marginTop: 14, marginBottom: 4 },
   footerBtn: {
-    minHeight: 42,
-    borderRadius: 12,
-    borderWidth: 1,
+    minHeight: 46,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 12,
-    marginBottom: 4,
   },
-  footerBtnText: { fontSize: 13.5, fontWeight: '600', fontFamily: tokens.typography.family.semibold },
+  footerBtnText: { fontSize: 14, fontWeight: '600', fontFamily: tokens.typography.family.semibold },
 });

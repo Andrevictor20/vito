@@ -1,13 +1,16 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { VitoGlassSurface } from '../../../../components/glass';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
-import { tokens, tabularNumbers } from '../../../../theme/tokens';
+import { tabularNumbers, v5Radii } from '../../../../theme/tokens';
 import { useTheme } from '../../../../context/ThemeContext';
+import { hapticFeedback } from '../../../../theme/motion';
+import { PressableScale } from '../../../../theme/vitoMotion';
 import { getBankBrand } from '../../utils/bankBrands';
 import { forceBankRefresh } from '../../services/financeSyncRunner';
 import { dataSync } from '../../../../services/dataSync';
 import type { FinanceAccount, FinanceConnection } from '../../types/finance';
-import { formatBRL, formatRelativeSync, maskBRL } from '../../utils/financeHelpers';
+import { formatAccountDisplayName, formatBRL, formatRelativeSync, maskBRL } from '../../utils/financeHelpers';
 import { FinanceBankBadge } from '../shared/FinanceSemanticIcons';
 import { FinanceWebhookCard } from './FinanceWebhookCard';
 import { subScreenStyles as styles } from './financeSubScreenStyles';
@@ -43,7 +46,7 @@ export const ConnectionsSubView: React.FC<ConnectionsSubViewProps> = ({
       if (item?.cooldownBlocked) {
         setConnFeedback((prev) => ({
           ...prev,
-          [connId]: 'Pluggy permite nova busca no banco a cada 1h; dados mais recentes já foram lidos.',
+          [connId]: 'A instituição permite uma nova atualização a cada 1h; seus dados mais recentes já foram carregados.',
         }));
       } else if (item?.pendingFollowUp || item?.status === 'UPDATING') {
         setConnFeedback((prev) => ({
@@ -65,35 +68,36 @@ export const ConnectionsSubView: React.FC<ConnectionsSubViewProps> = ({
 
   return (
     <View>
-      <View style={[localStyles.noticeCard, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
+      <VitoGlassSurface variant="card" borderRadius={18} style={localStyles.noticeCard}>
         <View style={[styles.chip, { backgroundColor: colors.greenBg }]}>
           <ProtoUiIcon name="verified-user" size={20} color={colors.acc} />
         </View>
         <Text style={[localStyles.noticeText, { color: colors.muted }]}>
-          Seus dados ficam em modo leitura no seu servidor privado. O Vito nunca movimenta dinheiro e você pode revogar quando quiser.
+          Seus dados ficam em modo somente leitura, com privacidade total. O Vito nunca movimenta dinheiro e você pode desconectar quando quiser.
         </Text>
-      </View>
+      </VitoGlassSurface>
 
       <View style={styles.secHeader}>
         <Text style={[styles.secTitle, { color: colors.ink }]}>Instituições</Text>
-        <View style={[styles.countPill, { backgroundColor: colors.surf }]}>
+        <VitoGlassSurface variant="chip" borderRadius={999} style={styles.countPill}>
           <Text style={[styles.countText, { color: colors.muted }]}>
-            {connections.length} conectadas
+            {connections.length} {connections.length === 1 ? 'conectada' : 'conectadas'}
           </Text>
-        </View>
+        </VitoGlassSurface>
       </View>
 
       {connections.length === 0 ? (
-        <View style={[styles.card2, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
+        <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.card2}>
           <Text style={[styles.emptyText, { color: colors.muted }]}>
             Nenhuma instituição conectada ainda via Open Finance.
           </Text>
-        </View>
+        </VitoGlassSurface>
       ) : (
         connections.map((conn, idx) => {
           const isOk = conn.status === 'UPDATED';
           const isUpdating = conn.status === 'UPDATING' || refreshingConnId === conn.id;
           const brand = getBankBrand(conn.institution_name);
+          const displayName = brand.name || conn.institution_name;
           const connAccounts = accounts.filter(
             (a) => a.connection_id === conn.id || (a.source !== 'MANUAL' && a.institution_name === conn.institution_name)
           );
@@ -101,20 +105,22 @@ export const ConnectionsSubView: React.FC<ConnectionsSubViewProps> = ({
           const feedback = connFeedback[conn.id];
 
           return (
-            <View
+            <VitoGlassSurface
               key={conn.id || `conn_${idx}`}
-              style={[styles.card2, { backgroundColor: colors.surf, borderColor: colors.hairline }]}
+              variant="card"
+              borderRadius={v5Radii.card}
+              style={styles.card2}
             >
               <View style={localStyles.connTop}>
                 <FinanceBankBadge institutionName={conn.institution_name} size={40} />
                 <View style={styles.rowBody}>
-                  <Text style={[styles.rowTitle, { color: colors.ink }]}>
-                    {conn.institution_name || brand.name}
+                  <Text style={[styles.rowTitle, { color: colors.ink }]} numberOfLines={1}>
+                    {displayName}
                   </Text>
                   <Text style={[styles.rowMeta, { color: colors.muted }]}>
                     {isUpdating
                       ? 'Atualizando dados no banco...'
-                      : `Banco atualizado ${formatRelativeSync(bankFreshRef)}`}
+                      : `Atualizado ${formatRelativeSync(bankFreshRef)}`}
                   </Text>
                 </View>
                 <View
@@ -141,21 +147,25 @@ export const ConnectionsSubView: React.FC<ConnectionsSubViewProps> = ({
               </View>
 
               <View style={[localStyles.connActionsRow, { borderTopColor: colors.line }]}>
-                <TouchableOpacity
-                  style={[localStyles.connRefreshBtn, { borderColor: colors.hairline }]}
-                  onPress={() => void handleForceRefresh(conn.id)}
+                <PressableScale
+                  onPress={() => {
+                    hapticFeedback.selection();
+                    void handleForceRefresh(conn.id);
+                  }}
                   disabled={refreshingConnId === conn.id}
-                  activeOpacity={0.75}
+                  accessibilityRole="button"
                 >
-                  {refreshingConnId === conn.id ? (
-                    <ActivityIndicator size="small" color={colors.ink} />
-                  ) : (
-                    <ProtoUiIcon name="refresh" size={14} color={colors.ink} />
-                  )}
-                  <Text style={[localStyles.connRefreshText, { color: colors.ink }]}>
-                    Atualizar banco agora
-                  </Text>
-                </TouchableOpacity>
+                  <VitoGlassSurface variant="chip" borderRadius={999} style={localStyles.connRefreshBtn}>
+                    {refreshingConnId === conn.id ? (
+                      <ActivityIndicator size="small" color={colors.ink} />
+                    ) : (
+                      <ProtoUiIcon name="refresh" size={14} color={colors.ink} />
+                    )}
+                    <Text style={[localStyles.connRefreshText, { color: colors.ink }]}>
+                      Atualizar banco agora
+                    </Text>
+                  </VitoGlassSurface>
+                </PressableScale>
               </View>
               {!!feedback && (
                 <Text style={[styles.rowMeta, { color: colors.muted, marginTop: 6 }]}>
@@ -171,7 +181,7 @@ export const ConnectionsSubView: React.FC<ConnectionsSubViewProps> = ({
                       style={[localStyles.connAccRow, { borderTopColor: colors.line }]}
                     >
                       <Text style={[styles.rowMeta, { color: colors.muted, flex: 1 }]} numberOfLines={1}>
-                        {acc.name}
+                        {formatAccountDisplayName(acc.name)}
                       </Text>
                       <Text style={[styles.rowMeta, tabularNumbers, { color: colors.ink, fontWeight: '600' }]}>
                         {maskBRL(isPrivacyHidden, formatBRL(acc.balance))}
@@ -180,7 +190,7 @@ export const ConnectionsSubView: React.FC<ConnectionsSubViewProps> = ({
                   ))}
                 </View>
               )}
-            </View>
+            </VitoGlassSurface>
           );
         })
       )}
@@ -191,11 +201,11 @@ export const ConnectionsSubView: React.FC<ConnectionsSubViewProps> = ({
         <>
           <View style={styles.secHeader}>
             <Text style={[styles.secTitle, { color: colors.ink }]}>Carteiras manuais & Benefícios</Text>
-            <View style={[styles.countPill, { backgroundColor: colors.surf }]}>
+            <VitoGlassSurface variant="chip" borderRadius={999} style={styles.countPill}>
               <Text style={[styles.countText, { color: colors.muted }]}>{manualAccounts.length}</Text>
-            </View>
+            </VitoGlassSurface>
           </View>
-          <View style={[styles.card2Flush, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
+          <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.card2Flush}>
             {manualAccounts.map((acc, idx) => (
               <View
                 key={acc.id}
@@ -220,37 +230,45 @@ export const ConnectionsSubView: React.FC<ConnectionsSubViewProps> = ({
                 </Text>
               </View>
             ))}
-          </View>
+          </VitoGlassSurface>
         </>
       )}
 
-      <TouchableOpacity
+      <PressableScale
         style={[styles.primaryPillBtn, { backgroundColor: colors.ink, marginTop: 18 }]}
-        onPress={onOpenPluggyModal}
-        activeOpacity={0.82}
+        onPress={() => {
+          hapticFeedback.light();
+          onOpenPluggyModal();
+        }}
+        accessibilityRole="button"
       >
         <Text style={[styles.primaryPillBtnText, { color: colors.bg }]}>
           {connections.length > 0 ? 'Conectar ou gerenciar instituições' : 'Conectar primeira instituição'}
         </Text>
-      </TouchableOpacity>
+      </PressableScale>
 
       {onOpenManualWallet && (
-        <TouchableOpacity
-          style={[localStyles.outlinePillBtn, { borderColor: colors.ink, marginTop: 10 }]}
-          onPress={onOpenManualWallet}
-          activeOpacity={0.82}
+        <PressableScale
+          style={localStyles.outlineWrap}
+          onPress={() => {
+            hapticFeedback.light();
+            onOpenManualWallet();
+          }}
+          accessibilityRole="button"
         >
-          <Text style={[localStyles.outlinePillBtnText, { color: colors.ink }]}>
-            + Adicionar carteira (VR, VA ou Dinheiro)
-          </Text>
-        </TouchableOpacity>
+          <VitoGlassSurface variant="pill" borderRadius={23} style={localStyles.outlinePillBtn}>
+            <Text style={[localStyles.outlinePillBtnText, { color: colors.ink }]}>
+              + Adicionar carteira (VR, VA ou Dinheiro)
+            </Text>
+          </VitoGlassSurface>
+        </PressableScale>
       )}
     </View>
   );
 };
 
 const localStyles = StyleSheet.create({
-  noticeCard: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, borderWidth: 1, borderRadius: 18, padding: 14, marginTop: 10 },
+  noticeCard: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 14, marginTop: 10 },
   noticeText: { flex: 1, fontSize: 13.5, lineHeight: 19 },
   connTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   statusPill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 },
@@ -259,8 +277,9 @@ const localStyles = StyleSheet.create({
   connAccountsList: { marginTop: 10 },
   connAccRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 8, marginTop: 8, borderTopWidth: 1 },
   connActionsRow: { marginTop: 10, paddingTop: 10, borderTopWidth: 1, flexDirection: 'row', alignItems: 'center' },
-  connRefreshBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1 },
-  connRefreshText: { fontSize: 12, fontWeight: '600' },
-  outlinePillBtn: { height: 42, borderRadius: 21, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  outlinePillBtnText: { fontSize: 14, fontWeight: '600' },
+  connRefreshBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7 },
+  connRefreshText: { fontFamily: 'Geist_500Medium', fontSize: 12.5 },
+  outlineWrap: { marginTop: 10, width: '100%' },
+  outlinePillBtn: { height: 46, alignItems: 'center', justifyContent: 'center', width: '100%' },
+  outlinePillBtnText: { fontFamily: 'Geist_600SemiBold', fontSize: 14 },
 });

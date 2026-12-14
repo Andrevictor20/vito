@@ -84,8 +84,13 @@ const AnimatedPointCircle: React.FC<{
   );
 };
 
+function computeNiceAxisMax(rawMax: number): number {
+  const step = rawMax <= 4 ? 1 : rawMax <= 12 ? 2 : rawMax <= 30 ? 5 : 10;
+  return Math.max(step, Math.ceil((rawMax * 1.15) / step) * step);
+}
+
 export const SummaryTrendLineChart: React.FC<{
-  points: ReadonlyArray<{ label: string; value: number }>;
+  points: ReadonlyArray<{ label: string; value: number; cur?: boolean }>;
   replayKey?: number;
 }> = ({ points, replayKey = 0 }) => {
   const { colors, isDark } = useTheme();
@@ -115,17 +120,20 @@ export const SummaryTrendLineChart: React.FC<{
   }, [points.length, reduceMotion, active, enterCount, replayKey, progress]);
 
   const safePts = points.length >= 2 ? points : [{ label: 'S1', value: 0 }, { label: 'S2', value: 0 }];
-  const maxVal = Math.max(1, ...safePts.map((p) => p.value));
+  const rawMax = Math.max(1, ...safePts.map((p) => p.value));
+  const axisMax = computeNiceAxisMax(rawMax);
   const avgVal = safePts.reduce((sum, p) => sum + p.value, 0) / safePts.length;
-  const chartTop = 26;
-  const chartBottom = 104;
+  const peakPt = safePts.reduce((best, curPt) => (curPt.value > best.value ? curPt : best), safePts[0]);
+  const chartTop = 30;
+  const chartBottom = 108;
   const chartH = chartBottom - chartTop;
 
   const coords = safePts.map((p, k) => ({
-    x: 36 + k * (242 / Math.max(1, safePts.length - 1)),
-    y: chartBottom - (p.value / maxVal) * (chartH - 8),
+    x: 42 + k * (240 / Math.max(1, safePts.length - 1)),
+    y: chartBottom - (p.value / axisMax) * (chartH - 8),
     label: p.label,
     value: p.value,
+    cur: Boolean(p.cur),
   }));
 
   let d = `M${coords[0].x.toFixed(1)} ${coords[0].y.toFixed(1)}`;
@@ -139,7 +147,7 @@ export const SummaryTrendLineChart: React.FC<{
   }
   approxLen = Math.max(320, Math.ceil(approxLen));
   const areaD = `${d} L${coords[coords.length - 1].x.toFixed(1)} ${chartBottom} L${coords[0].x.toFixed(1)} ${chartBottom} Z`;
-  const avgY = chartBottom - (avgVal / maxVal) * (chartH - 8);
+  const avgY = chartBottom - (avgVal / axisMax) * (chartH - 8);
   const midY = chartTop + chartH * 0.5;
 
   const lineProps = useAnimatedProps(() => ({
@@ -156,7 +164,7 @@ export const SummaryTrendLineChart: React.FC<{
   return (
     <View>
       <View style={styles.trendChartBox}>
-        <Svg width="100%" height={144} viewBox="0 0 300 138">
+        <Svg width="100%" height={148} viewBox="0 0 308 144">
           <Defs>
             <LinearGradient id={`rsg_${gradId}`} x1="0" y1="0" x2="0" y2="1">
               <Stop offset="0" stopColor={colors.blue} stopOpacity={isDark ? 0.34 : 0.26} />
@@ -164,26 +172,26 @@ export const SummaryTrendLineChart: React.FC<{
             </LinearGradient>
           </Defs>
 
-          <Line x1={28} x2={286} y1={chartTop} y2={chartTop} stroke={colors.line} strokeWidth={0.8} strokeDasharray="3,4" />
-          <Line x1={28} x2={286} y1={midY} y2={midY} stroke={colors.line} strokeWidth={0.8} strokeDasharray="3,4" />
-          <Line x1={28} x2={286} y1={chartBottom} y2={chartBottom} stroke={colors.line} strokeWidth={1} />
-          <SvgText x={22} y={chartTop + 3} textAnchor="end" fontSize={9.5} fontFamily="Geist" fill={colors.muted}>
-            {maxVal.toFixed(0)}h
+          <Line x1={32} x2={292} y1={chartTop} y2={chartTop} stroke={colors.line} strokeWidth={0.8} strokeDasharray="3,4" />
+          <Line x1={32} x2={292} y1={midY} y2={midY} stroke={colors.line} strokeWidth={0.8} strokeDasharray="3,4" />
+          <Line x1={32} x2={292} y1={chartBottom} y2={chartBottom} stroke={colors.line} strokeWidth={1} />
+          <SvgText x={26} y={chartTop + 3} textAnchor="end" fontSize={9.5} fontFamily="Geist" fill={colors.muted}>
+            {axisMax.toFixed(0)}h
           </SvgText>
-          <SvgText x={22} y={midY + 3} textAnchor="end" fontSize={9.5} fontFamily="Geist" fill={colors.muted}>
-            {(maxVal / 2).toFixed(1).replace('.', ',')}h
+          <SvgText x={26} y={midY + 3} textAnchor="end" fontSize={9.5} fontFamily="Geist" fill={colors.muted}>
+            {Number.isInteger(axisMax / 2) ? `${axisMax / 2}h` : `${(axisMax / 2).toFixed(1).replace('.', ',')}h`}
           </SvgText>
-          <SvgText x={22} y={chartBottom + 3} textAnchor="end" fontSize={9.5} fontFamily="Geist" fill={colors.muted}>
+          <SvgText x={26} y={chartBottom + 3} textAnchor="end" fontSize={9.5} fontFamily="Geist" fill={colors.muted}>
             0h
           </SvgText>
 
           {avgVal > 0 ? (
             <Line
-              x1={28}
-              x2={286}
+              x1={32}
+              x2={292}
               y1={avgY}
               y2={avgY}
-              stroke={withHexAlpha(colors.muted, 0.6)}
+              stroke={withHexAlpha(colors.muted, 0.55)}
               strokeWidth={1.1}
               strokeDasharray="4,4"
             />
@@ -200,7 +208,7 @@ export const SummaryTrendLineChart: React.FC<{
             animatedProps={lineProps}
           />
           {coords.map((pt, idx) => {
-            const isSel = idx === selectedIdx;
+            const isSel = idx === selectedIdx || (selectedIdx < 0 && pt.cur);
             return (
               <React.Fragment key={`${pt.label}_${idx}`}>
                 <AnimatedPointCircle
@@ -217,7 +225,7 @@ export const SummaryTrendLineChart: React.FC<{
                 />
                 <SvgText
                   x={pt.x}
-                  y={Math.max(12, pt.y - 12)}
+                  y={Math.max(14, pt.y - 12)}
                   textAnchor="middle"
                   fontSize={isSel ? 11.5 : 10.5}
                   fontFamily={isSel ? 'Geist_600SemiBold' : 'Geist_500Medium'}
@@ -227,9 +235,9 @@ export const SummaryTrendLineChart: React.FC<{
                 </SvgText>
                 <SvgText
                   x={pt.x}
-                  y={124}
+                  y={128}
                   textAnchor="middle"
-                  fontSize={11}
+                  fontSize={10.5}
                   fontFamily={isSel ? 'Geist_600SemiBold' : 'Geist_500Medium'}
                   fill={isSel ? colors.ink : colors.muted}
                 >
@@ -260,8 +268,12 @@ export const SummaryTrendLineChart: React.FC<{
       <View style={styles.trendMetaRow}>
         <Text style={[styles.trendMetaText, tabularNumbers, { color: colors.muted }]}>
           {activePoint
-            ? `${activePoint.label}: ${activePoint.value.toFixed(1).replace('.', ',')}h (${diffFromAvg >= 0 ? '+' : '−'}${Math.abs(diffFromAvg).toFixed(1).replace('.', ',')}h vs média)`
-            : `Média semanal: ${avgVal.toFixed(1).replace('.', ',')}h · Toque em um ponto`}
+            ? `${activePoint.label}: ${activePoint.value.toFixed(1).replace('.', ',')}h · ${
+                diffFromAvg >= 0
+                  ? `+${diffFromAvg.toFixed(1).replace('.', ',')}h acima da média`
+                  : `−${Math.abs(diffFromAvg).toFixed(1).replace('.', ',')}h abaixo da média`
+              }`
+            : `Média: ${avgVal.toFixed(1).replace('.', ',')}h/sem · Pico: ${peakPt.label} (${peakPt.value.toFixed(1).replace('.', ',')}h)`}
         </Text>
       </View>
     </View>
@@ -271,12 +283,15 @@ export const SummaryTrendLineChart: React.FC<{
 export const SummaryBalanceDonut: React.FC<{
   personalRatio: number;
   workRatio: number;
+  centerValue?: number;
+  centerLabel?: string;
+  accentColor?: string;
   replayKey?: number;
-}> = ({ personalRatio, workRatio, replayKey = 0 }) => {
+}> = ({ personalRatio, workRatio, centerValue, centerLabel = 'pessoal', accentColor, replayKey = 0 }) => {
   const { colors } = useTheme();
   const reduceMotion = useReduceMotion();
   const { active, enterCount } = useScreenFocus();
-  const r = 38;
+  const r = 39;
   const circ = 2 * Math.PI * r;
   const pLen = (Math.max(0, Math.min(100, personalRatio)) / 100) * circ;
   const wLen = (Math.max(0, Math.min(100, workRatio)) / 100) * circ;
@@ -319,14 +334,28 @@ export const SummaryBalanceDonut: React.FC<{
     <View style={styles.donutBox}>
       <Svg width={112} height={112} viewBox="0 0 100 100">
         <G rotation={-90} origin="50, 50">
-          <Circle cx={50} cy={50} r={r} fill="none" stroke={colors.line} strokeWidth={15} />
-          <AnimatedCircle cx={50} cy={50} r={r} fill="none" stroke={colors.acc} strokeWidth={15} animatedProps={personalProps} />
-          <AnimatedCircle cx={50} cy={50} r={r} fill="none" stroke={colors.ink} strokeWidth={15} animatedProps={workProps} />
+          <Circle cx={50} cy={50} r={r} fill="none" stroke={colors.line} strokeWidth={12} />
+          <AnimatedCircle
+            cx={50}
+            cy={50}
+            r={r}
+            fill="none"
+            stroke={accentColor ?? colors.acc}
+            strokeWidth={12}
+            animatedProps={personalProps}
+          />
+          <AnimatedCircle cx={50} cy={50} r={r} fill="none" stroke={colors.ink} strokeWidth={12} animatedProps={workProps} />
         </G>
       </Svg>
       <View style={styles.donutCenter}>
-        <CountUpText value={personalRatio} suffix="%" durationMs={1100} replayKey={replayKey} style={[styles.donutPct, { color: colors.ink }]} />
-        <Text style={[styles.donutSub, { color: colors.muted }]}>pessoal</Text>
+        <CountUpText
+          value={centerValue ?? personalRatio}
+          suffix="%"
+          durationMs={1100}
+          replayKey={replayKey}
+          style={[styles.donutPct, { color: colors.ink }]}
+        />
+        <Text style={[styles.donutSub, { color: colors.muted }]}>{centerLabel}</Text>
       </View>
     </View>
   );

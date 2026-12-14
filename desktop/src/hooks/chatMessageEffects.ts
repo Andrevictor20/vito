@@ -1,4 +1,5 @@
 import type { ChatMessage } from '../types';
+import { formatDesktopModelLabel } from '../utils/chatCardExtractors';
 
 export const buildAssistantMessage = (
   idPrefix: string,
@@ -9,7 +10,7 @@ export const buildAssistantMessage = (
   sender: 'vito',
   text: res.reply || res.message || defaultReply,
   timestamp: new Date().toISOString(),
-  model_used: res.model_used,
+  model_used: formatDesktopModelLabel(res.model_used),
   fallback_notice: res.fallback_notice,
   event: res.event,
   todo: res.todo,

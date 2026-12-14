@@ -8,10 +8,11 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withDelay,
+  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { SCREEN_TRANSITIONS, type ScreenTransitionMode } from '../../theme/motion';
+import { SCREEN_TRANSITIONS, springs, type ScreenTransitionMode } from '../../theme/motion';
 import { ScreenFocusProvider } from '../../theme/screenFocusContext';
 
 export { SCREEN_TRANSITIONS, type ScreenTransitionMode } from '../../theme/motion';
@@ -61,12 +62,15 @@ export const SectionTransition: React.FC<SectionTransitionProps> = ({
       const [x1, y1, x2, y2] = spec.enterCurve;
       cancelAnimation(progress);
       progress.value = 0;
-      const enterTiming = withTiming(1, {
-        duration: spec.enterMs,
-        easing: Easing.bezier(x1, y1, x2, y2),
-      });
+      const enterAnim =
+        mode === 'push' || mode === 'pop'
+          ? withSpring(1, springs.entrance)
+          : withTiming(1, {
+              duration: spec.enterMs,
+              easing: Easing.bezier(x1, y1, x2, y2),
+            });
       progress.value =
-        spec.enterDelayMs > 0 ? withDelay(spec.enterDelayMs, enterTiming) : enterTiming;
+        spec.enterDelayMs > 0 ? withDelay(spec.enterDelayMs, enterAnim) : enterAnim;
       return () => cancelAnimation(progress);
     }
 
@@ -117,9 +121,15 @@ export const SectionTransition: React.FC<SectionTransitionProps> = ({
       [leaving ? leaveToY : enterFromY, 0],
       Extrapolation.CLAMP,
     );
+    const scale = interpolate(
+      p,
+      [0, 1],
+      [leaving ? 0.988 : 0.985, 1],
+      Extrapolation.CLAMP,
+    );
     return {
       opacity: p,
-      transform: [{ translateX: tx }, { translateY: ty }],
+      transform: [{ translateX: tx }, { translateY: ty }, { scale }],
     };
   }, [enterFromX, enterFromY, leaveToX, leaveToY]);
 

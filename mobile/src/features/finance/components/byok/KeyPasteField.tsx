@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { VitoGlassSurface } from '../../../../components/glass';
+import { PressableScale } from '../../../../theme/vitoMotion';
 import { useTheme } from '../../../../context/ThemeContext';
 import { maskSecret } from '../../utils/pluggyKeys';
 
@@ -25,12 +27,17 @@ export const KeyPasteField: React.FC<Props> = ({
 }) => {
   const { colors } = useTheme();
   const [focused, setFocused] = useState(false);
-  const borderColor = invalid ? colors.red : focused ? colors.ink : colors.line;
-
   return (
     <View style={styles.wrap}>
       <Text style={[styles.label, { color: colors.ink }]}>{label}</Text>
-      <View style={[styles.row, { borderColor, backgroundColor: colors.bg }]}>
+      <VitoGlassSurface
+        variant="card"
+        borderRadius={16}
+        style={[
+          styles.row,
+          invalid ? { borderColor: colors.red, borderWidth: 1.5 } : focused ? { borderColor: colors.acc, borderWidth: 1.5 } : undefined,
+        ]}
+      >
         <TextInput
           style={[styles.input, { color: colors.ink }]}
           value={value}
@@ -45,7 +52,7 @@ export const KeyPasteField: React.FC<Props> = ({
           secureTextEntry={!!secret}
           accessibilityLabel={label}
         />
-        <TouchableOpacity
+        <PressableScale
           style={[styles.pasteBtn, { backgroundColor: colors.surf }]}
           onPress={onPaste}
           disabled={locked}
@@ -53,8 +60,8 @@ export const KeyPasteField: React.FC<Props> = ({
           accessibilityLabel={`Colar ${label}`}
         >
           <Text style={[styles.pasteText, { color: colors.ink }]}>Colar</Text>
-        </TouchableOpacity>
-      </View>
+        </PressableScale>
+      </VitoGlassSurface>
       {secret && value.length > 0 && (
         <Text style={[styles.hint, { color: colors.muted }]}>Salvo no cofre do aparelho: {maskSecret(value)}</Text>
       )}
@@ -68,8 +75,6 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1.5,
-    borderRadius: 14,
     paddingLeft: 12,
     paddingRight: 6,
     height: 48,

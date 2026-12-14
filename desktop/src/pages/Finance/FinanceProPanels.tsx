@@ -206,7 +206,7 @@ export const FinanceProPanels: React.FC = () => {
               <div className="font-semibold">Veredito: {buyRes.verdict}</div>
               <div>{buyRes.summary}</div>
               <div className="text-xs text-[var(--muted)]">
-                Safe-to-Spend: {fmtBRL(buyRes.safe_to_spend_before)} → {fmtBRL(buyRes.safe_to_spend_after)}/dia
+                Livre por dia: {fmtBRL(buyRes.safe_to_spend_before)} → {fmtBRL(buyRes.safe_to_spend_after)}/dia
               </div>
             </div>
           )}

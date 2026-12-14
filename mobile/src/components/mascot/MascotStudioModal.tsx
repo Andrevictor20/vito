@@ -6,8 +6,10 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { VitoGlassSurface } from '../glass';
 import { ProtoUiIcon } from '../../icons/ProtoUiIcons';
 import { useTheme } from '../../context/ThemeContext';
+import { PressableScale } from '../../theme/vitoMotion';
 import { VitoSheet } from '../ui/VitoSheet';
 import { MascotVectorRig } from './MascotVectorRig';
 import {
@@ -122,24 +124,24 @@ export const MascotStudioModal: React.FC<MascotStudioModalProps> = ({
       visible={visible}
       onClose={onClose}
       title="Personalizar meu Vito"
-      subtitle="Escolha um preset ou personalize as 6 cores"
+      subtitle="Escolha um estilo pronto ou personalize as 6 cores"
     >
       <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
-        <View style={[styles.stageBox, { backgroundColor: stageBg, borderColor: colors.line }]}>
+        <View style={[styles.stageBox, { backgroundColor: stageBg, borderColor: colors.glassStroke }]}>
           <View style={styles.stageTop}>
             <View style={[styles.stagePill, { backgroundColor: stageBadgeBg }]}>
               <Text style={[styles.stagePillText, { color: stageInk }]}>{badgeLabel}</Text>
             </View>
             <View style={styles.stageTopRight}>
-              <TouchableOpacity
+              <PressableScale
                 style={[styles.stagePill, { backgroundColor: stageBadgeBg }]}
                 onPress={handleRandomize}
                 accessibilityLabel="Sortear estilo"
               >
                 <ProtoUiIcon name="shuffle" size={13} color={stageInk} />
                 <Text style={[styles.stagePillText, { color: stageInk }]}>Sortear</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
+              </PressableScale>
+              <PressableScale
                 style={[styles.stagePill, { backgroundColor: stageBadgeBg }]}
                 onPress={() => setDarkStage((v) => !v)}
               >
@@ -151,7 +153,7 @@ export const MascotStudioModal: React.FC<MascotStudioModalProps> = ({
                 <Text style={[styles.stagePillText, { color: stageInk }]}>
                   {darkStage ? 'Fundo escuro' : 'Fundo claro'}
                 </Text>
-              </TouchableOpacity>
+              </PressableScale>
             </View>
           </View>
 
@@ -167,42 +169,33 @@ export const MascotStudioModal: React.FC<MascotStudioModalProps> = ({
             />
           </View>
 
-          <TouchableOpacity
+          <PressableScale
             style={[styles.reactBtn, { backgroundColor: stageBadgeBg }]}
             onPress={handleTestReaction}
           >
             <Text style={[styles.reactBtnText, { color: stageInk }]}>Testar reação</Text>
-          </TouchableOpacity>
+          </PressableScale>
         </View>
 
-        <Text style={[styles.label, { color: colors.muted }]}>Presets de cores</Text>
+        <Text style={[styles.label, { color: colors.muted }]}>Estilos de cores</Text>
         <View style={styles.presetsGrid}>
           {MASCOT_PRESETS.map((preset) => {
             const selected = skin.preset === preset.id;
-            return (
-              <TouchableOpacity
-                key={preset.id}
-                style={[
-                  styles.presetBtn,
-                  {
-                    backgroundColor: selected ? colors.ink : colors.surf,
-                    borderColor: selected ? colors.ink : colors.line,
-                  },
-                ]}
-                onPress={() => {
-                  setSkin({
-                    preset: preset.id,
-                    fill: preset.fill,
-                    stroke: preset.stroke,
-                    eyes: preset.eyes,
-                    bowtie: preset.bowtie,
-                    hat: preset.hat,
-                    band: preset.band,
-                  });
-                  setLastRandomName(null);
-                  setDarkStage(preset.darkStage);
-                }}
-              >
+            const handleSelectPreset = () => {
+              setSkin({
+                preset: preset.id,
+                fill: preset.fill,
+                stroke: preset.stroke,
+                eyes: preset.eyes,
+                bowtie: preset.bowtie,
+                hat: preset.hat,
+                band: preset.band,
+              });
+              setLastRandomName(null);
+              setDarkStage(preset.darkStage);
+            };
+            const cardInner = (
+              <>
                 <View
                   style={[
                     styles.swatchThumb,
@@ -225,7 +218,31 @@ export const MascotStudioModal: React.FC<MascotStudioModalProps> = ({
                     {preset.tag}
                   </Text>
                 </View>
-              </TouchableOpacity>
+              </>
+            );
+
+            return (
+              <PressableScale
+                key={preset.id}
+                containerStyle={styles.presetWrap}
+                onPress={handleSelectPreset}
+                accessibilityRole="button"
+              >
+                {selected ? (
+                  <View
+                    style={[
+                      styles.presetBtn,
+                      { backgroundColor: colors.ink, borderColor: colors.ink, borderWidth: 1 },
+                    ]}
+                  >
+                    {cardInner}
+                  </View>
+                ) : (
+                  <VitoGlassSurface variant="card" borderRadius={18} style={styles.presetBtn}>
+                    {cardInner}
+                  </VitoGlassSurface>
+                )}
+              </PressableScale>
             );
           })}
         </View>
@@ -236,23 +253,34 @@ export const MascotStudioModal: React.FC<MascotStudioModalProps> = ({
             const selected = activeField === f.key;
             const currentHex = resolved[f.key];
             return (
-              <TouchableOpacity
+              <PressableScale
                 key={f.key}
-                style={[
-                  styles.fieldChip,
-                  {
-                    backgroundColor: selected ? colors.ink : colors.surf,
-                    borderColor: selected ? colors.ink : colors.hairline,
-                  },
-                ]}
                 onPress={() => setActiveField(f.key)}
+                accessibilityRole="button"
               >
-                <View style={[styles.colorDot, { backgroundColor: currentHex }]} />
-                <Text style={[styles.fieldChipText, { color: selected ? colors.bg : colors.ink }]}>
-                  {f.label}{' '}
-                  <Text style={styles.hexMono}>{currentHex.toUpperCase()}</Text>
-                </Text>
-              </TouchableOpacity>
+                {selected ? (
+                  <View
+                    style={[
+                      styles.fieldChip,
+                      { backgroundColor: colors.ink, borderColor: colors.ink, borderWidth: 1 },
+                    ]}
+                  >
+                    <View style={[styles.colorDot, { backgroundColor: currentHex }]} />
+                    <Text style={[styles.fieldChipText, { color: colors.bg }]}>
+                      {f.label}{' '}
+                      <Text style={styles.hexMono}>{currentHex.toUpperCase()}</Text>
+                    </Text>
+                  </View>
+                ) : (
+                  <VitoGlassSurface variant="chip" borderRadius={999} style={styles.fieldChip}>
+                    <View style={[styles.colorDot, { backgroundColor: currentHex }]} />
+                    <Text style={[styles.fieldChipText, { color: colors.ink }]}>
+                      {f.label}{' '}
+                      <Text style={styles.hexMono}>{currentHex.toUpperCase()}</Text>
+                    </Text>
+                  </VitoGlassSurface>
+                )}
+              </PressableScale>
             );
           })}
         </View>
@@ -288,15 +316,16 @@ export const MascotStudioModal: React.FC<MascotStudioModalProps> = ({
           })}
         </View>
 
-        <TouchableOpacity
+        <PressableScale
           style={[styles.saveBtn, { backgroundColor: colors.ink }]}
           onPress={handleSave}
           disabled={saving}
+          accessibilityRole="button"
         >
           <Text style={[styles.saveBtnText, { color: colors.bg }]}>
             {saving ? 'Salvando...' : 'Salvar aparência'}
           </Text>
-        </TouchableOpacity>
+        </PressableScale>
       </ScrollView>
     </VitoSheet>
   );
@@ -342,13 +371,13 @@ const styles = StyleSheet.create({
     gap: 8,
     marginBottom: 14,
   },
+  presetWrap: { width: '48.5%' },
   presetBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     padding: 10,
     borderRadius: 18,
-    borderWidth: 1,
-    width: '48.5%',
+    width: '100%',
     gap: 8,
   },
   swatchThumb: {
@@ -369,7 +398,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 999,
-    borderWidth: 1,
   },
   colorDot: {
     width: 12,

@@ -151,6 +151,92 @@ export const toChatWhatsAppMessage = (
   return undefined;
 };
 
+export const formatDesktopModelLabel = (raw?: string): string | undefined => {
+  if (!raw) return undefined;
+  const trimmed = raw.trim();
+  const normalized = trimmed.toLowerCase();
+  if (!trimmed || normalized === 'minilaya-fastpath' || normalized.startsWith('minilaya')) {
+    return undefined;
+  }
+  return trimmed;
+};
+
+const DESKTOP_TOOL_LABELS: Record<string, string> = {
+  transfer_to_agent: 'Acionando especialista',
+  create_todo: 'Criando tarefa',
+  todo_create_todo: 'Criando tarefa',
+  list_todos: 'Consultando tarefas',
+  todo_list_todos: 'Consultando tarefas',
+  complete_todo: 'Concluindo tarefa',
+  todo_complete_todo: 'Concluindo tarefa',
+  delete_todo: 'Excluindo tarefa',
+  todo_delete_todo: 'Excluindo tarefa',
+  create_event: 'Agendando compromisso',
+  calendar_create_event: 'Agendando compromisso',
+  list_events: 'Consultando agenda',
+  calendar_list_events: 'Consultando agenda',
+  delete_event: 'Removendo compromisso',
+  calendar_delete_event: 'Removendo compromisso',
+  send_message: 'Preparando mensagem de WhatsApp',
+  whatsapp_send_message: 'Preparando mensagem de WhatsApp',
+  send_email: 'Preparando e-mail',
+  gmail_send_email: 'Preparando e-mail',
+  create_draft: 'Criando rascunho de e-mail',
+  gmail_create_draft: 'Criando rascunho de e-mail',
+  web_search: 'Pesquisando na web',
+  web_read_page: 'Lendo página da web',
+  web_deep_research: 'Realizando pesquisa aprofundada',
+  finance_get_summary: 'Analisando finanças',
+  get_summary: 'Analisando finanças',
+  finance_get_accounts: 'Consultando contas',
+  get_accounts: 'Consultando contas',
+  finance_list_transactions: 'Consultando transações',
+  list_transactions: 'Consultando transações',
+  finance_get_cards: 'Consultando cartões',
+  get_cards: 'Consultando cartões',
+  finance_get_limits_status: 'Verificando limites de gastos',
+  get_spending_limits_status: 'Verificando limites de gastos',
+  finance_get_spending_by_category: 'Analisando gastos por categoria',
+  finance_detect_subscriptions: 'Verificando assinaturas',
+  finance_simulate_savings_plan: 'Simulando plano de economia',
+  gworkspace_search_drive: 'Pesquisando no Google Drive',
+  gworkspace_read_doc: 'Lendo documento no Google Docs',
+  gworkspace_create_doc: 'Criando documento no Google Docs',
+  gworkspace_update_doc: 'Atualizando documento no Google Docs',
+  gworkspace_read_sheet: 'Lendo planilha no Google Sheets',
+  gworkspace_update_sheet: 'Atualizando planilha no Google Sheets',
+  util_calculate: 'Calculando',
+  util_weather: 'Consultando previsão do tempo',
+  util_convert: 'Convertendo unidades',
+  util_exchange_rate: 'Consultando câmbio',
+};
+
+export const formatDesktopToolStepLabel = (rawName?: string): string => {
+  const key = (rawName || '').trim();
+  if (!key) return '';
+  if (DESKTOP_TOOL_LABELS[key]) {
+    return DESKTOP_TOOL_LABELS[key];
+  }
+  if (key.includes('_') || /^[a-z0-9-]+$/.test(key)) {
+    return 'Executando ação';
+  }
+  return key;
+};
+
+export const sanitizeChatDisplayText = (text: string): string => {
+  if (!text) return text;
+  const cleaned = text
+    .replace(/\s*\[ID:\s*[^\]]+\]/gi, '')
+    .replace(/\s*\(\s*id=[0-9a-f]{8,}[0-9a-f-]*\s*\)/gi, '')
+    .replace(/\s*,\s*id=[0-9a-f]{8,}[0-9a-f-]*/gi, '')
+    .replace(/,\s*(?:BANK|CREDIT|INVESTMENT|CASH)\s*\)/g, ')');
+  return cleaned
+    .split('\n')
+    .map((line) => line.replace(/\s+([:),])/g, '$1').replace(/ {2,}/g, ' ').trimEnd())
+    .join('\n')
+    .trim();
+};
+
 export const buildDesktopAssistantMessage = (
   res: AssistantChatResponse,
   defaultReply: string,
@@ -176,7 +262,7 @@ export const buildDesktopAssistantMessage = (
     sender: 'vito',
     text: res.reply || res.message || defaultReply,
     timestamp: new Date().toISOString(),
-    model_used: res.model_used,
+    model_used: formatDesktopModelLabel(res.model_used),
     fallback_notice: res.fallback_notice,
     action_performed: res.action_performed,
     todo: res.todo,

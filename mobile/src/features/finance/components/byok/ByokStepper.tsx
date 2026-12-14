@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
+import { VitoGlassSurface } from '../../../../components/glass';
 import { useTheme } from '../../../../context/ThemeContext';
 import { tokens } from '../../../../theme/tokens';
 import type { useByokSetup } from '../../hooks/useByokSetup';
@@ -73,42 +74,42 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
         Três etapas simples e seguras com suas credenciais privadas da Pluggy.
       </Text>
 
-      {/* ETAPA 1: Dashboard e chaves */}
+      {/* ETAPA 1: Autorizar acesso seguro */}
       <VerticalStep
         index={1}
-        title="Dashboard e chaves"
+        title="Autorizar acesso seguro"
         state={s1State}
         showDoneBody={s.authStatus === 'validated'}
       >
-        <View style={[styles.guideBox, { backgroundColor: colors.surf, borderColor: colors.line }]}>
-          <Text style={[styles.guideBoxHeading, { color: colors.ink }]}>Como obter suas chaves na Pluggy:</Text>
+        <VitoGlassSurface variant="card" borderRadius={20} style={styles.guideBox}>
+          <Text style={[styles.guideBoxHeading, { color: colors.ink }]}>Passo a passo rápido (menos de 1 min):</Text>
           <GuideStepRow
             num={1}
-            title="Abra o Dashboard"
-            desc="Toque no botão abaixo para abrir a Pluggy no seu navegador. Entre na sua conta (Google ou e-mail)."
+            title="Abra o painel da Pluggy"
+            desc="Toque no botão abaixo para abrir a Pluggy no navegador e entre com sua conta (Google ou e-mail)."
           />
           <GuideStepRow
             num={2}
-            title="Acesse Aplicações"
-            desc="No menu da Pluggy, clique em Aplicações (ou use a tela inicial do Dashboard)."
+            title="Entre em Aplicações"
+            desc="No menu lateral da Pluggy, abra Aplicações (ou use os cartões da tela inicial)."
           />
           <GuideStepRow
             num={3}
-            title="Copie as credenciais"
-            desc="Copie o Client ID e o Client Secret. Se o segredo estiver oculto, clique em 'Gerar novo secret'."
+            title="Copie os dois códigos"
+            desc="Copie o Client ID e o Client Secret. Se o código secreto estiver oculto, clique em 'Gerar novo secret'."
           />
           <GuideStepRow
             num={4}
-            title="Cole e valide no Vito"
-            desc="Volte aqui no Vito, cole nos campos abaixo e valide com um toque."
+            title="Cole e valide aqui"
+            desc="Volte para o Vito, use o botão Colar nos campos abaixo e toque em Validar chaves."
             isLast
           />
-        </View>
+        </VitoGlassSurface>
 
         <ActionButton
           primary
           icon="open-in-new"
-          label="Abrir Pluggy Dashboard no Navegador"
+          label="Abrir painel da Pluggy"
           disabled={s.authStatus === 'validating'}
           onPress={s.openDashboardExternal}
         />
@@ -128,7 +129,7 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
         )}
 
         <KeyPasteField
-          label="Client ID"
+          label="Código de acesso (Client ID)"
           value={s.clientId}
           onChangeText={(v) => s.updateField('id', v)}
           onPaste={() => s.paste('id')}
@@ -136,7 +137,7 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
           invalid={fieldInvalid}
         />
         <KeyPasteField
-          label="Client Secret"
+          label="Chave privada (Client Secret)"
           secret
           value={s.clientSecret}
           onChangeText={(v) => s.updateField('secret', v)}
@@ -177,27 +178,27 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
         )}
       </VerticalStep>
 
-      {/* ETAPA 2: Pluggy Connect e bancos */}
-      <VerticalStep index={2} title="Pluggy Connect e bancos" state={s2State}>
-        <View style={[styles.guideBox, { backgroundColor: colors.surf, borderColor: colors.line }]}>
-          <Text style={[styles.guideBoxHeading, { color: colors.ink }]}>Como conectar seus bancos no Vito:</Text>
+      {/* ETAPA 2: Escolher seus bancos */}
+      <VerticalStep index={2} title="Escolher seus bancos" state={s2State}>
+        <VitoGlassSurface variant="card" borderRadius={20} style={styles.guideBox}>
+          <Text style={[styles.guideBoxHeading, { color: colors.ink }]}>Como vincular seu banco:</Text>
           <GuideStepRow
             num={1}
-            title="Abrir o Pluggy Connect aqui"
-            desc="Toque abaixo para abrir o widget oficial da Pluggy direto no Vito, sem sair para o navegador nem colidir sessões."
+            title="Abra o seletor seguro"
+            desc="Toque abaixo para escolher seu banco sem sair do Vito."
           />
           <GuideStepRow
             num={2}
-            title="Escolha MeuPluggy ou seu banco"
-            desc="Em conta pessoal gratuita, selecione 'MeuPluggy' (com seus bancos já vinculados lá) ou seu banco direto se habilitado. A biometria abre no app do banco e volta automático."
+            title="Escolha o MeuPluggy ou seu banco"
+            desc="Em conta gratuita, selecione 'MeuPluggy' (com os bancos vinculados lá) ou seu banco direto. A confirmação abre no app do seu banco."
           />
           <GuideStepRow
             num={3}
-            title="Sincronização automática"
-            desc="Ao finalizar, o Vito recebe a conexão direto do widget e inicia o Edge-Sync no seu celular. Se preferir, ainda há opção de navegador ou ID manual abaixo."
+            title="Importação automática"
+            desc="Ao concluir no app do banco, o Vito importa seu saldo e extrato automaticamente."
             isLast
           />
-        </View>
+        </VitoGlassSurface>
 
         <ActionButton
           primary
@@ -247,10 +248,10 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
         {s.error ? <ErrorText message={s.error} /> : null}
       </VerticalStep>
 
-      {/* ETAPA 3: Sincronizar */}
-      <VerticalStep index={3} title="Sincronizar" state={s3State} isLast>
+      {/* ETAPA 3: Importar saldos e extrato */}
+      <VerticalStep index={3} title="Importar saldos e extrato" state={s3State} isLast>
         <Text style={[styles.vp, { color: colors.muted }]}>
-          O Vito usa suas credenciais privadas para ler contas e transações da Pluggy diretamente no smartphone (Edge-Sync). O servidor nunca recebe suas senhas bancárias.
+          O Vito lê suas contas e lançamentos direto do seu celular, em modo somente leitura e sem armazenar senhas bancárias.
         </Text>
         {s.step === '3' && <ErrorText message={s.error} />}
         <ActionButton primary icon="sync" label="Sincronizar contas agora" busy={s.busy} onPress={() => void s.completeConnectSync('')} />
@@ -275,8 +276,6 @@ const styles = StyleSheet.create({
   vp: { fontSize: 14, lineHeight: 21, marginBottom: 8 },
   guideBox: {
     padding: 14,
-    borderRadius: 16,
-    borderWidth: 1,
     marginBottom: 12,
   },
   guideBoxHeading: {

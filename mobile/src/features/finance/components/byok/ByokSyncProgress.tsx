@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { BrandLogo } from '../../../../icons/IconRegistry';
+import { VitoGlassSurface } from '../../../../components/glass';
 import { useTheme } from '../../../../context/ThemeContext';
 import { tokens } from '../../../../theme/tokens';
 import type { ByokSyncPhase } from '../../hooks/useByokSetup';
@@ -60,14 +61,14 @@ export const ByokSyncProgress: React.FC<Props> = ({
         <View style={[styles.sealBig, { backgroundColor: colors.acc }]}>
           <ProtoUiIcon name="check" size={30} color="#FFFFFF" />
         </View>
-        <Text style={[styles.heading, { color: colors.ink, marginTop: 20 }]}>Vito Finance conectado</Text>
+        <Text style={[styles.heading, { color: colors.ink, marginTop: 20 }]}>Bancos conectados</Text>
         <Text style={[styles.sub, { color: colors.muted }]}>
-          Importei seus dados financeiros. Daqui para frente o Vito sincroniza sozinho e avisa o que importa.
+          Importei suas contas e extrato. A partir de agora o Vito atualiza tudo e avisa o que importa.
         </Text>
 
         <View style={styles.bankList}>
           {activeBanks.map((bank) => (
-            <View key={bank} style={[styles.bankCard, { borderColor: colors.line, backgroundColor: colors.bg }]}>
+            <VitoGlassSurface key={bank} variant="card" borderRadius={20} style={styles.bankCard}>
               <View style={[styles.bankChip, { backgroundColor: finBg }]}>
                 {KNOWN_BANKS.includes(bank) ? (
                   <BrandLogo group="bank" id={bank} size={20} color={fin} />
@@ -85,7 +86,7 @@ export const ByokSyncProgress: React.FC<Props> = ({
                 <View style={[styles.activeDot, { backgroundColor: colors.acc }]} />
                 <Text style={[styles.activeText, { color: colors.acc }]}>Ativo</Text>
               </View>
-            </View>
+            </VitoGlassSurface>
           ))}
         </View>
 
@@ -147,13 +148,13 @@ export const ByokSyncProgress: React.FC<Props> = ({
           />
 
           {phase === 'waiting_auth' && onSyncWithItemId && (
-            <View style={[styles.manualBox, { backgroundColor: colors.surf, borderColor: colors.line }]}>
+            <VitoGlassSurface variant="card" borderRadius={20} style={styles.manualBox}>
               <Text style={[styles.manualTitle, { color: colors.ink }]}>Já autorizou no navegador?</Text>
               <Text style={[styles.manualDesc, { color: colors.muted }]}>
-                No Dashboard da Pluggy (Aplicações → sua aplicação → Itens Conectados), copie o ID da Conexão (Item ID) e cole aqui:
+                No painel da Pluggy (Aplicações → sua aplicação → Itens Conectados), copie o identificador da conexão e cole abaixo:
               </Text>
               <KeyPasteField
-                label="ID da Conexão (Item ID)"
+                label="Identificador da Conexão (Item ID)"
                 value={connectionItemId || ''}
                 onChangeText={onUpdateItemId || (() => {})}
                 onPaste={onPasteItemId || (() => {})}
@@ -161,12 +162,12 @@ export const ByokSyncProgress: React.FC<Props> = ({
               <ActionButton
                 primary
                 icon="sync"
-                label="Sincronizar com este ID"
+                label="Sincronizar com este código"
                 disabled={!connectionItemId}
                 onPress={() => onSyncWithItemId(connectionItemId)}
                 style={{ marginTop: 8 }}
               />
-            </View>
+            </VitoGlassSurface>
           )}
 
           <ActionButton
@@ -203,8 +204,6 @@ const styles = StyleSheet.create({
   retryBox: { marginTop: 16 },
   manualBox: {
     padding: 14,
-    borderRadius: 16,
-    borderWidth: 1,
     marginTop: 12,
   },
   manualTitle: { fontSize: 13.5, fontWeight: '700' },
@@ -216,8 +215,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    borderWidth: 1,
-    borderRadius: 18,
     padding: 14,
   },
   bankChip: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },

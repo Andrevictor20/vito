@@ -277,10 +277,17 @@ func (t *BotTriggerToolset) Execute(ctx context.Context, execCtx *domain.ToolExe
 			}, nil
 		}
 		var sb strings.Builder
+		var userSb strings.Builder
 		sb.WriteString(fmt.Sprintf("O usuário possui %d bots ativos:\n", len(list)))
+		userSb.WriteString(fmt.Sprintf("**Assistentes ativos (%d)**\n", len(list)))
 		var cards []domain.ChatCard
 		for _, tr := range list {
 			sb.WriteString(fmt.Sprintf("- [ID: %s] %s (Status: %s)\n", tr.ID, tr.Title, tr.Status))
+			statusPT := "Ativo"
+			if strings.EqualFold(string(tr.Status), "PAUSED") {
+				statusPT = "Pausado"
+			}
+			userSb.WriteString(fmt.Sprintf("- **%s** (%s)\n", tr.Title, statusPT))
 			cards = append(cards, domain.ChatCard{
 				ID:          tr.ID,
 				Type:        "bot",
@@ -290,9 +297,10 @@ func (t *BotTriggerToolset) Execute(ctx context.Context, execCtx *domain.ToolExe
 			})
 		}
 		return &domain.ToolExecutionResult{
-			Status:        "COMPLETED",
-			SummaryForLLM: sb.String(),
-			Cards:         cards,
+			Status:         "COMPLETED",
+			SummaryForLLM:  sb.String(),
+			SummaryForUser: strings.TrimSpace(userSb.String()),
+			Cards:          cards,
 		}, nil
 	}
 }

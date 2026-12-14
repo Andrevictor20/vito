@@ -1,7 +1,9 @@
-import React, { useMemo } from 'react';
-import { StyleSheet, View, Text, TouchableOpacity } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { StyleSheet, View, Text, TextInput, TouchableOpacity } from 'react-native';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
-import { tabularNumbers } from '../../../../theme/tokens';
+import { VitoGlassSurface } from '../../../../components/glass';
+import { PressableScale } from '../../../../theme/vitoMotion';
+import { tabularNumbers, v5Radii } from '../../../../theme/tokens';
 import { useTheme } from '../../../../context/ThemeContext';
 import type { FinanceTransaction } from '../../types/finance';
 import {
@@ -10,14 +12,21 @@ import {
   getPaymentMethodKind,
   isCreditTransaction,
   maskBRL,
+  withHexAlpha,
 } from '../../utils/financeHelpers';
 import { TransactionSemanticBadge } from '../shared/FinanceSemanticIcons';
+
+export type TxQuickFilter = 'all' | 'out' | 'in' | 'card';
 
 interface RecentTransactionsListProps {
   transactions: FinanceTransaction[];
   isPrivacyHidden: boolean;
   onViewAll: () => void;
   onSelectTransaction?: (tx: FinanceTransaction) => void;
+  maxItems?: number;
+  enableFilters?: boolean;
+  sectionTitle?: string;
+  actionLabel?: string;
 }
 
 export interface DayGroup {
@@ -25,9 +34,12 @@ export interface DayGroup {
   items: FinanceTransaction[];
 }
 
-export function groupTransactionsByDay(transactions: FinanceTransaction[]): DayGroup[] {
+export function groupTransactionsByDay(
+  transactions: FinanceTransaction[],
+  maxItems = 5
+): DayGroup[] {
   const groups: DayGroup[] = [];
-  for (const tx of transactions.filter((t) => !t.exclude_from_totals && !t.is_internal_transfer).slice(0, 5)) {
+  for (const tx of transactions.filter((t) => !t.exclude_from_totals && !t.is_internal_transfer).slice(0, maxItems)) {
     const label = formatShortTxDate(tx.occurred_at);
     const last = groups[groups.length - 1];
     if (last && last.dayLabel === label) {
@@ -44,24 +56,111 @@ export const RecentTransactionsList: React.FC<RecentTransactionsListProps> = ({
   isPrivacyHidden,
   onViewAll,
   onSelectTransaction,
+  maxItems = 5,
+  enableFilters = false,
+  sectionTitle = 'Últimas movimentações',
+  actionLabel = 'Extrato',
 }) => {
   const { colors, isDark } = useTheme();
-  const grouped = useMemo(() => groupTransactionsByDay(transactions), [transactions]);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<TxQuickFilter>('all');
+
+  const filtered = useMemo(() => {
+    const base = transactions.filter((t) => !t.exclude_from_totals && !t.is_internal_transfer);
+    const q = query.trim().toLowerCase();
+    return base.filter((tx) => {
+      if (q) {
+        const hay = `${tx.clean_merchant_name || ''} ${tx.description || ''} ${tx.category || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      if (filter === 'in') return isCreditTransaction(tx);
+      if (filter === 'out') return !isCreditTransaction(tx);
+      if (filter === 'card') return getPaymentMethodKind(tx) === 'card';
+      return true;
+    });
+  }, [transactions, query, filter]);
+
+  const totals = useMemo(() => {
+    let income = 0;
+    let expense = 0;
+    for (const tx of filtered) {
+      if (isCreditTransaction(tx)) income += Math.abs(tx.amount);
+      else expense += Math.abs(tx.amount);
+    }
+    return { income, expense };
+  }, [filtered]);
+
+  const grouped = useMemo(
+    () => groupTransactionsByDay(filtered, maxItems),
+    [filtered, maxItems]
+  );
 
   return (
     <View style={styles.container}>
       <View style={styles.headerRow}>
-        <Text style={[styles.sectionTitle, { color: colors.ink }]}>Últimas movimentações</Text>
+        <Text style={[styles.sectionTitle, { color: colors.ink }]}>{sectionTitle}</Text>
         <TouchableOpacity
-          style={[styles.extractPill, { backgroundColor: colors.surf }]}
           onPress={onViewAll}
           activeOpacity={0.75}
         >
-          <Text style={[styles.extractPillText, { color: colors.ink }]}>Extrato</Text>
+          <VitoGlassSurface variant="chip" borderRadius={15} style={styles.extractPill}>
+            <Text style={[styles.extractPillText, { color: colors.ink }]}>{actionLabel}</Text>
+          </VitoGlassSurface>
         </TouchableOpacity>
       </View>
 
-      <View style={[styles.fxList, { backgroundColor: colors.surf }]}>
+      {enableFilters && (
+        <View style={styles.filterBlock}>
+          <VitoGlassSurface variant="chip" borderRadius={14} style={styles.searchPill}>
+            <ProtoUiIcon name="search" size={16} color={colors.muted} />
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Buscar por loja, Pix ou categoria..."
+              placeholderTextColor={colors.muted}
+              style={[styles.searchInput, { color: colors.ink }]}
+            />
+          </VitoGlassSurface>
+          <View style={styles.filterChips}>
+            {(
+              [
+                { id: 'all', label: 'Tudo' },
+                { id: 'out', label: 'Saídas' },
+                { id: 'in', label: 'Entradas' },
+                { id: 'card', label: 'Cartão' },
+              ] as const
+            ).map((chip) => {
+              const active = filter === chip.id;
+              return (
+                <PressableScale
+                  key={chip.id}
+                  onPress={() => setFilter(chip.id)}
+                  style={[
+                    styles.filterChip,
+                    { backgroundColor: active ? colors.ink : withHexAlpha(colors.ink, 0.06) },
+                  ]}
+                >
+                  <Text style={[styles.filterChipText, { color: active ? colors.bg : colors.ink }]}>
+                    {chip.label}
+                  </Text>
+                </PressableScale>
+              );
+            })}
+          </View>
+          {filtered.length > 0 && (
+            <View style={styles.miniSummary}>
+              <Text style={[styles.miniLabel, { color: colors.acc }]}>
+                Entrou: {maskBRL(isPrivacyHidden, formatBRL(totals.income, 0))}
+              </Text>
+              <Text style={[styles.miniLabel, { color: colors.muted }]}>
+                Saiu: {maskBRL(isPrivacyHidden, formatBRL(totals.expense, 0))}
+              </Text>
+            </View>
+          )}
+        </View>
+      )}
+
+      <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.fxList}>
         {grouped.length === 0 ? (
           <View style={styles.emptyBox}>
             <ProtoUiIcon name="receipt-long" size={28} color={colors.muted} />
@@ -128,7 +227,7 @@ export const RecentTransactionsList: React.FC<RecentTransactionsListProps> = ({
             </View>
           ))
         )}
-      </View>
+      </VitoGlassSurface>
     </View>
   );
 };
@@ -159,6 +258,45 @@ const styles = StyleSheet.create({
   extractPillText: {
     fontFamily: 'Geist_500Medium',
     fontSize: 13,
+  },
+  filterBlock: {
+    gap: 8,
+    marginBottom: 12,
+  },
+  searchPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    height: 40,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 13.5,
+    fontFamily: 'Geist',
+  },
+  filterChips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  filterChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  filterChipText: {
+    fontFamily: 'Geist_500Medium',
+    fontSize: 12.5,
+  },
+  miniSummary: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: 4,
+  },
+  miniLabel: {
+    fontFamily: 'Geist_500Medium',
+    fontSize: 12.5,
   },
   fxList: {
     borderRadius: 24,

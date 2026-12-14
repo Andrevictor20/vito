@@ -244,7 +244,7 @@ export const BotsScreen: React.FC<BotsScreenProps> = ({
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.surface }]}>
+    <View style={[styles.container, { backgroundColor: 'transparent' }]}>
       {/* Segmento 2 abas: Minhas rotinas | Catálogo (LiquidSegmentedControl) */}
       <StaggerItem index={0} style={styles.segmentContainer}>
         <LiquidSegmentedControl

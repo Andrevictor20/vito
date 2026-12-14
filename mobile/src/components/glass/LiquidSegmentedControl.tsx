@@ -5,6 +5,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { hapticFeedback, springs } from '../../theme/motion';
 import { useReduceMotion } from '../../theme/useReduceMotion';
 import { v5Radii } from '../../theme/tokens';
+import { VitoGlassSurface } from './VitoGlassSurface';
 
 export interface SegmentedOption { id: string; label: string; badge?: string | number; }
 
@@ -24,7 +25,7 @@ export interface LiquidSegmentedControlProps {
 export const LiquidSegmentedControl: React.FC<LiquidSegmentedControlProps> = ({
   options, value, onChange, size = 'md', style, testID,
 }) => {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const reduceMotion = useReduceMotion();
   const layoutsRef = useRef<Record<string, { x: number; width: number }>>({});
   const readyRef = useRef(false);
@@ -66,10 +67,25 @@ export const LiquidSegmentedControl: React.FC<LiquidSegmentedControlProps> = ({
   const isSmall = size === 'sm';
 
   return (
-    <View testID={testID} accessibilityRole="tablist" style={[styles.track, isSmall && styles.trackSm, { backgroundColor: colors.surf }, style]}>
+    <VitoGlassSurface
+      testID={testID}
+      variant="pill"
+      borderRadius={v5Radii.pill}
+      accessibilityRole="tablist"
+      style={[styles.track, isSmall && styles.trackSm, style]}
+    >
       <Animated.View
         pointerEvents="none"
-        style={[styles.pill, isSmall && styles.pillSm, { backgroundColor: isDark ? colors.btn : colors.bg, borderColor: colors.glassStroke }, pillStyle]}
+        style={[
+          styles.pill,
+          isSmall && styles.pillSm,
+          {
+            backgroundColor: colors.glassActivePillBg,
+            borderColor: colors.glassActivePillBorder,
+            borderTopColor: colors.glassRimTop,
+          },
+          pillStyle,
+        ]}
       />
       {options.map((opt) => {
         const active = opt.id === value;
@@ -98,7 +114,7 @@ export const LiquidSegmentedControl: React.FC<LiquidSegmentedControlProps> = ({
           </Pressable>
         );
       })}
-    </View>
+    </VitoGlassSurface>
   );
 };
 

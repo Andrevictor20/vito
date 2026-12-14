@@ -85,7 +85,8 @@ describe('Fatia 3 — Paridade Visual de Perfil, Sub-telas de Finanças e Sub-te
 
     const detailsTab = readSrc('features/bots/components/BotDetailsTab.tsx');
     assert.equal(detailsTab.includes('Função da rotina'), true, 'BotDetailsTab label deve usar sentence case');
-    assert.equal(detailsTab.includes('backgroundColor: colors.surf, borderColor: colors.hairline'), true, 'BotDetailsTab cards devem usar --surf + hairline');
+    assert.equal(detailsTab.includes('VitoGlassSurface'), true, 'BotDetailsTab cards devem usar VitoGlassSurface (Liquid Glass)');
+    assert.equal(detailsTab.includes('RoutineLastResultCard'), true, 'BotDetailsTab deve exibir RoutineLastResultCard com o último resultado contextual');
 
     const studio = readSrc('components/mascot/MascotStudioModal.tsx');
     assert.equal(studio.includes('size={152}'), true, 'MascotStudio palco deve usar mascote 152px (.mc-rig)');

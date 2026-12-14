@@ -1,8 +1,11 @@
 import React from 'react';
-import { StyleSheet, View, Text, TouchableOpacity } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { VitoGlassSurface } from '../../../components/glass';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
 import { tokens } from '../../../theme/tokens';
+import { PressableScale } from '../../../theme/vitoMotion';
+import { withHexAlpha } from '../../finance/utils/financeHelpers';
 import {
   VOICE_OPTIONS,
   normalizeVoiceChoice,
@@ -28,71 +31,79 @@ export const VoiceSelector: React.FC<VoiceSelectorProps> = ({
   return (
     <View style={styles.container}>
       <View style={styles.headerRow}>
-        <Text style={[styles.sectionTitle, { color: colors.onSurfaceVariant }]}>
-          VOZ DO ASSISTENTE
+        <Text style={[styles.sectionTitle, { color: colors.muted }]}>
+          Voz do assistente
         </Text>
-        <View style={[styles.neuralBadge, { backgroundColor: colors.primary + '18' }]}>
-          <Text style={[styles.neuralBadgeText, { color: colors.primary }]}>
-            Google Gemini 2.5
+        <VitoGlassSurface variant="chip" borderRadius={12} style={styles.neuralBadge}>
+          <Text style={[styles.neuralBadgeText, { color: colors.ink }]}>
+            Voz natural
           </Text>
-        </View>
+        </VitoGlassSurface>
       </View>
 
       <View style={styles.list}>
         {VOICE_OPTIONS.map((opt) => {
           const isSelected = normalizedValue === opt.id;
           return (
-            <TouchableOpacity
+            <PressableScale
               key={opt.id}
-              style={[
-                styles.card,
-                {
-                  backgroundColor: colors.surfaceContainer,
-                  borderColor: isSelected ? colors.primary : colors.outlineVariant,
-                  borderWidth: isSelected ? 2 : 1,
-                  opacity: disabled ? 0.6 : 1,
-                },
-              ]}
               onPress={() => !disabled && onChange(opt.id)}
-              activeOpacity={0.7}
               disabled={disabled}
+              accessibilityRole="button"
               accessibilityLabel={`${opt.label}: ${opt.sub}`}
             >
-              <View style={styles.row}>
-                <View
-                  style={[
-                    styles.iconBox,
-                    {
-                      backgroundColor: isSelected ? colors.primary + '20' : colors.surfaceContainerHigh,
-                    },
-                  ]}
-                >
-                  <ProtoUiIcon
-                    name={opt.id === 'kore' ? 'face-3' : 'face'}
-                    size={22}
-                    color={isSelected ? colors.primary : colors.onSurfaceVariant}
-                  />
-                </View>
-                <View style={styles.textContainer}>
-                  <View style={styles.titleRow}>
-                    <Text style={[styles.title, { color: colors.onSurface }]}>
-                      {opt.label}
-                    </Text>
-                    <Text style={[styles.subBadge, { color: colors.primary }]}>
-                      {opt.badge}
+              <VitoGlassSurface
+                variant="card"
+                borderRadius={20}
+                style={[
+                  styles.card,
+                  isSelected && { borderColor: colors.ink, borderWidth: 1.5 },
+                  disabled && { opacity: 0.6 },
+                ]}
+              >
+                <View style={styles.row}>
+                  <View
+                    style={[
+                      styles.iconBox,
+                      {
+                        backgroundColor: isSelected
+                          ? withHexAlpha(colors.ink, 0.12)
+                          : withHexAlpha(colors.ink, 0.06),
+                      },
+                    ]}
+                  >
+                    <ProtoUiIcon
+                      name={opt.id === 'kore' ? 'record-voice-over' : 'mic'}
+                      size={20}
+                      color={isSelected ? colors.ink : colors.muted}
+                    />
+                  </View>
+                  <View style={styles.textContainer}>
+                    <View style={styles.titleRow}>
+                      <Text style={[styles.title, { color: colors.ink }]}>
+                        {opt.label}
+                      </Text>
+                      <Text style={[styles.subBadge, { color: colors.acc }]}>
+                        {opt.badge}
+                      </Text>
+                    </View>
+                    <Text style={[styles.sub, { color: colors.muted }]}>
+                      {opt.sub}
                     </Text>
                   </View>
-                  <Text style={[styles.sub, { color: colors.onSurfaceVariant }]}>
-                    {opt.sub}
-                  </Text>
+                  <View
+                    style={[
+                      styles.radioOuter,
+                      { borderColor: isSelected ? colors.ink : colors.line },
+                    ]}
+                  >
+                    {isSelected ? (
+                      <View style={[styles.radioInner, { backgroundColor: colors.ink }]} />
+                    ) : null}
+                  </View>
                 </View>
-                <ProtoUiIcon
-                  name={isSelected ? 'radio-button-checked' : 'radio-button-unchecked'}
-                  size={20}
-                  color={isSelected ? colors.primary : colors.outline}
-                />
-              </View>
-            </TouchableOpacity>
+              </VitoGlassSurface>
+            </PressableScale>
           );
         })}
       </View>
@@ -102,7 +113,7 @@ export const VoiceSelector: React.FC<VoiceSelectorProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    marginTop: tokens.spacing.md,
+    marginTop: 8,
     gap: tokens.spacing.xs,
   },
   headerRow: {
@@ -110,34 +121,30 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 4,
-    marginBottom: 4,
+    marginBottom: 6,
   },
   sectionTitle: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
+    fontFamily: 'Geist_500Medium',
+    fontSize: 13,
   },
   neuralBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
   },
   neuralBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
+    fontFamily: 'Geist_500Medium',
+    fontSize: 11,
   },
   list: {
-    gap: tokens.spacing.xs,
+    gap: 10,
   },
   card: {
-    padding: tokens.spacing.sm,
-    borderRadius: 14,
+    padding: 14,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: tokens.spacing.sm,
+    gap: 12,
   },
   iconBox: {
     width: 40,
@@ -153,18 +160,32 @@ const styles = StyleSheet.create({
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   title: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontFamily: 'Geist_600SemiBold',
+    fontSize: 14.5,
   },
   subBadge: {
-    fontSize: 10,
-    fontWeight: '700',
+    fontFamily: 'Geist_600SemiBold',
+    fontSize: 11,
   },
   sub: {
-    fontSize: 12,
-    lineHeight: 16,
+    fontFamily: 'Geist',
+    fontSize: 12.5,
+    lineHeight: 17,
+  },
+  radioOuter: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  radioInner: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
   },
 });

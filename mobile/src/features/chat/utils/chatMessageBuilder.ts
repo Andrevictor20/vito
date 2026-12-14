@@ -90,6 +90,37 @@ export function formatToolCallStepLabel(tc: {
     finance_get_limits_status: 'Verificando limites de gastos',
     upsert_spending_limit: 'Configurando limite de gastos',
     finance_upsert_spending_limit: 'Configurando limite de gastos',
+    finance_get_accounts: 'Consultando contas',
+    get_accounts: 'Consultando contas',
+    finance_record_manual_transaction: 'Registrando lançamento',
+    record_manual_transaction: 'Registrando lançamento',
+    finance_evaluate_purchase_impact: 'Analisando impacto da compra',
+    evaluate_purchase_impact: 'Analisando impacto da compra',
+    finance_get_net_worth_and_investments: 'Consultando patrimônio',
+    get_net_worth_and_investments: 'Consultando patrimônio',
+    finance_link_reimbursement: 'Vinculando reembolso',
+    link_reimbursement: 'Vinculando reembolso',
+    finance_manage_tags: 'Organizando tags financeiras',
+    manage_finance_tags: 'Organizando tags financeiras',
+    gworkspace_search_drive: 'Pesquisando no Google Drive',
+    search_drive: 'Pesquisando no Google Drive',
+    gworkspace_read_doc: 'Lendo documento no Google Docs',
+    read_doc: 'Lendo documento no Google Docs',
+    gworkspace_create_doc: 'Criando documento no Google Docs',
+    create_doc: 'Criando documento no Google Docs',
+    gworkspace_update_doc: 'Atualizando documento no Google Docs',
+    update_doc: 'Atualizando documento no Google Docs',
+    gworkspace_read_sheet: 'Lendo planilha no Google Sheets',
+    read_sheet: 'Lendo planilha no Google Sheets',
+    gworkspace_update_sheet: 'Atualizando planilha no Google Sheets',
+    update_sheet: 'Atualizando planilha no Google Sheets',
+    util_calculate: 'Calculando',
+    util_weather: 'Consultando previsão do tempo',
+    util_convert: 'Convertendo unidades',
+    util_exchange_rate: 'Consultando câmbio',
+    util_quick_reminder: 'Criando lembrete rápido',
+    web_deep_research: 'Realizando pesquisa aprofundada',
+    browser_open_page: 'Navegando na página',
   };
   if (tc.operation && opMap[tc.operation]) {
     return opMap[tc.operation];
@@ -97,7 +128,26 @@ export function formatToolCallStepLabel(tc: {
   if (tc.tool && opMap[tc.tool]) {
     return opMap[tc.tool];
   }
-  return tc.operation || tc.tool || '';
+  const raw = (tc.operation || tc.tool || '').trim();
+  if (!raw) return '';
+  if (raw.includes('_') || /^[a-z0-9-]+$/.test(raw)) {
+    return 'Executando ação';
+  }
+  return raw;
+}
+
+export function sanitizeChatDisplayText(text: string): string {
+  if (!text) return text;
+  const cleaned = text
+    .replace(/\s*\[ID:\s*[^\]]+\]/gi, '')
+    .replace(/\s*\(\s*id=[0-9a-f]{8,}[0-9a-f-]*\s*\)/gi, '')
+    .replace(/\s*,\s*id=[0-9a-f]{8,}[0-9a-f-]*/gi, '')
+    .replace(/,\s*(?:BANK|CREDIT|INVESTMENT|CASH)\s*\)/g, ')');
+  return cleaned
+    .split('\n')
+    .map((line) => line.replace(/\s+([:),])/g, '$1').replace(/ {2,}/g, ' ').trimEnd())
+    .join('\n')
+    .trim();
 }
 
 export const buildAssistantMessage = (

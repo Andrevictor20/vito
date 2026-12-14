@@ -19,8 +19,8 @@ describe('voiceSelectorHelpers — Opções e Normalização de Voz Gemini Neura
     assert.ok(male);
     assert.strictEqual(male.gender, 'masculino');
     assert.strictEqual(male.label, 'Voz Masculina');
-    assert.ok(male.sub.includes('Puck'));
-    assert.strictEqual(male.badge, 'Gemini Neural');
+    assert.ok(male.sub.includes('Tom natural'));
+    assert.strictEqual(male.badge, 'Natural');
   });
 
   it('opção feminina possui metadados corretos', () => {
@@ -28,8 +28,8 @@ describe('voiceSelectorHelpers — Opções e Normalização de Voz Gemini Neura
     assert.ok(female);
     assert.strictEqual(female.gender, 'feminino');
     assert.strictEqual(female.label, 'Voz Feminina');
-    assert.ok(female.sub.includes('Kore'));
-    assert.strictEqual(female.badge, 'Gemini Neural');
+    assert.ok(female.sub.includes('Tom natural'));
+    assert.strictEqual(female.badge, 'Natural');
   });
 
   it('normalizeVoiceChoice resolve variações femininas para kore', () => {

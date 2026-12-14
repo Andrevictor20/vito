@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { VitoGlassSurface } from '../../../../components/glass';
 import { useTheme } from '../../../../context/ThemeContext';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { hapticFeedback } from '../../../../theme/motion';
@@ -7,6 +8,7 @@ import { tabularNumbers } from '../../../../theme/tokens';
 import {
   AnimatedSegmentedBar,
   CountUpText,
+  PressableScale,
   StaggerItem,
 } from '../../../../theme/vitoMotion';
 import { WeeklySummaryItem } from '../../utils/weeklySummaryCalculator';
@@ -71,11 +73,17 @@ export const WeeklySummarySection: React.FC<WeeklySummarySectionProps> = ({
   const dailyBars = activeWeek.dailyActivity.map((d, idx) => ({
     key: `${activeWeek.id}_d_${idx}`,
     value: d.hours,
-    label: d.dayLabel.charAt(0).toUpperCase(),
+    label: d.dayLabel,
     topText: d.hours > 0 ? `${d.hours.toFixed(1).replace('.', ',')}h` : '',
     selected: d.isToday || (!activeWeek.isCurrentWeek && d.isPeak),
     holiday: idx >= 5,
   }));
+
+  const activeDaysCount = activeWeek.dailyActivity.filter((d) => d.hours > 0).length;
+  const peakDay = activeWeek.dailyActivity.reduce(
+    (best, cur) => (cur.hours > best.hours ? cur : best),
+    activeWeek.dailyActivity[0]
+  );
 
   const catSegments = activeWeek.categories.map((c, idx) => ({
     key: `${activeWeek.id}_cat_${idx}`,
@@ -146,13 +154,21 @@ export const WeeklySummarySection: React.FC<WeeklySummarySectionProps> = ({
             <View style={[styles.dayDetailPill, { backgroundColor: colors.bg }]}>
               <Text style={[styles.dayDetailText, tabularNumbers, { color: colors.ink }]}>
                 {activeWeek.dailyActivity[selectedDayIdx].dayLabel}:{' '}
-                {activeWeek.dailyActivity[selectedDayIdx].hours.toFixed(1).replace('.', ',')}h
+                {activeWeek.dailyActivity[selectedDayIdx].hours.toFixed(1).replace('.', ',')}h ·{' '}
+                {activeWeek.dailyActivity[selectedDayIdx].eventsCount}{' '}
+                {activeWeek.dailyActivity[selectedDayIdx].eventsCount === 1 ? 'evento' : 'eventos'}
                 {activeWeek.hours > 0
                   ? ` (${Math.round((activeWeek.dailyActivity[selectedDayIdx].hours / activeWeek.hours) * 100)}% da semana)`
                   : ''}
               </Text>
             </View>
-          ) : null}
+          ) : (
+            <Text style={[styles.tapHint, tabularNumbers, { color: colors.muted }]}>
+              {activeWeek.hours > 0 && peakDay
+                ? `Pico: ${peakDay.dayLabel} (${peakDay.hours.toFixed(1).replace('.', ',')}h) · ${activeDaysCount} de 7 dias com agenda`
+                : 'Semana livre até o momento · Toque em um dia'}
+            </Text>
+          )}
         </SummaryCard>
       </StaggerItem>
 
@@ -167,13 +183,26 @@ export const WeeklySummarySection: React.FC<WeeklySummarySectionProps> = ({
                 replayKey={activeIdx}
                 style={[styles.statVal, { color: colors.ink }]}
               />
-              <Text style={[styles.statLbl, { color: colors.muted }]}>eventos</Text>
+              <Text style={[styles.statLbl, { color: colors.muted }]}>
+                {activeWeek.eventsCount === 1 ? 'evento' : 'eventos'}
+              </Text>
             </View>
             <View style={styles.statCol}>
-              <Text style={[styles.statVal, tabularNumbers, { color: colors.ink }]}>
-                {activeWeek.completedTodosCount}/{activeWeek.totalTodosCount}
-              </Text>
-              <Text style={[styles.statLbl, { color: colors.muted }]}>tarefas</Text>
+              {activeWeek.totalTodosCount > 0 ? (
+                <>
+                  <Text style={[styles.statVal, tabularNumbers, { color: colors.ink }]}>
+                    {activeWeek.completedTodosCount}/{activeWeek.totalTodosCount}
+                  </Text>
+                  <Text style={[styles.statLbl, { color: colors.muted }]}>tarefas</Text>
+                </>
+              ) : (
+                <>
+                  <Text style={[styles.statVal, tabularNumbers, { color: colors.ink }]}>
+                    {activeDaysCount}/7
+                  </Text>
+                  <Text style={[styles.statLbl, { color: colors.muted }]}>dias ativos</Text>
+                </>
+              )}
             </View>
             <View style={styles.statCol}>
               <CountUpText
@@ -215,17 +244,19 @@ export const WeeklySummarySection: React.FC<WeeklySummarySectionProps> = ({
 
       {/* Bloco 4: Abrir Raio-X */}
       <StaggerItem index={3}>
-        <TouchableOpacity
-          style={[styles.lnkBtn, { backgroundColor: colors.surf }]}
+        <PressableScale
+          style={styles.lnkBtnWrap}
           onPress={() => {
             hapticFeedback.light();
             onSelectWeek(activeWeek);
           }}
-          activeOpacity={0.78}
+          accessibilityRole="button"
         >
-          <Text style={[styles.lnkText, { color: colors.ink }]}>Abrir Raio-X</Text>
-          <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
-        </TouchableOpacity>
+          <VitoGlassSurface variant="card" borderRadius={18} style={styles.lnkBtn}>
+            <Text style={[styles.lnkText, { color: colors.ink }]}>Abrir Raio-X</Text>
+            <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
+          </VitoGlassSurface>
+        </PressableScale>
       </StaggerItem>
     </View>
   );
@@ -286,14 +317,16 @@ const styles = StyleSheet.create({
   stkWrap: {
     marginTop: 16,
   },
+  lnkBtnWrap: {
+    marginTop: 12,
+    width: '100%',
+  },
   lnkBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 12,
     minHeight: 48,
     paddingHorizontal: 18,
-    borderRadius: 20,
   },
   lnkText: {
     fontFamily: 'Geist_500Medium',

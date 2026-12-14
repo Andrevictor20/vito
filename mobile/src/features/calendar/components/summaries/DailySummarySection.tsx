@@ -1,12 +1,15 @@
 import React, { useMemo } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { ProtoRingChart } from '../../../../charts/ProtoRingChart';
+import { VitoGlassSurface } from '../../../../components/glass';
 import { useTheme } from '../../../../context/ThemeContext';
+import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { hapticFeedback } from '../../../../theme/motion';
 import { tabularNumbers } from '../../../../theme/tokens';
 import {
   AnimatedSegmentedBar,
   CountUpText,
+  PressableScale,
   StaggerItem,
   useReduceMotion,
 } from '../../../../theme/vitoMotion';
@@ -141,7 +144,7 @@ export const DailySummarySection: React.FC<DailySummarySectionProps> = ({
                   durationMs={1150}
                   style={[styles.big, { color: colors.ink }]}
                 />
-                <Text style={[styles.bigSmall, { color: colors.muted }]}> h livres</Text>
+                <Text style={[styles.bigSmall, { color: colors.muted }]}>h livres</Text>
               </View>
               <Text style={[styles.metaRow, { color: colors.muted }]}>
                 <CountUpText
@@ -158,6 +161,11 @@ export const DailySummarySection: React.FC<DailySummarySectionProps> = ({
               </View>
             </View>
           </View>
+          {synthesisText ? (
+            <Text style={[styles.synthesisLine, { color: colors.muted }]} numberOfLines={2}>
+              {synthesisText}
+            </Text>
+          ) : null}
         </SummaryHeroCard>
       </StaggerItem>
 
@@ -193,19 +201,30 @@ export const DailySummarySection: React.FC<DailySummarySectionProps> = ({
             <Text style={[styles.tlLbl, { color: colors.muted }]}>20:00</Text>
           </View>
 
+          <View style={styles.tlLegend}>
+            <View style={styles.tlLegendItem}>
+              <View style={[styles.tlLegendDot, { backgroundColor: freeSegColor }]} />
+              <Text style={[styles.tlLegendText, { color: colors.muted }]}>Livre</Text>
+            </View>
+            <View style={styles.tlLegendItem}>
+              <View style={[styles.tlLegendDot, { backgroundColor: colors.blue }]} />
+              <Text style={[styles.tlLegendText, { color: colors.muted }]}>Compromissos</Text>
+            </View>
+          </View>
+
           <View style={styles.focusWrap}>
             {effectiveFocusBlocks.length > 0 ? (
               effectiveFocusBlocks.map((b, i) => (
-                <View key={i} style={[styles.focusChip, { backgroundColor: colors.bg }]}>
+                <VitoGlassSurface key={i} variant="chip" borderRadius={12} style={styles.focusChip}>
                   <Text style={[styles.focusChipText, { color: colors.ink }]}>{b.label}</Text>
-                </View>
+                </VitoGlassSurface>
               ))
             ) : (
-              <View style={[styles.focusChip, { backgroundColor: colors.bg }]}>
+              <VitoGlassSurface variant="chip" borderRadius={12} style={styles.focusChip}>
                 <Text style={[styles.focusChipText, { color: colors.muted }]}>
                   Nenhum bloco livre disponível hoje
                 </Text>
-              </View>
+              </VitoGlassSurface>
             )}
           </View>
         </SummaryCard>
@@ -223,7 +242,7 @@ export const DailySummarySection: React.FC<DailySummarySectionProps> = ({
                 style={[styles.bigMedium, { color: colors.ink }]}
               />
               <Text style={[styles.bigSmall, { color: colors.muted }]} numberOfLines={1}>
-                {metrics.eventsCount === 1 ? ' compromisso' : ' compromissos'}
+                {metrics.eventsCount === 1 ? 'compromisso' : 'compromissos'}
               </Text>
             </View>
             <Text style={[styles.metaSub, { color: colors.muted }]} numberOfLines={1}>
@@ -233,26 +252,38 @@ export const DailySummarySection: React.FC<DailySummarySectionProps> = ({
 
           <SummaryCard style={styles.halfCard}>
             <SummaryEyebrow label="Tarefas" icon="check-circle" color={colors.purple} />
-            <View style={styles.tasksRow}>
-              <ProtoRingChart
-                pct={taskPct}
-                size={64}
-                strokeWidth={7}
-                color={colors.purple}
-                trackColor={withHexAlpha(colors.purple, 0.16)}
-                animateLabel
-                labelSize={15}
-                durationMs={1150}
-                isDark={isDark}
-                reduceMotion={reduceMotion}
-              />
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={[styles.tasksCount, tabularNumbers, { color: colors.ink }]}>
-                  {metrics.completedTodos}/{metrics.totalTodos}
-                </Text>
-                <Text style={[styles.tasksSub, { color: colors.muted }]}>feitas</Text>
+            {metrics.totalTodos > 0 ? (
+              <View style={styles.tasksRow}>
+                <ProtoRingChart
+                  pct={taskPct}
+                  size={64}
+                  strokeWidth={7}
+                  color={colors.purple}
+                  trackColor={withHexAlpha(colors.purple, 0.16)}
+                  animateLabel
+                  labelSize={15}
+                  durationMs={1150}
+                  isDark={isDark}
+                  reduceMotion={reduceMotion}
+                />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={[styles.tasksCount, tabularNumbers, { color: colors.ink }]}>
+                    {metrics.completedTodos}/{metrics.totalTodos}
+                  </Text>
+                  <Text style={[styles.tasksSub, { color: colors.muted }]}>feitas</Text>
+                </View>
               </View>
-            </View>
+            ) : (
+              <View style={styles.tasksEmpty}>
+                <View style={[styles.tasksEmptyBadge, { backgroundColor: withHexAlpha(colors.acc, 0.14) }]}>
+                  <ProtoUiIcon name="check-circle" size={16} color={colors.acc} />
+                  <Text style={[styles.tasksEmptyTitle, { color: colors.acc }]}>Em dia</Text>
+                </View>
+                <Text style={[styles.metaSub, { color: colors.muted }]} numberOfLines={2}>
+                  Nenhuma pendência para hoje
+                </Text>
+              </View>
+            )}
           </SummaryCard>
         </View>
       </StaggerItem>
@@ -262,28 +293,32 @@ export const DailySummarySection: React.FC<DailySummarySectionProps> = ({
         <StaggerItem index={3}>
           <View style={styles.btnsRow}>
             {onReserveFocus && hasFreeWindow ? (
-              <TouchableOpacity
+              <PressableScale
+                containerStyle={styles.btnFlex}
                 style={[styles.priBtn, { backgroundColor: colors.ink }]}
                 onPress={() => {
                   hapticFeedback.light();
                   onReserveFocus();
                 }}
-                activeOpacity={0.82}
+                accessibilityRole="button"
               >
                 <Text style={[styles.priBtnText, { color: colors.bg }]}>Reservar foco</Text>
-              </TouchableOpacity>
+              </PressableScale>
             ) : null}
             {onViewTasks ? (
-              <TouchableOpacity
-                style={[styles.secBtn, { backgroundColor: colors.surf }]}
+              <PressableScale
+                containerStyle={styles.btnFlex}
+                style={styles.btnFull}
                 onPress={() => {
                   hapticFeedback.light();
                   onViewTasks();
                 }}
-                activeOpacity={0.82}
+                accessibilityRole="button"
               >
-                <Text style={[styles.secBtnText, { color: colors.ink }]}>Ver tarefas</Text>
-              </TouchableOpacity>
+                <VitoGlassSurface variant="pill" borderRadius={22} style={styles.secBtn}>
+                  <Text style={[styles.secBtnText, { color: colors.ink }]}>Ver tarefas</Text>
+                </VitoGlassSurface>
+              </PressableScale>
             ) : null}
           </View>
         </StaggerItem>
@@ -294,162 +329,45 @@ export const DailySummarySection: React.FC<DailySummarySectionProps> = ({
 
 const styles = StyleSheet.create({
   container: { gap: 12 },
-  heroRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 18,
-    marginTop: 14,
-  },
-  heroRight: {
-    flex: 1,
-    minWidth: 0,
-  },
-  bigLine: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    flexWrap: 'wrap',
-  },
-  big: {
-    fontFamily: 'Geist_500Medium',
-    fontSize: 40,
-    lineHeight: 42,
-    letterSpacing: -1.6,
-  },
-  bigMedium: {
-    fontFamily: 'Geist_500Medium',
-    fontSize: 34,
-    lineHeight: 36,
-    letterSpacing: -1.2,
-  },
-  bigSmall: {
-    fontFamily: 'Geist_500Medium',
-    fontSize: 14,
-  },
-  metaRow: {
-    fontFamily: 'Geist',
-    fontSize: 14,
-    marginTop: 8,
-  },
-  metaBold: {
-    fontFamily: 'Geist_500Medium',
-    fontSize: 14,
-  },
-  chip: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: 11,
-    paddingVertical: 5,
-    borderRadius: 12,
-    marginTop: 10,
-  },
-  chipText: {
-    fontFamily: 'Geist_500Medium',
-    fontSize: 12,
-  },
-  tlHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  nowPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: 10,
-  },
-  nowDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  nowPillText: {
-    fontFamily: 'Geist_500Medium',
-    fontSize: 11,
-  },
-  tlWrap: {
-    marginTop: 16,
-    position: 'relative',
-  },
-  tlLabels: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 8,
-  },
-  tlLbl: {
-    fontFamily: 'Geist',
-    fontSize: 11.5,
-  },
-  focusWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 14,
-  },
-  focusChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 14,
-  },
-  focusChipText: {
-    fontFamily: 'Geist_500Medium',
-    fontSize: 12.5,
-  },
-  twoGrid: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  halfCard: {
-    flex: 1,
-    minWidth: 0,
-  },
-  metaSub: {
-    fontFamily: 'Geist',
-    fontSize: 12.5,
-    marginTop: 8,
-  },
-  tasksRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginTop: 12,
-  },
-  tasksCount: {
-    fontFamily: 'Geist_500Medium',
-    fontSize: 17,
-    lineHeight: 20,
-  },
-  tasksSub: {
-    fontFamily: 'Geist',
-    fontSize: 12,
-    marginTop: 2,
-  },
-  btnsRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 14,
-  },
-  priBtn: {
-    flex: 1,
-    height: 46,
-    borderRadius: 23,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  priBtnText: {
-    fontFamily: 'Geist_600SemiBold',
-    fontSize: 14.5,
-  },
-  secBtn: {
-    flex: 1,
-    height: 46,
-    borderRadius: 23,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secBtnText: {
-    fontFamily: 'Geist_500Medium',
-    fontSize: 14.5,
-  },
+  heroRow: { flexDirection: 'row', alignItems: 'center', gap: 18, marginTop: 14 },
+  heroRight: { flex: 1, minWidth: 0 },
+  bigLine: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: 5 },
+  synthesisLine: { fontFamily: 'Geist', fontSize: 12.5, lineHeight: 18, marginTop: 12 },
+  big: { fontFamily: 'Geist_500Medium', fontSize: 40, lineHeight: 42, letterSpacing: -1.6 },
+  bigMedium: { fontFamily: 'Geist_500Medium', fontSize: 34, lineHeight: 36, letterSpacing: -1.2 },
+  bigSmall: { fontFamily: 'Geist_500Medium', fontSize: 14 },
+  metaRow: { fontFamily: 'Geist', fontSize: 14, marginTop: 8 },
+  metaBold: { fontFamily: 'Geist_500Medium', fontSize: 14 },
+  chip: { alignSelf: 'flex-start', paddingHorizontal: 11, paddingVertical: 5, borderRadius: 12, marginTop: 10 },
+  chipText: { fontFamily: 'Geist_500Medium', fontSize: 12 },
+  tlHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  nowPill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 3, borderRadius: 10 },
+  nowDot: { width: 6, height: 6, borderRadius: 3 },
+  nowPillText: { fontFamily: 'Geist_500Medium', fontSize: 11 },
+  tlWrap: { marginTop: 16, position: 'relative' },
+  tlLabels: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
+  tlLbl: { fontFamily: 'Geist', fontSize: 11.5 },
+  tlLegend: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 10 },
+  tlLegendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  tlLegendDot: { width: 8, height: 8, borderRadius: 4 },
+  tlLegendText: { fontFamily: 'Geist', fontSize: 11.5 },
+  focusWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
+  focusChip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 14 },
+  focusChipText: { fontFamily: 'Geist_500Medium', fontSize: 12.5 },
+  twoGrid: { flexDirection: 'row', gap: 12 },
+  halfCard: { flex: 1, minWidth: 0 },
+  metaSub: { fontFamily: 'Geist', fontSize: 12.5, marginTop: 8 },
+  tasksRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
+  tasksCount: { fontFamily: 'Geist_500Medium', fontSize: 17, lineHeight: 20 },
+  tasksSub: { fontFamily: 'Geist', fontSize: 12, marginTop: 2 },
+  tasksEmpty: { marginTop: 14, gap: 4 },
+  tasksEmptyBadge: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 10 },
+  tasksEmptyTitle: { fontFamily: 'Geist_600SemiBold', fontSize: 12 },
+  btnsRow: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  btnFlex: { flex: 1, minWidth: 0 },
+  btnFull: { width: '100%' },
+  priBtn: { width: '100%', height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
+  priBtnText: { fontFamily: 'Geist_600SemiBold', fontSize: 14.5 },
+  secBtn: { width: '100%', height: 46, alignItems: 'center', justifyContent: 'center' },
+  secBtnText: { fontFamily: 'Geist_500Medium', fontSize: 14.5 },
 });

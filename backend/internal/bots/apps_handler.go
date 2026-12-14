@@ -321,10 +321,17 @@ func (h *BotHandler) buildBotResponse(ctx context.Context, userID string, b *dom
 
 	logs := h.loadLogsForBot(ctx, b.ID, 10)
 	if len(logs) > 0 {
+		rep := logs[0].Report
+		if rep == nil {
+			rep = &domain.BotRunReport{Summary: logs[0].Message}
+		}
+		EnrichBotRunReport(b, rep, logs[1:])
+		logs[0].Report = rep
 		resp.Last = &BotLastRunDTO{
-			Summary: logs[0].Message,
-			At:      logs[0].TriggeredAt,
-			Status:  b.LastRunStatus,
+			Summary:    logs[0].Message,
+			At:         logs[0].TriggeredAt,
+			Status:     b.LastRunStatus,
+			Structured: rep.Structured,
 		}
 	}
 	if includeDetails {

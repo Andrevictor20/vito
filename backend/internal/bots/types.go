@@ -84,9 +84,10 @@ type BotActionsSummaryDTO struct {
 
 // BotLastRunDTO resume a última execução do bot para exibição em cards.
 type BotLastRunDTO struct {
-	Summary string `json:"summary"`
-	At      string `json:"at,omitempty"`
-	Status  string `json:"status,omitempty"`
+	Summary    string                      `json:"summary"`
+	At         string                      `json:"at,omitempty"`
+	Status     string                      `json:"status,omitempty"`
+	Structured *domain.BotStructuredResult `json:"structured,omitempty"`
 }
 
 // BotRunLogDTO representa um registro de execução em trigger_logs.

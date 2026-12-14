@@ -1,7 +1,8 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ProtoRingChart } from '../../../charts/ProtoRingChart';
-import { tokens } from '../../../theme/tokens';
+import { VitoGlassSurface } from '../../../components/glass';
+import { tokens, v5Radii } from '../../../theme/tokens';
 import { useTheme } from '../../../context/ThemeContext';
 
 const WEEKDAYS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
@@ -38,14 +39,7 @@ export const DailyTasksSummaryCard: React.FC<DailyTasksSummaryCardProps> = ({
       : 'Toque no + para planejar seu dia';
 
   return (
-    <View
-      style={[
-        styles.card,
-        {
-          backgroundColor: colors.surf,
-        },
-      ]}
-    >
+    <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.card}>
       <ProtoRingChart
         pct={pct}
         size={56}
@@ -76,7 +70,7 @@ export const DailyTasksSummaryCard: React.FC<DailyTasksSummaryCardProps> = ({
           {subtitle}
         </Text>
       </View>
-    </View>
+    </VitoGlassSurface>
   );
 };
 
@@ -87,7 +81,6 @@ const styles = StyleSheet.create({
     marginBottom: 4,
     padding: 16,
     borderRadius: 24,
-    borderWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,

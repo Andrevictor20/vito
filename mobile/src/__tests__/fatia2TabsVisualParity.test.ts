@@ -49,7 +49,9 @@ describe('Fatia 2 — Paridade Visual das 5 Abas Principais & Tipografia Geist G
   it('FinanceScreen e BotsCatalogTab/BotsScreen alinhados ao protótipo + Reanimated 4', () => {
     const fin = fs.readFileSync(path.join(SRC, 'features/finance/screens/FinanceScreen.tsx'), 'utf8');
     assert.equal(fin.includes("Conecte seus bancos via Open Finance'"), false, 'Subtítulo do header de Finanças não deve truncar');
-    assert.equal(fin.includes('backgroundColor: colors.surf, borderColor: colors.hairline'), true, 'Chips Pergunte ao Vito devem usar superfície --surf');
+    assert.equal(fin.includes('<FinanceAskChipsBar'), true, 'FinanceScreen deve renderizar FinanceAskChipsBar para os chips Pergunte ao Vito');
+    const askBar = fs.readFileSync(path.join(SRC, 'features/finance/components/dashboard/FinancePromptChipsBar.tsx'), 'utf8');
+    assert.equal(askBar.includes('VitoGlassSurface'), true, 'Chips Pergunte ao Vito devem usar VitoGlassSurface (Liquid Glass)');
 
     const bots = fs.readFileSync(path.join(SRC, 'features/bots/screens/BotsScreen.tsx'), 'utf8');
     assert.equal(bots.includes("from 'react-native-reanimated'"), true, 'BotsScreen deve usar Reanimated 4');

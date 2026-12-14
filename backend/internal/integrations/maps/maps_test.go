@@ -82,8 +82,20 @@ func TestCommuteService_CacheL1L2AndCircuitBreaker(t *testing.T) {
 		t.Fatalf("esperava ErrDailyQuotaExceeded no 301º request, veio %v", err)
 	}
 
-	// 5. Toolset leave_alert calcula saída usando cache
+	// 5. Toolset leave_alert e check_route calculam saída e emitem ChatCard route_map
 	ts := NewMapsCommuteToolset(svc2)
+	checkParams, _ := json.Marshal(map[string]any{
+		"origin":      "-23.55051,-46.63331",
+		"destination": "-23.56142,-46.65589",
+	})
+	checkRes, err := ts.Execute(ctx, &domain.ToolExecutionContext{UserID: "u-m"}, "compute_route", checkParams)
+	if err != nil || checkRes.Status != "COMPLETED" {
+		t.Fatalf("compute_route falhou: res=%#v err=%v", checkRes, err)
+	}
+	if len(checkRes.Cards) != 1 || checkRes.Cards[0].Type != "route_map" || checkRes.Cards[0].Data["origin"] == "" {
+		t.Fatalf("esperava ChatCard route_map em compute_route, veio %#v", checkRes.Cards)
+	}
+
 	eventAt := time.Date(2026, 12, 14, 15, 0, 0, 0, time.UTC).Format(time.RFC3339)
 	params, _ := json.Marshal(map[string]any{
 		"origin":      "-23.55051,-46.63331",
@@ -93,5 +105,8 @@ func TestCommuteService_CacheL1L2AndCircuitBreaker(t *testing.T) {
 	res, err := ts.Execute(ctx, &domain.ToolExecutionContext{UserID: "u-m"}, "leave_alert", params)
 	if err != nil || res.Status != "COMPLETED" {
 		t.Fatalf("leave_alert falhou: res=%#v err=%v", res, err)
+	}
+	if len(res.Cards) != 1 || res.Cards[0].Type != "route_map" || res.Cards[0].Data["leave_at"] == "" {
+		t.Fatalf("esperava ChatCard route_map com leave_at, veio %#v", res.Cards)
 	}
 }

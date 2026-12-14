@@ -8,6 +8,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { BlurView } from 'expo-blur';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../context/ThemeContext';
 import { getLiquidGlassTokens, type GlassVariant } from '../../theme/surfaces';
 import { v5Radii } from '../../theme/tokens';
@@ -19,6 +20,7 @@ export interface VitoGlassSurfaceProps {
   opaqueFallback?: boolean;
   showSpecularRim?: boolean;
   showBorder?: boolean;
+  bottomFlat?: boolean;
   style?: StyleProp<ViewStyle>;
   contentStyle?: StyleProp<ViewStyle>;
   accessibilityRole?: AccessibilityRole;
@@ -32,13 +34,15 @@ const DEFAULT_RADIUS_BY_VARIANT: Record<GlassVariant, number> = {
   pill: v5Radii.pill,
   chip: v5Radii.pill,
   sheet: v5Radii.sheet,
+  card: v5Radii.card,
 };
 
 /**
  * Superfície óptica Apple Liquid Glass multiplataforma:
- * - Android: BlurView (`dimezisBlurView`) + tint + borda especular superior.
- * - Web: `backdropFilter: blur(...) saturate(...)` + borda especular.
- * - Fallback sólido automático quando `opaqueFallback` está ativo.
+ * - Camada 1: Blur nativo (`dimezisBlurView`) ou `backdropFilter` saturado na Web.
+ * - Camada 2: Tint translúcido calibrado por variante e tema.
+ * - Camada 3: Gradiente especular diagonal (refração de luz top-left -> bottom-right).
+ * - Camada 4: Anel interno contínuo (inner bevel) acompanhando o `borderRadius`.
  */
 export const VitoGlassSurface: React.FC<VitoGlassSurfaceProps> = ({
   variant = 'pill',
@@ -47,6 +51,7 @@ export const VitoGlassSurface: React.FC<VitoGlassSurfaceProps> = ({
   opaqueFallback = false,
   showSpecularRim = true,
   showBorder = variant !== 'header',
+  bottomFlat = false,
   style,
   contentStyle,
   accessibilityRole,
@@ -56,13 +61,33 @@ export const VitoGlassSurface: React.FC<VitoGlassSurfaceProps> = ({
   const { colors, isDark } = useTheme();
   const glass = getLiquidGlassTokens(isDark, variant);
   const resolvedRadius = borderRadius ?? DEFAULT_RADIUS_BY_VARIANT[variant];
+  const innerRadius = Math.max(0, resolvedRadius - 1);
   const intensity = intensityOverride ?? glass.blurIntensity;
+
+  const cornerStyle: ViewStyle = bottomFlat
+    ? {
+        borderTopLeftRadius: resolvedRadius,
+        borderTopRightRadius: resolvedRadius,
+        borderBottomLeftRadius: 0,
+        borderBottomRightRadius: 0,
+      }
+    : { borderRadius: resolvedRadius };
+
+  const innerCornerStyle: ViewStyle = bottomFlat
+    ? {
+        borderTopLeftRadius: innerRadius,
+        borderTopRightRadius: innerRadius,
+        borderBottomLeftRadius: 0,
+        borderBottomRightRadius: 0,
+      }
+    : { borderRadius: innerRadius };
 
   const webGlassStyle: StyleProp<ViewStyle> =
     Platform.OS === 'web' && !opaqueFallback
       ? ({
           backdropFilter: glass.webBackdropFilter,
           WebkitBackdropFilter: glass.webBackdropFilter,
+          boxShadow: glass.webBoxShadow,
         } as ViewStyle)
       : null;
 
@@ -72,14 +97,14 @@ export const VitoGlassSurface: React.FC<VitoGlassSurfaceProps> = ({
       accessibilityRole={accessibilityRole}
       style={[
         styles.container,
+        cornerStyle,
         {
-          borderRadius: resolvedRadius,
           backgroundColor: opaqueFallback
             ? colors.surf
             : Platform.OS === 'web'
               ? glass.tintColor
               : 'transparent',
-          borderWidth: showBorder ? 1 : 0,
+          borderWidth: showBorder ? (isDark ? StyleSheet.hairlineWidth : 1) : 0,
           borderColor: showBorder ? glass.strokeColor : 'transparent',
         },
         webGlassStyle,
@@ -92,44 +117,48 @@ export const VitoGlassSurface: React.FC<VitoGlassSurfaceProps> = ({
           intensity={intensity}
           tint={isDark ? 'dark' : 'light'}
           experimentalBlurMethod="dimezisBlurView"
-          style={[StyleSheet.absoluteFill, { borderRadius: resolvedRadius }]}
+          style={[StyleSheet.absoluteFill, cornerStyle]}
         />
       ) : null}
 
       {Platform.OS !== 'web' && !opaqueFallback ? (
         <View
           pointerEvents="none"
-          style={[
-            StyleSheet.absoluteFill,
-            { backgroundColor: glass.tintColor, borderRadius: resolvedRadius },
-          ]}
+          style={[StyleSheet.absoluteFill, cornerStyle, { backgroundColor: glass.tintColor }]}
         />
       ) : null}
 
       {showSpecularRim && !opaqueFallback ? (
         <>
-          <View
+          <LinearGradient
             pointerEvents="none"
-            style={[
-              styles.rimTop,
-              {
-                backgroundColor: glass.rimTopColor,
-                left: resolvedRadius > 0 ? Math.min(18, Math.round(resolvedRadius * 0.45)) : 0,
-                right: resolvedRadius > 0 ? Math.min(18, Math.round(resolvedRadius * 0.45)) : 0,
-              },
-            ]}
+            colors={glass.specularColors}
+            locations={[0, 0.42, 1]}
+            start={{ x: 0.04, y: 0 }}
+            end={{ x: 0.96, y: 1 }}
+            style={[StyleSheet.absoluteFill, cornerStyle]}
           />
-          <View
-            pointerEvents="none"
-            style={[
-              styles.rimBottom,
-              {
-                backgroundColor: glass.rimBottomColor,
-                left: resolvedRadius > 0 ? Math.min(18, Math.round(resolvedRadius * 0.45)) : 0,
-                right: resolvedRadius > 0 ? Math.min(18, Math.round(resolvedRadius * 0.45)) : 0,
-              },
-            ]}
-          />
+          {resolvedRadius > 0 ? (
+            <View
+              pointerEvents="none"
+              style={[
+                StyleSheet.absoluteFill,
+                styles.innerBevel,
+                innerCornerStyle,
+                {
+                  borderColor: glass.innerGlowColor,
+                  borderTopColor: glass.rimTopColor,
+                  borderBottomColor: bottomFlat ? 'transparent' : glass.rimBottomColor,
+                  borderBottomWidth: bottomFlat ? 0 : 1,
+                },
+              ]}
+            />
+          ) : (
+            <View
+              pointerEvents="none"
+              style={[styles.rimHeaderBottom, { backgroundColor: glass.rimBottomColor }]}
+            />
+          )}
         </>
       ) : null}
 
@@ -143,16 +172,15 @@ const styles = StyleSheet.create({
     position: 'relative',
     overflow: 'hidden',
   },
-  rimTop: {
-    position: 'absolute',
-    top: 0,
-    height: 1.25,
-    opacity: 0.95,
+  innerBevel: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: 1,
   },
-  rimBottom: {
+  rimHeaderBottom: {
     position: 'absolute',
+    left: 0,
+    right: 0,
     bottom: 0,
-    height: 1,
-    opacity: 0.85,
+    height: StyleSheet.hairlineWidth,
   },
 });

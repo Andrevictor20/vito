@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { VitoGlassSurface } from '../../../components/glass';
 import { VitoSwitch } from '../../../components/ui/VitoSwitch';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
@@ -21,13 +22,13 @@ export const StoreNotifView: React.FC<StoreNotifViewProps> = ({
   const { colors } = useTheme();
   return (
     <View style={styles.section}>
-      <View style={[styles.lst, { backgroundColor: colors.surf, borderColor: colors.line }]}>
+      <VitoGlassSurface variant="card" borderRadius={22} style={styles.lst}>
         {NOTIFICATION_CATEGORY_ROWS.map((r, idx) => (
           <View
             key={r.key}
             style={[
               styles.row,
-              idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+              idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
             ]}
           >
             <View style={styles.rowText}>
@@ -40,7 +41,7 @@ export const StoreNotifView: React.FC<StoreNotifViewProps> = ({
             />
           </View>
         ))}
-      </View>
+      </VitoGlassSurface>
       <Text style={[styles.fine, { color: colors.muted }]}>
         {systemNotifAllowed
           ? 'Notificações permitidas neste aparelho.'
@@ -66,7 +67,7 @@ export const StoreHelpView: React.FC<StoreHelpViewProps> = ({
 
   return (
     <View style={styles.section}>
-      <View style={[styles.lst, { backgroundColor: colors.surf, borderColor: colors.line }]}>
+      <VitoGlassSurface variant="card" borderRadius={22} style={styles.lst}>
         {[
           { icon: 'mail-outline' as const, title: 'Falar com o suporte', sub: 'suporte@vito.app', onPress: onOpenContact },
           { icon: 'flag' as const, title: 'Denunciar resposta da IA', sub: 'Conteúdo incorreto ou inadequado', onPress: onOpenReport },
@@ -76,7 +77,7 @@ export const StoreHelpView: React.FC<StoreHelpViewProps> = ({
             key={r.title}
             style={[
               styles.row,
-              idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+              idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
             ]}
             onPress={r.onPress}
           >
@@ -88,16 +89,16 @@ export const StoreHelpView: React.FC<StoreHelpViewProps> = ({
             <ProtoUiIcon name="chevron-right" size={20} color={colors.muted} />
           </TouchableOpacity>
         ))}
-      </View>
+      </VitoGlassSurface>
 
       <Text style={[styles.lbl, { color: colors.muted }]}>Perguntas frequentes</Text>
-      <View style={[styles.lst, { backgroundColor: colors.surf, borderColor: colors.line }]}>
+      <VitoGlassSurface variant="card" borderRadius={22} style={styles.lst}>
         {FAQ_ITEMS.map((item, idx) => {
           const open = openFaq === idx;
           return (
             <View
               key={item.q}
-              style={idx > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line } : undefined}
+              style={idx > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline } : undefined}
             >
               <TouchableOpacity
                 style={styles.row}
@@ -116,7 +117,7 @@ export const StoreHelpView: React.FC<StoreHelpViewProps> = ({
             </View>
           );
         })}
-      </View>
+      </VitoGlassSurface>
     </View>
   );
 };
@@ -131,9 +132,9 @@ export const StoreAboutView: React.FC<StoreAboutViewProps> = ({ appVersion, onOp
   return (
     <View style={styles.section}>
       <View style={styles.hero}>
-        <View style={[styles.heroIcon, { backgroundColor: colors.surf, borderColor: colors.line }]}>
+        <VitoGlassSurface variant="card" borderRadius={22} style={styles.heroIcon}>
           <VitoMascot size={46} state="idle" />
-        </View>
+        </VitoGlassSurface>
         <Text style={[styles.heroTitle, { color: colors.ink }]}>Vito</Text>
         <Text style={[styles.heroSub, { color: colors.muted }]}>
           Seu assistente pessoal com IA.{'\n'}© 2026 Vito Tecnologia Ltda.
@@ -141,7 +142,7 @@ export const StoreAboutView: React.FC<StoreAboutViewProps> = ({ appVersion, onOp
       </View>
 
       <Text style={[styles.lbl, { color: colors.muted }]}>Informações</Text>
-      <View style={[styles.lst, { backgroundColor: colors.surf, borderColor: colors.line }]}>
+      <VitoGlassSurface variant="card" borderRadius={22} style={styles.lst}>
         {[
           { icon: 'description' as const, title: 'Termos de Uso', onPress: () => onOpenDoc('terms') },
           { icon: 'privacy-tip' as const, title: 'Política de Privacidade', onPress: () => onOpenDoc('priv') },
@@ -151,7 +152,7 @@ export const StoreAboutView: React.FC<StoreAboutViewProps> = ({ appVersion, onOp
             key={r.title}
             style={[
               styles.row,
-              idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+              idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
             ]}
             onPress={r.onPress}
           >
@@ -160,16 +161,16 @@ export const StoreAboutView: React.FC<StoreAboutViewProps> = ({ appVersion, onOp
             <ProtoUiIcon name="chevron-right" size={20} color={colors.muted} />
           </TouchableOpacity>
         ))}
-        <View style={[styles.row, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line }]}>
+        <View style={[styles.row, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline }]}>
           <ProtoUiIcon name="info-outline" size={20} color={colors.ink} />
           <View style={styles.rowText}>
             <Text style={[styles.rowTitle, { color: colors.ink }]}>Versão</Text>
             <Text style={[styles.rowSub, { color: colors.muted }]}>
-              {appVersion} · build OTA 01a1663
+              Versão {appVersion}
             </Text>
           </View>
         </View>
-      </View>
+      </VitoGlassSurface>
 
       <Text style={[styles.fineCenter, { color: colors.muted }]}>
         Respostas geradas por inteligência artificial. Classificação indicativa: Livre (13+ na conta).
@@ -180,8 +181,8 @@ export const StoreAboutView: React.FC<StoreAboutViewProps> = ({ appVersion, onOp
 
 const styles = StyleSheet.create({
   section: { gap: 12 },
-  lbl: { fontSize: 12, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.6, marginTop: 8 },
-  lst: { borderRadius: 20, borderWidth: 1, overflow: 'hidden' },
+  lbl: { fontFamily: 'Geist_500Medium', fontSize: 13, marginTop: 8, paddingHorizontal: 4 },
+  lst: { overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, minHeight: 54 },
   rowText: { flex: 1 },
   rowTitle: { fontSize: 14.5, fontWeight: '600' },
@@ -194,11 +195,9 @@ const styles = StyleSheet.create({
   heroIcon: {
     width: 68,
     height: 68,
-    borderRadius: 22,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  heroTitle: { fontSize: 24, fontWeight: '600', marginTop: 12 },
-  heroSub: { fontSize: 13.5, textAlign: 'center', lineHeight: 20, marginTop: 4 },
+  heroTitle: { fontFamily: 'Geist_500Medium', fontSize: 24, marginTop: 12 },
+  heroSub: { fontFamily: 'Geist', fontSize: 13.5, textAlign: 'center', lineHeight: 20, marginTop: 4 },
 });

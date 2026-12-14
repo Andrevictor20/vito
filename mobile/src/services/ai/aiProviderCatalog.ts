@@ -262,6 +262,10 @@ export function formatModelDisplayName(
   groups: ModelProviderGroup[] = []
 ): string {
   if (!rawModelUsed) return '';
+  const normalized = rawModelUsed.trim().toLowerCase();
+  if (normalized === 'minilaya-fastpath' || normalized.startsWith('minilaya')) {
+    return '';
+  }
   const found = findModelInGroups(groups, rawModelUsed);
   if (found) return found.model.name;
   for (const g of groups) {

@@ -28,22 +28,37 @@ func (t *FinanceToolset) execGetSummary(ctx context.Context, userID string, isVo
 		return nil, err
 	}
 	if isVoice {
-		text := fmt.Sprintf("Você pode gastar até R$ %.2f por dia neste mês. Seu saldo consolidado é R$ %.2f e as faturas abertas somam R$ %.2f.",
-			summary.SafeToSpendDaily, summary.ConsolidatedBalance, summary.OpenInvoicesTotal)
-		return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: text, Data: summary}, nil
+		text := fmt.Sprintf("Você pode gastar até %s por dia neste mês. Seu saldo consolidado é %s e as faturas abertas somam %s.",
+			formatBRL(summary.SafeToSpendDaily), formatBRL(summary.ConsolidatedBalance), formatBRL(summary.OpenInvoicesTotal))
+		return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: text, SummaryForUser: text, Data: summary}, nil
 	}
 	text := fmt.Sprintf(
 		"Safe-to-Spend diário: R$ %.2f | Saldo consolidado: R$ %.2f | Gastos do mês: R$ %.2f | Faturas abertas: R$ %.2f | Instituições conectadas: %d.",
 		summary.SafeToSpendDaily, summary.ConsolidatedBalance, summary.MonthExpenses, summary.OpenInvoicesTotal, summary.ConnectedInstitutionsCount,
 	)
+	var userSb strings.Builder
+	userSb.WriteString("**Resumo financeiro**\n")
+	userSb.WriteString(fmt.Sprintf("- **Disponível por dia:** %s\n", formatBRL(summary.SafeToSpendDaily)))
+	userSb.WriteString(fmt.Sprintf("- **Saldo consolidado:** %s\n", formatBRL(summary.ConsolidatedBalance)))
+	userSb.WriteString(fmt.Sprintf("- **Gastos do mês:** %s\n", formatBRL(summary.MonthExpenses)))
+	userSb.WriteString(fmt.Sprintf("- **Faturas abertas:** %s", formatBRL(summary.OpenInvoicesTotal)))
+
 	if accounts, accErr := t.svc.ListAccounts(ctx, userID); accErr == nil && len(accounts) > 0 {
 		var accLines []string
+		var userAccLines []string
 		for _, acc := range accounts {
-			accLines = append(accLines, fmt.Sprintf("- %s (%s, %s, id=%s): R$ %.2f", sanitizeFinanceText(acc.Name), sanitizeFinanceText(acc.InstitutionName), acc.AccountType, acc.ID, acc.Balance))
+			accLines = append(accLines, fmt.Sprintf("- %s (%s, %s): R$ %.2f", sanitizeFinanceText(acc.Name), sanitizeFinanceText(acc.InstitutionName), acc.AccountType, acc.Balance))
+			userAccLines = append(userAccLines, fmt.Sprintf("- %s: %s", formatAccountDisplay(acc), formatBRL(acc.Balance)))
 		}
 		text += "\nContas conectadas:\n" + strings.Join(accLines, "\n")
+		userSb.WriteString("\n\n**Contas conectadas**\n" + strings.Join(userAccLines, "\n"))
 	}
-	return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: text, Data: summary}, nil
+	return &domain.ToolExecutionResult{
+		Status:         "COMPLETED",
+		SummaryForLLM:  text,
+		SummaryForUser: userSb.String(),
+		Data:           summary,
+	}, nil
 }
 
 func (t *FinanceToolset) execGetAccounts(ctx context.Context, userID string) (*domain.ToolExecutionResult, error) {
@@ -52,17 +67,27 @@ func (t *FinanceToolset) execGetAccounts(ctx context.Context, userID string) (*d
 		return nil, err
 	}
 	if len(accounts) == 0 {
-		return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: "Nenhuma conta conectada no momento.", Data: accounts}, nil
+		msg := "Nenhuma conta conectada no momento."
+		return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: msg, SummaryForUser: msg, Data: accounts}, nil
 	}
 	lines := make([]string, 0, len(accounts))
+	userLines := make([]string, 0, len(accounts))
 	for _, acc := range accounts {
 		extra := ""
+		userExtra := ""
 		if acc.AvailableCreditLimit != nil {
 			extra = fmt.Sprintf(" | limite disponível R$ %.2f", *acc.AvailableCreditLimit)
+			userExtra = fmt.Sprintf(" · limite disponível %s", formatBRL(*acc.AvailableCreditLimit))
 		}
 		lines = append(lines, fmt.Sprintf("- %s (%s, %s, id=%s): saldo/fatura R$ %.2f%s", sanitizeFinanceText(acc.Name), sanitizeFinanceText(acc.InstitutionName), acc.AccountType, acc.ID, acc.Balance, extra))
+		userLines = append(userLines, fmt.Sprintf("- %s: %s%s", formatAccountDisplay(acc), formatBRL(acc.Balance), userExtra))
 	}
-	return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: fmt.Sprintf("Contas conectadas (%d):\n%s", len(accounts), strings.Join(lines, "\n")), Data: accounts}, nil
+	return &domain.ToolExecutionResult{
+		Status:         "COMPLETED",
+		SummaryForLLM:  fmt.Sprintf("Contas conectadas (%d):\n%s", len(accounts), strings.Join(lines, "\n")),
+		SummaryForUser: fmt.Sprintf("**Contas conectadas (%d)**\n%s", len(accounts), strings.Join(userLines, "\n")),
+		Data:           accounts,
+	}, nil
 }
 
 func (t *FinanceToolset) execListTransactions(ctx context.Context, userID string, params financeToolParams, isVoice bool) (*domain.ToolExecutionResult, error) {
@@ -80,6 +105,7 @@ func (t *FinanceToolset) execListTransactions(ctx context.Context, userID string
 	matchedAccountIDs := t.matchAccountIDsByQuery(ctx, userID, q, accIDFilter)
 
 	var lines []string
+	var userLines []string
 	var filtered []domain.FinanceTransaction
 	for _, tx := range txs {
 		if !transactionMatchesFilter(tx, q, cat, accIDFilter, matchedAccountIDs) {
@@ -87,14 +113,22 @@ func (t *FinanceToolset) execListTransactions(ctx context.Context, userID string
 		}
 		filtered = append(filtered, tx)
 		lines = append(lines, fmt.Sprintf("- %s: R$ %.2f (%s, %s)", sanitizeFinanceText(tx.Description), tx.Amount, sanitizeFinanceText(tx.Category), tx.OccurredAt.Format("02/01")))
+		userLines = append(userLines, fmt.Sprintf("- **%s:** %s (%s · %s)", sanitizeFinanceText(tx.Description), formatBRL(tx.Amount), sanitizeFinanceText(tx.Category), tx.OccurredAt.Format("02/01")))
 	}
 	if len(lines) == 0 {
-		return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: "Nenhuma transação encontrada para os filtros informados.", Data: []domain.FinanceTransaction{}}, nil
+		msg := "Nenhuma transação encontrada para os filtros informados."
+		return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: msg, SummaryForUser: msg, Data: []domain.FinanceTransaction{}}, nil
 	}
 	if isVoice && len(lines) > 3 {
 		lines = lines[:3]
+		userLines = userLines[:3]
 	}
-	return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: fmt.Sprintf("Transações (%d):\n%s", len(filtered), strings.Join(lines, "\n")), Data: filtered}, nil
+	return &domain.ToolExecutionResult{
+		Status:         "COMPLETED",
+		SummaryForLLM:  fmt.Sprintf("Transações (%d):\n%s", len(filtered), strings.Join(lines, "\n")),
+		SummaryForUser: fmt.Sprintf("**Transações (%d)**\n%s", len(filtered), strings.Join(userLines, "\n")),
+		Data:           filtered,
+	}, nil
 }
 
 func (t *FinanceToolset) matchAccountIDsByQuery(ctx context.Context, userID, q, accIDFilter string) map[string]bool {
@@ -135,20 +169,29 @@ func transactionMatchesFilter(tx domain.FinanceTransaction, q, cat, accIDFilter 
 
 func (t *FinanceToolset) execGetBudgets(ctx context.Context, userID string) (*domain.ToolExecutionResult, error) {
 	if t.repo == nil {
-		return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: "Nenhum orçamento ou meta cadastrada."}, nil
+		msg := "Nenhum orçamento ou meta cadastrada."
+		return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: msg, SummaryForUser: msg}, nil
 	}
 	items, err := t.repo.ListBudgetsAndGoals(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
 	if len(items) == 0 {
-		return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: "Nenhum orçamento ou meta cadastrada.", Data: items}, nil
+		msg := "Nenhum orçamento ou meta cadastrada."
+		return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: msg, SummaryForUser: msg, Data: items}, nil
 	}
 	lines := make([]string, 0, len(items))
+	userLines := make([]string, 0, len(items))
 	for _, it := range items {
 		lines = append(lines, fmt.Sprintf("- [%s] %s: R$ %.2f / R$ %.2f", it.Kind, sanitizeFinanceText(it.Title), it.CurrentAmount, it.TargetAmount))
+		userLines = append(userLines, fmt.Sprintf("- **%s** (%s): %s / %s", sanitizeFinanceText(it.Title), formatBudgetKindPT(it.Kind), formatBRL(it.CurrentAmount), formatBRL(it.TargetAmount)))
 	}
-	return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: "Orçamentos e metas:\n" + strings.Join(lines, "\n"), Data: items}, nil
+	return &domain.ToolExecutionResult{
+		Status:         "COMPLETED",
+		SummaryForLLM:  "Orçamentos e metas:\n" + strings.Join(lines, "\n"),
+		SummaryForUser: "**Orçamentos e metas**\n" + strings.Join(userLines, "\n"),
+		Data:           items,
+	}, nil
 }
 
 func (t *FinanceToolset) execGetCards(ctx context.Context, userID string) (*domain.ToolExecutionResult, error) {
@@ -158,6 +201,7 @@ func (t *FinanceToolset) execGetCards(ctx context.Context, userID string) (*doma
 	}
 	var cards []domain.FinanceAccount
 	var lines []string
+	var userLines []string
 	for _, acc := range accounts {
 		if !strings.EqualFold(string(acc.AccountType), "CREDIT") {
 			continue
@@ -168,11 +212,18 @@ func (t *FinanceToolset) execGetCards(ctx context.Context, userID string) (*doma
 			avail = *acc.AvailableCreditLimit
 		}
 		lines = append(lines, fmt.Sprintf("- %s (%s): fatura R$ %.2f | limite disponível R$ %.2f", sanitizeFinanceText(acc.Name), sanitizeFinanceText(acc.InstitutionName), acc.Balance, avail))
+		userLines = append(userLines, fmt.Sprintf("- %s: fatura %s · limite disponível %s", formatAccountDisplay(acc), formatBRL(acc.Balance), formatBRL(avail)))
 	}
 	if len(cards) == 0 {
-		return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: "Nenhum cartão de crédito conectado.", Data: cards}, nil
+		msg := "Nenhum cartão de crédito conectado."
+		return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: msg, SummaryForUser: msg, Data: cards}, nil
 	}
-	return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: "Cartões de crédito:\n" + strings.Join(lines, "\n"), Data: cards}, nil
+	return &domain.ToolExecutionResult{
+		Status:         "COMPLETED",
+		SummaryForLLM:  "Cartões de crédito:\n" + strings.Join(lines, "\n"),
+		SummaryForUser: "**Cartões de crédito**\n" + strings.Join(userLines, "\n"),
+		Data:           cards,
+	}, nil
 }
 
 func (t *FinanceToolset) execSpendingByCategory(ctx context.Context, userID, categoryFilter string) (*domain.ToolExecutionResult, error) {
@@ -182,16 +233,24 @@ func (t *FinanceToolset) execSpendingByCategory(ctx context.Context, userID, cat
 	}
 	catFilter := strings.ToLower(strings.TrimSpace(categoryFilter))
 	var lines []string
+	var userLines []string
 	for _, c := range summary.CategorySpending {
 		if catFilter != "" && !strings.Contains(strings.ToLower(c.Category), catFilter) {
 			continue
 		}
 		lines = append(lines, fmt.Sprintf("- %s: R$ %.2f (%.1f%% do mês, variação %.1f%%)", sanitizeFinanceText(c.Category), c.TotalAmount, c.Percentage, c.DeltaPercent))
+		userLines = append(userLines, fmt.Sprintf("- **%s:** %s (%.1f%% do mês)", sanitizeFinanceText(c.Category), formatBRL(c.TotalAmount), c.Percentage))
 	}
 	if len(lines) == 0 {
-		return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: "Sem gastos registrados por categoria neste mês.", Data: summary.CategorySpending}, nil
+		msg := "Sem gastos registrados por categoria neste mês."
+		return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: msg, SummaryForUser: msg, Data: summary.CategorySpending}, nil
 	}
-	return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: "Gastos por categoria:\n" + strings.Join(lines, "\n"), Data: summary.CategorySpending}, nil
+	return &domain.ToolExecutionResult{
+		Status:         "COMPLETED",
+		SummaryForLLM:  "Gastos por categoria:\n" + strings.Join(lines, "\n"),
+		SummaryForUser: "**Gastos por categoria**\n" + strings.Join(userLines, "\n"),
+		Data:           summary.CategorySpending,
+	}, nil
 }
 
 func (t *FinanceToolset) execDetectSubscriptions(ctx context.Context, userID string, isVoice bool) (*domain.ToolExecutionResult, error) {
@@ -200,27 +259,39 @@ func (t *FinanceToolset) execDetectSubscriptions(ctx context.Context, userID str
 		return nil, err
 	}
 	if len(summary.Subscriptions) == 0 {
-		return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: "Nenhuma assinatura recorrente detectada.", Data: summary.Subscriptions}, nil
+		msg := "Nenhuma assinatura recorrente detectada."
+		return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: msg, SummaryForUser: msg, Data: summary.Subscriptions}, nil
 	}
 	total := 0.0
 	lines := make([]string, 0, len(summary.Subscriptions))
+	userLines := make([]string, 0, len(summary.Subscriptions))
 	for _, sub := range summary.Subscriptions {
 		total += sub.Amount
 		reaj := ""
+		userReaj := ""
 		if sub.IsPriceIncreased {
 			reaj = fmt.Sprintf(" [REAJUSTE de R$ %.2f]", sub.PreviousAmount)
+			userReaj = fmt.Sprintf(" · reajuste de %s", formatBRL(sub.PreviousAmount))
 		}
 		lines = append(lines, fmt.Sprintf("- %s: R$ %.2f (%s)%s", sanitizeFinanceText(sub.MerchantName), sub.Amount, sub.Frequency, reaj))
+		userLines = append(userLines, fmt.Sprintf("- **%s:** %s (%s)%s", sanitizeFinanceText(sub.MerchantName), formatBRL(sub.Amount), formatFrequencyPT(sub.Frequency), userReaj))
 	}
 	if isVoice {
-		return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: fmt.Sprintf("Você tem %d assinaturas recorrentes somando R$ %.2f por mês.", len(summary.Subscriptions), total), Data: summary.Subscriptions}, nil
+		voiceMsg := fmt.Sprintf("Você tem %d assinaturas recorrentes somando %s por mês.", len(summary.Subscriptions), formatBRL(total))
+		return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: voiceMsg, SummaryForUser: voiceMsg, Data: summary.Subscriptions}, nil
 	}
-	return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: fmt.Sprintf("Assinaturas (%d, total R$ %.2f/mês):\n%s", len(summary.Subscriptions), total, strings.Join(lines, "\n")), Data: summary.Subscriptions}, nil
+	return &domain.ToolExecutionResult{
+		Status:         "COMPLETED",
+		SummaryForLLM:  fmt.Sprintf("Assinaturas (%d, total R$ %.2f/mês):\n%s", len(summary.Subscriptions), total, strings.Join(lines, "\n")),
+		SummaryForUser: fmt.Sprintf("**Assinaturas recorrentes (%d · total %s/mês)**\n%s", len(summary.Subscriptions), formatBRL(total), strings.Join(userLines, "\n")),
+		Data:           summary.Subscriptions,
+	}, nil
 }
 
 func (t *FinanceToolset) execSimulateSavings(ctx context.Context, userID string, params financeToolParams) (*domain.ToolExecutionResult, error) {
 	if params.TargetAmount <= 0 {
-		return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: "Informe um valor alvo positivo para simular a meta."}, nil
+		msg := "Informe um valor alvo positivo para simular a meta."
+		return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: msg, SummaryForUser: msg}, nil
 	}
 	months := params.Months
 	if months <= 0 {
@@ -234,25 +305,35 @@ func (t *FinanceToolset) execSimulateSavings(ctx context.Context, userID string,
 		newSafe = summary.SafeToSpendDaily - dailyImpact
 	}
 	msg := fmt.Sprintf("Para juntar R$ %.2f em %d meses, reserve R$ %.2f/mês (R$ %.2f/dia). Seu Safe-to-Spend diário ajustado ficaria em R$ %.2f.", params.TargetAmount, months, monthlySave, dailyImpact, newSafe)
-	return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: msg, Data: map[string]any{"monthly_save": monthlySave, "daily_impact": dailyImpact, "adjusted_safe_to_spend": newSafe}}, nil
+	userMsg := fmt.Sprintf("Para juntar **%s** em **%d meses**, reserve **%s/mês** (%s/dia). Seu saldo livre diário ajustado ficaria em **%s**.", formatBRL(params.TargetAmount), months, formatBRL(monthlySave), formatBRL(dailyImpact), formatBRL(newSafe))
+	return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: msg, SummaryForUser: userMsg, Data: map[string]any{"monthly_save": monthlySave, "daily_impact": dailyImpact, "adjusted_safe_to_spend": newSafe}}, nil
 }
 
 func (t *FinanceToolset) execLimitsStatus(ctx context.Context, userID, scopeType string) (*domain.ToolExecutionResult, error) {
 	if t.limitSvc == nil {
-		return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: "Motor de limites ainda não inicializado."}, nil
+		msg := "Motor de limites ainda não inicializado."
+		return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: msg, SummaryForUser: msg}, nil
 	}
 	statuses, err := t.limitSvc.ListLimitsWithStatus(ctx, userID, domain.SpendingLimitScope(scopeType))
 	if err != nil {
 		return nil, err
 	}
 	if len(statuses) == 0 {
-		return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: "Nenhum limite de gasto configurado ainda.", Data: statuses}, nil
+		msg := "Nenhum limite de gasto configurado ainda."
+		return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: msg, SummaryForUser: msg, Data: statuses}, nil
 	}
 	lines := make([]string, 0, len(statuses))
+	userLines := make([]string, 0, len(statuses))
 	for _, st := range statuses {
 		lines = append(lines, fmt.Sprintf("- [%s] %s: R$ %.2f / R$ %.2f (%.0f%% - %s)", st.Rule.ScopeType, sanitizeFinanceText(st.Rule.Title), st.SpentAmount, st.Rule.TargetAmount, st.PercentUsed, st.StatusLabel))
+		userLines = append(userLines, fmt.Sprintf("- **%s** (%s): %s / %s (%.0f%% · %s)", sanitizeFinanceText(st.Rule.Title), formatLimitScopePT(st.Rule.ScopeType), formatBRL(st.SpentAmount), formatBRL(st.Rule.TargetAmount), st.PercentUsed, st.StatusLabel))
 	}
-	return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: "Limites de gasto:\n" + strings.Join(lines, "\n"), Data: statuses}, nil
+	return &domain.ToolExecutionResult{
+		Status:         "COMPLETED",
+		SummaryForLLM:  "Limites de gasto:\n" + strings.Join(lines, "\n"),
+		SummaryForUser: "**Limites de gasto**\n" + strings.Join(userLines, "\n"),
+		Data:           statuses,
+	}, nil
 }
 
 func (t *FinanceToolset) execUpsertLimit(ctx context.Context, userID string, params financeToolParams) (*domain.ToolExecutionResult, error) {
@@ -288,15 +369,17 @@ func (t *FinanceToolset) execUpsertLimit(ctx context.Context, userID string, par
 	if err != nil {
 		return nil, err
 	}
+	msg := fmt.Sprintf("Limite '%s' salvo: teto %s (consumo atual %s · %.0f%%).", st.Rule.Title, formatBRL(st.Rule.TargetAmount), formatBRL(st.SpentAmount), st.PercentUsed)
 	return &domain.ToolExecutionResult{
-		Status:        "COMPLETED",
-		SummaryForLLM: fmt.Sprintf("Limite '%s' salvo: teto R$ %.2f (consumo atual R$ %.2f / %.0f%%).", st.Rule.Title, st.Rule.TargetAmount, st.SpentAmount, st.PercentUsed),
-		Data:          st,
+		Status:         "COMPLETED",
+		SummaryForLLM:  fmt.Sprintf("Limite '%s' salvo: teto R$ %.2f (consumo atual R$ %.2f / %.0f%%).", st.Rule.Title, st.Rule.TargetAmount, st.SpentAmount, st.PercentUsed),
+		SummaryForUser: msg,
+		Data:           st,
 		Cards: []domain.ChatCard{{
 			ID:          st.Rule.ID,
 			Type:        "finance",
 			Title:       st.Rule.Title,
-			Subtitle:    fmt.Sprintf("Teto R$ %.2f · %.0f%% usado", st.Rule.TargetAmount, st.PercentUsed),
+			Subtitle:    fmt.Sprintf("Teto %s · %.0f%% usado", formatBRL(st.Rule.TargetAmount), st.PercentUsed),
 			ActionLabel: "Ver finanças",
 		}},
 	}, nil

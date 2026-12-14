@@ -429,6 +429,7 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 			finalAnswer = SelfCorrectVerifiedAnswer(runCtx, f.routedLLM, req, executedTools, verRes, finalAnswer)
 		}
 	}
+	finalAnswer = domain.SanitizeUserFacingText(finalAnswer)
 
 	if onDelta != nil {
 		_ = onDelta(ai.StreamDelta{Done: true})

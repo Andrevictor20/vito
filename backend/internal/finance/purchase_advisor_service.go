@@ -181,11 +181,11 @@ func (s *FinanceService) EvaluatePurchaseImpact(ctx context.Context, userID stri
 
 	switch resp.Verdict {
 	case "BREACH":
-		resp.Summary = fmt.Sprintf("Atenção: parcela de R$ %.2f compromete seu limite ou orçamento livre do mês.", monthly)
+		resp.Summary = fmt.Sprintf("Atenção: parcela de %s compromete seu limite ou orçamento livre do mês.", formatBRL(monthly))
 	case "CAUTION":
-		resp.Summary = fmt.Sprintf("Pode comprar com atenção: parcela de R$ %.2f reduz seu Safe-to-Spend para R$ %.2f/dia.", monthly, safeAfter)
+		resp.Summary = fmt.Sprintf("Pode comprar com atenção: parcela de %s reduz seu saldo livre diário para %s/dia.", formatBRL(monthly), formatBRL(safeAfter))
 	default:
-		resp.Summary = fmt.Sprintf("Pode ir: cabe no orçamento, deixando R$ %.2f/dia livres até o fim do mês.", safeAfter)
+		resp.Summary = fmt.Sprintf("Pode ir: cabe no orçamento, deixando %s/dia livres até o fim do mês.", formatBRL(safeAfter))
 	}
 
 	return resp, nil

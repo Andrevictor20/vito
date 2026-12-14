@@ -119,7 +119,7 @@ export const FinanceView: React.FC = () => {
         </div>
 
         <div className="v5-card p-5 space-y-1">
-          <div className="text-xs text-[var(--muted)]">Safe-to-Spend diário</div>
+          <div className="text-xs text-[var(--muted)]">Disponível por dia</div>
           <div className="text-2xl font-semibold tabular-nums text-[var(--fin)]">
             {formatBRL(summary?.safe_to_spend_daily ?? 0)}
           </div>

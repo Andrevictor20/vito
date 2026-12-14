@@ -238,6 +238,18 @@ func (r *BotRunner) runDeterministicGates(ctx context.Context, bot *domain.Bot, 
 						Summary:      botSilentSummary,
 						Verified:     []string{fmt.Sprintf("Preço verificado: %s (alvo: %s)", display, bot.TargetValue)},
 						ShouldNotify: false,
+						Structured: &domain.BotStructuredResult{
+							Kind:      "price",
+							UpdatedAt: time.Now().UTC().Format(time.RFC3339),
+							Price: &domain.BotPriceResult{
+								ItemName:      bot.Title,
+								Currency:      "BRL",
+								BestPrice:     val,
+								BestDisplay:   display,
+								TargetPrice:   target,
+								TargetDisplay: formatBRL(target),
+							},
+						},
 					}
 				}
 				if met {
@@ -245,6 +257,18 @@ func (r *BotRunner) runDeterministicGates(ctx context.Context, bot *domain.Bot, 
 						Summary:      fmt.Sprintf("Preço atingido: %s (alvo: %s)", display, bot.TargetValue),
 						Verified:     []string{fmt.Sprintf("Preço atual: %s", display)},
 						ShouldNotify: true,
+						Structured: &domain.BotStructuredResult{
+							Kind:      "price",
+							UpdatedAt: time.Now().UTC().Format(time.RFC3339),
+							Price: &domain.BotPriceResult{
+								ItemName:      bot.Title,
+								Currency:      "BRL",
+								BestPrice:     val,
+								BestDisplay:   display,
+								TargetPrice:   target,
+								TargetDisplay: formatBRL(target),
+							},
+						},
 					}
 				}
 			}
@@ -307,6 +331,7 @@ func (r *BotRunner) recordRunOutcome(ctx context.Context, bot *domain.Bot, rep *
 	if isSilent {
 		rep.Summary = botSilentSummary
 	}
+	EnrichBotRunReport(bot, rep, nil)
 
 	// O log silencioso é histórico honesto do runner (marcado como lido, sem
 	// badge). No fluxo agendado, o log do relatório positivo é criado pelo

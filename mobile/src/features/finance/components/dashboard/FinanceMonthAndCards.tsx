@@ -2,7 +2,8 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { ProtoRingChart } from '../../../../charts/ProtoRingChart';
-import { tabularNumbers } from '../../../../theme/tokens';
+import { VitoGlassSurface } from '../../../../components/glass';
+import { tabularNumbers, v5Radii } from '../../../../theme/tokens';
 import { useTheme } from '../../../../context/ThemeContext';
 import { hapticFeedback } from '../../../../theme/motion';
 import { AnimatedSegmentedBar, CountUpText } from '../../../../theme/vitoMotion';
@@ -26,6 +27,7 @@ interface FinanceMonthAndCardsProps {
   accounts: FinanceAccount[];
   bestCard?: BestCardTodayResponse | null;
   isPrivacyHidden: boolean;
+  hideCreditCardSection?: boolean;
   onOpenSubScreen: (key: FinanceSubScreenKey) => void;
   onPressSafeToSpend: () => void;
 }
@@ -40,6 +42,7 @@ export const FinanceMonthAndCards: React.FC<FinanceMonthAndCardsProps> = ({
   accounts,
   bestCard,
   isPrivacyHidden,
+  hideCreditCardSection = false,
   onOpenSubScreen,
   onPressSafeToSpend,
 }) => {
@@ -69,7 +72,7 @@ export const FinanceMonthAndCards: React.FC<FinanceMonthAndCardsProps> = ({
   return (
     <View>
       {/* Bloco 4: .fx-card do Mês (Entradas/Saídas + barra segmentada + top 3 categorias + Sobra no mês) */}
-      <View style={[styles.fxCard, { backgroundColor: colors.surf }]}>
+      <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.fxCard}>
         <TouchableOpacity
           style={styles.fxHd}
           onPress={() => {
@@ -177,16 +180,17 @@ export const FinanceMonthAndCards: React.FC<FinanceMonthAndCardsProps> = ({
           />
           <ProtoUiIcon name="chevron-right" size={16} color={colors.muted} />
         </TouchableOpacity>
-      </View>
+      </VitoGlassSurface>
 
       {/* Bloco 5: .fx-two (Pode gastar hoje | Assinaturas) */}
       <View style={styles.fxTwo}>
+        <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.fxTWrap}>
         <TouchableOpacity
-          style={[styles.fxT, { backgroundColor: colors.surf }]}
+          style={styles.fxT}
           onPress={onPressSafeToSpend}
           activeOpacity={0.8}
         >
-          <View style={[styles.fxTi, { backgroundColor: colors.bg }]}>
+          <View style={[styles.fxTi, { backgroundColor: colors.glassTintChip }]}>
             <ProtoUiIcon name="account-balance" size={17} color={colors.acc} />
           </View>
           <Text style={[styles.fxTLabel, { color: colors.muted }]}>Pode gastar hoje</Text>
@@ -201,16 +205,18 @@ export const FinanceMonthAndCards: React.FC<FinanceMonthAndCardsProps> = ({
             por dia até {lastDayOfMonth}/{monthNum}
           </Text>
         </TouchableOpacity>
+        </VitoGlassSurface>
 
+        <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.fxTWrap}>
         <TouchableOpacity
-          style={[styles.fxT, { backgroundColor: colors.surf }]}
+          style={styles.fxT}
           onPress={() => {
             hapticFeedback.light();
             onOpenSubScreen('sub');
           }}
           activeOpacity={0.8}
         >
-          <View style={[styles.fxTi, { backgroundColor: colors.bg }]}>
+          <View style={[styles.fxTi, { backgroundColor: colors.glassTintChip }]}>
             <ProtoUiIcon name="repeat" size={17} color={colors.orange} />
           </View>
           <Text style={[styles.fxTLabel, { color: colors.muted }]}>Assinaturas</Text>
@@ -231,11 +237,14 @@ export const FinanceMonthAndCards: React.FC<FinanceMonthAndCardsProps> = ({
             ) : null}
           </Text>
         </TouchableOpacity>
+        </VitoGlassSurface>
       </View>
 
-      {/* Bloco 6: .fx-card Cartões com ProtoRingChart + lista de cartões */}
+      {/* Bloco 6: .fx-card Cartões (exibido apenas quando não delegado à aba Contas) */}
+      {!hideCreditCardSection && (
+      <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.fxCardWrap}>
       <TouchableOpacity
-        style={[styles.fxCard, { backgroundColor: colors.surf }]}
+        style={styles.fxCardInner}
         onPress={() => {
           hapticFeedback.light();
           onOpenSubScreen('card');
@@ -332,12 +341,16 @@ export const FinanceMonthAndCards: React.FC<FinanceMonthAndCardsProps> = ({
           </View>
         )}
       </TouchableOpacity>
+      </VitoGlassSurface>
+      )}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
   fxCard: { marginTop: 14, padding: 16, borderRadius: 24 },
+  fxCardWrap: { marginTop: 14 },
+  fxCardInner: { padding: 16 },
   fxHd: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 32 },
   fxTtl: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   fxIc: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
@@ -359,7 +372,8 @@ const styles = StyleSheet.create({
   fxFtLabel: { flex: 1, fontFamily: 'Geist_500Medium', fontSize: 14 },
   fxFtVal: { fontFamily: 'Geist_500Medium', fontSize: 14 },
   fxTwo: { flexDirection: 'row', gap: 12, marginTop: 14 },
-  fxT: { flex: 1, minWidth: 0, padding: 14, borderRadius: 22, alignItems: 'flex-start' },
+  fxTWrap: { flex: 1, minWidth: 0 },
+  fxT: { padding: 14, alignItems: 'flex-start' },
   fxTi: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
   fxTLabel: { fontFamily: 'Geist', fontSize: 13 },
   fxTVal: { fontFamily: 'Geist_500Medium', fontSize: 22, letterSpacing: -0.6, marginTop: 2 },

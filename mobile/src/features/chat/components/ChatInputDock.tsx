@@ -1,6 +1,5 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import {
-  Animated,
   Image,
   StyleSheet,
   Text,
@@ -8,6 +7,12 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import Animated, {
+  cancelAnimation,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
 import {
   ChevronDownSvgIcon,
   CloseSvgIcon,
@@ -21,7 +26,7 @@ import { useTheme } from '../../../context/ThemeContext';
 import { VitoGlassSurface } from '../../../components/glass';
 import { getFloatingSurfaceShadow } from '../../../theme/surfaces';
 import { tokens, v5Radii } from '../../../theme/tokens';
-import { hapticFeedback } from '../../../theme/motion';
+import { hapticFeedback, springs } from '../../../theme/motion';
 import { useReduceMotion } from '../../../theme/vitoMotion';
 import { prepareEditDraft } from '../utils/chatActions';
 import { shouldTriggerSend } from '../utils/chatSendGuard';
@@ -83,21 +88,25 @@ export const ChatInputDock = forwardRef<ChatInputDockRef, ChatInputDockProps>(
     const hasTextOrImage = inputText.trim().length > 0 || !!selectedImageUri;
     const canSend = hasTextOrImage && !loading;
     const lastSentAtRef = useRef(0);
-    const sendPopAnim = useRef(new Animated.Value(1)).current;
+    const sendPopScale = useSharedValue(1);
     const prevHasText = useRef(hasTextOrImage);
 
     useEffect(() => {
-      if (hasTextOrImage && !prevHasText.current && !reduceMotion) {
-        sendPopAnim.setValue(0.62);
-        Animated.spring(sendPopAnim, {
-          toValue: 1,
-          friction: 7,
-          tension: 260,
-          useNativeDriver: true,
-        }).start();
+      if (hasTextOrImage && !prevHasText.current) {
+        cancelAnimation(sendPopScale);
+        if (reduceMotion) {
+          sendPopScale.value = 1;
+        } else {
+          sendPopScale.value = 0.68;
+          sendPopScale.value = withSpring(1, springs.tactilePress);
+        }
       }
       prevHasText.current = hasTextOrImage;
-    }, [hasTextOrImage, reduceMotion, sendPopAnim]);
+    }, [hasTextOrImage, reduceMotion, sendPopScale]);
+
+    const sendPopStyle = useAnimatedStyle(() => ({
+      transform: [{ scale: sendPopScale.value }],
+    }));
 
     const updateInputText = (next: string) => {
       inputTextRef.current = next;
@@ -174,7 +183,14 @@ export const ChatInputDock = forwardRef<ChatInputDockRef, ChatInputDockProps>(
           <View style={styles.crowTop}>
             {onPressAttach && !isRecording && (
               <TouchableOpacity
-                style={[styles.circ, { backgroundColor: colors.btn }]}
+                style={[
+                  styles.circ,
+                  {
+                    backgroundColor: colors.glassTintChip,
+                    borderWidth: StyleSheet.hairlineWidth,
+                    borderColor: colors.glassStroke,
+                  },
+                ]}
                 onPress={onPressAttach}
                 activeOpacity={0.75}
                 hitSlop={tokens.hitSlop.sm}
@@ -187,7 +203,14 @@ export const ChatInputDock = forwardRef<ChatInputDockRef, ChatInputDockProps>(
 
             {onPressModel && (
               <TouchableOpacity
-                style={[styles.modelPill, { backgroundColor: colors.btn }]}
+                style={[
+                  styles.modelPill,
+                  {
+                    backgroundColor: colors.glassTintChip,
+                    borderWidth: StyleSheet.hairlineWidth,
+                    borderColor: colors.glassStroke,
+                  },
+                ]}
                 onPress={onPressModel}
                 activeOpacity={0.75}
                 hitSlop={tokens.hitSlop.sm}
@@ -212,7 +235,9 @@ export const ChatInputDock = forwardRef<ChatInputDockRef, ChatInputDockProps>(
                 style={[
                   styles.thinkMorePill,
                   {
-                    backgroundColor: thinkMore ? colors.ink : colors.btn,
+                    backgroundColor: thinkMore ? colors.ink : colors.glassTintChip,
+                    borderWidth: StyleSheet.hairlineWidth,
+                    borderColor: thinkMore ? colors.ink : colors.glassStroke,
                   },
                 ]}
                 onPress={() => {
@@ -297,7 +322,7 @@ export const ChatInputDock = forwardRef<ChatInputDockRef, ChatInputDockProps>(
                 <ProtoUiIcon name="stop" size={18} color="#ffffff" />
               </TouchableOpacity>
             ) : canSend ? (
-              <Animated.View style={{ transform: [{ scale: sendPopAnim }] }}>
+              <Animated.View style={sendPopStyle}>
                 <TouchableOpacity
                   style={[styles.circ, { backgroundColor: colors.ink }]}
                   onPress={handleTriggerSend}

@@ -15,9 +15,9 @@ export const STORE_PLANS: PlanDefinition[] = [
     monthlyPrice: 29.9,
     yearlyPrice: 249.9,
     features: [
-      'Bots e automações ilimitados',
-      'Todas as integrações e Vito Finance',
-      'Modelos avançados e voz neural',
+      'Rotinas e automações ilimitadas',
+      'Todas as integrações e Finanças',
+      'Modelos avançados e voz natural',
       'Resumos diários, semanais e mensais',
     ],
   },
@@ -48,7 +48,7 @@ export const NOTIFICATION_CATEGORY_ROWS = [
   { key: 'agenda' as const, label: 'Agenda', desc: 'Eventos e conflitos' },
   { key: 'tarefas' as const, label: 'Tarefas', desc: 'Prazos e atrasos' },
   { key: 'financas' as const, label: 'Finanças', desc: 'Boletos e faturas' },
-  { key: 'bots' as const, label: 'Bots', desc: 'Aprovações pendentes' },
+  { key: 'bots' as const, label: 'Rotinas', desc: 'Aprovações pendentes' },
   { key: 'resumo' as const, label: 'Resumos', desc: 'Diário às 7h' },
   { key: 'promo' as const, label: 'Novidades e ofertas', desc: 'Opcional' },
 ];
