@@ -295,6 +295,29 @@ func setupAgentSubsystem(
 		log.Printf("⚡ [ADK Server Pool] Provedor Groq ADK registrado (%s, Tier 2)", groqModel)
 	}
 
+	if cfg.FreeAIAPIKey != "" {
+		freeAIModel := cfg.FreeAIModel
+		if freeAIModel == "" {
+			freeAIModel = "auto/chat:free"
+		}
+		freeAILLM := adkengine.NewOpenAICompatLLM(
+			"freeai",
+			freeAIModel,
+			"https://www.freeai.com/api/v1/chat/completions",
+			cfg.FreeAIAPIKey,
+			adkengine.WithOpenAISupportsReasoning(false),
+			adkengine.WithOpenAISupportsTools(true),
+		)
+		serverPool = append(serverPool, adkengine.ServerPoolEntry{
+			ProviderKey: "freeai",
+			DisplayName: "FreeAI",
+			ModelID:     freeAIModel,
+			Tier:        1,
+			LLM:         freeAILLM,
+		})
+		log.Printf("🆓 [ADK Server Pool] Provedor FreeAI ADK registrado (%s, Tier 1 fallback)", freeAIModel)
+	}
+
 	// 5. Enriquecimento cognitivo e memória
 	coreProfileRepo := repository.NewCoreProfileRepository(db)
 	contextEnricher := service.NewAssistantContextEnricher(

@@ -85,6 +85,28 @@ func TestConfig_GroqDefaultModel(t *testing.T) {
 	}
 }
 
+func TestConfig_FreeAIDefaultModel(t *testing.T) {
+	t.Setenv("FREEAI_API_KEY", "")
+	t.Setenv("FREEAI_MODEL", "")
+	cfg := config.Load()
+	if cfg.FreeAIModel != "auto/chat:free" {
+		t.Errorf("default FreeAI deveria ser auto/chat:free, veio %q", cfg.FreeAIModel)
+	}
+	if cfg.FreeAIAPIKey != "" {
+		t.Errorf("FREEAI_API_KEY deveria estar vazio, veio %q", cfg.FreeAIAPIKey)
+	}
+
+	t.Setenv("FREEAI_API_KEY", "fai_test_key")
+	t.Setenv("FREEAI_MODEL", "auto/coding:free")
+	cfg2 := config.Load()
+	if cfg2.FreeAIAPIKey != "fai_test_key" {
+		t.Errorf("FREEAI_API_KEY esperado 'fai_test_key', veio %q", cfg2.FreeAIAPIKey)
+	}
+	if cfg2.FreeAIModel != "auto/coding:free" {
+		t.Errorf("env FREEAI_MODEL deveria prevalecer, veio %q", cfg2.FreeAIModel)
+	}
+}
+
 func TestConfig_WhatsmeowDBPath(t *testing.T) {
 	t.Setenv("DB_PATH", "/app/data/vito.db")
 	t.Setenv("WHATSMEOW_DB_PATH", "")

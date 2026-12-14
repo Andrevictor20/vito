@@ -24,6 +24,8 @@ type Config struct {
 	OpenRouterModel              string
 	GroqAPIKey                   string
 	GroqModel                    string
+	FreeAIAPIKey                 string
+	FreeAIModel                  string
 	GoogleClientID               string
 	GoogleClientSecret           string
 	GoogleRedirectURL            string
@@ -118,6 +120,10 @@ func Load() *Config {
 	if openRouterModel == "" {
 		openRouterModel = "nvidia/nemotron-3.5-lightning:free"
 	}
+	freeAIModel := os.Getenv("FREEAI_MODEL")
+	if freeAIModel == "" {
+		freeAIModel = "auto/chat:free"
+	}
 
 	dataKey := os.Getenv("DATA_ENCRYPTION_KEY")
 	if dataKey == "" {
@@ -165,6 +171,8 @@ func Load() *Config {
 		OpenRouterModel:              openRouterModel,
 		GroqAPIKey:                   os.Getenv("GROQ_API_KEY"),
 		GroqModel:                    groqModel,
+		FreeAIAPIKey:                 os.Getenv("FREEAI_API_KEY"),
+		FreeAIModel:                  freeAIModel,
 		GoogleClientID:               os.Getenv("GOOGLE_CLIENT_ID"),
 		GoogleClientSecret:           os.Getenv("GOOGLE_CLIENT_SECRET"),
 		GoogleRedirectURL:            googleRedirectURL,
