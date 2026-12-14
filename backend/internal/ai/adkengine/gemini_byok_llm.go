@@ -200,25 +200,71 @@ func (g *GeminiBYOKLLM) Name() string { return g.inner.Name() }
 func (g *GeminiBYOKLLM) GenerateContent(ctx context.Context, req *model.LLMRequest, stream bool) iter.Seq2[*model.LLMResponse, error] {
 	return func(yield func(*model.LLMResponse, error) bool) {
 		meta := TurnExecutionMetaFromContext(ctx)
-		for resp, err := range g.inner.GenerateContent(ctx, req, stream) {
-			if err != nil {
-				var apiErr genai.APIError
-				var apiErrPtr *genai.APIError
-				if errors.As(err, &apiErr) && apiErr.Code > 0 {
-					yield(nil, &ProviderHTTPError{Provider: "google", StatusCode: apiErr.Code, Body: byok.RedactSecrets(apiErr.Message)})
-				} else if errors.As(err, &apiErrPtr) && apiErrPtr != nil && apiErrPtr.Code > 0 {
-					yield(nil, &ProviderHTTPError{Provider: "google", StatusCode: apiErrPtr.Code, Body: byok.RedactSecrets(apiErrPtr.Message)})
-				} else {
-					yield(nil, errors.New(byok.RedactSecrets(err.Error())))
-				}
-				return
-			}
-			if resp != nil && !resp.Partial {
-				updateMetaFromResponse(meta, "google", g.modelID, resp)
-			}
-			if !yield(resp, nil) {
-				return
-			}
+		if g.generateAttempt(ctx, req, stream, meta, yield, false) {
+			return
+		}
+		// Fallback cirúrgico: se o modelo Gemini rejeitar ThinkingConfig com HTTP 400
+		// antes de emitir qualquer resposta, tenta uma vez sem ThinkingConfig.
+		if req != nil && req.Config != nil && req.Config.ThinkingConfig != nil {
+			retryReq := cloneLLMRequestWithoutThinking(req)
+			g.generateAttempt(ctx, retryReq, stream, meta, yield, true)
 		}
 	}
+}
+
+func (g *GeminiBYOKLLM) generateAttempt(
+	ctx context.Context,
+	req *model.LLMRequest,
+	stream bool,
+	meta *TurnExecutionMeta,
+	yield func(*model.LLMResponse, error) bool,
+	isRetry bool,
+) bool {
+	emitted := false
+	for resp, err := range g.inner.GenerateContent(ctx, req, stream) {
+		if err != nil {
+			normErr := normalizeGeminiError(err)
+			if !isRetry && !emitted && req != nil && req.Config != nil && req.Config.ThinkingConfig != nil {
+				var httpErr *ProviderHTTPError
+				if errors.As(normErr, &httpErr) && httpErr.StatusCode == http.StatusBadRequest {
+					return false
+				}
+			}
+			yield(nil, normErr)
+			return true
+		}
+		emitted = true
+		if resp != nil && !resp.Partial {
+			updateMetaFromResponse(meta, "google", g.modelID, resp)
+		}
+		if !yield(resp, nil) {
+			return true
+		}
+	}
+	return true
+}
+
+func normalizeGeminiError(err error) error {
+	var apiErr genai.APIError
+	var apiErrPtr *genai.APIError
+	if errors.As(err, &apiErr) && apiErr.Code > 0 {
+		return &ProviderHTTPError{Provider: "google", StatusCode: apiErr.Code, Body: byok.RedactSecrets(apiErr.Message)}
+	}
+	if errors.As(err, &apiErrPtr) && apiErrPtr != nil && apiErrPtr.Code > 0 {
+		return &ProviderHTTPError{Provider: "google", StatusCode: apiErrPtr.Code, Body: byok.RedactSecrets(apiErrPtr.Message)}
+	}
+	return errors.New(byok.RedactSecrets(err.Error()))
+}
+
+func cloneLLMRequestWithoutThinking(req *model.LLMRequest) *model.LLMRequest {
+	if req == nil {
+		return nil
+	}
+	cloned := *req
+	if req.Config != nil {
+		cfgCopy := *req.Config
+		cfgCopy.ThinkingConfig = nil
+		cloned.Config = &cfgCopy
+	}
+	return &cloned
 }

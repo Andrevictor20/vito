@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	aimemory "github.com/andrevmp/vito/backend/internal/ai/memory"
+	"log"
 	"strings"
 	"time"
 
@@ -338,7 +339,10 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 		runner.WithStateDelta(stateDelta),
 	) {
 		if err != nil {
-			if strings.Contains(strings.ToLower(err.Error()), "max number of llm calls exceeded") {
+			if isNonFatalADKRunnerError(err) {
+				if isCompactionError(err) {
+					log.Printf("⚠️ [ADKRunner] falha não-fatal na compactação de contexto (resposta preservada): %v", err)
+				}
 				break
 			}
 			return nil, err

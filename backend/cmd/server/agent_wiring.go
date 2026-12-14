@@ -248,7 +248,7 @@ func setupAgentSubsystem(
 	if cfg.OpenRouterAPIKey != "" {
 		openRouterModel := cfg.OpenRouterModel
 		if openRouterModel == "" {
-			openRouterModel = "google/gemini-2.5-flash"
+			openRouterModel = "nvidia/nemotron-3.5-lightning:free"
 		}
 		orLLM := adkengine.NewOpenAICompatLLM(
 			"openrouter",

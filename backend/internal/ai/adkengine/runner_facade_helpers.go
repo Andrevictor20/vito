@@ -17,6 +17,22 @@ import (
 	"github.com/andrevmp/vito/backend/internal/service"
 )
 
+func isCompactionError(err error) bool {
+	if err == nil {
+		return false
+	}
+	return strings.Contains(strings.ToLower(err.Error()), "context compaction failed")
+}
+
+func isNonFatalADKRunnerError(err error) bool {
+	if err == nil {
+		return false
+	}
+	lower := strings.ToLower(err.Error())
+	return strings.Contains(lower, "max number of llm calls exceeded") ||
+		strings.Contains(lower, "context compaction failed")
+}
+
 func buildStandardADKPlugins(guardrail *GuardrailPlugin) ([]*plugin.Plugin, error) {
 	var plugins []*plugin.Plugin
 	if guardrail != nil {
