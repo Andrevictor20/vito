@@ -180,12 +180,11 @@ export const Header: React.FC<HeaderProps> = ({
       borderRadius={0}
       showBorder={false}
       showSpecularRim={showDivider}
-      opaqueFallback={!showDivider}
+      opaqueFallback={false}
       accessibilityRole="header"
       style={[
         styles.headerWrapper,
         {
-          backgroundColor: showDivider ? colors.glassTintHeader : 'transparent',
           borderBottomColor: colors.glassStroke,
           borderBottomWidth: showDivider ? StyleSheet.hairlineWidth : 0,
         },

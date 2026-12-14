@@ -60,9 +60,7 @@
         "android.permission.READ_CONTACTS"
       ]
     },
-    "runtimeVersion": {
-      "policy": "fingerprint"
-    },
+    "runtimeVersion": "0.1.39",
     "updates": {
       "url": "https://u.expo.dev/b376b3f5-a93f-4f3e-a262-ddded8f96586",
       "checkAutomatically": "ON_LOAD",

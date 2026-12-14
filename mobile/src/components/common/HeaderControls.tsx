@@ -208,7 +208,7 @@ export const SubScreenHeader: React.FC<SubScreenHeaderProps> = ({
       borderRadius={0}
       showBorder={false}
       accessibilityRole="header"
-      style={[controlStyles.sbarWrapper, getSbarGlassStyle(isDark)]}
+      style={[controlStyles.sbarWrapper, getSbarGlassStyle(isDark), { backgroundColor: 'transparent' }]}
     >
       <HeaderRoundButton
         icon="arrow-back"

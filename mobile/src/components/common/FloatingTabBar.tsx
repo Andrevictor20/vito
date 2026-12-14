@@ -333,13 +333,13 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
       accessibilityElementsHidden={!visible}
       importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}
     >
-      <ScrollEdgeFade edge="bottom" size={76} maxOpacity={0.55} />
+      <ScrollEdgeFade edge="bottom" size={64} maxOpacity={0.35} />
 
       <VitoGlassSurface
         variant="dock"
         borderRadius={v5Radii.dock}
         accessibilityRole="tablist"
-        style={[styles.dockPill, getDockGlassStyle(isDark)]}
+        style={[styles.dockPill, getDockGlassStyle(isDark), { backgroundColor: 'transparent' }]}
       >
         {/** Indicador deslizante ativo (pílula que viaja com mola entre as abas) */}
         <Animated.View
@@ -348,7 +348,7 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
             styles.slidingIndicator,
             {
               backgroundColor: colors.ink,
-              borderTopWidth: StyleSheet.hairlineWidth,
+              borderTopWidth: 1,
               borderTopColor: colors.glassRimTop,
             },
             indicatorStyle,

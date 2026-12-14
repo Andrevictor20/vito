@@ -74,8 +74,12 @@ export const VitoGlassSurface: React.FC<VitoGlassSurfaceProps> = ({
         styles.container,
         {
           borderRadius: resolvedRadius,
-          backgroundColor: opaqueFallback ? colors.surf : glass.tintColor,
-          borderWidth: showBorder ? StyleSheet.hairlineWidth : 0,
+          backgroundColor: opaqueFallback
+            ? colors.surf
+            : Platform.OS === 'web'
+              ? glass.tintColor
+              : 'transparent',
+          borderWidth: showBorder ? 1 : 0,
           borderColor: showBorder ? glass.strokeColor : 'transparent',
         },
         webGlassStyle,
@@ -92,7 +96,7 @@ export const VitoGlassSurface: React.FC<VitoGlassSurfaceProps> = ({
         />
       ) : null}
 
-      {!opaqueFallback ? (
+      {Platform.OS !== 'web' && !opaqueFallback ? (
         <View
           pointerEvents="none"
           style={[
@@ -103,17 +107,30 @@ export const VitoGlassSurface: React.FC<VitoGlassSurfaceProps> = ({
       ) : null}
 
       {showSpecularRim && !opaqueFallback ? (
-        <View
-          pointerEvents="none"
-          style={[
-            styles.rimTop,
-            {
-              backgroundColor: glass.rimTopColor,
-              left: resolvedRadius > 0 ? Math.min(18, Math.round(resolvedRadius * 0.45)) : 0,
-              right: resolvedRadius > 0 ? Math.min(18, Math.round(resolvedRadius * 0.45)) : 0,
-            },
-          ]}
-        />
+        <>
+          <View
+            pointerEvents="none"
+            style={[
+              styles.rimTop,
+              {
+                backgroundColor: glass.rimTopColor,
+                left: resolvedRadius > 0 ? Math.min(18, Math.round(resolvedRadius * 0.45)) : 0,
+                right: resolvedRadius > 0 ? Math.min(18, Math.round(resolvedRadius * 0.45)) : 0,
+              },
+            ]}
+          />
+          <View
+            pointerEvents="none"
+            style={[
+              styles.rimBottom,
+              {
+                backgroundColor: glass.rimBottomColor,
+                left: resolvedRadius > 0 ? Math.min(18, Math.round(resolvedRadius * 0.45)) : 0,
+                right: resolvedRadius > 0 ? Math.min(18, Math.round(resolvedRadius * 0.45)) : 0,
+              },
+            ]}
+          />
+        </>
       ) : null}
 
       {contentStyle ? <View style={contentStyle}>{children}</View> : children}
@@ -129,7 +146,13 @@ const styles = StyleSheet.create({
   rimTop: {
     position: 'absolute',
     top: 0,
-    height: StyleSheet.hairlineWidth,
-    opacity: 0.9,
+    height: 1.25,
+    opacity: 0.95,
+  },
+  rimBottom: {
+    position: 'absolute',
+    bottom: 0,
+    height: 1,
+    opacity: 0.85,
   },
 });
