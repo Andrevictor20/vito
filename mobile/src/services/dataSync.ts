@@ -1,3 +1,4 @@
+import type { Event, Todo } from '../types';
 import type { MainTabType } from '../utils/navigation/pagerNavigation';
 
 export type SyncEventType =
@@ -12,10 +13,33 @@ export type SyncEventType =
   | 'refresh_finance'
   | 'refresh_ai_providers';
 
+export type EntitySyncPayload =
+  | { kind: 'event'; item: Event }
+  | { kind: 'todo'; item: Todo };
+
 type SyncCallback = () => void;
+type EntitySyncCallback = (payload: EntitySyncPayload) => void;
 
 export class DataSyncBus {
   private listeners: Map<SyncEventType, Set<SyncCallback>> = new Map();
+  private entityListeners: Set<EntitySyncCallback> = new Set();
+
+  subscribeEntity(callback: EntitySyncCallback): () => void {
+    this.entityListeners.add(callback);
+    return () => {
+      this.entityListeners.delete(callback);
+    };
+  }
+
+  emitEntity(payload: EntitySyncPayload): void {
+    this.entityListeners.forEach((cb) => {
+      try {
+        cb(payload);
+      } catch (err) {
+        console.warn(`[dataSync] Erro no entity listener (${payload.kind}):`, err);
+      }
+    });
+  }
 
   subscribe(eventType: SyncEventType, callback: SyncCallback): () => void {
     if (!this.listeners.has(eventType)) {

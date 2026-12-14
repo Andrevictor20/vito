@@ -23,3 +23,11 @@ export function navigateToAiProviders(): void {
   }
 }
 
+export function navigateToIntegrations(): void {
+  if (navigationRef.isReady()) {
+    try {
+      navigationRef.navigate('integrations');
+    } catch {}
+  }
+}
+

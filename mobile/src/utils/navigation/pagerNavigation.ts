@@ -55,18 +55,64 @@ export type BackAction =
   | { type: 'EXIT_APP'; handled: false };
 
 /**
+ * Empilha a aba anterior ao navegar entre seções, evitando duplicatas consecutivas.
+ */
+export function pushTabHistory(
+  history: MainTabType[],
+  previousTab: MainTabType,
+  nextTab: MainTabType,
+  maxLength = 20
+): MainTabType[] {
+  if (previousTab === nextTab) return history;
+  if (history.length > 0 && history[history.length - 1] === previousTab) {
+    return history;
+  }
+  const next = [...history, previousTab];
+  if (next.length > maxLength) {
+    return next.slice(next.length - maxLength);
+  }
+  return next;
+}
+
+/**
+ * Remove e retorna a última aba visitada da pilha de histórico.
+ */
+export function popTabHistory(history: MainTabType[]): {
+  targetTab: MainTabType | null;
+  nextHistory: MainTabType[];
+} {
+  if (history.length === 0) {
+    return { targetTab: null, nextHistory: [] };
+  }
+  const nextHistory = history.slice(0, -1);
+  return {
+    targetTab: history[history.length - 1],
+    nextHistory,
+  };
+}
+
+/**
  * Determina a ação hierárquica a ser executada no botão Voltar do sistema/Android.
  */
 export function determineBackAction(params: {
   activeTab: MainTabType;
   hasSubScreen: boolean;
   hasModal: boolean;
+  tabHistory?: MainTabType[];
 }): BackAction {
   if (params.hasSubScreen) {
     return { type: 'CLOSE_SUBSCREEN', handled: true };
   }
   if (params.hasModal) {
     return { type: 'CLOSE_MODAL', handled: true };
+  }
+  if (params.tabHistory && params.tabHistory.length > 0) {
+    for (let i = params.tabHistory.length - 1; i >= 0; i -= 1) {
+      const candidate = params.tabHistory[i];
+      if (candidate !== params.activeTab) {
+        return { type: 'NAVIGATE_TO_TAB', targetTab: candidate, handled: true };
+      }
+    }
   }
   if (params.activeTab !== 'chat') {
     return { type: 'NAVIGATE_TO_TAB', targetTab: 'chat', handled: true };

@@ -86,4 +86,89 @@ describe('AC-04: Cards HITL (ActionConfirmationCard) e Cards Inline no Mobile', 
     const chatScreenSrc = fs.readFileSync(path.join(MOBILE_SRC, 'features/chat/screens/ChatScreen.tsx'), 'utf8');
     assert.ok(chatScreenSrc.includes('resolveConfirmation'));
   });
+
+  test('test_ac_04_feedback_cards_financas_rotinas_integracoes_e_dedup', async () => {
+    const { selectExtraFeedbackCards } = await import('../features/chat/components/cards/ChatStructuredCards');
+    const { isActionFeedbackCardType } = await import('../features/chat/components/cards/ActionFeedbackInlineCard');
+
+    assert.equal(isActionFeedbackCardType('finance'), true);
+    assert.equal(isActionFeedbackCardType('bot'), true);
+    assert.equal(isActionFeedbackCardType('todo'), true);
+    assert.equal(isActionFeedbackCardType('event'), true);
+    assert.equal(isActionFeedbackCardType('confirm'), false);
+
+    const msg: any = {
+      id: 'm1',
+      sender: 'vito',
+      text: 'Pronto',
+      timestamp: '2026-12-14T10:00:00Z',
+      todo: { id: 'todo-1', user_id: 'u1', title: 'Pagar luz', priority: 'medium', status: 'pending', created_at: '2026-12-14T10:00:00Z' },
+      cards: [
+        { id: 'todo-1', type: 'todo', title: 'Pagar luz' },
+        { id: 'todo-2', type: 'todo', title: 'Pagar água' },
+        { id: 'fin-1', type: 'finance', title: 'Almoço', subtitle: 'R$ 45,50' },
+        { id: 'bot-1', type: 'bot', title: 'Monitor Dólar', subtitle: 'Rotina atualizada' },
+        { id: 'int-1', type: 'integration', title: 'Página criada no Notion', action_value: 'notion' },
+        { id: 'conf-1', type: 'confirm', title: 'Confirmar' },
+      ],
+    };
+
+    const extras = selectExtraFeedbackCards(msg);
+    assert.deepEqual(
+      extras.map((c: any) => c.id),
+      ['todo-2', 'fin-1', 'bot-1', 'int-1'],
+      'Deve deduplicar todo-1 (já em msg.todo) e manter todo-2, finance, bot e integration'
+    );
+
+    const feedbackSrc = fs.readFileSync(path.join(MOBILE_SRC, 'features/chat/components/cards/ActionFeedbackInlineCard.tsx'), 'utf8');
+    assert.equal(feedbackSrc.includes('@expo/vector-icons'), false);
+    assert.ok(feedbackSrc.includes('ProtoUiIcon'));
+    assert.ok(feedbackSrc.includes("tabNavigationBus.notify(spec.targetTab)"));
+
+    const intCardSrc = fs.readFileSync(path.join(MOBILE_SRC, 'features/chat/components/cards/IntegrationPreviewCard.tsx'), 'utf8');
+    assert.ok(intCardSrc.includes('linear'));
+    assert.ok(intCardSrc.includes('telegram'));
+    assert.ok(intCardSrc.includes('connected_app'));
+  });
+
+  test('test_ac_04_sync_imediato_step_done_otimista_e_adaptive_pager_swipe', async () => {
+    const { dataSync } = await import('../services/dataSync');
+    const { resolveSyncEventsForTool, notifyAssistantResult } = await import('../features/chat/hooks/chatMessageEffects');
+
+    assert.deepEqual(resolveSyncEventsForTool('record_manual_transaction'), ['refresh_finance']);
+    assert.deepEqual(resolveSyncEventsForTool('create_todo'), ['refresh_todos']);
+    assert.deepEqual(resolveSyncEventsForTool('list_transactions'), []);
+
+    const receivedEntities: string[] = [];
+    const refreshedTopics: string[] = [];
+    const unsubEntity = dataSync.subscribeEntity((p) => receivedEntities.push(`${p.kind}:${p.item.id}`));
+    const unsubFin = dataSync.subscribe('refresh_finance', () => refreshedTopics.push('refresh_finance'));
+    const unsubTodo = dataSync.subscribe('refresh_todos', () => refreshedTopics.push('refresh_todos'));
+    const unsubAll = dataSync.subscribe('refresh_all', () => refreshedTopics.push('refresh_all'));
+
+    notifyAssistantResult({
+      intent: 'multi',
+      reply: 'Feito',
+      todo: { id: 'todo-99', user_id: 'u1', title: 'Teste', priority: 'medium', status: 'pending', created_at: '2026-12-14T10:00:00Z' },
+      tool_calls: [{ tool: 'finance', operation: 'record_manual_transaction', status: 'COMPLETED' }],
+    });
+
+    unsubEntity();
+    unsubFin();
+    unsubTodo();
+    unsubAll();
+
+    assert.deepEqual(receivedEntities, ['todo:todo-99']);
+    assert.ok(refreshedTopics.includes('refresh_todos'));
+    assert.ok(refreshedTopics.includes('refresh_finance'));
+    assert.equal(refreshedTopics.includes('refresh_all'), false, 'Não deve disparar refresh_all quando tópicos específicos foram identificados');
+
+    const streamRunnerSrc = fs.readFileSync(path.join(MOBILE_SRC, 'features/chat/hooks/chatStreamRunner.ts'), 'utf8');
+    assert.ok(streamRunnerSrc.includes('notifySyncForToolStep'));
+
+    const pagerSrc = fs.readFileSync(path.join(MOBILE_SRC, 'components/common/AdaptivePager.tsx'), 'utf8');
+    assert.ok(pagerSrc.includes('Gesture.Pan()'));
+    assert.ok(pagerSrc.includes('scrollEnabled = true'));
+    assert.ok(pagerSrc.includes('activeOffsetX'));
+  });
 });

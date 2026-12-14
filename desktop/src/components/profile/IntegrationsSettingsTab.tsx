@@ -189,11 +189,25 @@ export const IntegrationsSettingsTab: React.FC<IntegrationsSettingsTabProps> = (
         }}
       />
 
-      {mcpServers.length > 0 && (
-        <div className="space-y-2 pt-2">
+      <div className="space-y-2 pt-2">
+        <div className="flex items-center justify-between">
           <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
             Servidores MCP conectados ({mcpServers.length})
           </h3>
+          {vaultProviders.some((p) => p.provider_key === 'mcp_custom') && (
+            <button
+              type="button"
+              onClick={() => {
+                const spec = vaultProviders.find((p) => p.provider_key === 'mcp_custom');
+                if (spec) setSelectedProvider(spec);
+              }}
+              className="text-xs font-semibold text-[var(--acc)] hover:underline cursor-pointer"
+            >
+              + Adicionar MCP
+            </button>
+          )}
+        </div>
+        {mcpServers.length > 0 ? (
           <div className="rounded-2xl bg-[var(--bg)] border border-[var(--line)] divide-y divide-[var(--line)]">
             {mcpServers.map((srv) => (
               <div key={srv.id} className="p-4 flex items-center justify-between gap-3">
@@ -216,8 +230,12 @@ export const IntegrationsSettingsTab: React.FC<IntegrationsSettingsTabProps> = (
               </div>
             ))}
           </div>
-        </div>
-      )}
+        ) : (
+          <div className="rounded-2xl bg-[var(--bg)] border border-[var(--line)] p-4 text-xs text-[var(--muted)]">
+            Nenhum servidor MCP remoto cadastrado.
+          </div>
+        )}
+      </div>
     </div>
   );
 };

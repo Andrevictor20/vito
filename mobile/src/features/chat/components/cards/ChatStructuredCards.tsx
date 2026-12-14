@@ -1,5 +1,7 @@
 import React from 'react';
 import { ChatCardPayload, ChatMessage, TimeSlot } from '../../../../types';
+import { navigateToIntegrations } from '../../../../navigation/navigationRef';
+import { hapticFeedback } from '../../../../theme/motion';
 import { EventInlineCard } from './EventInlineCard';
 import { ConflictInlineCard } from './ConflictInlineCard';
 import { TodoInlineCard } from './TodoInlineCard';
@@ -13,6 +15,8 @@ import { DestructiveConfirmationCard } from './DestructiveConfirmationCard';
 import { ActionConfirmationCard } from './ActionConfirmationCard';
 import { FinanceSummaryCard, SpendingLimitAlertCard } from './FinanceInlineCards';
 import { WorkspaceResourceCard } from './WorkspaceResourceCard';
+import { IntegrationPreviewCard } from './IntegrationPreviewCard';
+import { ActionFeedbackInlineCard, isActionFeedbackCardType } from './ActionFeedbackInlineCard';
 import { SmoothCardEntrance } from './SmoothCardEntrance';
 
 export interface ChatStructuredCardsProps {
@@ -22,6 +26,41 @@ export interface ChatStructuredCardsProps {
   onResolveConfirmation?: (messageId: string, pendingId: string, reject: boolean, inputs?: Record<string, unknown>) => Promise<void> | void;
   onToggleTodo?: (todoId: string) => void;
   disabled?: boolean;
+}
+
+/**
+ * Filtra cards extras do turno evitando duplicar entidades já renderizadas nos campos tipados da mensagem.
+ */
+export function selectExtraFeedbackCards(message: ChatMessage): ChatCardPayload[] {
+  const renderedIds = new Set<string>(
+    [
+      message.event?.id,
+      message.todo?.id,
+      message.trigger?.id,
+      message.booking?.id,
+      message.meeting?.id,
+      message.pending?.id,
+    ].filter((id): id is string => Boolean(id))
+  );
+
+  const seenCardKeys = new Set<string>();
+  return (message.cards || []).filter((card) => {
+    const type = card.type || '';
+    if (!isActionFeedbackCardType(type) && type !== 'integration') {
+      return false;
+    }
+    if (card.id && renderedIds.has(card.id)) {
+      return false;
+    }
+    if (type === 'event' && message.event && !card.id) return false;
+    if (type === 'todo' && message.todo && !card.id) return false;
+    if ((type === 'bot' || type === 'trigger') && message.trigger && !card.id) return false;
+
+    const dedupKey = card.id ? `${type}:${card.id}` : `${type}:${card.title || ''}:${card.subtitle || ''}`;
+    if (seenCardKeys.has(dedupKey)) return false;
+    seenCardKeys.add(dedupKey);
+    return true;
+  });
 }
 
 /**
@@ -46,6 +85,7 @@ export const ChatStructuredCards: React.FC<ChatStructuredCardsProps> = ({
   const workspaceCards = (message.cards || []).filter(
     (c) => c.type === 'gdocs' || c.type === 'gsheets' || c.type === 'image'
   );
+  const extraFeedbackCards = selectExtraFeedbackCards(message);
   const pendingConfId = message.pending_confirmation_id || confirmCard?.id || '';
   const showActionConfirm =
     Boolean(message.requires_confirmation || confirmCard) &&
@@ -135,6 +175,32 @@ export const ChatStructuredCards: React.FC<ChatStructuredCardsProps> = ({
           <WorkspaceResourceCard card={wc} />
         </SmoothCardEntrance>
       ))}
+      {extraFeedbackCards.map((card, idx) =>
+        card.type === 'integration' ? (
+          <SmoothCardEntrance key={card.id || `int-${idx}`}>
+            <IntegrationPreviewCard
+              data={{
+                provider: card.action_value || 'connected_app',
+                title: card.title || 'Ação concluída',
+                subtitle: card.subtitle || '',
+                statusLabel: 'CONCLUÍDO',
+                primaryAction: {
+                  label: card.action_label || 'Abrir integrações',
+                  accessibilityLabel: card.action_label || 'Abrir integrações',
+                  onPress: () => {
+                    hapticFeedback.selection();
+                    navigateToIntegrations();
+                  },
+                },
+              }}
+            />
+          </SmoothCardEntrance>
+        ) : (
+          <SmoothCardEntrance key={card.id || `fb-${card.type || 'card'}-${idx}`}>
+            <ActionFeedbackInlineCard card={card} />
+          </SmoothCardEntrance>
+        )
+      )}
       {showActionConfirm && (
         <SmoothCardEntrance>
           <ActionConfirmationCard

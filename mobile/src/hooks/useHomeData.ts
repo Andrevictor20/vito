@@ -22,6 +22,8 @@ export function useHomeData(currentUserId?: string) {
   const [refreshing, setRefreshing] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const syncedRemoteUserRef = useRef<string | null>(null);
+  const inFlightLoadRef = useRef<Promise<void> | null>(null);
+  const queuedSilentLoadRef = useRef(false);
 
   const cacheKeys = useMemo(() => getHomeCacheKeys(currentUserId), [currentUserId]);
 
@@ -30,7 +32,7 @@ export function useHomeData(currentUserId?: string) {
   const [assistantResult, setAssistantResult] = useState<AssistantChatResponse | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
 
-  const loadData = useCallback(async (isSilent = false) => {
+  const loadData = useCallback(async (isSilent = false): Promise<void> => {
     if (!currentUserId || !api.getToken()) {
       setEvents([]);
       setTodos([]);
@@ -38,26 +40,41 @@ export function useHomeData(currentUserId?: string) {
       return;
     }
 
-    if (!isSilent) setLoading(true);
-    try {
-      const [fetchedEvents, fetchedTodos] = await Promise.all([
-        api.getEvents(),
-        api.getTodos(),
-      ]);
-      setEvents(fetchedEvents || []);
-      setTodos(fetchedTodos || []);
-      AsyncStorage.setItem(cacheKeys.eventsKey, JSON.stringify(fetchedEvents || [])).catch(() => {});
-      AsyncStorage.setItem(cacheKeys.todosKey, JSON.stringify(fetchedTodos || [])).catch(() => {});
-    } catch (e: any) {
-      if (e?.status === 401 || e?.message?.includes('autorização ausente') || e?.message?.includes('não autorizado')) {
-        console.warn('[useHomeData] Sessão desautenticada ao carregar dados:', e?.message || e);
-      } else {
-        console.error('Falha ao carregar dados:', e);
-      }
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
+    if (inFlightLoadRef.current) {
+      queuedSilentLoadRef.current = true;
+      return inFlightLoadRef.current;
     }
+
+    if (!isSilent) setLoading(true);
+    const task = (async () => {
+      try {
+        const [fetchedEvents, fetchedTodos] = await Promise.all([
+          api.getEvents(),
+          api.getTodos(),
+        ]);
+        setEvents(fetchedEvents || []);
+        setTodos(fetchedTodos || []);
+        AsyncStorage.setItem(cacheKeys.eventsKey, JSON.stringify(fetchedEvents || [])).catch(() => {});
+        AsyncStorage.setItem(cacheKeys.todosKey, JSON.stringify(fetchedTodos || [])).catch(() => {});
+      } catch (e: any) {
+        if (e?.status === 401 || e?.message?.includes('autorização ausente') || e?.message?.includes('não autorizado')) {
+          console.warn('[useHomeData] Sessão desautenticada ao carregar dados:', e?.message || e);
+        } else {
+          console.error('Falha ao carregar dados:', e);
+        }
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+        inFlightLoadRef.current = null;
+        if (queuedSilentLoadRef.current) {
+          queuedSilentLoadRef.current = false;
+          void loadData(true);
+        }
+      }
+    })();
+
+    inFlightLoadRef.current = task;
+    return task;
   }, [currentUserId, cacheKeys.eventsKey, cacheKeys.todosKey]);
 
   useEffect(() => {
@@ -104,15 +121,39 @@ export function useHomeData(currentUserId?: string) {
   }, [currentUserId, cacheKeys.eventsKey, cacheKeys.todosKey, loadData]);
 
   useEffect(() => {
+    const unsubEntity = dataSync.subscribeEntity((payload) => {
+      if (payload.kind === 'event' && payload.item?.id) {
+        setEvents((prev) => {
+          const idx = prev.findIndex((e) => e.id === payload.item.id);
+          const next =
+            idx >= 0
+              ? prev.map((e, i) => (i === idx ? payload.item : e))
+              : [...prev, payload.item];
+          AsyncStorage.setItem(cacheKeys.eventsKey, JSON.stringify(next)).catch(() => {});
+          return next;
+        });
+      } else if (payload.kind === 'todo' && payload.item?.id) {
+        setTodos((prev) => {
+          const idx = prev.findIndex((t) => t.id === payload.item.id);
+          const next =
+            idx >= 0
+              ? prev.map((t, i) => (i === idx ? payload.item : t))
+              : [payload.item, ...prev];
+          AsyncStorage.setItem(cacheKeys.todosKey, JSON.stringify(next)).catch(() => {});
+          return next;
+        });
+      }
+    });
     const unsubEvents = dataSync.subscribe('refresh_events', () => loadData(true));
     const unsubTodos = dataSync.subscribe('refresh_todos', () => loadData(true));
     const unsubAll = dataSync.subscribe('refresh_all', () => loadData(true));
     return () => {
+      unsubEntity();
       unsubEvents();
       unsubTodos();
       unsubAll();
     };
-  }, [loadData]);
+  }, [cacheKeys.eventsKey, cacheKeys.todosKey, loadData]);
 
   const onRefresh = () => {
     setRefreshing(true);

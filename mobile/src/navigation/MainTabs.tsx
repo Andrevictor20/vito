@@ -8,6 +8,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
 import { AdaptivePager, AdaptivePagerRef } from '../components/common/AdaptivePager';
 import { ErrorBoundary } from '../components/common/ErrorBoundary';
 import { DOCK_TABS, FloatingTabBar, type DockTabType } from '../components/common/FloatingTabBar';
@@ -16,7 +17,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { api } from '../services/api';
 import { notificationsInboxStore } from '../features/notifications/services/notificationsInboxStore';
-import { chatPromptBus, dataSync, tabNavigationBus } from '../services/dataSync';
+import { chatPromptBus, dataSync, pagerSwipeLockBus, tabNavigationBus } from '../services/dataSync';
 import { BookingScreen } from '../features/calendar/screens/BookingScreen';
 import { ChatScreenRef } from '../features/chat/screens/ChatScreen';
 import { FinanceScreen } from '../features/finance/screens/FinanceScreen';
@@ -28,7 +29,13 @@ import {
   VfxCelebrationOverlay,
   useReduceMotion,
 } from '../theme/vitoMotion';
-import { determineBackAction, type MainTabType } from '../utils/navigation/pagerNavigation';
+import {
+  determineBackAction,
+  popTabHistory,
+  pushTabHistory,
+  shouldPreventSwipe,
+  type MainTabType,
+} from '../utils/navigation/pagerNavigation';
 import { AgendaTabScreen, type PlanosSubTab } from './AgendaTabScreen';
 import { useHomeDataContext } from './HomeDataProvider';
 import {
@@ -49,8 +56,13 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
   const { user } = useAuth();
   const home = useHomeDataContext();
   const reduceMotion = useReduceMotion();
+  const isFocused = useIsFocused();
 
   const [activeTab, setActiveTab] = useState<DockTabType>('chat');
+  const activeTabRef = useRef<DockTabType>('chat');
+  const tabHistoryRef = useRef<MainTabType[]>([]);
+  const isNavigatingBackRef = useRef(false);
+  const [isSwipeLocked, setIsSwipeLocked] = useState(false);
   const [planosSubTab, setPlanosSubTab] = useState<PlanosSubTab>('day');
   const [overlaySubScreen, setOverlaySubScreen] = useState<OverlaySubScreen>(null);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
@@ -127,12 +139,26 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
     [home]
   );
 
+  const transitionActiveTab = useCallback(
+    (nextDockTab: DockTabType, recordHistory: boolean) => {
+      const prevTab = activeTabRef.current;
+      if (prevTab === nextDockTab) return;
+      if (recordHistory && !isNavigatingBackRef.current) {
+        tabHistoryRef.current = pushTabHistory(tabHistoryRef.current, prevTab, nextDockTab);
+      }
+      activeTabRef.current = nextDockTab;
+      setActiveTab(nextDockTab);
+    },
+    []
+  );
+
   const handleSelectTab = useCallback(
-    (tab: MainTabType) => {
+    (tab: MainTabType, options?: { recordHistory?: boolean }) => {
+      const recordHistory = options?.recordHistory !== false;
       if (tab === 'tasks') {
         setOverlaySubScreen(null);
         setPlanosSubTab('tasks');
-        setActiveTab('calendar');
+        transitionActiveTab('calendar', recordHistory);
         pagerRef.current?.setPage(getDockIndex('calendar'));
         fireTabSideEffects('calendar');
         return;
@@ -140,7 +166,7 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
       if (tab === 'booking') {
         setOverlaySubScreen(null);
         setPlanosSubTab('booking');
-        setActiveTab('calendar');
+        transitionActiveTab('calendar', recordHistory);
         pagerRef.current?.setPage(getDockIndex('calendar'));
         fireTabSideEffects('booking');
         return;
@@ -153,12 +179,12 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
       }
       if (isDockTab(tab)) {
         setOverlaySubScreen(null);
-        setActiveTab(tab);
+        transitionActiveTab(tab, recordHistory);
         pagerRef.current?.setPage(getDockIndex(tab));
         fireTabSideEffects(tab);
       }
     },
-    [fireTabSideEffects]
+    [fireTabSideEffects, transitionActiveTab]
   );
 
   useEffect(() => {
@@ -182,13 +208,13 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
   const handlePageSelected = useCallback(
     (position: number) => {
       const newTab = getDockTabAt(position);
-      if (newTab !== activeTab) {
+      if (newTab !== activeTabRef.current) {
+        transitionActiveTab(newTab, true);
         hapticFeedback.selection();
-        setActiveTab(newTab);
         fireTabSideEffects(newTab);
       }
     },
-    [activeTab, fireTabSideEffects]
+    [fireTabSideEffects, transitionActiveTab]
   );
 
   useEffect(() => {
@@ -229,7 +255,14 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
   }, [targetScreen, activeTab, handleSelectTab]);
 
   useEffect(() => {
+    return pagerSwipeLockBus.subscribe((locked) => setIsSwipeLocked(locked));
+  }, []);
+
+  useEffect(() => {
     const onBackPress = () => {
+      if (!isFocused) {
+        return false;
+      }
       if (overlaySubScreen) {
         if (overlaySubScreen === 'booking' && inBookingSubView) {
           return false;
@@ -240,9 +273,10 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
       const hasModal = inAgendaModal;
       const hasSub = inAgendaSubView || inTriggersSubView || inBookingSubView;
       const action = determineBackAction({
-        activeTab,
+        activeTab: activeTabRef.current,
         hasSubScreen: hasSub,
         hasModal,
+        tabHistory: tabHistoryRef.current,
       });
 
       if (action.type === 'CLOSE_SUBSCREEN') {
@@ -256,7 +290,14 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
         return false;
       }
       if (action.type === 'NAVIGATE_TO_TAB') {
-        handleSelectTab(action.targetTab);
+        while (tabHistoryRef.current.length > 0) {
+          const popped = popTabHistory(tabHistoryRef.current);
+          tabHistoryRef.current = popped.nextHistory;
+          if (popped.targetTab === action.targetTab) break;
+        }
+        isNavigatingBackRef.current = true;
+        handleSelectTab(action.targetTab, { recordHistory: false });
+        isNavigatingBackRef.current = false;
         return true;
       }
       return false;
@@ -265,7 +306,7 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
     const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);
     return () => subscription.remove();
   }, [
-    activeTab,
+    isFocused,
     overlaySubScreen,
     inAgendaModal,
     inAgendaSubView,
@@ -274,6 +315,19 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
     showSummaries,
     handleSelectTab,
   ]);
+
+  const pagerScrollEnabled =
+    !isSwipeLocked &&
+    !shouldPreventSwipe({
+      isKeyboardOpen: keyboardOpen,
+      hasModal: inAgendaModal,
+      hasSubScreen:
+        Boolean(overlaySubScreen) ||
+        inAgendaSubView ||
+        inTriggersSubView ||
+        inBookingSubView ||
+        showSummaries,
+    });
 
   return (
     <View
@@ -289,6 +343,7 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
         ref={pagerRef}
         style={styles.pager}
         initialPage={0}
+        scrollEnabled={pagerScrollEnabled}
         onPageSelected={handlePageSelected}
       >
         <View key="0" style={[styles.pageWrapper, { width: containerWidth }]} collapsable={false}>

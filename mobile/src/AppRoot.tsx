@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { StyleSheet, View, Platform, StatusBar as RNStatusBar } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import { NavigationContainer, NavigatorScreenParams, type LinkingOptions } from '@react-navigation/native';
@@ -32,6 +33,7 @@ export type RootStackParamList = {
   auth: undefined;
   main: NavigatorScreenParams<MainTabParamList>;
   aiProviders: undefined;
+  integrations: undefined;
 };
 
 const linking: LinkingOptions<RootStackParamList> = {
@@ -158,17 +160,19 @@ export const AppRoot: React.FC = () => {
   }
 
   return (
-    <ErrorBoundary>
-      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-        <ThemeProvider>
-          <MascotSkinProvider>
-            <AuthProvider>
-              <MainNavigator />
-            </AuthProvider>
-          </MascotSkinProvider>
-        </ThemeProvider>
-      </SafeAreaProvider>
-    </ErrorBoundary>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ErrorBoundary>
+        <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+          <ThemeProvider>
+            <MascotSkinProvider>
+              <AuthProvider>
+                <MainNavigator />
+              </AuthProvider>
+            </MascotSkinProvider>
+          </ThemeProvider>
+        </SafeAreaProvider>
+      </ErrorBoundary>
+    </GestureHandlerRootView>
   );
 };
 

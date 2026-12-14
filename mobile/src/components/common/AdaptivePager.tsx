@@ -3,13 +3,15 @@ import React, {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
 } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { type LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
   Extrapolation,
+  type SharedValue,
   cancelAnimation,
   interpolate,
   useAnimatedStyle,
@@ -17,6 +19,7 @@ import Animated, {
   withDelay,
   withTiming,
 } from 'react-native-reanimated';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { MOTION_CURVES, SCREEN_TRANSITIONS } from '../../theme/motion';
 import { ScreenFocusProvider } from '../../theme/screenFocusContext';
@@ -29,7 +32,7 @@ export interface AdaptivePagerRef {
 
 interface AdaptivePagerProps {
   initialPage?: number;
-  /** Mantido por compatibilidade: o protótipo não permite arrastar entre abas. */
+  /** Habilita arrastar horizontalmente entre seções (estilo Instagram/TikTok). */
   scrollEnabled?: boolean;
   onPageSelected?: (position: number) => void;
   children: React.ReactNode[];
@@ -39,17 +42,145 @@ interface AdaptivePagerProps {
 const TAB_SLIDE_Y = 8;
 const TAB_SLIDE_X = 28;
 const TAB_LEAVE_X = 18;
+const SWIPE_DISTANCE_RATIO = 0.22;
+const SWIPE_VELOCITY_THRESHOLD = 550;
+const EDGE_RESISTANCE = 0.22;
+
+interface PagerPageProps {
+  index: number;
+  activeIndex: number;
+  leavingIndex: number | null;
+  enter: SharedValue<number>;
+  leave: SharedValue<number>;
+  direction: SharedValue<number>;
+  dragX: SharedValue<number>;
+  isDragging: SharedValue<boolean>;
+  widthSV: SharedValue<number>;
+  leaveToY: number;
+  children: React.ReactNode;
+}
+
+const PagerPage: React.FC<PagerPageProps> = ({
+  index,
+  activeIndex,
+  leavingIndex,
+  enter,
+  leave,
+  direction,
+  dragX,
+  isDragging,
+  widthSV,
+  leaveToY,
+  children,
+}) => {
+  const isActive = index === activeIndex;
+  const isLeaving = index === leavingIndex;
+  const isPrevNeighbor = index === activeIndex - 1;
+  const isNextNeighbor = index === activeIndex + 1;
+
+  const pageStyle = useAnimatedStyle(() => {
+    const dx = dragX.value;
+    const dragging = isDragging.value || Math.abs(dx) > 0.5;
+    const width = widthSV.value > 0 ? widthSV.value : 390;
+
+    if (dragging) {
+      if (isActive) {
+        return {
+          opacity: 1,
+          zIndex: 3,
+          transform: [{ translateX: dx }],
+        };
+      }
+      if (isPrevNeighbor && dx > 0) {
+        return {
+          opacity: 1,
+          zIndex: 2,
+          transform: [{ translateX: dx - width }],
+        };
+      }
+      if (isNextNeighbor && dx < 0) {
+        return {
+          opacity: 1,
+          zIndex: 2,
+          transform: [{ translateX: dx + width }],
+        };
+      }
+      return {
+        opacity: 0,
+        zIndex: 0,
+        transform: [{ translateX: 0 }],
+      };
+    }
+
+    if (isActive) {
+      const p = enter.value;
+      const dir = direction.value;
+      return {
+        opacity: interpolate(p, [0, 0.25, 1], [0, 0.85, 1], Extrapolation.CLAMP),
+        zIndex: 2,
+        transform: [
+          {
+            translateX: interpolate(p, [0, 1], [dir * TAB_SLIDE_X, 0], Extrapolation.CLAMP),
+          },
+          {
+            translateY: interpolate(p, [0, 1], [TAB_SLIDE_Y, 0], Extrapolation.CLAMP),
+          },
+          {
+            scale: interpolate(p, [0, 1], [0.985, 1], Extrapolation.CLAMP),
+          },
+        ],
+      };
+    }
+
+    if (isLeaving) {
+      const p = leave.value;
+      const dir = direction.value;
+      return {
+        opacity: p,
+        zIndex: 1,
+        transform: [
+          {
+            translateX: interpolate(p, [0, 1], [-dir * TAB_LEAVE_X, 0], Extrapolation.CLAMP),
+          },
+          {
+            translateY: interpolate(p, [0, 1], [leaveToY, 0], Extrapolation.CLAMP),
+          },
+          {
+            scale: interpolate(p, [0, 1], [0.988, 1], Extrapolation.CLAMP),
+          },
+        ],
+      };
+    }
+
+    return {
+      opacity: 0,
+      zIndex: 0,
+      transform: [{ translateX: 0 }],
+    };
+  }, [isActive, isLeaving, isPrevNeighbor, isNextNeighbor, leaveToY]);
+
+  return (
+    <Animated.View
+      style={[styles.page, pageStyle]}
+      pointerEvents={isActive ? 'auto' : 'none'}
+      accessibilityElementsHidden={!isActive}
+      importantForAccessibility={isActive ? 'auto' : 'no-hide-descendants'}
+    >
+      <ScreenFocusProvider active={isActive}>{children}</ScreenFocusProvider>
+    </Animated.View>
+  );
+};
 
 /**
- * Host de abas fluido na UI thread (Reanimated 4):
- * - sem swipe (as abas trocam por toque na navbar);
+ * Host de abas fluido na UI thread (Reanimated 4 + Gesture Handler):
+ * - swipe horizontal interativo acompanhando o dedo entre abas adjacentes;
  * - todas as abas permanecem sempre montadas (zero remontagem / zero flash);
  * - transição direcional horizontal acompanhando a ordem das abas na navbar
  *   (slide direcional + micro-escala + fade em --ease-q 340ms);
  * - limpeza de leavingIndex isolada do ciclo de entrada (nunca corta o enter no meio).
  */
 export const AdaptivePager = forwardRef<AdaptivePagerRef, AdaptivePagerProps>(
-  ({ initialPage = 0, onPageSelected, children, style }, ref) => {
+  ({ initialPage = 0, scrollEnabled = true, onPageSelected, children, style }, ref) => {
     const reduceMotion = useReduceMotion();
     const count = React.Children.count(children);
     const [activeIndex, setActiveIndex] = useState(initialPage);
@@ -59,20 +190,48 @@ export const AdaptivePager = forwardRef<AdaptivePagerRef, AdaptivePagerProps>(
     const enter = useSharedValue(1);
     const leave = useSharedValue(0);
     const direction = useSharedValue(1);
+    const dragX = useSharedValue(0);
+    const isDragging = useSharedValue(false);
+    const widthSV = useSharedValue(390);
+    const activeSV = useSharedValue(initialPage);
+
     const activeRef = useRef(initialPage);
     const leavingRef = useRef<number | null>(null);
     const animatedRef = useRef(false);
 
     const tabSpec = SCREEN_TRANSITIONS.tab;
 
+    const commitSwipePage = useCallback(
+      (nextIndex: number) => {
+        if (nextIndex < 0 || nextIndex >= count) return;
+        activeRef.current = nextIndex;
+        activeSV.value = nextIndex;
+        animatedRef.current = false;
+        leavingRef.current = null;
+        setLeavingIndex(null);
+        setActiveIndex(nextIndex);
+        enter.value = 1;
+        leave.value = 0;
+        dragX.value = 0;
+        isDragging.value = false;
+        onPageSelected?.(nextIndex);
+      },
+      [activeSV, count, dragX, enter, isDragging, leave, onPageSelected]
+    );
+
     const animateTo = useCallback(
       (nextIndex: number, animated: boolean) => {
         const previous = activeRef.current;
         if (nextIndex === previous || nextIndex < 0 || nextIndex >= count) return;
 
+        cancelAnimation(dragX);
+        dragX.value = 0;
+        isDragging.value = false;
+
         const shouldAnim = animated && !reduceMotion;
         direction.value = nextIndex > previous ? 1 : -1;
         activeRef.current = nextIndex;
+        activeSV.value = nextIndex;
         animatedRef.current = shouldAnim;
         leavingRef.current = shouldAnim ? previous : null;
         setLeavingIndex(shouldAnim ? previous : null);
@@ -80,7 +239,7 @@ export const AdaptivePager = forwardRef<AdaptivePagerRef, AdaptivePagerProps>(
         setTransitionId((n) => n + 1);
         onPageSelected?.(nextIndex);
       },
-      [count, direction, onPageSelected, reduceMotion]
+      [activeSV, count, direction, dragX, isDragging, onPageSelected, reduceMotion]
     );
 
     useEffect(() => {
@@ -139,88 +298,133 @@ export const AdaptivePager = forwardRef<AdaptivePagerRef, AdaptivePagerProps>(
     useEffect(() => {
       if (initialPage >= 0 && initialPage < count && initialPage !== activeRef.current) {
         activeRef.current = initialPage;
+        activeSV.value = initialPage;
         animatedRef.current = false;
         leavingRef.current = null;
         setLeavingIndex(null);
         setActiveIndex(initialPage);
       }
-    }, [count, initialPage]);
+    }, [activeSV, count, initialPage]);
+
+    const handleLayout = useCallback(
+      (e: LayoutChangeEvent) => {
+        const w = e.nativeEvent.layout.width;
+        if (w > 0) {
+          widthSV.value = w;
+        }
+      },
+      [widthSV]
+    );
+
+    const panGesture = useMemo(
+      () =>
+        Gesture.Pan()
+          .enabled(scrollEnabled && count > 1)
+          .activeOffsetX([-18, 18])
+          .failOffsetY([-12, 12])
+          .onBegin(() => {
+            cancelAnimation(dragX);
+            isDragging.value = true;
+          })
+          .onUpdate((e) => {
+            const current = activeSV.value;
+            const tx = e.translationX;
+            const atLeadingEdge = current === 0 && tx > 0;
+            const atTrailingEdge = current === count - 1 && tx < 0;
+            dragX.value = atLeadingEdge || atTrailingEdge ? tx * EDGE_RESISTANCE : tx;
+          })
+          .onEnd((e) => {
+            const current = activeSV.value;
+            const width = widthSV.value > 0 ? widthSV.value : 390;
+            const tx = e.translationX;
+            const vx = e.velocityX;
+            const passedThreshold =
+              Math.abs(tx) > width * SWIPE_DISTANCE_RATIO ||
+              Math.abs(vx) > SWIPE_VELOCITY_THRESHOLD;
+
+            if (passedThreshold && tx < 0 && current < count - 1) {
+              const target = current + 1;
+              dragX.value = withTiming(
+                -width,
+                { duration: reduceMotion ? 0 : 220, easing: Easing.out(Easing.cubic) },
+                (finished) => {
+                  if (finished) {
+                    scheduleOnRN(commitSwipePage, target);
+                  }
+                }
+              );
+              return;
+            }
+
+            if (passedThreshold && tx > 0 && current > 0) {
+              const target = current - 1;
+              dragX.value = withTiming(
+                width,
+                { duration: reduceMotion ? 0 : 220, easing: Easing.out(Easing.cubic) },
+                (finished) => {
+                  if (finished) {
+                    scheduleOnRN(commitSwipePage, target);
+                  }
+                }
+              );
+              return;
+            }
+
+            dragX.value = withTiming(
+              0,
+              { duration: reduceMotion ? 0 : 200, easing: Easing.out(Easing.cubic) },
+              (finished) => {
+                if (finished) {
+                  isDragging.value = false;
+                }
+              }
+            );
+          })
+          .onFinalize(() => {
+            if (Math.abs(dragX.value) < 0.5) {
+              isDragging.value = false;
+            }
+          }),
+      [activeSV, commitSwipePage, count, dragX, isDragging, reduceMotion, scrollEnabled, widthSV]
+    );
 
     const leaveToY = tabSpec.leaveOffset.y;
 
-    const enterStyle = useAnimatedStyle(() => {
-      const p = enter.value;
-      const dir = direction.value;
-      return {
-        opacity: interpolate(p, [0, 0.25, 1], [0, 0.85, 1], Extrapolation.CLAMP),
-        transform: [
-          {
-            translateX: interpolate(p, [0, 1], [dir * TAB_SLIDE_X, 0], Extrapolation.CLAMP),
-          },
-          {
-            translateY: interpolate(p, [0, 1], [TAB_SLIDE_Y, 0], Extrapolation.CLAMP),
-          },
-          {
-            scale: interpolate(p, [0, 1], [0.985, 1], Extrapolation.CLAMP),
-          },
-        ],
-      };
-    });
-
-    const leaveStyle = useAnimatedStyle(() => {
-      const p = leave.value;
-      const dir = direction.value;
-      return {
-        opacity: p,
-        transform: [
-          {
-            translateX: interpolate(p, [0, 1], [-dir * TAB_LEAVE_X, 0], Extrapolation.CLAMP),
-          },
-          {
-            translateY: interpolate(p, [0, 1], [leaveToY, 0], Extrapolation.CLAMP),
-          },
-          {
-            scale: interpolate(p, [0, 1], [0.988, 1], Extrapolation.CLAMP),
-          },
-        ],
-      };
-    }, [leaveToY]);
-
     return (
-      <View style={style}>
-        {React.Children.map(children, (child, index) => {
-          const isActive = index === activeIndex;
-          const isLeaving = index === leavingIndex;
-          return (
-            <Animated.View
+      <GestureDetector gesture={panGesture}>
+        <View style={[styles.container, style]} onLayout={handleLayout}>
+          {React.Children.map(children, (child, index) => (
+            <PagerPage
               key={index}
-              style={[
-                styles.page,
-                isActive ? enterStyle : isLeaving ? leaveStyle : styles.hiddenPage,
-                { zIndex: isActive ? 2 : isLeaving ? 1 : 0 },
-              ]}
-              pointerEvents={isActive ? 'auto' : 'none'}
-              accessibilityElementsHidden={!isActive}
-              importantForAccessibility={isActive ? 'auto' : 'no-hide-descendants'}
+              index={index}
+              activeIndex={activeIndex}
+              leavingIndex={leavingIndex}
+              enter={enter}
+              leave={leave}
+              direction={direction}
+              dragX={dragX}
+              isDragging={isDragging}
+              widthSV={widthSV}
+              leaveToY={leaveToY}
             >
-              <ScreenFocusProvider active={isActive}>{child}</ScreenFocusProvider>
-            </Animated.View>
-          );
-        })}
-      </View>
+              {child}
+            </PagerPage>
+          ))}
+        </View>
+      </GestureDetector>
     );
   }
 );
 
 const styles = StyleSheet.create({
+  container: {
+    overflow: 'hidden',
+  },
   page: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
     bottom: 0,
-  },
-  hiddenPage: {
-    opacity: 0,
   },
 });

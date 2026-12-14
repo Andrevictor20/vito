@@ -2,6 +2,7 @@ import React from 'react'
 import iconsData from '../prototype/icons.json'
 import { SvgTree, type SvgNode } from './SvgTree'
 import { GmailOfficialLogo, GoogleDriveOfficialLogo } from './GoogleBrandLogos'
+import { ProtoUiIcon } from './ProtoUiIcons'
 
 export type AppLogoId = keyof typeof iconsData.LOGO
 export type AiLogoId = keyof typeof iconsData.AILOGO
@@ -16,6 +17,11 @@ export interface BrandLogoProps {
   color?: string
 }
 
+const APP_ID_ALIASES: Record<string, string> = {
+  google_maps: 'maps',
+  microsoft: 'outlook',
+}
+
 const APP_VIEWBOX_OVERRIDES: Record<string, string> = {
   maps: '0 0 256 368',
   notion: '-4 -4 264 276',
@@ -28,10 +34,12 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   size = 24,
   color = '#0a0a0a',
 }) => {
-  if (group === 'app' && id === 'gmail') {
+  const resolvedId = group === 'app' ? APP_ID_ALIASES[id] || id : id
+
+  if (group === 'app' && resolvedId === 'gmail') {
     return <GmailOfficialLogo size={size} />
   }
-  if (group === 'app' && id === 'gdrive') {
+  if (group === 'app' && resolvedId === 'gdrive') {
     return <GoogleDriveOfficialLogo size={size} />
   }
 
@@ -43,8 +51,13 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
         : iconsData.BANK_ICON
   ) as unknown as Record<string, SvgNode | null | undefined>
 
-  const tree = dict[id]
-  if (!tree) return null
-  const viewBoxOverride = group === 'app' ? APP_VIEWBOX_OVERRIDES[id] : undefined
+  const tree = dict[resolvedId]
+  if (!tree) {
+    if (group === 'app') {
+      return <ProtoUiIcon name="extension" size={size} color={color} />
+    }
+    return null
+  }
+  const viewBoxOverride = group === 'app' ? APP_VIEWBOX_OVERRIDES[resolvedId] : undefined
   return <SvgTree tree={tree} size={size} color={color} viewBoxOverride={viewBoxOverride} />
 }

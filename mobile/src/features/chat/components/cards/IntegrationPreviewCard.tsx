@@ -9,10 +9,13 @@ export type FutureIntegrationProvider =
   | 'outlook'
   | 'slack'
   | 'notion'
-  | 'google_drive';
+  | 'google_drive'
+  | 'linear'
+  | 'telegram'
+  | 'connected_app';
 
 export interface IntegrationPreviewData {
-  provider: FutureIntegrationProvider;
+  provider: FutureIntegrationProvider | (string & {});
   title: string;
   subtitle: string;
   statusLabel?: string;
@@ -25,20 +28,26 @@ const PROVIDER_META: Record<
   FutureIntegrationProvider,
   { name: string; icon: ProtoUiIconName; colorKey: 'blue' | 'orange' | 'purple' | 'teal' | 'green' }
 > = {
-  google_maps: { name: 'GOOGLE MAPS', icon: 'location-on', colorKey: 'green' },
+  google_maps: { name: 'GOOGLE MAPS', icon: 'place', colorKey: 'green' },
   trello: { name: 'TRELLO', icon: 'view-kanban', colorKey: 'blue' },
   outlook: { name: 'OUTLOOK', icon: 'mail', colorKey: 'blue' },
   slack: { name: 'SLACK', icon: 'chat', colorKey: 'purple' },
   notion: { name: 'NOTION', icon: 'description', colorKey: 'teal' },
-  google_drive: { name: 'GOOGLE DRIVE', icon: 'folder', colorKey: 'orange' },
+  google_drive: { name: 'GOOGLE DRIVE', icon: 'folder-open', colorKey: 'orange' },
+  linear: { name: 'LINEAR', icon: 'bolt', colorKey: 'purple' },
+  telegram: { name: 'TELEGRAM', icon: 'send', colorKey: 'blue' },
+  connected_app: { name: 'INTEGRAÇÃO', icon: 'extension', colorKey: 'blue' },
 };
 
 /**
- * Contrato unificado para cards inline de futuras integrações (protótipo FigCraft Página 04).
+ * Contrato unificado para cards inline de integrações e ações em apps conectados.
  */
 export const IntegrationPreviewCard: React.FC<{ data: IntegrationPreviewData }> = ({ data }) => {
   const { colors } = useTheme();
-  const meta = PROVIDER_META[data.provider];
+  const key = (data.provider in PROVIDER_META
+    ? data.provider
+    : 'connected_app') as FutureIntegrationProvider;
+  const meta = PROVIDER_META[key];
   const colorMap = {
     blue: { fg: colors.blue, bg: colors.blueBg },
     orange: { fg: colors.orange, bg: colors.orangeBg },

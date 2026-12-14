@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  RefreshControl,
   SafeAreaView,
   ScrollView,
   Text,
@@ -20,6 +21,7 @@ import { CalendarSyncSettingsModal } from '../components/CalendarSyncSettingsMod
 import { GmailConnectModal } from '../components/GmailConnectModal';
 import { WhatsAppConnectModal } from '../components/WhatsAppConnectModal';
 import { GenericConnectSheet } from '../components/GenericConnectSheet';
+import { DEFAULT_VAULT_PROVIDERS, mergeVaultProviders } from './defaultVaultProviders';
 import type { IntegrationProviderSpec } from '../../../types';
 import { integrationsStyles as styles } from './IntegrationsScreen.styles';
 
@@ -56,7 +58,8 @@ export const IntegrationsScreen: React.FC = () => {
   const [calModal, setCalModal] = useState(false);
   const [gmailModal, setGmailModal] = useState(false);
   const [waModal, setWaModal] = useState(false);
-  const [vaultProviders, setVaultProviders] = useState<IntegrationProviderSpec[]>([]);
+  const [vaultProviders, setVaultProviders] = useState<IntegrationProviderSpec[]>(DEFAULT_VAULT_PROVIDERS);
+  const [refreshing, setRefreshing] = useState(false);
   const [mcpServers, setMcpServers] = useState<Array<{ id: string; slug: string; display_name: string; url: string }>>([]);
   const [vaultSheetProvider, setVaultSheetProvider] = useState<IntegrationProviderSpec | null>(null);
   const [toast, setToast] = useState('');
@@ -67,22 +70,27 @@ export const IntegrationsScreen: React.FC = () => {
   };
 
   const loadStatuses = useCallback(async () => {
-    const [cals, gm, ws, wa, vp, mcps] = await Promise.all([
-      calendarSyncService.listIntegrations().catch(() => []),
-      api.getGmailStatus().catch(() => ({ connected: false })),
-      api.getWorkspaceStatus().catch(() => ({ connected: false })),
-      api.getWhatsAppStatus().catch(() => ({ status: 'disconnected' })),
-      api.listIntegrationProviders().catch(() => []),
-      api.listMCPServers().catch(() => []),
-    ]);
-    setCalConnected(Array.isArray(cals) && cals.some((c) => c.status === 'active'));
-    setGmailConnected(Boolean(gm?.connected));
-    setGmailEmail((gm as { email?: string })?.email || '');
-    setWorkspaceConnected(Boolean(ws?.connected));
-    setWorkspaceEmail((ws as { email?: string })?.email || '');
-    setWaConnected(wa?.status === 'connected');
-    setVaultProviders(Array.isArray(vp) ? vp : []);
-    setMcpServers(Array.isArray(mcps) ? mcps : []);
+    setRefreshing(true);
+    try {
+      const [cals, gm, ws, wa, vp, mcps] = await Promise.all([
+        calendarSyncService.listIntegrations().catch(() => []),
+        api.getGmailStatus().catch(() => ({ connected: false })),
+        api.getWorkspaceStatus().catch(() => ({ connected: false })),
+        api.getWhatsAppStatus().catch(() => ({ status: 'disconnected' })),
+        api.listIntegrationProviders().catch(() => []),
+        api.listMCPServers().catch(() => []),
+      ]);
+      setCalConnected(Array.isArray(cals) && cals.some((c) => c.status === 'active'));
+      setGmailConnected(Boolean(gm?.connected));
+      setGmailEmail((gm as { email?: string })?.email || '');
+      setWorkspaceConnected(Boolean(ws?.connected));
+      setWorkspaceEmail((ws as { email?: string })?.email || '');
+      setWaConnected(wa?.status === 'connected');
+      setVaultProviders(mergeVaultProviders(vp));
+      setMcpServers(Array.isArray(mcps) ? mcps : []);
+    } finally {
+      setRefreshing(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -224,7 +232,13 @@ export const IntegrationsScreen: React.FC = () => {
         </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={() => void loadStatuses()} tintColor={colors.ink} />
+        }
+      >
         <View style={[styles.searchBox, { backgroundColor: colors.surf, borderColor: colors.line }]}>
           <ProtoUiIcon name="search" size={18} color={colors.muted} />
           <TextInput
@@ -315,12 +329,19 @@ export const IntegrationsScreen: React.FC = () => {
           <Text style={[styles.empty, { color: colors.muted }]}>Nenhuma integração encontrada.</Text>
         )}
 
-        {mcpServers.length > 0 && (
-          <View style={styles.section}>
-            <View style={styles.secHeader}>
-              <Text style={[styles.secTitle, { color: colors.ink }]}>Servidores MCP conectados</Text>
-              <Text style={[styles.secCount, { color: colors.muted }]}>{mcpServers.length}</Text>
-            </View>
+        <View style={styles.section}>
+          <View style={styles.secHeader}>
+            <Text style={[styles.secTitle, { color: colors.ink }]}>Servidores MCP conectados</Text>
+            <TouchableOpacity
+              onPress={() => {
+                const mcpSpec = vaultProviders.find((v) => v.provider_key === 'mcp_custom');
+                if (mcpSpec) setVaultSheetProvider(mcpSpec);
+              }}
+            >
+              <Text style={{ color: colors.acc, fontSize: 13, fontWeight: '600' }}>+ Adicionar MCP</Text>
+            </TouchableOpacity>
+          </View>
+          {mcpServers.length > 0 ? (
             <View style={[styles.card, { backgroundColor: colors.surf, borderColor: colors.line }]}>
               {mcpServers.map((srv, idx) => (
                 <View key={srv.id} style={[styles.row, idx > 0 && { borderTopWidth: 0.5, borderTopColor: colors.line }]}>
@@ -340,8 +361,12 @@ export const IntegrationsScreen: React.FC = () => {
                 </View>
               ))}
             </View>
-          </View>
-        )}
+          ) : (
+            <Text style={[styles.empty, { color: colors.muted, paddingVertical: 8 }]}>
+              Nenhum servidor MCP externo conectado ainda.
+            </Text>
+          )}
+        </View>
       </ScrollView>
 
       {!!toast && (

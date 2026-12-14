@@ -2,7 +2,7 @@ import type { AssistantChatResponse, ChatMessage } from '../../../types';
 import { api } from '../../../services/api';
 import type { ChatStreamDelta } from '../services/chatStreamHelper';
 import { extractDeltaSteps } from '../services/chatStreamHelper';
-import { buildAssistantMessage } from './chatMessageEffects';
+import { buildAssistantMessage, notifySyncForToolStep } from './chatMessageEffects';
 import { formatHistoryForStream, formatToolCallStepLabel } from '../utils/chatMessageBuilder';
 
 export { formatHistoryForStream, formatToolCallStepLabel };
@@ -105,6 +105,9 @@ export async function runAssistantStreamTurn({
             return;
           }
           if (dtype === 'step_start' || dtype === 'step_done' || dtype === 'step_error') {
+            if (dtype === 'step_done') {
+              notifySyncForToolStep(delta.tool_name, delta.domain);
+            }
             const mapped = extractDeltaSteps(delta);
             if (mapped.length > 0) {
               upsertStep(delta.step_id || delta.tool_name, mapped[0]);

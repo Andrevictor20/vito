@@ -8,6 +8,8 @@ import {
   calculateScrollTarget,
   shouldPreventSwipe,
   determineBackAction,
+  pushTabHistory,
+  popTabHistory,
 } from './pagerNavigation';
 
 describe('Pager Navigation Unit Tests (TDD)', () => {
@@ -134,6 +136,54 @@ describe('Pager Navigation Unit Tests (TDD)', () => {
       });
       assert.equal(action.type, 'EXIT_APP');
       assert.equal(action.handled, false);
+    });
+
+    test('pushTabHistory avoids duplicates and respects maxLength', () => {
+      let h: ('chat' | 'calendar' | 'tasks' | 'finance' | 'triggers' | 'booking' | 'profile')[] = [];
+      h = pushTabHistory(h, 'chat', 'chat');
+      assert.deepEqual(h, []);
+      h = pushTabHistory(h, 'chat', 'calendar');
+      assert.deepEqual(h, ['chat']);
+      h = pushTabHistory(h, 'chat', 'finance');
+      assert.deepEqual(h, ['chat']);
+      h = pushTabHistory(h, 'calendar', 'finance');
+      assert.deepEqual(h, ['chat', 'calendar']);
+
+      const capped = pushTabHistory(['chat', 'calendar', 'tasks'], 'finance', 'triggers', 3);
+      assert.deepEqual(capped, ['calendar', 'tasks', 'finance']);
+    });
+
+    test('popTabHistory and determineBackAction walk back through real tab history', () => {
+      // Simula navegação: chat -> calendar -> finance -> triggers
+      let history = pushTabHistory([], 'chat', 'calendar');
+      history = pushTabHistory(history, 'calendar', 'finance');
+      history = pushTabHistory(history, 'finance', 'triggers');
+      assert.deepEqual(history, ['chat', 'calendar', 'finance']);
+
+      // Back em triggers => finance
+      const a1 = determineBackAction({ activeTab: 'triggers', hasSubScreen: false, hasModal: false, tabHistory: history });
+      assert.deepEqual(a1, { type: 'NAVIGATE_TO_TAB', targetTab: 'finance', handled: true });
+      const p1 = popTabHistory(history);
+      assert.equal(p1.targetTab, 'finance');
+      history = p1.nextHistory;
+
+      // Back em finance => calendar
+      const a2 = determineBackAction({ activeTab: 'finance', hasSubScreen: false, hasModal: false, tabHistory: history });
+      assert.deepEqual(a2, { type: 'NAVIGATE_TO_TAB', targetTab: 'calendar', handled: true });
+      const p2 = popTabHistory(history);
+      assert.equal(p2.targetTab, 'calendar');
+      history = p2.nextHistory;
+
+      // Back em calendar => chat
+      const a3 = determineBackAction({ activeTab: 'calendar', hasSubScreen: false, hasModal: false, tabHistory: history });
+      assert.deepEqual(a3, { type: 'NAVIGATE_TO_TAB', targetTab: 'chat', handled: true });
+      const p3 = popTabHistory(history);
+      assert.equal(p3.targetTab, 'chat');
+      history = p3.nextHistory;
+
+      // Back em chat => EXIT_APP
+      const a4 = determineBackAction({ activeTab: 'chat', hasSubScreen: false, hasModal: false, tabHistory: history });
+      assert.deepEqual(a4, { type: 'EXIT_APP', handled: false });
     });
   });
 });
