@@ -1,0 +1,69 @@
+{
+  "provider_key": "microsoft",
+  "toolset_name": "outlook_assistant",
+  "display_name": "Microsoft 365 (Outlook)",
+  "base_url": "https://graph.microsoft.com/v1.0",
+  "auth": {
+    "type": "bearer",
+    "secret_key": "access_token"
+  },
+  "operations": [
+    {
+      "name": "list_messages",
+      "description": "Lista os e-mails recentes da caixa de entrada do Outlook.",
+      "method": "GET",
+      "path": "/me/messages",
+      "kind": "read",
+      "query_params": {
+        "$top": "{{limit}}"
+      },
+      "response_extract_path": "value",
+      "json_schema": {
+        "type": "object",
+        "properties": {
+          "limit": { "type": "string", "description": "Quantidade máxima de mensagens" }
+        }
+      },
+      "bot_action_key": "omail",
+      "bot_label": "Ler e-mails do Outlook"
+    },
+    {
+      "name": "list_events",
+      "description": "Lista os próximos compromissos do calendário do Outlook/Teams.",
+      "method": "GET",
+      "path": "/me/events",
+      "kind": "read",
+      "query_params": {
+        "$top": "{{limit}}"
+      },
+      "response_extract_path": "value",
+      "json_schema": {
+        "type": "object",
+        "properties": {
+          "limit": { "type": "string", "description": "Quantidade máxima de eventos" }
+        }
+      },
+      "bot_action_key": "oevt",
+      "bot_label": "Consultar agenda do Outlook"
+    },
+    {
+      "name": "send_mail",
+      "description": "Envia um e-mail pelo Outlook (sempre exige aprovação humana).",
+      "method": "POST",
+      "path": "/me/sendMail",
+      "kind": "always_ask",
+      "body_template": "{\"message\":{\"subject\":\"{{subject}}\",\"body\":{\"contentType\":\"Text\",\"content\":\"{{body}}\"},\"toRecipients\":[{\"emailAddress\":{\"address\":\"{{to}}\"}}]},\"saveToSentItems\":true}",
+      "json_schema": {
+        "type": "object",
+        "required": ["to", "subject", "body"],
+        "properties": {
+          "to": { "type": "string", "description": "E-mail do destinatário" },
+          "subject": { "type": "string", "description": "Assunto do e-mail" },
+          "body": { "type": "string", "description": "Corpo do e-mail" }
+        }
+      },
+      "bot_action_key": "omailsend",
+      "bot_label": "Enviar e-mail pelo Outlook"
+    }
+  ]
+}

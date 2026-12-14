@@ -19,6 +19,8 @@ import (
 	"github.com/andrevmp/vito/backend/internal/gmail"
 	"github.com/andrevmp/vito/backend/internal/gworkspace"
 	"github.com/andrevmp/vito/backend/internal/handler"
+	"github.com/andrevmp/vito/backend/internal/integrations/telegram"
+	"github.com/andrevmp/vito/backend/internal/integrations/vault"
 	"github.com/andrevmp/vito/backend/internal/handler/middleware"
 	"github.com/andrevmp/vito/backend/internal/service"
 	"github.com/andrevmp/vito/backend/internal/tasks"
@@ -58,6 +60,8 @@ type Config struct {
 	WhatsAppHandler         *whatsapp.WhatsAppHandler
 	GmailHandler            *gmail.GmailHandler
 	WorkspaceHandler        *gworkspace.WorkspaceHandler
+	VaultHandler            *vault.IntegrationsVaultHandler
+	TelegramHandler         *telegram.TelegramWebhookHandler
 	WhatsAppAuthHandler     *waauth.WhatsAppAuthHandler
 	VoiceHandler            *handler.VoiceStreamHandler
 	VoiceTTSHandler         *handler.VoiceTTSHandler
@@ -167,6 +171,9 @@ func (s *Server) registerRoutes() {
 			}
 			c.GoogleAuthHandler.RegisterRoutes(r)
 			c.P2PHandler.RegisterContactsRoutes(r)
+			if c.TelegramHandler != nil {
+				c.TelegramHandler.RegisterPublicRoutes(r)
+			}
 
 			if c.AuthSvc != nil {
 				r.Group(func(protected chi.Router) {
@@ -187,6 +194,12 @@ func (s *Server) registerRoutes() {
 					c.WhatsAppHandler.RegisterRoutes(protected)
 					c.GmailHandler.RegisterRoutes(protected)
 					c.WorkspaceHandler.RegisterRoutes(protected)
+					if c.VaultHandler != nil {
+						c.VaultHandler.RegisterRoutes(protected)
+					}
+					if c.TelegramHandler != nil {
+						c.TelegramHandler.RegisterProtectedRoutes(protected)
+					}
 					c.BriefingHandler.RegisterRoutes(protected)
 					c.AISettingsHandler.RegisterRoutes(protected)
 					c.PendingHandler.RegisterRoutes(protected)

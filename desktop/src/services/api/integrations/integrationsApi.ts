@@ -8,6 +8,9 @@ import {
   GmailSendResponse,
   AISettings,
   MorningBriefingSettings,
+  IntegrationProviderSpec,
+  IntegrationAccountRecord,
+  MCPServerRecord,
 } from '../../../types';
 
 export class IntegrationsApi {
@@ -135,6 +138,76 @@ export class IntegrationsApi {
     return this.client.request('/api/v1/notifications/test', {
       method: 'POST',
       body: JSON.stringify({ priority, title, body }),
+    });
+  }
+
+  // --- Unified Integrations Vault & MCP (Plano 08 - Bloco 0) ---
+  async listIntegrationProviders(): Promise<IntegrationProviderSpec[]> {
+    const res = await this.client.request<{ providers?: IntegrationProviderSpec[] }>('/api/v1/integrations/providers');
+    return res?.providers || [];
+  }
+
+  async listIntegrationAccounts(): Promise<IntegrationAccountRecord[]> {
+    const res = await this.client.request<{ accounts?: IntegrationAccountRecord[] }>('/api/v1/integrations/accounts');
+    return res?.accounts || [];
+  }
+
+  async connectIntegrationAccount(payload: {
+    provider_key: string;
+    label?: string;
+    secrets: Record<string, string>;
+    metadata?: Record<string, unknown>;
+  }): Promise<{ account: IntegrationAccountRecord }> {
+    return this.client.request('/api/v1/integrations/accounts', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async disconnectIntegrationAccount(id: string): Promise<{ deleted: boolean }> {
+    return this.client.request(`/api/v1/integrations/accounts/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async testIntegrationAccount(id: string): Promise<{ status: string }> {
+    return this.client.request(`/api/v1/integrations/accounts/${encodeURIComponent(id)}/test`, {
+      method: 'POST',
+    });
+  }
+
+  async startIntegrationOAuth(providerKey: string, redirectUri?: string): Promise<{ url: string }> {
+    const q = redirectUri ? `?redirect_uri=${encodeURIComponent(redirectUri)}` : '';
+    return this.client.request(`/api/v1/integrations/oauth/${encodeURIComponent(providerKey)}/start${q}`);
+  }
+
+  async listMCPServers(): Promise<MCPServerRecord[]> {
+    const res = await this.client.request<{ servers?: MCPServerRecord[] }>('/api/v1/integrations/mcp-servers');
+    return res?.servers || [];
+  }
+
+  async registerMCPServer(payload: {
+    slug: string;
+    display_name: string;
+    url: string;
+    auth_header?: string;
+  }): Promise<{ server: MCPServerRecord }> {
+    return this.client.request('/api/v1/integrations/mcp-servers', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async deleteMCPServer(id: string): Promise<{ deleted: boolean }> {
+    return this.client.request(`/api/v1/integrations/mcp-servers/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async registerTelegramWebhook(webhookUrl: string): Promise<{ registered: boolean }> {
+    return this.client.request('/api/v1/integrations/telegram/webhook/register', {
+      method: 'POST',
+      body: JSON.stringify({ webhook_url: webhookUrl }),
     });
   }
 }

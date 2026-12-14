@@ -180,6 +180,19 @@ export interface ChatGmailMessage {
   sent_at?: string;
 }
 
+export interface ChatCardInputSchemaProperty {
+  type?: string;
+  title?: string;
+  description?: string;
+  enum?: string[];
+}
+
+export interface ChatCardInputSchema {
+  type?: string;
+  required?: string[];
+  properties?: Record<string, ChatCardInputSchemaProperty>;
+}
+
 export interface ChatCardPayload {
   id?: string;
   type?: string;
@@ -190,6 +203,51 @@ export interface ChatCardPayload {
   confirm?: boolean;
   dismiss?: boolean;
   data?: Record<string, unknown>;
+  input_schema?: ChatCardInputSchema;
+}
+
+export interface IntegrationProviderFieldSpec {
+  key: string;
+  label: string;
+  type: 'text' | 'password' | 'url' | 'select';
+  required: boolean;
+  placeholder?: string;
+  help?: string;
+  secret?: boolean;
+  options?: string[];
+}
+
+export interface IntegrationProviderSpec {
+  provider_key: string;
+  display_name: string;
+  category: string;
+  description: string;
+  auth_method: 'oauth2' | 'secrets' | 'mcp_oauth' | 'mcp_remote';
+  fields?: IntegrationProviderFieldSpec[];
+  instructions?: string[];
+  available: boolean;
+  connected?: boolean;
+  account_id?: string;
+  account_label?: string;
+  health_status?: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface IntegrationAccountRecord {
+  id: string;
+  provider_key: string;
+  auth_method: string;
+  label: string;
+  health_status: string;
+  is_active: boolean;
+}
+
+export interface MCPServerRecord {
+  id: string;
+  slug: string;
+  display_name: string;
+  url: string;
+  is_active: boolean;
 }
 
 export interface ChatMessage {

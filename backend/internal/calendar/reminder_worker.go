@@ -16,13 +16,14 @@ import (
 
 // ReminderWorker monitora compromissos iminentes e despacha notificações push ativas.
 type ReminderWorker struct {
-	eventRepo       domain.EventRepository
-	notifSvc        *service.NotificationService
-	attentionBudget *service.AttentionBudgetService
-	windowAhead     time.Duration
-	checkInterval   time.Duration
-	loop            *worker.PeriodicLoop
-	mu              sync.Mutex
+	eventRepo        domain.EventRepository
+	notifSvc         *service.NotificationService
+	attentionBudget  *service.AttentionBudgetService
+	commuteEvaluator CommuteAlertEvaluator
+	windowAhead      time.Duration
+	checkInterval    time.Duration
+	loop             *worker.PeriodicLoop
+	mu               sync.Mutex
 }
 
 // SetAttentionBudget injeta o controlador de orçamento de atenção para silêncio contextual e deduplicação.
@@ -230,6 +231,8 @@ func (w *ReminderWorker) CheckAndDispatchReminders(now time.Time) (int, error) {
 			}
 		}
 	}
+
+	dispatchedCount += w.dispatchCommuteAlerts(now)
 
 	return dispatchedCount, nil
 }

@@ -19,7 +19,7 @@ export interface ChatStructuredCardsProps {
   message: ChatMessage;
   onSelectSlot?: (slot: TimeSlot, message: ChatMessage) => void;
   onConfirmAction?: (confirmPrompt: string) => void;
-  onResolveConfirmation?: (messageId: string, pendingId: string, reject: boolean) => Promise<void> | void;
+  onResolveConfirmation?: (messageId: string, pendingId: string, reject: boolean, inputs?: Record<string, unknown>) => Promise<void> | void;
   onToggleTodo?: (todoId: string) => void;
   disabled?: boolean;
 }
@@ -36,7 +36,7 @@ export const ChatStructuredCards: React.FC<ChatStructuredCardsProps> = ({
   onToggleTodo,
   disabled = false,
 }) => {
-  const confirmCard = message.cards?.find((c) => c.type === 'confirm');
+  const confirmCard = message.cards?.find((c) => c.type === 'confirm' || c.type === 'confirmation');
   const financeSummaryCard = message.cards?.find((c) => c.type === 'finance_summary') as
     | (ChatCardPayload & { data?: Record<string, unknown> })
     | undefined;
@@ -142,7 +142,7 @@ export const ChatStructuredCards: React.FC<ChatStructuredCardsProps> = ({
             card={confirmCard}
             status={message.confirmationStatus}
             disabled={disabled}
-            onResolve={(id, reject) => onResolveConfirmation?.(message.id, id, reject)}
+            onResolve={(id, reject, inputs) => onResolveConfirmation?.(message.id, id, reject, inputs)}
           />
         </SmoothCardEntrance>
       )}

@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"github.com/andrevmp/vito/backend/internal/platform/database"
@@ -25,9 +26,10 @@ type CreatePendingRequest struct {
 	Channel        string
 	ToolsetName    string
 	Operation      string
-	ArgumentsJSON  string
-	PreviewJSON    string
-	IdempotencyKey string
+	ArgumentsJSON   string
+	PreviewJSON     string
+	InputSchemaJSON string
+	IdempotencyKey  string
 	TaintedContext bool
 	TTL            time.Duration
 }
@@ -68,7 +70,7 @@ func (s *ConfirmationGateService) CreatePending(ctx context.Context, req *Create
 		// Checa se já existe item suspenso com a mesma idempotency key
 		query := `
 			SELECT id, user_id, thread_id, channel, toolset_name, operation,
-			       arguments_json, preview_json, idempotency_key, tainted_context,
+			       arguments_json, preview_json, COALESCE(input_schema_json, ''), idempotency_key, tainted_context,
 			       status, expires_at, resolved_at, execution_result_json, created_at
 			FROM pending_confirmations
 			WHERE user_id = ? AND idempotency_key = ? AND status = 'SUSPENDED'
@@ -92,19 +94,20 @@ func (s *ConfirmationGateService) CreatePending(ctx context.Context, req *Create
 	}
 
 	record := &PendingConfirmationRecord{
-		ID:             recordID,
-		UserID:         req.UserID,
-		ThreadID:       req.ThreadID,
-		Channel:        req.Channel,
-		ToolsetName:    req.ToolsetName,
-		Operation:      req.Operation,
-		ArgumentsJSON:  req.ArgumentsJSON,
-		PreviewJSON:    req.PreviewJSON,
-		IdempotencyKey: idempotencyKey,
-		TaintedContext: req.TaintedContext,
-		Status:         StatusSuspended,
-		ExpiresAt:      now.Add(ttl),
-		CreatedAt:      now,
+		ID:              recordID,
+		UserID:          req.UserID,
+		ThreadID:        req.ThreadID,
+		Channel:         req.Channel,
+		ToolsetName:     req.ToolsetName,
+		Operation:       req.Operation,
+		ArgumentsJSON:   req.ArgumentsJSON,
+		PreviewJSON:     req.PreviewJSON,
+		InputSchemaJSON: req.InputSchemaJSON,
+		IdempotencyKey:  idempotencyKey,
+		TaintedContext:  req.TaintedContext,
+		Status:          StatusSuspended,
+		ExpiresAt:       now.Add(ttl),
+		CreatedAt:       now,
 	}
 
 	return s.fsm.SuspendAction(ctx, record)
@@ -154,6 +157,71 @@ func (s *ConfirmationGateService) Resume(ctx context.Context, id, userID string)
 	return p, nil
 }
 
+// ResumeWithInputs mescla os inputs preenchidos pelo usuário na elicitação mid-tool e retoma em fast-path.
+func (s *ConfirmationGateService) ResumeWithInputs(ctx context.Context, id, userID string, inputs map[string]any) (*PendingConfirmationRecord, error) {
+	p, err := s.GetByID(ctx, id, userID)
+	if err != nil {
+		return nil, err
+	}
+	if p.Status == StatusResumed {
+		return nil, ErrConfirmationAlreadyResolved
+	}
+	if p.Status == StatusCancelled {
+		return nil, ErrConfirmationCancelled
+	}
+	if time.Now().After(p.ExpiresAt) {
+		_ = s.fsm.ExpireAction(ctx, id)
+		return nil, ErrConfirmationExpired
+	}
+
+	mergedJSON := mergeInputsIntoArgumentsJSON(p.ArgumentsJSON, inputs)
+	now := time.Now().UTC()
+	resBytes, _ := json.Marshal(map[string]any{"resumed_at": now, "inputs": inputs})
+
+	query := `
+		UPDATE pending_confirmations
+		SET arguments_json = ?, status = ?, resolved_at = ?, execution_result_json = ?
+		WHERE id = ? AND user_id = ? AND status = ?
+	`
+	affected, err := database.ExecuteQueuedWriteRows(ctx, func() (sql.Result, error) {
+		return s.db.ExecContext(ctx, query, mergedJSON, string(StatusResumed), now, string(resBytes), id, userID, string(StatusSuspended))
+	})
+	if err != nil {
+		return nil, err
+	}
+	if affected == 0 {
+		return nil, ErrConfirmationAlreadyResolved
+	}
+	p.ArgumentsJSON = mergedJSON
+	p.Status = StatusResumed
+	p.ResolvedAt = &now
+	return p, nil
+}
+
+func mergeInputsIntoArgumentsJSON(rawArgs string, inputs map[string]any) string {
+	if len(inputs) == 0 {
+		return rawArgs
+	}
+	argsMap := map[string]any{}
+	if strings.TrimSpace(rawArgs) != "" {
+		_ = json.Unmarshal([]byte(rawArgs), &argsMap)
+	}
+	for k, v := range inputs {
+		argsMap[k] = v
+	}
+	if nested, ok := argsMap["params"].(map[string]any); ok {
+		for k, v := range inputs {
+			nested[k] = v
+		}
+		argsMap["params"] = nested
+	}
+	encoded, err := json.Marshal(argsMap)
+	if err != nil {
+		return rawArgs
+	}
+	return string(encoded)
+}
+
 // Cancel cancela a confirmação pendente.
 func (s *ConfirmationGateService) Cancel(ctx context.Context, id, userID string) error {
 	return s.CancelWithReason(ctx, id, userID, "")
@@ -190,7 +258,7 @@ func (s *ConfirmationGateService) GetLatestPending(ctx context.Context, userID, 
 	now := time.Now().UTC()
 	query := `
 		SELECT id, user_id, thread_id, channel, toolset_name, operation,
-		       arguments_json, preview_json, idempotency_key, tainted_context,
+		       arguments_json, preview_json, COALESCE(input_schema_json, ''), idempotency_key, tainted_context,
 		       status, expires_at, resolved_at, execution_result_json, created_at
 		FROM pending_confirmations
 		WHERE user_id = ? AND (thread_id = ? OR ? = '') AND status = 'SUSPENDED' AND expires_at > ?
@@ -204,7 +272,7 @@ func (s *ConfirmationGateService) GetLatestPending(ctx context.Context, userID, 
 			// Fallback: busca qualquer pendência recente do usuário em outra thread (ex: iniciou no app e confirmou na voz)
 			queryAny := `
 				SELECT id, user_id, thread_id, channel, toolset_name, operation,
-				       arguments_json, preview_json, idempotency_key, tainted_context,
+				       arguments_json, preview_json, COALESCE(input_schema_json, ''), idempotency_key, tainted_context,
 				       status, expires_at, resolved_at, execution_result_json, created_at
 				FROM pending_confirmations
 				WHERE user_id = ? AND status = 'SUSPENDED' AND expires_at > ?

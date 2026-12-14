@@ -84,7 +84,12 @@ func (f *ADKLoopFacade) tryHandlePendingConfirmation(
 		}, true, nil
 	}
 
-	resumed, err := f.cfg.ConfirmationGate.Resume(ctx, pending.ID, userID)
+	var resumed *service.PendingConfirmationRecord
+	if len(req.ConfirmInputs) > 0 {
+		resumed, err = f.cfg.ConfirmationGate.ResumeWithInputs(ctx, pending.ID, userID, req.ConfirmInputs)
+	} else {
+		resumed, err = f.cfg.ConfirmationGate.Resume(ctx, pending.ID, userID)
+	}
 	if err != nil {
 		if req.ConfirmPendingID != "" {
 			return nil, true, err

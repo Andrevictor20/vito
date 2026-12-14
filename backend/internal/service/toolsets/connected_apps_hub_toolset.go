@@ -1,0 +1,351 @@
+package toolsets
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"strings"
+	"sync"
+
+	"github.com/andrevmp/vito/backend/internal/domain"
+	"github.com/andrevmp/vito/backend/internal/integrations/restengine"
+	"github.com/andrevmp/vito/backend/internal/integrations/vault"
+	"github.com/andrevmp/vito/backend/internal/mcp"
+)
+
+// HubActionSummary descreve uma ação descoberta progressivamente para o usuário.
+type HubActionSummary struct {
+	ActionID    string `json:"action_id"`
+	Provider    string `json:"provider"`
+	DisplayName string `json:"display_name"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	IsWrite     bool   `json:"is_write"`
+	Source      string `json:"source"` // "rest" | "mcp"
+}
+
+// HubActionDetail inclui o JSON Schema completo retornado por describe_action.
+type HubActionDetail struct {
+	HubActionSummary
+	JSONSchema map[string]any `json:"json_schema,omitempty"`
+}
+
+// ConnectedAppsHubToolset implementa descoberta progressiva e execução concorrente de apps secundários e MCPs.
+type ConnectedAppsHubToolset struct {
+	vaultSvc   *vault.VaultService
+	mcpAdapter *mcp.GenericRemoteMCPAdapter
+	manifests  map[string]*restengine.ConnectorManifest
+	scopeGuard domain.ScopeGuard
+	httpClient *http.Client
+}
+
+// NewConnectedAppsHubToolset cria o hub unificado de conectores declarativos e MCPs remotos.
+func NewConnectedAppsHubToolset(
+	vaultSvc *vault.VaultService,
+	mcpAdapter *mcp.GenericRemoteMCPAdapter,
+	manifests []*restengine.ConnectorManifest,
+	scopeGuard domain.ScopeGuard,
+) *ConnectedAppsHubToolset {
+	if mcpAdapter == nil {
+		mcpAdapter = mcp.NewGenericRemoteMCPAdapter()
+	}
+	byProvider := make(map[string]*restengine.ConnectorManifest, len(manifests))
+	for _, m := range manifests {
+		if m != nil {
+			byProvider[m.ProviderKey] = m
+		}
+	}
+	return &ConnectedAppsHubToolset{
+		vaultSvc:   vaultSvc,
+		mcpAdapter: mcpAdapter,
+		manifests:  byProvider,
+		scopeGuard: scopeGuard,
+	}
+}
+
+// SetHTTPClient injeta um *http.Client (útil para testes determinísticos).
+func (h *ConnectedAppsHubToolset) SetHTTPClient(c *http.Client) {
+	h.httpClient = c
+}
+
+func (h *ConnectedAppsHubToolset) Name() domain.ToolsetName {
+	return domain.ToolsetConnectedAppsHub
+}
+
+func (h *ConnectedAppsHubToolset) Description() string {
+	return "Hub progressivo para descobrir, inspecionar e executar ações em apps conectados e servidores MCP remotos."
+}
+
+func (h *ConnectedAppsHubToolset) IsWriteOperation(operation string, rawParams json.RawMessage) (bool, bool, map[string]any) {
+	if operation == "discover_actions" || operation == "describe_action" {
+		return false, false, map[string]any{"operation": operation}
+	}
+	// invoke_actions avalia chamada a chamada internamente via ScopeGuard/ConfirmationGate;
+	// se vier via confirmação explícita ou em chamada mista, deixa entrar para avaliação granular.
+	return false, false, map[string]any{"operation": operation}
+}
+
+func (h *ConnectedAppsHubToolset) Execute(ctx context.Context, execCtx *domain.ToolExecutionContext, operation string, rawParams json.RawMessage) (*domain.ToolExecutionResult, error) {
+	if execCtx == nil || strings.TrimSpace(execCtx.UserID) == "" {
+		return nil, fmt.Errorf("user_id obrigatório no connected_apps_hub")
+	}
+	switch operation {
+	case "discover_actions":
+		return h.discoverActions(ctx, execCtx.UserID, rawParams)
+	case "describe_action":
+		return h.describeAction(ctx, execCtx.UserID, rawParams)
+	case "invoke_actions":
+		return h.invokeActions(ctx, execCtx, rawParams)
+	default:
+		return nil, fmt.Errorf("operação desconhecida no connected_apps_hub: %s", operation)
+	}
+}
+
+func (h *ConnectedAppsHubToolset) discoverActions(ctx context.Context, userID string, rawParams json.RawMessage) (*domain.ToolExecutionResult, error) {
+	var params struct {
+		Query    string `json:"query"`
+		Provider string `json:"provider"`
+	}
+	if len(rawParams) > 0 {
+		_ = json.Unmarshal(rawParams, &params)
+	}
+	catalog, err := h.buildUserActionCatalog(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	q := strings.ToLower(strings.TrimSpace(params.Query))
+	provFilter := strings.ToLower(strings.TrimSpace(params.Provider))
+	var out []HubActionSummary
+	for _, entry := range catalog {
+		if provFilter != "" && strings.ToLower(entry.detail.Provider) != provFilter {
+			continue
+		}
+		if q != "" {
+			haystack := strings.ToLower(entry.detail.ActionID + " " + entry.detail.Description + " " + entry.detail.DisplayName)
+			if !strings.Contains(haystack, q) {
+				continue
+			}
+		}
+		out = append(out, entry.detail.HubActionSummary)
+	}
+	b, _ := json.Marshal(out)
+	return &domain.ToolExecutionResult{
+		Status:        "COMPLETED",
+		Data:          out,
+		SummaryForLLM: string(b),
+	}, nil
+}
+
+func (h *ConnectedAppsHubToolset) describeAction(ctx context.Context, userID string, rawParams json.RawMessage) (*domain.ToolExecutionResult, error) {
+	var params struct {
+		ActionID string `json:"action_id"`
+	}
+	if len(rawParams) > 0 {
+		_ = json.Unmarshal(rawParams, &params)
+	}
+	catalog, err := h.buildUserActionCatalog(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	entry, ok := catalog[strings.TrimSpace(params.ActionID)]
+	if !ok {
+		return nil, fmt.Errorf("ação %q não encontrada ou não conectada para o usuário", params.ActionID)
+	}
+	b, _ := json.Marshal(entry.detail)
+	return &domain.ToolExecutionResult{
+		Status:        "COMPLETED",
+		Data:          entry.detail,
+		SummaryForLLM: string(b),
+	}, nil
+}
+
+type hubInvokeCall struct {
+	ActionID string         `json:"action_id"`
+	Params   map[string]any `json:"params,omitempty"`
+}
+
+func (h *ConnectedAppsHubToolset) invokeActions(ctx context.Context, execCtx *domain.ToolExecutionContext, rawParams json.RawMessage) (*domain.ToolExecutionResult, error) {
+	var payload struct {
+		Calls []hubInvokeCall `json:"calls"`
+	}
+	if len(rawParams) > 0 {
+		_ = json.Unmarshal(rawParams, &payload)
+	}
+	if len(payload.Calls) == 0 {
+		// Suporte conveniente a chamada única direta {"action_id":..., "params":...}
+		var single hubInvokeCall
+		if json.Unmarshal(rawParams, &single) == nil && single.ActionID != "" {
+			payload.Calls = []hubInvokeCall{single}
+		}
+	}
+	if len(payload.Calls) == 0 {
+		return nil, fmt.Errorf("calls obrigatório em invoke_actions")
+	}
+
+	catalog, err := h.buildUserActionCatalog(ctx, execCtx.UserID)
+	if err != nil {
+		return nil, err
+	}
+
+	// Avalia autorização de todas as chamadas antes de executar qualquer uma
+	for _, call := range payload.Calls {
+		entry, ok := catalog[strings.TrimSpace(call.ActionID)]
+		if !ok {
+			return nil, fmt.Errorf("ação %q não conectada para o usuário", call.ActionID)
+		}
+		paramBytes, _ := json.Marshal(call.Params)
+		allowed, reason := h.evaluateCallScope(ctx, execCtx, call.ActionID, entry.detail.IsWrite, paramBytes)
+		if !allowed {
+			return &domain.ToolExecutionResult{
+				Status:               "AWAITING_USER_CONFIRMATION",
+				RequiresConfirmation: true,
+				SummaryForLLM:        fmt.Sprintf("Ação %s requer confirmação humana: %s", call.ActionID, reason),
+				Data: map[string]any{
+					"action_id": call.ActionID,
+					"reason":    reason,
+					"params":    call.Params,
+				},
+			}, nil
+		}
+	}
+
+	type callOutcome struct {
+		ActionID string `json:"action_id"`
+		Result   any    `json:"result,omitempty"`
+		Error    string `json:"error,omitempty"`
+	}
+	outcomes := make([]callOutcome, len(payload.Calls))
+	var wg sync.WaitGroup
+	for idx, call := range payload.Calls {
+		wg.Add(1)
+		go func(i int, c hubInvokeCall) {
+			defer wg.Done()
+			entry := catalog[strings.TrimSpace(c.ActionID)]
+			res, execErr := entry.exec(ctx, execCtx, c.Params)
+			if execErr != nil {
+				outcomes[i] = callOutcome{ActionID: c.ActionID, Error: execErr.Error()}
+				return
+			}
+			outcomes[i] = callOutcome{ActionID: c.ActionID, Result: res}
+		}(idx, call)
+	}
+	wg.Wait()
+
+	b, _ := json.Marshal(outcomes)
+	return &domain.ToolExecutionResult{
+		Status:        "COMPLETED",
+		Data:          outcomes,
+		SummaryForLLM: string(b),
+	}, nil
+}
+
+func (h *ConnectedAppsHubToolset) evaluateCallScope(ctx context.Context, execCtx *domain.ToolExecutionContext, actionID string, isWrite bool, rawParams json.RawMessage) (bool, string) {
+	if h.scopeGuard == nil {
+		return !isWrite || (execCtx != nil && execCtx.AutonomyLevel == "confirmed"), "confirmação necessária"
+	}
+	if pa, ok := h.scopeGuard.(domain.ParameterAwareScopeGuard); ok {
+		dec, reason := pa.EvaluateAction(ctx, execCtx, actionID, isWrite, rawParams)
+		return dec == domain.PolicyAllow, reason
+	}
+	return h.scopeGuard.CanExecute(ctx, execCtx, actionID, isWrite)
+}
+
+type hubCatalogEntry struct {
+	detail HubActionDetail
+	exec   func(ctx context.Context, execCtx *domain.ToolExecutionContext, params map[string]any) (any, error)
+}
+
+func (h *ConnectedAppsHubToolset) buildUserActionCatalog(ctx context.Context, userID string) (map[string]hubCatalogEntry, error) {
+	catalog := make(map[string]hubCatalogEntry)
+	if h.vaultSvc == nil {
+		return catalog, nil
+	}
+
+	accounts, err := h.vaultSvc.ListAccounts(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	for _, acc := range accounts {
+		manifest, ok := h.manifests[acc.ProviderKey]
+		if !ok {
+			continue
+		}
+		ts := restengine.NewDeclarativeToolset(manifest, h.vaultSvc, h.httpClient)
+		for _, op := range manifest.Operations {
+			actionID := manifest.ProviderKey + ":" + op.Name
+			isWrite, _, _ := ts.IsWriteOperation(op.Name, nil)
+			opName := op.Name
+			catalog[actionID] = hubCatalogEntry{
+				detail: HubActionDetail{
+					HubActionSummary: HubActionSummary{
+						ActionID:    actionID,
+						Provider:    manifest.ProviderKey,
+						DisplayName: manifest.DisplayName,
+						Name:        op.Name,
+						Description: op.Description,
+						IsWrite:     isWrite,
+						Source:      "rest",
+					},
+					JSONSchema: op.JSONSchema,
+				},
+				exec: func(c context.Context, eCtx *domain.ToolExecutionContext, p map[string]any) (any, error) {
+					pb, _ := json.Marshal(p)
+					res, err := ts.Execute(c, eCtx, opName, pb)
+					if err != nil {
+						return nil, err
+					}
+					return res.Data, nil
+				},
+			}
+		}
+	}
+
+	servers, err := h.vaultSvc.ListMCPServers(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	for _, srv := range servers {
+		var cachedTools []mcp.RemoteToolSpec
+		if srv.CachedToolsJSON != "" && srv.CachedToolsJSON != "[]" {
+			_ = json.Unmarshal([]byte(srv.CachedToolsJSON), &cachedTools)
+		}
+		authHeader := ""
+		if srv.AccountID != "" {
+			if creds, credErr := h.vaultSvc.GetDecryptedCredentialsByAccountID(ctx, srv.AccountID, userID); credErr == nil {
+				authHeader = creds["auth_header"]
+			}
+		}
+		cfg := mcp.RemoteServerConfig{Slug: srv.Slug, URL: srv.URL, AuthHeader: authHeader}
+		if len(cachedTools) == 0 {
+			if tools, listErr := h.mcpAdapter.ListTools(ctx, cfg); listErr == nil {
+				cachedTools = tools
+			}
+		}
+		for _, tSpec := range cachedTools {
+			actionID := "mcp:" + srv.Slug + ":" + tSpec.Name
+			isWrite, _ := mcp.ClassifyMCPToolWrite(tSpec)
+			toolName := tSpec.Name
+			catalog[actionID] = hubCatalogEntry{
+				detail: HubActionDetail{
+					HubActionSummary: HubActionSummary{
+						ActionID:    actionID,
+						Provider:    srv.Slug,
+						DisplayName: srv.DisplayName,
+						Name:        tSpec.Name,
+						Description: tSpec.Description,
+						IsWrite:     isWrite,
+						Source:      "mcp",
+					},
+					JSONSchema: tSpec.InputSchema,
+				},
+				exec: func(c context.Context, _ *domain.ToolExecutionContext, p map[string]any) (any, error) {
+					return h.mcpAdapter.CallTool(c, cfg, toolName, p)
+				},
+			}
+		}
+	}
+
+	return catalog, nil
+}

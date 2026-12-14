@@ -22,6 +22,23 @@ const (
 	ToolsetBrowserAutomation ToolsetName = "browser_automation"
 	ToolsetGoogleWorkspace   ToolsetName = "google_workspace"
 	ToolsetDailyUtilities    ToolsetName = "daily_utilities"
+	ToolsetConnectedAppsHub  ToolsetName = "connected_apps_hub"
+	ToolsetTelegram          ToolsetName = "telegram_bot"
+	ToolsetNotion            ToolsetName = "notion_workspace"
+	ToolsetLinear            ToolsetName = "linear_mcp"
+	ToolsetSlack             ToolsetName = "slack_workspace"
+	ToolsetMapsCommute       ToolsetName = "maps_commute"
+	ToolsetOutlook           ToolsetName = "outlook_assistant"
+	ToolsetTrello            ToolsetName = "trello_board"
+)
+
+// PolicyDecision representa o veredito granular de aprovação por parâmetro (Plano 08 - Bloco 0).
+type PolicyDecision string
+
+const (
+	PolicyAllow           PolicyDecision = "allow"
+	PolicyRequireApproval PolicyDecision = "require_approval"
+	PolicyDeny            PolicyDecision = "deny"
 )
 
 // ToolExecutionContext carrega metadados de segurança e Taint Tracking do turno atual.
@@ -75,6 +92,7 @@ type ToolExecutionResult struct {
 	TaintSourceLabel      string         `json:"taint_source_label,omitempty"`
 	RequiresConfirmation  bool           `json:"requires_confirmation,omitempty"`
 	PendingConfirmationID string         `json:"pending_confirmation_id,omitempty"`
+	InputSchemaJSON       string         `json:"input_schema_json,omitempty"`
 }
 
 // SearchSource representa uma fonte verificável retornada por web_and_vertical_search.
@@ -86,14 +104,15 @@ type SearchSource struct {
 
 // ChatCard representa um card estruturado renderizável no chat (Mobile e Desktop).
 type ChatCard struct {
-	ID          string `json:"id"`
-	Type        string `json:"type"` // "event", "todo", "booking", "meeting", "trigger", "pending", "gmail", "whatsapp"
-	Title       string `json:"title"`
-	Subtitle    string `json:"subtitle,omitempty"`
-	ActionLabel string `json:"action_label,omitempty"`
-	ActionValue string `json:"action_value,omitempty"`
-	Confirm     bool   `json:"confirm,omitempty"`
-	Dismiss     bool   `json:"dismiss,omitempty"`
+	ID          string         `json:"id"`
+	Type        string         `json:"type"` // "event", "todo", "booking", "meeting", "trigger", "pending", "gmail", "whatsapp"
+	Title       string         `json:"title"`
+	Subtitle    string         `json:"subtitle,omitempty"`
+	ActionLabel string         `json:"action_label,omitempty"`
+	ActionValue string         `json:"action_value,omitempty"`
+	Confirm     bool           `json:"confirm,omitempty"`
+	Dismiss     bool           `json:"dismiss,omitempty"`
+	InputSchema map[string]any `json:"input_schema,omitempty"`
 }
 
 // DomainToolset é a interface implementada por cada uma das 9 Macro-Ferramentas.
@@ -118,6 +137,12 @@ type ScopeGuard interface {
 	IsTainted(ctx context.Context, turnID string) bool
 }
 
+// ParameterAwareScopeGuard estende ScopeGuard para avaliar parâmetros reais em tempo de chamada.
+type ParameterAwareScopeGuard interface {
+	ScopeGuard
+	EvaluateAction(ctx context.Context, execCtx *ToolExecutionContext, operation string, isWrite bool, rawParams json.RawMessage) (PolicyDecision, string)
+}
+
 // ConversationHistoryItem representa uma mensagem passada enviada pelo cliente.
 type ConversationHistoryItem struct {
 	Role    string `json:"role"`
@@ -137,6 +162,7 @@ type UnifiedAssistantRequest struct {
 	EffortOverride       string                    `json:"effort_override,omitempty"`
 	ConfirmPendingID     string                    `json:"confirm_pending_id,omitempty"`
 	RejectPendingID      string                    `json:"reject_pending_id,omitempty"`
+	ConfirmInputs        map[string]any            `json:"confirm_inputs,omitempty"`
 	QuotedContext        string                    `json:"quoted_context,omitempty"`
 	ImageB64             string                    `json:"image_b64,omitempty"`
 	ImageMime            string                    `json:"image_mime,omitempty"`

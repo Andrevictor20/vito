@@ -131,6 +131,37 @@ type UtilGenerateImageArgs struct {
 	AspectRatio string `json:"aspect_ratio,omitempty" jsonschema:"Proporção opcional (1:1, 16:9, 9:16)."`
 }
 
+// --- Schemas tipados para Connected Apps Hub (Plano 08 - Bloco 0) ---
+
+type HubDiscoverActionsArgs struct {
+	Query    string `json:"query,omitempty" jsonschema:"Termo opcional para filtrar ações disponíveis."`
+	Provider string `json:"provider,omitempty" jsonschema:"Chave opcional do provedor/servidor MCP."`
+}
+
+type HubDescribeActionArgs struct {
+	ActionID string `json:"action_id" jsonschema:"Identificador canônico da ação retornado por hub_discover_actions."`
+}
+
+type HubInvokeCall struct {
+	ActionID string         `json:"action_id" jsonschema:"Identificador canônico da ação."`
+	Params   map[string]any `json:"params,omitempty" jsonschema:"Parâmetros de entrada da ação."`
+}
+
+type HubInvokeActionsArgs struct {
+	Calls []HubInvokeCall `json:"calls" jsonschema:"Lista de chamadas a executar no hub de aplicativos conectados."`
+}
+
+// --- Schemas tipados para Telegram Bot (Plano 08 - Bloco 1) ---
+
+type TelegramSendOwnerBriefingArgs struct {
+	Text string `json:"text" jsonschema:"Texto em Markdown a enviar ao proprietário autorizado no Telegram."`
+}
+
+type TelegramSendMessageArgs struct {
+	TargetChatID string `json:"target_chat_id,omitempty" jsonschema:"Chat ID de destino (opcional; se omitido, envia ao proprietário)."`
+	Text         string `json:"text" jsonschema:"Texto da mensagem a enviar no Telegram."`
+}
+
 var plano14AtomicSpecs = []AtomicToolSpec{
 	// Browser Automation (Onda A1)
 	{AtomicName: "browser_open", ToolsetName: domain.ToolsetBrowserAutomation, Operation: "open", Description: "Abre uma URL dinâmica/SPA no navegador interativo e extrai texto e contagem de elementos.", ActionKey: "browser:read"},
@@ -158,6 +189,13 @@ var plano14AtomicSpecs = []AtomicToolSpec{
 	{AtomicName: "util_exchange_rate", ToolsetName: domain.ToolsetDailyUtilities, Operation: "exchange_rate", Description: "Converte valores entre moedas usando cotação de câmbio real atualizada.", ActionKey: "util:read"},
 	{AtomicName: "util_quick_reminder", ToolsetName: domain.ToolsetDailyUtilities, Operation: "quick_reminder", Description: "Agenda um lembrete rápido pontual em X minutos ou em um horário exato.", ActionKey: "util:remind"},
 	{AtomicName: "util_generate_image", ToolsetName: domain.ToolsetDailyUtilities, Operation: "generate_image", Description: "Gera uma imagem usando exclusivamente a chave BYOK configurada pelo usuário.", ActionKey: "util:image"},
+	// Connected Apps Hub (Plano 08 - Bloco 0)
+	{AtomicName: "hub_discover_actions", ToolsetName: domain.ToolsetConnectedAppsHub, Operation: "discover_actions", Description: "Lista ações disponíveis nos aplicativos conectados e servidores MCP do usuário.", ActionKey: "hub:read"},
+	{AtomicName: "hub_describe_action", ToolsetName: domain.ToolsetConnectedAppsHub, Operation: "describe_action", Description: "Inspeciona o schema JSON e detalhes de uma ação específica do hub de aplicativos.", ActionKey: "hub:read"},
+	{AtomicName: "hub_invoke_actions", ToolsetName: domain.ToolsetConnectedAppsHub, Operation: "invoke_actions", Description: "Executa uma ou mais ações nos aplicativos conectados ou servidores MCP do usuário.", ActionKey: "hub:invoke"},
+	// Telegram Bot (Plano 08 - Bloco 1)
+	{AtomicName: "telegram_send_owner_briefing", ToolsetName: domain.ToolsetTelegram, Operation: "send_owner_briefing", Description: "Envia aviso ou briefing diretamente ao proprietário no Telegram.", ActionKey: "tg:notify"},
+	{AtomicName: "telegram_send_message", ToolsetName: domain.ToolsetTelegram, Operation: "send_message", Description: "Envia mensagem via Telegram (envio para terceiros sempre exige confirmação humana).", ActionKey: "tg:send"},
 }
 
 func (b *ToolsetBridge) buildPlano14TypedTool(spec AtomicToolSpec, ts domain.DomainToolset) (tool.Tool, bool, error) {
@@ -227,6 +265,21 @@ func (b *ToolsetBridge) buildPlano14TypedTool(spec AtomicToolSpec, ts domain.Dom
 		return ft, true, err
 	case "util_generate_image":
 		ft, err := newTypedAtomicTool[UtilGenerateImageArgs](b, spec, ts)
+		return ft, true, err
+	case "hub_discover_actions":
+		ft, err := newTypedAtomicTool[HubDiscoverActionsArgs](b, spec, ts)
+		return ft, true, err
+	case "hub_describe_action":
+		ft, err := newTypedAtomicTool[HubDescribeActionArgs](b, spec, ts)
+		return ft, true, err
+	case "hub_invoke_actions":
+		ft, err := newTypedAtomicTool[HubInvokeActionsArgs](b, spec, ts)
+		return ft, true, err
+	case "telegram_send_owner_briefing":
+		ft, err := newTypedAtomicTool[TelegramSendOwnerBriefingArgs](b, spec, ts)
+		return ft, true, err
+	case "telegram_send_message":
+		ft, err := newTypedAtomicTool[TelegramSendMessageArgs](b, spec, ts)
 		return ft, true, err
 	default:
 		return nil, false, nil

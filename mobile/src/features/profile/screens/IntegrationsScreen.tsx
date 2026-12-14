@@ -19,6 +19,8 @@ import { VitoSheet } from '../../../components/ui/VitoSheet';
 import { CalendarSyncSettingsModal } from '../components/CalendarSyncSettingsModal';
 import { GmailConnectModal } from '../components/GmailConnectModal';
 import { WhatsAppConnectModal } from '../components/WhatsAppConnectModal';
+import { GenericConnectSheet } from '../components/GenericConnectSheet';
+import type { IntegrationProviderSpec } from '../../../types';
 import { integrationsStyles as styles } from './IntegrationsScreen.styles';
 
 interface IntegrationItem {
@@ -32,6 +34,7 @@ interface IntegrationItem {
   comingSoon?: boolean;
   actions: string[];
   detailSub?: string;
+  vaultSpec?: IntegrationProviderSpec;
 }
 
 const SOON_ITEMS: IntegrationItem[] = [];
@@ -53,6 +56,9 @@ export const IntegrationsScreen: React.FC = () => {
   const [calModal, setCalModal] = useState(false);
   const [gmailModal, setGmailModal] = useState(false);
   const [waModal, setWaModal] = useState(false);
+  const [vaultProviders, setVaultProviders] = useState<IntegrationProviderSpec[]>([]);
+  const [mcpServers, setMcpServers] = useState<Array<{ id: string; slug: string; display_name: string; url: string }>>([]);
+  const [vaultSheetProvider, setVaultSheetProvider] = useState<IntegrationProviderSpec | null>(null);
   const [toast, setToast] = useState('');
 
   const showToast = (msg: string) => {
@@ -61,11 +67,13 @@ export const IntegrationsScreen: React.FC = () => {
   };
 
   const loadStatuses = useCallback(async () => {
-    const [cals, gm, ws, wa] = await Promise.all([
+    const [cals, gm, ws, wa, vp, mcps] = await Promise.all([
       calendarSyncService.listIntegrations().catch(() => []),
       api.getGmailStatus().catch(() => ({ connected: false })),
       api.getWorkspaceStatus().catch(() => ({ connected: false })),
       api.getWhatsAppStatus().catch(() => ({ status: 'disconnected' })),
+      api.listIntegrationProviders().catch(() => []),
+      api.listMCPServers().catch(() => []),
     ]);
     setCalConnected(Array.isArray(cals) && cals.some((c) => c.status === 'active'));
     setGmailConnected(Boolean(gm?.connected));
@@ -73,6 +81,8 @@ export const IntegrationsScreen: React.FC = () => {
     setWorkspaceConnected(Boolean(ws?.connected));
     setWorkspaceEmail((ws as { email?: string })?.email || '');
     setWaConnected(wa?.status === 'connected');
+    setVaultProviders(Array.isArray(vp) ? vp : []);
+    setMcpServers(Array.isArray(mcps) ? mcps : []);
   }, []);
 
   useEffect(() => {
@@ -125,11 +135,23 @@ export const IntegrationsScreen: React.FC = () => {
         detailSub: workspaceEmail ? `${workspaceEmail} · Docs, Sheets e Drive ativos` : 'Documentos, planilhas e Drive',
         actions: ['Buscar no Drive', 'Criar Google Docs', 'Atualizar Sheets'],
       },
+      ...vaultProviders.map((vp): IntegrationItem => ({
+        id: vp.provider_key,
+        name: vp.display_name,
+        desc: vp.description,
+        category: (vp.category as IntegrationItem['category']) || 'Projetos',
+        icon: 'extension',
+        color: '#2563eb',
+        connected: Boolean(vp.connected),
+        detailSub: vp.account_label ? `${vp.account_label} · ${vp.health_status || 'ativo'}` : vp.description,
+        actions: ['Descoberta no Hub', 'Execução via Vito'],
+        vaultSpec: vp,
+      })),
     ],
-    [calConnected, gmailConnected, gmailEmail, workspaceConnected, workspaceEmail, waConnected]
+    [calConnected, gmailConnected, gmailEmail, workspaceConnected, workspaceEmail, waConnected, vaultProviders]
   );
 
-  const categories = ['Todas', 'Agenda', 'E-mail', 'Mensagens', 'Arquivos'];
+  const categories = ['Todas', 'Agenda', 'E-mail', 'Mensagens', 'Mapas', 'Projetos', 'Arquivos'];
   const q = query.trim().toLowerCase();
   const matches = (it: IntegrationItem) =>
     (selectedCat === 'Todas' || it.category === selectedCat) &&
@@ -142,6 +164,10 @@ export const IntegrationsScreen: React.FC = () => {
 
   const handleConnectAction = async (app: IntegrationItem) => {
     setActiveApp(null);
+    if (app.vaultSpec) {
+      setVaultSheetProvider(app.vaultSpec);
+      return;
+    }
     if (app.id === 'gcal') return setCalModal(true);
     if (app.id === 'gmail') return setGmailModal(true);
     if (app.id === 'wa') return setWaModal(true);
@@ -288,6 +314,34 @@ export const IntegrationsScreen: React.FC = () => {
         {connectedList.length === 0 && availableList.length === 0 && (
           <Text style={[styles.empty, { color: colors.muted }]}>Nenhuma integração encontrada.</Text>
         )}
+
+        {mcpServers.length > 0 && (
+          <View style={styles.section}>
+            <View style={styles.secHeader}>
+              <Text style={[styles.secTitle, { color: colors.ink }]}>Servidores MCP conectados</Text>
+              <Text style={[styles.secCount, { color: colors.muted }]}>{mcpServers.length}</Text>
+            </View>
+            <View style={[styles.card, { backgroundColor: colors.surf, borderColor: colors.line }]}>
+              {mcpServers.map((srv, idx) => (
+                <View key={srv.id} style={[styles.row, idx > 0 && { borderTopWidth: 0.5, borderTopColor: colors.line }]}>
+                  <View style={styles.rowText}>
+                    <Text style={[styles.rowTitle, { color: colors.ink }]}>{srv.display_name}</Text>
+                    <Text style={[styles.rowSub, { color: colors.muted }]} numberOfLines={1}>{srv.url}</Text>
+                  </View>
+                  <TouchableOpacity
+                    onPress={async () => {
+                      await api.deleteMCPServer(srv.id).catch(() => {});
+                      await loadStatuses();
+                      showToast(`${srv.display_name} removido`);
+                    }}
+                  >
+                    <Text style={{ color: colors.red, fontSize: 12, fontWeight: '600' }}>Remover</Text>
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </View>
+          </View>
+        )}
       </ScrollView>
 
       {!!toast && (
@@ -404,6 +458,15 @@ export const IntegrationsScreen: React.FC = () => {
         visible={waModal}
         onClose={() => { setWaModal(false); loadStatuses(); }}
         onStatusChanged={loadStatuses}
+      />
+      <GenericConnectSheet
+        visible={!!vaultSheetProvider}
+        provider={vaultSheetProvider}
+        onClose={() => setVaultSheetProvider(null)}
+        onConnected={(msg) => {
+          void loadStatuses();
+          showToast(msg);
+        }}
       />
     </SafeAreaView>
   );

@@ -162,13 +162,16 @@ export async function consumeSSEStream(
 
 export function buildAssistantConfirmPayload(
   pendingId: string,
-  options?: { reject?: boolean; reason?: string; threadId?: string }
+  options?: { reject?: boolean; reason?: string; threadId?: string; confirmInputs?: Record<string, unknown> }
 ): Record<string, unknown> {
   return {
     pending_id: pendingId,
     ...(options?.reject !== undefined ? { reject: options.reject } : {}),
     ...(options?.reason ? { reason: options.reason } : {}),
     ...(options?.threadId ? { thread_id: options.threadId } : {}),
+    ...(options?.confirmInputs && Object.keys(options.confirmInputs).length > 0
+      ? { confirm_inputs: options.confirmInputs }
+      : {}),
   };
 }
 

@@ -342,11 +342,12 @@ export function useChatMessages(
   );
 
   const resolveConfirmation = useCallback(
-    async (messageId: string, pendingId: string, reject: boolean) => {
+    async (messageId: string, pendingId: string, reject: boolean, inputs?: Record<string, unknown>) => {
       if (!pendingId) return;
       const res = await api.assistantConfirm(pendingId, {
         reject,
         threadId: activeRef.current || activeSessionId,
+        confirmInputs: inputs,
       });
       const vitoMsg = buildAssistantMessage(
         'vito-confirm',

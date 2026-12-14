@@ -1,0 +1,73 @@
+{
+  "provider_key": "slack",
+  "toolset_name": "slack_workspace",
+  "display_name": "Slack",
+  "base_url": "https://slack.com/api",
+  "auth": {
+    "type": "bearer",
+    "secret_key": "bot_token"
+  },
+  "operations": [
+    {
+      "name": "slack_search_messages",
+      "description": "Pesquisa mensagens em canais do Slack por termo.",
+      "method": "GET",
+      "path": "/search.messages",
+      "kind": "read",
+      "query_params": {
+        "query": "{{query}}",
+        "count": "{{count}}"
+      },
+      "json_schema": {
+        "type": "object",
+        "required": ["query"],
+        "properties": {
+          "query": { "type": "string", "description": "Termo de pesquisa no Slack" },
+          "count": { "type": "string", "description": "Quantidade máxima de mensagens" }
+        }
+      },
+      "bot_action_key": "slack:read",
+      "bot_label": "Pesquisar mensagens no Slack"
+    },
+    {
+      "name": "slack_read_channel",
+      "description": "Lê as mensagens recentes de um canal do Slack.",
+      "method": "GET",
+      "path": "/conversations.history",
+      "kind": "read",
+      "query_params": {
+        "channel": "{{channel}}",
+        "limit": "{{limit}}"
+      },
+      "json_schema": {
+        "type": "object",
+        "required": ["channel"],
+        "properties": {
+          "channel": { "type": "string", "description": "ID do canal no Slack (ex.: C012345)" },
+          "limit": { "type": "string", "description": "Número de mensagens recentes" }
+        }
+      },
+      "bot_action_key": "slack:read",
+      "bot_label": "Ler histórico de canal no Slack"
+    },
+    {
+      "name": "slack_post_message",
+      "description": "Envia uma mensagem para um canal ou thread no Slack (sempre exige aprovação humana).",
+      "method": "POST",
+      "path": "/chat.postMessage",
+      "kind": "always_ask",
+      "body_template": "{\"channel\":\"{{channel}}\",\"text\":\"{{text}}\",\"thread_ts\":\"{{thread_ts}}\"}",
+      "json_schema": {
+        "type": "object",
+        "required": ["channel", "text"],
+        "properties": {
+          "channel": { "type": "string", "description": "ID do canal de destino" },
+          "text": { "type": "string", "description": "Texto da mensagem" },
+          "thread_ts": { "type": "string", "description": "Timestamp da thread opcional" }
+        }
+      },
+      "bot_action_key": "slack:post",
+      "bot_label": "Enviar mensagem no Slack"
+    }
+  ]
+}

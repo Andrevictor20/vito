@@ -58,10 +58,14 @@ func BuildAgentTopologyWithOptions(llm model.LLM, bridge *ToolsetBridge, opts To
 			domain.ToolsetCalendar,
 			domain.ToolsetTaskPending,
 			domain.ToolsetMeetingBooking,
+			domain.ToolsetMapsCommute,
 		)
 		commsTools = bridge.BuildDomainTools(
 			domain.ToolsetWhatsApp,
 			domain.ToolsetGmail,
+			domain.ToolsetTelegram,
+			domain.ToolsetSlack,
+			domain.ToolsetOutlook,
 		)
 		financeTools = bridge.BuildDomainTools(
 			domain.ToolsetFinance,
@@ -74,6 +78,10 @@ func BuildAgentTopologyWithOptions(llm model.LLM, bridge *ToolsetBridge, opts To
 			domain.ToolsetMemoryProfile,
 			domain.ToolsetGoogleWorkspace,
 			domain.ToolsetDailyUtilities,
+			domain.ToolsetConnectedAppsHub,
+			domain.ToolsetNotion,
+			domain.ToolsetLinear,
+			domain.ToolsetTrello,
 		)
 		botsTools = bridge.BuildDomainTools(
 			domain.ToolsetBots,

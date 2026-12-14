@@ -130,6 +130,7 @@ func main() {
 	}
 	syncSvc.RegisterProvider(providers.NewGoogleProvider(googleCalCfg))
 	syncSvc.RegisterProvider(providers.NewAppleCalDAVProvider(providers.AppleCalDAVConfig{}))
+	syncSvc.RegisterProvider(providers.NewOutlookSyncProvider(cfg.MicrosoftClientID, cfg.MicrosoftClientSecret, nil))
 	calSvc.SetSyncPusher(syncSvc)
 
 	// Worker em segundo plano para lembretes de compromissos (iniciado após wiring cognitivo)
@@ -301,6 +302,9 @@ func main() {
 		}
 		agentSys.StreamHandler.SetTTSService(ttsSvc)
 	}
+	if agentSys.TelegramSvc != nil && whisperTranscriber != nil {
+		agentSys.TelegramSvc.SetTranscriber(whisperTranscriber)
+	}
 	defer agentSys.TraceRecorder.Close()
 	defer agentSys.ConsolidationWorker.Stop()
 
@@ -326,6 +330,14 @@ func main() {
 		triggerWorker.SetEvaluator(botRunner)
 	}
 	inboxSys := setupInboxComplianceSubsystem(db, cognitiveRes.BudgetSvc, agentSys, todoRepo)
+
+	if agentSys.CommuteSvc != nil {
+		reminderWorker.SetCommuteEvaluator(agentSys.CommuteSvc)
+	}
+	if agentSys.SlackManager != nil {
+		agentSys.SlackManager.Start()
+		defer agentSys.SlackManager.Stop()
+	}
 
 	// Inicia workers proativos somente após AttentionBudgetService e inboxRecorder estarem conectados.
 	reminderWorker.Start()
@@ -391,6 +403,8 @@ func main() {
 		WhatsAppHandler:         whatsappHandler,
 		GmailHandler:            gmailHandler,
 		WorkspaceHandler:        workspaceHandler,
+		VaultHandler:            agentSys.VaultHandler,
+		TelegramHandler:         agentSys.TelegramHandler,
 		WhatsAppAuthHandler:     whatsappAuthHandler,
 		VoiceHandler:            voiceStreamHandler,
 		VoiceTTSHandler:         voiceTTSHandler,

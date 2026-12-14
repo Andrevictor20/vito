@@ -170,6 +170,9 @@ func inferRelevantToolsets(lower string) []domain.ToolsetName {
 	if containsAnyCue(lower, "whatsapp", "zap", "mensagem", "e-mail", "email", "gmail") {
 		add(domain.ToolsetWhatsApp, domain.ToolsetGmail)
 	}
+	if containsAnyCue(lower, "telegram", "tg") {
+		add(domain.ToolsetTelegram)
+	}
 	if containsAnyCue(lower, "pesquis", "cotação", "cotacao", "notícia", "noticia", "selic", "dólar", "dolar", "http", "site", "página", "pagina", "naveg", "compar") {
 		add(domain.ToolsetWebSearch, domain.ToolsetBrowserAutomation)
 	}
@@ -178,6 +181,27 @@ func inferRelevantToolsets(lower string) []domain.ToolsetName {
 	}
 	if containsAnyCue(lower, "clima", "tempo", "chuva", "previsão", "previsao", "calcul", "juros", "parcela", "conver", "câmbio", "cambio", "lembrete", "imagem", "gere uma imagem") {
 		add(domain.ToolsetDailyUtilities)
+	}
+	if containsAnyCue(lower, "notion") {
+		add(domain.ToolsetNotion)
+	}
+	if containsAnyCue(lower, "linear", "issue", "ticket") {
+		add(domain.ToolsetLinear)
+	}
+	if containsAnyCue(lower, "slack", "canal") {
+		add(domain.ToolsetSlack)
+	}
+	if containsAnyCue(lower, "maps", "trânsito", "transito", "rota", "deslocamento", "tráfego", "trafego") {
+		add(domain.ToolsetMapsCommute)
+	}
+	if containsAnyCue(lower, "outlook", "microsoft", "teams", "365") {
+		add(domain.ToolsetOutlook)
+	}
+	if containsAnyCue(lower, "trello", "kanban", "quadro", "cartão", "cartao") {
+		add(domain.ToolsetTrello)
+	}
+	if containsAnyCue(lower, "mcp", "integra", "conecta") {
+		add(domain.ToolsetConnectedAppsHub)
 	}
 	if containsAnyCue(lower, "bot", "rotina", "vigília", "vigilia", "radar") {
 		add(domain.ToolsetBots)

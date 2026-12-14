@@ -143,6 +143,19 @@ export interface DestructiveConfirmation {
   confirm_prompt: string;
 }
 
+export interface ChatCardInputSchemaProperty {
+  type?: string;
+  title?: string;
+  description?: string;
+  enum?: string[];
+}
+
+export interface ChatCardInputSchema {
+  type?: string;
+  required?: string[];
+  properties?: Record<string, ChatCardInputSchemaProperty>;
+}
+
 export interface ChatCardPayload {
   id?: string;
   type?: string;
@@ -152,6 +165,34 @@ export interface ChatCardPayload {
   action_value?: string;
   confirm?: boolean;
   dismiss?: boolean;
+  input_schema?: ChatCardInputSchema;
+}
+
+export interface IntegrationProviderFieldSpec {
+  key: string;
+  label: string;
+  type: 'text' | 'password' | 'url' | 'select';
+  required: boolean;
+  placeholder?: string;
+  help?: string;
+  secret?: boolean;
+  options?: string[];
+}
+
+export interface IntegrationProviderSpec {
+  provider_key: string;
+  display_name: string;
+  category: string;
+  description: string;
+  auth_method: 'oauth2' | 'secrets' | 'mcp_oauth' | 'mcp_remote';
+  fields?: IntegrationProviderFieldSpec[];
+  instructions?: string[];
+  available: boolean;
+  connected?: boolean;
+  account_id?: string;
+  account_label?: string;
+  health_status?: string;
+  metadata?: Record<string, unknown>;
 }
 
 export interface AssistantChatResponse {

@@ -12,6 +12,10 @@ import (
 	"github.com/andrevmp/vito/backend/internal/finance"
 	"github.com/andrevmp/vito/backend/internal/gmail"
 	"github.com/andrevmp/vito/backend/internal/gworkspace"
+	"github.com/andrevmp/vito/backend/internal/integrations/maps"
+	"github.com/andrevmp/vito/backend/internal/integrations/slack"
+	"github.com/andrevmp/vito/backend/internal/integrations/telegram"
+	"github.com/andrevmp/vito/backend/internal/integrations/vault"
 	"github.com/andrevmp/vito/backend/internal/tasks"
 	"github.com/andrevmp/vito/backend/internal/utilities"
 	"github.com/andrevmp/vito/backend/internal/whatsapp"
@@ -56,6 +60,12 @@ type AgentSubsystem struct {
 	FinanceSvc          *finance.FinanceService
 	FinanceLimitSvc     *finance.FinanceLimitService
 	MiniLaya            minilaya.DecisionEngine
+	VaultSvc            *vault.VaultService
+	VaultHandler        *vault.IntegrationsVaultHandler
+	TelegramSvc         *telegram.TelegramBotService
+	TelegramHandler     *telegram.TelegramWebhookHandler
+	SlackManager        *slack.SlackSocketManager
+	CommuteSvc          *maps.CommuteService
 }
 
 // setupAgentSubsystem instancia e orquestra o cérebro único do assistente, ferramentas e memória.
@@ -190,6 +200,7 @@ func setupAgentSubsystem(
 		wsStore := gworkspace.NewTokenStore(db, cfg.DataEncryptionKey, cfg.GoogleClientID, cfg.GoogleClientSecret)
 		registry.Register(gworkspace.NewGoogleWorkspaceToolset(wsStore, nil))
 	}
+	intRT := setupIntegrationsSubsystem(cfg, db, scopeGuard, registry)
 
 	// 4. Pool de Modelos ADK v2 do Servidor (divisão por papel: fast + reasoning + OpenRouter + Groq)
 	var serverPool []adkengine.ServerPoolEntry
@@ -370,6 +381,12 @@ func setupAgentSubsystem(
 		if waSvc != nil {
 			waSvc.SetAgentLoop(adkFacade)
 		}
+		if intRT.TelegramSvc != nil {
+			intRT.TelegramSvc.SetAssistantEngine(adkFacade)
+		}
+		if intRT.SlackManager != nil {
+			intRT.SlackManager.SetAssistantEngine(adkFacade)
+		}
 		log.Println("🧠 [Google ADK v2] Motor ADKLoopFacade inicializado e conectado aos canais Mobile, Desktop, Voz e WhatsApp.")
 	} else if adkErr != nil {
 		log.Printf("⚠️ [Google ADK v2] Falha ao inicializar ADKLoopFacade: %v", adkErr)
@@ -404,5 +421,11 @@ func setupAgentSubsystem(
 		FinanceSvc:          finSvc,
 		FinanceLimitSvc:     finLimitSvc,
 		MiniLaya:            miniLayaEng,
+		VaultSvc:            intRT.VaultSvc,
+		VaultHandler:        intRT.VaultHandler,
+		TelegramSvc:         intRT.TelegramSvc,
+		TelegramHandler:     intRT.TelegramHandler,
+		SlackManager:        intRT.SlackManager,
+		CommuteSvc:          intRT.CommuteSvc,
 	}
 }

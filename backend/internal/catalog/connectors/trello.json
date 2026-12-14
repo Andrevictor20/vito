@@ -1,0 +1,109 @@
+{
+  "provider_key": "trello",
+  "toolset_name": "trello_workspace",
+  "display_name": "Trello",
+  "base_url": "https://api.trello.com",
+  "auth": {
+    "type": "query_pair",
+    "secret_key": "api_key",
+    "query_param": "key",
+    "secondary_secret_key": "api_token",
+    "secondary_query_param": "token"
+  },
+  "operations": [
+    {
+      "name": "list_boards",
+      "description": "Lista os quadros ativos do usuário no Trello.",
+      "method": "GET",
+      "path": "/1/members/me/boards",
+      "kind": "read",
+      "query_params": {
+        "fields": "id,name,url"
+      },
+      "json_schema": {
+        "type": "object",
+        "properties": {}
+      },
+      "bot_action_key": "trello:read",
+      "bot_label": "Consultar quadros do Trello"
+    },
+    {
+      "name": "list_lists",
+      "description": "Lista as colunas de um quadro do Trello.",
+      "method": "GET",
+      "path": "/1/boards/{{board_id}}/lists",
+      "kind": "read",
+      "json_schema": {
+        "type": "object",
+        "required": ["board_id"],
+        "properties": {
+          "board_id": { "type": "string", "description": "ID do quadro no Trello" }
+        }
+      },
+      "bot_action_key": "trello:read",
+      "bot_label": "Consultar listas do Trello"
+    },
+    {
+      "name": "list_cards_by_board",
+      "description": "Lista os cartões ativos de um quadro do Trello.",
+      "method": "GET",
+      "path": "/1/boards/{{board_id}}/cards",
+      "kind": "read",
+      "query_params": {
+        "fields": "id,name,idList,url"
+      },
+      "json_schema": {
+        "type": "object",
+        "required": ["board_id"],
+        "properties": {
+          "board_id": { "type": "string", "description": "ID do quadro no Trello" }
+        }
+      },
+      "bot_action_key": "trello:read",
+      "bot_label": "Listar cartões de um quadro no Trello"
+    },
+    {
+      "name": "create_card",
+      "description": "Cria um cartão em uma lista do Trello.",
+      "method": "POST",
+      "path": "/1/cards",
+      "kind": "write",
+      "query_params": {
+        "idList": "{{list_id}}",
+        "name": "{{name}}",
+        "desc": "{{desc}}"
+      },
+      "json_schema": {
+        "type": "object",
+        "required": ["list_id", "name"],
+        "properties": {
+          "list_id": { "type": "string", "description": "ID da lista de destino" },
+          "name": { "type": "string", "description": "Título do cartão" },
+          "desc": { "type": "string", "description": "Descrição opcional" }
+        }
+      },
+      "bot_action_key": "trello:write",
+      "bot_label": "Criar cartão no Trello"
+    },
+    {
+      "name": "move_card",
+      "description": "Move um cartão existente do Trello para outra lista.",
+      "method": "PUT",
+      "path": "/1/cards/{{card_id}}",
+      "kind": "write",
+      "query_params": {
+        "idList": "{{list_id}}"
+      },
+      "json_schema": {
+        "type": "object",
+        "required": ["card_id", "list_id"],
+        "properties": {
+          "card_id": { "type": "string", "description": "ID do cartão" },
+          "list_id": { "type": "string", "description": "ID da nova lista" }
+        }
+      },
+      "bot_action_key": "trello:write",
+      "bot_label": "Mover cartão no Trello"
+    }
+  ]
+}

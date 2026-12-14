@@ -191,7 +191,7 @@ export class ApiService extends ApiClient {
   }
   assistantConfirm(
     pendingId: string,
-    options?: { reject?: boolean; reason?: string; threadId?: string }
+    options?: { reject?: boolean; reason?: string; threadId?: string; confirmInputs?: Record<string, unknown> }
   ): Promise<any> {
     return this.chatApi.assistantConfirm(pendingId, options);
   }
@@ -295,6 +295,41 @@ export class ApiService extends ApiClient {
   }
   getWorkspaceAuthUrl(redirectScheme: string): Promise<{ url: string }> {
     return this.integrationsApi.getWorkspaceAuthUrl(redirectScheme);
+  }
+  listIntegrationProviders() {
+    return this.integrationsApi.listIntegrationProviders();
+  }
+  listIntegrationAccounts() {
+    return this.integrationsApi.listIntegrationAccounts();
+  }
+  connectIntegrationAccount(payload: {
+    provider_key: string;
+    label?: string;
+    secrets: Record<string, string>;
+    metadata?: Record<string, unknown>;
+  }) {
+    return this.integrationsApi.connectIntegrationAccount(payload);
+  }
+  disconnectIntegrationAccount(id: string) {
+    return this.integrationsApi.disconnectIntegrationAccount(id);
+  }
+  testIntegrationAccount(id: string) {
+    return this.integrationsApi.testIntegrationAccount(id);
+  }
+  startIntegrationOAuth(providerKey: string, redirectUri?: string) {
+    return this.integrationsApi.startIntegrationOAuth(providerKey, redirectUri);
+  }
+  listMCPServers() {
+    return this.integrationsApi.listMCPServers();
+  }
+  registerMCPServer(payload: { slug: string; display_name: string; url: string; auth_header?: string }) {
+    return this.integrationsApi.registerMCPServer(payload);
+  }
+  deleteMCPServer(id: string) {
+    return this.integrationsApi.deleteMCPServer(id);
+  }
+  registerTelegramWebhook(webhookUrl: string) {
+    return this.integrationsApi.registerTelegramWebhook(webhookUrl);
   }
   createGmailDraft(draft: GmailDraftInput): Promise<GmailDraftResponse> {
     return this.gmailApi.createDraft(draft);

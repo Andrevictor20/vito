@@ -1,0 +1,69 @@
+{
+  "provider_key": "notion",
+  "toolset_name": "notion_workspace",
+  "display_name": "Notion",
+  "base_url": "https://api.notion.com",
+  "headers": {
+    "Notion-Version": "2022-06-28"
+  },
+  "auth": {
+    "type": "bearer",
+    "secret_key": "api_token"
+  },
+  "operations": [
+    {
+      "name": "search",
+      "description": "Pesquisa páginas e databases no Notion pelo título ou conteúdo.",
+      "method": "POST",
+      "path": "/v1/search",
+      "kind": "read",
+      "body_template": "{\"query\":\"{{query}}\"}",
+      "response_extract_path": "results",
+      "json_schema": {
+        "type": "object",
+        "required": ["query"],
+        "properties": {
+          "query": { "type": "string", "description": "Termo de busca no Notion" }
+        }
+      },
+      "bot_action_key": "notion:read",
+      "bot_label": "Pesquisar páginas no Notion"
+    },
+    {
+      "name": "read_page",
+      "description": "Lê os blocos de conteúdo de uma página do Notion.",
+      "method": "GET",
+      "path": "/v1/blocks/{{page_id}}/children",
+      "kind": "read",
+      "response_extract_path": "results",
+      "json_schema": {
+        "type": "object",
+        "required": ["page_id"],
+        "properties": {
+          "page_id": { "type": "string", "description": "ID da página no Notion" }
+        }
+      },
+      "bot_action_key": "notion:read",
+      "bot_label": "Ler página do Notion"
+    },
+    {
+      "name": "create_page",
+      "description": "Cria uma nova página ou ata de reunião no Notion.",
+      "method": "POST",
+      "path": "/v1/pages",
+      "kind": "write",
+      "body_template": "{\"parent\":{\"page_id\":\"{{parent_page_id}}\"},\"properties\":{\"title\":{\"title\":[{\"text\":{\"content\":\"{{title}}\"}}]}},\"children\":[{\"object\":\"block\",\"type\":\"paragraph\",\"paragraph\":{\"rich_text\":[{\"type\":\"text\",\"text\":{\"content\":\"{{content}}\"}}]}}]}",
+      "json_schema": {
+        "type": "object",
+        "required": ["parent_page_id", "title", "content"],
+        "properties": {
+          "parent_page_id": { "type": "string", "description": "ID da página pai no Notion" },
+          "title": { "type": "string", "description": "Título da página ou ata" },
+          "content": { "type": "string", "description": "Conteúdo textual da ata" }
+        }
+      },
+      "bot_action_key": "notion:write",
+      "bot_label": "Criar página/ata no Notion"
+    }
+  ]
+}

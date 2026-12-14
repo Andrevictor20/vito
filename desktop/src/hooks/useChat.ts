@@ -84,7 +84,10 @@ export function useChat(options?: UseChatOptions) {
   }, []);
 
   const confirmAssistantAction = useCallback(
-    async (pendingId: string, options?: { reject?: boolean; reason?: string; threadId?: string }) => {
+    async (
+      pendingId: string,
+      options?: { reject?: boolean; reason?: string; threadId?: string; confirmInputs?: Record<string, unknown> }
+    ) => {
       return api.assistantConfirm(pendingId, options);
     },
     []

@@ -225,8 +225,8 @@ export const ChatView: React.FC<ChatViewProps> = ({ initialPrompt, initialBotId,
     void handleSendPrompt(`Enviar mensagem WhatsApp para ${updated.recipient_name}: "${updated.message}"`, null);
   };
 
-  const handleResolveConfirmation = async (messageId: string, pendingId: string, reject: boolean) => {
-    const res = await confirmAssistantAction(pendingId, { reject, threadId: activeSessionId || undefined });
+  const handleResolveConfirmation = async (messageId: string, pendingId: string, reject: boolean, inputs?: Record<string, unknown>) => {
+    const res = await confirmAssistantAction(pendingId, { reject, threadId: activeSessionId || undefined, confirmInputs: inputs });
     const vitoMsg = buildDesktopAssistantMessage(res, reject ? 'Ação cancelada.' : 'Ação concluída com sucesso.');
     const nextList = [
       ...messages.map((m) =>

@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import * as fs from 'fs';
 import * as path from 'path';
 import { ChatStructuredCards } from '../cards/ChatStructuredCards';
+import { GenericConnectSheet } from '../../profile/GenericConnectSheet';
 import { ChatApi } from '../../../services/api/chat/chatApi';
 import type { ApiClient } from '../../../services/api/client';
 import type { ChatMessage } from '../../../types';
@@ -74,5 +75,63 @@ describe('AC-04 Desktop: ActionConfirmationCard HITL e Cards Inline', () => {
 
     const cardPath = path.resolve(__dirname, '../cards/ActionConfirmationCard.tsx');
     expect(fs.existsSync(cardPath)).toBe(true);
+  });
+
+  it('renderiza campos de elicitação mid-tool (input_schema) em ActionConfirmationCard e GenericConnectSheet', () => {
+    const msg: ChatMessage = {
+      id: 'm-elicit',
+      sender: 'vito',
+      text: 'Escolha a lista do Trello',
+      timestamp: '2026-12-13T10:00:00Z',
+      requires_confirmation: true,
+      pending_confirmation_id: 'pend-elicit-1',
+      cards: [
+        {
+          id: 'pend-elicit-1',
+          type: 'confirmation',
+          title: 'Completar cartão no Trello',
+          subtitle: 'Selecione a lista',
+          confirm: true,
+          dismiss: true,
+          input_schema: {
+            type: 'object',
+            required: ['list_id'],
+            properties: {
+              list_id: {
+                type: 'string',
+                title: 'Lista de destino',
+                enum: ['A Fazer', 'Fazendo'],
+              },
+            },
+          },
+        },
+      ],
+    };
+    const html = renderToStaticMarkup(React.createElement(ChatStructuredCards, { message: msg }));
+    expect(html).toContain('Lista de destino');
+    expect(html).toContain('A Fazer');
+    expect(html).toContain('Fazendo');
+
+    const sheetHtml = renderToStaticMarkup(
+      React.createElement(GenericConnectSheet, {
+        open: true,
+        onClose: () => {},
+        provider: {
+          provider_key: 'notion',
+          display_name: 'Notion',
+          category: 'Projetos',
+          description: 'Wikis e atas',
+          auth_method: 'secrets',
+          available: true,
+          instructions: ['Crie uma integração em notion.so'],
+          fields: [
+            { key: 'api_token', label: 'Internal Integration Secret', type: 'password', required: true },
+          ],
+        },
+      })
+    );
+    expect(sheetHtml).toContain('Notion');
+    expect(sheetHtml).toContain('Internal Integration Secret');
+    expect(sheetHtml).toContain('Crie uma integração em notion.so');
   });
 });

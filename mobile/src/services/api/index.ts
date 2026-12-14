@@ -176,7 +176,10 @@ export class ApiService extends ApiClient {
   ): Promise<AssistantChatResponse> {
     return this.chatApi.assistantChatStream(prompt, options, onDelta);
   }
-  assistantConfirm = (pendingId: string, options?: { reject?: boolean; reason?: string; threadId?: string }): Promise<AssistantChatResponse> =>
+  assistantConfirm = (
+    pendingId: string,
+    options?: { reject?: boolean; reason?: string; threadId?: string; confirmInputs?: Record<string, unknown> }
+  ): Promise<AssistantChatResponse> =>
     this.chatApi.assistantConfirm(pendingId, options);
   assistantAudio(audioUri: string, filename: string = 'audio.m4a', options?: string | AssistantChatOptions): Promise<AssistantChatResponse> {
     return this.chatApi.assistantAudio(audioUri, filename, options);
@@ -314,6 +317,49 @@ export class ApiService extends ApiClient {
   }
   disconnectWorkspace(): Promise<{ message: string }> {
     return this.request<{ message: string }>('/api/v1/integrations/workspace/disconnect', { method: 'DELETE' });
+  }
+  async listIntegrationProviders(): Promise<import('../../types').IntegrationProviderSpec[]> {
+    const res = await this.request<{ providers?: import('../../types').IntegrationProviderSpec[] }>('/api/v1/integrations/providers');
+    return res?.providers || [];
+  }
+  connectIntegrationAccount(payload: {
+    provider_key: string;
+    label?: string;
+    secrets: Record<string, string>;
+    metadata?: Record<string, unknown>;
+  }): Promise<{ account: unknown }> {
+    return this.request('/api/v1/integrations/accounts', { method: 'POST', body: JSON.stringify(payload) });
+  }
+  disconnectIntegrationAccount(id: string): Promise<{ deleted: boolean }> {
+    return this.request(`/api/v1/integrations/accounts/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  }
+  testIntegrationAccount(id: string): Promise<{ status: string }> {
+    return this.request(`/api/v1/integrations/accounts/${encodeURIComponent(id)}/test`, { method: 'POST' });
+  }
+  startIntegrationOAuth(providerKey: string, redirectUri?: string): Promise<{ url: string }> {
+    const q = redirectUri ? `?redirect_uri=${encodeURIComponent(redirectUri)}` : '';
+    return this.request(`/api/v1/integrations/oauth/${encodeURIComponent(providerKey)}/start${q}`);
+  }
+  registerMCPServer(payload: {
+    slug: string;
+    display_name: string;
+    url: string;
+    auth_header?: string;
+  }): Promise<{ server: unknown }> {
+    return this.request('/api/v1/integrations/mcp-servers', { method: 'POST', body: JSON.stringify(payload) });
+  }
+  async listMCPServers(): Promise<Array<{ id: string; slug: string; display_name: string; url: string }>> {
+    const res = await this.request<{ servers?: Array<{ id: string; slug: string; display_name: string; url: string }> }>('/api/v1/integrations/mcp-servers');
+    return res?.servers || [];
+  }
+  deleteMCPServer(id: string): Promise<{ deleted: boolean }> {
+    return this.request(`/api/v1/integrations/mcp-servers/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  }
+  registerTelegramWebhook(webhookUrl: string): Promise<{ registered: boolean }> {
+    return this.request('/api/v1/integrations/telegram/webhook/register', {
+      method: 'POST',
+      body: JSON.stringify({ webhook_url: webhookUrl }),
+    });
   }
   scanGmail(params?: { days?: number; limit?: number }): Promise<GmailScanResult> {
     return this.gmailApi.scanEmails(params);

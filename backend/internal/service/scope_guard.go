@@ -2,6 +2,9 @@ package service
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
 	"sync"
 
 	"github.com/andrevmp/vito/backend/internal/domain"
@@ -30,53 +33,94 @@ func NewScopeGuard() *MemoryScopeGuard {
 
 // CanExecute avalia se uma operação pode rodar sem confirmação humana.
 func (g *MemoryScopeGuard) CanExecute(ctx context.Context, execCtx *domain.ToolExecutionContext, operation string, isWrite bool) (bool, string) {
+	dec, reason := g.EvaluateAction(ctx, execCtx, operation, isWrite, nil)
+	return dec == domain.PolicyAllow, reason
+}
+
+// EvaluateAction avalia operação e parâmetros reais em tempo de chamada (Allow | RequireApproval | Deny).
+func (g *MemoryScopeGuard) EvaluateAction(ctx context.Context, execCtx *domain.ToolExecutionContext, operation string, isWrite bool, rawParams json.RawMessage) (domain.PolicyDecision, string) {
 	isTainted := execCtx != nil && (execCtx.TaintedByUntrustedInput || g.IsTainted(ctx, execCtx.TurnID))
 
 	// Política específica de Bot (Plano 04 §6 Fase 1)
 	if execCtx != nil && execCtx.BotID != "" {
 		if pol, ok := resolveBotOperationPolicy(execCtx.ActionPolicies, operation); ok {
 			if pol == domain.ActionPolicyOff {
-				return false, "ação desligada na política deste bot"
+				return domain.PolicyDeny, "ação desligada na política deste bot"
 			}
 			if isAlwaysAskOperation(operation) && execCtx.AutonomyLevel != "confirmed" {
-				return false, "ação sempre exige aprovação do usuário (ALWAYS)"
+				return domain.PolicyRequireApproval, "ação sempre exige aprovação do usuário (ALWAYS)"
 			}
 			if isWrite && isTainted && execCtx.AutonomyLevel != "confirmed" {
-				return false, "bloqueado por Taint Tracking: dados externos não confiáveis no contexto exigem confirmação explícita"
+				return domain.PolicyRequireApproval, "bloqueado por Taint Tracking: dados externos não confiáveis no contexto exigem confirmação explícita"
 			}
 			if pol == domain.ActionPolicyAsk && execCtx.AutonomyLevel != "confirmed" {
-				return false, "ação configurada para pedir aprovação antes (ask)"
+				return domain.PolicyRequireApproval, "ação configurada para pedir aprovação antes (ask)"
 			}
 			if pol == domain.ActionPolicyAuto {
-				return true, "autorizado pela política automática do bot"
+				if dec, rsn, matched := evaluateParameterPolicy(execCtx, rawParams); matched {
+					return dec, rsn
+				}
+				return domain.PolicyAllow, "autorizado pela política automática do bot"
 			}
 		}
 	}
 
 	if !isWrite {
-		return true, "operação de leitura segura"
+		if dec, rsn, matched := evaluateParameterPolicy(execCtx, rawParams); matched && dec != domain.PolicyAllow {
+			return dec, rsn
+		}
+		return domain.PolicyAllow, "operação de leitura segura"
 	}
 
 	// Se o contexto foi contaminado por dados externos (Pix, web, terceiros), bloqueia escrita autônoma
-	// Somente a confirmação humana explícita pontual ("confirmed") pode liberar
 	if isTainted {
 		if execCtx != nil && execCtx.AutonomyLevel == "confirmed" {
-			return true, "autorizado por confirmação pontual explícita do usuário"
+			return domain.PolicyAllow, "autorizado por confirmação pontual explícita do usuário"
 		}
-		return false, "bloqueado por Taint Tracking: dados externos não confiáveis no contexto exigem confirmação explícita"
+		return domain.PolicyRequireApproval, "bloqueado por Taint Tracking: dados externos não confiáveis no contexto exigem confirmação explícita"
+	}
+
+	// Inspeção dinâmica por parâmetro (ex.: always_ask, envio para terceiros no Telegram, operações em lote)
+	if dec, rsn, matched := evaluateParameterPolicy(execCtx, rawParams); matched {
+		return dec, rsn
 	}
 
 	// Operações sensíveis ou destrutivas exigem confirmação explícita pontual mesmo no modo proativo.
 	if isAlwaysAskOperation(operation) && (execCtx == nil || execCtx.AutonomyLevel != "confirmed") {
-		return false, "ação sensível ou destrutiva exige confirmação explícita do usuário"
+		return domain.PolicyRequireApproval, "ação sensível ou destrutiva exige confirmação explícita do usuário"
 	}
 
 	// Se não está contaminado e a confirmação humana ou autonomia prévia já foi concedida
 	if execCtx != nil && (execCtx.AutonomyLevel == "confirmed" || execCtx.AutonomyLevel == "autonomous_write") {
-		return true, "autorizado por confirmação prévia explícita do usuário"
+		return domain.PolicyAllow, "autorizado por confirmação prévia explícita do usuário"
 	}
 
-	return false, "operações de escrita exigem aprovação prévia do usuário no Confirmation Gate"
+	return domain.PolicyRequireApproval, "operações de escrita exigem aprovação prévia do usuário no Confirmation Gate"
+}
+
+func evaluateParameterPolicy(execCtx *domain.ToolExecutionContext, rawParams json.RawMessage) (domain.PolicyDecision, string, bool) {
+	if len(rawParams) == 0 {
+		return "", "", false
+	}
+	var params map[string]any
+	if err := json.Unmarshal(rawParams, &params); err != nil || len(params) == 0 {
+		return "", "", false
+	}
+	confirmed := execCtx != nil && execCtx.AutonomyLevel == "confirmed"
+	if always, ok := params["always_ask"].(bool); ok && always && !confirmed {
+		return domain.PolicyRequireApproval, "parâmetro always_ask exige confirmação explícita", true
+	}
+	if batch, ok := params["batch"].(bool); ok && batch && !confirmed {
+		return domain.PolicyRequireApproval, "operação em lote exige confirmação explícita", true
+	}
+	if ownerID, ok := params["owner_chat_id"]; ok {
+		if targetID, hasTarget := params["target_chat_id"]; hasTarget && !confirmed {
+			if strings.TrimSpace(fmt.Sprint(targetID)) != strings.TrimSpace(fmt.Sprint(ownerID)) {
+				return domain.PolicyRequireApproval, "envio para destinatário externo exige aprovação explícita", true
+			}
+		}
+	}
+	return "", "", false
 }
 
 func isAlwaysAskOperation(op string) bool {

@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { Check, ShieldCheck, X } from 'lucide-react';
 import type { ChatCardPayload } from '../../../types';
+import { ElicitationSchemaFields } from './ElicitationSchemaFields';
 
 export interface ActionConfirmationCardProps {
   pendingId: string;
   card?: ChatCardPayload;
   status?: 'pending' | 'confirmed' | 'cancelled';
   disabled?: boolean;
-  onResolve?: (pendingId: string, reject: boolean) => Promise<void> | void;
+  onResolve?: (pendingId: string, reject: boolean, inputs?: Record<string, unknown>) => Promise<void> | void;
 }
 
 export const ActionConfirmationCard: React.FC<ActionConfirmationCardProps> = ({
@@ -20,14 +21,28 @@ export const ActionConfirmationCard: React.FC<ActionConfirmationCardProps> = ({
   const [submitting, setSubmitting] = useState<'confirm' | 'cancel' | null>(null);
   const [localStatus, setLocalStatus] = useState<'pending' | 'confirmed' | 'cancelled'>(status);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [inputs, setInputs] = useState<Record<string, string>>({});
   const effectiveStatus = status !== 'pending' ? status : localStatus;
+  const schemaProps = card?.input_schema?.properties || {};
+  const requiredKeys = card?.input_schema?.required || [];
+  const schemaEntries = Object.entries(schemaProps);
 
   const handleResolve = async (reject: boolean) => {
     if (disabled || submitting || effectiveStatus !== 'pending' || !pendingId) return;
     setErrorMsg(null);
+    if (!reject && schemaEntries.length > 0) {
+      for (const reqKey of requiredKeys) {
+        if (!String(inputs[reqKey] || '').trim()) {
+          const label = schemaProps[reqKey]?.title || reqKey;
+          setErrorMsg(`Preencha "${label}" para continuar.`);
+          return;
+        }
+      }
+    }
     setSubmitting(reject ? 'cancel' : 'confirm');
     try {
-      await onResolve?.(pendingId, reject);
+      const resolvedInputs = !reject && schemaEntries.length > 0 ? inputs : undefined;
+      await onResolve?.(pendingId, reject, resolvedInputs);
       setLocalStatus(reject ? 'cancelled' : 'confirmed');
     } catch {
       setErrorMsg('Não foi possível processar. Tente novamente.');
@@ -71,6 +86,12 @@ export const ActionConfirmationCard: React.FC<ActionConfirmationCardProps> = ({
           )}
         </div>
       </div>
+
+      <ElicitationSchemaFields
+        schema={card?.input_schema}
+        values={inputs}
+        onChange={(key, val) => setInputs((prev) => ({ ...prev, [key]: val }))}
+      />
 
       <div className="flex items-center gap-2">
         <button

@@ -122,7 +122,7 @@ export class ChatApi {
 
   async assistantConfirm(
     pendingId: string,
-    options?: { reject?: boolean; reason?: string; threadId?: string }
+    options?: { reject?: boolean; reason?: string; threadId?: string; confirmInputs?: Record<string, unknown> }
   ): Promise<AssistantChatResponse> {
     return this.client.request<AssistantChatResponse>('/api/v1/assistant/confirm', {
       method: 'POST',

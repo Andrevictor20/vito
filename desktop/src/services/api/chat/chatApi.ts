@@ -165,7 +165,7 @@ export class ChatApi {
 
   async assistantConfirm(
     pendingId: string,
-    options?: { reject?: boolean; reason?: string; threadId?: string }
+    options?: { reject?: boolean; reason?: string; threadId?: string; confirmInputs?: Record<string, unknown> }
   ): Promise<any> {
     const res = await this.client.request<any>('/api/v1/assistant/confirm', {
       method: 'POST',
@@ -174,6 +174,9 @@ export class ChatApi {
         ...(options?.reject !== undefined ? { reject: options.reject } : {}),
         ...(options?.reason ? { reason: options.reason } : {}),
         ...(options?.threadId ? { thread_id: options.threadId } : {}),
+        ...(options?.confirmInputs && Object.keys(options.confirmInputs).length > 0
+          ? { confirm_inputs: options.confirmInputs }
+          : {}),
       }),
     });
     return {

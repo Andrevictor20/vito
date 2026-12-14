@@ -115,6 +115,12 @@ func runVersionedMigrations(db *sql.DB) error {
 		}
 	}
 
+	if hasTable(db, "pending_confirmations") && !hasColumn(db, "pending_confirmations", "input_schema_json") {
+		if _, err := db.Exec(`ALTER TABLE pending_confirmations ADD COLUMN input_schema_json TEXT NOT NULL DEFAULT ''`); err != nil {
+			return err
+		}
+	}
+
 	if err := MigratePendingItemsToTodos(db); err != nil {
 		return err
 	}

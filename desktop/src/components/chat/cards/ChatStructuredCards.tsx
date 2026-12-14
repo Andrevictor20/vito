@@ -20,7 +20,12 @@ export interface ChatStructuredCardsProps {
   message: ChatMessage;
   onNavigateTab?: (tab: string) => void;
   onConfirmAction?: (pendingID: string) => void;
-  onResolveConfirmation?: (messageId: string, pendingId: string, reject: boolean) => Promise<void> | void;
+  onResolveConfirmation?: (
+    messageId: string,
+    pendingId: string,
+    reject: boolean,
+    inputs?: Record<string, unknown>
+  ) => Promise<void> | void;
   onConfirmWhatsApp?: (updated: ChatWhatsAppMessage) => void;
   onConfirmEmail?: (updated: ChatGmailMessage) => void;
   onSelectSlot?: (slot: TimeSlot) => void;
@@ -44,7 +49,7 @@ export const ChatStructuredCards: React.FC<ChatStructuredCardsProps> = ({
   const pendingConf = message.pending_confirmation;
   const conflict = message.conflict as ConflictInfo | undefined;
   const pendingItem = message.pending;
-  const confirmCard = message.cards?.find((c) => c.type === 'confirm');
+  const confirmCard = message.cards?.find((c) => c.type === 'confirm' || c.type === 'confirmation');
   const financeSummaryCard = message.cards?.find((c) => c.type === 'finance_summary');
   const limitAlertCard = message.cards?.find((c) => c.type === 'spending_limit_alert');
   const workspaceCards = (message.cards || []).filter(
@@ -156,7 +161,7 @@ export const ChatStructuredCards: React.FC<ChatStructuredCardsProps> = ({
             card={confirmCard}
             status={message.confirmationStatus}
             disabled={disabled}
-            onResolve={(id, reject) => onResolveConfirmation?.(message.id, id, reject)}
+            onResolve={(id, reject, inputs) => onResolveConfirmation?.(message.id, id, reject, inputs)}
           />
         </SmoothCardEntrance>
       )}

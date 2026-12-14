@@ -1,10 +1,12 @@
 package main
 
 import (
-	"github.com/andrevmp/vito/backend/internal/bots"
+	"context"
 	"path/filepath"
 	"testing"
 
+	"github.com/andrevmp/vito/backend/internal/bots"
+	"github.com/andrevmp/vito/backend/internal/integrations/vault"
 	"github.com/andrevmp/vito/backend/internal/platform/config"
 	"github.com/andrevmp/vito/backend/internal/platform/database"
 	"github.com/andrevmp/vito/backend/internal/repository"
@@ -35,5 +37,22 @@ func TestSetupBotSubsystem_Wiring(t *testing.T) {
 	botH, botR := setupBotSubsystem(db, triggerRepo, nil, nil, agentSys)
 	if botH == nil || botR == nil {
 		t.Fatal("esperava BotHandler e BotRunner não-nulos do setupBotSubsystem")
+	}
+
+	_, _ = db.Exec(`INSERT INTO users (id, name, email, password_hash, created_at, updated_at) VALUES ('u-bw', 'BW', 'bw@test.com', 'h', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`)
+	before := checkConnectedBotApps(context.Background(), agentSys.VaultSvc, "u-bw")
+	if before["trello"] || before["outlook"] {
+		t.Fatalf("esperava trello e outlook desconectados inicialmente: %#v", before)
+	}
+	_, err = agentSys.VaultSvc.SaveSecretAccount(context.Background(), "u-bw", vault.SaveSecretAccountInput{
+		ProviderKey: "trello",
+		Secrets:     map[string]string{"api_key": "k", "api_token": "t"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	after := checkConnectedBotApps(context.Background(), agentSys.VaultSvc, "u-bw")
+	if !after["trello"] || after["outlook"] {
+		t.Fatalf("esperava trello conectado e outlook desconectado: %#v", after)
 	}
 }

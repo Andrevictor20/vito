@@ -121,6 +121,12 @@ func setupBotSubsystem(
 		convRepo = agentSys.ConversationStore
 	}
 	botRunner := bots.NewBotRunner(botRepo, triggerRepo, convRepo, cat, botRuntime, notifSvc, budgetSvc)
+	if agentSys != nil && agentSys.VaultSvc != nil {
+		vaultSvc := agentSys.VaultSvc
+		botRunner.SetAppConnectionChecker(func(checkCtx context.Context, userID string) map[string]bool {
+			return checkConnectedBotApps(checkCtx, vaultSvc, userID)
+		})
+	}
 	if agentSys != nil && agentSys.MiniLaya != nil && agentSys.MiniLaya.Ready() {
 		botRunner.SetSemanticGate(bots.NewSemanticNoiseGate(agentSys.MiniLaya, 0))
 	}

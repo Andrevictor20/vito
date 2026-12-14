@@ -91,8 +91,13 @@ export const MiniChatWidget: React.FC<MiniChatWidgetProps> = ({ onExpandToFullCh
     );
   };
 
-  const handleResolveConfirmation = async (messageId: string, pendingId: string, reject: boolean) => {
-    const res = await api.assistantConfirm(pendingId, { reject });
+  const handleResolveConfirmation = async (
+    messageId: string,
+    pendingId: string,
+    reject: boolean,
+    inputs?: Record<string, unknown>
+  ) => {
+    const res = await api.assistantConfirm(pendingId, { reject, confirmInputs: inputs });
     const vitoMsg = buildDesktopAssistantMessage(res, reject ? 'Ação cancelada.' : 'Ação concluída com sucesso.');
     setMessages((prev) => [
       ...prev.map((m) =>

@@ -231,6 +231,15 @@ func (g *GuardrailPlugin) BeforeTool(ctx agent.Context, t tool.Tool, args map[st
 	}
 
 	execCtx := buildToolExecutionContextFromAgent(ctx)
+	if isBlockedInWhatsAppPublicDirect(execCtx, res.Toolset.Name()) {
+		msg := "Acesso negado: integrações pessoais e corporativas não podem ser acessadas em conversas WhatsApp com terceiros (WhatsAppPrivateScope=false)."
+		return map[string]any{
+			"status":          "ERROR",
+			"summary_for_llm": msg,
+			"result":          msg,
+			"error":           "whatsapp_private_scope_required",
+		}, nil
+	}
 	if col := turnCollectorFromAgentContext(ctx); col != nil {
 		col.Mu.Lock()
 		if col.Tainted {
@@ -263,13 +272,18 @@ func (g *GuardrailPlugin) BeforeTool(ctx agent.Context, t tool.Tool, args map[st
 		}
 	}
 
-	allowed := true
-	reason := ""
-	if g.scopeGuard != nil {
-		allowed, reason = g.scopeGuard.CanExecute(ctx, execCtx, res.Operation, isWrite)
+	decision, reason := evaluateParameterAwareScope(ctx, g.scopeGuard, execCtx, res.Operation, isWrite, res.Params)
+	if decision == domain.PolicyDeny {
+		msg := fmt.Sprintf("A ação '%s' foi bloqueada pela política de segurança: %s", res.Operation, reason)
+		return map[string]any{
+			"status":          "ERROR",
+			"summary_for_llm": msg,
+			"result":          msg,
+			"error":           "action_policy_denied",
+		}, nil
 	}
 
-	if !allowed {
+	if decision != domain.PolicyAllow {
 		var pendingID string
 		if g.confirmationGate != nil {
 			previewBytes, _ := json.Marshal(preview)
@@ -335,7 +349,8 @@ func (g *GuardrailPlugin) AfterTool(ctx agent.Context, t tool.Tool, args, result
 		return nil, nil
 	}
 	if status, _ := result["status"].(string); status == "AWAITING_USER_CONFIRMATION" {
-		return result, nil
+		execCtx := buildToolExecutionContextFromAgent(ctx)
+		return handleToolElicitationResult(ctx, g.confirmationGate, t, args, result, execCtx), nil
 	}
 
 	toolsetName, _ := result["toolset_name"].(string)

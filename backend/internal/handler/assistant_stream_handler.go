@@ -139,10 +139,11 @@ func (h *AssistantStreamHandler) Confirm(w http.ResponseWriter, r *http.Request)
 	}
 
 	var body struct {
-		PendingID string `json:"pending_id"`
-		Reject    bool   `json:"reject,omitempty"`
-		Reason    string `json:"reason,omitempty"`
-		ThreadID  string `json:"thread_id,omitempty"`
+		PendingID     string         `json:"pending_id"`
+		Reject        bool           `json:"reject,omitempty"`
+		Reason        string         `json:"reason,omitempty"`
+		ThreadID      string         `json:"thread_id,omitempty"`
+		ConfirmInputs map[string]any `json:"confirm_inputs,omitempty"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.PendingID == "" {
 		httpx.WriteJSONError(w, http.StatusBadRequest, "pending_id obrigatório")
@@ -150,9 +151,10 @@ func (h *AssistantStreamHandler) Confirm(w http.ResponseWriter, r *http.Request)
 	}
 
 	req := domain.UnifiedAssistantRequest{
-		UserID:   userID,
-		ThreadID: strings.TrimSpace(body.ThreadID),
-		Message:  strings.TrimSpace(body.Reason),
+		UserID:        userID,
+		ThreadID:      strings.TrimSpace(body.ThreadID),
+		Message:       strings.TrimSpace(body.Reason),
+		ConfirmInputs: body.ConfirmInputs,
 	}
 	if body.Reject {
 		req.RejectPendingID = body.PendingID

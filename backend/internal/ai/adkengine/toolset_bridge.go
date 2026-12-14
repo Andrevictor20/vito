@@ -92,6 +92,9 @@ var canonicalActionAliases = map[string]string{
 	"search":    "web:search",
 	"spend":     "fin:summary",
 	"fin:spend": "fin:summary",
+	"gdread":    "gws:read",
+	"tgnotify":  "tg:notify",
+	"tgsend":    "tg:send",
 }
 
 // ToolsetBridge converte os DomainToolsets do Vito em functiontool.New(...) fortemente tipadas do Google ADK,
@@ -117,9 +120,10 @@ func NewToolsetBridge(registry *toolsets.ToolsetsRegistry) *ToolsetBridge {
 }
 
 func allAtomicSpecs() []AtomicToolSpec {
-	out := make([]AtomicToolSpec, 0, len(canonicalAtomicSpecs)+len(plano14AtomicSpecs))
+	out := make([]AtomicToolSpec, 0, len(canonicalAtomicSpecs)+len(plano14AtomicSpecs)+len(integrationsAtomicSpecs))
 	out = append(out, canonicalAtomicSpecs...)
 	out = append(out, plano14AtomicSpecs...)
+	out = append(out, integrationsAtomicSpecs...)
 	return out
 }
 
@@ -402,6 +406,11 @@ func buildToolExecutionContextFromAgent(ctx agent.Context) *domain.ToolExecution
 				execCtx.ActionPolicies = pm
 			}
 		}
+		if wps, err := st.Get("whatsapp_private_scope"); err == nil {
+			if wb, ok := wps.(bool); ok {
+				execCtx.WhatsAppPrivateScope = wb
+			}
+		}
 	}
 	return execCtx
 }
@@ -415,6 +424,15 @@ func encodeToolExecutionResultMap(res *domain.ToolExecutionResult, toolsetName, 
 		"operation":                operation,
 		"marks_context_as_tainted": res.MarksContextAsTainted,
 		"taint_source_label":       res.TaintSourceLabel,
+	}
+	if res.RequiresConfirmation {
+		out["requires_confirmation"] = true
+	}
+	if res.PendingConfirmationID != "" {
+		out["pending_confirmation_id"] = res.PendingConfirmationID
+	}
+	if res.InputSchemaJSON != "" {
+		out["input_schema_json"] = res.InputSchemaJSON
 	}
 	if len(res.Cards) > 0 {
 		out["cards"] = res.Cards

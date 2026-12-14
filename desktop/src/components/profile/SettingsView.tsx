@@ -2,19 +2,17 @@ import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { api } from '../../services/api';
-import { GmailStatus, SessionDevice, WhatsAppStatus } from '../../types';
+import { GmailStatus, IntegrationProviderSpec, SessionDevice, WhatsAppStatus } from '../../types';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import {
   Brain,
-  Calendar,
   Crown,
   Link2,
   LogOut,
   Mic,
   Monitor,
   Moon,
-  RefreshCw,
   Sliders,
   Smartphone,
   Sparkles,
@@ -23,6 +21,7 @@ import {
 } from 'lucide-react';
 import { PersonaStyleSelector } from './PersonaStyleSelector';
 import { MemoryPanel } from './MemoryPanel';
+import { IntegrationsSettingsTab } from './IntegrationsSettingsTab';
 import { AiProvidersPanel } from '../ai/AiProvidersPanel';
 import { StorePage, StorePanel } from '../store/StorePanel';
 
@@ -46,10 +45,8 @@ export const SettingsView: React.FC = () => {
   const [waStatus, setWaStatus] = useState<WhatsAppStatus | null>(null);
   const [gmailStatus, setGmailStatus] = useState<GmailStatus | null>(null);
   const [wsStatus, setWsStatus] = useState<{ connected: boolean; email?: string } | null>(null);
+  const [vaultProviders, setVaultProviders] = useState<IntegrationProviderSpec[]>([]);
   const [sessions, setSessions] = useState<SessionDevice[]>([]);
-  const [intQuery, setIntQuery] = useState('');
-  const [syncingCalendar, setSyncingCalendar] = useState(false);
-  const [calendarSyncSuccess, setCalendarSyncSuccess] = useState(false);
   const [personaStyle, setPersonaStyle] = useState('balanced');
   const [autMode, setAutMode] = useState<'assisted' | 'proactive'>('assisted');
   const [focusBlocks, setFocusBlocks] = useState(true);
@@ -64,6 +61,7 @@ export const SettingsView: React.FC = () => {
       api.getWhatsAppStatus().then(setWaStatus).catch(() => {});
       api.getGmailStatus().then(setGmailStatus).catch(() => {});
       api.getWorkspaceStatus().then(setWsStatus).catch(() => {});
+      api.listIntegrationProviders().then(setVaultProviders).catch(() => {});
     };
     window.addEventListener('vito:open-settings-tab', onOpenTab);
     window.addEventListener('focus', refreshIntegrations);
@@ -71,6 +69,7 @@ export const SettingsView: React.FC = () => {
       api.getWhatsAppStatus().then(setWaStatus),
       api.getGmailStatus().then(setGmailStatus),
       api.getWorkspaceStatus().then(setWsStatus),
+      api.listIntegrationProviders().then(setVaultProviders),
       api.getSessions().then(setSessions),
       api.getAISettings().then((s) => {
         if (s?.persona_style) setPersonaStyle(s.persona_style);
@@ -87,18 +86,6 @@ export const SettingsView: React.FC = () => {
     };
   }, []);
 
-  const handleSyncCalendarNow = async () => {
-    setSyncingCalendar(true);
-    setCalendarSyncSuccess(false);
-    try {
-      await api.syncCalendar('google');
-      setCalendarSyncSuccess(true);
-      setTimeout(() => setCalendarSyncSuccess(false), 3000);
-    } finally {
-      setSyncingCalendar(false);
-    }
-  };
-
   const navItems = [
     { id: 'conta' as SettingsTab, label: 'Perfil & Conta', icon: UserIcon, desc: 'Dados e WhatsApp' },
     { id: 'integracoes' as SettingsTab, label: 'Integrações', icon: Link2, desc: 'Apps e calendários' },
@@ -110,24 +97,6 @@ export const SettingsView: React.FC = () => {
     { id: 'dispositivos' as SettingsTab, label: 'Dispositivos', icon: Smartphone, desc: 'Sessões ativas' },
     { id: 'loja' as SettingsTab, label: 'Planos & LGPD', icon: Crown, desc: 'Assinatura, privacidade, FAQ' },
   ];
-
-  const integrations = [
-    { id: 'gcal', name: 'Google Agenda', desc: 'Eventos e horários livres', connected: true, soon: false },
-    { id: 'gmail', name: 'Gmail', desc: 'Boletos, faturas e voos', connected: Boolean(gmailStatus?.connected), soon: false },
-    { id: 'wa', name: 'WhatsApp', desc: 'Mensagens e avisos', connected: Boolean(waStatus?.connected), soon: false },
-    { id: 'outlook', name: 'Outlook', desc: 'E-mails e agenda da Microsoft', connected: false, soon: false },
-    { id: 'maps', name: 'Google Maps', desc: 'Rotas e trânsito', connected: false, soon: false },
-    { id: 'trello', name: 'Trello', desc: 'Quadros, listas e cartões', connected: false, soon: false },
-    {
-      id: 'gdrive',
-      name: 'Google Docs & Sheets (Drive)',
-      desc: wsStatus?.email ? `${wsStatus.email} · Docs, Sheets e Drive` : 'Documentos, planilhas e Drive',
-      connected: Boolean(wsStatus?.connected),
-      soon: false,
-    },
-    { id: 'notion', name: 'Notion', desc: 'Páginas e bases de dados', connected: false, soon: true },
-    { id: 'slack', name: 'Slack', desc: 'Mensagens e canais', connected: false, soon: true },
-  ].filter((x) => !intQuery.trim() || `${x.name} ${x.desc}`.toLowerCase().includes(intQuery.trim().toLowerCase()));
 
   return (
     <div className="flex-1 h-screen flex flex-col bg-[var(--bg)] text-[var(--ink)] overflow-hidden select-none">
@@ -224,87 +193,16 @@ export const SettingsView: React.FC = () => {
             )}
 
             {activeTab === 'integracoes' && (
-              <div className="space-y-4">
-                <div className="flex items-center justify-between gap-3">
-                  <input
-                    value={intQuery}
-                    onChange={(e) => setIntQuery(e.target.value)}
-                    placeholder="Buscar integrações..."
-                    className="flex-1 h-10 px-4 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-sm"
-                  />
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    pill
-                    disabled={syncingCalendar}
-                    onClick={handleSyncCalendarNow}
-                    leftIcon={<RefreshCw size={14} className={syncingCalendar ? 'animate-spin' : ''} />}
-                  >
-                    {calendarSyncSuccess ? 'Sincronizado!' : 'Sincronizar agenda'}
-                  </Button>
-                </div>
-
-                {[
-                  { title: 'Conectadas', list: integrations.filter((x) => x.connected) },
-                  { title: 'Disponíveis', list: integrations.filter((x) => !x.connected && !x.soon) },
-                  { title: 'Em breve', list: integrations.filter((x) => x.soon) },
-                ].map((sec) =>
-                  sec.list.length > 0 ? (
-                    <div key={sec.title} className="space-y-2">
-                      <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
-                        {sec.title} ({sec.list.length})
-                      </h3>
-                      <div className="rounded-2xl bg-[var(--bg)] border border-[var(--line)] divide-y divide-[var(--line)]">
-                        {sec.list.map((it) => (
-                          <div key={it.id} className="p-4 flex items-center justify-between">
-                            <div className="flex items-center gap-3">
-                              <Calendar size={18} className="text-[var(--blue)]" />
-                              <div>
-                                <b className="text-sm block">{it.name}</b>
-                                <span className="text-xs text-[var(--muted)]">{it.desc}</span>
-                              </div>
-                            </div>
-                            {it.id === 'gdrive' ? (
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  if (it.connected) {
-                                    await api.disconnectWorkspace().catch(() => {});
-                                    setWsStatus({ connected: false });
-                                    return;
-                                  }
-                                  const redirect = `${window.location.origin}/oauth/callback`;
-                                  const res = await api.getWorkspaceAuthUrl(redirect).catch(() => null);
-                                  if (res?.url) {
-                                    window.open(res.url, '_blank', 'noopener,noreferrer');
-                                  }
-                                }}
-                                className={`px-3 py-1 rounded-full text-xs font-semibold cursor-pointer ${
-                                  it.connected
-                                    ? 'bg-[var(--green-bg)] text-[var(--acc)]'
-                                    : 'bg-[var(--ink)] text-[var(--bg)]'
-                                }`}
-                              >
-                                {it.connected ? 'Conectado (desconectar)' : 'Conectar'}
-                              </button>
-                            ) : (
-                              <span
-                                className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                                  it.connected
-                                    ? 'bg-[var(--green-bg)] text-[var(--acc)]'
-                                    : 'bg-[var(--surf)] text-[var(--muted)]'
-                                }`}
-                              >
-                                {it.soon ? 'Avisar-me' : it.connected ? 'Conectado' : 'Conectar'}
-                              </span>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ) : null
-                )}
-              </div>
+              <IntegrationsSettingsTab
+                waStatus={waStatus}
+                gmailStatus={gmailStatus}
+                wsStatus={wsStatus}
+                onWsStatusChange={setWsStatus}
+                vaultProviders={vaultProviders}
+                onRefreshVault={() => {
+                  api.listIntegrationProviders().then(setVaultProviders).catch(() => {});
+                }}
+              />
             )}
 
             {activeTab === 'autonomia' && (

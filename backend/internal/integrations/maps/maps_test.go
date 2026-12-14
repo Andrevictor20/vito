@@ -1,0 +1,97 @@
+package maps
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/andrevmp/vito/backend/internal/domain"
+	"github.com/andrevmp/vito/backend/internal/integrations/vault"
+	"github.com/andrevmp/vito/backend/internal/platform/database"
+)
+
+func TestCommuteService_CacheL1L2AndCircuitBreaker(t *testing.T) {
+	if got := RoundLocationKey("-23.55052, -46.633308"); got != "-23.551,-46.633" {
+		t.Fatalf("arredondamento inesperado: %q", got)
+	}
+
+	var apiCalls int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		atomic.AddInt32(&apiCalls, 1)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"routes":[{"duration":"1500s","distanceMeters":12400}]}`))
+	}))
+	defer srv.Close()
+
+	db, err := database.Open(filepath.Join(t.TempDir(), "maps.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	_, _ = db.Exec(`INSERT INTO users (id, name, email, password_hash, created_at, updated_at) VALUES ('u-m', 'M', 'm@test.com', 'h', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`)
+
+	vaultSvc := vault.NewVaultService(vault.NewVaultRepository(db), vault.NewProviderRegistry(), "test-secret-key-at-least-32-bytes-long")
+	_, err = vaultSvc.SaveSecretAccount(context.Background(), "u-m", vault.SaveSecretAccountInput{
+		ProviderKey: "google_maps",
+		Secrets:     map[string]string{"api_key": "AIzaTestKey"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	svc := NewCommuteService(db, vaultSvc, srv.Client())
+	svc.SetRoutesURL(srv.URL)
+	ctx := context.Background()
+
+	// 1. Primeira chamada vai na Routes API
+	est1, err := svc.CheckRoute(ctx, "u-m", "-23.55052,-46.633308", "-23.56141,-46.65588")
+	if err != nil {
+		t.Fatalf("CheckRoute falhou: %v", err)
+	}
+	if est1.CacheSource != "routes_api" || est1.DurationSec != 1500 {
+		t.Fatalf("estimativa inesperada: %#v", est1)
+	}
+
+	// 2. Segunda chamada com coordenada dentro da mesma célula (~110m) usa L1 sem chamar API
+	est2, err := svc.CheckRoute(ctx, "u-m", "-23.55051,-46.63331", "-23.56142,-46.65589")
+	if err != nil || est2.CacheSource != "l1_memory" || atomic.LoadInt32(&apiCalls) != 1 {
+		t.Fatalf("esperava hit L1 sem nova chamada HTTP: est=%#v calls=%d err=%v", est2, apiCalls, err)
+	}
+
+	// 3. Nova instância do serviço (L1 vazio) lê do cache L2 SQLite sem chamar API
+	svc2 := NewCommuteService(db, vaultSvc, srv.Client())
+	svc2.SetRoutesURL(srv.URL)
+	est3, err := svc2.CheckRoute(ctx, "u-m", "-23.55051,-46.63331", "-23.56142,-46.65589")
+	if err != nil || est3.CacheSource != "l2_sqlite" || atomic.LoadInt32(&apiCalls) != 1 {
+		t.Fatalf("esperava hit L2 SQLite sem nova chamada HTTP: est=%#v calls=%d err=%v", est3, apiCalls, err)
+	}
+
+	// 4. Circuit breaker bloqueia ao atingir 300 req/dia
+	today := time.Now().UTC().Format("2006-01-02")
+	if _, err := db.Exec(`UPDATE maps_daily_quota SET request_count = 300 WHERE quota_date = ?`, today); err != nil {
+		t.Fatal(err)
+	}
+	_, err = svc2.CheckRoute(ctx, "u-m", "Av Paulista, 1000", "Aeroporto de Guarulhos")
+	if !errors.Is(err, ErrDailyQuotaExceeded) {
+		t.Fatalf("esperava ErrDailyQuotaExceeded no 301º request, veio %v", err)
+	}
+
+	// 5. Toolset leave_alert calcula saída usando cache
+	ts := NewMapsCommuteToolset(svc2)
+	eventAt := time.Date(2026, 12, 14, 15, 0, 0, 0, time.UTC).Format(time.RFC3339)
+	params, _ := json.Marshal(map[string]any{
+		"origin":      "-23.55051,-46.63331",
+		"destination": "-23.56142,-46.65589",
+		"event_start": eventAt,
+	})
+	res, err := ts.Execute(ctx, &domain.ToolExecutionContext{UserID: "u-m"}, "leave_alert", params)
+	if err != nil || res.Status != "COMPLETED" {
+		t.Fatalf("leave_alert falhou: res=%#v err=%v", res, err)
+	}
+}

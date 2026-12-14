@@ -16,7 +16,7 @@ interface ChatMessageBubbleProps {
   onEditMessage?: (text: string) => void;
   onSaveEdit?: (messageId: string, newText: string) => void;
   onConfirmAction?: (confirmPrompt: string) => void;
-  onResolveConfirmation?: (messageId: string, pendingId: string, reject: boolean) => Promise<void> | void;
+  onResolveConfirmation?: (messageId: string, pendingId: string, reject: boolean, inputs?: Record<string, unknown>) => Promise<void> | void;
   onPlayAudio?: () => void;
   isPlayingAudio?: boolean;
   disabled?: boolean;

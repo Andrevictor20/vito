@@ -283,6 +283,7 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 
 	stateDelta := map[string]any{
 		"channel":                    req.Channel,
+		"whatsapp_private_scope":     req.WhatsAppPrivateScope,
 		"active_bot_id":              activeBotID,
 		"autonomy_level":             autonomyLevel,
 		"tainted_by_untrusted_input": false,

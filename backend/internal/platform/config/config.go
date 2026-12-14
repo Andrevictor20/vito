@@ -27,6 +27,8 @@ type Config struct {
 	GoogleClientID               string
 	GoogleClientSecret           string
 	GoogleRedirectURL            string
+	MicrosoftClientID            string
+	MicrosoftClientSecret        string
 	ShortIoAPIKey                string
 	ShortIoDomain                string
 	TurnstileSecretKey           string
@@ -164,6 +166,8 @@ func Load() *Config {
 		GoogleClientID:               os.Getenv("GOOGLE_CLIENT_ID"),
 		GoogleClientSecret:           os.Getenv("GOOGLE_CLIENT_SECRET"),
 		GoogleRedirectURL:            googleRedirectURL,
+		MicrosoftClientID:            os.Getenv("MICROSOFT_CLIENT_ID"),
+		MicrosoftClientSecret:        os.Getenv("MICROSOFT_CLIENT_SECRET"),
 		ShortIoAPIKey:                shortIoKey,
 		ShortIoDomain:                shortIoDomain,
 		TurnstileSecretKey:           os.Getenv("CLOUDFLARE_TURNSTILE_SECRET_KEY"),

@@ -37,6 +37,7 @@ type PendingConfirmationRecord struct {
 	Operation           string                    `json:"operation"`
 	ArgumentsJSON       string                    `json:"arguments_json"`
 	PreviewJSON         string                    `json:"preview_json"`
+	InputSchemaJSON     string                    `json:"input_schema_json,omitempty"`
 	IdempotencyKey      string                    `json:"idempotency_key"`
 	TaintedContext      bool                      `json:"tainted_context"`
 	Status              PendingConfirmationStatus `json:"status"`
@@ -91,14 +92,14 @@ func (sm *ConfirmationStateMachine) SuspendAction(ctx context.Context, p *Pendin
 	query := `
 		INSERT INTO pending_confirmations (
 			id, user_id, thread_id, channel, toolset_name, operation,
-			arguments_json, preview_json, idempotency_key, tainted_context,
+			arguments_json, preview_json, input_schema_json, idempotency_key, tainted_context,
 			status, expires_at, created_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`
 	err := database.ExecuteQueuedWrite(ctx, func() error {
 		_, execErr := sm.db.ExecContext(ctx, query,
 			p.ID, p.UserID, p.ThreadID, p.Channel, p.ToolsetName, p.Operation,
-			p.ArgumentsJSON, p.PreviewJSON, p.IdempotencyKey, taintedInt,
+			p.ArgumentsJSON, p.PreviewJSON, p.InputSchemaJSON, p.IdempotencyKey, taintedInt,
 			string(p.Status), p.ExpiresAt, p.CreatedAt,
 		)
 		return execErr
@@ -114,7 +115,7 @@ func (sm *ConfirmationStateMachine) SuspendAction(ctx context.Context, p *Pendin
 func (sm *ConfirmationStateMachine) GetPending(ctx context.Context, id string) (*PendingConfirmationRecord, error) {
 	query := `
 		SELECT id, user_id, thread_id, channel, toolset_name, operation,
-		       arguments_json, preview_json, idempotency_key, tainted_context,
+		       arguments_json, preview_json, COALESCE(input_schema_json, ''), idempotency_key, tainted_context,
 		       status, expires_at, resolved_at, execution_result_json, created_at
 		FROM pending_confirmations
 		WHERE id = ?
@@ -225,7 +226,7 @@ func scanPendingConfirmation(scanner interface{ Scan(...any) error }) (*PendingC
 
 	err := scanner.Scan(
 		&p.ID, &p.UserID, &p.ThreadID, &p.Channel, &p.ToolsetName, &p.Operation,
-		&p.ArgumentsJSON, &p.PreviewJSON, &p.IdempotencyKey, &taintedInt,
+		&p.ArgumentsJSON, &p.PreviewJSON, &p.InputSchemaJSON, &p.IdempotencyKey, &taintedInt,
 		&statusStr, &p.ExpiresAt, &resolvedAt, &p.ExecutionResultJSON, &p.CreatedAt,
 	)
 	if err != nil {
