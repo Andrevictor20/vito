@@ -5,9 +5,8 @@ import { tabNavigationBus } from '../../../../services/dataSync';
 import { hapticFeedback } from '../../../../theme/motion';
 import type { ChatCardPayload } from '../../../../types';
 import type { MainTabType } from '../../../../utils/navigation/pagerNavigation';
+import { type ActionFeedbackCardType, isActionFeedbackCardType } from '../../utils/chatCards';
 import { BaseInlineCard } from './BaseInlineCard';
-
-export type ActionFeedbackCardType = 'finance' | 'bot' | 'trigger' | 'todo' | 'event';
 
 interface FeedbackCardStyleSpec {
   icon: ProtoUiIconName;
@@ -60,10 +59,6 @@ const FEEDBACK_SPECS: Record<ActionFeedbackCardType, FeedbackCardStyleSpec> = {
     colorKey: 'blue',
   },
 };
-
-export function isActionFeedbackCardType(type?: string): type is ActionFeedbackCardType {
-  return type === 'finance' || type === 'bot' || type === 'trigger' || type === 'todo' || type === 'event';
-}
 
 export const ActionFeedbackInlineCard: React.FC<{ card: ChatCardPayload }> = ({ card }) => {
   const { colors } = useTheme();

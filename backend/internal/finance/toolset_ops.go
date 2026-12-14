@@ -292,5 +292,12 @@ func (t *FinanceToolset) execUpsertLimit(ctx context.Context, userID string, par
 		Status:        "COMPLETED",
 		SummaryForLLM: fmt.Sprintf("Limite '%s' salvo: teto R$ %.2f (consumo atual R$ %.2f / %.0f%%).", st.Rule.Title, st.Rule.TargetAmount, st.SpentAmount, st.PercentUsed),
 		Data:          st,
+		Cards: []domain.ChatCard{{
+			ID:          st.Rule.ID,
+			Type:        "finance",
+			Title:       st.Rule.Title,
+			Subtitle:    fmt.Sprintf("Teto R$ %.2f · %.0f%% usado", st.Rule.TargetAmount, st.PercentUsed),
+			ActionLabel: "Ver finanças",
+		}},
 	}, nil
 }

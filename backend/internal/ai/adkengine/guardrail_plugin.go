@@ -394,8 +394,10 @@ func (g *GuardrailPlugin) AfterTool(ctx agent.Context, t tool.Tool, args, result
 			Operation: operation,
 			Status:    status,
 		})
+		var hadCards bool
 		if rawCards, ok := result["cards"]; ok && rawCards != nil {
-			if cards, ok := rawCards.([]domain.ChatCard); ok {
+			if cards, ok := rawCards.([]domain.ChatCard); ok && len(cards) > 0 {
+				hadCards = true
 				col.Cards = append(col.Cards, cards...)
 				waMsg, gmailMsg := extractMessageCards(cards)
 				if waMsg != nil {
@@ -404,6 +406,11 @@ func (g *GuardrailPlugin) AfterTool(ctx agent.Context, t tool.Tool, args, result
 				if gmailMsg != nil {
 					col.GmailMessage = gmailMsg
 				}
+			}
+		}
+		if !hadCards {
+			if card, ok := buildIntegrationFallbackCard(toolsetName, operation, status, result); ok {
+				col.Cards = append(col.Cards, card)
 			}
 		}
 		if rawSources, ok := result["sources"]; ok && rawSources != nil {

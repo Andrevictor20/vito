@@ -88,8 +88,7 @@ describe('AC-04: Cards HITL (ActionConfirmationCard) e Cards Inline no Mobile', 
   });
 
   test('test_ac_04_feedback_cards_financas_rotinas_integracoes_e_dedup', async () => {
-    const { selectExtraFeedbackCards } = await import('../features/chat/components/cards/ChatStructuredCards');
-    const { isActionFeedbackCardType } = await import('../features/chat/components/cards/ActionFeedbackInlineCard');
+    const { isActionFeedbackCardType, selectExtraFeedbackCards } = await import('../features/chat/utils/chatCards');
 
     assert.equal(isActionFeedbackCardType('finance'), true);
     assert.equal(isActionFeedbackCardType('bot'), true);
@@ -120,10 +119,15 @@ describe('AC-04: Cards HITL (ActionConfirmationCard) e Cards Inline no Mobile', 
       'Deve deduplicar todo-1 (já em msg.todo) e manter todo-2, finance, bot e integration'
     );
 
+    const structuredSrc = fs.readFileSync(path.join(MOBILE_SRC, 'features/chat/components/cards/ChatStructuredCards.tsx'), 'utf8');
+    assert.ok(structuredSrc.includes('ActionFeedbackInlineCard'));
+    assert.ok(structuredSrc.includes('IntegrationPreviewCard'));
+    assert.ok(structuredSrc.includes('selectExtraFeedbackCards'));
+
     const feedbackSrc = fs.readFileSync(path.join(MOBILE_SRC, 'features/chat/components/cards/ActionFeedbackInlineCard.tsx'), 'utf8');
     assert.equal(feedbackSrc.includes('@expo/vector-icons'), false);
     assert.ok(feedbackSrc.includes('ProtoUiIcon'));
-    assert.ok(feedbackSrc.includes("tabNavigationBus.notify(spec.targetTab)"));
+    assert.ok(feedbackSrc.includes('tabNavigationBus.notify(spec.targetTab)'));
 
     const intCardSrc = fs.readFileSync(path.join(MOBILE_SRC, 'features/chat/components/cards/IntegrationPreviewCard.tsx'), 'utf8');
     assert.ok(intCardSrc.includes('linear'));
@@ -141,12 +145,15 @@ describe('AC-04: Cards HITL (ActionConfirmationCard) e Cards Inline no Mobile', 
 
     const receivedEntities: string[] = [];
     const refreshedTopics: string[] = [];
+    let eventsNotified = false;
     const unsubEntity = dataSync.subscribeEntity((p) => receivedEntities.push(`${p.kind}:${p.item.id}`));
     const unsubFin = dataSync.subscribe('refresh_finance', () => refreshedTopics.push('refresh_finance'));
     const unsubTodo = dataSync.subscribe('refresh_todos', () => refreshedTopics.push('refresh_todos'));
-    const unsubAll = dataSync.subscribe('refresh_all', () => refreshedTopics.push('refresh_all'));
+    const unsubEvents = dataSync.subscribe('refresh_events', () => {
+      eventsNotified = true;
+    });
 
-    notifyAssistantResult({
+    const topics = notifyAssistantResult({
       intent: 'multi',
       reply: 'Feito',
       todo: { id: 'todo-99', user_id: 'u1', title: 'Teste', priority: 'medium', status: 'pending', created_at: '2026-12-14T10:00:00Z' },
@@ -156,12 +163,13 @@ describe('AC-04: Cards HITL (ActionConfirmationCard) e Cards Inline no Mobile', 
     unsubEntity();
     unsubFin();
     unsubTodo();
-    unsubAll();
+    unsubEvents();
 
     assert.deepEqual(receivedEntities, ['todo:todo-99']);
     assert.ok(refreshedTopics.includes('refresh_todos'));
     assert.ok(refreshedTopics.includes('refresh_finance'));
-    assert.equal(refreshedTopics.includes('refresh_all'), false, 'Não deve disparar refresh_all quando tópicos específicos foram identificados');
+    assert.equal(topics.has('refresh_all'), false, 'Não deve disparar refresh_all quando tópicos específicos foram identificados');
+    assert.equal(eventsNotified, false, 'Não deve disparar refresh_events quando apenas todo e finance foram alterados');
 
     const streamRunnerSrc = fs.readFileSync(path.join(MOBILE_SRC, 'features/chat/hooks/chatStreamRunner.ts'), 'utf8');
     assert.ok(streamRunnerSrc.includes('notifySyncForToolStep'));

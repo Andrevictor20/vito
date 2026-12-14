@@ -1,6 +1,8 @@
 import type {
   ChatBooking,
+  ChatCardPayload,
   ChatMeeting,
+  ChatMessage,
   AssistantChatResponse,
   ChatWhatsAppMessage,
   ChatGmailMessage,
@@ -294,4 +296,45 @@ export const toChatGmailMessage = (res: AssistantChatResponse): ChatGmailMessage
 
   return undefined;
 };
+
+export type ActionFeedbackCardType = 'finance' | 'bot' | 'trigger' | 'todo' | 'event';
+
+export function isActionFeedbackCardType(type?: string): type is ActionFeedbackCardType {
+  return type === 'finance' || type === 'bot' || type === 'trigger' || type === 'todo' || type === 'event';
+}
+
+/**
+ * Filtra cards extras do turno evitando duplicar entidades já renderizadas nos campos tipados da mensagem.
+ */
+export function selectExtraFeedbackCards(message: ChatMessage): ChatCardPayload[] {
+  const renderedIds = new Set<string>(
+    [
+      message.event?.id,
+      message.todo?.id,
+      message.trigger?.id,
+      message.booking?.id,
+      message.meeting?.id,
+      message.pending?.id,
+    ].filter((id): id is string => Boolean(id))
+  );
+
+  const seenCardKeys = new Set<string>();
+  return (message.cards || []).filter((card) => {
+    const type = card.type || '';
+    if (!isActionFeedbackCardType(type) && type !== 'integration') {
+      return false;
+    }
+    if (card.id && renderedIds.has(card.id)) {
+      return false;
+    }
+    if (type === 'event' && message.event && !card.id) return false;
+    if (type === 'todo' && message.todo && !card.id) return false;
+    if ((type === 'bot' || type === 'trigger') && message.trigger && !card.id) return false;
+
+    const dedupKey = card.id ? `${type}:${card.id}` : `${type}:${card.title || ''}:${card.subtitle || ''}`;
+    if (seenCardKeys.has(dedupKey)) return false;
+    seenCardKeys.add(dedupKey);
+    return true;
+  });
+}
 

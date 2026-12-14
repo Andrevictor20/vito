@@ -68,6 +68,13 @@ func (t *BotTriggerToolset) executeSaveRoutineMemory(
 		Status:        "COMPLETED",
 		SummaryForLLM: fmt.Sprintf("Preferência salva na memória da rotina: %q.", content),
 		Data:          mem,
+		Cards: []domain.ChatCard{{
+			ID:          mem.ID,
+			Type:        "bot",
+			Title:       "Memória da rotina salva",
+			Subtitle:    content,
+			ActionLabel: "Ver rotinas",
+		}},
 	}, nil
 }
 
@@ -122,5 +129,12 @@ func (t *BotTriggerToolset) executeUpdateRoutine(
 		Status:        "COMPLETED",
 		SummaryForLLM: fmt.Sprintf("Rotina '%s' atualizada (status: %s, frequência: %s).", bot.Title, bot.Status, bot.Frequency),
 		Data:          bot,
+		Cards: []domain.ChatCard{{
+			ID:          bot.ID,
+			Type:        "bot",
+			Title:       bot.Title,
+			Subtitle:    fmt.Sprintf("Rotina atualizada · %s", bot.Status),
+			ActionLabel: "Ver rotinas",
+		}},
 	}, nil
 }

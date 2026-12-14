@@ -28,3 +28,20 @@ export async function readHomeCache(
   }
   return out;
 }
+
+export function upsertHomeItem<T extends { id: string }>(
+  list: T[],
+  item: T,
+  cacheKey: string,
+  prependOnInsert = false
+): T[] {
+  const idx = list.findIndex((entry) => entry.id === item.id);
+  const next =
+    idx >= 0
+      ? list.map((entry, i) => (i === idx ? item : entry))
+      : prependOnInsert
+        ? [item, ...list]
+        : [...list, item];
+  AsyncStorage.setItem(cacheKey, JSON.stringify(next)).catch(() => {});
+  return next;
+}

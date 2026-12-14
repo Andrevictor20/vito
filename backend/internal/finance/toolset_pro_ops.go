@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -68,6 +69,13 @@ func (t *FinanceToolset) execProOp(ctx context.Context, userID, op string, rawPa
 			Status:        "COMPLETED",
 			SummaryForLLM: fmt.Sprintf("Lançamento registrado: %s de R$ %.2f em %s.", sanitizeFinanceText(tx.Description), -tx.Amount, sanitizeFinanceText(tx.Category)),
 			Data:          tx,
+			Cards: []domain.ChatCard{{
+				ID:          tx.ID,
+				Type:        "finance",
+				Title:       sanitizeFinanceText(tx.Description),
+				Subtitle:    fmt.Sprintf("R$ %.2f · %s", math.Abs(tx.Amount), sanitizeFinanceText(tx.Category)),
+				ActionLabel: "Ver finanças",
+			}},
 		}, nil
 
 	case "link_reimbursement":
@@ -83,6 +91,13 @@ func (t *FinanceToolset) execProOp(ctx context.Context, userID, op string, rawPa
 			Status:        "COMPLETED",
 			SummaryForLLM: fmt.Sprintf("Reembolso de R$ %.2f vinculado à despesa.", link.ReimbursedAmount),
 			Data:          link,
+			Cards: []domain.ChatCard{{
+				ID:          link.ID,
+				Type:        "finance",
+				Title:       "Reembolso vinculado",
+				Subtitle:    fmt.Sprintf("R$ %.2f", link.ReimbursedAmount),
+				ActionLabel: "Ver finanças",
+			}},
 		}, nil
 
 	case "manage_finance_tags":
@@ -100,6 +115,13 @@ func (t *FinanceToolset) execProOp(ctx context.Context, userID, op string, rawPa
 				Status:        "COMPLETED",
 				SummaryForLLM: fmt.Sprintf("Tag #%s salva (%s a %s).", tag.Name, tag.AutoStartDate, tag.AutoEndDate),
 				Data:          tag,
+				Cards: []domain.ChatCard{{
+					ID:          tag.ID,
+					Type:        "finance",
+					Title:       "#" + tag.Name,
+					Subtitle:    "Tag financeira salva",
+					ActionLabel: "Ver finanças",
+				}},
 			}, nil
 		}
 		tags, err := svc.ListTags(ctx, userID)

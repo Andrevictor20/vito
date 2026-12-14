@@ -16,7 +16,7 @@ import { UpdateBanner } from './components/common/UpdateBanner';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { PrivacyScreenShield } from './components/common/PrivacyScreenShield';
 import { SplashScreen } from './features/auth/screens/SplashScreen';
-import { PostLoginPermissionsSheet } from './features/auth/components/PostLoginPermissionsSheet';
+import { requestFirstLoginNativePermissions } from './features/auth/services/nativePermissionsBootstrap';
 import { hasPromptedPostLoginPerms } from './features/auth/utils/onboardingStorage';
 
 export type MainTabParamList = {
@@ -61,7 +61,6 @@ const MainNavigator: React.FC = () => {
   const { isDark, colors } = useTheme();
   const [serverUrl, setServerUrl] = useState(DEFAULT_SERVER_URL);
   const [splashDone, setSplashDone] = useState(false);
-  const [showPermsSheet, setShowPermsSheet] = useState(false);
   const prevUserIdRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -70,15 +69,20 @@ const MainNavigator: React.FC = () => {
     prevUserIdRef.current = currentId;
 
     if (!currentId) {
-      setShowPermsSheet(false);
       return;
     }
 
+    let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     hasPromptedPostLoginPerms()
       .then((prompted) => {
+        if (cancelled) return;
         if (!prompted && !isInitialLoading && prevId === null) {
-          timer = setTimeout(() => setShowPermsSheet(true), 650);
+          timer = setTimeout(() => {
+            if (!cancelled) {
+              void requestFirstLoginNativePermissions();
+            }
+          }, 450);
         } else if (prompted) {
           notificationService.syncPushTokenWithBackend().catch(() => {});
         }
@@ -88,6 +92,7 @@ const MainNavigator: React.FC = () => {
       });
 
     return () => {
+      cancelled = true;
       if (timer) clearTimeout(timer);
     };
   }, [user?.id, isInitialLoading]);
@@ -115,10 +120,6 @@ const MainNavigator: React.FC = () => {
           <RootNavigator serverUrl={serverUrl} onToggleServer={toggleServer} />
         </NavigationContainer>
       )}
-      <PostLoginPermissionsSheet
-        visible={Boolean(user) && showPermsSheet}
-        onClose={() => setShowPermsSheet(false)}
-      />
       {(isInitialLoading || !splashDone) && (
         <SplashScreen autoDismiss durationMs={2100} onFinish={() => setSplashDone(true)} />
       )}

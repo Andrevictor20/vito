@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Event, Todo, AssistantChatResponse } from '../types';
 import { api } from '../services/api';
 import { dataSync } from '../services/dataSync';
-import { readHomeCache } from './homeDataCache';
+import { readHomeCache, upsertHomeItem } from './homeDataCache';
 
 import { toLocalDateString, parseSafeDate, isEventOnDate, getEventDays, getUpcomingGroupedEvents } from '../features/calendar/utils/calendarDateUtils';
 
@@ -123,25 +123,9 @@ export function useHomeData(currentUserId?: string) {
   useEffect(() => {
     const unsubEntity = dataSync.subscribeEntity((payload) => {
       if (payload.kind === 'event' && payload.item?.id) {
-        setEvents((prev) => {
-          const idx = prev.findIndex((e) => e.id === payload.item.id);
-          const next =
-            idx >= 0
-              ? prev.map((e, i) => (i === idx ? payload.item : e))
-              : [...prev, payload.item];
-          AsyncStorage.setItem(cacheKeys.eventsKey, JSON.stringify(next)).catch(() => {});
-          return next;
-        });
+        setEvents((prev) => upsertHomeItem(prev, payload.item, cacheKeys.eventsKey));
       } else if (payload.kind === 'todo' && payload.item?.id) {
-        setTodos((prev) => {
-          const idx = prev.findIndex((t) => t.id === payload.item.id);
-          const next =
-            idx >= 0
-              ? prev.map((t, i) => (i === idx ? payload.item : t))
-              : [payload.item, ...prev];
-          AsyncStorage.setItem(cacheKeys.todosKey, JSON.stringify(next)).catch(() => {});
-          return next;
-        });
+        setTodos((prev) => upsertHomeItem(prev, payload.item, cacheKeys.todosKey, true));
       }
     });
     const unsubEvents = dataSync.subscribe('refresh_events', () => loadData(true));

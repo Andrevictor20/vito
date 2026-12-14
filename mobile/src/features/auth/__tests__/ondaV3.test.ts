@@ -10,6 +10,7 @@ import {
   ONBOARDING_SEEN_KEY,
   POST_LOGIN_PERMS_PROMPTED_KEY,
 } from '../utils/onboardingStorage'
+import { requestFirstLoginNativePermissions } from '../services/nativePermissionsBootstrap'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -56,7 +57,7 @@ describe('Plano 09 Onda V3 — Splash, Onboarding, Login v5 e Permissões (Mobil
       'features/auth/components/OnboardingSlideArt.tsx',
       'features/auth/utils/loginPalette.ts',
       'features/auth/demo/demoScenes.ts',
-      'features/auth/components/PostLoginPermissionsSheet.tsx',
+      'features/auth/services/nativePermissionsBootstrap.ts',
       'features/auth/utils/onboardingStorage.ts',
     ]
 
@@ -85,13 +86,35 @@ describe('Plano 09 Onda V3 — Splash, Onboarding, Login v5 e Permissões (Mobil
     assert.ok(loginFooterSrc.includes('Política de Privacidade'))
     assert.ok(loginFooterSrc.includes('13 anos'))
 
-    const permsSrc = fs.readFileSync(
-      path.join(mobileSrc, 'features/auth/components/PostLoginPermissionsSheet.tsx'),
-      'utf8',
-    )
-    assert.ok(permsSrc.includes('Permitir acesso?'))
-    assert.ok(permsSrc.includes('Notificações'))
-    assert.ok(permsSrc.includes('Calendário'))
-    assert.ok(permsSrc.includes('Microfone'))
+    const appRootSrc = fs.readFileSync(path.join(mobileSrc, 'AppRoot.tsx'), 'utf8')
+    assert.equal(appRootSrc.includes('PostLoginPermissionsSheet'), false, 'AppRoot não deve renderizar sheet intermediário de permissões')
+    assert.ok(appRootSrc.includes('requestFirstLoginNativePermissions'), 'AppRoot deve solicitar permissões nativas diretamente')
+  })
+
+  it('requestFirstLoginNativePermissions solicita notificações e calendário nativos em sequência sem falhar em erro parcial', async () => {
+    const order: string[] = []
+    let savedPrefs: unknown = null
+
+    const result = await requestFirstLoginNativePermissions({
+      requestNotifications: async () => {
+        order.push('notifications')
+        return { granted: true }
+      },
+      syncPushToken: async () => {
+        order.push('syncPush')
+      },
+      requestCalendar: async () => {
+        order.push('calendar')
+        throw new Error('denied')
+      },
+      markPrompted: async (prefs) => {
+        order.push('markPrompted')
+        savedPrefs = prefs
+      },
+    })
+
+    assert.deepEqual(order, ['notifications', 'syncPush', 'calendar', 'markPrompted'])
+    assert.deepEqual(result, { notif: true, cal: false, mic: false })
+    assert.deepEqual(savedPrefs, { notif: true, cal: false, mic: false })
   })
 })

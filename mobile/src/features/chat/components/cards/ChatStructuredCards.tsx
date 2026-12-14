@@ -16,7 +16,8 @@ import { ActionConfirmationCard } from './ActionConfirmationCard';
 import { FinanceSummaryCard, SpendingLimitAlertCard } from './FinanceInlineCards';
 import { WorkspaceResourceCard } from './WorkspaceResourceCard';
 import { IntegrationPreviewCard } from './IntegrationPreviewCard';
-import { ActionFeedbackInlineCard, isActionFeedbackCardType } from './ActionFeedbackInlineCard';
+import { ActionFeedbackInlineCard } from './ActionFeedbackInlineCard';
+import { selectExtraFeedbackCards } from '../../utils/chatCards';
 import { SmoothCardEntrance } from './SmoothCardEntrance';
 
 export interface ChatStructuredCardsProps {
@@ -26,41 +27,6 @@ export interface ChatStructuredCardsProps {
   onResolveConfirmation?: (messageId: string, pendingId: string, reject: boolean, inputs?: Record<string, unknown>) => Promise<void> | void;
   onToggleTodo?: (todoId: string) => void;
   disabled?: boolean;
-}
-
-/**
- * Filtra cards extras do turno evitando duplicar entidades já renderizadas nos campos tipados da mensagem.
- */
-export function selectExtraFeedbackCards(message: ChatMessage): ChatCardPayload[] {
-  const renderedIds = new Set<string>(
-    [
-      message.event?.id,
-      message.todo?.id,
-      message.trigger?.id,
-      message.booking?.id,
-      message.meeting?.id,
-      message.pending?.id,
-    ].filter((id): id is string => Boolean(id))
-  );
-
-  const seenCardKeys = new Set<string>();
-  return (message.cards || []).filter((card) => {
-    const type = card.type || '';
-    if (!isActionFeedbackCardType(type) && type !== 'integration') {
-      return false;
-    }
-    if (card.id && renderedIds.has(card.id)) {
-      return false;
-    }
-    if (type === 'event' && message.event && !card.id) return false;
-    if (type === 'todo' && message.todo && !card.id) return false;
-    if ((type === 'bot' || type === 'trigger') && message.trigger && !card.id) return false;
-
-    const dedupKey = card.id ? `${type}:${card.id}` : `${type}:${card.title || ''}:${card.subtitle || ''}`;
-    if (seenCardKeys.has(dedupKey)) return false;
-    seenCardKeys.add(dedupKey);
-    return true;
-  });
 }
 
 /**
