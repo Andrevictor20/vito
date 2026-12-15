@@ -34,6 +34,7 @@ import { useChatImagePicker } from '../hooks/useChatImagePicker';
 import { useChatModelSelection } from '../hooks/useChatModelSelection';
 import { navigateToAiProviders } from '../../../navigation/navigationRef';
 import { VitoVoiceOverlay } from '../overlay/VitoVoiceOverlay';
+import { LiveVoiceSession, startChatDictationSession } from '../overlay/liveVoiceSession';
 import { SafeAudioRecorder } from '../services/audioRecorder';
 import { pagerSwipeLockBus } from '../../../services/dataSync';
 import type { ChatMessage, TimeSlot } from '../../../types';
@@ -268,38 +269,38 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
       }
     };
 
+    const dictationRef = useRef<LiveVoiceSession | null>(null);
     const handleToggleRecording = async () => {
+      if (dictationRef.current) { dictationRef.current.close(); dictationRef.current = null; setIsRecording(false); return; }
       if (loading) return;
-
       if (!isRecording) {
         if (!SafeAudioRecorder.isAudioSupported()) {
-          Alert.alert(
-            'Gravação de Áudio',
-            'O módulo de gravação de áudio nativo não está disponível neste ambiente.'
-          );
+          Alert.alert('Gravação de Áudio', 'O módulo de gravação de áudio nativo não está disponível neste ambiente.');
           return;
         }
         const granted = await SafeAudioRecorder.requestPermissions();
         if (!granted) {
-          Alert.alert(
-            'Microfone Necessário',
-            'Por favor, conceda permissão de microfone para enviar mensagens de voz ao Vito.'
-          );
+          Alert.alert('Microfone Necessário', 'Por favor, conceda permissão de microfone para enviar mensagens de voz ao Vito.');
           return;
         }
         const started = await SafeAudioRecorder.startRecording();
-        if (started) {
-          setIsRecording(true);
-        } else {
-          Alert.alert('Gravação', 'Não foi possível iniciar a gravação de áudio no momento.');
-        }
+        if (started) setIsRecording(true);
+        else Alert.alert('Gravação', 'Não foi possível iniciar a gravação de áudio no momento.');
       } else {
         setIsRecording(false);
         const result = await SafeAudioRecorder.stopRecording();
-        if (result?.uri) {
-          await sendAudio(result.uri);
-        }
+        if (result?.uri) await sendAudio(result.uri);
       }
+    };
+
+    const handleLiveDictation = async () => {
+      if (loading || isRecording) return;
+      if (!(await SafeAudioRecorder.requestPermissions())) return;
+      const started = startChatDictationSession(
+        (txt, isFinal) => { if (isFinal) inputRef.current?.insertTranscript(txt); },
+        () => { dictationRef.current = null; setIsRecording(false); },
+      );
+      if (started) { dictationRef.current = started; setIsRecording(true); }
     };
 
     const handleCancelRecording = async () => {
@@ -403,6 +404,7 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
             onStop={stopGeneration}
             isRecording={isRecording}
             onPressMic={handleToggleRecording}
+            onLongPressMic={handleLiveDictation}
             onPressLiveVoice={() => setIsVoiceModeActive(true)}
             onCancelRecording={handleCancelRecording}
             onPressAttach={() => setAttachSheetVisible(true)}

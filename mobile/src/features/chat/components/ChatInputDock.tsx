@@ -44,6 +44,7 @@ interface ChatInputDockProps {
   loading?: boolean;
   onStop?: () => void;
   onPressMic?: () => void;
+  onLongPressMic?: () => void;
   onPressLiveVoice?: () => void;
   isRecording?: boolean;
   onCancelRecording?: () => void;
@@ -65,6 +66,7 @@ export const ChatInputDock = forwardRef<ChatInputDockRef, ChatInputDockProps>(
       loading = false,
       onStop,
       onPressMic,
+      onLongPressMic,
       onPressLiveVoice,
       isRecording = false,
       onCancelRecording,
@@ -298,6 +300,7 @@ export const ChatInputDock = forwardRef<ChatInputDockRef, ChatInputDockProps>(
                 { backgroundColor: isRecording ? colors.red : colors.btn },
               ]}
               onPress={onPressMic}
+              onLongPress={onLongPressMic}
               activeOpacity={0.75}
               hitSlop={tokens.hitSlop.sm}
               accessibilityLabel={isRecording ? 'Concluir gravação' : 'Gravar áudio'}

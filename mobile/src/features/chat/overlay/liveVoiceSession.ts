@@ -320,3 +320,34 @@ export function startOverlayLiveSession(h: LiveOverlayBindingHandlers): LiveVoic
   live.connect().catch(() => h.onFallback());
   return live;
 }
+
+export function startChatDictationSession(
+  onTranscript: (text: string, isFinal: boolean) => void,
+  onDone: () => void,
+): LiveVoiceSession | null {
+  if (!LiveVoiceSession.isSupported()) return null;
+  const session = new LiveVoiceSession(
+    {
+      triggerSource: 'CHAT_DICTATION',
+      voice: 'Puck',
+      threadId: `dictation-${Date.now()}`,
+      mode: 'transcribe',
+    },
+    {
+      onStateChange: () => {},
+      onUserTranscript: (txt, interim) => {
+        onTranscript(txt, !interim);
+        if (!interim) {
+          session.close();
+          onDone();
+        }
+      },
+      onBotTranscriptDelta: () => {},
+      onBotTurnComplete: () => {},
+      onTurnMetadata: () => {},
+      onFallbackToCascade: () => onDone(),
+    },
+  );
+  session.connect().catch(() => onDone());
+  return session;
+}

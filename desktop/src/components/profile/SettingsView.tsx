@@ -50,7 +50,7 @@ export const SettingsView: React.FC = () => {
   const [personaStyle, setPersonaStyle] = useState('balanced');
   const [autMode, setAutMode] = useState<'assisted' | 'proactive'>('assisted');
   const [focusBlocks, setFocusBlocks] = useState(true);
-  const [preferredVoice, setPreferredVoice] = useState<'puck' | 'kore'>('kore');
+  const [preferredVoice, setPreferredVoice] = useState<string>('Puck');
 
   useEffect(() => {
     const onOpenTab = (event: Event) => {
@@ -76,7 +76,10 @@ export const SettingsView: React.FC = () => {
         if (s?.autonomy_mode === 'proactive') setAutMode('proactive');
         if (typeof s?.auto_focus_blocks === 'boolean') setFocusBlocks(s.auto_focus_blocks);
         if (s?.preferred_voice) {
-          setPreferredVoice(s.preferred_voice.toLowerCase().includes('kore') ? 'kore' : 'puck');
+          const v = s.preferred_voice.trim();
+          const presets = ['Puck', 'Kore', 'Aoede', 'Zephyr', 'Leda', 'Charon', 'Fenrir', 'Orus'];
+          const found = presets.find((p) => p.toLowerCase() === v.toLowerCase());
+          setPreferredVoice(found || (v.toLowerCase().includes('kore') || v.toLowerCase().includes('fem') ? 'Kore' : 'Puck'));
         }
       }),
     ]);
@@ -277,11 +280,17 @@ export const SettingsView: React.FC = () => {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {(
                     [
-                      { id: 'kore', label: 'Voz Feminina', sub: 'Tom caloroso e expressivo (Kore)' },
-                      { id: 'puck', label: 'Voz Masculina', sub: 'Tom firme e conversacional (Puck)' },
+                      { id: 'Puck', label: 'Puck (Masculina)', sub: 'Tom firme e conversacional' },
+                      { id: 'Kore', label: 'Kore (Feminina)', sub: 'Tom caloroso e expressivo' },
+                      { id: 'Aoede', label: 'Aoede (Feminina)', sub: 'Tom leve e natural' },
+                      { id: 'Zephyr', label: 'Zephyr (Feminina)', sub: 'Tom brilhante e fluido' },
+                      { id: 'Leda', label: 'Leda (Feminina)', sub: 'Tom jovial e claro' },
+                      { id: 'Charon', label: 'Charon (Masculina)', sub: 'Tom sério e informativo' },
+                      { id: 'Fenrir', label: 'Fenrir (Masculina)', sub: 'Tom expressivo e dinâmico' },
+                      { id: 'Orus', label: 'Orus (Masculina)', sub: 'Tom firme e executivo' },
                     ] as const
                   ).map((v) => {
-                    const active = preferredVoice === v.id;
+                    const active = preferredVoice.toLowerCase() === v.id.toLowerCase();
                     return (
                       <button
                         key={v.id}
