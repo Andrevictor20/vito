@@ -19,11 +19,16 @@ import { PressableScale } from '../../../theme/vitoMotion';
 import { withHexAlpha } from '../../finance/utils/financeHelpers';
 import { VoiceSelector } from '../components/VoiceSelector';
 import { voiceActivationService } from '../services/voice/voiceActivationService';
+import {
+  GEMINI_PRESET_VOICES,
+  resolveGeminiVoiceId,
+} from '../services/voice/voiceSelectorHelpers';
 
 export const VoiceSettingsScreen: React.FC = () => {
   const { colors } = useTheme();
   const navigation = useNavigation();
-  const [selectedVoice, setSelectedVoice] = useState<'puck' | 'kore'>('kore');
+  const [selectedVoice, setSelectedVoice] = useState<string>('Puck');
+  const [previewingVoice, setPreviewingVoice] = useState(false);
   const [isDefault, setIsDefault] = useState(false);
   const [loading, setLoading] = useState(false);
   const [toast, setToast] = useState('');
@@ -44,18 +49,41 @@ export const VoiceSettingsScreen: React.FC = () => {
       .getAISettings()
       .then((s) => {
         if (s?.preferred_voice) {
-          const v = s.preferred_voice.toLowerCase();
-          setSelectedVoice(v.includes('kore') || v.includes('female') ? 'kore' : 'puck');
+          setSelectedVoice(resolveGeminiVoiceId(s.preferred_voice));
         }
       })
       .catch(() => {});
   }, []);
 
-  const handleVoiceChange = async (voice: 'puck' | 'kore') => {
+  const handleVoiceChange = async (voice: string) => {
     hapticFeedback.selection();
-    setSelectedVoice(voice);
-    await api.updateAISettings({ preferred_voice: voice }).catch(() => {});
-    showToast(`Voz atualizada: ${voice === 'kore' ? 'Feminina' : 'Masculina'}`);
+    const resolved = resolveGeminiVoiceId(voice);
+    setSelectedVoice(resolved);
+    await api.updateAISettings({ preferred_voice: resolved }).catch(() => {});
+    showToast(`Voz atualizada: ${resolved}`);
+  };
+
+  const handlePreviewVoice = async () => {
+    if (previewingVoice) return;
+    setPreviewingVoice(true);
+    try {
+      const res = await api.voiceTTS('Olá! Eu sou o Vito, pronto para ajudar você.', selectedVoice);
+      if (res?.audio_b64) {
+        const { NativeModules } = require('react-native');
+        if (NativeModules?.VitoDuplexAudioModule?.playTtsAudio) {
+          await NativeModules.VitoDuplexAudioModule.playTtsAudio(res.audio_b64);
+        } else {
+          const ExpoAudio = require('expo-audio');
+          const mime = res.mime || 'audio/wav';
+          const player = ExpoAudio?.createAudioPlayer?.({ uri: `data:${mime};base64,${res.audio_b64}` });
+          player?.play?.();
+        }
+      }
+    } catch {
+      showToast('Não foi possível gerar a prévia agora');
+    } finally {
+      setPreviewingVoice(false);
+    }
   };
 
   const handleRequestRole = async () => {
@@ -105,6 +133,39 @@ export const VoiceSettingsScreen: React.FC = () => {
 
       <ScrollView contentContainerStyle={styles.content}>
         <VoiceSelector value={selectedVoice} onChange={handleVoiceChange} />
+
+        <View style={styles.presetHeaderRow}>
+          <Text style={[styles.sectionLabel, { color: colors.muted, marginTop: 14 }]}>Timbre Gemini</Text>
+          <PressableScale onPress={handlePreviewVoice} disabled={previewingVoice} accessibilityRole="button">
+            <Text style={[styles.previewLink, { color: colors.acc }]}>
+              {previewingVoice ? 'Gerando prévia...' : 'Ouvir prévia'}
+            </Text>
+          </PressableScale>
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.presetRow}>
+          {GEMINI_PRESET_VOICES.map((preset) => {
+            const active = selectedVoice.toLowerCase() === preset.id.toLowerCase();
+            return (
+              <PressableScale
+                key={preset.id}
+                onPress={() => handleVoiceChange(preset.id)}
+                accessibilityRole="button"
+              >
+                <VitoGlassSurface
+                  variant="chip"
+                  borderRadius={16}
+                  style={[
+                    styles.presetChip,
+                    active && { borderColor: colors.ink, borderWidth: 1.5 },
+                  ]}
+                >
+                  <Text style={[styles.presetLabel, { color: colors.ink }]}>{preset.label}</Text>
+                  <Text style={[styles.presetTone, { color: colors.muted }]}>{preset.tone}</Text>
+                </VitoGlassSurface>
+              </PressableScale>
+            );
+          })}
+        </ScrollView>
 
         <Text style={[styles.sectionLabel, { color: colors.muted }]}>Atalho no aparelho</Text>
         <VitoGlassSurface
@@ -222,4 +283,10 @@ const styles = StyleSheet.create({
   secBtnText: { fontFamily: 'Geist_600SemiBold', fontSize: 14 },
   toast: { position: 'absolute', bottom: 24, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 999 },
   toastText: { fontFamily: 'Geist_600SemiBold', fontSize: 13 },
+  presetHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingRight: 4 },
+  previewLink: { fontFamily: 'Geist_600SemiBold', fontSize: 13, marginTop: 6 },
+  presetRow: { gap: 8, paddingVertical: 4 },
+  presetChip: { paddingHorizontal: 14, paddingVertical: 9, alignItems: 'flex-start' },
+  presetLabel: { fontFamily: 'Geist_600SemiBold', fontSize: 13 },
+  presetTone: { fontFamily: 'Geist', fontSize: 11 },
 });

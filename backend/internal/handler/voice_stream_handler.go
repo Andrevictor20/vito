@@ -32,21 +32,31 @@ type SessionInitPayload struct {
 	Timezone      string `json:"timezone"`
 	ScreenContext string `json:"screen_context,omitempty"`
 	UserID        string `json:"user_id,omitempty"`
+	Mode          string `json:"mode,omitempty"`
+	ThreadID      string `json:"thread_id,omitempty"`
+	Voice         string `json:"voice,omitempty"`
+	SampleRate    int    `json:"sample_rate,omitempty"`
 }
 
 type VoiceServerEvent struct {
-	Type     string `json:"type"`
-	Text     string `json:"text,omitempty"`
-	Summary  string `json:"summary,omitempty"`
-	AudioB64 string `json:"audio_b64,omitempty"`
+	Type       string `json:"type"`
+	Text       string `json:"text,omitempty"`
+	Summary    string `json:"summary,omitempty"`
+	AudioB64   string `json:"audio_b64,omitempty"`
+	Mime       string `json:"mime,omitempty"`
+	SampleRate int    `json:"sample_rate,omitempty"`
+	Interim    bool   `json:"interim,omitempty"`
+	ThreadID   string `json:"thread_id,omitempty"`
 }
 
-// VoiceStreamHandler gerencia streaming de voz bidirecional WebSocket conectando ao motor ADK e TTS.
+// VoiceStreamHandler gerencia streaming de voz bidirecional WebSocket conectando ao Gemini 4 Live ou ao motor ADK + TTS.
 type VoiceStreamHandler struct {
 	engine         service.AssistantEngine
 	transcriber    voice.AudioTranscriber
 	ttsSvc         voice.TTSService
 	aiSettingsRepo domain.AISettingsRepository
+	convStore      VoiceConversationStore
+	liveDialer     LiveSessionDialer
 }
 
 func NewVoiceStreamHandler() *VoiceStreamHandler {
@@ -67,6 +77,35 @@ func (h *VoiceStreamHandler) SetAudioServices(transcriber voice.AudioTranscriber
 // SetAISettingsRepository conecta as preferências de voz do usuário ao stream bidirecional.
 func (h *VoiceStreamHandler) SetAISettingsRepository(repo domain.AISettingsRepository) {
 	h.aiSettingsRepo = repo
+}
+
+// SetGeminiAPIKey habilita o modo Gemini 4 Live nativo sobre WebSocket quando a chave estiver configurada.
+func (h *VoiceStreamHandler) SetGeminiAPIKey(apiKey string) {
+	if strings.TrimSpace(apiKey) != "" {
+		h.liveDialer = newDefaultGeminiLiveDialer(apiKey)
+	}
+}
+
+// SetLiveDialer injeta uma factory de sessão Live (útil para testes automatizados).
+func (h *VoiceStreamHandler) SetLiveDialer(dialer LiveSessionDialer) {
+	h.liveDialer = dialer
+}
+
+// SetConversationStore conecta o repositório de threads para persistir conversas do modo Live.
+func (h *VoiceStreamHandler) SetConversationStore(store VoiceConversationStore) {
+	h.convStore = store
+}
+
+func (h *VoiceStreamHandler) resolveUserVoice(userID, requestedVoice string) string {
+	if strings.TrimSpace(requestedVoice) != "" {
+		return requestedVoice
+	}
+	if h.aiSettingsRepo != nil && strings.TrimSpace(userID) != "" {
+		if settings, err := h.aiSettingsRepo.GetSettings(userID); err == nil && settings != nil && strings.TrimSpace(settings.PreferredVoice) != "" {
+			return settings.PreferredVoice
+		}
+	}
+	return "Puck"
 }
 
 // Handler returns the http.Handler for WebSocket voice stream
@@ -95,13 +134,52 @@ func (h *VoiceStreamHandler) handleWebSocket(ws *websocket.Conn) {
 	var meta SessionInitPayload
 	_ = json.Unmarshal([]byte(initRaw), &meta)
 
+	ctx, cancel := context.WithCancel(ws.Request().Context())
+	defer cancel()
+
+	// Modo Gemini Live (conversa bidirecional ou ditado streaming)
+	mode := strings.ToLower(strings.TrimSpace(meta.Mode))
+	if (mode == "live" || mode == "transcribe") && h.liveDialer != nil {
+		userID, ok := middleware.UserIDFromContext(ws.Request().Context())
+		if !ok || strings.TrimSpace(userID) == "" {
+			sendEvent(VoiceServerEvent{
+				Type: "ERROR",
+				Text: "Sessão de voz não autenticada.",
+			})
+			return
+		}
+		readClientMsg := func() (bool, []byte, error) {
+			var frame []byte
+			if rErr := websocket.Message.Receive(ws, &frame); rErr != nil {
+				return false, nil, rErr
+			}
+			isJSON := len(frame) > 0 && frame[0] == '{'
+			return !isJSON, frame, nil
+		}
+		if mode == "transcribe" {
+			if tErr := h.runGeminiTranscribeSession(ctx, meta, readClientMsg, sendEvent); tErr != nil {
+				log.Printf("⚠️ [VoiceTranscribe] Sessão encerrada com erro: %v", tErr)
+				sendEvent(VoiceServerEvent{
+					Type: "ERROR",
+					Text: "Transcrição em tempo real indisponível no momento.",
+				})
+			}
+			return
+		}
+		if liveErr := h.runGeminiLiveSession(ctx, userID, meta, readClientMsg, sendEvent); liveErr != nil {
+			log.Printf("⚠️ [VoiceLive] Sessão Live encerrada com erro: %v", liveErr)
+			sendEvent(VoiceServerEvent{
+				Type: "ERROR",
+				Text: "Conexão de voz em tempo real indisponível no momento.",
+			})
+		}
+		return
+	}
+
 	sendEvent(VoiceServerEvent{
 		Type: "STATE_CHANGED",
 		Text: "LISTENING",
 	})
-
-	ctx, cancel := context.WithCancel(ws.Request().Context())
-	defer cancel()
 
 	buf := make([]byte, 4096)
 	audioBuffer := make([]byte, 0, 16000*2*10) // até 10s de buffer

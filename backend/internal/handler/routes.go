@@ -47,12 +47,14 @@ func (h *AssistantStreamHandler) RegisterRoutes(r chi.Router) {
 	r.Get("/assistant/tasks", h.ListBackgroundTasks)
 }
 
-// RegisterRoutes registra os endpoints de síntese de voz (TTS).
+// RegisterRoutes registra os endpoints de síntese de voz (TTS), catálogo e token efêmero Live.
 func (h *VoiceTTSHandler) RegisterRoutes(r chi.Router) {
 	if h == nil {
 		return
 	}
 	r.Post("/voice/tts", h.HandleTTS)
+	r.Get("/voice/voices", h.HandleListVoices)
+	r.Post("/voice/live-token", h.HandleCreateLiveToken)
 }
 
 // RegisterRoutes registra os endpoints de memórias de longo prazo.

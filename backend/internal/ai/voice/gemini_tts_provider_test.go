@@ -5,10 +5,53 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
+
+type testGeminiTTSResponse struct {
+	Candidates []struct {
+		Content struct {
+			Parts []struct {
+				InlineData *struct {
+					MimeType string `json:"mimeType"`
+					Data     string `json:"data"`
+				} `json:"inlineData,omitempty"`
+			} `json:"parts"`
+		} `json:"content"`
+	} `json:"candidates"`
+}
+
+func makeTestGeminiTTSResponse(mimeType, b64Data string) testGeminiTTSResponse {
+	var resp testGeminiTTSResponse
+	resp.Candidates = make([]struct {
+		Content struct {
+			Parts []struct {
+				InlineData *struct {
+					MimeType string `json:"mimeType"`
+					Data     string `json:"data"`
+				} `json:"inlineData,omitempty"`
+			} `json:"parts"`
+		} `json:"content"`
+	}, 1)
+	resp.Candidates[0].Content.Parts = make([]struct {
+		InlineData *struct {
+			MimeType string `json:"mimeType"`
+			Data     string `json:"data"`
+		} `json:"inlineData,omitempty"`
+	}, 1)
+	resp.Candidates[0].Content.Parts[0].InlineData = &struct {
+		MimeType string `json:"mimeType"`
+		Data     string `json:"data"`
+	}{
+		MimeType: mimeType,
+		Data:     b64Data,
+	}
+	return resp
+}
 
 func TestMapVoiceToGemini(t *testing.T) {
 	cases := []struct {
@@ -29,6 +72,9 @@ func TestMapVoiceToGemini(t *testing.T) {
 		{"aoede", "Aoede"},
 		{"fenrir", "Fenrir"},
 		{"charon", "Charon"},
+		{"leda", "Leda"},
+		{"orus", "Orus"},
+		{"zephyr", "Zephyr"},
 		{"", "Puck"},
 		{"unknown-voice", "Puck"},
 	}
@@ -82,49 +128,29 @@ func TestPCMToWAV(t *testing.T) {
 }
 
 func TestGeminiTTSProvider_Synthesize_Success(t *testing.T) {
-	// Simula resposta de áudio PCM da API do Gemini
+	// Simula resposta de áudio PCM da API do Gemini via SDK google.golang.org/genai
 	dummyPCM := []byte{0x10, 0x20, 0x30, 0x40}
 	encodedPCM := base64.StdEncoding.EncodeToString(dummyPCM)
+	var requestedPath string
+	var requestedBody string
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			t.Errorf("Método inesperado: %s", r.Method)
 		}
-		if r.URL.Query().Get("key") != "test-api-key" {
+		if r.Header.Get("x-goog-api-key") != "test-api-key" && r.URL.Query().Get("key") != "test-api-key" {
 			t.Errorf("Chave de API ausente ou incorreta")
 		}
-
-		resp := geminiTTSResponse{}
-		resp.Candidates = make([]struct {
-			Content struct {
-				Parts []struct {
-					InlineData *struct {
-						MimeType string `json:"mimeType"`
-						Data     string `json:"data"`
-					} `json:"inlineData,omitempty"`
-				} `json:"parts"`
-			} `json:"content"`
-		}, 1)
-		resp.Candidates[0].Content.Parts = make([]struct {
-			InlineData *struct {
-				MimeType string `json:"mimeType"`
-				Data     string `json:"data"`
-			} `json:"inlineData,omitempty"`
-		}, 1)
-		resp.Candidates[0].Content.Parts[0].InlineData = &struct {
-			MimeType string `json:"mimeType"`
-			Data     string `json:"data"`
-		}{
-			MimeType: "audio/pcm;rate=24000",
-			Data:     encodedPCM,
-		}
+		requestedPath = r.URL.Path
+		b, _ := io.ReadAll(r.Body)
+		requestedBody = string(b)
 
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(resp)
+		_ = json.NewEncoder(w).Encode(makeTestGeminiTTSResponse("audio/pcm;rate=24000", encodedPCM))
 	}))
 	defer server.Close()
 
-	provider := NewGeminiTTSProvider("test-api-key", "gemini-2.5-flash")
+	provider := NewGeminiTTSProvider("test-api-key", "gemini-4-hydrogen")
 	provider.baseURL = server.URL
 	provider.httpClient = server.Client()
 
@@ -133,6 +159,12 @@ func TestGeminiTTSProvider_Synthesize_Success(t *testing.T) {
 		t.Fatalf("Synthesize falhou: %v", err)
 	}
 
+	if !strings.Contains(requestedPath, "gemini-3.8-flash-lite-tts") {
+		t.Errorf("Esperava uso prioritário do modelo gemini-3.8-flash-lite-tts, path=%q", requestedPath)
+	}
+	if !strings.Contains(requestedBody, `"languageCode":"pt-BR"`) {
+		t.Errorf("Esperava languageCode pt-BR no payload: %s", requestedBody)
+	}
 	if mime != "audio/wav" {
 		t.Errorf("Mime = %q; want audio/wav", mime)
 	}
@@ -154,42 +186,17 @@ func TestGeminiTTSProvider_Synthesize_ModelFallback(t *testing.T) {
 		if attempt == 1 {
 			// Primeiro modelo dá 429 Too Many Requests
 			w.WriteHeader(http.StatusTooManyRequests)
-			_, _ = w.Write([]byte(`{"error": "rate limit exceeded"}`))
+			_, _ = w.Write([]byte(`{"error": {"code": 429, "message": "rate limit exceeded", "status": "RESOURCE_EXHAUSTED"}}`))
 			return
 		}
 
 		// Segundo modelo responde 200 OK
-		resp := geminiTTSResponse{}
-		resp.Candidates = make([]struct {
-			Content struct {
-				Parts []struct {
-					InlineData *struct {
-						MimeType string `json:"mimeType"`
-						Data     string `json:"data"`
-					} `json:"inlineData,omitempty"`
-				} `json:"parts"`
-			} `json:"content"`
-		}, 1)
-		resp.Candidates[0].Content.Parts = make([]struct {
-			InlineData *struct {
-				MimeType string `json:"mimeType"`
-				Data     string `json:"data"`
-			} `json:"inlineData,omitempty"`
-		}, 1)
-		resp.Candidates[0].Content.Parts[0].InlineData = &struct {
-			MimeType string `json:"mimeType"`
-			Data     string `json:"data"`
-		}{
-			MimeType: "audio/wav",
-			Data:     encodedPCM,
-		}
-
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(resp)
+		_ = json.NewEncoder(w).Encode(makeTestGeminiTTSResponse("audio/wav", encodedPCM))
 	}))
 	defer server.Close()
 
-	provider := NewGeminiTTSProvider("test-api-key", "primary-failing-model")
+	provider := NewGeminiTTSProvider("test-api-key", "primary-failing-tts-model")
 	provider.baseURL = server.URL
 	provider.httpClient = server.Client()
 

@@ -175,11 +175,16 @@ func main() {
 	}
 	googleAuthSvc := service.NewGoogleAuthService(googleAuthCfg, userRepo, authSvc, syncSvc)
 
-	// Transcritor de voz Whisper
+	// Transcritor de voz (Groq Whisper primário + Gemini Audio fallback resiliente)
 	var whisperTranscriber voice.AudioTranscriber
 	if cfg.GroqAPIKey != "" {
 		whisperTranscriber = voice.NewGroqWhisper(cfg.GroqAPIKey)
 		log.Println("🎙️ [Audio Whisper] Groq Whisper Large v3 ativado para transcrição de voz.")
+	}
+	if cfg.GeminiAPIKey != "" {
+		geminiTranscriber := voice.NewGeminiAudioTranscriber(cfg.GeminiAPIKey)
+		whisperTranscriber = voice.NewCascadeAudioTranscriber(whisperTranscriber, geminiTranscriber)
+		log.Println("🎙️ [Audio Transcriber] Fallback Gemini Audio ativado para transcrição.")
 	}
 
 	// 5. Handlers HTTP
@@ -290,6 +295,9 @@ func main() {
 	}
 	ttsSvc := voice.NewTTSService(synth, cfg.TTSCacheDir, cfg.TTSVoice)
 	voiceTTSHandler := handler.NewVoiceTTSHandler(ttsSvc)
+	if cfg.GeminiAPIKey != "" {
+		voiceTTSHandler.SetGeminiAPIKey(cfg.GeminiAPIKey)
+	}
 
 	// 5.5 Inteligência Conversacional v2 (Loop de Agente, Toolsets e Memória Hierárquica)
 	agentSys := setupAgentSubsystem(cfg, db, calSvc, todoSvc, waSvc, gmailSvc, userRepo, aiSettingsRepo, triggerSvc, bookingSvc, memoryRepo, waWiring.Directory)
@@ -373,12 +381,18 @@ func main() {
 	executiveSummaryWorker.Start()
 	defer executiveSummaryWorker.Stop()
 
-	// Handler de voz bidirecional conectado ao motor ADK e TTS
+	// Handler de voz bidirecional conectado ao motor ADK, TTS e Gemini 4 Live
 	voiceStreamHandler := handler.NewVoiceStreamHandler()
 	if agentSys.AssistantEngine != nil {
 		voiceStreamHandler.SetAgentLoop(agentSys.AssistantEngine)
 		voiceStreamHandler.SetAudioServices(whisperTranscriber, ttsSvc)
 		voiceStreamHandler.SetAISettingsRepository(aiSettingsRepo)
+	}
+	if cfg.GeminiAPIKey != "" {
+		voiceStreamHandler.SetGeminiAPIKey(cfg.GeminiAPIKey)
+	}
+	if agentSys.ConversationStore != nil {
+		voiceStreamHandler.SetConversationStore(agentSys.ConversationStore)
 	}
 
 	if agentSys.AIProviderSvc != nil {

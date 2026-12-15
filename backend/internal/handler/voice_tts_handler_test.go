@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"google.golang.org/genai"
+
 	"github.com/andrevmp/vito/backend/internal/handler"
 	"github.com/andrevmp/vito/backend/internal/handler/middleware"
 )
@@ -186,5 +188,69 @@ func TestVoiceTTSHandler_DefaultVoice(t *testing.T) {
 	// aplicado pelo serviço (coberto em TestTTSService_DefaultVoice).
 	if mock.capturedVoice != "" {
 		t.Errorf("quando voice não enviado, o handler deve repassar vazio (default cabe ao serviço), obtido %q", mock.capturedVoice)
+	}
+}
+
+func TestVoiceTTSHandler_ListVoices(t *testing.T) {
+	h := handler.NewVoiceTTSHandler(&mockTTSService{})
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/voice/voices", nil)
+	req = req.WithContext(context.WithValue(req.Context(), middleware.UserIDKey, "user-123"))
+
+	rr := httptest.NewRecorder()
+	h.HandleListVoices(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("esperava 200 em /voice/voices, obteve %d", rr.Code)
+	}
+	var payload struct {
+		Voices []handler.VoicePresetInfo `json:"voices"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("JSON inválido: %v", err)
+	}
+	if len(payload.Voices) < 8 {
+		t.Errorf("esperava pelo menos 8 vozes Gemini, obteve %d", len(payload.Voices))
+	}
+}
+
+func TestVoiceTTSHandler_CreateLiveToken(t *testing.T) {
+	h := handler.NewVoiceTTSHandler(&mockTTSService{})
+
+	var capturedCfg *genai.CreateAuthTokenConfig
+	h.SetLiveTokenCreator(func(_ context.Context, cfg *genai.CreateAuthTokenConfig) (*genai.AuthToken, error) {
+		capturedCfg = cfg
+		return &genai.AuthToken{
+			Name:       "auth_tokens/ephemeral-test-123",
+			ExpireTime: "2026-12-15T18:30:00Z",
+		}, nil
+	})
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/voice/live-token", strings.NewReader(`{"voice":"aoede"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req = req.WithContext(context.WithValue(req.Context(), middleware.UserIDKey, "user-123"))
+
+	rr := httptest.NewRecorder()
+	h.HandleCreateLiveToken(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("esperava 200 em /voice/live-token, obteve %d (%s)", rr.Code, rr.Body.String())
+	}
+	if capturedCfg == nil || capturedCfg.LiveConnectConstraints == nil {
+		t.Fatalf("LiveConnectConstraints não configurado")
+	}
+	if capturedCfg.LiveConnectConstraints.Model != "gemini-4-live" {
+		t.Errorf("modelo esperado gemini-4-live, obteve %q", capturedCfg.LiveConnectConstraints.Model)
+	}
+	voiceName := capturedCfg.LiveConnectConstraints.Config.SpeechConfig.VoiceConfig.PrebuiltVoiceConfig.VoiceName
+	if voiceName != "Aoede" {
+		t.Errorf("esperava voz Aoede, obteve %q", voiceName)
+	}
+
+	var res map[string]string
+	if err := json.Unmarshal(rr.Body.Bytes(), &res); err != nil {
+		t.Fatalf("JSON inválido: %v", err)
+	}
+	if res["token"] != "auth_tokens/ephemeral-test-123" || res["voice"] != "Aoede" {
+		t.Errorf("resposta inesperada: %+v", res)
 	}
 }

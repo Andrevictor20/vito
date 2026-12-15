@@ -24,7 +24,7 @@ func (r *AISettingsRepositorySQLite) GetSettings(userID string) (*domain.AISetti
 	query := `
 		SELECT user_id, autonomy_mode, auto_focus_blocks,
 		       COALESCE(persona_style, 'balanced'),
-		       COALESCE(preferred_voice, 'alloy'),
+		       COALESCE(preferred_voice, 'Puck'),
 		       COALESCE(emoji_policy, 'moderate'),
 		       COALESCE(response_length, 'adaptive'),
 		       COALESCE(default_model, ''),
@@ -91,7 +91,7 @@ func (r *AISettingsRepositorySQLite) UpsertSettings(s *domain.AISettings) error 
 		s.PersonaStyle = "balanced"
 	}
 	if s.PreferredVoice == "" {
-		s.PreferredVoice = "alloy"
+		s.PreferredVoice = "Puck"
 	}
 	if s.EmojiPolicy == "" {
 		s.EmojiPolicy = "moderate"
@@ -163,7 +163,7 @@ func (r *AISettingsRepositorySQLite) UpdatePreferences(ctx context.Context, user
 			user_id, autonomy_mode, auto_focus_blocks,
 			persona_style, preferred_voice, emoji_policy, response_length,
 			default_model, default_effort, created_at, updated_at
-		) VALUES (?, 'assisted', 0, 'balanced', 'alloy', 'moderate', 'adaptive', ?, ?, ?, ?)
+		) VALUES (?, 'assisted', 0, 'balanced', 'Puck', 'moderate', 'adaptive', ?, ?, ?, ?)
 		ON CONFLICT(user_id) DO UPDATE SET
 			default_model = excluded.default_model,
 			default_effort = excluded.default_effort,

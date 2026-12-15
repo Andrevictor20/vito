@@ -1,21 +1,25 @@
 package voice
 
 import (
-	"bytes"
-	"encoding/base64"
+	"context"
 	"encoding/binary"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
+
+	"google.golang.org/genai"
 )
 
-// GeminiTTSProvider sintetiza texto em áudio usando a API oficial do Gemini no Google AI Studio.
+const (
+	defaultGeminiTTSModel = "gemini-3.8-flash-lite-tts"
+	defaultTTSLanguage    = "pt-BR"
+)
+
+// GeminiTTSProvider sintetiza texto em áudio usando o SDK oficial google.golang.org/genai.
 type GeminiTTSProvider struct {
 	apiKey     string
 	model      string
@@ -23,10 +27,10 @@ type GeminiTTSProvider struct {
 	httpClient *http.Client
 }
 
-// NewGeminiTTSProvider inicializa o provedor de voz do Gemini.
+// NewGeminiTTSProvider inicializa o provedor de voz do Gemini com modelos GA de baixa latência.
 func NewGeminiTTSProvider(apiKey, model string) *GeminiTTSProvider {
-	if model == "" || model == "gemini-2.5-flash" || model == "gemini-2.0-flash" || model == "gemini-1.5-flash" {
-		model = "gemini-2.5-flash-preview-tts"
+	if isNonTTSGeminiModel(model) {
+		model = defaultGeminiTTSModel
 	}
 	return &GeminiTTSProvider{
 		apiKey:  apiKey,
@@ -38,47 +42,12 @@ func NewGeminiTTSProvider(apiKey, model string) *GeminiTTSProvider {
 	}
 }
 
-type geminiTTSPart struct {
-	Text string `json:"text,omitempty"`
-}
-
-type geminiTTSContent struct {
-	Parts []geminiTTSPart `json:"parts"`
-}
-
-type geminiTTSPrebuiltVoiceConfig struct {
-	VoiceName string `json:"voiceName"`
-}
-
-type geminiTTSVoiceConfig struct {
-	PrebuiltVoiceConfig geminiTTSPrebuiltVoiceConfig `json:"prebuiltVoiceConfig"`
-}
-
-type geminiTTSSpeechConfig struct {
-	VoiceConfig geminiTTSVoiceConfig `json:"voiceConfig"`
-}
-
-type geminiTTSGenConfig struct {
-	ResponseModalities []string               `json:"responseModalities"`
-	SpeechConfig       *geminiTTSSpeechConfig `json:"speechConfig,omitempty"`
-}
-
-type geminiTTSRequest struct {
-	Contents         []geminiTTSContent `json:"contents"`
-	GenerationConfig geminiTTSGenConfig `json:"generationConfig"`
-}
-
-type geminiTTSResponse struct {
-	Candidates []struct {
-		Content struct {
-			Parts []struct {
-				InlineData *struct {
-					MimeType string `json:"mimeType"`
-					Data     string `json:"data"` // base64
-				} `json:"inlineData,omitempty"`
-			} `json:"parts"`
-		} `json:"content"`
-	} `json:"candidates"`
+func isNonTTSGeminiModel(model string) bool {
+	m := strings.ToLower(strings.TrimSpace(model))
+	if m == "" {
+		return true
+	}
+	return !strings.Contains(m, "-tts")
 }
 
 var (
@@ -116,6 +85,12 @@ func MapVoiceToGemini(voice string) string {
 		return "Charon"
 	case "fenrir":
 		return "Fenrir"
+	case "leda":
+		return "Leda"
+	case "orus":
+		return "Orus"
+	case "zephyr":
+		return "Zephyr"
 	case "puck", "male", "masculino", "antonio", "pt-br-antonioneural", "alloy", "echo", "onyx", "homem":
 		return "Puck"
 	default:
@@ -139,16 +114,14 @@ func (p *GeminiTTSProvider) Synthesize(text string, voice string) ([]byte, strin
 
 	geminiVoice := MapVoiceToGemini(voice)
 
-	// Modelos oficiais do Google AI Studio dedicados a síntese de áudio (TTS).
-	// gemini-2.5-flash-preview-tts e gemini-3.8-flash-lite-tts são priorizados para menor latência (<1.2s).
+	// Modelos oficiais GA priorizados por menor latência e estabilidade; previews ficam como contingência.
 	models := []string{
-		"gemini-2.5-flash-preview-tts",
 		"gemini-3.8-flash-lite-tts",
-		"gemini-3.1-flash-tts-preview",
 		"gemini-3.8-flash-tts",
+		"gemini-2.5-flash-preview-tts",
 		"gemini-2.5-pro-preview-tts",
 	}
-	if p.model != "" && p.model != "gemini-2.5-flash-preview-tts" && p.model != "gemini-3.1-flash-tts-preview" && p.model != "gemini-2.5-flash" && p.model != "gemini-2.0-flash" && p.model != "gemini-1.5-flash" {
+	if p.model != "" && !isNonTTSGeminiModel(p.model) && p.model != "gemini-3.8-flash-lite-tts" && p.model != "gemini-3.8-flash-tts" {
 		models = append([]string{p.model}, models...)
 	}
 
@@ -170,80 +143,69 @@ func (p *GeminiTTSProvider) Synthesize(text string, voice string) ([]byte, strin
 }
 
 func (p *GeminiTTSProvider) synthesizeWithModel(text string, voice string, model string) ([]byte, string, error) {
-	reqBody := geminiTTSRequest{
-		Contents: []geminiTTSContent{
-			{
-				Parts: []geminiTTSPart{
-					{Text: text},
+	timeout := 20 * time.Second
+	if p.httpClient != nil && p.httpClient.Timeout > 0 {
+		timeout = p.httpClient.Timeout
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+
+	client, err := genai.NewClient(ctx, &genai.ClientConfig{
+		APIKey:     p.apiKey,
+		Backend:    genai.BackendGeminiAPI,
+		HTTPClient: p.httpClient,
+		HTTPOptions: genai.HTTPOptions{
+			BaseURL:    p.baseURL,
+			APIVersion: "v1beta",
+		},
+	})
+	if err != nil {
+		return nil, "", fmt.Errorf("erro ao inicializar cliente genai para TTS: %w", err)
+	}
+
+	cfg := &genai.GenerateContentConfig{
+		ResponseModalities: []string{"AUDIO"},
+		SpeechConfig: &genai.SpeechConfig{
+			LanguageCode: defaultTTSLanguage,
+			VoiceConfig: &genai.VoiceConfig{
+				PrebuiltVoiceConfig: &genai.PrebuiltVoiceConfig{
+					VoiceName: voice,
 				},
 			},
 		},
-		GenerationConfig: geminiTTSGenConfig{
-			ResponseModalities: []string{"AUDIO"},
-			SpeechConfig: &geminiTTSSpeechConfig{
-				VoiceConfig: geminiTTSVoiceConfig{
-					PrebuiltVoiceConfig: geminiTTSPrebuiltVoiceConfig{
-						VoiceName: voice,
-					},
-				},
-			},
-		},
 	}
 
-	bodyBytes, err := json.Marshal(reqBody)
+	res, err := client.Models.GenerateContent(ctx, model, genai.Text(text), cfg)
 	if err != nil {
-		return nil, "", err
-	}
-
-	url := fmt.Sprintf("%s/v1beta/models/%s:generateContent?key=%s", p.baseURL, model, p.apiKey)
-	httpReq, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(bodyBytes))
-	if err != nil {
-		return nil, "", err
-	}
-	httpReq.Header.Set("Content-Type", "application/json")
-
-	resp, err := p.httpClient.Do(httpReq)
-	if err != nil {
-		return nil, "", err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		respData, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
-		return nil, "", fmt.Errorf("gemini tts status %d (%s): %s", resp.StatusCode, model, string(respData))
-	}
-
-	var res geminiTTSResponse
-	if err := json.NewDecoder(resp.Body).Decode(&res); err != nil {
-		return nil, "", fmt.Errorf("erro ao decodificar resposta json de áudio: %w", err)
+		return nil, "", fmt.Errorf("gemini tts erro (%s): %w", model, err)
 	}
 
 	for _, cand := range res.Candidates {
+		if cand == nil || cand.Content == nil {
+			continue
+		}
 		for _, part := range cand.Content.Parts {
-			if part.InlineData != nil && len(part.InlineData.Data) > 0 {
-				rawAudio, err := base64.StdEncoding.DecodeString(part.InlineData.Data)
-				if err != nil {
-					return nil, "", fmt.Errorf("erro ao decodificar base64 de áudio: %w", err)
-				}
-
-				mime := strings.ToLower(part.InlineData.MimeType)
-				// Se for áudio PCM bruto, encapsula com cabeçalho RIFF WAV 44-byte
-				if strings.Contains(mime, "pcm") || (!strings.HasPrefix(string(rawAudio[:min(4, len(rawAudio))]), "RIFF") && !strings.HasPrefix(string(rawAudio[:min(3, len(rawAudio))]), "ID3")) {
-					sampleRate := uint32(24000)
-					if matches := rateRegex.FindStringSubmatch(mime); len(matches) > 1 {
-						if parsed, err := strconv.Atoi(matches[1]); err == nil && parsed > 0 {
-							sampleRate = uint32(parsed)
-						}
-					}
-					wav := PCMToWAV(normalizePCMPeak(rawAudio), sampleRate, 1, 16)
-					return wav, "audio/wav", nil
-				}
-
-				if strings.Contains(mime, "wav") {
-					return rawAudio, "audio/wav", nil
-				}
-				return rawAudio, "audio/mpeg", nil
+			if part == nil || part.InlineData == nil || len(part.InlineData.Data) == 0 {
+				continue
 			}
+			rawAudio := part.InlineData.Data
+			mime := strings.ToLower(part.InlineData.MIMEType)
+			// Se for áudio PCM bruto, encapsula com cabeçalho RIFF WAV 44-byte
+			if strings.Contains(mime, "pcm") || (!strings.HasPrefix(string(rawAudio[:min(4, len(rawAudio))]), "RIFF") && !strings.HasPrefix(string(rawAudio[:min(3, len(rawAudio))]), "ID3")) {
+				sampleRate := uint32(24000)
+				if matches := rateRegex.FindStringSubmatch(mime); len(matches) > 1 {
+					if parsed, err := strconv.Atoi(matches[1]); err == nil && parsed > 0 {
+						sampleRate = uint32(parsed)
+					}
+				}
+				wav := PCMToWAV(normalizePCMPeak(rawAudio), sampleRate, 1, 16)
+				return wav, "audio/wav", nil
+			}
+
+			if strings.Contains(mime, "wav") {
+				return rawAudio, "audio/wav", nil
+			}
+			return rawAudio, "audio/mpeg", nil
 		}
 	}
 

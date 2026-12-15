@@ -432,4 +432,19 @@ export class ChatApi {
       }
     );
   }
+
+  async voiceVoices(): Promise<{
+    voices: Array<{ id: string; label: string; gender: string; tone: string; language: string }>;
+  }> {
+    return this.client.request('/api/v1/voice/voices', { method: 'GET' });
+  }
+
+  async voiceLiveToken(
+    voice?: string
+  ): Promise<{ token: string; model: string; voice: string; expire_time: string }> {
+    return this.client.request('/api/v1/voice/live-token', {
+      method: 'POST',
+      body: JSON.stringify({ voice }),
+    });
+  }
 }

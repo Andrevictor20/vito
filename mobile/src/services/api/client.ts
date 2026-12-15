@@ -100,6 +100,17 @@ export class ApiClient {
       this.sessionId = null;
       await secureStorage.removeItem(SESSION_ID_KEY);
     }
+    this.syncNativeVoiceCredentials();
+  }
+
+  private syncNativeVoiceCredentials() {
+    try {
+      const rn = require('react-native');
+      rn?.NativeModules?.VitoAssistantModule?.syncVoiceBridgeCredentials?.(
+        this.baseUrl || '',
+        this.token || '',
+      );
+    } catch {}
   }
 
   getBaseUrl(): string {
@@ -110,6 +121,7 @@ export class ApiClient {
     this.baseUrl = url;
     await AsyncStorage.setItem(SERVER_URL_KEY, url);
     await AsyncStorage.setItem(SERVER_MANUAL_OVERRIDE_KEY, 'true');
+    this.syncNativeVoiceCredentials();
   }
 
   shortServerHost(): string {
@@ -125,6 +137,7 @@ export class ApiClient {
     } else {
       await secureStorage.removeItem(TOKEN_KEY);
     }
+    this.syncNativeVoiceCredentials();
   }
 
   getToken(): string | null {

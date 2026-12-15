@@ -2,7 +2,9 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert';
 import {
   VOICE_OPTIONS,
+  GEMINI_PRESET_VOICES,
   normalizeVoiceChoice,
+  resolveGeminiVoiceId,
   getVoiceDisplayLabel,
   getVoiceEmoji,
 } from '../../services/voice/voiceSelectorHelpers';
@@ -53,5 +55,15 @@ describe('voiceSelectorHelpers — Opções e Normalização de Voz Gemini Neura
     assert.strictEqual(getVoiceDisplayLabel('puck'), 'Voz Masculina');
     assert.strictEqual(getVoiceEmoji('kore'), '👩');
     assert.strictEqual(getVoiceEmoji('puck'), '👨');
+  });
+
+  it('GEMINI_PRESET_VOICES e resolveGeminiVoiceId suportam timbres estendidos do Gemini', () => {
+    assert.ok(GEMINI_PRESET_VOICES.length >= 8);
+    assert.strictEqual(resolveGeminiVoiceId('aoede'), 'Aoede');
+    assert.strictEqual(resolveGeminiVoiceId('Zephyr'), 'Zephyr');
+    assert.strictEqual(resolveGeminiVoiceId('charon'), 'Charon');
+    assert.strictEqual(resolveGeminiVoiceId('francisca'), 'Kore');
+    assert.strictEqual(resolveGeminiVoiceId('alloy'), 'Puck');
+    assert.strictEqual(resolveGeminiVoiceId(''), 'Puck');
   });
 });

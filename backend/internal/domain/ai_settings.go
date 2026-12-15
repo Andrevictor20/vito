@@ -41,7 +41,7 @@ func DefaultAISettings(userID string) *AISettings {
 		AutonomyMode:    AutonomyModeAssisted,
 		AutoFocusBlocks: false,
 		PersonaStyle:    "balanced",
-		PreferredVoice:  "alloy",
+		PreferredVoice:  "Puck",
 		EmojiPolicy:     "moderate",
 		ResponseLength:  "adaptive",
 		DefaultModel:    "",

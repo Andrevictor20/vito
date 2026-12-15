@@ -213,8 +213,8 @@ func Load() *Config {
 		// Visão via OpenRouter: cota separada da do Google AI Studio (que é
 		// compartilhada por todos os modelos do Gemini e é o gargalo do chat).
 		WhatsAppMediaVisionModel: getEnvOrDefault("WHATSAPP_MEDIA_VISION_MODEL", "google/gemini-3.5-flash-lite"),
-		// Síntese de fala neural (Edge-TTS pt-BR).
-		TTSVoice:        getEnvOrDefault("TTS_VOICE", "pt-BR-AntonioNeural"),
+		// Síntese de fala neural (Gemini TTS com voz nativa Puck por padrão).
+		TTSVoice:        getEnvOrDefault("TTS_VOICE", "Puck"),
 		TTSCacheDir:     getEnvOrDefault("TTS_CACHE_DIR", "./data/tts_cache"),
 		SearXNGURL:      getEnvOrDefault("SEARXNG_URL", "http://127.0.0.1:8185"),
 		BrowserCDPURL:   strings.TrimSpace(os.Getenv("BROWSER_CDP_URL")),
