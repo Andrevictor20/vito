@@ -20,6 +20,35 @@ export async function undoOverlayEntity(card: OverlayActionCardData | null): Pro
   return 'Ação desfeita no seu registro.';
 }
 
+/** Versão sem exceção de undoOverlayEntity: devolve a mensagem pronta para exibir no overlay. */
+export async function undoOverlayEntitySafe(
+  card: OverlayActionCardData | null,
+): Promise<{ ok: boolean; message: string }> {
+  try {
+    return { ok: true, message: await undoOverlayEntity(card) };
+  } catch {
+    return { ok: false, message: 'Não consegui desfazer essa ação agora.' };
+  }
+}
+
+/** Abre o app principal na thread da conversa por voz. Retorna false quando não há módulo nativo. */
+export async function openMainAppForThread(threadId: string): Promise<boolean> {
+  const mod = NativeModules.VitoAssistantModule;
+  try {
+    if (mod?.openMainAppWithThread) {
+      await mod.openMainAppWithThread(threadId);
+      return true;
+    }
+    if (mod?.openMainApp) {
+      await mod.openMainApp();
+      return true;
+    }
+  } catch {
+    return true;
+  }
+  return false;
+}
+
 /** Busca TTS prévio caso o payload não traga áudio inline. */
 export async function prefetchOverlayTts(
   cleanReply: string,

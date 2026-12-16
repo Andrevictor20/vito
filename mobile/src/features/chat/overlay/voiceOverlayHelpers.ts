@@ -402,6 +402,24 @@ export function extractWhatsAppCardData(
   return null;
 }
 
+/** Tamanho em bytes de um base64 (sem decodificar), descontando o padding. */
+export function base64ByteLength(b64?: string): number {
+  if (!b64) return 0;
+  const len = b64.length;
+  const padding = b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0;
+  return Math.max(0, Math.floor((len * 3) / 4) - padding);
+}
+
+/**
+ * Duração (ms) de um bloco PCM 16-bit mono. Usada para saber quando a fila de reprodução
+ * do Live esvazia, já que o servidor sinaliza turnComplete bem antes do áudio terminar de tocar.
+ */
+export function computePlaybackDrainMs(pcmBytes: number, sampleRate: number): number {
+  if (!pcmBytes || pcmBytes <= 0) return 0;
+  const rate = sampleRate > 0 ? sampleRate : 24000;
+  return Math.round((pcmBytes / 2 / rate) * 1000);
+}
+
 export function formatVoiceDuration(seconds: number): string {
   const safeSeconds = Math.max(0, Math.floor(seconds || 0));
   const mins = Math.floor(safeSeconds / 60);

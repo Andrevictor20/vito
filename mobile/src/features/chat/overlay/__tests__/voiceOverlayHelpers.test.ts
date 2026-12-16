@@ -18,7 +18,27 @@ import {
   splitReplyWordsForHighlight,
   cleanVoiceText,
   inferAudioMimeType,
+  base64ByteLength,
+  computePlaybackDrainMs,
 } from '../voiceOverlayHelpers';
+
+describe('voiceOverlayHelpers — drenagem da fila de áudio Live (regressão do loop ouvindo/processando)', () => {
+  it('base64ByteLength calcula bytes reais descontando padding', () => {
+    assert.strictEqual(base64ByteLength(''), 0);
+    assert.strictEqual(base64ByteLength(undefined), 0);
+    assert.strictEqual(base64ByteLength(Buffer.from([1, 2, 3, 4]).toString('base64')), 4);
+    assert.strictEqual(base64ByteLength(Buffer.from([1, 2, 3, 4, 5]).toString('base64')), 5);
+    assert.strictEqual(base64ByteLength(Buffer.from(new Uint8Array(4800)).toString('base64')), 4800);
+  });
+
+  it('computePlaybackDrainMs converte PCM 16-bit mono em milissegundos de reprodução', () => {
+    // 24000 amostras/s * 2 bytes = 48000 bytes por segundo
+    assert.strictEqual(computePlaybackDrainMs(48000, 24000), 1000);
+    assert.strictEqual(computePlaybackDrainMs(4800, 24000), 100);
+    assert.strictEqual(computePlaybackDrainMs(0, 24000), 0);
+    assert.strictEqual(computePlaybackDrainMs(48000, 0), 1000, 'sample rate inválido usa 24 kHz');
+  });
+});
 
 describe('voiceOverlayHelpers — Testes do Visualizador e Lógica de Voz', () => {
   it('calculateHarmonicBarHeights produz 13 barras com pesos gaussianos dentro dos limites', () => {

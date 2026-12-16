@@ -12,7 +12,7 @@ import {
   cleanVoiceText,
   isGoodbyeUtterance,
 } from './voiceOverlayHelpers';
-import { undoOverlayEntity, playOverlayTtsReply, confirmOverlayWhatsApp, prefetchOverlayTts } from './voiceOverlayUndo';
+import { undoOverlayEntitySafe, openMainAppForThread, playOverlayTtsReply, confirmOverlayWhatsApp, prefetchOverlayTts } from './voiceOverlayUndo';
 import { LiveVoiceSession, startOverlayLiveSession } from './liveVoiceSession';
 import { VoiceFullscreenView } from './VoiceFullscreenView';
 import { VoiceCompactView } from './VoiceCompactView';
@@ -298,23 +298,18 @@ export function VitoVoiceOverlay({
   }, [handleAssistantTurnResult]);
 
   const handleTapOrb = useCallback(() => {
-    if (stateRef.current === 'SPEAKING') {
+    const wasSpeaking = stateRef.current === 'SPEAKING';
+    if (!wasSpeaking && stateRef.current !== 'IDLE' && stateRef.current !== 'MINI') return;
+    if (wasSpeaking) {
       clearWordTimer();
       VitoDuplexAudioModule?.stopSpeaking?.();
       VitoDuplexAudioModule?.interruptLivePlayback?.();
-      setState('LISTENING');
-      setUserTranscript('');
       setTranscript('Ouvindo você...');
-      if (!useLiveModeRef.current && !isMutedRef.current) VitoDuplexAudioModule?.startRecording?.().catch(() => {});
-      resetInactivityTimer('LISTENING');
-      return;
     }
-    if (stateRef.current === 'IDLE' || stateRef.current === 'MINI') {
-      setState('LISTENING');
-      setUserTranscript('');
-      if (!useLiveModeRef.current && !isMutedRef.current) VitoDuplexAudioModule?.startRecording?.().catch(() => {});
-      resetInactivityTimer('LISTENING');
-    }
+    setState('LISTENING');
+    setUserTranscript('');
+    if (!useLiveModeRef.current && !isMutedRef.current) VitoDuplexAudioModule?.startRecording?.().catch(() => {});
+    resetInactivityTimer('LISTENING');
   }, [clearWordTimer, resetInactivityTimer]);
 
   const handleToggleMute = useCallback(() => {
@@ -338,26 +333,14 @@ export function VitoVoiceOverlay({
   }, []);
 
   const handleOpenInVito = useCallback(() => {
-    if (VitoAssistantModule?.openMainAppWithThread) {
-      VitoAssistantModule.openMainAppWithThread(voiceSessionIdRef.current).catch(() => {});
-    } else if (VitoAssistantModule?.openMainApp) {
-      VitoAssistantModule.openMainApp().catch(() => {});
-    } else {
-      handleClose();
-    }
+    openMainAppForThread(voiceSessionIdRef.current).then((opened) => { if (!opened) handleClose(); });
   }, [handleClose]);
 
   const handleUndoAction = useCallback(async () => {
-    try {
-      const msg = await undoOverlayEntity(actionCard);
-      setActionCard(null);
-      setWhatsappCard(null);
-      setReplyText(msg);
-      setHighlightedWordCount(msg.split(/\s+/).length);
-    } catch {
-      setReplyText('Não consegui desfazer essa ação agora.');
-      setHighlightedWordCount(6);
-    }
+    const { ok, message } = await undoOverlayEntitySafe(actionCard);
+    if (ok) { setActionCard(null); setWhatsappCard(null); }
+    setReplyText(message);
+    setHighlightedWordCount(message.split(/\s+/).length);
   }, [actionCard]);
 
   const handleConfirmWhatsApp = useCallback(async () => {
@@ -373,35 +356,47 @@ export function VitoVoiceOverlay({
     }
   }, [whatsappCard, isSendingWhatsApp, whatsAppSent, handleClose]);
 
+  const latestRef = useRef({ finishRecordingAndProcess, resetInactivityTimer, handleClose, onMessageExchange });
+  latestRef.current = { finishRecordingAndProcess, resetInactivityTimer, handleClose, onMessageExchange };
+
   useEffect(() => {
     Animated.parallel([
       Animated.timing(slideAnim, { toValue: 0, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
       Animated.timing(fadeAnim, { toValue: 1, duration: 220, useNativeDriver: true }),
     ]).start();
 
-    if (LiveVoiceSession.isSupported()) {
-      useLiveModeRef.current = true;
+    let cancelled = false;
+    const startLive = (voice: string) => {
+      if (cancelled || isClosingRef.current) return;
       liveSessionRef.current = startOverlayLiveSession({
         triggerSource,
         screenContext: initialScreenContext,
-        voice: preferredVoice,
+        voice,
         threadId: voiceSessionIdRef.current,
         onReady: (tid) => { voiceSessionIdRef.current = tid; },
-        onStateChange: (next) => { setState(next); if (next === 'LISTENING') resetInactivityTimer('LISTENING'); },
+        onStateChange: (next) => { setState(next); if (next === 'LISTENING') latestRef.current.resetInactivityTimer('LISTENING'); },
         onUserTranscript: (txt) => { setUserTranscript(txt); if (inactivityTimerRef.current) clearTimeout(inactivityTimerRef.current); },
         onBotDelta: (acc) => { setReplyText(acc); setTranscript(acc); setHighlightedWordCount(splitReplyWordsForHighlight(acc).length); },
         onBotComplete: (uText, bText) => {
           setReplyText(bText); setTranscript(bText); setHighlightedWordCount(splitReplyWordsForHighlight(bText).length);
-          onMessageExchange?.(uText || 'Áudio enviado', bText);
-          if (isGoodbyeUtterance(uText) || isGoodbyeUtterance(bText)) setTimeout(() => handleClose(), 900);
+          latestRef.current.onMessageExchange?.(uText || 'Áudio enviado', bText);
+          if (isGoodbyeUtterance(uText) || isGoodbyeUtterance(bText)) setTimeout(() => latestRef.current.handleClose(), 900);
         },
         onTurnMetadata: (meta) => { setWhatsappCard(extractWhatsAppCardData(meta)); setActionCard(extractOverlayActionCard(meta)); setHasSources(Boolean(meta?.sources?.length)); },
         onFallback: () => { useLiveModeRef.current = false; liveSessionRef.current = null; if (!isClosingRef.current && !isMutedRef.current) VitoDuplexAudioModule?.startRecording?.().catch(() => {}); },
       });
+    };
+    if (LiveVoiceSession.isSupported()) {
+      useLiveModeRef.current = true;
+      api.init().catch(() => {})
+        .then(() => api.getAISettings())
+        .then((s) => s?.preferred_voice || 'Puck')
+        .catch(() => 'Puck')
+        .then(startLive);
     } else {
       VitoDuplexAudioModule?.startRecording?.().catch(() => {});
     }
-    resetInactivityTimer('LISTENING');
+    latestRef.current.resetInactivityTimer('LISTENING');
 
     const durationInterval = setInterval(() => setDurationSeconds((d) => d + 1), 1000);
     const levelSub = DeviceEventEmitter.addListener('onAudioLevel', (event: { level?: number }) => {
@@ -409,11 +404,14 @@ export function VitoVoiceOverlay({
     });
     const speechEndSub = DeviceEventEmitter.addListener('onSpeechEnd', () => {
       if (!useLiveModeRef.current && (stateRef.current === 'LISTENING' || stateRef.current === 'IDLE')) {
-        finishRecordingAndProcess();
+        latestRef.current.finishRecordingAndProcess();
       }
     });
     const speechStartSub = DeviceEventEmitter.addListener('onSpeechStart', () => {
       if (inactivityTimerRef.current) clearTimeout(inactivityTimerRef.current);
+      // No modo Live quem decide interrupção é o servidor (evento INTERRUPTED). O pico local de RMS
+      // pega o eco da própria fala do Vito e cortava a resposta, voltando a ouvir em loop.
+      if (useLiveModeRef.current) return;
       if (stateRef.current === 'SPEAKING') {
         clearWordTimer();
         VitoDuplexAudioModule?.stopSpeaking?.();
@@ -428,7 +426,7 @@ export function VitoVoiceOverlay({
           setScreenContextVisible(Boolean(payload.screenContext));
           liveSessionRef.current.sendContextUpdate(payload.screenContext);
         }
-        resetInactivityTimer('LISTENING');
+        latestRef.current.resetInactivityTimer('LISTENING');
         return;
       }
       resetVoiceSession();
@@ -437,7 +435,7 @@ export function VitoVoiceOverlay({
         setScreenContextVisible(Boolean(payload.screenContext));
       }
       if (!isMutedRef.current) VitoDuplexAudioModule?.startRecording?.().catch(() => {});
-      resetInactivityTimer('LISTENING');
+      latestRef.current.resetInactivityTimer('LISTENING');
     });
     const waveInterval = setInterval(() => {
       phaseRef.current += 0.14;
@@ -445,6 +443,7 @@ export function VitoVoiceOverlay({
     }, 50);
 
     return () => {
+      cancelled = true;
       clearInterval(durationInterval);
       clearInterval(waveInterval);
       clearWordTimer();
@@ -459,7 +458,9 @@ export function VitoVoiceOverlay({
       VitoDuplexAudioModule?.stopSpeaking?.();
       VitoDuplexAudioModule?.releaseDuplexAudio?.();
     };
-  }, [slideAnim, fadeAnim, finishRecordingAndProcess, resetInactivityTimer, clearWordTimer]);
+  // Efeito de montagem única: callbacks mutáveis ficam em latestRef (evita reiniciar a sessão Live a cada render).
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   if (isCompact) {
     return (

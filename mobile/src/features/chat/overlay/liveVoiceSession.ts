@@ -1,7 +1,7 @@
 import { DeviceEventEmitter, NativeModules, Platform } from 'react-native';
 import type { AssistantChatResponse } from '../../../types';
 import api from '../../../services/api';
-import { cleanVoiceText, ConversationState } from './voiceOverlayHelpers';
+import { base64ByteLength, cleanVoiceText, computePlaybackDrainMs, ConversationState } from './voiceOverlayHelpers';
 
 const { VitoDuplexAudioModule } = NativeModules;
 
@@ -65,6 +65,9 @@ export class LiveVoiceSession {
   private isMuted = false;
   private lastUserText = '';
   private currentReplyBuf = '';
+  private hasFailed = false;
+  private playbackEndAt = 0;
+  private listeningTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     private readonly params: {
@@ -131,19 +134,48 @@ export class LiveVoiceSession {
 
     ws.onerror = () => {
       if (this.isClosed) return;
-      if (!this.isReady) {
-        this.cleanupAudioAndListeners();
-        this.callbacks.onFallbackToCascade('Falha ao conectar no stream Gemini Live');
-      }
+      this.fail('Falha na conexão com o stream Gemini Live');
     };
 
     ws.onclose = () => {
       if (this.isClosed) return;
-      if (!this.isReady) {
-        this.cleanupAudioAndListeners();
-        this.callbacks.onFallbackToCascade('Conexão Gemini Live encerrada antes de iniciar');
-      }
+      this.fail('Conexão Gemini Live encerrada');
     };
+  }
+
+  /** Encerra o modo Live (antes ou depois de pronto) e devolve o controle ao fluxo cascata. */
+  private fail(reason: string): void {
+    if (this.isClosed || this.hasFailed) return;
+    this.hasFailed = true;
+    this.clearListeningTimer();
+    this.cleanupAudioAndListeners();
+    this.callbacks.onFallbackToCascade(reason);
+  }
+
+  private clearListeningTimer(): void {
+    if (this.listeningTimer) {
+      clearTimeout(this.listeningTimer);
+      this.listeningTimer = null;
+    }
+  }
+
+  /**
+   * O servidor envia turnComplete assim que termina de GERAR o áudio (mais rápido que tempo real).
+   * Só voltamos para LISTENING quando a fila de reprodução local de fato esvaziar.
+   */
+  private emitListeningAfterDrain(): void {
+    this.clearListeningTimer();
+    const waitMs = this.playbackEndAt - Date.now();
+    if (waitMs <= 80) {
+      this.playbackEndAt = 0;
+      this.callbacks.onStateChange('LISTENING');
+      return;
+    }
+    this.listeningTimer = setTimeout(() => {
+      this.listeningTimer = null;
+      this.playbackEndAt = 0;
+      if (!this.isClosed && !this.hasFailed) this.callbacks.onStateChange('LISTENING');
+    }, waitMs);
   }
 
   private handleServerEvent(ev: LiveVoiceServerEvent): void {
@@ -155,7 +187,10 @@ export class LiveVoiceSession {
         this.startNativeCapture();
         break;
       case 'STATE_CHANGED':
-        if (ev.text === 'LISTENING' || ev.text === 'THINKING' || ev.text === 'SPEAKING') {
+        if (ev.text === 'LISTENING') {
+          this.emitListeningAfterDrain();
+        } else if (ev.text === 'THINKING' || ev.text === 'SPEAKING') {
+          this.clearListeningTimer();
           this.callbacks.onStateChange(ev.text);
         }
         break;
@@ -173,12 +208,18 @@ export class LiveVoiceSession {
         break;
       case 'AUDIO':
         if (ev.audio_b64) {
+          this.clearListeningTimer();
+          const rate = ev.sample_rate || 24000;
+          const drainMs = computePlaybackDrainMs(base64ByteLength(ev.audio_b64), rate);
+          this.playbackEndAt = Math.max(this.playbackEndAt, Date.now()) + drainMs;
           this.callbacks.onStateChange('SPEAKING');
-          VitoDuplexAudioModule?.feedLiveAudioChunk?.(ev.audio_b64, ev.sample_rate || 24000);
+          VitoDuplexAudioModule?.feedLiveAudioChunk?.(ev.audio_b64, rate);
         }
         break;
       case 'INTERRUPTED':
         this.currentReplyBuf = '';
+        this.playbackEndAt = 0;
+        this.clearListeningTimer();
         VitoDuplexAudioModule?.interruptLivePlayback?.();
         this.callbacks.onStateChange('LISTENING');
         break;
@@ -202,10 +243,7 @@ export class LiveVoiceSession {
         }
         break;
       case 'ERROR':
-        if (!this.isReady) {
-          this.cleanupAudioAndListeners();
-          this.callbacks.onFallbackToCascade(ev.text || 'Erro no Gemini Live');
-        }
+        this.fail(ev.text || 'Erro no Gemini Live');
         break;
     }
   }
@@ -229,7 +267,8 @@ export class LiveVoiceSession {
     );
     if (!this.isMuted) {
       VitoDuplexAudioModule?.startLiveStreaming?.().catch(() => {
-        this.callbacks.onFallbackToCascade('Falha ao iniciar captura PCM duplex');
+        this.fail('Falha ao iniciar captura PCM duplex');
+        try { this.ws?.close(); } catch {}
       });
     }
   }
@@ -274,6 +313,7 @@ export class LiveVoiceSession {
   close(): void {
     if (this.isClosed) return;
     this.isClosed = true;
+    this.clearListeningTimer();
     this.cleanupAudioAndListeners();
     try {
       if (this.ws && this.ws.readyState === WebSocket.OPEN) {
