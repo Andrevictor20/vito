@@ -31,4 +31,14 @@ describe('Version Parity & Release Integrity — APK 0.1.40', () => {
     assert.ok(raw.includes('versionCode 40'), 'build.gradle deve conter versionCode 40');
     assert.ok(raw.includes('versionName "0.1.40"'), 'build.gradle deve conter versionName "0.1.40"');
   });
+
+  it('mobile/android/app/src/main/res/values/strings.xml possui expo_runtime_version 0.1.40', () => {
+    const stringsPath = path.join(rootMobile, 'android/app/src/main/res/values/strings.xml');
+    if (!fs.existsSync(stringsPath)) return;
+    const raw = fs.readFileSync(stringsPath, 'utf8');
+    assert.ok(
+      raw.includes('<string name="expo_runtime_version">0.1.40</string>'),
+      'strings.xml deve conter expo_runtime_version 0.1.40 para não quebrar OTA',
+    );
+  });
 });
