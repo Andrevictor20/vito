@@ -68,4 +68,14 @@ func TestGmailToolset_SearchEmails_ReturnsScannedItems(t *testing.T) {
 	if !res.MarksContextAsTainted {
 		t.Errorf("E-mails externos devem marcar contexto como tainted")
 	}
+	if strings.TrimSpace(res.SummaryForUser) == "" || strings.Contains(res.SummaryForUser, "[FATURA]") {
+		t.Errorf("SummaryForUser deve estar limpo sem tags internas: %q", res.SummaryForUser)
+	}
+	if len(res.Cards) != 1 || res.Cards[0].Type != "gmail_inbox" {
+		t.Fatalf("esperava card gmail_inbox em search_emails, obteve: %+v", res.Cards)
+	}
+	emails, ok := res.Cards[0].Data["emails"].([]map[string]any)
+	if !ok || len(emails) != 2 {
+		t.Fatalf("esperava 2 e-mails no card gmail_inbox, obteve: %#v", res.Cards[0].Data["emails"])
+	}
 }

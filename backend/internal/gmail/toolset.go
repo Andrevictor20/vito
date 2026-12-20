@@ -126,7 +126,10 @@ func (t *GmailToolset) Execute(ctx context.Context, execCtx *domain.ToolExecutio
 			scan, err := t.gmailService.ScanEmails(ctx, execCtx.UserID)
 			if err == nil && scan != nil {
 				var sb strings.Builder
+				var userSb strings.Builder
+				var emailItems []map[string]any
 				sb.WriteString("Varredura recente do Gmail:\n")
+				userSb.WriteString("**Últimos e-mails**\n")
 				found := 0
 				for _, b := range scan.Bills {
 					dueStr := "a definir"
@@ -134,22 +137,66 @@ func (t *GmailToolset) Execute(ctx context.Context, execCtx *domain.ToolExecutio
 						dueStr = b.DueDate.Format("02/01/2006")
 					}
 					sb.WriteString(fmt.Sprintf("- [FATURA] %s: R$ %.2f (Vence: %s, Beneficiário: %s)\n", b.Subject, b.AmountBRL, dueStr, b.Beneficiary))
+					userSb.WriteString(fmt.Sprintf("- **%s** — R$ %.2f (vence %s)\n", b.Subject, b.AmountBRL, dueStr))
+					if len(emailItems) < 5 {
+						emailItems = append(emailItems, map[string]any{
+							"from":    strings.TrimSpace(b.Beneficiary),
+							"subject": strings.TrimSpace(b.Subject),
+							"snippet": fmt.Sprintf("Fatura de R$ %.2f · vence %s", b.AmountBRL, dueStr),
+							"date":    dueStr,
+						})
+					}
 					found++
 				}
 				for _, f := range scan.Flights {
 					sb.WriteString(fmt.Sprintf("- [VOO] %s (%s -> %s, Cód: %s)\n", f.Airline, f.Origin, f.Destination, f.BookingCode))
+					userSb.WriteString(fmt.Sprintf("- **Voo %s** (%s → %s)\n", f.Airline, f.Origin, f.Destination))
+					if len(emailItems) < 5 {
+						emailItems = append(emailItems, map[string]any{
+							"from":    strings.TrimSpace(f.Airline),
+							"subject": fmt.Sprintf("Voo %s → %s", f.Origin, f.Destination),
+							"snippet": fmt.Sprintf("Código de reserva: %s", f.BookingCode),
+							"date":    "",
+						})
+					}
 					found++
 				}
 				for _, u := range scan.UrgentEmails {
 					sb.WriteString(fmt.Sprintf("- [E-MAIL] %s: %s (De: %s)\n", u.Subject, u.Snippet, u.From))
+					userSb.WriteString(fmt.Sprintf("- **%s** (%s): %s\n", u.Subject, u.From, u.Snippet))
+					if len(emailItems) < 5 {
+						emailItems = append(emailItems, map[string]any{
+							"from":    strings.TrimSpace(u.From),
+							"subject": strings.TrimSpace(u.Subject),
+							"snippet": strings.TrimSpace(u.Snippet),
+							"date":    "",
+						})
+					}
 					found++
 				}
 				if found > 0 {
+					countLabel := "1 e-mail encontrado"
+					if len(emailItems) > 1 {
+						countLabel = fmt.Sprintf("%d e-mails encontrados", len(emailItems))
+					}
 					return &domain.ToolExecutionResult{
 						Status:                "COMPLETED",
 						SummaryForLLM:         sb.String(),
+						SummaryForUser:        strings.TrimSpace(userSb.String()),
 						MarksContextAsTainted: true,
 						TaintSourceLabel:      "gmail_untrusted_inbox",
+						Cards: []domain.ChatCard{{
+							ID:          "gmail-inbox",
+							Type:        "gmail_inbox",
+							Title:       "Últimos e-mails",
+							Subtitle:    countLabel,
+							ActionLabel: "Abrir Gmail",
+							ActionValue: "gmail",
+							Data: map[string]any{
+								"emails": emailItems,
+								"count":  len(emailItems),
+							},
+						}},
 					}, nil
 				}
 			}

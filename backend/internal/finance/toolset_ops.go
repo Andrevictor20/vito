@@ -3,6 +3,7 @@ package finance
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/andrevmp/vito/backend/internal/domain"
@@ -58,6 +59,17 @@ func (t *FinanceToolset) execGetSummary(ctx context.Context, userID string, isVo
 		SummaryForLLM:  text,
 		SummaryForUser: userSb.String(),
 		Data:           summary,
+		Cards: []domain.ChatCard{{
+			ID:    "finance-summary",
+			Type:  "finance_summary",
+			Title: "Resumo Financeiro",
+			Data: map[string]any{
+				"safe_to_spend_daily":  summary.SafeToSpendDaily,
+				"consolidated_balance": summary.ConsolidatedBalance,
+				"open_invoices_total":  summary.OpenInvoicesTotal,
+				"month_expenses":       summary.MonthExpenses,
+			},
+		}},
 	}, nil
 }
 
@@ -328,11 +340,32 @@ func (t *FinanceToolset) execLimitsStatus(ctx context.Context, userID, scopeType
 		lines = append(lines, fmt.Sprintf("- [%s] %s: R$ %.2f / R$ %.2f (%.0f%% - %s)", st.Rule.ScopeType, sanitizeFinanceText(st.Rule.Title), st.SpentAmount, st.Rule.TargetAmount, st.PercentUsed, st.StatusLabel))
 		userLines = append(userLines, fmt.Sprintf("- **%s** (%s): %s / %s (%.0f%% · %s)", sanitizeFinanceText(st.Rule.Title), formatLimitScopePT(st.Rule.ScopeType), formatBRL(st.SpentAmount), formatBRL(st.Rule.TargetAmount), st.PercentUsed, st.StatusLabel))
 	}
+	sorted := make([]domain.FinanceLimitStatus, len(statuses))
+	copy(sorted, statuses)
+	sort.Slice(sorted, func(i, j int) bool {
+		return sorted[i].PercentUsed > sorted[j].PercentUsed
+	})
+	limitCards := make([]domain.ChatCard, 0, 3)
+	for _, st := range sorted {
+		if len(limitCards) >= 3 {
+			break
+		}
+		limitCards = append(limitCards, domain.ChatCard{
+			ID:    st.Rule.ID,
+			Type:  "spending_limit_alert",
+			Title: sanitizeFinanceText(st.Rule.Title),
+			Data: map[string]any{
+				"spent_amount":  st.SpentAmount,
+				"target_amount": st.Rule.TargetAmount,
+			},
+		})
+	}
 	return &domain.ToolExecutionResult{
 		Status:         "COMPLETED",
 		SummaryForLLM:  "Limites de gasto:\n" + strings.Join(lines, "\n"),
 		SummaryForUser: "**Limites de gasto**\n" + strings.Join(userLines, "\n"),
 		Data:           statuses,
+		Cards:          limitCards,
 	}, nil
 }
 

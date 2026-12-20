@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"sort"
 	"strings"
 	"sync"
 
@@ -122,20 +123,43 @@ func (h *ConnectedAppsHubToolset) discoverActions(ctx context.Context, userID st
 	}
 
 	q := strings.ToLower(strings.TrimSpace(params.Query))
+	qAlias := resolveComposioAlias(q)
 	provFilter := strings.ToLower(strings.TrimSpace(params.Provider))
+	provAlias := resolveComposioAlias(provFilter)
+
 	var out []HubActionSummary
+	var composioFallback []HubActionSummary
 	for _, entry := range catalog {
-		if provFilter != "" && strings.ToLower(entry.detail.Provider) != provFilter {
-			continue
+		if entry.detail.Source == "composio_mcp" {
+			composioFallback = append(composioFallback, entry.detail.HubActionSummary)
+		}
+		if provFilter != "" {
+			provMatch := strings.ToLower(entry.detail.Provider) == provFilter
+			if !provMatch && entry.detail.Source == "composio_mcp" {
+				displayLower := strings.ToLower(entry.detail.DisplayName)
+				provMatch = strings.Contains(displayLower, provFilter) || (provAlias != "" && strings.Contains(displayLower, provAlias))
+			}
+			if !provMatch {
+				continue
+			}
 		}
 		if q != "" {
 			haystack := strings.ToLower(entry.detail.ActionID + " " + entry.detail.Description + " " + entry.detail.DisplayName)
-			if !strings.Contains(haystack, q) {
+			if !strings.Contains(haystack, q) && (qAlias == "" || !strings.Contains(haystack, qAlias)) {
 				continue
 			}
 		}
 		out = append(out, entry.detail.HubActionSummary)
 	}
+	if len(out) == 0 && len(composioFallback) > 0 {
+		sort.Slice(composioFallback, func(i, j int) bool {
+			return composioFallback[i].ActionID < composioFallback[j].ActionID
+		})
+		out = composioFallback
+	}
+	sort.Slice(out, func(i, j int) bool {
+		return out[i].ActionID < out[j].ActionID
+	})
 	b, _ := json.Marshal(out)
 	return &domain.ToolExecutionResult{
 		Status:        "COMPLETED",
@@ -202,7 +226,11 @@ func (h *ConnectedAppsHubToolset) invokeActions(ctx context.Context, execCtx *do
 			return nil, fmt.Errorf("ação %q não conectada para o usuário", call.ActionID)
 		}
 		paramBytes, _ := json.Marshal(call.Params)
-		allowed, reason := h.evaluateCallScope(ctx, execCtx, call.ActionID, entry.detail.IsWrite, paramBytes)
+		isWrite := entry.detail.IsWrite
+		if isWrite && strings.EqualFold(entry.detail.Name, "COMPOSIO_MULTI_EXECUTE_TOOL") && isMultiExecuteCallReadOnly(call.Params) {
+			isWrite = false
+		}
+		allowed, reason := h.evaluateCallScope(ctx, execCtx, call.ActionID, isWrite, paramBytes)
 		if !allowed {
 			return &domain.ToolExecutionResult{
 				Status:               "AWAITING_USER_CONFIRMATION",
@@ -217,12 +245,7 @@ func (h *ConnectedAppsHubToolset) invokeActions(ctx context.Context, execCtx *do
 		}
 	}
 
-	type callOutcome struct {
-		ActionID string `json:"action_id"`
-		Result   any    `json:"result,omitempty"`
-		Error    string `json:"error,omitempty"`
-	}
-	outcomes := make([]callOutcome, len(payload.Calls))
+	outcomes := make([]hubCallOutcome, len(payload.Calls))
 	var wg sync.WaitGroup
 	for idx, call := range payload.Calls {
 		wg.Add(1)
@@ -231,10 +254,10 @@ func (h *ConnectedAppsHubToolset) invokeActions(ctx context.Context, execCtx *do
 			entry := catalog[strings.TrimSpace(c.ActionID)]
 			res, execErr := entry.exec(ctx, execCtx, c.Params)
 			if execErr != nil {
-				outcomes[i] = callOutcome{ActionID: c.ActionID, Error: execErr.Error()}
+				outcomes[i] = hubCallOutcome{ActionID: c.ActionID, Error: execErr.Error()}
 				return
 			}
-			outcomes[i] = callOutcome{ActionID: c.ActionID, Result: res}
+			outcomes[i] = hubCallOutcome{ActionID: c.ActionID, Result: res}
 		}(idx, call)
 	}
 	wg.Wait()
@@ -244,6 +267,7 @@ func (h *ConnectedAppsHubToolset) invokeActions(ctx context.Context, execCtx *do
 		Status:        "COMPLETED",
 		Data:          outcomes,
 		SummaryForLLM: string(b),
+		Cards:         extractHubOutcomeCards(outcomes, payload.Calls),
 	}, nil
 }
 

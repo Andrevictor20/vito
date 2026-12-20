@@ -239,7 +239,14 @@ func (f *ADKLoopFacade) synthesizeFallbackAnswer(
 	executedTools []domain.ExecutedTool,
 ) string {
 	var toolSummaries []string
-	if f.sessionService != nil {
+	var turnUserSummaries []string
+	if col, ok := ctx.Value(collectorContextKey{}).(*TurnCollector); ok && col != nil {
+		col.Mu.Lock()
+		toolSummaries = append(toolSummaries, col.ToolSummaries...)
+		turnUserSummaries = append(turnUserSummaries, col.ToolUserSummaries...)
+		col.Mu.Unlock()
+	}
+	if len(toolSummaries) == 0 && f.sessionService != nil {
 		if sessResp, err := f.sessionService.Get(ctx, &session.GetRequest{
 			AppName:   adkAppName,
 			UserID:    req.UserID,
@@ -249,10 +256,28 @@ func (f *ADKLoopFacade) synthesizeFallbackAnswer(
 				if ev == nil || ev.Content == nil {
 					continue
 				}
+				if ev.Content.Role == genai.RoleUser {
+					// Reseta para coletar somente resultados de ferramentas após o último turno do usuário.
+					hasText := false
+					for _, p := range ev.Content.Parts {
+						if p != nil && strings.TrimSpace(p.Text) != "" {
+							hasText = true
+							break
+						}
+					}
+					if hasText {
+						toolSummaries = nil
+						turnUserSummaries = nil
+					}
+					continue
+				}
 				for _, p := range ev.Content.Parts {
 					if p != nil && p.FunctionResponse != nil && p.FunctionResponse.Response != nil {
 						if s, ok := p.FunctionResponse.Response["summary_for_llm"].(string); ok && strings.TrimSpace(s) != "" {
 							toolSummaries = append(toolSummaries, strings.TrimSpace(s))
+						}
+						if su, ok := p.FunctionResponse.Response["summary_for_user"].(string); ok && strings.TrimSpace(su) != "" {
+							turnUserSummaries = append(turnUserSummaries, strings.TrimSpace(su))
 						}
 					}
 				}
@@ -261,14 +286,14 @@ func (f *ADKLoopFacade) synthesizeFallbackAnswer(
 	}
 
 	if len(executedTools) > 0 && f.routedLLM != nil {
-		sysPrompt := staticPrompt + "\n\n" + volatileContext + "\n\nDIRETRIZ MANDATÓRIA: Sintetize os dados factuais obtidos pelas ferramentas acima diretamente para o usuário em texto claro, objetivo e em português."
+		sysPrompt := staticPrompt + "\n\n" + volatileContext + "\n\nDIRETRIZ MANDATÓRIA: Sintetize os dados factuais obtidos pelas ferramentas acima diretamente para o usuário em texto claro, objetivo e em português. NUNCA exponha JSON cru, cabeçalhos técnicos, tags internas de memória (ex.: [price_tracking], [app_features], [user_routine], [reminder_request]), UUIDs ou saída bruta de ferramentas."
 		synthReq := &model.LLMRequest{
 			Config: &genai.GenerateContentConfig{
 				SystemInstruction: genai.NewContentFromText(sysPrompt, "system"),
 			},
 			Contents: []*genai.Content{
 				genai.NewContentFromText(req.Message, genai.RoleUser),
-				genai.NewContentFromText("Dados obtidos pelas ferramentas:\n"+strings.Join(toolSummaries, "\n\n"), genai.RoleUser),
+				genai.NewContentFromText("Dados obtidos pelas ferramentas neste turno:\n"+strings.Join(toolSummaries, "\n\n"), genai.RoleUser),
 			},
 		}
 		meta := &TurnExecutionMeta{
@@ -294,11 +319,11 @@ func (f *ADKLoopFacade) synthesizeFallbackAnswer(
 		}
 	}
 
-	if len(toolSummaries) > 0 {
-		return strings.Join(toolSummaries, "\n\n")
+	if len(turnUserSummaries) > 0 {
+		return domain.SanitizeUserFacingText(strings.Join(turnUserSummaries, "\n\n"))
 	}
 	if len(executedTools) > 0 {
-		return "Ação concluída com sucesso."
+		return "Consultei os dados solicitados, mas tive uma instabilidade para resumir o resultado agora. Pode tentar novamente?"
 	}
 	return "Não consegui obter uma resposta para essa solicitação no momento. Por favor, tente novamente."
 }

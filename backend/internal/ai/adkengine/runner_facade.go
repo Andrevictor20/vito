@@ -328,6 +328,7 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 	// 6. Execução do grafo de agentes via adk/v2/runner.Runner
 	var finalAnswerParts []string
 	emittedThinkingStatus := false
+	streamedText := false
 	for event, err := range f.adkRunner.Run(
 		runCtx,
 		userID,
@@ -364,6 +365,7 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 						}
 						_ = onDelta(ai.StreamDelta{Type: "thought", ReasoningDelta: p.Text})
 					} else {
+						streamedText = true
 						_ = onDelta(ai.StreamDelta{Type: "text", TextDelta: p.Text})
 					}
 				}
@@ -433,6 +435,9 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 	finalAnswer = domain.SanitizeUserFacingText(finalAnswer)
 
 	if onDelta != nil {
+		if !streamedText && strings.TrimSpace(finalAnswer) != "" {
+			_ = onDelta(ai.StreamDelta{Type: "text", TextDelta: finalAnswer})
+		}
 		_ = onDelta(ai.StreamDelta{Done: true})
 	}
 

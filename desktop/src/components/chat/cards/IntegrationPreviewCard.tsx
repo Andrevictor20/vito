@@ -6,7 +6,15 @@ export type FutureIntegrationProvider =
   | 'outlook'
   | 'slack'
   | 'notion'
-  | 'google_drive';
+  | 'google_drive'
+  | 'linear'
+  | 'telegram'
+  | 'github'
+  | 'gmail'
+  | 'fathom'
+  | 'googleslides'
+  | 'composio'
+  | 'connected_app';
 
 export interface IntegrationPreviewData {
   provider: FutureIntegrationProvider;
@@ -25,6 +33,14 @@ const PROVIDER_LABELS: Record<FutureIntegrationProvider, string> = {
   slack: 'SLACK',
   notion: 'NOTION',
   google_drive: 'GOOGLE DRIVE',
+  linear: 'LINEAR',
+  telegram: 'TELEGRAM',
+  github: 'GITHUB',
+  gmail: 'GMAIL',
+  fathom: 'FATHOM',
+  googleslides: 'GOOGLE SLIDES',
+  composio: 'INTEGRAÇÃO',
+  connected_app: 'INTEGRAÇÃO',
 };
 
 /**

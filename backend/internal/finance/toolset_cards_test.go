@@ -72,4 +72,22 @@ func TestFinanceToolset_FeedbackCardsOnWriteOps(t *testing.T) {
 	if len(tagRes.Cards) != 1 || tagRes.Cards[0].Type != "finance" || tagRes.Cards[0].Title != "#viagem" {
 		t.Fatalf("esperava card finance em manage_finance_tags, obteve: %+v", tagRes.Cards)
 	}
+
+	// 4. get_summary emite card finance_summary
+	sumRes, err := ts.Execute(ctx, execCtx, "get_summary", json.RawMessage(`{}`))
+	if err != nil {
+		t.Fatalf("get_summary: %v", err)
+	}
+	if len(sumRes.Cards) != 1 || sumRes.Cards[0].Type != "finance_summary" {
+		t.Fatalf("esperava card finance_summary em get_summary, obteve: %+v", sumRes.Cards)
+	}
+
+	// 5. get_spending_limits_status emite card spending_limit_alert
+	limStatusRes, err := ts.Execute(ctx, execCtx, "get_spending_limits_status", json.RawMessage(`{}`))
+	if err != nil {
+		t.Fatalf("get_spending_limits_status: %v", err)
+	}
+	if len(limStatusRes.Cards) != 1 || limStatusRes.Cards[0].Type != "spending_limit_alert" || limStatusRes.Cards[0].Title != "Lazer" {
+		t.Fatalf("esperava card spending_limit_alert em get_spending_limits_status, obteve: %+v", limStatusRes.Cards)
+	}
 }

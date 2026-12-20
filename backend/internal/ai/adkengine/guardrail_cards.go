@@ -26,6 +26,8 @@ var integrationPrefixes = []struct {
 	{prefix: "outlook", meta: integrationCardMeta{Provider: "outlook", Label: "Outlook"}},
 	{prefix: "linear", meta: integrationCardMeta{Provider: "linear", Label: "Linear"}},
 	{prefix: "telegram", meta: integrationCardMeta{Provider: "telegram", Label: "Telegram"}},
+	{prefix: "gmail", meta: integrationCardMeta{Provider: "gmail", Label: "Gmail"}},
+	{prefix: "composio", meta: integrationCardMeta{Provider: "composio", Label: "Integração"}},
 	{prefix: "connected_apps", meta: integrationCardMeta{Provider: "connected_app", Label: "Integração"}},
 }
 
@@ -107,6 +109,10 @@ func buildIntegrationFallbackCard(toolsetName, operation, status string, result 
 	summary, _ := result["summary_for_llm"].(string)
 	if summary == "" {
 		summary, _ = result["result"].(string)
+	}
+	trimmedSummary := strings.TrimSpace(summary)
+	if strings.HasPrefix(trimmedSummary, "{") || strings.HasPrefix(trimmedSummary, "[") {
+		summary = ""
 	}
 	subtitle := truncateCardText(summary, 90)
 	if subtitle == "" {

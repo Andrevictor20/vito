@@ -179,4 +179,17 @@ describe('AC-04: Cards HITL (ActionConfirmationCard) e Cards Inline no Mobile', 
     assert.ok(pagerSrc.includes('scrollEnabled = true'));
     assert.ok(pagerSrc.includes('activeOffsetX'));
   });
+
+  test('test_ac_04_gmail_inbox_inline_card_wired', () => {
+    const gmailInboxPath = path.join(MOBILE_SRC, 'features/chat/components/cards/GmailInboxInlineCard.tsx');
+    assert.equal(fs.existsSync(gmailInboxPath), true, 'GmailInboxInlineCard.tsx deve existir');
+    const gmailInboxSrc = fs.readFileSync(gmailInboxPath, 'utf8');
+    assert.ok(gmailInboxSrc.includes('GMAIL · CAIXA DE ENTRADA'));
+    assert.ok(gmailInboxSrc.includes('MailIcon'));
+    assert.equal(gmailInboxSrc.includes('@expo/vector-icons'), false);
+
+    const structuredSrc = fs.readFileSync(path.join(MOBILE_SRC, 'features/chat/components/cards/ChatStructuredCards.tsx'), 'utf8');
+    assert.ok(structuredSrc.includes('GmailInboxInlineCard'));
+    assert.ok(structuredSrc.includes("c.type === 'gmail_inbox'"));
+  });
 });

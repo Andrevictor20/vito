@@ -134,4 +134,65 @@ describe('AC-04 Desktop: ActionConfirmationCard HITL e Cards Inline', () => {
     expect(sheetHtml).toContain('Internal Integration Secret');
     expect(sheetHtml).toContain('Crie uma integração em notion.so');
   });
+
+  it('renderiza gmail_inbox, route_map e integration cards no Desktop', () => {
+    const msg: ChatMessage = {
+      id: 'm-extra-cards',
+      sender: 'vito',
+      text: 'Aqui estão seus dados.',
+      timestamp: '2026-12-20T19:00:00Z',
+      cards: [
+        {
+          id: 'gmail-inbox',
+          type: 'gmail_inbox',
+          title: 'Últimos e-mails',
+          subtitle: '1 e-mail encontrado',
+          data: {
+            count: 1,
+            emails: [
+              {
+                from: 'Nubank',
+                subject: 'Fatura fechou',
+                snippet: 'Sua fatura de dezembro está disponível.',
+                date: '20/12 18:30',
+              },
+            ],
+          },
+        },
+        {
+          id: 'route-1',
+          type: 'route_map',
+          title: 'Cruzeiro do Anil → Praça Maria Aragão',
+          subtitle: 'Via Av. dos Franceses',
+          action_value: 'https://maps.google.com/?q=Praca+Maria+Aragao',
+          data: {
+            origin: 'Cruzeiro do Anil',
+            destination: 'Praça Maria Aragão',
+            duration_sec: 1200,
+            distance_meters: 8400,
+          },
+        },
+        {
+          id: 'int-notion-1',
+          type: 'integration',
+          title: 'Ação concluída no Notion',
+          subtitle: 'Página atualizada com sucesso',
+          action_value: 'notion',
+          action_label: 'Abrir integrações',
+        },
+      ],
+    };
+
+    const html = renderToStaticMarkup(
+      React.createElement(ChatStructuredCards, { message: msg, onNavigateTab: () => {} })
+    );
+    expect(html).toContain('Últimos e-mails');
+    expect(html).toContain('Nubank');
+    expect(html).toContain('Fatura fechou');
+    expect(html).toContain('Cruzeiro do Anil → Praça Maria Aragão');
+    expect(html).toContain('20 min');
+    expect(html).toContain('8,4 km');
+    expect(html).toContain('Abrir no Google Maps');
+    expect(html).toContain('Ação concluída no Notion');
+  });
 });

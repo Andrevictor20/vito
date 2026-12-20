@@ -44,6 +44,87 @@ func classifyComposioMetaToolWrite(spec mcp.RemoteToolSpec) bool {
 	}
 }
 
+var composioProviderAliases = map[string]string{
+	"email":            "gmail",
+	"e-mail":           "gmail",
+	"mail":             "gmail",
+	"inbox":            "gmail",
+	"caixa de entrada": "gmail",
+	"docs":             "googledocs",
+	"doc":              "googledocs",
+	"documento":        "googledocs",
+	"sheets":           "googlesheets",
+	"planilha":         "googlesheets",
+	"drive":            "googledrive",
+	"arquivo":          "googledrive",
+	"slides":           "googleslides",
+	"apresentacao":     "googleslides",
+	"apresentação":     "googleslides",
+}
+
+func resolveComposioAlias(term string) string {
+	clean := strings.ToLower(strings.TrimSpace(term))
+	if alias, ok := composioProviderAliases[clean]; ok {
+		return alias
+	}
+	return clean
+}
+
+var composioWriteSlugTokens = []string{
+	"_SEND", "_CREATE", "_DELETE", "_UPDATE", "_REMOVE", "_ARCHIVE",
+	"_TRASH", "_MODIFY", "_REPLY", "_FORWARD", "_PATCH", "_POST",
+	"_PUT", "_INSERT", "_APPEND", "_WRITE", "_SHARE", "_DRAFT",
+}
+
+var composioReadSlugTokens = []string{
+	"_FETCH", "_LIST", "_GET", "_SEARCH", "_FIND", "_READ",
+	"_CHECK", "_RETRIEVE", "_COUNT",
+}
+
+// isReadOnlyComposioToolSlug retorna true apenas quando o slug da ferramenta é inequivocamente de leitura.
+func isReadOnlyComposioToolSlug(slug string) bool {
+	upper := strings.ToUpper(strings.TrimSpace(slug))
+	if upper == "" {
+		return false
+	}
+	for _, tok := range composioWriteSlugTokens {
+		if strings.Contains(upper, tok) {
+			return false
+		}
+	}
+	for _, tok := range composioReadSlugTokens {
+		if strings.Contains(upper, tok) {
+			return true
+		}
+	}
+	return false
+}
+
+// isMultiExecuteCallReadOnly verifica se todas as sub-ferramentas de COMPOSIO_MULTI_EXECUTE_TOOL são leitura.
+func isMultiExecuteCallReadOnly(params map[string]any) bool {
+	if len(params) == 0 {
+		return false
+	}
+	rawTools, ok := params["tools"].([]any)
+	if !ok || len(rawTools) == 0 {
+		return false
+	}
+	for _, item := range rawTools {
+		m, ok := item.(map[string]any)
+		if !ok {
+			return false
+		}
+		slug, _ := m["tool_slug"].(string)
+		if strings.TrimSpace(slug) == "" {
+			slug, _ = m["name"].(string)
+		}
+		if !isReadOnlyComposioToolSlug(slug) {
+			return false
+		}
+	}
+	return true
+}
+
 func (h *ConnectedAppsHubToolset) appendComposioActions(ctx context.Context, userID string, catalog map[string]hubCatalogEntry) {
 	if h.composioClient == nil || !h.composioClient.IsConfigured() {
 		return

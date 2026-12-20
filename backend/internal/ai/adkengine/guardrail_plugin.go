@@ -23,6 +23,8 @@ import (
 type TurnCollector struct {
 	Mu                    sync.Mutex
 	ExecutedTools         []domain.ExecutedTool
+	ToolSummaries         []string
+	ToolUserSummaries     []string
 	Cards                 []domain.ChatCard
 	Sources               []domain.SearchSource
 	Reasoning             []string
@@ -394,6 +396,12 @@ func (g *GuardrailPlugin) AfterTool(ctx agent.Context, t tool.Tool, args, result
 			Operation: operation,
 			Status:    status,
 		})
+		if s, ok := result["summary_for_llm"].(string); ok && strings.TrimSpace(s) != "" {
+			col.ToolSummaries = append(col.ToolSummaries, strings.TrimSpace(s))
+		}
+		if su, ok := result["summary_for_user"].(string); ok && strings.TrimSpace(su) != "" {
+			col.ToolUserSummaries = append(col.ToolUserSummaries, strings.TrimSpace(su))
+		}
 		var hadCards bool
 		if rawCards, ok := result["cards"]; ok && rawCards != nil {
 			if cards, ok := rawCards.([]domain.ChatCard); ok && len(cards) > 0 {

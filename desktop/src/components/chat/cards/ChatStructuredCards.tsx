@@ -4,6 +4,9 @@ import { EventInlineCard } from './EventInlineCard';
 import { TodoInlineCard } from './TodoInlineCard';
 import { WhatsAppMessageCard } from './WhatsAppMessageCard';
 import { GmailMessageCard } from './GmailMessageCard';
+import { GmailInboxCard } from './GmailInboxInlineCard';
+import { RouteMapInlineCard } from './RouteMapInlineCard';
+import { IntegrationPreviewCard, type FutureIntegrationProvider } from './IntegrationPreviewCard';
 import { DestructiveConfirmationCard } from './DestructiveConfirmationCard';
 import { ActionConfirmationCard } from './ActionConfirmationCard';
 import { BookingInlineCard } from './BookingInlineCard';
@@ -33,6 +36,28 @@ export interface ChatStructuredCardsProps {
   disabled?: boolean;
 }
 
+const KNOWN_INTEGRATION_PROVIDERS = new Set<FutureIntegrationProvider>([
+  'google_maps',
+  'trello',
+  'outlook',
+  'slack',
+  'notion',
+  'google_drive',
+  'linear',
+  'telegram',
+  'github',
+  'gmail',
+  'fathom',
+  'googleslides',
+  'composio',
+  'connected_app',
+]);
+
+function resolveIntegrationProvider(raw?: string): FutureIntegrationProvider {
+  const key = (raw || '').trim().toLowerCase() as FutureIntegrationProvider;
+  return KNOWN_INTEGRATION_PROVIDERS.has(key) ? key : 'connected_app';
+}
+
 /**
  * Renderizador de cards estruturados das respostas do Vito no Desktop.
  * Envolve os cartões com SmoothCardEntrance para transição fluida.
@@ -56,6 +81,9 @@ export const ChatStructuredCards: React.FC<ChatStructuredCardsProps> = ({
   const workspaceCards = (message.cards || []).filter(
     (c) => c.type === 'gdocs' || c.type === 'gsheets' || c.type === 'image'
   );
+  const gmailInboxCards = (message.cards || []).filter((c) => c.type === 'gmail_inbox');
+  const routeMapCards = (message.cards || []).filter((c) => c.type === 'route_map');
+  const integrationCards = (message.cards || []).filter((c) => c.type === 'integration');
   const artifactCards = (message.cards || []).filter((c) => c.type === 'artifact');
   const pendingConfId = message.pending_confirmation_id || confirmCard?.id || '';
   const showActionConfirm =
@@ -154,6 +182,30 @@ export const ChatStructuredCards: React.FC<ChatStructuredCardsProps> = ({
       {workspaceCards.map((wc, idx) => (
         <SmoothCardEntrance key={wc.id || `ws-${idx}`}>
           <WorkspaceResourceCard card={wc} />
+        </SmoothCardEntrance>
+      ))}
+      {gmailInboxCards.map((gc, idx) => (
+        <SmoothCardEntrance key={gc.id || `gmail-inbox-${idx}`}>
+          <GmailInboxCard card={gc} />
+        </SmoothCardEntrance>
+      ))}
+      {routeMapCards.map((rc, idx) => (
+        <SmoothCardEntrance key={rc.id || `rm-${idx}`}>
+          <RouteMapInlineCard card={rc} />
+        </SmoothCardEntrance>
+      ))}
+      {integrationCards.map((ic, idx) => (
+        <SmoothCardEntrance key={ic.id || `int-${idx}`}>
+          <IntegrationPreviewCard
+            data={{
+              provider: resolveIntegrationProvider(ic.action_value),
+              title: ic.title || 'Ação concluída',
+              subtitle: ic.subtitle || '',
+              statusLabel: 'CONCLUÍDO',
+              primaryLabel: onNavigateTab ? ic.action_label || 'Abrir integrações' : undefined,
+              onPrimaryAction: onNavigateTab ? () => onNavigateTab('settings') : undefined,
+            }}
+          />
         </SmoothCardEntrance>
       ))}
       {artifactCards.map((ac, idx) => (

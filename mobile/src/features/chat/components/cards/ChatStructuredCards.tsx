@@ -11,6 +11,7 @@ import { BookingInlineCard } from './BookingInlineCard';
 import { MeetingInlineCard } from './MeetingInlineCard';
 import { WhatsAppMessageInlineCard } from './WhatsAppMessageInlineCard';
 import { GmailMessageInlineCard } from './GmailMessageInlineCard';
+import { GmailInboxInlineCard } from './GmailInboxInlineCard';
 import { DestructiveConfirmationCard } from './DestructiveConfirmationCard';
 import { ActionConfirmationCard } from './ActionConfirmationCard';
 import { FinanceSummaryCard, SpendingLimitAlertCard } from './FinanceInlineCards';
@@ -54,6 +55,7 @@ export const ChatStructuredCards: React.FC<ChatStructuredCardsProps> = ({
     (c) => c.type === 'gdocs' || c.type === 'gsheets' || c.type === 'image'
   );
   const routeMapCards = (message.cards || []).filter((c) => c.type === 'route_map');
+  const gmailInboxCards = (message.cards || []).filter((c) => c.type === 'gmail_inbox');
   const artifactCards = (message.cards || []).filter((c) => c.type === 'artifact');
   const extraFeedbackCards = selectExtraFeedbackCards(message);
   const pendingConfId = message.pending_confirmation_id || confirmCard?.id || '';
@@ -143,6 +145,11 @@ export const ChatStructuredCards: React.FC<ChatStructuredCardsProps> = ({
       {workspaceCards.map((wc, idx) => (
         <SmoothCardEntrance key={wc.id || `ws-${idx}`}>
           <WorkspaceResourceCard card={wc} />
+        </SmoothCardEntrance>
+      ))}
+      {gmailInboxCards.map((gc, idx) => (
+        <SmoothCardEntrance key={gc.id || `gmail-inbox-${idx}`}>
+          <GmailInboxInlineCard card={gc} />
         </SmoothCardEntrance>
       ))}
       {routeMapCards.map((rc, idx) => (

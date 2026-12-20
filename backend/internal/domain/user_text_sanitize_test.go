@@ -19,3 +19,12 @@ func TestSanitizeUserFacingTextPreservesMarkdown(t *testing.T) {
 		t.Fatalf("got %q, want %q", got, want)
 	}
 }
+
+func TestSanitizeUserFacingTextStripsInternalBulletTags(t *testing.T) {
+	raw := "Resumo:\n• [price_tracking] Alerta do Poco X8 Pro\n- [app_features] Google Workspace conectado\n- [E-MAIL] Fatura aberta"
+	got := SanitizeUserFacingText(raw)
+	want := "Resumo:\n• Alerta do Poco X8 Pro\n- Google Workspace conectado\n- Fatura aberta"
+	if got != want {
+		t.Fatalf("got:\n%q\nwant:\n%q", got, want)
+	}
+}
