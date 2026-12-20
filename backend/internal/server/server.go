@@ -201,8 +201,12 @@ func (s *Server) registerRoutes() {
 					c.VoiceTTSHandler.RegisterRoutes(protected)
 					c.SyncHandler.RegisterRoutes(protected)
 					c.WhatsAppHandler.RegisterRoutes(protected)
-					c.GmailHandler.RegisterRoutes(protected)
-					c.WorkspaceHandler.RegisterRoutes(protected)
+					if c.GmailHandler != nil {
+						c.GmailHandler.RegisterRoutes(protected)
+					}
+					if c.WorkspaceHandler != nil {
+						c.WorkspaceHandler.RegisterRoutes(protected)
+					}
 					if c.VaultHandler != nil {
 						c.VaultHandler.RegisterRoutes(protected)
 					}

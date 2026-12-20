@@ -33,9 +33,6 @@ export interface IntegrationsSettingsTabProps {
 
 export const IntegrationsSettingsTab: React.FC<IntegrationsSettingsTabProps> = ({
   waStatus,
-  gmailStatus,
-  wsStatus,
-  onWsStatusChange,
   vaultProviders,
   onRefreshVault,
 }) => {
@@ -80,15 +77,7 @@ export const IntegrationsSettingsTab: React.FC<IntegrationsSettingsTabProps> = (
 
   const coreItems: DesktopIntegrationRow[] = [
     { id: 'gcal', name: 'Google Agenda', desc: 'Eventos e horários livres', category: 'Essenciais', connected: true },
-    { id: 'gmail', name: 'Gmail', desc: 'Boletos, faturas e voos', category: 'Essenciais', connected: Boolean(gmailStatus?.connected) },
     { id: 'wa', name: 'WhatsApp', desc: 'Mensagens e avisos', category: 'Essenciais', connected: Boolean(waStatus?.connected) },
-    {
-      id: 'gdrive',
-      name: 'Google Drive (Docs e Sheets)',
-      desc: wsStatus?.email ? `${wsStatus.email} · Docs, Sheets e Drive` : 'Documentos, planilhas e Drive',
-      category: 'Arquivos & Nuvem',
-      connected: Boolean(wsStatus?.connected),
-    },
   ];
 
   const visibleVaultProviders = vaultProviders.filter((p) => {
@@ -121,27 +110,6 @@ export const IntegrationsSettingsTab: React.FC<IntegrationsSettingsTabProps> = (
   const allItems: DesktopIntegrationRow[] = [...coreItems, ...vaultItems, ...composioItems];
 
   const renderAction = (it: DesktopIntegrationRow) => {
-    if (it.id === 'gdrive') {
-      return (
-        <button
-          type="button"
-          onClick={async () => {
-            if (it.connected) {
-              await api.disconnectWorkspace().catch(() => {});
-              onWsStatusChange({ connected: false });
-              return;
-            }
-            const res = await api.getWorkspaceAuthUrl(`${window.location.origin}/oauth/callback`).catch(() => null);
-            if (res?.url) window.open(res.url, '_blank', 'noopener,noreferrer');
-          }}
-          className={`px-3 py-1 rounded-full text-xs font-semibold cursor-pointer ${
-            it.connected ? 'bg-[var(--green-bg)] text-[var(--acc)]' : 'bg-[var(--ink)] text-[var(--bg)]'
-          }`}
-        >
-          {it.connected ? 'Desconectar' : 'Conectar'}
-        </button>
-      );
-    }
     if (it.composio) {
       const c = it.composio;
       const busy = busyComposioSlug === c.slug;

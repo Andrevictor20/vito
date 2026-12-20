@@ -19,12 +19,12 @@ export interface DirectoryItem {
 
 const POPULAR_IDS = [
   'gcal',
-  'gmail',
+  'composio_gmail',
   'wa',
   'composio_fathom',
   'composio_notion',
   'composio_slack',
-  'composio_linear',
+  'composio_googledrive',
   'composio_github',
 ];
 

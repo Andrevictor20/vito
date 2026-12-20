@@ -169,8 +169,11 @@ func inferRelevantToolsets(lower string) []domain.ToolsetName {
 	if containsAnyCue(lower, "fatura", "cart", "saldo", "gast", "finan", "limite", "orçament", "orcament", "pix", "boleto", "ifood", "economiz") {
 		add(domain.ToolsetFinance)
 	}
-	if containsAnyCue(lower, "whatsapp", "zap", "mensagem", "e-mail", "email", "gmail") {
-		add(domain.ToolsetWhatsApp, domain.ToolsetGmail)
+	if containsAnyCue(lower, "whatsapp", "zap", "mensagem") {
+		add(domain.ToolsetWhatsApp)
+	}
+	if containsAnyCue(lower, "e-mail", "email", "gmail", "caixa de entrada", "inbox") {
+		add(domain.ToolsetConnectedAppsHub)
 	}
 	if containsAnyCue(lower, "telegram", "tg") {
 		add(domain.ToolsetTelegram)
@@ -179,7 +182,7 @@ func inferRelevantToolsets(lower string) []domain.ToolsetName {
 		add(domain.ToolsetWebSearch, domain.ToolsetBrowserAutomation)
 	}
 	if containsAnyCue(lower, "drive", "docs", "doc ", "documento", "planilha", "sheets", "google doc", "google sheet") {
-		add(domain.ToolsetGoogleWorkspace)
+		add(domain.ToolsetConnectedAppsHub)
 	}
 	if containsAnyCue(lower, "csv", "extrato", "tabela", "sandbox", "gráfico", "grafico", "página", "pagina", "site", "html", "artefato", "artifact", "landing", "dashboard", "protótipo", "prototipo", "svg", "mermaid", "calculadora") {
 		add(domain.ToolsetCodeSandbox)
@@ -211,7 +214,13 @@ func inferRelevantToolsets(lower string) []domain.ToolsetName {
 	if containsAnyCue(lower, "trello", "kanban", "quadro", "cartão", "cartao") {
 		add(domain.ToolsetTrello)
 	}
-	if containsAnyCue(lower, "mcp", "integra", "conecta") {
+	if containsAnyCue(lower,
+		"mcp", "integra", "conecta", "composio", "fathom", "circleback", "reunião", "reuniao",
+		"transcrição", "transcricao", "calendly", "zoom", "teams", "meet", "todoist", "clickup",
+		"asana", "jira", "monday", "airtable", "github", "gitlab", "supabase", "sentry", "stripe",
+		"hubspot", "pipedrive", "attio", "canva", "figma", "miro", "dropbox", "onedrive", "youtube",
+		"linkedin", "discord", "reddit", "notion", "linear", "slack", "trello", "outlook",
+	) {
 		add(domain.ToolsetConnectedAppsHub)
 	}
 	if containsAnyCue(lower, "bot", "rotina", "vigília", "vigilia", "radar") {

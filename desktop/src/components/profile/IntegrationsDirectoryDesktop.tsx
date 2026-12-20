@@ -15,12 +15,12 @@ export interface DesktopIntegrationRow {
 
 const POPULAR_IDS = [
   'gcal',
-  'gmail',
+  'composio_gmail',
   'wa',
   'composio_fathom',
   'composio_notion',
   'composio_slack',
-  'composio_linear',
+  'composio_googledrive',
   'composio_github',
   'composio_todoist',
 ];
@@ -91,7 +91,7 @@ export const IntegrationsDirectoryDesktop: React.FC<IntegrationsDirectoryDesktop
   const renderCard = (it: DesktopIntegrationRow) => (
     <div key={it.id} className="p-3.5 rounded-2xl bg-[var(--bg)] border border-[var(--line)] flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
-        <div className="w-8 h-8 rounded-xl bg-[var(--surf)] flex items-center justify-center shrink-0">
+        <div className="w-8 h-8 rounded-xl bg-white border border-black/10 flex items-center justify-center shrink-0">
           <AppLogo item={it} size={18} />
         </div>
         {renderAction(it)}
@@ -133,7 +133,9 @@ export const IntegrationsDirectoryDesktop: React.FC<IntegrationsDirectoryDesktop
                 key={it.id}
                 className="px-3 py-1.5 rounded-full bg-[var(--bg)] border border-[var(--line)] flex items-center gap-2 text-xs font-semibold"
               >
-                <AppLogo item={it} size={15} />
+                <span className="w-5 h-5 rounded-md bg-white border border-black/10 flex items-center justify-center shrink-0">
+                  <AppLogo item={it} size={13} />
+                </span>
                 <span>{it.name}</span>
                 <span className="w-2 h-2 rounded-full bg-[var(--acc)]" />
               </div>
@@ -168,7 +170,7 @@ export const IntegrationsDirectoryDesktop: React.FC<IntegrationsDirectoryDesktop
                   <div className="flex items-center gap-3">
                     <div className="flex items-center gap-1">
                       {list.slice(0, 4).map((p) => (
-                        <div key={p.id} className="w-6 h-6 rounded-lg bg-[var(--surf)] flex items-center justify-center">
+                        <div key={p.id} className="w-6 h-6 rounded-lg bg-white border border-black/10 flex items-center justify-center">
                           <AppLogo item={p} size={14} />
                         </div>
                       ))}

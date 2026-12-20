@@ -272,10 +272,8 @@ func main() {
 	gmailRepo := gmail.NewGmailRepository(db)
 	gmailSvc := gmail.NewGmailService(gmailRepo, cfg.DataEncryptionKey, cfg.GoogleClientID, cfg.GoogleClientSecret)
 	googleAuthSvc.SetGmailRepository(gmailRepo, cfg.DataEncryptionKey)
-	gmailHandler := gmail.NewGmailHandler(gmailSvc)
 	workspaceStore := gworkspace.NewTokenStore(db, cfg.DataEncryptionKey, cfg.GoogleClientID, cfg.GoogleClientSecret)
 	googleAuthSvc.SetWorkspaceConnector(workspaceStore)
-	workspaceHandler := gworkspace.NewWorkspaceHandler(workspaceStore)
 
 	// WhatsApp Passwordless Login OTP
 	waAuthRepo := waauth.NewWhatsAppAuthRepository(db)
@@ -427,8 +425,7 @@ func main() {
 		P2PHandler:              p2pHandler,
 		ChatHandler:             chatHandler,
 		WhatsAppHandler:         whatsappHandler,
-		GmailHandler:            gmailHandler,
-		WorkspaceHandler:        workspaceHandler,
+		// Gmail e Google Drive/Docs/Sheets migrados 100% para Composio (handlers nativos desligados).
 		VaultHandler:            agentSys.VaultHandler,
 		ComposioHandler:         agentSys.ComposioHandler,
 		TelegramHandler:         agentSys.TelegramHandler,

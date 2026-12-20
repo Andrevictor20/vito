@@ -17,7 +17,6 @@ import { HeaderRoundButton, SubScreenHeader } from '../../../components/common/H
 import { AmbientGlassWash, VitoGlassSurface } from '../../../components/glass';
 import { useTheme } from '../../../context/ThemeContext';
 import { api } from '../../../services/api';
-import { googleAuthService } from '../../../services/googleAuthService';
 import { calendarSyncService } from '../../calendar/services/calendarApi';
 import { GenericConnectSheet } from '../components/GenericConnectSheet';
 import { IntegrationDetailSheet, IntegrationSuggestSheet } from '../components/IntegrationDetailSheet';
@@ -58,16 +57,11 @@ export const IntegrationsScreen: React.FC = () => {
   const navigation = useNavigation();
   const [query, setQuery] = useState('');
   const [calConnected, setCalConnected] = useState(false);
-  const [gmailConnected, setGmailConnected] = useState(false);
-  const [gmailEmail, setGmailEmail] = useState('');
-  const [workspaceConnected, setWorkspaceConnected] = useState(false);
-  const [workspaceEmail, setWorkspaceEmail] = useState('');
   const [waConnected, setWaConnected] = useState(false);
   const [activeApp, setActiveApp] = useState<IntegrationItem | null>(null);
   const [suggestOpen, setSuggestOpen] = useState(false);
   const [suggestName, setSuggestName] = useState('');
   const [calModal, setCalModal] = useState(false);
-  const [gmailModal, setGmailModal] = useState(false);
   const [waModal, setWaModal] = useState(false);
   const [vaultProviders, setVaultProviders] = useState<IntegrationProviderSpec[]>(DEFAULT_VAULT_PROVIDERS);
   const [composioCatalog, setComposioCatalog] = useState<ComposioCatalogResponse>(EMPTY_COMPOSIO);
@@ -84,20 +78,14 @@ export const IntegrationsScreen: React.FC = () => {
   const loadStatuses = useCallback(async () => {
     setRefreshing(true);
     try {
-      const [cals, gm, ws, wa, vp, mcps, comp] = await Promise.all([
+      const [cals, wa, vp, mcps, comp] = await Promise.all([
         calendarSyncService.listIntegrations().catch(() => []),
-        api.getGmailStatus().catch(() => ({ connected: false })),
-        api.getWorkspaceStatus().catch(() => ({ connected: false })),
         api.getWhatsAppStatus().catch(() => ({ status: 'disconnected' })),
         api.listIntegrationProviders().catch(() => []),
         api.listMCPServers().catch(() => []),
         api.getComposioCatalog().catch(() => EMPTY_COMPOSIO),
       ]);
       setCalConnected(Array.isArray(cals) && cals.some((c) => c.status === 'active'));
-      setGmailConnected(Boolean(gm?.connected));
-      setGmailEmail((gm as { email?: string })?.email || '');
-      setWorkspaceConnected(Boolean(ws?.connected));
-      setWorkspaceEmail((ws as { email?: string })?.email || '');
       setWaConnected(wa?.status === 'connected');
       setComposioCatalog(comp && Array.isArray(comp.items) ? comp : EMPTY_COMPOSIO);
       setVaultProviders(filterVaultProvidersForUI(mergeVaultProviders(vp), Boolean(comp?.configured)));
@@ -129,17 +117,6 @@ export const IntegrationsScreen: React.FC = () => {
         actions: ['Ver horários livres', 'Criar evento'],
       },
       {
-        id: 'gmail',
-        name: 'Gmail',
-        desc: 'Faturas, boletos e voos',
-        category: 'Essenciais',
-        icon: 'mail-outline',
-        color: '#ff2d46',
-        connected: gmailConnected,
-        detailSub: gmailEmail ? `${gmailEmail} · varredura ativa` : 'Varredura de boletos e voos',
-        actions: ['Ler e-mails', 'Rascunhar resposta'],
-      },
-      {
         id: 'wa',
         name: 'WhatsApp',
         desc: 'Mensagens e avisos',
@@ -149,17 +126,6 @@ export const IntegrationsScreen: React.FC = () => {
         connected: waConnected,
         detailSub: waConnected ? 'Sessão ativa e pronta' : 'Mensagens e avisos',
         actions: ['Enviar mensagem', 'Avisos no WhatsApp'],
-      },
-      {
-        id: 'gdrive',
-        name: 'Google Drive (Docs e Planilhas)',
-        desc: 'Documentos, planilhas e Drive',
-        category: 'Arquivos & Nuvem',
-        icon: 'folder-open',
-        color: '#0f9d58',
-        connected: workspaceConnected,
-        detailSub: workspaceEmail ? `${workspaceEmail} · Docs e Planilhas ativos` : 'Documentos, planilhas e Drive',
-        actions: ['Buscar no Drive', 'Criar documento', 'Atualizar planilha'],
       },
       ...vaultProviders
         .filter((vp) => vp.provider_key !== 'mcp_custom')
@@ -197,7 +163,7 @@ export const IntegrationsScreen: React.FC = () => {
           }))
         : []),
     ],
-    [calConnected, gmailConnected, gmailEmail, workspaceConnected, workspaceEmail, waConnected, vaultProviders, composioCatalog]
+    [calConnected, waConnected, vaultProviders, composioCatalog]
   );
 
   const totalConnected = items.filter((i) => i.connected).length;
@@ -232,34 +198,7 @@ export const IntegrationsScreen: React.FC = () => {
       return;
     }
     if (app.id === 'gcal') return setCalModal(true);
-    if (app.id === 'gmail') return setGmailModal(true);
     if (app.id === 'wa') return setWaModal(true);
-    if (app.id === 'gdrive') {
-      if (app.connected) {
-        try {
-          await api.disconnectWorkspace();
-          await loadStatuses();
-          showToast('Google Docs & Sheets desconectado');
-        } catch {
-          showToast('Falha ao desconectar Google Docs & Sheets');
-        }
-        return;
-      }
-      const token = api.getToken();
-      if (!token) {
-        showToast('Faça login novamente para conectar');
-        return;
-      }
-      try {
-        const res = await googleAuthService.connectWorkspace(api.getBaseUrl(), token);
-        await loadStatuses();
-        showToast(`Google Docs & Sheets conectado (${res.email || 'OK'})`);
-      } catch (err: any) {
-        if (!String(err?.message || '').includes('cancelad')) {
-          showToast(err?.message || 'Falha ao conectar Google Docs & Sheets');
-        }
-      }
-    }
   };
 
   return (
@@ -396,11 +335,6 @@ export const IntegrationsScreen: React.FC = () => {
         visible={calModal}
         onClose={() => { setCalModal(false); loadStatuses(); }}
         onDataChanged={loadStatuses}
-      />
-      <GmailConnectModal
-        visible={gmailModal}
-        onClose={() => { setGmailModal(false); loadStatuses(); }}
-        onStatusChanged={loadStatuses}
       />
       <WhatsAppConnectModal
         visible={waModal}

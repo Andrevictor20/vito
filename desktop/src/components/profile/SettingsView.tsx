@@ -43,7 +43,7 @@ export const SettingsView: React.FC = () => {
   const [storePage, setStorePage] = useState<StorePage>('pro');
 
   const [waStatus, setWaStatus] = useState<WhatsAppStatus | null>(null);
-  const [gmailStatus, setGmailStatus] = useState<GmailStatus | null>(null);
+  const [gmailStatus] = useState<GmailStatus | null>(null);
   const [wsStatus, setWsStatus] = useState<{ connected: boolean; email?: string } | null>(null);
   const [vaultProviders, setVaultProviders] = useState<IntegrationProviderSpec[]>([]);
   const [sessions, setSessions] = useState<SessionDevice[]>([]);
@@ -59,16 +59,12 @@ export const SettingsView: React.FC = () => {
     };
     const refreshIntegrations = () => {
       api.getWhatsAppStatus().then(setWaStatus).catch(() => {});
-      api.getGmailStatus().then(setGmailStatus).catch(() => {});
-      api.getWorkspaceStatus().then(setWsStatus).catch(() => {});
       api.listIntegrationProviders().then(setVaultProviders).catch(() => {});
     };
     window.addEventListener('vito:open-settings-tab', onOpenTab);
     window.addEventListener('focus', refreshIntegrations);
     Promise.allSettled([
       api.getWhatsAppStatus().then(setWaStatus),
-      api.getGmailStatus().then(setGmailStatus),
-      api.getWorkspaceStatus().then(setWsStatus),
       api.listIntegrationProviders().then(setVaultProviders),
       api.getSessions().then(setSessions),
       api.getAISettings().then((s) => {

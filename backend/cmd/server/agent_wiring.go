@@ -12,7 +12,6 @@ import (
 	"github.com/andrevmp/vito/backend/internal/calendar/booking"
 	"github.com/andrevmp/vito/backend/internal/finance"
 	"github.com/andrevmp/vito/backend/internal/gmail"
-	"github.com/andrevmp/vito/backend/internal/gworkspace"
 	"github.com/andrevmp/vito/backend/internal/integrations/composio"
 	"github.com/andrevmp/vito/backend/internal/integrations/maps"
 	"github.com/andrevmp/vito/backend/internal/integrations/slack"
@@ -124,11 +123,8 @@ func setupAgentSubsystem(
 		waTS.SetEntityLinkResolver(entityLinkRepo)
 		registry.Register(waTS)
 	}
-	if gmailSvc != nil {
-		gmailTS := gmail.NewGmailToolsetFromService(gmailSvc)
-		gmailTS.SetEntityLinkResolver(entityLinkRepo)
-		registry.Register(gmailTS)
-	}
+	// Gmail nativo desativado — migrado 100% para Composio (multi-conta via Tool Router MCP).
+	_ = gmailSvc
 
 	var searxClient *search.SearXNGClient
 	if cfg.SearXNGURL != "" {
@@ -200,10 +196,7 @@ func setupAgentSubsystem(
 	} else {
 		registry.Register(toolsets.NewMemoryProfileToolset())
 	}
-	if db != nil {
-		wsStore := gworkspace.NewTokenStore(db, cfg.DataEncryptionKey, cfg.GoogleClientID, cfg.GoogleClientSecret)
-		registry.Register(gworkspace.NewGoogleWorkspaceToolset(wsStore, nil))
-	}
+	// Google Drive/Docs/Sheets nativos desativados — migrados 100% para Composio.
 	intRT := setupIntegrationsSubsystem(cfg, db, scopeGuard, registry)
 
 	// 4. Pool de Modelos ADK v2 do Servidor (divisão por papel: fast + reasoning + OpenRouter + Groq)
