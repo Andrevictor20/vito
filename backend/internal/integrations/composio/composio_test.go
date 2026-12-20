@@ -19,8 +19,8 @@ import (
 )
 
 func TestCuratedCatalog_Integrity(t *testing.T) {
-	if len(CuratedCatalog) != 41 {
-		t.Fatalf("esperava 41 toolkits curados, encontrei %d", len(CuratedCatalog))
+	if len(CuratedCatalog) != 42 {
+		t.Fatalf("esperava 42 toolkits curados, encontrei %d", len(CuratedCatalog))
 	}
 	seen := make(map[string]bool, len(CuratedCatalog))
 	for _, tk := range CuratedCatalog {
@@ -110,7 +110,7 @@ func TestComposioHandlers_EndToEnd(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &catResp); err != nil {
 		t.Fatal(err)
 	}
-	if !catResp.Configured || len(catResp.Categories) != 5 || len(catResp.Items) != 41 {
+	if !catResp.Configured || len(catResp.Categories) != 5 || len(catResp.Items) != 42 {
 		t.Fatalf("resposta catálogo inesperada: configured=%v cats=%d items=%d", catResp.Configured, len(catResp.Categories), len(catResp.Items))
 	}
 	var fathomFound bool

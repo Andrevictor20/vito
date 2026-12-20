@@ -21,7 +21,7 @@ var CuratedCategories = []string{
 	"Design, Vendas & Dev",
 }
 
-// CuratedCatalog contém os 41 toolkits habilitados no projeto Composio do Vito (sem Instant Tools).
+// CuratedCatalog contém os 42 toolkits habilitados no projeto Composio do Vito (sem Instant Tools).
 var CuratedCatalog = []CuratedToolkit{
 	// Reuniões & Transcrição (2)
 	{Slug: "fathom", DisplayName: "Fathom", Category: "Reuniões & Agenda", Description: "Gravações, resumos e transcrições de reuniões com alertas automáticos.", AuthConfigID: "ac_pUFUolTZdEhh", AuthType: "oauth2"},
@@ -39,10 +39,11 @@ var CuratedCatalog = []CuratedToolkit{
 	{Slug: "slack", DisplayName: "Slack", Category: "Comunicação & Social", Description: "Canais, mensagens diretas e menções da equipe.", AuthConfigID: "ac_XFLPA391SOSR", AuthType: "oauth2"},
 	{Slug: "outlook", DisplayName: "Microsoft Outlook", Category: "Comunicação & Social", Description: "E-mails e agenda corporativa Microsoft 365.", AuthConfigID: "ac_KqqCUSzKcXrO", AuthType: "oauth2"},
 
-	// Documentos & Arquivos (6)
+	// Documentos & Arquivos (7)
 	{Slug: "googledrive", DisplayName: "Google Drive", Category: "Arquivos & Nuvem", Description: "Pastas, arquivos e compartilhamentos na nuvem.", AuthConfigID: "ac_8J94CM0ie4wI", AuthType: "oauth2"},
 	{Slug: "googledocs", DisplayName: "Google Docs", Category: "Arquivos & Nuvem", Description: "Leitura e criação de documentos e atas.", AuthConfigID: "ac_KduJAez_DMJd", AuthType: "oauth2"},
 	{Slug: "googlesheets", DisplayName: "Google Sheets", Category: "Arquivos & Nuvem", Description: "Planilhas, tabelas e lançamentos automáticos.", AuthConfigID: "ac_IMU4y8a6NOqk", AuthType: "oauth2"},
+	{Slug: "googleslides", DisplayName: "Google Slides", Category: "Arquivos & Nuvem", Description: "Apresentações, slides, templates e exportações.", AuthConfigID: "ac_P0364ISrK8uq", AuthType: "oauth2"},
 	{Slug: "one_drive", DisplayName: "OneDrive", Category: "Arquivos & Nuvem", Description: "Arquivos e pastas sincronizados na Microsoft.", AuthConfigID: "ac_SCI-R7jXqmB2", AuthType: "oauth2"},
 	{Slug: "dropbox", DisplayName: "Dropbox", Category: "Arquivos & Nuvem", Description: "Armazenamento e busca de arquivos na nuvem.", AuthConfigID: "ac_9jahQVrbJuvO", AuthType: "oauth2"},
 	{Slug: "googlephotos", DisplayName: "Google Photos", Category: "Arquivos & Nuvem", Description: "Busca e consulta de álbuns e fotos pessoais.", AuthConfigID: "ac_bF-0LV6mq89q", AuthType: "oauth2"},
