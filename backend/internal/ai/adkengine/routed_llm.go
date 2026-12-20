@@ -26,6 +26,7 @@ type TurnExecutionMeta struct {
 	BotActionPolicies map[string]domain.ActionPolicy
 	Channel           string
 	FocusMode         string
+	UserLocation      *domain.GeoPoint
 	Effort            string
 	PreferReasoning   bool
 	AgentName         string

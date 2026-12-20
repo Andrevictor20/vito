@@ -42,6 +42,12 @@ const (
 	PolicyDeny            PolicyDecision = "deny"
 )
 
+// GeoPoint representa coordenadas geográficas opcionais enviadas sob demanda pelo app.
+type GeoPoint struct {
+	Lat float64 `json:"lat"`
+	Lng float64 `json:"lng"`
+}
+
 // ToolExecutionContext carrega metadados de segurança e Taint Tracking do turno atual.
 type ToolExecutionContext struct {
 	UserID                  string
@@ -57,6 +63,7 @@ type ToolExecutionContext struct {
 	AllowedToolsets         []ToolsetName
 	AllowedOperations       map[ToolsetName][]string
 	ActionPolicies          map[string]ActionPolicy // action_key -> "auto" | "ask" | "off"
+	UserLocation            *GeoPoint
 }
 
 // BotActionSpec descreve uma ação plugável exposta por um DomainToolset para uso em Bots (Plano 04 §6 Fase 5).
@@ -182,6 +189,7 @@ type UnifiedAssistantRequest struct {
 	ResetHistory         bool                      `json:"reset_history,omitempty"`
 	IsNewSession         bool                      `json:"is_new_session,omitempty"`
 	WhatsAppPrivateScope bool                      `json:"whatsapp_private_scope,omitempty"`
+	UserLocation         *GeoPoint                 `json:"user_location,omitempty"`
 }
 
 // UnifiedAssistantResponse é o contrato único de saída para todos os canais (§5.6.7).

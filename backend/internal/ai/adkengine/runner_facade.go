@@ -298,6 +298,7 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 		BotID:           activeBotID,
 		Channel:         req.Channel,
 		FocusMode:       req.FocusMode,
+		UserLocation:    req.UserLocation,
 		Effort:          initialEffort,
 		PreferReasoning: effortDecision.PreferReasoningModel || strings.EqualFold(initialEffort, "high"),
 		OnDelta:         onDelta,

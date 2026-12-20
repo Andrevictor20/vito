@@ -32,12 +32,16 @@ var ErrDailyQuotaExceeded = errors.New("cota diária de consultas ao Google Maps
 
 // RouteEstimate representa uma estimativa de deslocamento em trânsito real.
 type RouteEstimate struct {
-	Origin         string `json:"origin"`
-	Destination    string `json:"destination"`
-	DurationSec    int    `json:"duration_sec"`
-	DistanceMeters int    `json:"distance_meters"`
-	Summary        string `json:"summary"`
-	CacheSource    string `json:"cache_source"` // "l1_memory" | "l2_sqlite" | "routes_api"
+	Origin         string  `json:"origin"`
+	Destination    string  `json:"destination"`
+	OriginLat      float64 `json:"origin_lat,omitempty"`
+	OriginLng      float64 `json:"origin_lng,omitempty"`
+	DestLat        float64 `json:"dest_lat,omitempty"`
+	DestLng        float64 `json:"dest_lng,omitempty"`
+	DurationSec    int     `json:"duration_sec"`
+	DistanceMeters int     `json:"distance_meters"`
+	Summary        string  `json:"summary"`
+	CacheSource    string  `json:"cache_source"` // "l1_memory" | "l2_sqlite" | "routes_api" | "tomtom_api"
 }
 
 type l1Entry struct {
@@ -166,22 +170,23 @@ func (s *CommuteService) CheckRoute(ctx context.Context, userID, origin, destina
 	}
 
 	var durSec, distMeters int
+	var oLat, oLng, dLat, dLng float64
 	cacheSource := "routes_api"
 
 	useGoogleFirst := googleKey != "" && (reqCount <= s.googleDailyLimit || s.serverTomTomKey == "")
 	if useGoogleFirst {
-		durSec, distMeters, err = s.fetchRoutesV2(ctx, googleKey, origin, destination)
+		durSec, distMeters, oLat, oLng, dLat, dLng, err = s.fetchRoutesV2(ctx, googleKey, origin, destination)
 		if err == nil {
 			cacheSource = "routes_api"
 		} else if s.serverTomTomKey != "" {
-			durSec, distMeters, err = s.fetchTomTomRoute(ctx, s.serverTomTomKey, origin, destination)
+			durSec, distMeters, oLat, oLng, dLat, dLng, err = s.fetchTomTomRoute(ctx, s.serverTomTomKey, origin, destination)
 			cacheSource = "tomtom_api"
 		}
 		if err != nil {
 			return nil, err
 		}
 	} else if s.serverTomTomKey != "" {
-		durSec, distMeters, err = s.fetchTomTomRoute(ctx, s.serverTomTomKey, origin, destination)
+		durSec, distMeters, oLat, oLng, dLat, dLng, err = s.fetchTomTomRoute(ctx, s.serverTomTomKey, origin, destination)
 		if err != nil {
 			return nil, err
 		}
@@ -193,6 +198,10 @@ func (s *CommuteService) CheckRoute(ctx context.Context, userID, origin, destina
 	est := RouteEstimate{
 		Origin:         origin,
 		Destination:    destination,
+		OriginLat:      oLat,
+		OriginLng:      oLng,
+		DestLat:        dLat,
+		DestLng:        dLng,
 		DurationSec:    durSec,
 		DistanceMeters: distMeters,
 		Summary:        fmt.Sprintf("%d min (%0.1f km)", int(math.Ceil(float64(durSec)/60.0)), float64(distMeters)/1000.0),
@@ -322,7 +331,7 @@ func (s *CommuteService) consumeDailyQuota(ctx context.Context, quotaDate string
 	return newCount, allowed, err
 }
 
-func (s *CommuteService) fetchRoutesV2(ctx context.Context, apiKey, origin, destination string) (int, int, error) {
+func (s *CommuteService) fetchRoutesV2(ctx context.Context, apiKey, origin, destination string) (int, int, float64, float64, float64, float64, error) {
 	body, _ := json.Marshal(map[string]any{
 		"origin":            map[string]any{"address": origin},
 		"destination":       map[string]any{"address": destination},
@@ -331,59 +340,81 @@ func (s *CommuteService) fetchRoutesV2(ctx context.Context, apiKey, origin, dest
 	})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.routesURL, bytes.NewReader(body))
 	if err != nil {
-		return 0, 0, err
+		return 0, 0, 0, 0, 0, 0, err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Goog-Api-Key", apiKey)
-	req.Header.Set("X-Goog-FieldMask", "routes.duration,routes.distanceMeters")
+	req.Header.Set("X-Goog-FieldMask", "routes.duration,routes.distanceMeters,routes.legs.startLocation,routes.legs.endLocation")
 
 	resp, err := s.httpClient.Do(req)
 	if err != nil {
-		return 0, 0, err
+		return 0, 0, 0, 0, 0, 0, err
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode >= 400 {
-		return 0, 0, fmt.Errorf("google maps routes v2 retornou HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(raw)))
+		return 0, 0, 0, 0, 0, 0, fmt.Errorf("google maps routes v2 retornou HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(raw)))
 	}
 	var parsed struct {
 		Routes []struct {
 			Duration       string `json:"duration"`
 			DistanceMeters int    `json:"distanceMeters"`
+			Legs           []struct {
+				StartLocation struct {
+					LatLng struct {
+						Latitude  float64 `json:"latitude"`
+						Longitude float64 `json:"longitude"`
+					} `json:"latLng"`
+				} `json:"startLocation"`
+				EndLocation struct {
+					LatLng struct {
+						Latitude  float64 `json:"latitude"`
+						Longitude float64 `json:"longitude"`
+					} `json:"latLng"`
+				} `json:"endLocation"`
+			} `json:"legs"`
 		} `json:"routes"`
 	}
 	if err := json.Unmarshal(raw, &parsed); err != nil || len(parsed.Routes) == 0 {
-		return 0, 0, fmt.Errorf("nenhuma rota encontrada")
+		return 0, 0, 0, 0, 0, 0, fmt.Errorf("nenhuma rota encontrada")
 	}
 	durStr := strings.TrimSuffix(strings.TrimSpace(parsed.Routes[0].Duration), "s")
 	durSec, _ := strconv.Atoi(durStr)
-	return durSec, parsed.Routes[0].DistanceMeters, nil
+	var oLat, oLng, dLat, dLng float64
+	if len(parsed.Routes[0].Legs) > 0 {
+		leg := parsed.Routes[0].Legs[0]
+		oLat = leg.StartLocation.LatLng.Latitude
+		oLng = leg.StartLocation.LatLng.Longitude
+		dLat = leg.EndLocation.LatLng.Latitude
+		dLng = leg.EndLocation.LatLng.Longitude
+	}
+	return durSec, parsed.Routes[0].DistanceMeters, oLat, oLng, dLat, dLng, nil
 }
 
-func (s *CommuteService) resolveTomTomCoords(ctx context.Context, apiKey, raw string) (string, error) {
+func (s *CommuteService) resolveTomTomCoords(ctx context.Context, apiKey, raw string) (float64, float64, error) {
 	trimmed := strings.TrimSpace(raw)
 	parts := strings.Split(trimmed, ",")
 	if len(parts) == 2 {
 		lat, err1 := strconv.ParseFloat(strings.TrimSpace(parts[0]), 64)
 		lng, err2 := strconv.ParseFloat(strings.TrimSpace(parts[1]), 64)
 		if err1 == nil && err2 == nil {
-			return fmt.Sprintf("%f,%f", lat, lng), nil
+			return lat, lng, nil
 		}
 	}
 	endpoint := fmt.Sprintf("%s/search/2/geocode/%s.json?key=%s&limit=1",
 		s.tomTomBaseURL, url.PathEscape(trimmed), url.QueryEscape(apiKey))
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
-		return "", err
+		return 0, 0, err
 	}
 	resp, err := s.httpClient.Do(req)
 	if err != nil {
-		return "", err
+		return 0, 0, err
 	}
 	defer resp.Body.Close()
 	rawBody, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode >= 400 {
-		return "", fmt.Errorf("tomtom geocode retornou HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(rawBody)))
+		return 0, 0, fmt.Errorf("tomtom geocode retornou HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(rawBody)))
 	}
 	var parsed struct {
 		Results []struct {
@@ -394,35 +425,37 @@ func (s *CommuteService) resolveTomTomCoords(ctx context.Context, apiKey, raw st
 		} `json:"results"`
 	}
 	if err := json.Unmarshal(rawBody, &parsed); err != nil || len(parsed.Results) == 0 {
-		return "", fmt.Errorf("endereço não localizado no TomTom: %s", trimmed)
+		return 0, 0, fmt.Errorf("endereço não localizado no TomTom: %s", trimmed)
 	}
 	pos := parsed.Results[0].Position
-	return fmt.Sprintf("%f,%f", pos.Lat, pos.Lon), nil
+	return pos.Lat, pos.Lon, nil
 }
 
-func (s *CommuteService) fetchTomTomRoute(ctx context.Context, apiKey, origin, destination string) (int, int, error) {
-	origCoords, err := s.resolveTomTomCoords(ctx, apiKey, origin)
+func (s *CommuteService) fetchTomTomRoute(ctx context.Context, apiKey, origin, destination string) (int, int, float64, float64, float64, float64, error) {
+	oLat, oLng, err := s.resolveTomTomCoords(ctx, apiKey, origin)
 	if err != nil {
-		return 0, 0, err
+		return 0, 0, 0, 0, 0, 0, err
 	}
-	destCoords, err := s.resolveTomTomCoords(ctx, apiKey, destination)
+	dLat, dLng, err := s.resolveTomTomCoords(ctx, apiKey, destination)
 	if err != nil {
-		return 0, 0, err
+		return 0, 0, 0, 0, 0, 0, err
 	}
+	origCoords := fmt.Sprintf("%f,%f", oLat, oLng)
+	destCoords := fmt.Sprintf("%f,%f", dLat, dLng)
 	endpoint := fmt.Sprintf("%s/routing/1/calculateRoute/%s:%s/json?key=%s&traffic=true",
 		s.tomTomBaseURL, origCoords, destCoords, url.QueryEscape(apiKey))
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
-		return 0, 0, err
+		return 0, 0, 0, 0, 0, 0, err
 	}
 	resp, err := s.httpClient.Do(req)
 	if err != nil {
-		return 0, 0, err
+		return 0, 0, 0, 0, 0, 0, err
 	}
 	defer resp.Body.Close()
 	rawBody, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode >= 400 {
-		return 0, 0, fmt.Errorf("tomtom routing retornou HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(rawBody)))
+		return 0, 0, 0, 0, 0, 0, fmt.Errorf("tomtom routing retornou HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(rawBody)))
 	}
 	var parsed struct {
 		Routes []struct {
@@ -433,8 +466,8 @@ func (s *CommuteService) fetchTomTomRoute(ctx context.Context, apiKey, origin, d
 		} `json:"routes"`
 	}
 	if err := json.Unmarshal(rawBody, &parsed); err != nil || len(parsed.Routes) == 0 {
-		return 0, 0, fmt.Errorf("nenhuma rota encontrada no TomTom")
+		return 0, 0, 0, 0, 0, 0, fmt.Errorf("nenhuma rota encontrada no TomTom")
 	}
 	sum := parsed.Routes[0].Summary
-	return sum.TravelTimeInSeconds, sum.LengthInMeters, nil
+	return sum.TravelTimeInSeconds, sum.LengthInMeters, oLat, oLng, dLat, dLng, nil
 }

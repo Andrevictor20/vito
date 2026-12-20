@@ -196,7 +196,13 @@ func inferRelevantToolsets(lower string) []domain.ToolsetName {
 	if containsAnyCue(lower, "slack", "canal") {
 		add(domain.ToolsetSlack)
 	}
-	if containsAnyCue(lower, "maps", "trânsito", "transito", "rota", "deslocamento", "tráfego", "trafego") {
+	if containsAnyCue(lower,
+		"maps", "mapa", "trânsito", "transito", "rota", "deslocamento", "tráfego", "trafego",
+		"quanto demora", "quanto tempo", "sair daqui", "sair de", "como chegar", "chegar em",
+		"chegar no", "chegar na", "ir para", "ir pra", "distância", "distancia", "trajeto",
+		"caminho", "endereço", "endereco", "rua ", "avenida", "aeroporto", "shopping",
+		"perto", "localização", "localizacao", "gps",
+	) {
 		add(domain.ToolsetMapsCommute)
 	}
 	if containsAnyCue(lower, "outlook", "microsoft", "teams", "365") {

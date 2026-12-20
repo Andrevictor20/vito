@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import { ApiClient } from '../../../services/api/client';
 import { fileUriToBase64 } from '../../../services/api/fileUtils';
+import { getForegroundLocationIfRelevant } from '../../../services/locationService';
 import { AssistantChatOptions } from '../../../services/api/types';
 import {
   ChatStreamDelta,
@@ -67,6 +68,7 @@ export class ChatApi {
       typeof options === 'string' ? { timezone: options } : options || {};
     const tz = opts.timezone || this.getUserTimezone();
     const currentLocalTime = this.getCurrentLocalTimeISO();
+    const userLocation = await getForegroundLocationIfRelevant(prompt);
     return this.client.request<AssistantChatResponse>('/api/v1/assistant/chat', {
       method: 'POST',
       signal: opts.signal,
@@ -81,6 +83,7 @@ export class ChatApi {
         reset_history: opts.reset_history,
         focus_mode: opts.focus_mode,
         effort_override: opts.effort_override,
+        user_location: userLocation,
       }),
     });
   }
@@ -94,6 +97,7 @@ export class ChatApi {
       typeof options === 'string' ? { timezone: options } : options || {};
     const tz = opts.timezone || this.getUserTimezone();
     const currentLocalTime = this.getCurrentLocalTimeISO();
+    const userLocation = await getForegroundLocationIfRelevant(prompt);
 
     if (!this.client.getToken()) {
       await this.client.init().catch(() => {});
@@ -107,6 +111,7 @@ export class ChatApi {
       thread_id: opts.thread_id, bot_id: opts.bot_id, channel: opts.channel || 'app_mobile', prompt,
       timezone: tz, current_local_time: currentLocalTime, history: opts.history,
       reset_history: opts.reset_history, focus_mode: opts.focus_mode, effort_override: opts.effort_override,
+      user_location: userLocation,
     });
 
     return executeChatStreamFetch({

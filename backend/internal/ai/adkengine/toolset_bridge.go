@@ -384,6 +384,7 @@ func buildToolExecutionContextFromAgent(ctx agent.Context) *domain.ToolExecution
 		execCtx.ActionPolicies = meta.BotActionPolicies
 		execCtx.Channel = meta.Channel
 		execCtx.FocusMode = meta.FocusMode
+		execCtx.UserLocation = meta.UserLocation
 	}
 	if st := ctx.ReadonlyState(); st != nil {
 		if tainted, err := st.Get("tainted_by_untrusted_input"); err == nil {

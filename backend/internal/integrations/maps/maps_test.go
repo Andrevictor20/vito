@@ -192,4 +192,23 @@ func TestCommuteService_GooglePrimaryAndTomTomFallback(t *testing.T) {
 	if atomic.LoadInt32(&googleCalls) != googleBefore {
 		t.Fatalf("não deveria chamar Google após ultrapassar googleDailyLimit")
 	}
+
+	// 4. Toolset resolve alias "daqui" via UserLocation e inclui coordenadas no card route_map
+	ts := NewMapsCommuteToolset(svc)
+	execCtx := &domain.ToolExecutionContext{
+		UserID:       "u-any",
+		UserLocation: &domain.GeoPoint{Lat: -2.5391, Lng: -44.2829},
+	}
+	params, _ := json.Marshal(map[string]any{
+		"origin":      "daqui",
+		"destination": "-2.5297,-44.3028",
+	})
+	res, err := ts.Execute(context.Background(), execCtx, "check_route", params)
+	if err != nil || len(res.Cards) != 1 {
+		t.Fatalf("check_route com alias 'daqui' falhou: res=%#v err=%v", res, err)
+	}
+	cardData := res.Cards[0].Data
+	if cardData["origin_lat"] == nil || cardData["dest_lat"] == nil {
+		t.Fatalf("esperava origin_lat/dest_lat no card route_map, veio %#v", cardData)
+	}
 }

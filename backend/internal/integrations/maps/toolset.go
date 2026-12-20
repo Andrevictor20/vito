@@ -63,9 +63,18 @@ func (t *MapsCommuteToolset) Execute(ctx context.Context, execCtx *domain.ToolEx
 		_ = json.Unmarshal(rawParams, &params)
 	}
 
+	origin := strings.TrimSpace(params.Origin)
+	if origin == "" || isCurrentLocationAlias(origin) {
+		if execCtx != nil && execCtx.UserLocation != nil && (execCtx.UserLocation.Lat != 0 || execCtx.UserLocation.Lng != 0) {
+			origin = fmt.Sprintf("%.6f,%.6f", execCtx.UserLocation.Lat, execCtx.UserLocation.Lng)
+		} else {
+			origin = t.svc.DefaultOriginForUser(ctx, userID)
+		}
+	}
+
 	switch operation {
 	case "check_route", "compute_route":
-		est, err := t.svc.CheckRoute(ctx, userID, params.Origin, params.Destination)
+		est, err := t.svc.CheckRoute(ctx, userID, origin, params.Destination)
 		if err != nil {
 			return nil, err
 		}
@@ -80,7 +89,7 @@ func (t *MapsCommuteToolset) Execute(ctx context.Context, execCtx *domain.ToolEx
 		if err != nil {
 			return nil, fmt.Errorf("event_start deve estar em RFC3339: %w", err)
 		}
-		leaveAt, est, err := t.svc.ComputeLeaveAlert(ctx, userID, params.Origin, params.Destination, startAt)
+		leaveAt, est, err := t.svc.ComputeLeaveAlert(ctx, userID, origin, params.Destination, startAt)
 		if err != nil {
 			return nil, err
 		}
@@ -115,11 +124,29 @@ func buildRouteMapCard(est *RouteEstimate, leaveAt string) domain.ChatCard {
 	if leaveAt != "" {
 		data["leave_at"] = leaveAt
 	}
+	if est.OriginLat != 0 || est.OriginLng != 0 {
+		data["origin_lat"] = est.OriginLat
+		data["origin_lng"] = est.OriginLng
+	}
+	if est.DestLat != 0 || est.DestLng != 0 {
+		data["dest_lat"] = est.DestLat
+		data["dest_lng"] = est.DestLng
+	}
 	return domain.ChatCard{
 		ID:       id,
 		Type:     "route_map",
 		Title:    fmt.Sprintf("%s → %s", est.Origin, est.Destination),
 		Subtitle: est.Summary,
 		Data:     data,
+	}
+}
+
+func isCurrentLocationAlias(raw string) bool {
+	low := strings.ToLower(strings.TrimSpace(raw))
+	switch low {
+	case "daqui", "aqui", "atual", "local atual", "minha localização", "minha localizacao", "current", "here":
+		return true
+	default:
+		return false
 	}
 }

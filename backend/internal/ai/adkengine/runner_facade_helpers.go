@@ -2,6 +2,7 @@ package adkengine
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 
@@ -135,6 +136,10 @@ func (f *ADKLoopFacade) buildVolatileTurnContext(
 	}
 	if strings.TrimSpace(req.QuotedContext) != "" {
 		volatileParts = append(volatileParts, "### CONTEXTO CITADO / TELA\n"+strings.TrimSpace(req.QuotedContext))
+	}
+	if req.UserLocation != nil && (req.UserLocation.Lat != 0 || req.UserLocation.Lng != 0) {
+		coords := fmt.Sprintf("%.6f,%.6f", req.UserLocation.Lat, req.UserLocation.Lng)
+		volatileParts = append(volatileParts, "### LOCALIZAÇÃO ATUAL DO USUÁRIO\nCoordenadas GPS atuais: "+coords+". Se o usuário perguntar sobre rotas saindo 'daqui', sem origem explícita, ou lugares próximos, use \""+coords+"\" como origin em maps_check_route / maps_leave_alert e responda com dados reais da ferramenta.")
 	}
 	if req.Channel == "whatsapp" && !req.WhatsAppPrivateScope {
 		volatileParts = append(volatileParts, "### ESCOPO DE PRIVACIDADE WHATSAPP\nConversa visível para terceiros: NUNCA revele dados privados de outros chats, pendências pessoais ou informações confidenciais do dono.")
