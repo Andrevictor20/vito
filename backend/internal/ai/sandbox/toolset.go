@@ -26,7 +26,7 @@ func (t *SandboxToolset) Name() domain.ToolsetName {
 }
 
 func (t *SandboxToolset) Description() string {
-	return "Code Interpreter isolado em sandbox sem rede para cálculos matemáticos/financeiros exatos (compound, pmt), análise de CSV/extratos e formatação de tabelas/séries. Operações: eval_expression, analyze_csv, format_table."
+	return "Code Interpreter isolado em sandbox sem rede para cálculos matemáticos/financeiros exatos (compound, pmt), análise de CSV/extratos, formatação de tabelas/séries e criação de artefatos interativos no chat (HTML/CSS/JS, SVG, Mermaid). Operações: eval_expression, analyze_csv, format_table, create_artifact, update_artifact."
 }
 
 // IsWriteOperation garante que cálculos em memória são somente leitura; futuras exportações exigem HITL.
@@ -104,7 +104,23 @@ func (t *SandboxToolset) Execute(ctx context.Context, _ *domain.ToolExecutionCon
 			SummaryForLLM: res.Markdown,
 		}, nil
 
+	case "create_artifact", "update_artifact":
+		var p ArtifactInput
+		if err := json.Unmarshal(rawParams, &p); err != nil {
+			return nil, fmt.Errorf("parâmetros inválidos para %s: %w", operation, err)
+		}
+		card, err := BuildArtifactCard(p)
+		if err != nil {
+			return nil, err
+		}
+		return &domain.ToolExecutionResult{
+			Status:        "COMPLETED",
+			Data:          card.Data,
+			Cards:         []domain.ChatCard{card},
+			SummaryForLLM: fmt.Sprintf("Artefato '%s' (%v, v%v) criado e renderizado no chat.", card.Title, card.Data["kind"], card.Data["version"]),
+		}, nil
+
 	default:
-		return nil, fmt.Errorf("operação '%s' não suportada pelo code_sandbox (use eval_expression, analyze_csv ou format_table)", operation)
+		return nil, fmt.Errorf("operação '%s' não suportada pelo code_sandbox (use eval_expression, analyze_csv, format_table, create_artifact ou update_artifact)", operation)
 	}
 }

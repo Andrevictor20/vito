@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/andrevmp/vito/backend/internal/domain"
+	"github.com/andrevmp/vito/backend/internal/integrations/composio"
 	"github.com/andrevmp/vito/backend/internal/integrations/restengine"
 	"github.com/andrevmp/vito/backend/internal/integrations/vault"
 	"github.com/andrevmp/vito/backend/internal/mcp"
@@ -38,6 +39,11 @@ type ConnectedAppsHubToolset struct {
 	manifests  map[string]*restengine.ConnectorManifest
 	scopeGuard domain.ScopeGuard
 	httpClient *http.Client
+
+	composioClient      *composio.Client
+	composioCallbackURL string
+	composioCacheMu     sync.RWMutex
+	composioSessions    map[string]composioSessionCacheEntry
 }
 
 // NewConnectedAppsHubToolset cria o hub unificado de conectores declarativos e MCPs remotos.
@@ -260,6 +266,7 @@ type hubCatalogEntry struct {
 func (h *ConnectedAppsHubToolset) buildUserActionCatalog(ctx context.Context, userID string) (map[string]hubCatalogEntry, error) {
 	catalog := make(map[string]hubCatalogEntry)
 	if h.vaultSvc == nil {
+		h.appendComposioActions(ctx, userID, catalog)
 		return catalog, nil
 	}
 
@@ -346,6 +353,8 @@ func (h *ConnectedAppsHubToolset) buildUserActionCatalog(ctx context.Context, us
 			}
 		}
 	}
+
+	h.appendComposioActions(ctx, userID, catalog)
 
 	return catalog, nil
 }

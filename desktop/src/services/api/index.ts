@@ -334,6 +334,15 @@ export class ApiService extends ApiClient {
   registerMCPServer(payload: { slug: string; display_name: string; url: string; auth_header?: string }) {
     return this.integrationsApi.registerMCPServer(payload);
   }
+  getComposioCatalog() {
+    return this.integrationsApi.getComposioCatalog();
+  }
+  connectComposioApp(slug: string) {
+    return this.integrationsApi.connectComposioApp(slug);
+  }
+  disconnectComposioApp(accountID: string) {
+    return this.integrationsApi.disconnectComposioApp(accountID);
+  }
   deleteMCPServer(id: string) {
     return this.integrationsApi.deleteMCPServer(id);
   }

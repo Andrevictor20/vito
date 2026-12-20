@@ -50,6 +50,12 @@ services:
       # Open Finance (Pluggy API)
       - PLUGGY_CLIENT_ID=${PLUGGY_CLIENT_ID:-}
       - PLUGGY_CLIENT_SECRET=${PLUGGY_CLIENT_SECRET:-}
+      # Composio (Integrações OAuth / MCP Tool Router)
+      - COMPOSIO_API_KEY=${COMPOSIO_API_KEY:-}
+      - COMPOSIO_WEBHOOK_SECRET=${COMPOSIO_WEBHOOK_SECRET:-}
+      # Mapas / Trânsito preditivo (chaves únicas do servidor)
+      - TOMTOM_API_KEY=${TOMTOM_API_KEY:-}
+      - GOOGLE_MAPS_API_KEY=${GOOGLE_MAPS_API_KEY:-}
       # Browser CDP agnóstico (Obscura, Lightpanda ou Chromium remoto BYOK)
       - BROWSER_CDP_URL=${BROWSER_CDP_URL:-}
       - BROWSER_CDP_TOKEN=${BROWSER_CDP_TOKEN:-}

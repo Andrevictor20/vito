@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -108,5 +109,87 @@ func TestCommuteService_CacheL1L2AndCircuitBreaker(t *testing.T) {
 	}
 	if len(res.Cards) != 1 || res.Cards[0].Type != "route_map" || res.Cards[0].Data["leave_at"] == "" {
 		t.Fatalf("esperava ChatCard route_map com leave_at, veio %#v", res.Cards)
+	}
+}
+
+func TestCommuteService_GooglePrimaryAndTomTomFallback(t *testing.T) {
+	googleStatus := int32(http.StatusOK)
+	var googleCalls, geocodeCalls, routeCalls int32
+	tomTomSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if strings.HasPrefix(r.URL.Path, "/search/2/geocode/") {
+			atomic.AddInt32(&geocodeCalls, 1)
+			_, _ = w.Write([]byte(`{"results":[{"position":{"lat":-23.55,"lon":-46.63}}]}`))
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/routing/1/calculateRoute/") {
+			atomic.AddInt32(&routeCalls, 1)
+			_, _ = w.Write([]byte(`{"routes":[{"summary":{"travelTimeInSeconds":1800,"lengthInMeters":15200}}]}`))
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer tomTomSrv.Close()
+
+	googleSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		atomic.AddInt32(&googleCalls, 1)
+		if atomic.LoadInt32(&googleStatus) >= 400 {
+			http.Error(w, "google down", int(atomic.LoadInt32(&googleStatus)))
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"routes":[{"duration":"1650s","distanceMeters":14900}]}`))
+	}))
+	defer googleSrv.Close()
+
+	db, err := database.Open(filepath.Join(t.TempDir(), "maps_prio.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+
+	svc := NewCommuteService(db, nil, tomTomSrv.Client())
+	svc.SetTomTomBaseURL(tomTomSrv.URL)
+	svc.SetRoutesURL(googleSrv.URL)
+	svc.SetServerKeys("google-server-key", "tomtom-server-key")
+	svc.SetGoogleDailyLimit(2)
+
+	// 1. Google Routes API é primário dentro do teto gratuito
+	est1, err := svc.CheckRoute(context.Background(), "u-any", "Av Paulista, 1000", "Aeroporto de Congonhas")
+	if err != nil {
+		t.Fatalf("esperava sucesso no Google Routes, veio %v", err)
+	}
+	if est1.CacheSource != "routes_api" || est1.DurationSec != 1650 || est1.DistanceMeters != 14900 {
+		t.Fatalf("estimativa Google inesperada: %#v", est1)
+	}
+	if atomic.LoadInt32(&googleCalls) != 1 || atomic.LoadInt32(&routeCalls) != 0 {
+		t.Fatalf("esperava chamada só no Google, veio google=%d tomtom=%d", googleCalls, routeCalls)
+	}
+
+	// 2. Quando Google Routes retorna 500, cai no fallback TomTom automaticamente
+	atomic.StoreInt32(&googleStatus, http.StatusInternalServerError)
+	est2, err := svc.CheckRoute(context.Background(), "u-any", "Pinheiros", "-23.56,-46.65")
+	if err != nil {
+		t.Fatalf("esperava fallback TomTom funcionar, veio %v", err)
+	}
+	if est2.CacheSource != "tomtom_api" || est2.DurationSec != 1800 || est2.DistanceMeters != 15200 {
+		t.Fatalf("estimativa fallback TomTom inesperada: %#v", est2)
+	}
+	if atomic.LoadInt32(&geocodeCalls) != 1 || atomic.LoadInt32(&routeCalls) != 1 {
+		t.Fatalf("esperava 1 geocode e 1 route call no TomTom, veio geocode=%d route=%d", geocodeCalls, routeCalls)
+	}
+
+	// 3. Após atingir googleDailyLimit (2), 3º request vai direto para TomTom sem chamar Google
+	atomic.StoreInt32(&googleStatus, http.StatusOK)
+	googleBefore := atomic.LoadInt32(&googleCalls)
+	est3, err := svc.CheckRoute(context.Background(), "u-any", "-23.51,-46.61", "-23.59,-46.68")
+	if err != nil {
+		t.Fatalf("esperava desvio de cota para TomTom funcionar, veio %v", err)
+	}
+	if est3.CacheSource != "tomtom_api" {
+		t.Fatalf("esperava tomtom_api ao passar do limite grátis do Google, veio %s", est3.CacheSource)
+	}
+	if atomic.LoadInt32(&googleCalls) != googleBefore {
+		t.Fatalf("não deveria chamar Google após ultrapassar googleDailyLimit")
 	}
 }

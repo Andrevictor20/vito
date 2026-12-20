@@ -11,6 +11,7 @@ import {
   IntegrationProviderSpec,
   IntegrationAccountRecord,
   MCPServerRecord,
+  ComposioCatalogResponse,
 } from '../../../types';
 
 export class IntegrationsApi {
@@ -208,6 +209,23 @@ export class IntegrationsApi {
     return this.client.request('/api/v1/integrations/telegram/webhook/register', {
       method: 'POST',
       body: JSON.stringify({ webhook_url: webhookUrl }),
+    });
+  }
+
+  async getComposioCatalog(): Promise<ComposioCatalogResponse> {
+    return this.client.request<ComposioCatalogResponse>('/api/v1/integrations/composio/catalog');
+  }
+
+  async connectComposioApp(slug: string): Promise<{ slug: string; redirect_url: string; connected_account_id: string; expires_at?: string }> {
+    return this.client.request('/api/v1/integrations/composio/connect', {
+      method: 'POST',
+      body: JSON.stringify({ slug }),
+    });
+  }
+
+  async disconnectComposioApp(accountID: string): Promise<{ disconnected: boolean }> {
+    return this.client.request(`/api/v1/integrations/composio/accounts/${encodeURIComponent(accountID)}`, {
+      method: 'DELETE',
     });
   }
 }

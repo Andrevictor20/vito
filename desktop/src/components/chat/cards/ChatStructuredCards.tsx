@@ -14,6 +14,7 @@ import { TriggerInlineCard } from './TriggerInlineCard';
 import { FinanceSummaryCard } from './FinanceSummaryCard';
 import { SpendingLimitAlertCard } from './SpendingLimitAlertCard';
 import { WorkspaceResourceCard } from './WorkspaceResourceCard';
+import { ArtifactInlineCard } from './ArtifactInlineCard';
 import { SmoothCardEntrance } from './SmoothCardEntrance';
 
 export interface ChatStructuredCardsProps {
@@ -55,6 +56,7 @@ export const ChatStructuredCards: React.FC<ChatStructuredCardsProps> = ({
   const workspaceCards = (message.cards || []).filter(
     (c) => c.type === 'gdocs' || c.type === 'gsheets' || c.type === 'image'
   );
+  const artifactCards = (message.cards || []).filter((c) => c.type === 'artifact');
   const pendingConfId = message.pending_confirmation_id || confirmCard?.id || '';
   const showActionConfirm =
     Boolean(message.requires_confirmation || confirmCard) &&
@@ -152,6 +154,11 @@ export const ChatStructuredCards: React.FC<ChatStructuredCardsProps> = ({
       {workspaceCards.map((wc, idx) => (
         <SmoothCardEntrance key={wc.id || `ws-${idx}`}>
           <WorkspaceResourceCard card={wc} />
+        </SmoothCardEntrance>
+      ))}
+      {artifactCards.map((ac, idx) => (
+        <SmoothCardEntrance key={ac.id || `art-${idx}`}>
+          <ArtifactInlineCard card={ac} />
         </SmoothCardEntrance>
       ))}
       {showActionConfirm && (

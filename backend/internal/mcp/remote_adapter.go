@@ -36,6 +36,7 @@ type RemoteServerConfig struct {
 	Slug       string
 	URL        string
 	AuthHeader string
+	Headers    map[string]string
 }
 
 // ClassifyMCPToolWrite aplica a regra fail-safe (AC-00.3):
@@ -102,7 +103,7 @@ func (a *GenericRemoteMCPAdapter) ValidateAndProbe(ctx context.Context, serverUR
 	}
 
 	if requireAuthProbe {
-		statusCode, _, err := a.rawRPC(ctx, serverURL, "", "tools/list", map[string]any{})
+		statusCode, _, err := a.rawRPC(ctx, serverURL, "", nil, "tools/list", map[string]any{})
 		if err == nil && statusCode != http.StatusUnauthorized && statusCode != http.StatusForbidden {
 			return nil, fmt.Errorf("servidor MCP recusado: aceitou chamada sem autenticação (HTTP %d)", statusCode)
 		}
@@ -119,13 +120,13 @@ func (a *GenericRemoteMCPAdapter) ListTools(ctx context.Context, cfg RemoteServe
 	if err := a.ValidateURL(cfg.URL); err != nil {
 		return nil, err
 	}
-	_, _, _ = a.callRPC(ctx, cfg.URL, cfg.AuthHeader, "initialize", map[string]any{
+	_, _, _ = a.callRPC(ctx, cfg.URL, cfg.AuthHeader, cfg.Headers, "initialize", map[string]any{
 		"protocolVersion": "2024-11-05",
 		"capabilities":    map[string]any{},
 		"clientInfo":      map[string]any{"name": "vito-mcp-client", "version": "1.0.0"},
 	})
 
-	rawResult, err := a.callRPCResult(ctx, cfg.URL, cfg.AuthHeader, "tools/list", map[string]any{})
+	rawResult, err := a.callRPCResult(ctx, cfg.URL, cfg.AuthHeader, cfg.Headers, "tools/list", map[string]any{})
 	if err != nil {
 		return nil, err
 	}
@@ -146,7 +147,7 @@ func (a *GenericRemoteMCPAdapter) CallTool(ctx context.Context, cfg RemoteServer
 	if arguments == nil {
 		arguments = map[string]any{}
 	}
-	rawResult, err := a.callRPCResult(ctx, cfg.URL, cfg.AuthHeader, "tools/call", map[string]any{
+	rawResult, err := a.callRPCResult(ctx, cfg.URL, cfg.AuthHeader, cfg.Headers, "tools/call", map[string]any{
 		"name":      toolName,
 		"arguments": arguments,
 	})
@@ -160,8 +161,8 @@ func (a *GenericRemoteMCPAdapter) CallTool(ctx context.Context, cfg RemoteServer
 	return out, nil
 }
 
-func (a *GenericRemoteMCPAdapter) callRPCResult(ctx context.Context, serverURL, authHeader, method string, params any) (json.RawMessage, error) {
-	statusCode, body, err := a.callRPC(ctx, serverURL, authHeader, method, params)
+func (a *GenericRemoteMCPAdapter) callRPCResult(ctx context.Context, serverURL, authHeader string, extraHeaders map[string]string, method string, params any) (json.RawMessage, error) {
+	statusCode, body, err := a.callRPC(ctx, serverURL, authHeader, extraHeaders, method, params)
 	if err != nil {
 		return nil, err
 	}
@@ -184,11 +185,11 @@ func (a *GenericRemoteMCPAdapter) callRPCResult(ctx context.Context, serverURL, 
 	return rpcResp.Result, nil
 }
 
-func (a *GenericRemoteMCPAdapter) callRPC(ctx context.Context, serverURL, authHeader, method string, params any) (int, []byte, error) {
-	return a.rawRPC(ctx, serverURL, authHeader, method, params)
+func (a *GenericRemoteMCPAdapter) callRPC(ctx context.Context, serverURL, authHeader string, extraHeaders map[string]string, method string, params any) (int, []byte, error) {
+	return a.rawRPC(ctx, serverURL, authHeader, extraHeaders, method, params)
 }
 
-func (a *GenericRemoteMCPAdapter) rawRPC(ctx context.Context, serverURL, authHeader, method string, params any) (int, []byte, error) {
+func (a *GenericRemoteMCPAdapter) rawRPC(ctx context.Context, serverURL, authHeader string, extraHeaders map[string]string, method string, params any) (int, []byte, error) {
 	id := atomic.AddUint64(&a.seq, 1)
 	payload, err := json.Marshal(map[string]any{
 		"jsonrpc": "2.0",
@@ -207,6 +208,11 @@ func (a *GenericRemoteMCPAdapter) rawRPC(ctx context.Context, serverURL, authHea
 	req.Header.Set("Accept", "application/json, text/event-stream")
 	if strings.TrimSpace(authHeader) != "" {
 		req.Header.Set("Authorization", strings.TrimSpace(authHeader))
+	}
+	for k, v := range extraHeaders {
+		if strings.TrimSpace(k) != "" && strings.TrimSpace(v) != "" {
+			req.Header.Set(strings.TrimSpace(k), strings.TrimSpace(v))
+		}
 	}
 
 	resp, err := a.httpClient.Do(req)

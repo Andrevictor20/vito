@@ -181,6 +181,15 @@ type SandboxFormatTableArgs struct {
 	ValueCol int        `json:"value_col,omitempty" jsonschema:"Índice opcional da coluna numérica para série de gráfico."`
 }
 
+type SandboxCreateArtifactArgs struct {
+	ArtifactID  string `json:"artifact_id,omitempty" jsonschema:"ID opcional para atualizar um artefato existente."`
+	Title       string `json:"title" jsonschema:"Título curto exibido no cabeçalho do artefato."`
+	Kind        string `json:"kind,omitempty" jsonschema:"Tipo do artefato: html, svg, mermaid ou markdown."`
+	Code        string `json:"code" jsonschema:"Código autocontido do artefato (HTML/CSS/JS, SVG, Mermaid ou Markdown)."`
+	Description string `json:"description,omitempty" jsonschema:"Resumo breve do que o artefato faz."`
+	Version     int    `json:"version,omitempty" jsonschema:"Número da versão (use 2, 3... ao atualizar)."`
+}
+
 var plano14AtomicSpecs = []AtomicToolSpec{
 	// Browser Automation (Onda A1)
 	{AtomicName: "browser_open", ToolsetName: domain.ToolsetBrowserAutomation, Operation: "open", Description: "Abre uma URL dinâmica/SPA no navegador interativo e extrai texto e contagem de elementos.", ActionKey: "browser:read"},
@@ -219,6 +228,7 @@ var plano14AtomicSpecs = []AtomicToolSpec{
 	{AtomicName: "sandbox_eval_expression", ToolsetName: domain.ToolsetCodeSandbox, Operation: "eval_expression", Description: "Avalia expressão matemática/financeira exata (juros compostos, parcela Price) em sandbox sem rede.", ActionKey: "sandbox:eval"},
 	{AtomicName: "sandbox_analyze_csv", ToolsetName: domain.ToolsetCodeSandbox, Operation: "analyze_csv", Description: "Analisa dados CSV em memória (soma, média, mediana, min/max e agrupamento por categoria).", ActionKey: "sandbox:csv"},
 	{AtomicName: "sandbox_format_table", ToolsetName: domain.ToolsetCodeSandbox, Operation: "format_table", Description: "Formata tabela Markdown e extrai série estruturada para visualização.", ActionKey: "sandbox:table"},
+	{AtomicName: "sandbox_create_artifact", ToolsetName: domain.ToolsetCodeSandbox, Operation: "create_artifact", Description: "Cria ou atualiza um artefato visual interativo renderizado no chat (página web HTML/CSS/JS autocontida, dashboard, calculadora, SVG ou diagrama Mermaid).", ActionKey: "sandbox:artifact"},
 }
 
 func (b *ToolsetBridge) buildPlano14TypedTool(spec AtomicToolSpec, ts domain.DomainToolset) (tool.Tool, bool, error) {
@@ -312,6 +322,9 @@ func (b *ToolsetBridge) buildPlano14TypedTool(spec AtomicToolSpec, ts domain.Dom
 		return ft, true, err
 	case "sandbox_format_table":
 		ft, err := newTypedAtomicTool[SandboxFormatTableArgs](b, spec, ts)
+		return ft, true, err
+	case "sandbox_create_artifact":
+		ft, err := newTypedAtomicTool[SandboxCreateArtifactArgs](b, spec, ts)
 		return ft, true, err
 	default:
 		return nil, false, nil

@@ -181,7 +181,7 @@ func inferRelevantToolsets(lower string) []domain.ToolsetName {
 	if containsAnyCue(lower, "drive", "docs", "doc ", "documento", "planilha", "sheets", "google doc", "google sheet") {
 		add(domain.ToolsetGoogleWorkspace)
 	}
-	if containsAnyCue(lower, "csv", "extrato", "tabela", "sandbox", "gráfico", "grafico") {
+	if containsAnyCue(lower, "csv", "extrato", "tabela", "sandbox", "gráfico", "grafico", "página", "pagina", "site", "html", "artefato", "artifact", "landing", "dashboard", "protótipo", "prototipo", "svg", "mermaid", "calculadora") {
 		add(domain.ToolsetCodeSandbox)
 	}
 	if containsAnyCue(lower, "clima", "tempo", "chuva", "previsão", "previsao", "calcul", "juros", "parcela", "conver", "câmbio", "cambio", "lembrete", "imagem", "gere uma imagem") {

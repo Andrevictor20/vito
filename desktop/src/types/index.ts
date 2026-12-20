@@ -250,6 +250,24 @@ export interface MCPServerRecord {
   is_active: boolean;
 }
 
+export interface ComposioCatalogItem {
+  slug: string;
+  display_name: string;
+  category: string;
+  description: string;
+  auth_config_id: string;
+  auth_type: string;
+  logo?: string;
+  connected: boolean;
+  connected_account_id?: string;
+}
+
+export interface ComposioCatalogResponse {
+  configured: boolean;
+  categories: string[];
+  items: ComposioCatalogItem[];
+}
+
 export interface ChatMessage {
   id: string;
   sender: 'user' | 'vito';

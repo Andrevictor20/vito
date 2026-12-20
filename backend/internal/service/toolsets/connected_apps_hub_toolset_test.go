@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"path/filepath"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/andrevmp/vito/backend/internal/domain"
+	"github.com/andrevmp/vito/backend/internal/integrations/composio"
 	"github.com/andrevmp/vito/backend/internal/integrations/restengine"
 	"github.com/andrevmp/vito/backend/internal/integrations/vault"
 	"github.com/andrevmp/vito/backend/internal/mcp"
@@ -132,5 +134,108 @@ func TestAC00_5_ConnectedAppsHubDiscoveryAndParallelInvoke(t *testing.T) {
 	}
 	if writeRes.Status != "AWAITING_USER_CONFIRMATION" || !writeRes.RequiresConfirmation {
 		t.Fatalf("esperava AWAITING_USER_CONFIRMATION para escrita no hub, veio status=%s req=%v", writeRes.Status, writeRes.RequiresConfirmation)
+	}
+}
+
+func TestConnectedAppsHub_ComposioMCPRouterAndScopeGuard(t *testing.T) {
+	var sawAPIKeyHeader atomic.Value
+	var mcpSrvURL string
+
+	mcpSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sawAPIKeyHeader.Store(r.Header.Get("x-api-key"))
+		var rpcReq struct {
+			ID     any            `json:"id"`
+			Method string         `json:"method"`
+			Params map[string]any `json:"params"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&rpcReq)
+		w.Header().Set("Content-Type", "application/json")
+		switch rpcReq.Method {
+		case "initialize":
+			_ = json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": rpcReq.ID, "result": map[string]any{"protocolVersion": "2024-11-05"}})
+		case "tools/list":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"jsonrpc": "2.0",
+				"id":      rpcReq.ID,
+				"result": map[string]any{
+					"tools": []map[string]any{
+						{"name": "COMPOSIO_SEARCH_TOOLS", "description": "Busca tools e skills"},
+						{"name": "COMPOSIO_MULTI_EXECUTE_TOOL", "description": "Executa tools"},
+					},
+				},
+			})
+		case "tools/call":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"jsonrpc": "2.0",
+				"id":      rpcReq.ID,
+				"result":  map[string]any{"ok": true, "tool": rpcReq.Params["name"]},
+			})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer mcpSrv.Close()
+	mcpSrvURL = mcpSrv.URL + "/mcp"
+
+	composioAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v3/connected_accounts":
+			_, _ = w.Write([]byte(`{"items":[{"id":"ca_f1","user_id":"u1","status":"ACTIVE","toolkit":{"slug":"fathom"}}]}`))
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v3.1/tool_router/session":
+			_, _ = w.Write([]byte(`{"session_id":"trs_1","mcp":{"type":"http","url":"` + mcpSrvURL + `"}}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer composioAPI.Close()
+
+	cClient := composio.NewClient("comp-test-key", composioAPI.Client())
+	cClient.SetBaseURL(composioAPI.URL)
+
+	allowLocal := func(raw string) (*url.URL, error) { return url.Parse(raw) }
+	mcpAdapter := mcp.NewGenericRemoteMCPAdapterWithValidator(allowLocal)
+	hub := NewConnectedAppsHubToolset(nil, mcpAdapter, nil, service.NewMemoryScopeGuard())
+	hub.SetComposioClient(cClient, "https://vito.rasppi.cloud")
+
+	// 1. discover_actions lista meta-tools com classificação fail-safe
+	disc, err := hub.Execute(context.Background(), &domain.ToolExecutionContext{UserID: "u1"}, "discover_actions", json.RawMessage(`{"provider":"composio"}`))
+	if err != nil {
+		t.Fatalf("discover_actions falhou: %v", err)
+	}
+	actions, _ := disc.Data.([]HubActionSummary)
+	if len(actions) != 2 {
+		t.Fatalf("esperava 2 meta-tools composio, veio %d", len(actions))
+	}
+	for _, a := range actions {
+		if a.ActionID == "composio:COMPOSIO_SEARCH_TOOLS" && a.IsWrite {
+			t.Fatalf("COMPOSIO_SEARCH_TOOLS deveria ser leitura")
+		}
+		if a.ActionID == "composio:COMPOSIO_MULTI_EXECUTE_TOOL" && !a.IsWrite {
+			t.Fatalf("COMPOSIO_MULTI_EXECUTE_TOOL deveria ser escrita")
+		}
+	}
+
+	// 2. Header x-api-key deve chegar no servidor MCP
+	if got, _ := sawAPIKeyHeader.Load().(string); got != "comp-test-key" {
+		t.Fatalf("esperava header x-api-key=comp-test-key no MCP, veio %q", got)
+	}
+
+	// 3. Busca (leitura) executa direto
+	searchRes, err := hub.Execute(context.Background(), &domain.ToolExecutionContext{UserID: "u1"}, "invoke_actions", json.RawMessage(`{"action_id":"composio:COMPOSIO_SEARCH_TOOLS","params":{"query":"fathom"}}`))
+	if err != nil || searchRes.Status != "COMPLETED" {
+		t.Fatalf("COMPOSIO_SEARCH_TOOLS falhou: res=%#v err=%v", searchRes, err)
+	}
+
+	// 4. Multi-execute (escrita) exige confirmação quando não confirmado
+	execBlocked, err := hub.Execute(context.Background(), &domain.ToolExecutionContext{UserID: "u1"}, "invoke_actions", json.RawMessage(`{"action_id":"composio:COMPOSIO_MULTI_EXECUTE_TOOL","params":{}}`))
+	if err != nil || execBlocked.Status != "AWAITING_USER_CONFIRMATION" || !execBlocked.RequiresConfirmation {
+		t.Fatalf("esperava AWAITING_USER_CONFIRMATION, veio res=%#v err=%v", execBlocked, err)
+	}
+
+	// 5. Quando confirmado explicitamente, executa normalmente
+	execOK, err := hub.Execute(context.Background(), &domain.ToolExecutionContext{UserID: "u1", AutonomyLevel: "confirmed"}, "invoke_actions", json.RawMessage(`{"action_id":"composio:COMPOSIO_MULTI_EXECUTE_TOOL","params":{}}`))
+	if err != nil || execOK.Status != "COMPLETED" {
+		t.Fatalf("esperava COMPLETED com AutonomyLevel=confirmed, veio res=%#v err=%v", execOK, err)
 	}
 }

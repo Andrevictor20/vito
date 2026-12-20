@@ -13,6 +13,7 @@ import (
 	"github.com/andrevmp/vito/backend/internal/finance"
 	"github.com/andrevmp/vito/backend/internal/gmail"
 	"github.com/andrevmp/vito/backend/internal/gworkspace"
+	"github.com/andrevmp/vito/backend/internal/integrations/composio"
 	"github.com/andrevmp/vito/backend/internal/integrations/maps"
 	"github.com/andrevmp/vito/backend/internal/integrations/slack"
 	"github.com/andrevmp/vito/backend/internal/integrations/telegram"
@@ -67,6 +68,8 @@ type AgentSubsystem struct {
 	TelegramHandler     *telegram.TelegramWebhookHandler
 	SlackManager        *slack.SlackSocketManager
 	CommuteSvc          *maps.CommuteService
+	ComposioClient      *composio.Client
+	ComposioHandler     *composio.Handler
 }
 
 // setupAgentSubsystem instancia e orquestra o cérebro único do assistente, ferramentas e memória.
@@ -461,6 +464,8 @@ func setupAgentSubsystem(
 		TelegramHandler:     intRT.TelegramHandler,
 		SlackManager:        intRT.SlackManager,
 		CommuteSvc:          intRT.CommuteSvc,
+		ComposioClient:      intRT.ComposioClient,
+		ComposioHandler:     intRT.ComposioHandler,
 	}
 }
 

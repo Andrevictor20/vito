@@ -18,6 +18,7 @@ import { WorkspaceResourceCard } from './WorkspaceResourceCard';
 import { IntegrationPreviewCard } from './IntegrationPreviewCard';
 import { ActionFeedbackInlineCard } from './ActionFeedbackInlineCard';
 import { RouteMapInlineCard } from './RouteMapInlineCard';
+import { ArtifactInlineCard } from './ArtifactInlineCard';
 import { selectExtraFeedbackCards } from '../../utils/chatCards';
 import { SmoothCardEntrance } from './SmoothCardEntrance';
 
@@ -53,6 +54,7 @@ export const ChatStructuredCards: React.FC<ChatStructuredCardsProps> = ({
     (c) => c.type === 'gdocs' || c.type === 'gsheets' || c.type === 'image'
   );
   const routeMapCards = (message.cards || []).filter((c) => c.type === 'route_map');
+  const artifactCards = (message.cards || []).filter((c) => c.type === 'artifact');
   const extraFeedbackCards = selectExtraFeedbackCards(message);
   const pendingConfId = message.pending_confirmation_id || confirmCard?.id || '';
   const showActionConfirm =
@@ -146,6 +148,11 @@ export const ChatStructuredCards: React.FC<ChatStructuredCardsProps> = ({
       {routeMapCards.map((rc, idx) => (
         <SmoothCardEntrance key={rc.id || `rm-${idx}`}>
           <RouteMapInlineCard card={rc} />
+        </SmoothCardEntrance>
+      ))}
+      {artifactCards.map((ac, idx) => (
+        <SmoothCardEntrance key={ac.id || `art-${idx}`}>
+          <ArtifactInlineCard card={ac} />
         </SmoothCardEntrance>
       ))}
       {extraFeedbackCards.map((card, idx) =>

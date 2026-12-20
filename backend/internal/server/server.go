@@ -19,6 +19,7 @@ import (
 	"github.com/andrevmp/vito/backend/internal/gmail"
 	"github.com/andrevmp/vito/backend/internal/gworkspace"
 	"github.com/andrevmp/vito/backend/internal/handler"
+	"github.com/andrevmp/vito/backend/internal/integrations/composio"
 	"github.com/andrevmp/vito/backend/internal/integrations/telegram"
 	"github.com/andrevmp/vito/backend/internal/integrations/vault"
 	"github.com/andrevmp/vito/backend/internal/handler/middleware"
@@ -61,6 +62,7 @@ type Config struct {
 	GmailHandler            *gmail.GmailHandler
 	WorkspaceHandler        *gworkspace.WorkspaceHandler
 	VaultHandler            *vault.IntegrationsVaultHandler
+	ComposioHandler         *composio.Handler
 	TelegramHandler         *telegram.TelegramWebhookHandler
 	WhatsAppAuthHandler     *waauth.WhatsAppAuthHandler
 	VoiceHandler            *handler.VoiceStreamHandler
@@ -175,6 +177,9 @@ func (s *Server) registerRoutes() {
 			if c.TelegramHandler != nil {
 				c.TelegramHandler.RegisterPublicRoutes(r)
 			}
+			if c.ComposioHandler != nil {
+				c.ComposioHandler.RegisterPublicRoutes(r)
+			}
 			if c.PluggyWebhookHandler != nil {
 				r.Post("/webhooks/pluggy", c.PluggyWebhookHandler.HandleWebhook)
 			}
@@ -200,6 +205,9 @@ func (s *Server) registerRoutes() {
 					c.WorkspaceHandler.RegisterRoutes(protected)
 					if c.VaultHandler != nil {
 						c.VaultHandler.RegisterRoutes(protected)
+					}
+					if c.ComposioHandler != nil {
+						c.ComposioHandler.RegisterProtectedRoutes(protected)
 					}
 					if c.TelegramHandler != nil {
 						c.TelegramHandler.RegisterProtectedRoutes(protected)

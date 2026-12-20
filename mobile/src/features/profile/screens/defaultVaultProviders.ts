@@ -1,5 +1,43 @@
 import type { IntegrationProviderSpec } from '../../../types';
 
+export interface ComposioCatalogItem {
+  slug: string;
+  display_name: string;
+  category: string;
+  description: string;
+  auth_config_id: string;
+  auth_type: string;
+  logo?: string;
+  connected: boolean;
+  connected_account_id?: string;
+}
+
+export interface ComposioCatalogResponse {
+  configured: boolean;
+  categories: string[];
+  items: ComposioCatalogItem[];
+}
+
+export const COMPOSIO_REPLACED_VAULT_KEYS = new Set([
+  'google_maps',
+  'notion',
+  'linear',
+  'slack',
+  'trello',
+  'microsoft',
+]);
+
+export function filterVaultProvidersForUI(
+  providers: IntegrationProviderSpec[],
+  composioConfigured: boolean
+): IntegrationProviderSpec[] {
+  return providers.filter((p) => {
+    if (p.provider_key === 'google_maps') return false;
+    if (composioConfigured && COMPOSIO_REPLACED_VAULT_KEYS.has(p.provider_key)) return false;
+    return true;
+  });
+}
+
 export const DEFAULT_VAULT_PROVIDERS: IntegrationProviderSpec[] = [
   {
     provider_key: 'telegram',
@@ -51,20 +89,6 @@ export const DEFAULT_VAULT_PROVIDERS: IntegrationProviderSpec[] = [
     fields: [
       { key: 'bot_token', label: 'Token do bot (OAuth)', type: 'password', required: true, placeholder: 'xoxb-...', secret: true },
       { key: 'app_token', label: 'Token do aplicativo', type: 'password', required: false, placeholder: 'xapp-...', secret: true },
-    ],
-  },
-  {
-    provider_key: 'google_maps',
-    display_name: 'Google Maps',
-    category: 'Mapas',
-    description: 'Tempo de deslocamento em tempo real e alertas de saída.',
-    auth_method: 'secrets',
-    available: true,
-    connected: false,
-    fields: [
-      { key: 'api_key', label: 'Google Maps Routes API Key', type: 'password', required: true, placeholder: 'AIza...', secret: true },
-      { key: 'home_address', label: 'Endereço Casa (opcional)', type: 'text', required: false },
-      { key: 'work_address', label: 'Endereço Trabalho (opcional)', type: 'text', required: false },
     ],
   },
   {

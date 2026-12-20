@@ -355,6 +355,20 @@ export class ApiService extends ApiClient {
   deleteMCPServer(id: string): Promise<{ deleted: boolean }> {
     return this.request(`/api/v1/integrations/mcp-servers/${encodeURIComponent(id)}`, { method: 'DELETE' });
   }
+  async getComposioCatalog(): Promise<import('../../features/profile/screens/defaultVaultProviders').ComposioCatalogResponse> {
+    return this.request('/api/v1/integrations/composio/catalog');
+  }
+  connectComposioApp(slug: string): Promise<{ slug: string; redirect_url: string; connected_account_id: string; expires_at?: string }> {
+    return this.request('/api/v1/integrations/composio/connect', {
+      method: 'POST',
+      body: JSON.stringify({ slug }),
+    });
+  }
+  disconnectComposioApp(accountID: string): Promise<{ disconnected: boolean }> {
+    return this.request(`/api/v1/integrations/composio/accounts/${encodeURIComponent(accountID)}`, {
+      method: 'DELETE',
+    });
+  }
   registerTelegramWebhook(webhookUrl: string): Promise<{ registered: boolean }> {
     return this.request('/api/v1/integrations/telegram/webhook/register', {
       method: 'POST',

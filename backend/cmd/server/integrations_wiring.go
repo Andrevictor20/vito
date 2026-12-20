@@ -7,6 +7,7 @@ import (
 
 	"github.com/andrevmp/vito/backend/internal/catalog/connectors"
 	"github.com/andrevmp/vito/backend/internal/domain"
+	"github.com/andrevmp/vito/backend/internal/integrations/composio"
 	"github.com/andrevmp/vito/backend/internal/integrations/linear"
 	"github.com/andrevmp/vito/backend/internal/integrations/maps"
 	"github.com/andrevmp/vito/backend/internal/integrations/notion"
@@ -29,6 +30,8 @@ type integrationsRuntime struct {
 	SlackManager    *slack.SlackSocketManager
 	CommuteSvc      *maps.CommuteService
 	OutlookProv     *outlook.OutlookCalendarProvider
+	ComposioClient  *composio.Client
+	ComposioHandler *composio.Handler
 }
 
 func setupIntegrationsSubsystem(
@@ -58,7 +61,8 @@ func setupIntegrationsSubsystem(
 	}
 
 	mcpAdapter := mcp.NewGenericRemoteMCPAdapter()
-	registry.Register(toolsets.NewConnectedAppsHubToolset(vaultSvc, mcpAdapter, manifests, scopeGuard))
+	hubToolset := toolsets.NewConnectedAppsHubToolset(vaultSvc, mcpAdapter, manifests, scopeGuard)
+	registry.Register(hubToolset)
 
 	// Bloco 1: Telegram
 	tgSvc := telegram.NewTelegramBotService(vaultSvc, nil)
@@ -77,7 +81,13 @@ func setupIntegrationsSubsystem(
 	}
 	slackMgr := slack.NewSlackSocketManager(vaultSvc)
 	commuteSvc := maps.NewCommuteService(db, vaultSvc, nil)
+	commuteSvc.SetServerKeys(cfg.GoogleMapsAPIKey, cfg.TomTomAPIKey)
 	registry.Register(maps.NewMapsCommuteToolset(commuteSvc))
+
+	// Composio (REST v3/v3.1 — catálogo curado, Connect Links, webhooks e Tool Router MCP no Hub)
+	composioClient := composio.NewClient(cfg.ComposioAPIKey, nil)
+	composioHandler := composio.NewHandler(composioClient, cfg.PublicBaseURL, cfg.DataEncryptionKey, cfg.ComposioWebhookSecret, nil)
+	hubToolset.SetComposioClient(composioClient, cfg.PublicBaseURL)
 
 	// Bloco 4: Microsoft 365 (Outlook) & Trello
 	outlookProv := outlook.NewOutlookCalendarProvider(vaultSvc, nil)
@@ -96,6 +106,8 @@ func setupIntegrationsSubsystem(
 		SlackManager:    slackMgr,
 		CommuteSvc:      commuteSvc,
 		OutlookProv:     outlookProv,
+		ComposioClient:  composioClient,
+		ComposioHandler: composioHandler,
 	}
 }
 

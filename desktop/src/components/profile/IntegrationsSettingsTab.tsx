@@ -1,9 +1,26 @@
 import React, { useEffect, useState } from 'react';
 import { Calendar, Link2, RefreshCw, Trash2 } from 'lucide-react';
 import { api } from '../../services/api';
-import type { GmailStatus, IntegrationProviderSpec, MCPServerRecord, WhatsAppStatus } from '../../types';
+import type {
+  ComposioCatalogItem,
+  ComposioCatalogResponse,
+  GmailStatus,
+  IntegrationProviderSpec,
+  MCPServerRecord,
+  WhatsAppStatus,
+} from '../../types';
 import { Button } from '../ui/Button';
 import { GenericConnectSheet } from './GenericConnectSheet';
+
+const COMPOSIO_REPLACED_VAULT_KEYS = new Set([
+  'google_maps',
+  'notion',
+  'linear',
+  'slack',
+  'trello',
+  'microsoft',
+]);
+const EMPTY_COMPOSIO: ComposioCatalogResponse = { configured: false, categories: [], items: [] };
 
 export interface IntegrationsSettingsTabProps {
   waStatus: WhatsAppStatus | null;
@@ -23,18 +40,32 @@ export const IntegrationsSettingsTab: React.FC<IntegrationsSettingsTabProps> = (
   onRefreshVault,
 }) => {
   const [intQuery, setIntQuery] = useState('');
+  const [selectedCat, setSelectedCat] = useState('Todas');
   const [syncingCalendar, setSyncingCalendar] = useState(false);
   const [calendarSyncSuccess, setCalendarSyncSuccess] = useState(false);
   const [selectedProvider, setSelectedProvider] = useState<IntegrationProviderSpec | null>(null);
   const [mcpServers, setMcpServers] = useState<MCPServerRecord[]>([]);
+  const [composioCatalog, setComposioCatalog] = useState<ComposioCatalogResponse>(EMPTY_COMPOSIO);
+  const [busyComposioSlug, setBusyComposioSlug] = useState<string | null>(null);
 
   const loadMCPServers = () => {
     api.listMCPServers().then(setMcpServers).catch(() => {});
   };
 
+  const loadComposioCatalog = () => {
+    api.getComposioCatalog().then((res) => setComposioCatalog(res || EMPTY_COMPOSIO)).catch(() => {});
+  };
+
   useEffect(() => {
     loadMCPServers();
+    loadComposioCatalog();
   }, [vaultProviders]);
+
+  useEffect(() => {
+    const onFocus = () => loadComposioCatalog();
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, []);
 
   const handleSyncCalendarNow = async () => {
     setSyncingCalendar(true);
@@ -52,36 +83,63 @@ export const IntegrationsSettingsTab: React.FC<IntegrationsSettingsTabProps> = (
     id: string;
     name: string;
     desc: string;
+    category: string;
     connected: boolean;
     soon: boolean;
+    logo?: string;
     provider?: IntegrationProviderSpec;
+    composio?: ComposioCatalogItem;
   };
 
   const coreItems: IntegrationRow[] = [
-    { id: 'gcal', name: 'Google Agenda', desc: 'Eventos e horários livres', connected: true, soon: false },
-    { id: 'gmail', name: 'Gmail', desc: 'Boletos, faturas e voos', connected: Boolean(gmailStatus?.connected), soon: false },
-    { id: 'wa', name: 'WhatsApp', desc: 'Mensagens e avisos', connected: Boolean(waStatus?.connected), soon: false },
+    { id: 'gcal', name: 'Google Agenda', desc: 'Eventos e horários livres', category: 'Core', connected: true, soon: false },
+    { id: 'gmail', name: 'Gmail', desc: 'Boletos, faturas e voos', category: 'Core', connected: Boolean(gmailStatus?.connected), soon: false },
+    { id: 'wa', name: 'WhatsApp', desc: 'Mensagens e avisos', category: 'Core', connected: Boolean(waStatus?.connected), soon: false },
     {
       id: 'gdrive',
       name: 'Google Docs & Sheets (Drive)',
       desc: wsStatus?.email ? `${wsStatus.email} · Docs, Sheets e Drive` : 'Documentos, planilhas e Drive',
+      category: 'Core',
       connected: Boolean(wsStatus?.connected),
       soon: false,
     },
   ];
 
-  const vaultItems: IntegrationRow[] = vaultProviders.map((p) => ({
+  const visibleVaultProviders = vaultProviders.filter((p) => {
+    if (p.provider_key === 'google_maps') return false;
+    if (composioCatalog.configured && COMPOSIO_REPLACED_VAULT_KEYS.has(p.provider_key)) return false;
+    return true;
+  });
+
+  const vaultItems: IntegrationRow[] = visibleVaultProviders.map((p) => ({
     id: p.provider_key,
     name: p.display_name,
     desc: p.description,
+    category: p.category || 'Core',
     connected: Boolean(p.connected),
     soon: !p.available,
     provider: p,
   }));
 
+  const composioItems: IntegrationRow[] = composioCatalog.configured
+    ? composioCatalog.items.map((c) => ({
+        id: `composio_${c.slug}`,
+        name: c.display_name,
+        desc: c.description,
+        category: c.category,
+        connected: Boolean(c.connected),
+        soon: false,
+        logo: c.logo,
+        composio: c,
+      }))
+    : [];
+
+  const categories = Array.from(new Set(['Todas', 'Core', ...composioCatalog.categories]));
   const q = intQuery.trim().toLowerCase();
-  const allItems = [...coreItems, ...vaultItems].filter(
-    (x) => !q || `${x.name} ${x.desc}`.toLowerCase().includes(q)
+  const allItems = [...coreItems, ...vaultItems, ...composioItems].filter(
+    (x) =>
+      (selectedCat === 'Todas' || x.category === selectedCat) &&
+      (!q || `${x.name} ${x.desc} ${x.category}`.toLowerCase().includes(q))
   );
 
   return (
@@ -105,6 +163,26 @@ export const IntegrationsSettingsTab: React.FC<IntegrationsSettingsTabProps> = (
         </Button>
       </div>
 
+      <div className="flex flex-wrap gap-1.5">
+        {categories.map((cat) => {
+          const active = selectedCat === cat;
+          return (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setSelectedCat(cat)}
+              className={`px-3 h-8 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                active
+                  ? 'bg-[var(--ink)] text-[var(--bg)]'
+                  : 'bg-[var(--bg)] border border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)]'
+              }`}
+            >
+              {cat}
+            </button>
+          );
+        })}
+      </div>
+
       {[
         { title: 'Conectadas', list: allItems.filter((x) => x.connected) },
         { title: 'Disponíveis', list: allItems.filter((x) => !x.connected && !x.soon) },
@@ -117,17 +195,25 @@ export const IntegrationsSettingsTab: React.FC<IntegrationsSettingsTabProps> = (
             </h3>
             <div className="rounded-2xl bg-[var(--bg)] border border-[var(--line)] divide-y divide-[var(--line)]">
               {sec.list.map((it) => {
-                const vaultSpec = 'provider' in it ? it.provider : undefined;
+                const vaultSpec = it.provider;
+                const composioItem = it.composio;
                 return (
                   <div key={it.id} className="p-4 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
-                      {vaultSpec ? (
+                      {it.logo ? (
+                        <img src={it.logo} alt={it.name} className="w-5 h-5 rounded object-contain shrink-0" />
+                      ) : vaultSpec || composioItem ? (
                         <Link2 size={18} className="text-[var(--blue)] shrink-0" />
                       ) : (
                         <Calendar size={18} className="text-[var(--blue)] shrink-0" />
                       )}
                       <div className="min-w-0">
-                        <b className="text-sm block truncate">{it.name}</b>
+                        <div className="flex items-center gap-2 min-w-0">
+                          <b className="text-sm truncate">{it.name}</b>
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--surf)] text-[var(--muted)] shrink-0">
+                            {it.category}
+                          </span>
+                        </div>
                         <span className="text-xs text-[var(--muted)] block truncate">{it.desc}</span>
                       </div>
                     </div>
@@ -151,6 +237,36 @@ export const IntegrationsSettingsTab: React.FC<IntegrationsSettingsTabProps> = (
                         }`}
                       >
                         {it.connected ? 'Conectado (desconectar)' : 'Conectar'}
+                      </button>
+                    ) : composioItem ? (
+                      <button
+                        type="button"
+                        disabled={busyComposioSlug === composioItem.slug}
+                        onClick={async () => {
+                          setBusyComposioSlug(composioItem.slug);
+                          try {
+                            if (composioItem.connected && composioItem.connected_account_id) {
+                              await api.disconnectComposioApp(composioItem.connected_account_id);
+                              loadComposioCatalog();
+                              return;
+                            }
+                            const res = await api.connectComposioApp(composioItem.slug);
+                            if (res?.redirect_url) {
+                              window.open(res.redirect_url, '_blank', 'noopener,noreferrer');
+                            }
+                          } finally {
+                            setBusyComposioSlug(null);
+                          }
+                        }}
+                        className={`px-3 py-1 rounded-full text-xs font-semibold cursor-pointer disabled:opacity-50 ${
+                          composioItem.connected ? 'bg-[var(--green-bg)] text-[var(--acc)]' : 'bg-[var(--ink)] text-[var(--bg)]'
+                        }`}
+                      >
+                        {busyComposioSlug === composioItem.slug
+                          ? '...'
+                          : composioItem.connected
+                            ? 'Desconectar'
+                            : 'Conectar'}
                       </button>
                     ) : vaultSpec ? (
                       <button

@@ -430,6 +430,7 @@ func main() {
 		GmailHandler:            gmailHandler,
 		WorkspaceHandler:        workspaceHandler,
 		VaultHandler:            agentSys.VaultHandler,
+		ComposioHandler:         agentSys.ComposioHandler,
 		TelegramHandler:         agentSys.TelegramHandler,
 		WhatsAppAuthHandler:     whatsappAuthHandler,
 		VoiceHandler:            voiceStreamHandler,

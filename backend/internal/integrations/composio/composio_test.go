@@ -1,0 +1,214 @@
+package composio
+
+import (
+	"bytes"
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/andrevmp/vito/backend/internal/handler/middleware"
+)
+
+func TestCuratedCatalog_Integrity(t *testing.T) {
+	if len(CuratedCatalog) != 40 {
+		t.Fatalf("esperava 40 toolkits curados, encontrei %d", len(CuratedCatalog))
+	}
+	seen := make(map[string]bool, len(CuratedCatalog))
+	for _, tk := range CuratedCatalog {
+		if tk.Slug == "" || tk.AuthConfigID == "" || tk.Category == "" || tk.DisplayName == "" {
+			t.Fatalf("toolkit incompleto: %#v", tk)
+		}
+		if seen[tk.Slug] {
+			t.Fatalf("slug duplicado: %s", tk.Slug)
+		}
+		seen[tk.Slug] = true
+	}
+	if _, ok := FindCuratedToolkit("FATHOM"); !ok {
+		t.Fatal("esperava encontrar fathom (case-insensitive)")
+	}
+	if _, ok := FindCuratedToolkit("nonexistent_app"); ok {
+		t.Fatal("não deveria encontrar toolkit fora da allowlist")
+	}
+}
+
+func withAuthUser(req *http.Request, userID string) *http.Request {
+	return req.WithContext(context.WithValue(req.Context(), middleware.UserIDKey, userID))
+}
+
+func TestComposioHandlers_EndToEnd(t *testing.T) {
+	var capturedSessionBody map[string]any
+	mockAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("x-api-key") != "test-composio-key" {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v3/connected_accounts":
+			_, _ = w.Write([]byte(`{"items":[{"id":"ca_123","user_id":"user-1","status":"ACTIVE","toolkit":{"slug":"fathom"}}]}`))
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v3/toolkits":
+			if r.URL.Query().Get("cursor") == "page2" {
+				_, _ = w.Write([]byte(`{"items":[{"slug":"fathom","meta":{"logo":"https://cdn.example/fathom.png"}}],"next_cursor":""}`))
+			} else {
+				_, _ = w.Write([]byte(`{"items":[{"slug":"notion","meta":{"logo":"https://cdn.example/notion.png"}}],"next_cursor":"page2"}`))
+			}
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v3/connected_accounts/link":
+			_, _ = w.Write([]byte(`{"link_token":"lt_1","redirect_url":"https://connect.composio.dev/link/ln_1","expires_at":"2026-12-21T00:00:00Z","connected_account_id":"ca_new"}`))
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v3/connected_accounts/ca_123":
+			_, _ = w.Write([]byte(`{"id":"ca_123","user_id":"user-1","status":"ACTIVE","toolkit":{"slug":"fathom"}}`))
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v3/connected_accounts/ca_other":
+			_, _ = w.Write([]byte(`{"id":"ca_other","user_id":"user-2","status":"ACTIVE","toolkit":{"slug":"slack"}}`))
+		case r.Method == http.MethodDelete && r.URL.Path == "/api/v3/connected_accounts/ca_123":
+			if r.URL.Query().Get("revoke_on_delete") != "true" {
+				t.Errorf("esperava revoke_on_delete=true")
+			}
+			_, _ = w.Write([]byte(`{"success":true}`))
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v3.1/tool_router/session":
+			_ = json.NewDecoder(r.Body).Decode(&capturedSessionBody)
+			_, _ = w.Write([]byte(`{"session_id":"trs_abc","mcp":{"type":"http","url":"https://backend.composio.dev/tool_router/v3/trs_abc/mcp"}}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer mockAPI.Close()
+
+	client := NewClient("test-composio-key", mockAPI.Client())
+	client.SetBaseURL(mockAPI.URL)
+
+	var triggered TriggerWebhookEvent
+	h := NewHandler(client, "https://vito.rasppi.cloud", "sign-secret-key-32-bytes-minimum", "wh-secret-test", func(_ context.Context, evt TriggerWebhookEvent) {
+		triggered = evt
+	})
+
+	r := chi.NewRouter()
+	h.RegisterPublicRoutes(r)
+	h.RegisterProtectedRoutes(r)
+
+	// 1. GET /catalog
+	req := withAuthUser(httptest.NewRequest(http.MethodGet, "/integrations/composio/catalog", nil), "user-1")
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("catalog retornou %d: %s", rec.Code, rec.Body.String())
+	}
+	var catResp struct {
+		Configured bool          `json:"configured"`
+		Categories []string      `json:"categories"`
+		Items      []CatalogItem `json:"items"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &catResp); err != nil {
+		t.Fatal(err)
+	}
+	if !catResp.Configured || len(catResp.Categories) != 9 || len(catResp.Items) != 40 {
+		t.Fatalf("resposta catálogo inesperada: configured=%v cats=%d items=%d", catResp.Configured, len(catResp.Categories), len(catResp.Items))
+	}
+	var fathomFound bool
+	for _, it := range catResp.Items {
+		if it.Slug == "fathom" {
+			fathomFound = true
+			if !it.Connected || it.ConnectedAccountID != "ca_123" || it.Logo != "https://cdn.example/fathom.png" {
+				t.Fatalf("fathom inesperado: %#v", it)
+			}
+		}
+	}
+	if !fathomFound {
+		t.Fatal("fathom não encontrado no catálogo")
+	}
+
+	// 2. POST /connect (sucesso e slug inválido)
+	req = withAuthUser(httptest.NewRequest(http.MethodPost, "/integrations/composio/connect", strings.NewReader(`{"slug":"fathom"}`)), "user-1")
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+	if rec.Code != http.StatusCreated || !strings.Contains(rec.Body.String(), "connect.composio.dev/link/ln_1") {
+		t.Fatalf("connect falhou: %d %s", rec.Code, rec.Body.String())
+	}
+
+	req = withAuthUser(httptest.NewRequest(http.MethodPost, "/integrations/composio/connect", strings.NewReader(`{"slug":"unauthorized_app"}`)), "user-1")
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("esperava 400 para slug inválido, veio %d", rec.Code)
+	}
+
+	// 3. GET /callback (state válido vs adulterado)
+	validState, err := h.signState("user-1", "fathom")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cbReq := httptest.NewRequest(http.MethodGet, "/integrations/composio/callback?state="+url.QueryEscape(validState)+"&status=success&connected_account_id=ca_123", nil)
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, cbReq)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Fathom conectado!") {
+		t.Fatalf("callback válido falhou: %d %s", rec.Code, rec.Body.String())
+	}
+
+	badCb := httptest.NewRequest(http.MethodGet, "/integrations/composio/callback?state=tampered.state&status=success&connected_account_id=ca_123", nil)
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, badCb)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("esperava 400 para state adulterado, veio %d", rec.Code)
+	}
+
+	// 4. DELETE /accounts/{id} (dono 200 vs outro usuário 403)
+	delOther := withAuthUser(httptest.NewRequest(http.MethodDelete, "/integrations/composio/accounts/ca_other", nil), "user-1")
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, delOther)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("esperava 403 ao tentar desconectar conta de outro usuário, veio %d", rec.Code)
+	}
+
+	delOwn := withAuthUser(httptest.NewRequest(http.MethodDelete, "/integrations/composio/accounts/ca_123", nil), "user-1")
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, delOwn)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("esperava 200 ao desconectar própria conta, veio %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// 5. POST /webhooks/composio (assinatura válida vs inválida)
+	whBody := []byte(`{"type":"composio.trigger.message","metadata":{"trigger_slug":"FATHOM_NEW_MEETING","user_id":"user-1"},"data":{"id":"m1"}}`)
+	mac := hmac.New(sha256.New, []byte("wh-secret-test"))
+	mac.Write([]byte("msg_1.1700000000."))
+	mac.Write(whBody)
+	sig := "v1," + base64.StdEncoding.EncodeToString(mac.Sum(nil))
+
+	whBad := httptest.NewRequest(http.MethodPost, "/webhooks/composio", bytes.NewReader(whBody))
+	whBad.Header.Set("webhook-id", "msg_1")
+	whBad.Header.Set("webhook-timestamp", "1700000000")
+	whBad.Header.Set("webhook-signature", "v1,invalida")
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, whBad)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("esperava 401 para assinatura inválida, veio %d", rec.Code)
+	}
+
+	whOK := httptest.NewRequest(http.MethodPost, "/webhooks/composio", bytes.NewReader(whBody))
+	whOK.Header.Set("webhook-id", "msg_1")
+	whOK.Header.Set("webhook-timestamp", "1700000000")
+	whOK.Header.Set("webhook-signature", sig)
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, whOK)
+	if rec.Code != http.StatusOK || triggered.Type != "composio.trigger.message" {
+		t.Fatalf("webhook válido falhou: %d evt=%#v", rec.Code, triggered)
+	}
+
+	// 6. CreateToolRouterSession (verifica mcp.url e ausência de instant)
+	sess, err := client.CreateToolRouterSession(context.Background(), "user-1", []string{"fathom", "notion"}, "https://vito.rasppi.cloud/api/v1/integrations/composio/callback")
+	if err != nil {
+		t.Fatalf("CreateToolRouterSession falhou: %v", err)
+	}
+	if sess.SessionID != "trs_abc" || !strings.Contains(sess.MCP.URL, "trs_abc/mcp") {
+		t.Fatalf("sessão inesperada: %#v", sess)
+	}
+	if _, hasInstant := capturedSessionBody["instant"]; hasInstant {
+		t.Fatalf("payload da sessão não deveria habilitar instant: %#v", capturedSessionBody)
+	}
+}

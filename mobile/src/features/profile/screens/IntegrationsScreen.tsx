@@ -1,5 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  AppState,
+  Image,
+  Linking,
   RefreshControl,
   SafeAreaView,
   ScrollView,
@@ -21,30 +24,37 @@ import { api } from '../../../services/api';
 import { withHexAlpha } from '../../finance/utils/financeHelpers';
 import { googleAuthService } from '../../../services/googleAuthService';
 import { calendarSyncService } from '../../calendar/services/calendarApi';
-import { VitoSheet } from '../../../components/ui/VitoSheet';
+import { GenericConnectSheet } from '../components/GenericConnectSheet';
+import { IntegrationDetailSheet, IntegrationSuggestSheet } from '../components/IntegrationDetailSheet';
+import {
+  DEFAULT_VAULT_PROVIDERS,
+  filterVaultProvidersForUI,
+  mergeVaultProviders,
+  type ComposioCatalogResponse,
+} from './defaultVaultProviders';
+import type { IntegrationProviderSpec } from '../../../types';
+import { integrationsStyles as styles } from './IntegrationsScreen.styles';
 import { CalendarSyncSettingsModal } from '../components/CalendarSyncSettingsModal';
 import { GmailConnectModal } from '../components/GmailConnectModal';
 import { WhatsAppConnectModal } from '../components/WhatsAppConnectModal';
-import { GenericConnectSheet } from '../components/GenericConnectSheet';
-import { DEFAULT_VAULT_PROVIDERS, mergeVaultProviders } from './defaultVaultProviders';
-import type { IntegrationProviderSpec } from '../../../types';
-import { integrationsStyles as styles } from './IntegrationsScreen.styles';
 
 interface IntegrationItem {
   id: string;
   name: string;
   desc: string;
-  category: 'Agenda' | 'E-mail' | 'Mensagens' | 'Mapas' | 'Projetos' | 'Arquivos';
+  category: string;
   icon: ProtoUiIconName;
   color: string;
   connected: boolean;
-  comingSoon?: boolean;
   actions: string[];
   detailSub?: string;
+  logo?: string;
   vaultSpec?: IntegrationProviderSpec;
+  composioSlug?: string;
+  composioAccountId?: string;
 }
 
-const SOON_ITEMS: IntegrationItem[] = [];
+const EMPTY_COMPOSIO: ComposioCatalogResponse = { configured: false, categories: [], items: [] };
 
 export const IntegrationsScreen: React.FC = () => {
   const { colors } = useTheme();
@@ -64,6 +74,7 @@ export const IntegrationsScreen: React.FC = () => {
   const [gmailModal, setGmailModal] = useState(false);
   const [waModal, setWaModal] = useState(false);
   const [vaultProviders, setVaultProviders] = useState<IntegrationProviderSpec[]>(DEFAULT_VAULT_PROVIDERS);
+  const [composioCatalog, setComposioCatalog] = useState<ComposioCatalogResponse>(EMPTY_COMPOSIO);
   const [refreshing, setRefreshing] = useState(false);
   const [mcpServers, setMcpServers] = useState<Array<{ id: string; slug: string; display_name: string; url: string }>>([]);
   const [vaultSheetProvider, setVaultSheetProvider] = useState<IntegrationProviderSpec | null>(null);
@@ -77,13 +88,14 @@ export const IntegrationsScreen: React.FC = () => {
   const loadStatuses = useCallback(async () => {
     setRefreshing(true);
     try {
-      const [cals, gm, ws, wa, vp, mcps] = await Promise.all([
+      const [cals, gm, ws, wa, vp, mcps, comp] = await Promise.all([
         calendarSyncService.listIntegrations().catch(() => []),
         api.getGmailStatus().catch(() => ({ connected: false })),
         api.getWorkspaceStatus().catch(() => ({ connected: false })),
         api.getWhatsAppStatus().catch(() => ({ status: 'disconnected' })),
         api.listIntegrationProviders().catch(() => []),
         api.listMCPServers().catch(() => []),
+        api.getComposioCatalog().catch(() => EMPTY_COMPOSIO),
       ]);
       setCalConnected(Array.isArray(cals) && cals.some((c) => c.status === 'active'));
       setGmailConnected(Boolean(gm?.connected));
@@ -91,7 +103,8 @@ export const IntegrationsScreen: React.FC = () => {
       setWorkspaceConnected(Boolean(ws?.connected));
       setWorkspaceEmail((ws as { email?: string })?.email || '');
       setWaConnected(wa?.status === 'connected');
-      setVaultProviders(mergeVaultProviders(vp));
+      setComposioCatalog(comp && Array.isArray(comp.items) ? comp : EMPTY_COMPOSIO);
+      setVaultProviders(filterVaultProvidersForUI(mergeVaultProviders(vp), Boolean(comp?.configured)));
       setMcpServers(Array.isArray(mcps) ? mcps : []);
     } finally {
       setRefreshing(false);
@@ -100,6 +113,10 @@ export const IntegrationsScreen: React.FC = () => {
 
   useEffect(() => {
     loadStatuses();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void loadStatuses();
+    });
+    return () => sub.remove();
   }, [loadStatuses]);
 
   const items = useMemo<IntegrationItem[]>(
@@ -152,7 +169,7 @@ export const IntegrationsScreen: React.FC = () => {
         id: vp.provider_key,
         name: vp.display_name,
         desc: vp.description,
-        category: (vp.category as IntegrationItem['category']) || 'Projetos',
+        category: vp.category || 'Projetos',
         icon: 'extension',
         color: '#2563eb',
         connected: Boolean(vp.connected),
@@ -160,11 +177,30 @@ export const IntegrationsScreen: React.FC = () => {
         actions: ['Consultar dados', 'Executar pelo Vito'],
         vaultSpec: vp,
       })),
+      ...(composioCatalog.configured
+        ? composioCatalog.items.map((ci): IntegrationItem => ({
+            id: `composio_${ci.slug}`,
+            name: ci.display_name,
+            desc: ci.description,
+            category: ci.category,
+            icon: 'extension',
+            color: '#2563eb',
+            connected: ci.connected,
+            detailSub: ci.connected ? 'Conectado via Composio OAuth' : ci.description,
+            actions: ['Consultar dados', 'Executar ações com confirmação'],
+            logo: ci.logo,
+            composioSlug: ci.slug,
+            composioAccountId: ci.connected_account_id,
+          }))
+        : []),
     ],
-    [calConnected, gmailConnected, gmailEmail, workspaceConnected, workspaceEmail, waConnected, vaultProviders]
+    [calConnected, gmailConnected, gmailEmail, workspaceConnected, workspaceEmail, waConnected, vaultProviders, composioCatalog]
   );
 
-  const categories = ['Todas', 'Agenda', 'E-mail', 'Mensagens', 'Mapas', 'Projetos', 'Arquivos'];
+  const categories = useMemo(
+    () => Array.from(new Set(['Todas', 'Agenda', 'E-mail', 'Mensagens', ...composioCatalog.categories])),
+    [composioCatalog.categories]
+  );
   const q = query.trim().toLowerCase();
   const matches = (it: IntegrationItem) =>
     (selectedCat === 'Todas' || it.category === selectedCat) &&
@@ -177,6 +213,28 @@ export const IntegrationsScreen: React.FC = () => {
 
   const handleConnectAction = async (app: IntegrationItem) => {
     setActiveApp(null);
+    if (app.composioSlug) {
+      if (app.connected && app.composioAccountId) {
+        try {
+          await api.disconnectComposioApp(app.composioAccountId);
+          await loadStatuses();
+          showToast(`${app.name} desconectado`);
+        } catch {
+          showToast(`Falha ao desconectar ${app.name}`);
+        }
+        return;
+      }
+      try {
+        const res = await api.connectComposioApp(app.composioSlug);
+        if (res?.redirect_url) {
+          await Linking.openURL(res.redirect_url);
+          showToast('Conclua a autorização no navegador e volte ao Vito');
+        }
+      } catch (err: any) {
+        showToast(err?.message || `Falha ao conectar ${app.name}`);
+      }
+      return;
+    }
     if (app.vaultSpec) {
       setVaultSheetProvider(app.vaultSpec);
       return;
@@ -295,7 +353,11 @@ export const IntegrationsScreen: React.FC = () => {
                     onPress={() => setActiveApp(it)}
                   >
                     <View style={[styles.appIcon, { backgroundColor: withHexAlpha(colors.ink, 0.05) }]}>
-                      <BrandLogo group="app" id={it.id} size={22} color={it.color} />
+                      {it.logo ? (
+                        <Image source={{ uri: it.logo }} style={{ width: 22, height: 22, borderRadius: 5 }} />
+                      ) : (
+                        <BrandLogo group="app" id={it.id} size={22} color={it.color} />
+                      )}
                     </View>
                     <View style={styles.rowText}>
                       <Text style={[styles.rowTitle, { color: colors.ink }]}>{it.name}</Text>
@@ -368,99 +430,20 @@ export const IntegrationsScreen: React.FC = () => {
         </View>
       )}
 
-      <VitoSheet
-        visible={!!activeApp}
+      <IntegrationDetailSheet
+        activeApp={activeApp}
         onClose={() => setActiveApp(null)}
-        title={activeApp?.name || ''}
-        subtitle={activeApp?.category || 'Integração'}
-      >
-        {activeApp && (
-          <View style={styles.sheetBody}>
-            <Text style={[styles.sheetDesc, { color: colors.muted }]}>
-              {activeApp.connected ? activeApp.detailSub || 'Conectado' : activeApp.desc}
-            </Text>
-            <Text style={[styles.sheetLabel, { color: colors.muted }]}>O que o Vito pode fazer</Text>
-            <View style={styles.tagsWrap}>
-              {activeApp.actions.map((a) => (
-                <View key={a} style={[styles.tag, { backgroundColor: colors.surf }]}>
-                  <Text style={[styles.tagText, { color: colors.ink }]}>{a}</Text>
-                </View>
-              ))}
-            </View>
-            <View style={styles.sheetBtns}>
-              {activeApp.connected && (
-                <TouchableOpacity
-                  style={[styles.priBtn, { backgroundColor: colors.ink }]}
-                  onPress={async () => {
-                    const target = activeApp;
-                    try {
-                      if (target.id === 'gcal') await api.syncCalendar('google');
-                      else if (target.id === 'gmail') await api.gmail.scanEmails();
-                      else if (target.id === 'wa') await api.getWhatsAppStatus();
-                      await loadStatuses();
-                      setActiveApp(null);
-                      showToast(`${target.name} sincronizado agora`);
-                    } catch {
-                      setActiveApp(null);
-                      showToast(`Falha ao sincronizar ${target.name}`);
-                    }
-                  }}
-                >
-                  <Text style={[styles.priBtnText, { color: colors.bg }]}>Sincronizar</Text>
-                </TouchableOpacity>
-              )}
-              <TouchableOpacity
-                style={[
-                  activeApp.connected ? styles.dngBtn : styles.priBtn,
-                  activeApp.connected
-                    ? { borderColor: colors.red }
-                    : { backgroundColor: colors.ink },
-                ]}
-                onPress={() => handleConnectAction(activeApp)}
-              >
-                <Text
-                  style={[
-                    styles.priBtnText,
-                    { color: activeApp.connected ? colors.red : colors.bg },
-                  ]}
-                >
-                  {activeApp.connected ? 'Desconectar' : `Conectar ${activeApp.name}`}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        )}
-      </VitoSheet>
-
-      <VitoSheet
+        onConnectAction={(item) => void handleConnectAction(item as IntegrationItem)}
+        onReload={loadStatuses}
+        showToast={showToast}
+      />
+      <IntegrationSuggestSheet
         visible={suggestOpen}
+        suggestName={suggestName}
+        onChangeName={setSuggestName}
         onClose={() => setSuggestOpen(false)}
-        title="Sugerir integração"
-        subtitle="Qual app você gostaria de conectar ao Vito?"
-      >
-        <View style={styles.sheetBody}>
-          <TextInput
-            style={[styles.suggestInput, { backgroundColor: colors.surf, borderColor: colors.line, color: colors.ink }]}
-            value={suggestName}
-            onChangeText={setSuggestName}
-            placeholder="Ex.: Todoist, Asana, Linear..."
-            placeholderTextColor={colors.muted}
-          />
-          <TouchableOpacity
-            style={[styles.priBtn, { backgroundColor: colors.ink, marginTop: 14 }]}
-            onPress={async () => {
-              if (suggestName.trim()) {
-                await api.suggestBotApp(suggestName.trim(), 'Sugestão via Integrações').catch(() => {});
-              }
-              setSuggestName('');
-              setSuggestOpen(false);
-              showToast('Sugestão enviada!');
-            }}
-          >
-            <Text style={[styles.priBtnText, { color: colors.bg }]}>Enviar sugestão</Text>
-          </TouchableOpacity>
-        </View>
-      </VitoSheet>
+        showToast={showToast}
+      />
 
       <CalendarSyncSettingsModal
         visible={calModal}

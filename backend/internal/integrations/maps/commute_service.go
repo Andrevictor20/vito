@@ -10,6 +10,7 @@ import (
 	"io"
 	"math"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -20,9 +21,11 @@ import (
 )
 
 const (
-	defaultRoutesAPIURL = "https://routes.googleapis.com/directions/v2:computeRoutes"
-	defaultDailyQuota   = 300
-	defaultCacheTTL     = 10 * time.Minute
+	defaultRoutesAPIURL         = "https://routes.googleapis.com/directions/v2:computeRoutes"
+	defaultTomTomBaseURL        = "https://api.tomtom.com"
+	defaultDailyQuota           = 300
+	defaultGoogleFreeDailyLimit = 150
+	defaultCacheTTL             = 10 * time.Minute
 )
 
 var ErrDailyQuotaExceeded = errors.New("cota diária de consultas ao Google Maps atingida (circuit breaker 300 req/dia)")
@@ -44,30 +47,36 @@ type l1Entry struct {
 
 // CommuteService calcula tempo de deslocamento com cache L1/L2 (TTL 10m), arredondamento e circuit breaker 300 req/dia.
 type CommuteService struct {
-	db         *sql.DB
-	vaultSvc   *vault.VaultService
-	httpClient *http.Client
-	routesURL  string
-	dailyLimit int
-	cacheTTL   time.Duration
+	db               *sql.DB
+	vaultSvc         *vault.VaultService
+	httpClient       *http.Client
+	routesURL        string
+	tomTomBaseURL    string
+	serverGoogleKey  string
+	serverTomTomKey  string
+	dailyLimit       int
+	googleDailyLimit int
+	cacheTTL         time.Duration
 
 	l1Mu sync.RWMutex
 	l1   map[string]l1Entry
 }
 
-// NewCommuteService cria o serviço de trânsito preditivo do Google Maps.
+// NewCommuteService cria o serviço de trânsito preditivo (Google Routes primário até teto grátis, TomTom fallback).
 func NewCommuteService(db *sql.DB, vaultSvc *vault.VaultService, client *http.Client) *CommuteService {
 	if client == nil {
 		client = &http.Client{Timeout: 10 * time.Second}
 	}
 	return &CommuteService{
-		db:         db,
-		vaultSvc:   vaultSvc,
-		httpClient: client,
-		routesURL:  defaultRoutesAPIURL,
-		dailyLimit: defaultDailyQuota,
-		cacheTTL:   defaultCacheTTL,
-		l1:         make(map[string]l1Entry),
+		db:               db,
+		vaultSvc:         vaultSvc,
+		httpClient:       client,
+		routesURL:        defaultRoutesAPIURL,
+		tomTomBaseURL:    defaultTomTomBaseURL,
+		dailyLimit:       defaultDailyQuota,
+		googleDailyLimit: defaultGoogleFreeDailyLimit,
+		cacheTTL:         defaultCacheTTL,
+		l1:               make(map[string]l1Entry),
 	}
 }
 
@@ -75,6 +84,26 @@ func NewCommuteService(db *sql.DB, vaultSvc *vault.VaultService, client *http.Cl
 func (s *CommuteService) SetRoutesURL(u string) {
 	if strings.TrimSpace(u) != "" {
 		s.routesURL = strings.TrimSpace(u)
+	}
+}
+
+// SetTomTomBaseURL sobrescreve a URL base da TomTom API (útil em testes).
+func (s *CommuteService) SetTomTomBaseURL(u string) {
+	if trimmed := strings.TrimRight(strings.TrimSpace(u), "/"); trimmed != "" {
+		s.tomTomBaseURL = trimmed
+	}
+}
+
+// SetServerKeys configura as chaves únicas do servidor (Google Routes primário, TomTom fallback).
+func (s *CommuteService) SetServerKeys(googleKey, tomtomKey string) {
+	s.serverGoogleKey = strings.TrimSpace(googleKey)
+	s.serverTomTomKey = strings.TrimSpace(tomtomKey)
+}
+
+// SetGoogleDailyLimit ajusta o teto diário gratuito do Google Routes (útil em testes).
+func (s *CommuteService) SetGoogleDailyLimit(limit int) {
+	if limit > 0 {
+		s.googleDailyLimit = limit
 	}
 }
 
@@ -121,7 +150,7 @@ func (s *CommuteService) CheckRoute(ctx context.Context, userID, origin, destina
 	}
 
 	// 3. Verifica cota diária (circuit breaker rígido de 300 req/dia)
-	allowed, err := s.consumeDailyQuota(ctx, now.Format("2006-01-02"))
+	reqCount, allowed, err := s.consumeDailyQuota(ctx, now.Format("2006-01-02"))
 	if err != nil {
 		return nil, err
 	}
@@ -129,27 +158,45 @@ func (s *CommuteService) CheckRoute(ctx context.Context, userID, origin, destina
 		return nil, ErrDailyQuotaExceeded
 	}
 
-	apiKey := ""
-	if s.vaultSvc != nil && strings.TrimSpace(userID) != "" {
+	googleKey := s.serverGoogleKey
+	if googleKey == "" && s.vaultSvc != nil && strings.TrimSpace(userID) != "" {
 		if creds, credErr := s.vaultSvc.GetDecryptedCredentials(ctx, userID, "google_maps"); credErr == nil {
-			apiKey = strings.TrimSpace(creds["api_key"])
+			googleKey = strings.TrimSpace(creds["api_key"])
 		}
 	}
-	if apiKey == "" {
-		return nil, fmt.Errorf("chave Google Maps não configurada no cofre")
+
+	var durSec, distMeters int
+	cacheSource := "routes_api"
+
+	useGoogleFirst := googleKey != "" && (reqCount <= s.googleDailyLimit || s.serverTomTomKey == "")
+	if useGoogleFirst {
+		durSec, distMeters, err = s.fetchRoutesV2(ctx, googleKey, origin, destination)
+		if err == nil {
+			cacheSource = "routes_api"
+		} else if s.serverTomTomKey != "" {
+			durSec, distMeters, err = s.fetchTomTomRoute(ctx, s.serverTomTomKey, origin, destination)
+			cacheSource = "tomtom_api"
+		}
+		if err != nil {
+			return nil, err
+		}
+	} else if s.serverTomTomKey != "" {
+		durSec, distMeters, err = s.fetchTomTomRoute(ctx, s.serverTomTomKey, origin, destination)
+		if err != nil {
+			return nil, err
+		}
+		cacheSource = "tomtom_api"
+	} else {
+		return nil, fmt.Errorf("chaves de mapas do servidor não configuradas (GOOGLE_MAPS_API_KEY / TOMTOM_API_KEY)")
 	}
 
-	durSec, distMeters, err := s.fetchRoutesV2(ctx, apiKey, origin, destination)
-	if err != nil {
-		return nil, err
-	}
 	est := RouteEstimate{
 		Origin:         origin,
 		Destination:    destination,
 		DurationSec:    durSec,
 		DistanceMeters: distMeters,
 		Summary:        fmt.Sprintf("%d min (%0.1f km)", int(math.Ceil(float64(durSec)/60.0)), float64(distMeters)/1000.0),
-		CacheSource:    "routes_api",
+		CacheSource:    cacheSource,
 	}
 	expiresAt := now.Add(s.cacheTTL)
 	s.saveToL1(cacheKey, est, expiresAt)
@@ -241,11 +288,12 @@ func (s *CommuteService) saveToL2(ctx context.Context, cacheKey, origKey, destKe
 	})
 }
 
-func (s *CommuteService) consumeDailyQuota(ctx context.Context, quotaDate string) (bool, error) {
+func (s *CommuteService) consumeDailyQuota(ctx context.Context, quotaDate string) (int, bool, error) {
 	if s.db == nil {
-		return true, nil
+		return 1, true, nil
 	}
 	allowed := false
+	newCount := 0
 	err := database.ExecuteQueuedWrite(ctx, func() error {
 		var count int
 		err := s.db.QueryRowContext(ctx, `SELECT request_count FROM maps_daily_quota WHERE quota_date = ?`, quotaDate).Scan(&count)
@@ -256,6 +304,7 @@ func (s *CommuteService) consumeDailyQuota(ctx context.Context, quotaDate string
 		}
 		if count >= s.dailyLimit {
 			allowed = false
+			newCount = count
 			return nil
 		}
 		_, err = s.db.ExecContext(ctx, `
@@ -266,10 +315,11 @@ func (s *CommuteService) consumeDailyQuota(ctx context.Context, quotaDate string
 				updated_at = CURRENT_TIMESTAMP`, quotaDate)
 		if err == nil {
 			allowed = true
+			newCount = count + 1
 		}
 		return err
 	})
-	return allowed, err
+	return newCount, allowed, err
 }
 
 func (s *CommuteService) fetchRoutesV2(ctx context.Context, apiKey, origin, destination string) (int, int, error) {
@@ -308,4 +358,83 @@ func (s *CommuteService) fetchRoutesV2(ctx context.Context, apiKey, origin, dest
 	durStr := strings.TrimSuffix(strings.TrimSpace(parsed.Routes[0].Duration), "s")
 	durSec, _ := strconv.Atoi(durStr)
 	return durSec, parsed.Routes[0].DistanceMeters, nil
+}
+
+func (s *CommuteService) resolveTomTomCoords(ctx context.Context, apiKey, raw string) (string, error) {
+	trimmed := strings.TrimSpace(raw)
+	parts := strings.Split(trimmed, ",")
+	if len(parts) == 2 {
+		lat, err1 := strconv.ParseFloat(strings.TrimSpace(parts[0]), 64)
+		lng, err2 := strconv.ParseFloat(strings.TrimSpace(parts[1]), 64)
+		if err1 == nil && err2 == nil {
+			return fmt.Sprintf("%f,%f", lat, lng), nil
+		}
+	}
+	endpoint := fmt.Sprintf("%s/search/2/geocode/%s.json?key=%s&limit=1",
+		s.tomTomBaseURL, url.PathEscape(trimmed), url.QueryEscape(apiKey))
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return "", err
+	}
+	resp, err := s.httpClient.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	rawBody, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode >= 400 {
+		return "", fmt.Errorf("tomtom geocode retornou HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(rawBody)))
+	}
+	var parsed struct {
+		Results []struct {
+			Position struct {
+				Lat float64 `json:"lat"`
+				Lon float64 `json:"lon"`
+			} `json:"position"`
+		} `json:"results"`
+	}
+	if err := json.Unmarshal(rawBody, &parsed); err != nil || len(parsed.Results) == 0 {
+		return "", fmt.Errorf("endereço não localizado no TomTom: %s", trimmed)
+	}
+	pos := parsed.Results[0].Position
+	return fmt.Sprintf("%f,%f", pos.Lat, pos.Lon), nil
+}
+
+func (s *CommuteService) fetchTomTomRoute(ctx context.Context, apiKey, origin, destination string) (int, int, error) {
+	origCoords, err := s.resolveTomTomCoords(ctx, apiKey, origin)
+	if err != nil {
+		return 0, 0, err
+	}
+	destCoords, err := s.resolveTomTomCoords(ctx, apiKey, destination)
+	if err != nil {
+		return 0, 0, err
+	}
+	endpoint := fmt.Sprintf("%s/routing/1/calculateRoute/%s:%s/json?key=%s&traffic=true",
+		s.tomTomBaseURL, origCoords, destCoords, url.QueryEscape(apiKey))
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return 0, 0, err
+	}
+	resp, err := s.httpClient.Do(req)
+	if err != nil {
+		return 0, 0, err
+	}
+	defer resp.Body.Close()
+	rawBody, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode >= 400 {
+		return 0, 0, fmt.Errorf("tomtom routing retornou HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(rawBody)))
+	}
+	var parsed struct {
+		Routes []struct {
+			Summary struct {
+				TravelTimeInSeconds int `json:"travelTimeInSeconds"`
+				LengthInMeters      int `json:"lengthInMeters"`
+			} `json:"summary"`
+		} `json:"routes"`
+	}
+	if err := json.Unmarshal(rawBody, &parsed); err != nil || len(parsed.Routes) == 0 {
+		return 0, 0, fmt.Errorf("nenhuma rota encontrada no TomTom")
+	}
+	sum := parsed.Routes[0].Summary
+	return sum.TravelTimeInSeconds, sum.LengthInMeters, nil
 }
