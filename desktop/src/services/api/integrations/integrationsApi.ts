@@ -216,10 +216,11 @@ export class IntegrationsApi {
     return this.client.request<ComposioCatalogResponse>('/api/v1/integrations/composio/catalog');
   }
 
-  async connectComposioApp(slug: string): Promise<{ slug: string; redirect_url: string; connected_account_id: string; expires_at?: string }> {
+  async connectComposioApp(slug: string, alias?: string): Promise<{ slug: string; redirect_url: string; connected_account_id: string; expires_at?: string }> {
+    const trimmed = alias?.trim();
     return this.client.request('/api/v1/integrations/composio/connect', {
       method: 'POST',
-      body: JSON.stringify({ slug }),
+      body: JSON.stringify(trimmed ? { slug, alias: trimmed } : { slug }),
     });
   }
 

@@ -358,10 +358,11 @@ export class ApiService extends ApiClient {
   async getComposioCatalog(): Promise<import('../../features/profile/screens/defaultVaultProviders').ComposioCatalogResponse> {
     return this.request('/api/v1/integrations/composio/catalog');
   }
-  connectComposioApp(slug: string): Promise<{ slug: string; redirect_url: string; connected_account_id: string; expires_at?: string }> {
+  connectComposioApp(slug: string, alias?: string): Promise<{ slug: string; redirect_url: string; connected_account_id: string; expires_at?: string }> {
+    const trimmed = alias?.trim();
     return this.request('/api/v1/integrations/composio/connect', {
       method: 'POST',
-      body: JSON.stringify({ slug }),
+      body: JSON.stringify(trimmed ? { slug, alias: trimmed } : { slug }),
     });
   }
   disconnectComposioApp(accountID: string): Promise<{ disconnected: boolean }> {

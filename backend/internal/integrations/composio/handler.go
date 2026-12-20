@@ -30,12 +30,21 @@ type TriggerWebhookEvent struct {
 	Data     map[string]any `json:"data"`
 }
 
+// ConnectedAccountSummary resume uma conta conectada individual de um toolkit (suporte multi-conta).
+type ConnectedAccountSummary struct {
+	ID     string `json:"id"`
+	Alias  string `json:"alias,omitempty"`
+	Status string `json:"status"`
+}
+
 // CatalogItem combina os metadados curados com o status real do usuário e o logo em cache.
 type CatalogItem struct {
 	CuratedToolkit
-	Logo               string `json:"logo,omitempty"`
-	Connected          bool   `json:"connected"`
-	ConnectedAccountID string `json:"connected_account_id,omitempty"`
+	Logo               string                    `json:"logo,omitempty"`
+	Connected          bool                      `json:"connected"`
+	ConnectedAccountID string                    `json:"connected_account_id,omitempty"`
+	AccountCount       int                       `json:"account_count"`
+	Accounts           []ConnectedAccountSummary `json:"accounts,omitempty"`
 }
 
 type oauthStatePayload struct {
@@ -154,14 +163,18 @@ func (h *Handler) HandleCatalog(w http.ResponseWriter, r *http.Request) {
 	}
 
 	configured := h.client != nil && h.client.IsConfigured()
-	activeBySlug := make(map[string]string)
+	activeBySlug := make(map[string][]ConnectedAccountSummary)
 	logos := map[string]string{}
 
 	if configured {
 		if accounts, err := h.client.ListConnectedAccounts(r.Context(), userID); err == nil {
 			for _, acc := range accounts {
 				if acc.ToolkitSlug != "" && strings.EqualFold(acc.Status, "ACTIVE") {
-					activeBySlug[acc.ToolkitSlug] = acc.ID
+					activeBySlug[acc.ToolkitSlug] = append(activeBySlug[acc.ToolkitSlug], ConnectedAccountSummary{
+						ID:     acc.ID,
+						Alias:  acc.Alias,
+						Status: acc.Status,
+					})
 				}
 			}
 		} else {
@@ -173,7 +186,11 @@ func (h *Handler) HandleCatalog(w http.ResponseWriter, r *http.Request) {
 	items := make([]CatalogItem, 0, len(CuratedCatalog))
 	for _, tk := range CuratedCatalog {
 		slugLower := strings.ToLower(tk.Slug)
-		accID := activeBySlug[slugLower]
+		accs := activeBySlug[slugLower]
+		primaryID := ""
+		if len(accs) > 0 {
+			primaryID = accs[0].ID
+		}
 		logo := logos[slugLower]
 		if logo == "" {
 			logo = "https://logos.composio.dev/api/" + slugLower
@@ -181,8 +198,10 @@ func (h *Handler) HandleCatalog(w http.ResponseWriter, r *http.Request) {
 		items = append(items, CatalogItem{
 			CuratedToolkit:     tk,
 			Logo:               logo,
-			Connected:          accID != "",
-			ConnectedAccountID: accID,
+			Connected:          len(accs) > 0,
+			ConnectedAccountID: primaryID,
+			AccountCount:       len(accs),
+			Accounts:           accs,
 		})
 	}
 
@@ -205,7 +224,8 @@ func (h *Handler) HandleConnect(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req struct {
-		Slug string `json:"slug"`
+		Slug  string `json:"slug"`
+		Alias string `json:"alias,omitempty"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&req); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "payload inválido"})
@@ -221,7 +241,7 @@ func (h *Handler) HandleConnect(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "falha ao preparar autenticação"})
 		return
 	}
-	link, err := h.client.CreateConnectLink(r.Context(), tk.AuthConfigID, userID, h.callbackURL(state))
+	link, err := h.client.CreateConnectLink(r.Context(), tk.AuthConfigID, userID, h.callbackURL(state), req.Alias)
 	if err != nil {
 		log.Printf("⚠️ [Composio] Falha ao criar link para %s (%s): %v", tk.Slug, userID, err)
 		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "falha ao gerar link de conexão no Composio"})

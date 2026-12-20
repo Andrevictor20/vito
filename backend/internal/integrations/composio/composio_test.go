@@ -19,8 +19,8 @@ import (
 )
 
 func TestCuratedCatalog_Integrity(t *testing.T) {
-	if len(CuratedCatalog) != 40 {
-		t.Fatalf("esperava 40 toolkits curados, encontrei %d", len(CuratedCatalog))
+	if len(CuratedCatalog) != 41 {
+		t.Fatalf("esperava 41 toolkits curados, encontrei %d", len(CuratedCatalog))
 	}
 	seen := make(map[string]bool, len(CuratedCatalog))
 	for _, tk := range CuratedCatalog {
@@ -46,6 +46,7 @@ func withAuthUser(req *http.Request, userID string) *http.Request {
 
 func TestComposioHandlers_EndToEnd(t *testing.T) {
 	var capturedSessionBody map[string]any
+	var capturedLinkBody map[string]any
 	mockAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("x-api-key") != "test-composio-key" {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
@@ -54,7 +55,7 @@ func TestComposioHandlers_EndToEnd(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == "/api/v3/connected_accounts":
-			_, _ = w.Write([]byte(`{"items":[{"id":"ca_123","user_id":"user-1","status":"ACTIVE","toolkit":{"slug":"fathom"}}]}`))
+			_, _ = w.Write([]byte(`{"items":[{"id":"ca_123","user_id":"user-1","alias":"Pessoal","status":"ACTIVE","toolkit":{"slug":"fathom"}},{"id":"ca_456","user_id":"user-1","alias":"Trabalho","status":"ACTIVE","toolkit":{"slug":"fathom"}}]}`))
 		case r.Method == http.MethodGet && r.URL.Path == "/api/v3/toolkits":
 			if r.URL.Query().Get("cursor") == "page2" {
 				_, _ = w.Write([]byte(`{"items":[{"slug":"fathom","meta":{"logo":"https://cdn.example/fathom.png"}}],"next_cursor":""}`))
@@ -62,6 +63,7 @@ func TestComposioHandlers_EndToEnd(t *testing.T) {
 				_, _ = w.Write([]byte(`{"items":[{"slug":"notion","meta":{"logo":"https://cdn.example/notion.png"}}],"next_cursor":"page2"}`))
 			}
 		case r.Method == http.MethodPost && r.URL.Path == "/api/v3/connected_accounts/link":
+			_ = json.NewDecoder(r.Body).Decode(&capturedLinkBody)
 			_, _ = w.Write([]byte(`{"link_token":"lt_1","redirect_url":"https://connect.composio.dev/link/ln_1","expires_at":"2026-12-21T00:00:00Z","connected_account_id":"ca_new"}`))
 		case r.Method == http.MethodGet && r.URL.Path == "/api/v3/connected_accounts/ca_123":
 			_, _ = w.Write([]byte(`{"id":"ca_123","user_id":"user-1","status":"ACTIVE","toolkit":{"slug":"fathom"}}`))
@@ -108,14 +110,14 @@ func TestComposioHandlers_EndToEnd(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &catResp); err != nil {
 		t.Fatal(err)
 	}
-	if !catResp.Configured || len(catResp.Categories) != 5 || len(catResp.Items) != 40 {
+	if !catResp.Configured || len(catResp.Categories) != 5 || len(catResp.Items) != 41 {
 		t.Fatalf("resposta catálogo inesperada: configured=%v cats=%d items=%d", catResp.Configured, len(catResp.Categories), len(catResp.Items))
 	}
 	var fathomFound bool
 	for _, it := range catResp.Items {
 		if it.Slug == "fathom" {
 			fathomFound = true
-			if !it.Connected || it.ConnectedAccountID != "ca_123" || it.Logo != "https://cdn.example/fathom.png" {
+			if !it.Connected || it.ConnectedAccountID != "ca_123" || it.AccountCount != 2 || len(it.Accounts) != 2 || it.Logo != "https://cdn.example/fathom.png" {
 				t.Fatalf("fathom inesperado: %#v", it)
 			}
 		}
@@ -124,12 +126,15 @@ func TestComposioHandlers_EndToEnd(t *testing.T) {
 		t.Fatal("fathom não encontrado no catálogo")
 	}
 
-	// 2. POST /connect (sucesso e slug inválido)
-	req = withAuthUser(httptest.NewRequest(http.MethodPost, "/integrations/composio/connect", strings.NewReader(`{"slug":"fathom"}`)), "user-1")
+	// 2. POST /connect (sucesso com alias e slug inválido)
+	req = withAuthUser(httptest.NewRequest(http.MethodPost, "/integrations/composio/connect", strings.NewReader(`{"slug":"gmail","alias":"Trabalho"}`)), "user-1")
 	rec = httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
 	if rec.Code != http.StatusCreated || !strings.Contains(rec.Body.String(), "connect.composio.dev/link/ln_1") {
 		t.Fatalf("connect falhou: %d %s", rec.Code, rec.Body.String())
+	}
+	if capturedLinkBody["alias"] != "Trabalho" {
+		t.Fatalf("esperava alias=Trabalho no link body, veio %#v", capturedLinkBody)
 	}
 
 	req = withAuthUser(httptest.NewRequest(http.MethodPost, "/integrations/composio/connect", strings.NewReader(`{"slug":"unauthorized_app"}`)), "user-1")

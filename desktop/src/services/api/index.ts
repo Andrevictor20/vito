@@ -337,8 +337,8 @@ export class ApiService extends ApiClient {
   getComposioCatalog() {
     return this.integrationsApi.getComposioCatalog();
   }
-  connectComposioApp(slug: string) {
-    return this.integrationsApi.connectComposioApp(slug);
+  connectComposioApp(slug: string, alias?: string) {
+    return this.integrationsApi.connectComposioApp(slug, alias);
   }
   disconnectComposioApp(accountID: string) {
     return this.integrationsApi.disconnectComposioApp(accountID);

@@ -48,6 +48,7 @@ interface IntegrationItem {
   vaultSpec?: IntegrationProviderSpec;
   composioSlug?: string;
   composioAccountId?: string;
+  composioAccounts?: import('./defaultVaultProviders').ComposioAccountSummary[];
 }
 
 const EMPTY_COMPOSIO: ComposioCatalogResponse = { configured: false, categories: [], items: [] };
@@ -183,11 +184,16 @@ export const IntegrationsScreen: React.FC = () => {
             icon: 'extension',
             color: '#2563eb',
             connected: ci.connected,
-            detailSub: ci.connected ? 'Conectado via Composio OAuth' : ci.description,
-            actions: ['Consultar dados', 'Executar ações com confirmação'],
+            detailSub: ci.connected
+              ? (ci.account_count || 0) > 1
+                ? `${ci.account_count} contas conectadas via Composio`
+                : 'Conectado via Composio OAuth'
+              : ci.description,
+            actions: ['Consultar dados', 'Múltiplas contas', 'Confirmação de ações'],
             logo: ci.logo,
             composioSlug: ci.slug,
             composioAccountId: ci.connected_account_id,
+            composioAccounts: ci.accounts || [],
           }))
         : []),
     ],
@@ -353,6 +359,28 @@ export const IntegrationsScreen: React.FC = () => {
         activeApp={activeApp}
         onClose={() => setActiveApp(null)}
         onConnectAction={(item) => void handleConnectAction(item as IntegrationItem)}
+        onConnectComposio={(slug, alias) => {
+          setActiveApp(null);
+          void api
+            .connectComposioApp(slug, alias)
+            .then((res) => {
+              if (res?.redirect_url) {
+                void Linking.openURL(res.redirect_url);
+                showToast('Conclua a autorização no navegador e volte ao Vito');
+              }
+            })
+            .catch((err: any) => showToast(err?.message || 'Falha ao iniciar conexão'));
+        }}
+        onDisconnectComposioAccount={(accountId, label) => {
+          void api
+            .disconnectComposioApp(accountId)
+            .then(async () => {
+              await loadStatuses();
+              setActiveApp(null);
+              showToast(`${label} removida`);
+            })
+            .catch(() => showToast(`Falha ao remover ${label}`));
+        }}
         onReload={loadStatuses}
         showToast={showToast}
       />

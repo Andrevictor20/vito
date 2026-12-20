@@ -1,5 +1,11 @@
 import type { IntegrationProviderSpec } from '../../../types';
 
+export interface ComposioAccountSummary {
+  id: string;
+  alias?: string;
+  status: string;
+}
+
 export interface ComposioCatalogItem {
   slug: string;
   display_name: string;
@@ -10,6 +16,8 @@ export interface ComposioCatalogItem {
   logo?: string;
   connected: boolean;
   connected_account_id?: string;
+  account_count?: number;
+  accounts?: ComposioAccountSummary[];
 }
 
 export interface ComposioCatalogResponse {

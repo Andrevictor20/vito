@@ -23,6 +23,7 @@ const (
 type ConnectedAccount struct {
 	ID           string `json:"id"`
 	UserID       string `json:"user_id"`
+	Alias        string `json:"alias,omitempty"`
 	Status       string `json:"status"`
 	AuthConfigID string `json:"auth_config_id"`
 	ToolkitSlug  string `json:"toolkit_slug"`
@@ -34,6 +35,7 @@ func (c *ConnectedAccount) UnmarshalJSON(data []byte) error {
 		ID           string          `json:"id"`
 		UserID       string          `json:"user_id"`
 		EntityID     string          `json:"entity_id"`
+		Alias        string          `json:"alias"`
 		Status       string          `json:"status"`
 		AuthConfigID string          `json:"auth_config_id"`
 		AuthConfig   json.RawMessage `json:"auth_config"`
@@ -47,6 +49,7 @@ func (c *ConnectedAccount) UnmarshalJSON(data []byte) error {
 	if c.UserID == "" {
 		c.UserID = raw.EntityID
 	}
+	c.Alias = strings.TrimSpace(raw.Alias)
 	c.Status = raw.Status
 	c.AuthConfigID = raw.AuthConfigID
 	if c.AuthConfigID == "" && len(raw.AuthConfig) > 0 {
@@ -195,14 +198,17 @@ func (c *Client) GetConnectedAccount(ctx context.Context, accountID string) (*Co
 	return &out, nil
 }
 
-// CreateConnectLink gera um Connect Link OAuth gerenciado para o usuário conectar um toolkit.
-func (c *Client) CreateConnectLink(ctx context.Context, authConfigID, userID, callbackURL string) (*ConnectLinkResponse, error) {
+// CreateConnectLink gera um Connect Link OAuth gerenciado para o usuário conectar um toolkit (com alias opcional).
+func (c *Client) CreateConnectLink(ctx context.Context, authConfigID, userID, callbackURL, alias string) (*ConnectLinkResponse, error) {
 	body := map[string]any{
 		"auth_config_id": strings.TrimSpace(authConfigID),
 		"user_id":        strings.TrimSpace(userID),
 	}
 	if cb := strings.TrimSpace(callbackURL); cb != "" {
 		body["callback_url"] = cb
+	}
+	if al := strings.TrimSpace(alias); al != "" {
+		body["alias"] = al
 	}
 	var out ConnectLinkResponse
 	if err := c.doJSON(ctx, http.MethodPost, "/api/v3/connected_accounts/link", body, &out); err != nil {

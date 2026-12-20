@@ -144,30 +144,57 @@ export const IntegrationsSettingsTab: React.FC<IntegrationsSettingsTabProps> = (
     }
     if (it.composio) {
       const c = it.composio;
+      const busy = busyComposioSlug === c.slug;
+      const startLink = async (alias?: string) => {
+        setBusyComposioSlug(c.slug);
+        try {
+          const res = await api.connectComposioApp(c.slug, alias);
+          if (res?.redirect_url) window.open(res.redirect_url, '_blank', 'noopener,noreferrer');
+        } finally {
+          setBusyComposioSlug(null);
+        }
+      };
+      if (!c.connected) {
+        return (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void startLink()}
+            className="px-3 py-1 rounded-full text-xs font-semibold cursor-pointer disabled:opacity-50 bg-[var(--ink)] text-[var(--bg)]"
+          >
+            {busy ? '...' : 'Conectar'}
+          </button>
+        );
+      }
       return (
-        <button
-          type="button"
-          disabled={busyComposioSlug === c.slug}
-          onClick={async () => {
-            setBusyComposioSlug(c.slug);
-            try {
-              if (c.connected && c.connected_account_id) {
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            disabled={busy}
+            title="Adicionar outra conta"
+            onClick={() => void startLink()}
+            className="px-2 py-1 rounded-full text-[11px] font-semibold cursor-pointer disabled:opacity-50 bg-[var(--surf)] text-[var(--ink)] border border-[var(--line)]"
+          >
+            + Conta
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={async () => {
+              if (!c.connected_account_id) return;
+              setBusyComposioSlug(c.slug);
+              try {
                 await api.disconnectComposioApp(c.connected_account_id);
                 loadComposioCatalog();
-                return;
+              } finally {
+                setBusyComposioSlug(null);
               }
-              const res = await api.connectComposioApp(c.slug);
-              if (res?.redirect_url) window.open(res.redirect_url, '_blank', 'noopener,noreferrer');
-            } finally {
-              setBusyComposioSlug(null);
-            }
-          }}
-          className={`px-3 py-1 rounded-full text-xs font-semibold cursor-pointer disabled:opacity-50 ${
-            c.connected ? 'bg-[var(--green-bg)] text-[var(--acc)]' : 'bg-[var(--ink)] text-[var(--bg)]'
-          }`}
-        >
-          {busyComposioSlug === c.slug ? '...' : c.connected ? 'Desconectar' : 'Conectar'}
-        </button>
+            }}
+            className="px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer disabled:opacity-50 bg-[var(--green-bg)] text-[var(--acc)]"
+          >
+            {busy ? '...' : (c.account_count || 1) > 1 ? `Desconectar (${c.account_count})` : 'Desconectar'}
+          </button>
+        </div>
       );
     }
     if (it.provider) {

@@ -21,7 +21,7 @@ var CuratedCategories = []string{
 	"Design, Vendas & Dev",
 }
 
-// CuratedCatalog contém os 40 toolkits habilitados no projeto Composio do Vito (sem Instant Tools).
+// CuratedCatalog contém os 41 toolkits habilitados no projeto Composio do Vito (sem Instant Tools).
 var CuratedCatalog = []CuratedToolkit{
 	// Reuniões & Transcrição (2)
 	{Slug: "fathom", DisplayName: "Fathom", Category: "Reuniões & Agenda", Description: "Gravações, resumos e transcrições de reuniões com alertas automáticos.", AuthConfigID: "ac_pUFUolTZdEhh", AuthType: "oauth2"},
@@ -35,6 +35,7 @@ var CuratedCatalog = []CuratedToolkit{
 	{Slug: "googlemeet", DisplayName: "Google Meet", Category: "Reuniões & Agenda", Description: "Salas, participantes e transcrições nativas do Meet.", AuthConfigID: "ac_dN5kktBH34Du", AuthType: "oauth2"},
 
 	// Comunicação (2)
+	{Slug: "gmail", DisplayName: "Gmail", Category: "Comunicação & Social", Description: "E-mails, rascunhos, buscas e múltiplas contas Google.", AuthConfigID: "ac_NYWafBPhrLPp", AuthType: "oauth2"},
 	{Slug: "slack", DisplayName: "Slack", Category: "Comunicação & Social", Description: "Canais, mensagens diretas e menções da equipe.", AuthConfigID: "ac_XFLPA391SOSR", AuthType: "oauth2"},
 	{Slug: "outlook", DisplayName: "Microsoft Outlook", Category: "Comunicação & Social", Description: "E-mails e agenda corporativa Microsoft 365.", AuthConfigID: "ac_KqqCUSzKcXrO", AuthType: "oauth2"},
 
