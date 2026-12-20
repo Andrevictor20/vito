@@ -56,9 +56,12 @@ export const DEFAULT_VAULT_PROVIDERS: IntegrationProviderSpec[] = [
     available: true,
     connected: false,
     fields: [
-      { key: 'bot_token', label: 'Token do bot (@BotFather)', type: 'password', required: true, placeholder: '123456:ABC-DEF...', secret: true },
-      { key: 'owner_chat_id', label: 'Seu ID do chat', type: 'text', required: true, placeholder: 'Ex.: 987654321' },
-      { key: 'webhook_secret', label: 'Código de verificação (opcional)', type: 'password', required: false, secret: true },
+      { key: 'bot_token', label: 'Bot Token (@BotFather)', type: 'password', required: true, placeholder: '123456:ABC-DEF...', secret: true },
+    ],
+    instructions: [
+      'Abra o @BotFather no Telegram, envie /newbot e copie o token gerado.',
+      'Cole o token abaixo e clique em Conectar (o webhook será ativado automaticamente).',
+      'Toque em "Abrir bot no Telegram" e pressione Começar para vincular sua conta.',
     ],
   },
   {

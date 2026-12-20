@@ -346,7 +346,13 @@ export class ApiService extends ApiClient {
   deleteMCPServer(id: string) {
     return this.integrationsApi.deleteMCPServer(id);
   }
-  registerTelegramWebhook(webhookUrl: string) {
+  connectTelegram(botToken: string, ownerChatId?: string) {
+    return this.integrationsApi.connectTelegram(botToken, ownerChatId);
+  }
+  getTelegramStatus() {
+    return this.integrationsApi.getTelegramStatus();
+  }
+  registerTelegramWebhook(webhookUrl?: string) {
     return this.integrationsApi.registerTelegramWebhook(webhookUrl);
   }
   createGmailDraft(draft: GmailDraftInput): Promise<GmailDraftResponse> {

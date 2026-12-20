@@ -66,6 +66,9 @@ func setupIntegrationsSubsystem(
 
 	// Bloco 1: Telegram
 	tgSvc := telegram.NewTelegramBotService(vaultSvc, nil)
+	tgSvc.SetPublicBaseURL(cfg.PublicBaseURL)
+	vaultSvc.SetProviderHealthChecker("telegram", tgSvc.ValidateCredentialsHealth)
+	vaultSvc.SetBeforeDeleteHook("telegram", tgSvc.CleanupBeforeDisconnect)
 	tgHandler := telegram.NewTelegramWebhookHandler(tgSvc)
 	registry.Register(telegram.NewTelegramToolset(tgSvc))
 

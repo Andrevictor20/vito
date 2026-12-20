@@ -27,8 +27,10 @@ func (h *TelegramWebhookHandler) RegisterPublicRoutes(r chi.Router) {
 	r.Post("/integrations/telegram/webhook/{userID}", h.handleWebhook)
 }
 
-// RegisterProtectedRoutes registra os endpoints autenticados de configuração do webhook.
+// RegisterProtectedRoutes registra os endpoints autenticados de conexão, status e webhook.
 func (h *TelegramWebhookHandler) RegisterProtectedRoutes(r chi.Router) {
+	r.Post("/integrations/telegram/connect", h.handleConnect)
+	r.Get("/integrations/telegram/status", h.handleStatus)
 	r.Post("/integrations/telegram/webhook/register", h.handleRegisterWebhook)
 }
 
@@ -60,6 +62,50 @@ func (h *TelegramWebhookHandler) handleWebhook(w http.ResponseWriter, r *http.Re
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
+func (h *TelegramWebhookHandler) handleConnect(w http.ResponseWriter, r *http.Request) {
+	if h.svc == nil {
+		httpx.WriteJSONError(w, http.StatusServiceUnavailable, "serviço Telegram não configurado")
+		return
+	}
+	userID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok || userID == "" {
+		httpx.WriteJSONError(w, http.StatusUnauthorized, "não autorizado")
+		return
+	}
+	var body struct {
+		BotToken    string `json:"bot_token"`
+		OwnerChatID string `json:"owner_chat_id"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || strings.TrimSpace(body.BotToken) == "" {
+		httpx.WriteJSONError(w, http.StatusBadRequest, "bot_token obrigatório")
+		return
+	}
+	res, err := h.svc.ConnectBot(r.Context(), userID, strings.TrimSpace(body.BotToken), strings.TrimSpace(body.OwnerChatID))
+	if err != nil {
+		httpx.WriteJSONError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, res)
+}
+
+func (h *TelegramWebhookHandler) handleStatus(w http.ResponseWriter, r *http.Request) {
+	if h.svc == nil {
+		httpx.WriteJSONError(w, http.StatusServiceUnavailable, "serviço Telegram não configurado")
+		return
+	}
+	userID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok || userID == "" {
+		httpx.WriteJSONError(w, http.StatusUnauthorized, "não autorizado")
+		return
+	}
+	res, err := h.svc.CheckStatus(r.Context(), userID)
+	if err != nil {
+		httpx.WriteJSONError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, res)
+}
+
 func (h *TelegramWebhookHandler) handleRegisterWebhook(w http.ResponseWriter, r *http.Request) {
 	userID, ok := middleware.UserIDFromContext(r.Context())
 	if !ok || userID == "" {
@@ -69,9 +115,8 @@ func (h *TelegramWebhookHandler) handleRegisterWebhook(w http.ResponseWriter, r 
 	var body struct {
 		WebhookURL string `json:"webhook_url"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || strings.TrimSpace(body.WebhookURL) == "" {
-		httpx.WriteJSONError(w, http.StatusBadRequest, "webhook_url obrigatório")
-		return
+	if r.Body != nil {
+		_ = json.NewDecoder(r.Body).Decode(&body)
 	}
 	if err := h.svc.RegisterWebhook(r.Context(), userID, strings.TrimSpace(body.WebhookURL)); err != nil {
 		httpx.WriteJSONError(w, http.StatusBadRequest, err.Error())

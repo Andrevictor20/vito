@@ -96,6 +96,29 @@ func (c *BotAPIClient) SetWebhook(ctx context.Context, token, webhookURL, secret
 	return c.postJSON(ctx, token, "setWebhook", payload, nil)
 }
 
+// GetMe valida o bot_token e retorna informações básicas do bot.
+func (c *BotAPIClient) GetMe(ctx context.Context, token string) (*TelegramBotInfo, error) {
+	var info TelegramBotInfo
+	if err := c.postJSON(ctx, token, "getMe", map[string]any{}, &info); err != nil {
+		return nil, err
+	}
+	return &info, nil
+}
+
+// GetWebhookInfo consulta o estado atual do webhook registrado no Telegram.
+func (c *BotAPIClient) GetWebhookInfo(ctx context.Context, token string) (*TelegramWebhookInfo, error) {
+	var info TelegramWebhookInfo
+	if err := c.postJSON(ctx, token, "getWebhookInfo", map[string]any{}, &info); err != nil {
+		return nil, err
+	}
+	return &info, nil
+}
+
+// DeleteWebhook remove o webhook registrado na Telegram Bot API.
+func (c *BotAPIClient) DeleteWebhook(ctx context.Context, token string) error {
+	return c.postJSON(ctx, token, "deleteWebhook", map[string]any{"drop_pending_updates": false}, nil)
+}
+
 func (c *BotAPIClient) postJSON(ctx context.Context, token, method string, body any, out any) error {
 	encoded, err := json.Marshal(body)
 	if err != nil {

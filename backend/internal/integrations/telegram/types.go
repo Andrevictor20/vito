@@ -44,10 +44,56 @@ type TelegramFile struct {
 	FileSize int64  `json:"file_size,omitempty"`
 }
 
+// TelegramBotInfo representa os dados básicos retornados por getMe.
+type TelegramBotInfo struct {
+	ID        int64  `json:"id"`
+	Username  string `json:"username"`
+	FirstName string `json:"first_name"`
+}
+
+// TelegramWebhookInfo representa o estado atual retornado por getWebhookInfo.
+type TelegramWebhookInfo struct {
+	URL                string `json:"url"`
+	PendingUpdateCount int    `json:"pending_update_count"`
+	LastErrorDate      int64  `json:"last_error_date,omitempty"`
+	LastErrorMessage   string `json:"last_error_message,omitempty"`
+}
+
+// TelegramConnectResult resume o resultado da conexão automática do bot Telegram.
+type TelegramConnectResult struct {
+	AccountID   string `json:"account_id"`
+	BotUsername string `json:"bot_username"`
+	BotName     string `json:"bot_name"`
+	WebhookURL  string `json:"webhook_url"`
+	Paired      bool   `json:"paired"`
+	OwnerChatID string `json:"owner_chat_id,omitempty"`
+	PairingCode string `json:"pairing_code,omitempty"`
+	DeepLink    string `json:"deep_link,omitempty"`
+}
+
+// TelegramStatusResult descreve o status real verificado junto à Telegram Bot API.
+type TelegramStatusResult struct {
+	Connected    bool   `json:"connected"`
+	Paired       bool   `json:"paired"`
+	BotUsername  string `json:"bot_username,omitempty"`
+	BotName      string `json:"bot_name,omitempty"`
+	OwnerChatID  string `json:"owner_chat_id,omitempty"`
+	WebhookURL   string `json:"webhook_url,omitempty"`
+	WebhookOK    bool   `json:"webhook_ok"`
+	WebhookError string `json:"webhook_error,omitempty"`
+	DeepLink     string `json:"deep_link,omitempty"`
+	AccountID    string `json:"account_id,omitempty"`
+}
+
 // TelegramAccountConfig agrupa as credenciais resolvidas do cofre para o bot de um usuário.
 type TelegramAccountConfig struct {
-	UserID        string
-	BotToken      string
-	OwnerChatID   string
-	WebhookSecret string
+	UserID           string
+	AccountID        string
+	BotToken         string
+	OwnerChatID      string
+	WebhookSecret    string
+	BotUsername      string
+	BotName          string
+	PairingCode      string
+	PairingExpiresAt string
 }

@@ -19,13 +19,21 @@ var (
 	ErrInvalidOAuthState = errors.New("state OAuth inválido ou expirado")
 )
 
+// ProviderHealthChecker executa validação real de saúde de credenciais de um provedor.
+type ProviderHealthChecker func(ctx context.Context, userID string, creds map[string]string) error
+
+// BeforeDeleteHook executa limpeza best-effort antes de excluir uma conta do cofre.
+type BeforeDeleteHook func(ctx context.Context, userID string, creds map[string]string)
+
 // VaultService gerencia contas cifradas, fluxo OAuth genérico, health check e servidores MCP.
 type VaultService struct {
-	repo          *VaultRepository
-	registry      *ProviderRegistry
-	encryptionKey string
-	httpClient    *http.Client
-	oauthClients  map[string]OAuthClientCredentials
+	repo              *VaultRepository
+	registry          *ProviderRegistry
+	encryptionKey     string
+	httpClient        *http.Client
+	oauthClients      map[string]OAuthClientCredentials
+	healthCheckers    map[string]ProviderHealthChecker
+	beforeDeleteHooks map[string]BeforeDeleteHook
 }
 
 // NewVaultService cria o serviço de cofre de integrações.
@@ -34,12 +42,30 @@ func NewVaultService(repo *VaultRepository, registry *ProviderRegistry, encrypti
 		registry = NewProviderRegistry()
 	}
 	return &VaultService{
-		repo:          repo,
-		registry:      registry,
-		encryptionKey: encryptionKey,
-		httpClient:    &http.Client{Timeout: 10 * time.Second},
-		oauthClients:  make(map[string]OAuthClientCredentials),
+		repo:              repo,
+		registry:          registry,
+		encryptionKey:     encryptionKey,
+		httpClient:        &http.Client{Timeout: 10 * time.Second},
+		oauthClients:      make(map[string]OAuthClientCredentials),
+		healthCheckers:    make(map[string]ProviderHealthChecker),
+		beforeDeleteHooks: make(map[string]BeforeDeleteHook),
 	}
+}
+
+// SetProviderHealthChecker registra um validador customizado de saúde para o provedor.
+func (s *VaultService) SetProviderHealthChecker(providerKey string, fn ProviderHealthChecker) {
+	if strings.TrimSpace(providerKey) == "" || fn == nil {
+		return
+	}
+	s.healthCheckers[strings.TrimSpace(providerKey)] = fn
+}
+
+// SetBeforeDeleteHook registra um hook de limpeza best-effort antes da exclusão de uma conta.
+func (s *VaultService) SetBeforeDeleteHook(providerKey string, fn BeforeDeleteHook) {
+	if strings.TrimSpace(providerKey) == "" || fn == nil {
+		return
+	}
+	s.beforeDeleteHooks[strings.TrimSpace(providerKey)] = fn
 }
 
 // ListProvidersWithStatus retorna o catálogo enriquecido com o status de conexão do usuário.
@@ -186,8 +212,17 @@ func (s *VaultService) decryptAccountCredentials(acc *AccountRecord) (map[string
 	return creds, nil
 }
 
-// DeleteAccount remove uma conta pertencente ao usuário.
+// DeleteAccount executa limpeza prévia (se registrada) e remove uma conta pertencente ao usuário.
 func (s *VaultService) DeleteAccount(ctx context.Context, accountID, userID string) error {
+	if len(s.beforeDeleteHooks) > 0 {
+		if acc, err := s.repo.GetAccountByID(ctx, accountID, userID); err == nil && acc != nil {
+			if hook, ok := s.beforeDeleteHooks[acc.ProviderKey]; ok && hook != nil {
+				if creds, decErr := s.decryptAccountCredentials(acc); decErr == nil {
+					hook(ctx, userID, creds)
+				}
+			}
+		}
+	}
 	return s.repo.DeleteAccount(ctx, accountID, userID)
 }
 
@@ -201,6 +236,15 @@ func (s *VaultService) TestAccountHealth(ctx context.Context, accountID, userID 
 	if err != nil || len(creds) == 0 {
 		_ = s.repo.UpdateHealthStatus(ctx, accountID, userID, "error")
 		return "error", fmt.Errorf("credenciais inválidas ou vazias")
+	}
+
+	if checker, ok := s.healthCheckers[acc.ProviderKey]; ok && checker != nil {
+		if checkErr := checker(ctx, userID, creds); checkErr != nil {
+			_ = s.repo.UpdateHealthStatus(ctx, accountID, userID, "error")
+			return "error", checkErr
+		}
+		_ = s.repo.UpdateHealthStatus(ctx, accountID, userID, "active")
+		return "active", nil
 	}
 
 	spec, hasSpec := s.registry.Get(acc.ProviderKey)

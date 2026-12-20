@@ -10,6 +10,18 @@ export interface GenericConnectSheetProps {
   onConnected?: () => void;
 }
 
+type TelegramStatusState = {
+  connected: boolean;
+  paired: boolean;
+  bot_username?: string;
+  bot_name?: string;
+  webhook_url?: string;
+  webhook_ok?: boolean;
+  webhook_error?: string;
+  deep_link?: string;
+  account_id?: string;
+};
+
 export const GenericConnectSheet: React.FC<GenericConnectSheetProps> = ({
   provider,
   open,
@@ -18,8 +30,11 @@ export const GenericConnectSheet: React.FC<GenericConnectSheetProps> = ({
 }) => {
   const [label, setLabel] = useState('Padrão');
   const [values, setValues] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState<'connect' | 'test' | 'disconnect' | 'webhook' | null>(null);
+  const [busy, setBusy] = useState<'connect' | 'test' | 'disconnect' | 'verify' | null>(null);
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [tgStatus, setTgStatus] = useState<TelegramStatusState | null>(null);
+
+  const isTelegram = provider?.provider_key === 'telegram';
 
   useEffect(() => {
     if (!provider) return;
@@ -30,7 +45,22 @@ export const GenericConnectSheet: React.FC<GenericConnectSheetProps> = ({
     }
     setValues(init);
     setFeedback(null);
-  }, [provider]);
+    setTgStatus(null);
+
+    if (open && provider.provider_key === 'telegram' && provider.connected) {
+      let active = true;
+      api.getTelegramStatus()
+        .then((res) => {
+          if (active && res?.connected) {
+            setTgStatus(res);
+          }
+        })
+        .catch(() => {});
+      return () => {
+        active = false;
+      };
+    }
+  }, [provider, open]);
 
   if (!open || !provider) return null;
 
@@ -63,6 +93,29 @@ export const GenericConnectSheet: React.FC<GenericConnectSheetProps> = ({
 
     setBusy('connect');
     try {
+      if (isTelegram) {
+        const res = await api.connectTelegram((values.bot_token || '').trim());
+        setTgStatus({
+          connected: true,
+          paired: res.paired,
+          bot_username: res.bot_username,
+          bot_name: res.bot_name,
+          webhook_url: res.webhook_url,
+          webhook_ok: true,
+          deep_link: res.deep_link,
+          account_id: res.account_id,
+        });
+        if (!res.paired && res.deep_link) {
+          setFeedback({
+            kind: 'ok',
+            text: `Bot @${res.bot_username} validado e webhook ativado. Clique em "Abrir bot no Telegram" para concluir o pareamento.`,
+          });
+        } else {
+          setFeedback({ kind: 'ok', text: `${provider.display_name} conectado com segurança.` });
+        }
+        onConnected?.();
+        return;
+      }
       if (provider.auth_method === 'mcp_remote') {
         const displayName = (values.display_name || provider.display_name).trim();
         const slug = displayName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'mcp-custom';
@@ -81,19 +134,21 @@ export const GenericConnectSheet: React.FC<GenericConnectSheetProps> = ({
       }
       setFeedback({ kind: 'ok', text: `${provider.display_name} conectado com segurança.` });
       onConnected?.();
-    } catch (err: any) {
-      setFeedback({ kind: 'err', text: err?.message || 'Não foi possível salvar a conexão.' });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Não foi possível salvar a conexão.';
+      setFeedback({ kind: 'err', text: msg });
     } finally {
       setBusy(null);
     }
   };
 
   const handleTest = async () => {
-    if (!provider.account_id) return;
+    const accId = provider.account_id || tgStatus?.account_id;
+    if (!accId) return;
     setFeedback(null);
     setBusy('test');
     try {
-      const res = await api.testIntegrationAccount(provider.account_id);
+      const res = await api.testIntegrationAccount(accId);
       setFeedback({
         kind: res?.status === 'active' ? 'ok' : 'err',
         text: res?.status === 'active' ? 'Conexão verificada e ativa.' : `Status: ${res?.status || 'erro'}`,
@@ -106,11 +161,12 @@ export const GenericConnectSheet: React.FC<GenericConnectSheetProps> = ({
   };
 
   const handleDisconnect = async () => {
-    if (!provider.account_id) return;
+    const accId = provider.account_id || tgStatus?.account_id;
+    if (!accId) return;
     setFeedback(null);
     setBusy('disconnect');
     try {
-      await api.disconnectIntegrationAccount(provider.account_id);
+      await api.disconnectIntegrationAccount(accId);
       setFeedback({ kind: 'ok', text: `${provider.display_name} desconectado.` });
       onConnected?.();
       onClose();
@@ -121,18 +177,30 @@ export const GenericConnectSheet: React.FC<GenericConnectSheetProps> = ({
     }
   };
 
-  const handleRegisterWebhook = async () => {
+  const handleVerifyPairing = async () => {
     setFeedback(null);
-    setBusy('webhook');
+    setBusy('verify');
     try {
-      await api.registerTelegramWebhook(`${window.location.origin}/api/v1/integrations/telegram/webhook`);
-      setFeedback({ kind: 'ok', text: 'Webhook do Telegram ativado.' });
-    } catch (err: any) {
-      setFeedback({ kind: 'err', text: err?.message || 'Falha ao ativar webhook.' });
+      const res = await api.getTelegramStatus();
+      setTgStatus(res);
+      if (res.paired) {
+        setFeedback({ kind: 'ok', text: `Telegram @${res.bot_username || 'bot'} pareado e ativo.` });
+        onConnected?.();
+      } else {
+        setFeedback({
+          kind: 'err',
+          text: res.webhook_error || 'Pareamento ainda não concluído. Abra o bot e toque em Começar.',
+        });
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Falha ao verificar status do Telegram.';
+      setFeedback({ kind: 'err', text: msg });
     } finally {
       setBusy(null);
     }
   };
+
+  const effectiveAccountId = provider.account_id || tgStatus?.account_id;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true">
@@ -172,7 +240,46 @@ export const GenericConnectSheet: React.FC<GenericConnectSheetProps> = ({
             </div>
           )}
 
-          {provider.auth_method !== 'oauth2' && provider.auth_method !== 'mcp_remote' && (
+          {isTelegram && tgStatus?.connected && (
+            <div className="rounded-xl bg-[var(--surf)] border border-[var(--line)] p-3 space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold text-[var(--ink)]">
+                  {tgStatus.bot_username ? `@${tgStatus.bot_username}` : 'Bot Telegram'}
+                </span>
+                <span className="text-[var(--muted)]">
+                  {tgStatus.paired ? 'Pareado' : 'Aguardando /start'}
+                </span>
+              </div>
+              <p className={`text-[11px] ${tgStatus.webhook_error ? 'text-red-500' : 'text-[var(--muted)]'}`}>
+                {tgStatus.webhook_error
+                  ? `Webhook: ${tgStatus.webhook_error}`
+                  : tgStatus.webhook_ok
+                    ? 'Webhook ativo e verificado'
+                    : 'Verificando webhook...'}
+              </p>
+              {!tgStatus.paired && tgStatus.deep_link && (
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => window.open(tgStatus.deep_link, '_blank', 'noopener,noreferrer')}
+                    className="flex-1 h-9 rounded-xl bg-[var(--ink)] text-[var(--bg)] text-xs font-semibold"
+                  >
+                    Abrir bot no Telegram
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleVerifyPairing}
+                    disabled={busy !== null}
+                    className="px-3 h-9 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-xs font-semibold text-[var(--ink)] disabled:opacity-50"
+                  >
+                    {busy === 'verify' ? 'Verificando...' : 'Verificar pareamento'}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {provider.auth_method !== 'oauth2' && provider.auth_method !== 'mcp_remote' && !isTelegram && (
             <div>
               <label className="block text-xs font-medium text-[var(--ink)] mb-1">Rótulo da conta</label>
               <input
@@ -227,7 +334,7 @@ export const GenericConnectSheet: React.FC<GenericConnectSheetProps> = ({
           )}
 
           <div className="flex items-center gap-2 pt-1">
-            {provider.connected && provider.account_id && (
+            {effectiveAccountId && (provider.connected || tgStatus?.connected) && (
               <>
                 <button
                   type="button"
@@ -245,16 +352,6 @@ export const GenericConnectSheet: React.FC<GenericConnectSheetProps> = ({
                 >
                   Desconectar
                 </button>
-                {provider.provider_key === 'telegram' && (
-                  <button
-                    type="button"
-                    onClick={handleRegisterWebhook}
-                    disabled={busy !== null}
-                    className="px-3 h-10 rounded-xl border border-[var(--line)] bg-[var(--surf)] text-xs font-semibold text-[var(--ink)] disabled:opacity-50"
-                  >
-                    {busy === 'webhook' ? 'Ativando...' : 'Ativar Webhook'}
-                  </button>
-                )}
               </>
             )}
             <button

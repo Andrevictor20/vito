@@ -62,12 +62,11 @@ func defaultProviderSpecs() []ProviderSpec {
 			Available:   true,
 			Fields: []ProviderFieldSpec{
 				{Key: "bot_token", Label: "Bot Token (@BotFather)", Type: "password", Required: true, Placeholder: "123456:ABC-DEF...", Secret: true},
-				{Key: "owner_chat_id", Label: "Seu Chat ID", Type: "text", Required: true, Placeholder: "Ex.: 987654321"},
-				{Key: "webhook_secret", Label: "Webhook Secret (opcional)", Type: "password", Required: false, Placeholder: "Segredo aleatório para validar webhook", Secret: true},
 			},
 			Instructions: []string{
-				"Abra o @BotFather no Telegram e execute /newbot.",
-				"Cole o token gerado acima, informe seu owner_chat_id (use @userinfobot) e opcionalmente um webhook_secret.",
+				"Abra o @BotFather no Telegram, envie /newbot e copie o token gerado.",
+				"Cole o token abaixo e clique em Conectar (o webhook será ativado automaticamente).",
+				"Toque em \"Abrir bot no Telegram\" e pressione Começar para vincular sua conta.",
 			},
 		},
 		{

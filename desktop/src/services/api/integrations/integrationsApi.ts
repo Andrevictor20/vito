@@ -205,10 +205,44 @@ export class IntegrationsApi {
     });
   }
 
-  async registerTelegramWebhook(webhookUrl: string): Promise<{ registered: boolean }> {
+  async connectTelegram(botToken: string, ownerChatId?: string): Promise<{
+    account_id: string;
+    bot_username: string;
+    bot_name: string;
+    webhook_url: string;
+    paired: boolean;
+    owner_chat_id?: string;
+    pairing_code?: string;
+    deep_link?: string;
+  }> {
+    const body = ownerChatId?.trim()
+      ? { bot_token: botToken, owner_chat_id: ownerChatId.trim() }
+      : { bot_token: botToken };
+    return this.client.request('/api/v1/integrations/telegram/connect', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  }
+
+  async getTelegramStatus(): Promise<{
+    connected: boolean;
+    paired: boolean;
+    bot_username?: string;
+    bot_name?: string;
+    owner_chat_id?: string;
+    webhook_url?: string;
+    webhook_ok: boolean;
+    webhook_error?: string;
+    deep_link?: string;
+    account_id?: string;
+  }> {
+    return this.client.request('/api/v1/integrations/telegram/status');
+  }
+
+  async registerTelegramWebhook(webhookUrl?: string): Promise<{ registered: boolean }> {
     return this.client.request('/api/v1/integrations/telegram/webhook/register', {
       method: 'POST',
-      body: JSON.stringify({ webhook_url: webhookUrl }),
+      body: JSON.stringify(webhookUrl ? { webhook_url: webhookUrl } : {}),
     });
   }
 

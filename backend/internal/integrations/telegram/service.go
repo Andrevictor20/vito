@@ -24,11 +24,12 @@ var (
 
 // TelegramBotService orquestra mensagens inbound (texto e voz OGG), segurança owner_chat_id e envios outbound.
 type TelegramBotService struct {
-	mu          sync.RWMutex
-	vaultSvc    *vault.VaultService
-	client      *BotAPIClient
-	engine      service.AssistantEngine
-	transcriber aivoice.AudioTranscriber
+	mu            sync.RWMutex
+	vaultSvc      *vault.VaultService
+	client        *BotAPIClient
+	engine        service.AssistantEngine
+	transcriber   aivoice.AudioTranscriber
+	publicBaseURL string
 }
 
 // NewTelegramBotService cria o serviço do Telegram conectado ao Vault.
@@ -83,7 +84,7 @@ func (s *TelegramBotService) HandleWebhookUpdate(ctx context.Context, userID, se
 	if update.Message == nil {
 		return nil
 	}
-	cfg, err := s.resolveAccountForUpdate(ctx, userID, secretHeader, update.Message.Chat.ID)
+	cfg, err := s.resolveStoredAccountForUpdate(ctx, userID, secretHeader, update.Message.Chat.ID)
 	if err != nil {
 		return err
 	}
@@ -95,6 +96,30 @@ func (s *TelegramBotService) HandleWebhookUpdate(ctx context.Context, userID, se
 	}
 
 	incomingChatID := strconv.FormatInt(update.Message.Chat.ID, 10)
+	text := strings.TrimSpace(update.Message.Text)
+	if text == "" && update.Message.Caption != "" {
+		text = strings.TrimSpace(update.Message.Caption)
+	}
+
+	if strings.HasPrefix(text, "/start") {
+		fields := strings.Fields(text)
+		cmd := fields[0]
+		if cmd == "/start" || strings.HasPrefix(cmd, "/start@") {
+			return s.handleStartPairing(ctx, cfg, incomingChatID, text)
+		}
+	}
+
+	if cfg.OwnerChatID == "" {
+		_ = s.client.SendMessage(
+			ctx,
+			cfg.BotToken,
+			incomingChatID,
+			"Bot aguardando pareamento. Abra o app Vito e toque em \"Abrir bot no Telegram\".",
+			"",
+		)
+		return nil
+	}
+
 	if incomingChatID != cfg.OwnerChatID {
 		_ = s.client.SendMessage(
 			ctx,
@@ -106,10 +131,6 @@ func (s *TelegramBotService) HandleWebhookUpdate(ctx context.Context, userID, se
 		return nil
 	}
 
-	text := strings.TrimSpace(update.Message.Text)
-	if text == "" && update.Message.Caption != "" {
-		text = strings.TrimSpace(update.Message.Caption)
-	}
 	if update.Message.Voice != nil && update.Message.Voice.FileID != "" {
 		transcript, vErr := s.transcribeVoiceOGG(ctx, cfg.BotToken, update.Message.Voice.FileID)
 		if vErr != nil {
@@ -172,12 +193,20 @@ func (s *TelegramBotService) SendMessageForUser(ctx context.Context, userID, tar
 }
 
 // RegisterWebhook registra a URL de webhook oficial na Telegram Bot API para o usuário.
+// Se webhookURL estiver vazia, usa automaticamente PUBLIC_BASE_URL do servidor.
 func (s *TelegramBotService) RegisterWebhook(ctx context.Context, userID, webhookURL string) error {
-	cfg, err := s.GetAccountConfig(ctx, userID)
+	cfg, err := s.GetStoredAccountConfig(ctx, userID)
 	if err != nil {
 		return err
 	}
-	return s.client.SetWebhook(ctx, cfg.BotToken, webhookURL, cfg.WebhookSecret)
+	targetURL := strings.TrimSpace(webhookURL)
+	if targetURL == "" {
+		targetURL, err = s.BuildWebhookURL(userID)
+		if err != nil {
+			return err
+		}
+	}
+	return s.client.SetWebhook(ctx, cfg.BotToken, targetURL, cfg.WebhookSecret)
 }
 
 // StartLongPolling inicia escuta em Long Polling (modo desenvolvimento local sem HTTPS público).
@@ -230,9 +259,9 @@ func (s *TelegramBotService) transcribeVoiceOGG(ctx context.Context, botToken, f
 	return transcriber.Transcribe(ctx, body, "voice.ogg")
 }
 
-func (s *TelegramBotService) resolveAccountForUpdate(ctx context.Context, userID, secretHeader string, chatID int64) (*TelegramAccountConfig, error) {
+func (s *TelegramBotService) resolveStoredAccountForUpdate(ctx context.Context, userID, secretHeader string, chatID int64) (*TelegramAccountConfig, error) {
 	if strings.TrimSpace(userID) != "" {
-		return s.GetAccountConfig(ctx, userID)
+		return s.GetStoredAccountConfig(ctx, userID)
 	}
 	if s.vaultSvc == nil {
 		return nil, ErrTelegramNotConfigured
@@ -245,21 +274,23 @@ func (s *TelegramBotService) resolveAccountForUpdate(ctx context.Context, userID
 	var fallback *TelegramAccountConfig
 	for _, entry := range active {
 		tok := strings.TrimSpace(entry.Secrets["bot_token"])
-		owner := strings.TrimSpace(entry.Secrets["owner_chat_id"])
-		sec := strings.TrimSpace(entry.Secrets["webhook_secret"])
-		if tok == "" || owner == "" {
+		if tok == "" {
 			continue
 		}
 		cfg := &TelegramAccountConfig{
-			UserID:        entry.UserID,
-			BotToken:      tok,
-			OwnerChatID:   owner,
-			WebhookSecret: sec,
+			UserID:           entry.UserID,
+			BotToken:         tok,
+			OwnerChatID:      strings.TrimSpace(entry.Secrets["owner_chat_id"]),
+			WebhookSecret:    strings.TrimSpace(entry.Secrets["webhook_secret"]),
+			BotUsername:      strings.TrimSpace(entry.Secrets["bot_username"]),
+			BotName:          strings.TrimSpace(entry.Secrets["bot_name"]),
+			PairingCode:      strings.TrimSpace(entry.Secrets["pairing_code"]),
+			PairingExpiresAt: strings.TrimSpace(entry.Secrets["pairing_expires_at"]),
 		}
-		if sec != "" && secretHeader != "" && subtle.ConstantTimeCompare([]byte(secretHeader), []byte(sec)) == 1 {
+		if cfg.WebhookSecret != "" && secretHeader != "" && subtle.ConstantTimeCompare([]byte(secretHeader), []byte(cfg.WebhookSecret)) == 1 {
 			return cfg, nil
 		}
-		if owner == chatStr {
+		if cfg.OwnerChatID != "" && cfg.OwnerChatID == chatStr {
 			return cfg, nil
 		}
 		if fallback == nil {
