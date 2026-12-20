@@ -191,9 +191,10 @@ export class ApiService extends ApiClient {
     timezone?: string,
     base64Override?: string,
     mimeType?: string,
-    threadId?: string
+    threadId?: string,
+    kind: 'image' | 'file' = 'image'
   ): Promise<AssistantChatResponse> {
-    return this.chatApi.assistantVision(imageUri, prompt, filename, timezone, base64Override, mimeType, threadId);
+    return this.chatApi.assistantVision(imageUri, prompt, filename, timezone, base64Override, mimeType, threadId, kind);
   }
   getChatSessions(): Promise<ConversationSession[]> {
     return this.chatApi.getChatSessions();

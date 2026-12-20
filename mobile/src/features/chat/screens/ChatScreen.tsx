@@ -11,11 +11,9 @@ import {
   View,
 } from 'react-native';
 import { ScrollToBottomFab } from '../components/ScrollToBottomFab';
-import {
-  ChatAttachmentOption,
-  ChatAttachmentSheet,
-} from '../components/ChatAttachmentSheet';
-import { pickChatImageAttachment } from '../utils/chatAttachmentHelper';
+import { ChatAttachmentSheet } from '../components/ChatAttachmentSheet';
+import { buildPromptWithConnectors } from '../utils/chatConnectorMention';
+import { useChatAttachmentsAndConnectors } from '../hooks/useChatAttachmentsAndConnectors';
 import { ChatEmptyWelcome } from '../components/ChatEmptyWelcome';
 import { ChatHistoryDrawer } from '../components/ChatHistoryDrawer';
 import { ChatInputDock, ChatInputDockRef } from '../components/ChatInputDock';
@@ -32,7 +30,7 @@ import { useChat } from '../hooks/useChat';
 import { useChatAudioPlayback } from '../hooks/useChatAudioPlayback';
 import { useChatImagePicker } from '../hooks/useChatImagePicker';
 import { useChatModelSelection } from '../hooks/useChatModelSelection';
-import { navigateToAiProviders } from '../../../navigation/navigationRef';
+import { navigateToAiProviders, navigateToIntegrations } from '../../../navigation/navigationRef';
 import { VitoVoiceOverlay } from '../overlay/VitoVoiceOverlay';
 import { LiveVoiceSession, startChatDictationSession } from '../overlay/liveVoiceSession';
 import { SafeAudioRecorder } from '../services/audioRecorder';
@@ -96,11 +94,16 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
       clearSelectedImage,
     } = useChatImagePicker(loading);
 
-    const [pickedAttachment, setPickedAttachment] = useState<{
-      uri: string;
-      base64?: string;
-      mime?: string;
-    } | null>(null);
+    const {
+      pickedAttachment,
+      connectors,
+      activeConnectors,
+      clearAttachments,
+      addActiveConnector,
+      removeActiveConnector,
+      clearActiveConnectors,
+      handleAttachmentOption,
+    } = useChatAttachmentsAndConnectors(loading, ImagePickerModule, clearSelectedImage);
     const [attachSheetVisible, setAttachSheetVisible] = useState(false);
     const [historyVisible, setHistoryVisible] = useState(false);
     const [mascotStudioVisible, setMascotStudioVisible] = useState(false);
@@ -131,11 +134,6 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
       // eslint-disable-next-line react-hooks/exhaustive-deps
       []
     );
-
-    const clearAttachments = () => {
-      clearSelectedImage();
-      setPickedAttachment(null);
-    };
 
     useImperativeHandle(
       ref,
@@ -219,32 +217,39 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
       }, 120);
     }, [messages.length, loading]);
 
-    const activeImageUri = pickedAttachment?.uri ?? selectedImageUri;
-    const activeImageBase64 = pickedAttachment?.base64 ?? selectedImageBase64;
-    const activeImageMime = pickedAttachment?.mime ?? selectedImageMime;
+    const activeFile = pickedAttachment?.kind === 'file' ? pickedAttachment : null;
+    const activeImageUri = pickedAttachment?.kind === 'file' ? null : (pickedAttachment?.uri ?? selectedImageUri);
+    const activeImageBase64 = pickedAttachment?.kind === 'file' ? null : (pickedAttachment?.base64 ?? selectedImageBase64);
+    const activeImageMime = pickedAttachment?.kind === 'file' ? null : (pickedAttachment?.mime ?? selectedImageMime);
 
     const handleSend = (text: string) => {
-      if ((!text.trim() && !activeImageUri) || loading) return;
+      const hasAttachment = Boolean(activeImageUri || activeFile);
+      if ((!text.trim() && !hasAttachment) || loading) return;
 
-      if (activeImageUri) {
+      const finalPrompt = buildPromptWithConnectors(text, activeConnectors);
+      if (activeConnectors.length > 0) clearActiveConnectors();
+
+      if (activeFile) {
+        const target = activeFile;
+        clearAttachments();
+        void sendImage(
+          target.uri,
+          finalPrompt || undefined,
+          target.base64 || undefined,
+          target.mime || undefined,
+          target.name || 'documento',
+          'file'
+        );
+      } else if (activeImageUri) {
         const uri = activeImageUri;
         const b64 = activeImageBase64 || undefined;
         const mime = activeImageMime || undefined;
-        const prompt = text.trim() || undefined;
         clearAttachments();
-        void sendImage(uri, prompt, b64, mime);
+        void sendImage(uri, finalPrompt || undefined, b64, mime, undefined, 'image');
       } else {
-        void sendMessage(text, undefined, undefined, thinkMore ? 'high' : undefined);
+        void sendMessage(finalPrompt, undefined, undefined, thinkMore ? 'high' : undefined);
       }
       requestAnimationFrame(() => inputRef.current?.focus());
-    };
-
-    const handleAttachmentOption = async (option: ChatAttachmentOption) => {
-      if (loading) return;
-      const picked = await pickChatImageAttachment(option, ImagePickerModule);
-      if (picked) {
-        setPickedAttachment(picked);
-      }
     };
 
     const handleQuickPrompt = (prompt: string) => {
@@ -410,6 +415,13 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
             onPressAttach={() => setAttachSheetVisible(true)}
             selectedImageUri={activeImageUri}
             onClearImage={clearAttachments}
+            selectedFile={activeFile ? { name: activeFile.name || 'documento', mime: activeFile.mime } : null}
+            onClearFile={clearAttachments}
+            connectors={connectors}
+            activeConnectors={activeConnectors}
+            onAddConnector={addActiveConnector}
+            onRemoveConnector={removeActiveConnector}
+            onManageIntegrations={navigateToIntegrations}
             modelLabel={chatModel.pillLabel}
             modelDotColor={chatModel.pillDotColor}
             onPressModel={() => chatModel.setPickerVisible(true)}
@@ -430,6 +442,11 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
           visible={attachSheetVisible}
           onClose={() => setAttachSheetVisible(false)}
           onSelectOption={(opt) => void handleAttachmentOption(opt)}
+          connectors={connectors}
+          onSelectConnector={(c) => {
+            addActiveConnector(c);
+            requestAnimationFrame(() => inputRef.current?.focus());
+          }}
         />
 
         <ChatHistoryDrawer

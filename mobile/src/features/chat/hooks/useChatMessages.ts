@@ -50,7 +50,14 @@ export interface UseChatMessagesResult {
   stopGeneration: () => void;
   resolveConfirmation: (messageId: string, pendingId: string, reject: boolean) => Promise<void>;
   sendAudio: (audioUri: string, focusMode?: string) => Promise<void>;
-  sendImage: (imageUri: string, prompt?: string, base64Override?: string, mimeType?: string) => Promise<void>;
+  sendImage: (
+    imageUri: string,
+    prompt?: string,
+    base64Override?: string,
+    mimeType?: string,
+    filename?: string,
+    kind?: 'image' | 'file'
+  ) => Promise<void>;
   clearHistory: () => Promise<void>;
 }
 
@@ -262,13 +269,21 @@ export function useChatMessages(
   );
 
   const sendImage = useCallback(
-    async (imageUri: string, prompt?: string, base64Override?: string, mimeType?: string) => {
+    async (
+      imageUri: string,
+      prompt?: string,
+      base64Override?: string,
+      mimeType?: string,
+      filename?: string,
+      kind: 'image' | 'file' = 'image'
+    ) => {
       if (loading) return;
+      const isFile = kind === 'file';
       const userMsg = createChatMessage(
-        'user-img',
+        isFile ? 'user-file' : 'user-img',
         'user',
-        prompt?.trim() || 'Imagem enviada para análise',
-        { imageUri },
+        prompt?.trim() || (isFile ? `Arquivo enviado: ${filename || 'documento'}` : 'Imagem enviada para análise'),
+        isFile ? undefined : { imageUri },
       );
       const withUser = [...messages, userMsg];
       setMessages(withUser);
@@ -279,13 +294,18 @@ export function useChatMessages(
         const res = await api.assistantVision(
           imageUri,
           prompt,
-          'image.jpg',
+          filename || (isFile ? 'documento' : 'image.jpg'),
           undefined,
           base64Override,
           mimeType,
           activeRef.current || activeSessionId,
+          kind,
         );
-        const vitoMsg = buildAssistantMessage('vito-img', res, 'Imagem analisada com sucesso.');
+        const vitoMsg = buildAssistantMessage(
+          isFile ? 'vito-file' : 'vito-img',
+          res,
+          isFile ? 'Arquivo analisado com sucesso.' : 'Imagem analisada com sucesso.',
+        );
         const withVito = [...withUser, vitoMsg];
         setMessages(withVito);
         saveMessages(withVito);

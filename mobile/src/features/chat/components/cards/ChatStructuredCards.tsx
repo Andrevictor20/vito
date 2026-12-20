@@ -1,4 +1,5 @@
 import React from 'react';
+import { Linking } from 'react-native';
 import { ChatCardPayload, ChatMessage, TimeSlot } from '../../../../types';
 import { navigateToIntegrations } from '../../../../navigation/navigationRef';
 import { hapticFeedback } from '../../../../theme/motion';
@@ -162,32 +163,58 @@ export const ChatStructuredCards: React.FC<ChatStructuredCardsProps> = ({
           <ArtifactInlineCard card={ac} />
         </SmoothCardEntrance>
       ))}
-      {extraFeedbackCards.map((card, idx) =>
-        card.type === 'integration' ? (
-          <SmoothCardEntrance key={card.id || `int-${idx}`}>
-            <IntegrationPreviewCard
-              data={{
-                provider: card.action_value || 'connected_app',
-                title: card.title || 'Ação concluída',
-                subtitle: card.subtitle || '',
-                statusLabel: 'CONCLUÍDO',
-                primaryAction: {
-                  label: card.action_label || 'Abrir integrações',
-                  accessibilityLabel: card.action_label || 'Abrir integrações',
-                  onPress: () => {
-                    hapticFeedback.selection();
-                    navigateToIntegrations();
+      {extraFeedbackCards.map((card, idx) => {
+        if (card.type === 'integration') {
+          const cardData = (card.data || {}) as Record<string, unknown>;
+          const provider =
+            typeof cardData.provider === 'string' && cardData.provider.trim()
+              ? cardData.provider.trim()
+              : card.action_value || 'connected_app';
+          const label = typeof cardData.label === 'string' ? cardData.label.trim() : undefined;
+          const statusLabel =
+            typeof cardData.status_label === 'string' && cardData.status_label.trim()
+              ? cardData.status_label.trim()
+              : 'CONCLUÍDO';
+          const metaPills = Array.isArray(cardData.meta_pills)
+            ? cardData.meta_pills.filter((p): p is string => typeof p === 'string' && p.trim().length > 0)
+            : undefined;
+          const externalUrl =
+            typeof cardData.url === 'string' && /^https?:\/\//i.test(cardData.url.trim())
+              ? cardData.url.trim()
+              : undefined;
+          return (
+            <SmoothCardEntrance key={card.id || `int-${idx}`}>
+              <IntegrationPreviewCard
+                data={{
+                  provider,
+                  label,
+                  title: card.title || 'Ação concluída',
+                  subtitle: card.subtitle || '',
+                  statusLabel,
+                  metaPills,
+                  primaryAction: {
+                    label: card.action_label || (externalUrl ? 'Abrir link' : 'Abrir integrações'),
+                    accessibilityLabel: card.action_label || 'Abrir integrações',
+                    onPress: () => {
+                      hapticFeedback.selection();
+                      if (externalUrl) {
+                        void Linking.openURL(externalUrl);
+                      } else {
+                        navigateToIntegrations();
+                      }
+                    },
                   },
-                },
-              }}
-            />
-          </SmoothCardEntrance>
-        ) : (
+                }}
+              />
+            </SmoothCardEntrance>
+          );
+        }
+        return (
           <SmoothCardEntrance key={card.id || `fb-${card.type || 'card'}-${idx}`}>
             <ActionFeedbackInlineCard card={card} />
           </SmoothCardEntrance>
-        )
-      )}
+        );
+      })}
       {showActionConfirm && (
         <SmoothCardEntrance>
           <ActionConfirmationCard

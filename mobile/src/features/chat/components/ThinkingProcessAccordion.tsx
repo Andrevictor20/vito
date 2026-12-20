@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { StyleSheet, View, Text, TouchableOpacity } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
 import { tokens } from '../../../theme/tokens';
@@ -13,9 +13,9 @@ export interface ThinkingProcessAccordionProps {
 }
 
 /**
- * ThinkingProcessAccordion exibe o indicador orgânico de 3 pontos (.typing)
- * e, quando há etapas de ações ou raciocínio emitidos pelo streaming SSE do ADK,
- * mostra um resumo editorial expansível acima da resposta do assistente.
+ * ThinkingProcessAccordion exibe o raciocínio e as etapas de execução
+ * em um visual editorial minimalista (estilo Gemini / Claude / Antigravity):
+ * sem cards, sem bordas e sem fundo pesado.
  */
 export const ThinkingProcessAccordion: React.FC<ThinkingProcessAccordionProps> = ({
   steps = [],
@@ -26,6 +26,7 @@ export const ThinkingProcessAccordion: React.FC<ThinkingProcessAccordionProps> =
   const { colors } = useTheme();
   const [expanded, setExpanded] = useState(false);
   const [userToggled, setUserToggled] = useState(false);
+  const pulse = useRef(new Animated.Value(0.65)).current;
   const hasReasoning = Boolean(reasoning && reasoning.trim().length > 0);
 
   useEffect(() => {
@@ -33,6 +34,21 @@ export const ThinkingProcessAccordion: React.FC<ThinkingProcessAccordionProps> =
       setExpanded(false);
     }
   }, [isStreaming, userToggled]);
+
+  useEffect(() => {
+    if (!isStreaming) {
+      pulse.setValue(1);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 1, duration: 750, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 0.4, duration: 750, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [isStreaming, pulse]);
 
   if (steps.length === 0 && !hasReasoning) {
     return isStreaming ? <ChatThinkingIndicator /> : null;
@@ -43,98 +59,63 @@ export const ThinkingProcessAccordion: React.FC<ThinkingProcessAccordionProps> =
   if (durationSec && durationSec > 0) {
     summaryParts.push(`Pensou por ${durationSec}s`);
   } else if (hasReasoning) {
-    summaryParts.push('Raciocínio');
+    summaryParts.push('Mostrar raciocínio');
   }
   if (steps.length > 0) {
-    summaryParts.push(`${steps.length} ${steps.length === 1 ? 'ação executada' : 'ações executadas'}`);
+    summaryParts.push(`${steps.length} ${steps.length === 1 ? 'etapa' : 'etapas'}`);
   }
   const summaryLabel = summaryParts.join(' · ') || 'Etapas concluídas';
 
   return (
     <View style={styles.wrapper}>
       <TouchableOpacity
-        style={[
-          styles.headerButton,
-          {
-            backgroundColor: colors.surf,
-            borderColor: colors.hairline || colors.line,
-          },
-        ]}
+        style={styles.headerRow}
         onPress={() => {
           setUserToggled(true);
           setExpanded((prev) => !prev);
         }}
         hitSlop={tokens.hitSlop.sm}
-        activeOpacity={0.75}
+        activeOpacity={0.65}
         accessibilityRole="button"
         accessibilityLabel="Ver etapas de execução do Vito"
         accessibilityLiveRegion="polite"
       >
-        <View style={[styles.badgeDot, { backgroundColor: colors.primary || colors.ink }]} />
-        <Text style={[styles.headerText, { color: colors.ink }]} numberOfLines={1}>
+        <Animated.View style={{ opacity: isStreaming ? pulse : 0.7 }}>
+          <ProtoUiIcon name="auto-awesome" size={14} color={isStreaming ? colors.ink : colors.muted} />
+        </Animated.View>
+        <Text
+          style={[
+            styles.headerText,
+            { color: isStreaming ? colors.ink : colors.muted },
+          ]}
+          numberOfLines={1}
+        >
           {isStreaming ? currentStep : summaryLabel}
         </Text>
         <ProtoUiIcon
           name={expanded ? 'keyboard-arrow-up' : 'keyboard-arrow-down'}
-          size={16}
+          size={15}
           color={colors.muted}
         />
       </TouchableOpacity>
 
       {expanded && (
-        <View
-          style={[
-            styles.stepsBox,
-            {
-              backgroundColor: colors.surf,
-              borderColor: colors.hairline || colors.line,
-            },
-          ]}
-        >
+        <View style={[styles.guideBlock, { borderLeftColor: colors.hairline || colors.line }]}>
           {hasReasoning && (
-            <View
-              style={[
-                styles.reasoningBox,
-                { borderLeftColor: colors.hairline || colors.line },
-              ]}
-            >
-              <Text style={[styles.reasoningText, { color: colors.muted }]}>
-                {reasoning!.trim()}
-              </Text>
-            </View>
+            <Text style={[styles.reasoningText, { color: colors.muted }]}>
+              {reasoning!.trim()}
+            </Text>
           )}
           {steps.map((step, idx) => {
             const isLast = idx === steps.length - 1;
             const isActive = isStreaming && isLast;
             return (
               <View key={`${step}-${idx}`} style={styles.stepRow}>
-                <View style={styles.timelineCol}>
-                  <View
-                    style={[
-                      styles.stepIconWrap,
-                      {
-                        backgroundColor: isActive
-                          ? colors.primary || colors.ink
-                          : 'transparent',
-                        borderColor: colors.primary || colors.ink,
-                      },
-                    ]}
-                  >
-                    {!isActive && (
-                      <ProtoUiIcon
-                        name="check"
-                        size={10}
-                        color={colors.primary || colors.ink}
-                      />
-                    )}
-                  </View>
-                  {!isLast && (
-                    <View
-                      style={[
-                        styles.timelineConnector,
-                        { backgroundColor: colors.hairline || colors.line },
-                      ]}
-                    />
+                <View style={styles.stepMarker}>
+                  {isActive ? (
+                    <View style={[styles.activeDot, { backgroundColor: colors.ink }]} />
+                  ) : (
+                    <ProtoUiIcon name="check" size={11} color={colors.muted} />
                   )}
                 </View>
                 <Text
@@ -158,75 +139,61 @@ export const ThinkingProcessAccordion: React.FC<ThinkingProcessAccordionProps> =
 const styles = StyleSheet.create({
   wrapper: {
     alignSelf: 'flex-start',
-    marginVertical: 6,
+    marginTop: 2,
+    marginBottom: 8,
     maxWidth: '100%',
   },
-  headerButton: {
+  headerRow: {
     minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 22,
-    borderWidth: 1,
-  },
-  badgeDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
+    gap: 6,
+    paddingVertical: 6,
+    paddingRight: 8,
+    backgroundColor: 'transparent',
   },
   headerText: {
-    fontSize: 12.5,
-    fontWeight: '600',
+    fontFamily: 'Geist_500Medium',
+    fontSize: 13,
     flexShrink: 1,
   },
-  stepsBox: {
-    marginTop: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 14,
-    borderWidth: 1,
+  guideBlock: {
+    marginLeft: 6,
+    marginTop: 2,
+    marginBottom: 4,
+    paddingLeft: 12,
+    borderLeftWidth: 1.5,
+    gap: 6,
+  },
+  reasoningText: {
+    fontFamily: 'Geist',
+    fontSize: 12.5,
+    lineHeight: 18,
+    marginBottom: 2,
   },
   stepRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 10,
+    gap: 7,
   },
-  timelineCol: {
-    alignItems: 'center',
-    width: 16,
-    paddingTop: 2,
-  },
-  stepIconWrap: {
-    width: 15,
-    height: 15,
-    borderRadius: 8,
-    borderWidth: 1.5,
+  stepMarker: {
+    width: 12,
+    height: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  timelineConnector: {
-    width: 1.5,
-    height: 14,
-    marginVertical: 2,
+  activeDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   stepText: {
     flex: 1,
-    fontSize: 13,
-    lineHeight: 19,
-    paddingBottom: 6,
-  },
-  stepTextActive: {
-    fontWeight: '600',
-  },
-  reasoningBox: {
-    borderLeftWidth: 2,
-    paddingLeft: 10,
-    marginBottom: 10,
-  },
-  reasoningText: {
+    fontFamily: 'Geist',
     fontSize: 12.5,
     lineHeight: 18,
+  },
+  stepTextActive: {
+    fontFamily: 'Geist_500Medium',
   },
 });

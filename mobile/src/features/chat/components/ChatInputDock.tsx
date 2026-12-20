@@ -30,6 +30,14 @@ import { hapticFeedback, springs } from '../../../theme/motion';
 import { useReduceMotion } from '../../../theme/vitoMotion';
 import { prepareEditDraft } from '../utils/chatActions';
 import { shouldTriggerSend } from '../utils/chatSendGuard';
+import {
+  applyConnectorMention,
+  detectConnectorTrigger,
+  filterConnectors,
+  type ConnectorMentionItem,
+} from '../utils/chatConnectorMention';
+import { ChatConnectorPopover } from './ChatConnectorPopover';
+import { chatInputDockStyles as styles } from './ChatInputDock.styles';
 
 export interface ChatInputDockRef {
   focus: () => void;
@@ -51,6 +59,13 @@ interface ChatInputDockProps {
   onPressAttach?: () => void;
   selectedImageUri?: string | null;
   onClearImage?: () => void;
+  selectedFile?: { name: string; mime?: string } | null;
+  onClearFile?: () => void;
+  connectors?: ConnectorMentionItem[];
+  activeConnectors?: ConnectorMentionItem[];
+  onAddConnector?: (connector: ConnectorMentionItem) => void;
+  onRemoveConnector?: (connectorId: string) => void;
+  onManageIntegrations?: () => void;
   onRefusedSend?: (reason: 'empty' | 'loading' | 'debounced') => void;
   modelLabel?: string;
   modelDotColor?: string;
@@ -73,6 +88,13 @@ export const ChatInputDock = forwardRef<ChatInputDockRef, ChatInputDockProps>(
       onPressAttach,
       selectedImageUri,
       onClearImage,
+      selectedFile,
+      onClearFile,
+      connectors = [],
+      activeConnectors = [],
+      onAddConnector,
+      onRemoveConnector,
+      onManageIntegrations,
       onRefusedSend,
       modelLabel = 'Vito Auto',
       modelDotColor,
@@ -87,8 +109,15 @@ export const ChatInputDock = forwardRef<ChatInputDockRef, ChatInputDockProps>(
     const [inputText, setInputText] = useState('');
     const inputTextRef = useRef('');
     const textInputRef = useRef<TextInput>(null);
-    const hasTextOrImage = inputText.trim().length > 0 || !!selectedImageUri;
+    const hasAttachment = Boolean(selectedImageUri || selectedFile);
+    const hasTextOrImage = inputText.trim().length > 0 || hasAttachment;
     const canSend = hasTextOrImage && !loading;
+    const connectorTrigger = !isRecording && connectors.length > 0
+      ? detectConnectorTrigger(inputText)
+      : null;
+    const filteredConnectors = connectorTrigger
+      ? filterConnectors(connectors, connectorTrigger.query)
+      : [];
     const lastSentAtRef = useRef(0);
     const sendPopScale = useSharedValue(1);
     const prevHasText = useRef(hasTextOrImage);
@@ -144,7 +173,7 @@ export const ChatInputDock = forwardRef<ChatInputDockRef, ChatInputDockProps>(
     const handleTriggerSend = () => {
       const currentText = inputTextRef.current;
       const decision = shouldTriggerSend({
-        hasContent: currentText.trim().length > 0 || !!selectedImageUri,
+        hasContent: currentText.trim().length > 0 || hasAttachment,
         loading,
         now: Date.now(),
         lastSentAt: lastSentAtRef.current,
@@ -161,17 +190,76 @@ export const ChatInputDock = forwardRef<ChatInputDockRef, ChatInputDockProps>(
 
     return (
       <View style={styles.dockWrapper}>
-        {selectedImageUri && (
-          <View style={styles.imagePreviewContainer}>
-            <Image source={{ uri: selectedImageUri }} style={styles.previewImage} />
-            <TouchableOpacity
-              style={[styles.removeImageButton, { backgroundColor: colors.ink }]}
-              onPress={onClearImage}
-              hitSlop={tokens.hitSlop.sm}
-              accessibilityLabel="Remover foto anexada"
-            >
-              <CloseSvgIcon size={13} color={colors.bg} />
-            </TouchableOpacity>
+        {connectorTrigger && (
+          <ChatConnectorPopover
+            items={filteredConnectors}
+            trigger={connectorTrigger.trigger}
+            onSelect={(connector) => {
+              const cleaned = applyConnectorMention(inputTextRef.current, connectorTrigger);
+              updateInputText(cleaned);
+              onAddConnector?.(connector);
+              requestAnimationFrame(() => textInputRef.current?.focus());
+            }}
+            onManageIntegrations={onManageIntegrations}
+          />
+        )}
+
+        {(selectedImageUri || selectedFile || activeConnectors.length > 0) && (
+          <View style={styles.previewRow}>
+            {selectedImageUri && (
+              <View style={styles.imagePreviewContainer}>
+                <Image source={{ uri: selectedImageUri }} style={styles.previewImage} />
+                <TouchableOpacity
+                  style={[styles.removeImageButton, { backgroundColor: colors.ink }]}
+                  onPress={onClearImage}
+                  hitSlop={tokens.hitSlop.sm}
+                  accessibilityLabel="Remover foto anexada"
+                >
+                  <CloseSvgIcon size={13} color={colors.bg} />
+                </TouchableOpacity>
+              </View>
+            )}
+            {selectedFile && (
+              <View
+                style={[
+                  styles.filePill,
+                  { backgroundColor: colors.surf, borderColor: colors.line },
+                ]}
+              >
+                <ProtoUiIcon name="description" size={16} color={colors.acc} />
+                <Text style={[styles.filePillText, { color: colors.ink }]} numberOfLines={1}>
+                  {selectedFile.name}
+                </Text>
+                <TouchableOpacity
+                  onPress={onClearFile}
+                  hitSlop={tokens.hitSlop.sm}
+                  accessibilityLabel="Remover arquivo anexado"
+                >
+                  <CloseSvgIcon size={13} color={colors.muted} />
+                </TouchableOpacity>
+              </View>
+            )}
+            {activeConnectors.map((c) => (
+              <View
+                key={c.id}
+                style={[
+                  styles.connectorChip,
+                  { backgroundColor: colors.glassTintChip, borderColor: colors.glassStroke },
+                ]}
+              >
+                <View style={[styles.connDot, { backgroundColor: colors.accents?.emerald || '#10b981' }]} />
+                <Text style={[styles.filePillText, { color: colors.ink }]} numberOfLines={1}>
+                  @{c.name}
+                </Text>
+                <TouchableOpacity
+                  onPress={() => onRemoveConnector?.(c.id)}
+                  hitSlop={tokens.hitSlop.sm}
+                  accessibilityLabel={`Remover ${c.name}`}
+                >
+                  <CloseSvgIcon size={12} color={colors.muted} />
+                </TouchableOpacity>
+              </View>
+            ))}
           </View>
         )}
 
@@ -359,93 +447,3 @@ export const ChatInputDock = forwardRef<ChatInputDockRef, ChatInputDockProps>(
   }
 );
 
-const styles = StyleSheet.create({
-  dockWrapper: {
-    paddingHorizontal: 16,
-    paddingVertical: 4,
-    backgroundColor: 'transparent',
-  },
-  imagePreviewContainer: {
-    alignSelf: 'flex-start',
-    marginBottom: 8,
-    position: 'relative',
-  },
-  previewImage: {
-    width: 60,
-    height: 60,
-    borderRadius: 14,
-  },
-  removeImageButton: {
-    position: 'absolute',
-    top: -6,
-    right: -6,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cmp: {
-    borderRadius: v5Radii.sheet,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  crowTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 6,
-  },
-  crowBottom: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  circ: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modelPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    minHeight: 36,
-    maxWidth: 170,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    borderRadius: 14,
-  },
-  thinkMorePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    minHeight: 36,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    borderRadius: 14,
-  },
-  modelDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  modelText: {
-    fontFamily: 'Geist',
-    fontSize: 12,
-    fontWeight: '500',
-    flexShrink: 1,
-  },
-  fieldInput: {
-    flex: 1,
-    minHeight: 40,
-    maxHeight: 110,
-    fontFamily: 'Geist',
-    fontSize: 15,
-    lineHeight: 20,
-    paddingVertical: 8,
-    paddingHorizontal: 4,
-  },
-});

@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import * as Updates from 'expo-updates';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useAuth } from '../../../context/AuthContext';
 import { useMascotSkin } from '../../../context/MascotSkinContext';
 import { useTheme } from '../../../context/ThemeContext';
@@ -21,7 +21,17 @@ import { hapticFeedback } from '../../../theme/motion';
 import { v5Radii } from '../../../theme/tokens';
 import { StaggerItem } from '../../../theme/vitoMotion';
 import { api } from '../../../services/api';
-import { calendarSyncService } from '../../calendar/services/calendarApi';
+import {
+  getCachedIntegrationsSnapshot,
+  getCachedIntegrationsSnapshotSync,
+  refreshIntegrationsSnapshot,
+  subscribeIntegrationsSnapshot,
+} from '../services/integrationsSummaryStore';
+import {
+  getCachedProfileSnapshot,
+  getCachedProfileSnapshotSync,
+  loadProfileBlocksProgressively,
+} from '../services/profileSummaryLoader';
 import { useProfileAiModel } from '../hooks/useProfileAiModel';
 import { navigateToScreen, navigateToStore } from '../../../navigation/screensNav';
 import { ProfileUserCard } from '../components/ProfileUserCard';
@@ -56,76 +66,87 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   const [devicesVisible, setDevicesVisible] = useState(false);
   const [mascotStudioVisible, setMascotStudioVisible] = useState(false);
   const [logoutSheetOpen, setLogoutSheetOpen] = useState(false);
-  const [userPhone, setUserPhone] = useState(user?.phone || '');
-  const [connectedAppsCount, setConnectedAppsCount] = useState(0);
-  const [autonomyLabel, setAutonomyLabel] = useState('Modo Assistido · Equilibrado');
-  const [voiceLabel, setVoiceLabel] = useState('Voz Feminina');
-  const [memorySummary, setMemorySummary] = useState('');
-  const [sessionsCount, setSessionsCount] = useState<number | null>(null);
-  const [planLabel, setPlanLabel] = useState('Plano gratuito · 7 dias grátis');
-  const [planCta, setPlanCta] = useState('Assinar');
+  const initialInt = getCachedIntegrationsSnapshotSync();
+  const initialProf = getCachedProfileSnapshotSync();
+  const [userPhone, setUserPhone] = useState(user?.phone || initialProf?.userPhone || '');
+  const [connectedAppsCount, setConnectedAppsCount] = useState<number>(initialInt?.totalConnected ?? 0);
+  const [availableAppsCount, setAvailableAppsCount] = useState<number>(initialInt?.totalAvailable ?? 0);
+  const [hasIntSummary, setHasIntSummary] = useState<boolean>(Boolean(initialInt));
+  const [autonomyLabel, setAutonomyLabel] = useState(
+    initialProf?.autonomyLabel || 'Modo Assistido · Equilibrado'
+  );
+  const [voiceLabel, setVoiceLabel] = useState(initialProf?.voiceLabel || 'Voz Feminina');
+  const [memorySummary, setMemorySummary] = useState(initialProf?.memorySummary || '');
+  const [sessionsCount, setSessionsCount] = useState<number | null>(
+    initialProf?.sessionsCount ?? null
+  );
+  const [planLabel, setPlanLabel] = useState(
+    initialProf?.planLabel || 'Plano gratuito · 7 dias grátis'
+  );
+  const [planCta, setPlanCta] = useState(initialProf?.planCta || 'Assinar');
   const [checking, setChecking] = useState(false);
 
   useEffect(() => {
     if (user?.phone) setUserPhone(user.phone);
   }, [user?.phone]);
 
-  const loadStatuses = useCallback(async () => {
-    const [aiSet, cals, sess, wa, gm, mem, sub] = await Promise.all([
-      api.getAISettings().catch(() => null),
-      calendarSyncService.listIntegrations().catch(() => []),
-      api.getSessions().catch(() => null),
-      api.getWhatsAppStatus().catch(() => null),
-      api.getGmailStatus().catch(() => null),
-      api.request<{ themes?: unknown[]; facts?: unknown[] }>('/api/v1/memories', { method: 'GET' }).catch(() => null),
-      api.store.getSubscription().catch(() => null),
-    ]);
-
-    if (aiSet) {
-      const modeName =
-        aiSet.autonomy_mode === 'proactive' || aiSet.autonomy_mode === 'autonomous'
-          ? 'Modo Proativo'
-          : 'Modo Assistido';
-      const toneMap: Record<string, string> = {
-        balanced: 'Equilibrado',
-        direct: 'Direto',
-        warm: 'Caloroso',
-        professional: 'Profissional',
-        relaxed: 'Descontraído',
-      };
-      const tone = toneMap[aiSet.persona_style || 'balanced'] || 'Equilibrado';
-      const foc = aiSet.auto_focus_blocks === true ? ' · Foco ativo' : '';
-      setAutonomyLabel(`${modeName} · ${tone}${foc}`);
-      if (aiSet.preferred_voice) {
-        setVoiceLabel(aiSet.preferred_voice.toLowerCase().includes('kore') ? 'Voz Feminina' : 'Voz Masculina');
-      }
-    }
-
-    let conns = 0;
-    if (Array.isArray(cals) && cals.some((c) => c.status === 'active')) conns++;
-    if (wa?.status === 'connected') conns++;
-    if (gm?.connected) conns++;
-    setConnectedAppsCount(conns);
-    if (wa?.phone && !userPhone) setUserPhone(wa.phone);
-    if (sess?.sessions) setSessionsCount(sess.sessions.length);
-
-    if (mem && (Array.isArray(mem.themes) || Array.isArray(mem.facts))) {
-      setMemorySummary(`${mem.themes?.length || 0} temas · ${mem.facts?.length || 0} fatos`);
-    }
-
-    if (sub && sub.plan !== 'free') {
-      setPlanLabel(`Vito ${sub.plan === 'ultra' ? 'Ultra' : 'Pro'} ativo`);
-      setPlanCta('Gerenciar');
-    } else {
-      setPlanLabel('Plano gratuito · 7 dias grátis');
-      setPlanCta('Assinar');
-    }
-  }, [userPhone]);
-
   useEffect(() => {
-    loadStatuses();
-    aiModel.refreshAiState();
-  }, [loadStatuses, aiModel.refreshAiState]);
+    let active = true;
+    void getCachedIntegrationsSnapshot().then((snap) => {
+      if (!active || !snap) return;
+      setConnectedAppsCount(snap.totalConnected);
+      setAvailableAppsCount(snap.totalAvailable);
+      setHasIntSummary(true);
+    });
+    void getCachedProfileSnapshot().then((prof) => {
+      if (!active || !prof) return;
+      if (prof.autonomyLabel) setAutonomyLabel(prof.autonomyLabel);
+      if (prof.voiceLabel) setVoiceLabel(prof.voiceLabel);
+      if (prof.memorySummary) setMemorySummary(prof.memorySummary);
+      if (typeof prof.sessionsCount === 'number') setSessionsCount(prof.sessionsCount);
+      if (prof.planLabel) setPlanLabel(prof.planLabel);
+      if (prof.planCta) setPlanCta(prof.planCta);
+      if (prof.userPhone) setUserPhone((prev: string) => prev || prof.userPhone || '');
+    });
+    const unsubscribe = subscribeIntegrationsSnapshot((snap) => {
+      if (!active) return;
+      setConnectedAppsCount(snap.totalConnected);
+      setAvailableAppsCount(snap.totalAvailable);
+      setHasIntSummary(true);
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, []);
+
+  const loadStatuses = useCallback(async () => {
+    loadProfileBlocksProgressively({
+      onAutonomy: setAutonomyLabel,
+      onVoice: setVoiceLabel,
+      onPhone: (phone) => setUserPhone((prev: string) => prev || phone),
+      onSessions: setSessionsCount,
+      onMemory: setMemorySummary,
+      onPlan: (label, cta) => {
+        setPlanLabel(label);
+        setPlanCta(cta);
+      },
+    });
+    void refreshIntegrationsSnapshot()
+      .then((snap) => {
+        setConnectedAppsCount(snap.totalConnected);
+        setAvailableAppsCount(snap.totalAvailable);
+        setHasIntSummary(true);
+      })
+      .catch(() => null);
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadStatuses();
+      void aiModel.refreshAiState();
+    }, [loadStatuses, aiModel.refreshAiState])
+  );
 
   const handleCheckUpdate = async () => {
     setChecking(true);
@@ -187,7 +208,9 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           <View style={{ flex: 1 }}>
             <Text style={[styles.liTitle, { color: colors.ink }]}>Integrações</Text>
             <Text style={[styles.liMeta, { color: colors.muted }]}>
-              {connectedAppsCount} conectadas · {Math.max(0, 7 - connectedAppsCount)} disponíveis
+              {hasIntSummary
+                ? `${connectedAppsCount} conectadas · ${availableAppsCount} disponíveis`
+                : 'Sincronizando integrações…'}
             </Text>
           </View>
           <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />

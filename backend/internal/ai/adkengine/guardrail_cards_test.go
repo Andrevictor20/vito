@@ -42,4 +42,36 @@ func TestBuildIntegrationFallbackCard(t *testing.T) {
 	if card.Type != string("integration") {
 		_ = domain.ChatCard{}
 	}
+
+	// Composio genérico identifica o provedor real pelo resumo retornado e popula Data
+	cardHub, ok := buildIntegrationFallbackCard("connected_apps_hub", "execute_action", "COMPLETED", map[string]any{
+		"summary_for_llm": "Issue criada no GitHub com sucesso.",
+	})
+	if !ok || cardHub.ActionValue != "github" || cardHub.Data["provider"] != "github" {
+		t.Fatalf("esperava card github identificado via resumo, obteve ok=%v card=%+v", ok, cardHub)
+	}
+
+	// decodeChatCards deve recuperar cards route_map mesmo quando vêm como []any
+	decoded := decodeChatCards([]any{
+		map[string]any{
+			"id":    "route-1",
+			"type":  "route_map",
+			"title": "Casa → Avenida Litorânea",
+			"data":  map[string]any{"origin": "Casa", "destination": "Avenida Litorânea", "duration_sec": 1080},
+		},
+	})
+	if len(decoded) != 1 || decoded[0].Type != "route_map" || decoded[0].Data["destination"] != "Avenida Litorânea" {
+		t.Fatalf("esperava route_map decodificado de []any, obteve %+v", decoded)
+	}
+
+	// ClassifyToolStep não deve expor snake_case cru de hub_discover_actions/hub_invoke_actions
+	if _, label := ClassifyToolStep("hub_discover_actions"); label != "Buscando ferramentas da integração" {
+		t.Fatalf("label inesperado para hub_discover_actions: %q", label)
+	}
+	if _, label := ClassifyToolStep("hub_invoke_actions"); label != "Executando ação na integração" {
+		t.Fatalf("label inesperado para hub_invoke_actions: %q", label)
+	}
+	if _, label := ClassifyToolStep("maps_check_route"); label != "Calculando rota e trânsito" {
+		t.Fatalf("label inesperado para maps_check_route: %q", label)
+	}
 }

@@ -7,6 +7,8 @@ const MOBILE_SRC = path.resolve(__dirname, '..')
 
 const WAVE9_FILES = [
   'features/profile/screens/IntegrationsScreen.tsx',
+  'features/profile/components/IntegrationAppIcon.tsx',
+  'features/profile/components/IntegrationDetailSheet.tsx',
   'features/profile/screens/AiProvidersScreen.tsx',
   'features/profile/screens/ProfileScreen.tsx',
   'features/profile/screens/VoiceSettingsScreen.tsx',
@@ -23,7 +25,14 @@ test('Onda 9 — Perfil e ecossistema usam BrandLogo e SVGs próprios sem @expo/
     assert.equal(content.includes('MaterialIcons'), false, `${rel} não deve referenciar MaterialIcons`)
   }
   const integrations = fs.readFileSync(path.join(MOBILE_SRC, 'features/profile/screens/IntegrationsScreen.tsx'), 'utf8')
-  assert.equal(integrations.includes('BrandLogo'), true, 'IntegrationsScreen deve usar BrandLogo')
+  assert.equal(
+    integrations.includes('IntegrationsDirectorySections') && integrations.includes('IntegrationDetailSheet'),
+    true,
+    'IntegrationsScreen deve renderizar IntegrationsDirectorySections e IntegrationDetailSheet'
+  )
+
+  const integrationIcon = fs.readFileSync(path.join(MOBILE_SRC, 'features/profile/components/IntegrationAppIcon.tsx'), 'utf8')
+  assert.equal(integrationIcon.includes('BrandLogo'), true, 'IntegrationAppIcon deve usar BrandLogo')
 
   const aiLogo = fs.readFileSync(path.join(MOBILE_SRC, 'features/profile/components/ai/AiProviderLogo.tsx'), 'utf8')
   assert.equal(aiLogo.includes('BrandLogo'), true, 'AiProviderLogo deve delegar para BrandLogo')

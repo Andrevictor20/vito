@@ -267,37 +267,46 @@ export class ChatApi {
     timezone?: string,
     base64Override?: string,
     mimeType?: string,
-    threadId?: string
+    threadId?: string,
+    kind: 'image' | 'file' = 'image'
   ): Promise<AssistantChatResponse> {
     const tz = timezone || this.getUserTimezone();
     const currentLocalTime = this.getCurrentLocalTimeISO();
-    // Mime real da imagem: enviar "image/jpeg" para um PNG/WEBP/HEIC fazia o
-    // backend receber um tipo incompatível com os bytes.
+    // Mime real do anexo: preserva tipo do arquivo ou imagem enviado.
     const resolvedMime =
-      mimeType || (filename.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg');
-    // Análise de imagem leva dezenas de segundos (o modelo precisa "olhar" a
-    // imagem): 60s cortava a requisição no meio. O túnel corta em ~100s.
+      mimeType || (filename.toLowerCase().endsWith('.png') ? 'image/png' : kind === 'file' ? 'application/octet-stream' : 'image/jpeg');
+    const isFile = kind === 'file' || !resolvedMime.startsWith('image/');
+    // Análise multimodal leva dezenas de segundos; o túnel corta em ~100s.
     const visionTimeoutMs = 90000;
 
     try {
       const b64 = base64Override || (await fileUriToBase64(imageUri));
       if (b64 && b64.length > 0) {
+        const payload = isFile
+          ? {
+              thread_id: threadId,
+              prompt,
+              timezone: tz,
+              current_local_time: currentLocalTime,
+              attachments: [{ filename, mime_type: resolvedMime, data_b64: b64 }],
+            }
+          : {
+              thread_id: threadId,
+              image_b64: b64,
+              mime_type: resolvedMime,
+              image_mime: resolvedMime,
+              prompt,
+              timezone: tz,
+              current_local_time: currentLocalTime,
+            };
         return await this.client.request<AssistantChatResponse>('/api/v1/assistant/vision', {
           method: 'POST',
           timeoutMs: visionTimeoutMs,
-          body: JSON.stringify({
-            thread_id: threadId,
-            image_b64: b64,
-            mime_type: resolvedMime,
-            image_mime: resolvedMime,
-            prompt,
-            timezone: tz,
-            current_local_time: currentLocalTime,
-          }),
+          body: JSON.stringify(payload),
         });
       }
     } catch (b64Err) {
-      console.warn('[assistantVision] Falha ao converter imagem para base64, tentando multipart:', b64Err);
+      console.warn('[assistantVision] Falha ao converter anexo para base64, tentando multipart:', b64Err);
     }
 
     const cleanUri =
@@ -306,7 +315,7 @@ export class ChatApi {
         : imageUri;
 
     const formData = new FormData();
-    formData.append('image', {
+    formData.append(isFile ? 'file' : 'image', {
       uri: cleanUri,
       name: filename,
       type: resolvedMime,

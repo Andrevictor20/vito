@@ -124,6 +124,11 @@ func (f *ADKLoopFacade) buildVolatileTurnContext(
 			volatileParts = append(volatileParts, strings.TrimSpace(routineCtx))
 		}
 	}
+	if f.integrationsContext != nil && userID != "" {
+		if intCtx := strings.TrimSpace(f.integrationsContext.BuildConnectedIntegrationsContext(ctx, userID)); intCtx != "" {
+			volatileParts = append(volatileParts, intCtx)
+		}
+	}
 	if f.contextEnricher != nil && userID != "" {
 		if lvl1 := f.contextEnricher.BuildLevel1Context(ctx, userID, req.Message, startTime); lvl1 != "" {
 			volatileParts = append(volatileParts, lvl1)

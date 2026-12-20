@@ -1,65 +1,82 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Modal,
-  Platform,
   Pressable,
-  StyleSheet,
+  ScrollView,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { ProtoUiIcon, type ProtoUiIconName } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
-import { v5Radii } from '../../../theme/tokens';
 import { hapticFeedback } from '../../../theme/motion';
+import type { ConnectorMentionItem } from '../utils/chatConnectorMention';
+import { attachMenuStyles as styles } from './ChatAttachmentSheet.styles';
 
-export type ChatAttachmentOption = 'camera' | 'gallery';
+export type ChatAttachmentOption = 'camera' | 'gallery' | 'file' | 'connectors' | 'integrations';
 
 interface ChatAttachmentSheetProps {
   visible: boolean;
   onClose: () => void;
   onSelectOption: (option: ChatAttachmentOption) => void;
+  connectors?: ConnectorMentionItem[];
+  onSelectConnector?: (connector: ConnectorMentionItem) => void;
 }
 
-const OPTIONS: ReadonlyArray<{
+const PRIMARY_OPTIONS: ReadonlyArray<{
   id: ChatAttachmentOption;
   icon: ProtoUiIconName;
   title: string;
-  subtitle: string;
 }> = [
-  {
-    id: 'camera',
-    icon: 'photo-camera',
-    title: 'Tirar foto',
-    subtitle: 'Ler boleto, convite ou anotação',
-  },
-  {
-    id: 'gallery',
-    icon: 'photo-library',
-    title: 'Galeria de fotos',
-    subtitle: 'Enviar print ou comprovante',
-  },
+  { id: 'camera', icon: 'photo-camera', title: 'Câmera' },
+  { id: 'gallery', icon: 'photo-library', title: 'Fotos' },
+  { id: 'file', icon: 'description', title: 'Arquivos' },
+];
+
+const SECONDARY_OPTIONS: ReadonlyArray<{
+  id: ChatAttachmentOption;
+  icon: ProtoUiIconName;
+  title: string;
+}> = [
+  { id: 'connectors', icon: 'extension', title: 'Conectores' },
+  { id: 'integrations', icon: 'more-horiz', title: 'Mais' },
 ];
 
 /**
- * Sheet v5 de anexos do Chat (.sheet2) fiel a Vito-telas-atualizadas.html (#c-attach).
+ * Menu popover estilo Claude acima do botão `+` do chat:
+ * Câmera, Fotos, Arquivos | Conectores (sub-menu) e Mais (Integrações).
  */
 export const ChatAttachmentSheet: React.FC<ChatAttachmentSheetProps> = ({
   visible,
   onClose,
   onSelectOption,
+  connectors = [],
+  onSelectConnector,
 }) => {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
+  const [showConnectors, setShowConnectors] = useState(false);
+
+  useEffect(() => {
+    if (visible) setShowConnectors(false);
+  }, [visible]);
 
   if (!visible) return null;
 
+  const connectedList = connectors.filter((c) => c.connected);
+  const surfaceBg = isDark ? '#242426' : '#FFFFFF';
+
+  const handlePressOption = (id: ChatAttachmentOption) => {
+    hapticFeedback.light();
+    if (id === 'connectors') {
+      setShowConnectors(true);
+      return;
+    }
+    onClose();
+    onSelectOption(id);
+  };
+
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
-    >
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.root}>
         <Pressable
           style={styles.backdrop}
@@ -67,173 +84,105 @@ export const ChatAttachmentSheet: React.FC<ChatAttachmentSheetProps> = ({
           accessibilityLabel="Fechar menu de anexos"
         />
 
-        <View style={[styles.sheet, { backgroundColor: colors.bg }]}>
-          <TouchableOpacity
-            style={styles.handleHit}
-            onPress={onClose}
-            accessibilityLabel="Fechar"
-            activeOpacity={0.8}
-          >
-            <View style={[styles.handleBar, { backgroundColor: colors.line }]} />
-          </TouchableOpacity>
-
-          <View style={styles.headerRow}>
-            <View style={styles.headerText}>
-              <Text style={[styles.title, { color: colors.ink }]}>Anexar ao chat</Text>
-              <Text style={[styles.subtitle, { color: colors.muted }]}>
-                O Vito analisa fotos, recibos e comprovantes
-              </Text>
-            </View>
-            <TouchableOpacity
-              style={[
-                styles.closeBtn,
-                { backgroundColor: colors.surf, borderColor: colors.line },
-              ]}
-              onPress={onClose}
-              accessibilityLabel="Fechar"
-              activeOpacity={0.75}
-            >
-              <ProtoUiIcon name="close" size={18} color={colors.ink} />
-            </TouchableOpacity>
-          </View>
-
-          <View
-            style={[
-              styles.listCard,
-              {
-                backgroundColor: colors.surf,
-                borderColor: colors.hairline,
-              },
-            ]}
-          >
-            {OPTIONS.map((opt, idx) => (
+        <View
+          style={[
+            styles.popover,
+            { backgroundColor: surfaceBg, borderColor: colors.hairline },
+          ]}
+        >
+          {showConnectors ? (
+            <>
               <TouchableOpacity
-                key={opt.id}
-                style={[
-                  styles.listRow,
-                  idx > 0 && { borderTopWidth: 1, borderTopColor: colors.hairline },
-                ]}
+                style={[styles.subHeader, { borderBottomColor: colors.hairline }]}
+                onPress={() => setShowConnectors(false)}
+                activeOpacity={0.7}
+              >
+                <ProtoUiIcon name="arrow-back" size={16} color={colors.muted} />
+                <Text style={[styles.subTitle, { color: colors.ink }]}>Conectores</Text>
+              </TouchableOpacity>
+              <ScrollView style={styles.connectorsList} showsVerticalScrollIndicator={false}>
+                {connectedList.length === 0 ? (
+                  <Text style={[styles.emptyConnectors, { color: colors.muted }]}>
+                    Nenhum conector ativo ainda.
+                  </Text>
+                ) : (
+                  connectedList.map((c) => (
+                    <TouchableOpacity
+                      key={c.id}
+                      style={styles.row}
+                      onPress={() => {
+                        hapticFeedback.selection();
+                        onClose();
+                        onSelectConnector?.(c);
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      <View
+                        style={[
+                          styles.dot,
+                          { backgroundColor: colors.accents?.emerald || '#10b981' },
+                        ]}
+                      />
+                      <Text style={[styles.rowLabel, { color: colors.ink }]} numberOfLines={1}>
+                        {c.name}
+                      </Text>
+                      <Text style={[styles.rowMeta, { color: colors.muted }]}>@{c.slug}</Text>
+                    </TouchableOpacity>
+                  ))
+                )}
+              </ScrollView>
+              <View style={[styles.divider, { backgroundColor: colors.hairline }]} />
+              <TouchableOpacity
+                style={styles.row}
                 onPress={() => {
                   hapticFeedback.light();
                   onClose();
-                  onSelectOption(opt.id);
+                  onSelectOption('integrations');
                 }}
                 activeOpacity={0.7}
-                accessibilityRole="button"
-                accessibilityLabel={opt.title}
               >
-                <View style={[styles.iconBox, { backgroundColor: colors.bg }]}>
-                  <ProtoUiIcon name={opt.icon} size={18} color={colors.ink} />
-                </View>
-                <View style={styles.rowText}>
-                  <Text style={[styles.rowTitle, { color: colors.ink }]}>{opt.title}</Text>
-                  <Text style={[styles.rowSub, { color: colors.muted }]}>{opt.subtitle}</Text>
-                </View>
-                <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
+                <ProtoUiIcon name="tune" size={18} color={colors.muted} />
+                <Text style={[styles.rowLabel, { color: colors.muted }]}>Gerenciar integrações</Text>
               </TouchableOpacity>
-            ))}
-          </View>
+            </>
+          ) : (
+            <>
+              {PRIMARY_OPTIONS.map((opt) => (
+                <TouchableOpacity
+                  key={opt.id}
+                  style={styles.row}
+                  onPress={() => handlePressOption(opt.id)}
+                  activeOpacity={0.7}
+                  accessibilityRole="button"
+                  accessibilityLabel={opt.title}
+                >
+                  <ProtoUiIcon name={opt.icon} size={20} color={colors.ink} />
+                  <Text style={[styles.rowLabel, { color: colors.ink }]}>{opt.title}</Text>
+                </TouchableOpacity>
+              ))}
+              <View style={[styles.divider, { backgroundColor: colors.hairline }]} />
+              {SECONDARY_OPTIONS.map((opt) => (
+                <TouchableOpacity
+                  key={opt.id}
+                  style={styles.row}
+                  onPress={() => handlePressOption(opt.id)}
+                  activeOpacity={0.7}
+                  accessibilityRole="button"
+                  accessibilityLabel={opt.title}
+                >
+                  <ProtoUiIcon name={opt.icon} size={20} color={colors.ink} />
+                  <Text style={[styles.rowLabel, { color: colors.ink }]}>{opt.title}</Text>
+                  {opt.id === 'connectors' && connectedList.length > 0 && (
+                    <Text style={[styles.rowMeta, { color: colors.muted }]}>
+                      {connectedList.length}
+                    </Text>
+                  )}
+                </TouchableOpacity>
+              ))}
+            </>
+          )}
         </View>
       </View>
     </Modal>
   );
 };
-
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0, 0, 0, 0.40)',
-  },
-  sheet: {
-    borderTopLeftRadius: v5Radii.sheet,
-    borderTopRightRadius: v5Radii.sheet,
-    paddingHorizontal: 20,
-    paddingTop: 8,
-    paddingBottom: Platform.OS === 'ios' ? 28 : 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -10 },
-    shadowOpacity: 0.2,
-    shadowRadius: 40,
-    elevation: 16,
-  },
-  handleHit: {
-    alignItems: 'center',
-    paddingVertical: 7,
-    marginBottom: 4,
-  },
-  handleBar: {
-    width: 38,
-    height: 4,
-    borderRadius: 2,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 12,
-    marginBottom: 14,
-  },
-  headerText: {
-    flex: 1,
-    minWidth: 0,
-  },
-  title: {
-    fontFamily: 'Geist',
-    fontSize: 20,
-    fontWeight: '500',
-    letterSpacing: -0.5,
-  },
-  subtitle: {
-    fontFamily: 'Geist',
-    fontSize: 13,
-    marginTop: 3,
-  },
-  closeBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: -4,
-    marginRight: -4,
-  },
-  listCard: {
-    borderRadius: v5Radii.card,
-    borderWidth: 1,
-    overflow: 'hidden',
-  },
-  listRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 13,
-    minHeight: 58,
-  },
-  iconBox: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rowText: {
-    flex: 1,
-    minWidth: 0,
-  },
-  rowTitle: {
-    fontFamily: 'Geist',
-    fontSize: 15,
-    fontWeight: '500',
-  },
-  rowSub: {
-    fontFamily: 'Geist',
-    fontSize: 13,
-    marginTop: 2,
-  },
-});

@@ -404,7 +404,8 @@ func (g *GuardrailPlugin) AfterTool(ctx agent.Context, t tool.Tool, args, result
 		}
 		var hadCards bool
 		if rawCards, ok := result["cards"]; ok && rawCards != nil {
-			if cards, ok := rawCards.([]domain.ChatCard); ok && len(cards) > 0 {
+			cards := decodeChatCards(rawCards)
+			if len(cards) > 0 {
 				hadCards = true
 				col.Cards = append(col.Cards, cards...)
 				waMsg, gmailMsg := extractMessageCards(cards)

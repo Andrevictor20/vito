@@ -1,10 +1,15 @@
 import React, { useState } from 'react';
-import { Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { VitoSheet } from '../../../components/ui/VitoSheet';
+import { VitoGlassSurface } from '../../../components/glass';
+import { ProtoUiIcon, type ProtoUiIconName } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
 import { api } from '../../../services/api';
+import { withHexAlpha } from '../../finance/utils/financeHelpers';
 import type { ComposioAccountSummary } from '../screens/defaultVaultProviders';
 import { integrationsStyles as styles } from '../screens/IntegrationsScreen.styles';
+import { IntegrationAppIcon } from './IntegrationAppIcon';
+import { integrationDetailStyles as ds } from './IntegrationDetailSheet.styles';
 
 export interface IntegrationDetailItem {
   id: string;
@@ -14,6 +19,9 @@ export interface IntegrationDetailItem {
   connected: boolean;
   actions: string[];
   detailSub?: string;
+  logo?: string;
+  icon?: ProtoUiIconName;
+  color?: string;
   composioSlug?: string;
   composioAccounts?: ComposioAccountSummary[];
 }
@@ -54,76 +62,182 @@ export const IntegrationDetailSheet: React.FC<IntegrationDetailSheetProps> = ({
     >
       {activeApp && (
         <View style={styles.sheetBody}>
-          <Text style={[styles.sheetDesc, { color: colors.muted }]}>
-            {activeApp.connected ? activeApp.detailSub || 'Conectado' : activeApp.desc}
-          </Text>
-          <Text style={[styles.sheetLabel, { color: colors.muted }]}>O que o Vito pode fazer</Text>
-          <View style={styles.tagsWrap}>
-            {activeApp.actions.map((a) => (
-              <View key={a} style={[styles.tag, { backgroundColor: colors.surf }]}>
-                <Text style={[styles.tagText, { color: colors.ink }]}>{a}</Text>
+          <View style={ds.heroRow}>
+            <View
+              style={[
+                ds.heroIconBox,
+                { backgroundColor: withHexAlpha(activeApp.color || colors.ink, 0.1) },
+              ]}
+            >
+              <IntegrationAppIcon
+                id={activeApp.id}
+                name={activeApp.name}
+                logo={activeApp.logo}
+                color={activeApp.color || colors.blue}
+                size={28}
+              />
+            </View>
+            <View style={ds.heroMeta}>
+              <View style={ds.heroTitleRow}>
+                <Text style={[ds.heroName, { color: colors.ink }]} numberOfLines={1}>
+                  {activeApp.name}
+                </Text>
+                <View
+                  style={[
+                    ds.statusBadge,
+                    {
+                      backgroundColor: activeApp.connected
+                        ? colors.greenBg || 'rgba(11,122,83,0.14)'
+                        : withHexAlpha(colors.ink, 0.08),
+                    },
+                  ]}
+                >
+                  <View
+                    style={[
+                      ds.statusDot,
+                      {
+                        backgroundColor: activeApp.connected
+                          ? colors.accents?.emerald || '#10b981'
+                          : colors.muted,
+                      },
+                    ]}
+                  />
+                  <Text
+                    style={[
+                      ds.statusBadgeText,
+                      {
+                        color: activeApp.connected
+                          ? colors.accents?.emerald || '#10b981'
+                          : colors.muted,
+                      },
+                    ]}
+                  >
+                    {activeApp.connected ? 'Conectado' : 'Disponível'}
+                  </Text>
+                </View>
               </View>
+              <Text style={[ds.heroCat, { color: colors.muted }]} numberOfLines={1}>
+                {activeApp.category}
+              </Text>
+            </View>
+          </View>
+
+          <Text style={[ds.descText, { color: colors.muted }]}>
+            {activeApp.connected ? activeApp.detailSub || activeApp.desc : activeApp.desc}
+          </Text>
+
+          <Text style={[ds.sectionLabel, { color: colors.muted }]}>O que o Vito pode fazer</Text>
+          <View style={ds.capsWrap}>
+            {activeApp.actions.map((a) => (
+              <VitoGlassSurface key={a} variant="chip" borderRadius={999} style={ds.capChip}>
+                <ProtoUiIcon name="check" size={13} color={colors.acc} />
+                <Text style={[ds.capText, { color: colors.ink }]}>{a}</Text>
+              </VitoGlassSurface>
             ))}
           </View>
 
           {isComposio && activeApp.composioSlug ? (
-            <View style={{ marginTop: 16, gap: 10 }}>
+            <View>
               {accounts.length > 0 && (
-                <>
-                  <Text style={[styles.sheetLabel, { color: colors.muted, marginTop: 0, marginBottom: 4 }]}>
+                <View style={ds.accountsList}>
+                  <Text style={[ds.sectionLabel, { color: colors.muted }]}>
                     Contas conectadas ({accounts.length})
                   </Text>
                   {accounts.map((acc, idx) => {
                     const label = acc.alias || `Conta ${idx + 1}`;
                     return (
-                      <View
+                      <VitoGlassSurface
                         key={acc.id}
-                        style={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          paddingHorizontal: 12,
-                          paddingVertical: 10,
-                          borderRadius: 12,
-                          backgroundColor: colors.surf,
-                        }}
+                        variant="card"
+                        borderRadius={16}
+                        style={ds.accountCard}
                       >
-                        <Text style={{ color: colors.ink, fontSize: 13.5, fontWeight: '600' }} numberOfLines={1}>
-                          {label}
-                        </Text>
-                        <TouchableOpacity onPress={() => onDisconnectComposioAccount?.(acc.id, `${activeApp.name} (${label})`)}>
-                          <Text style={{ color: colors.red, fontSize: 12.5, fontWeight: '600' }}>Remover</Text>
+                        <View
+                          style={[
+                            ds.accountAvatar,
+                            { backgroundColor: withHexAlpha(colors.ink, 0.08) },
+                          ]}
+                        >
+                          <ProtoUiIcon name="person-outline" size={17} color={colors.ink} />
+                        </View>
+                        <View style={ds.accountInfo}>
+                          <Text style={[ds.accountTitle, { color: colors.ink }]} numberOfLines={1}>
+                            {label}
+                          </Text>
+                          <View style={ds.accountSubRow}>
+                            <View
+                              style={[
+                                ds.statusDot,
+                                { backgroundColor: colors.accents?.emerald || '#10b981' },
+                              ]}
+                            />
+                            <Text style={[ds.accountSub, { color: colors.muted }]}>
+                              Ativa · OAuth
+                            </Text>
+                          </View>
+                        </View>
+                        <TouchableOpacity
+                          style={[ds.removePill, { backgroundColor: colors.redBg }]}
+                          onPress={() => {
+                            Alert.alert(
+                              'Remover conta',
+                              `Deseja desconectar "${label}" de ${activeApp.name}?`,
+                              [
+                                { text: 'Cancelar', style: 'cancel' },
+                                {
+                                  text: 'Remover',
+                                  style: 'destructive',
+                                  onPress: () =>
+                                    onDisconnectComposioAccount?.(
+                                      acc.id,
+                                      `${activeApp.name} (${label})`
+                                    ),
+                                },
+                              ]
+                            );
+                          }}
+                        >
+                          <Text style={[ds.removePillText, { color: colors.red }]}>Remover</Text>
                         </TouchableOpacity>
-                      </View>
+                      </VitoGlassSurface>
                     );
                   })}
-                </>
+                </View>
               )}
+
               <TextInput
-                style={[styles.suggestInput, { backgroundColor: colors.surf, borderColor: colors.line, color: colors.ink }]}
+                style={[
+                  ds.aliasInput,
+                  {
+                    backgroundColor: colors.surf,
+                    borderColor: colors.line,
+                    color: colors.ink,
+                  },
+                ]}
                 value={alias}
                 onChangeText={setAlias}
-                placeholder="Apelido da conta (opcional: Pessoal, Trabalho)"
+                placeholder="Apelido opcional (ex.: Pessoal, Trabalho)"
                 placeholderTextColor={colors.muted}
               />
               <TouchableOpacity
-                style={[styles.priBtn, { backgroundColor: colors.ink }]}
+                style={[ds.ctaPrimary, { backgroundColor: colors.ink }]}
                 onPress={() => {
                   const chosen = alias.trim();
                   setAlias('');
                   onConnectComposio?.(activeApp.composioSlug!, chosen || undefined);
                 }}
               >
-                <Text style={[styles.priBtnText, { color: colors.bg }]}>
-                  {accounts.length > 0 ? '+ Adicionar outra conta' : `Conectar ${activeApp.name}`}
+                <ProtoUiIcon name="add" size={18} color={colors.bg} />
+                <Text style={[ds.ctaText, { color: colors.bg }]}>
+                  {accounts.length > 0 ? 'Adicionar outra conta' : `Conectar ${activeApp.name}`}
                 </Text>
               </TouchableOpacity>
             </View>
           ) : (
-            <View style={styles.sheetBtns}>
+            <View style={ds.ctaRow}>
               {activeApp.connected && (
                 <TouchableOpacity
-                  style={[styles.priBtn, { backgroundColor: colors.ink }]}
+                  style={[ds.ctaPrimary, { backgroundColor: colors.ink }]}
                   onPress={async () => {
                     const target = activeApp;
                     try {
@@ -139,17 +253,18 @@ export const IntegrationDetailSheet: React.FC<IntegrationDetailSheetProps> = ({
                     }
                   }}
                 >
-                  <Text style={[styles.priBtnText, { color: colors.bg }]}>Sincronizar</Text>
+                  <ProtoUiIcon name="refresh" size={17} color={colors.bg} />
+                  <Text style={[ds.ctaText, { color: colors.bg }]}>Sincronizar</Text>
                 </TouchableOpacity>
               )}
               <TouchableOpacity
                 style={[
-                  activeApp.connected ? styles.dngBtn : styles.priBtn,
+                  activeApp.connected ? ds.ctaSecondary : ds.ctaPrimary,
                   activeApp.connected ? { borderColor: colors.red } : { backgroundColor: colors.ink },
                 ]}
                 onPress={() => onConnectAction(activeApp)}
               >
-                <Text style={[styles.priBtnText, { color: activeApp.connected ? colors.red : colors.bg }]}>
+                <Text style={[ds.ctaText, { color: activeApp.connected ? colors.red : colors.bg }]}>
                   {activeApp.connected ? 'Desconectar' : `Conectar ${activeApp.name}`}
                 </Text>
               </TouchableOpacity>

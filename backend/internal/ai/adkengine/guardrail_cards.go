@@ -1,6 +1,7 @@
 package adkengine
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -17,18 +18,65 @@ var integrationPrefixes = []struct {
 	meta   integrationCardMeta
 }{
 	{prefix: "google_maps", meta: integrationCardMeta{Provider: "google_maps", Label: "Google Maps"}},
+	{prefix: "googlemaps", meta: integrationCardMeta{Provider: "google_maps", Label: "Google Maps"}},
 	{prefix: "maps", meta: integrationCardMeta{Provider: "google_maps", Label: "Google Maps"}},
+	{prefix: "google_calendar", meta: integrationCardMeta{Provider: "google_calendar", Label: "Google Agenda"}},
+	{prefix: "googlecalendar", meta: integrationCardMeta{Provider: "google_calendar", Label: "Google Agenda"}},
 	{prefix: "google_drive", meta: integrationCardMeta{Provider: "google_drive", Label: "Google Drive"}},
+	{prefix: "googledrive", meta: integrationCardMeta{Provider: "google_drive", Label: "Google Drive"}},
 	{prefix: "gdrive", meta: integrationCardMeta{Provider: "google_drive", Label: "Google Drive"}},
+	{prefix: "google_docs", meta: integrationCardMeta{Provider: "google_docs", Label: "Google Docs"}},
+	{prefix: "googledocs", meta: integrationCardMeta{Provider: "google_docs", Label: "Google Docs"}},
+	{prefix: "google_sheets", meta: integrationCardMeta{Provider: "google_sheets", Label: "Google Sheets"}},
+	{prefix: "googlesheets", meta: integrationCardMeta{Provider: "google_sheets", Label: "Google Sheets"}},
+	{prefix: "google_meet", meta: integrationCardMeta{Provider: "google_meet", Label: "Google Meet"}},
+	{prefix: "googlemeet", meta: integrationCardMeta{Provider: "google_meet", Label: "Google Meet"}},
 	{prefix: "notion", meta: integrationCardMeta{Provider: "notion", Label: "Notion"}},
 	{prefix: "trello", meta: integrationCardMeta{Provider: "trello", Label: "Trello"}},
 	{prefix: "slack", meta: integrationCardMeta{Provider: "slack", Label: "Slack"}},
 	{prefix: "outlook", meta: integrationCardMeta{Provider: "outlook", Label: "Outlook"}},
 	{prefix: "linear", meta: integrationCardMeta{Provider: "linear", Label: "Linear"}},
 	{prefix: "telegram", meta: integrationCardMeta{Provider: "telegram", Label: "Telegram"}},
+	{prefix: "whatsapp", meta: integrationCardMeta{Provider: "whatsapp", Label: "WhatsApp"}},
 	{prefix: "gmail", meta: integrationCardMeta{Provider: "gmail", Label: "Gmail"}},
+	{prefix: "github", meta: integrationCardMeta{Provider: "github", Label: "GitHub"}},
+	{prefix: "jira", meta: integrationCardMeta{Provider: "jira", Label: "Jira"}},
+	{prefix: "hubspot", meta: integrationCardMeta{Provider: "hubspot", Label: "HubSpot"}},
+	{prefix: "canva", meta: integrationCardMeta{Provider: "canva", Label: "Canva"}},
+	{prefix: "figma", meta: integrationCardMeta{Provider: "figma", Label: "Figma"}},
+	{prefix: "discord", meta: integrationCardMeta{Provider: "discord", Label: "Discord"}},
+	{prefix: "asana", meta: integrationCardMeta{Provider: "asana", Label: "Asana"}},
+	{prefix: "clickup", meta: integrationCardMeta{Provider: "clickup", Label: "ClickUp"}},
+	{prefix: "todoist", meta: integrationCardMeta{Provider: "todoist", Label: "Todoist"}},
+	{prefix: "zoom", meta: integrationCardMeta{Provider: "zoom", Label: "Zoom"}},
+	{prefix: "miro", meta: integrationCardMeta{Provider: "miro", Label: "Miro"}},
+	{prefix: "airtable", meta: integrationCardMeta{Provider: "airtable", Label: "Airtable"}},
+	{prefix: "stripe", meta: integrationCardMeta{Provider: "stripe", Label: "Stripe"}},
+	{prefix: "fathom", meta: integrationCardMeta{Provider: "fathom", Label: "Fathom"}},
 	{prefix: "composio", meta: integrationCardMeta{Provider: "composio", Label: "Integração"}},
 	{prefix: "connected_apps", meta: integrationCardMeta{Provider: "connected_app", Label: "Integração"}},
+}
+
+// decodeChatCards aceita tanto []domain.ChatCard direto quanto slices genéricos ([]any).
+func decodeChatCards(raw any) []domain.ChatCard {
+	if raw == nil {
+		return nil
+	}
+	if cards, ok := raw.([]domain.ChatCard); ok {
+		return cards
+	}
+	if card, ok := raw.(domain.ChatCard); ok {
+		return []domain.ChatCard{card}
+	}
+	buf, err := json.Marshal(raw)
+	if err != nil {
+		return nil
+	}
+	var out []domain.ChatCard
+	if err := json.Unmarshal(buf, &out); err != nil {
+		return nil
+	}
+	return out
 }
 
 var integrationWritePrefixes = []string{
@@ -114,6 +162,19 @@ func buildIntegrationFallbackCard(toolsetName, operation, status string, result 
 	if strings.HasPrefix(trimmedSummary, "{") || strings.HasPrefix(trimmedSummary, "[") {
 		summary = ""
 	}
+	// Se for hub/composio genérico, tenta identificar o provedor real pelo resumo retornado
+	if (meta.Provider == "composio" || meta.Provider == "connected_app") && summary != "" {
+		lowSum := strings.ToLower(summary)
+		for _, entry := range integrationPrefixes {
+			if entry.prefix == "composio" || entry.prefix == "connected_apps" {
+				continue
+			}
+			if strings.Contains(lowSum, entry.prefix) {
+				meta = entry.meta
+				break
+			}
+		}
+	}
 	subtitle := truncateCardText(summary, 90)
 	if subtitle == "" {
 		subtitle = fmt.Sprintf("Ação executada em %s", meta.Label)
@@ -126,5 +187,10 @@ func buildIntegrationFallbackCard(toolsetName, operation, status string, result 
 		Subtitle:    subtitle,
 		ActionLabel: "Abrir integrações",
 		ActionValue: meta.Provider,
+		Data: map[string]any{
+			"provider":     meta.Provider,
+			"label":        meta.Label,
+			"status_label": "CONCLUÍDO",
+		},
 	}, true
 }

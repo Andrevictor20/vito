@@ -39,6 +39,11 @@ type RoutineContextProvider interface {
 	BuildRoutineChatContext(ctx context.Context, userID, botID string) (string, error)
 }
 
+// ConnectedIntegrationsProvider resume as integrações conectadas e disponíveis do usuário para o prompt.
+type ConnectedIntegrationsProvider interface {
+	BuildConnectedIntegrationsContext(ctx context.Context, userID string) string
+}
+
 // ActivityNotifier abstrai o disparo de consolidação de memória pós-turno com debounce.
 type ActivityNotifier interface {
 	NotifyActivity(threadID, userID string)
@@ -62,6 +67,7 @@ type FacadeConfig struct {
 	PrivacyChecker      PrivacySettingsProvider
 	ContextEnricher     ContextEnricherProvider
 	RoutineContext      RoutineContextProvider
+	IntegrationsContext ConnectedIntegrationsProvider
 	ConsolidationWorker ActivityNotifier
 	MemoryService       *aimemory.SQLiteMemoryService
 	ModelResolver       *service.ModelResolver
@@ -91,6 +97,7 @@ type ADKLoopFacade struct {
 	aiSettingsRepo      domain.AISettingsRepository
 	contextEnricher     ContextEnricherProvider
 	routineContext      RoutineContextProvider
+	integrationsContext ConnectedIntegrationsProvider
 	consolidationWorker ActivityNotifier
 }
 
@@ -159,6 +166,7 @@ func NewADKLoopFacade(cfg FacadeConfig) (*ADKLoopFacade, error) {
 		aiSettingsRepo:      cfg.AISettingsRepo,
 		contextEnricher:     cfg.ContextEnricher,
 		routineContext:      cfg.RoutineContext,
+		integrationsContext: cfg.IntegrationsContext,
 		consolidationWorker: cfg.ConsolidationWorker,
 	}, nil
 }

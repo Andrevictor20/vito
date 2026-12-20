@@ -17,14 +17,18 @@ import { HeaderRoundButton, SubScreenHeader } from '../../../components/common/H
 import { AmbientGlassWash, VitoGlassSurface } from '../../../components/glass';
 import { useTheme } from '../../../context/ThemeContext';
 import { api } from '../../../services/api';
-import { calendarSyncService } from '../../calendar/services/calendarApi';
+import {
+  EMPTY_COMPOSIO_CATALOG,
+  getCachedIntegrationsSnapshot,
+  getCachedIntegrationsSnapshotSync,
+  invalidateIntegrationsSnapshot,
+  refreshIntegrationsSnapshot,
+} from '../services/integrationsSummaryStore';
 import { GenericConnectSheet } from '../components/GenericConnectSheet';
 import { IntegrationDetailSheet, IntegrationSuggestSheet } from '../components/IntegrationDetailSheet';
 import { IntegrationsDirectorySections } from '../components/IntegrationsDirectorySections';
 import {
   DEFAULT_VAULT_PROVIDERS,
-  filterVaultProvidersForUI,
-  mergeVaultProviders,
   type ComposioCatalogResponse,
 } from './defaultVaultProviders';
 import type { IntegrationProviderSpec } from '../../../types';
@@ -50,23 +54,28 @@ interface IntegrationItem {
   composioAccounts?: import('./defaultVaultProviders').ComposioAccountSummary[];
 }
 
-const EMPTY_COMPOSIO: ComposioCatalogResponse = { configured: false, categories: [], items: [] };
-
 export const IntegrationsScreen: React.FC = () => {
   const { colors } = useTheme();
   const navigation = useNavigation();
   const [query, setQuery] = useState('');
-  const [calConnected, setCalConnected] = useState(false);
-  const [waConnected, setWaConnected] = useState(false);
+  const initialSnap = getCachedIntegrationsSnapshotSync();
+  const [calConnected, setCalConnected] = useState(initialSnap?.calConnected ?? false);
+  const [waConnected, setWaConnected] = useState(initialSnap?.waConnected ?? false);
   const [activeApp, setActiveApp] = useState<IntegrationItem | null>(null);
   const [suggestOpen, setSuggestOpen] = useState(false);
   const [suggestName, setSuggestName] = useState('');
   const [calModal, setCalModal] = useState(false);
   const [waModal, setWaModal] = useState(false);
-  const [vaultProviders, setVaultProviders] = useState<IntegrationProviderSpec[]>(DEFAULT_VAULT_PROVIDERS);
-  const [composioCatalog, setComposioCatalog] = useState<ComposioCatalogResponse>(EMPTY_COMPOSIO);
+  const [vaultProviders, setVaultProviders] = useState<IntegrationProviderSpec[]>(
+    initialSnap?.vaultProviders ?? DEFAULT_VAULT_PROVIDERS
+  );
+  const [composioCatalog, setComposioCatalog] = useState<ComposioCatalogResponse>(
+    initialSnap?.composioCatalog ?? EMPTY_COMPOSIO_CATALOG
+  );
   const [refreshing, setRefreshing] = useState(false);
-  const [mcpServers, setMcpServers] = useState<Array<{ id: string; slug: string; display_name: string; url: string }>>([]);
+  const [mcpServers, setMcpServers] = useState<Array<{ id: string; slug: string; display_name: string; url: string }>>(
+    initialSnap?.mcpServers ?? []
+  );
   const [vaultSheetProvider, setVaultSheetProvider] = useState<IntegrationProviderSpec | null>(null);
   const [toast, setToast] = useState('');
 
@@ -75,33 +84,44 @@ export const IntegrationsScreen: React.FC = () => {
     setTimeout(() => setToast((p) => (p === msg ? '' : p)), 2500);
   };
 
-  const loadStatuses = useCallback(async () => {
+  const applySnapshot = useCallback((snap: {
+    calConnected: boolean;
+    waConnected: boolean;
+    vaultProviders: IntegrationProviderSpec[];
+    composioCatalog: ComposioCatalogResponse;
+    mcpServers: Array<{ id: string; slug: string; display_name: string; url: string }>;
+  }) => {
+    setCalConnected(snap.calConnected);
+    setWaConnected(snap.waConnected);
+    setComposioCatalog(snap.composioCatalog);
+    setVaultProviders(snap.vaultProviders);
+    setMcpServers(snap.mcpServers);
+  }, []);
+
+  const loadStatuses = useCallback(async (force = false) => {
     setRefreshing(true);
     try {
-      const [cals, wa, vp, mcps, comp] = await Promise.all([
-        calendarSyncService.listIntegrations().catch(() => []),
-        api.getWhatsAppStatus().catch(() => ({ status: 'disconnected' })),
-        api.listIntegrationProviders().catch(() => []),
-        api.listMCPServers().catch(() => []),
-        api.getComposioCatalog().catch(() => EMPTY_COMPOSIO),
-      ]);
-      setCalConnected(Array.isArray(cals) && cals.some((c) => c.status === 'active'));
-      setWaConnected(wa?.status === 'connected');
-      setComposioCatalog(comp && Array.isArray(comp.items) ? comp : EMPTY_COMPOSIO);
-      setVaultProviders(filterVaultProvidersForUI(mergeVaultProviders(vp), Boolean(comp?.configured)));
-      setMcpServers(Array.isArray(mcps) ? mcps : []);
+      const snap = await refreshIntegrationsSnapshot(force);
+      applySnapshot(snap);
     } finally {
       setRefreshing(false);
     }
-  }, []);
+  }, [applySnapshot]);
 
   useEffect(() => {
-    loadStatuses();
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void loadStatuses();
+    let active = true;
+    void getCachedIntegrationsSnapshot().then((cached) => {
+      if (active && cached) applySnapshot(cached);
     });
-    return () => sub.remove();
-  }, [loadStatuses]);
+    void loadStatuses();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void loadStatuses(true);
+    });
+    return () => {
+      active = false;
+      sub.remove();
+    };
+  }, [applySnapshot, loadStatuses]);
 
   const items = useMemo<IntegrationItem[]>(
     () => [
@@ -175,7 +195,8 @@ export const IntegrationsScreen: React.FC = () => {
       if (app.connected && app.composioAccountId) {
         try {
           await api.disconnectComposioApp(app.composioAccountId);
-          await loadStatuses();
+          invalidateIntegrationsSnapshot();
+          await loadStatuses(true);
           showToast(`${app.name} desconectado`);
         } catch {
           showToast(`Falha ao desconectar ${app.name}`);
@@ -223,7 +244,7 @@ export const IntegrationsScreen: React.FC = () => {
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={() => void loadStatuses()} tintColor={colors.ink} />
+          <RefreshControl refreshing={refreshing} onRefresh={() => void loadStatuses(true)} tintColor={colors.ink} />
         }
       >
         <VitoGlassSurface variant="pill" borderRadius={22} style={styles.searchBox}>
@@ -271,7 +292,8 @@ export const IntegrationsScreen: React.FC = () => {
                   <TouchableOpacity
                     onPress={async () => {
                       await api.deleteMCPServer(srv.id).catch(() => {});
-                      await loadStatuses();
+                      invalidateIntegrationsSnapshot();
+                      await loadStatuses(true);
                       showToast(`${srv.display_name} removido`);
                     }}
                   >
@@ -314,13 +336,17 @@ export const IntegrationsScreen: React.FC = () => {
           void api
             .disconnectComposioApp(accountId)
             .then(async () => {
-              await loadStatuses();
+              invalidateIntegrationsSnapshot();
+              await loadStatuses(true);
               setActiveApp(null);
               showToast(`${label} removida`);
             })
             .catch(() => showToast(`Falha ao remover ${label}`));
         }}
-        onReload={loadStatuses}
+        onReload={async () => {
+          invalidateIntegrationsSnapshot();
+          await loadStatuses(true);
+        }}
         showToast={showToast}
       />
       <IntegrationSuggestSheet
@@ -333,20 +359,21 @@ export const IntegrationsScreen: React.FC = () => {
 
       <CalendarSyncSettingsModal
         visible={calModal}
-        onClose={() => { setCalModal(false); loadStatuses(); }}
-        onDataChanged={loadStatuses}
+        onClose={() => { setCalModal(false); void loadStatuses(true); }}
+        onDataChanged={() => { invalidateIntegrationsSnapshot(); void loadStatuses(true); }}
       />
       <WhatsAppConnectModal
         visible={waModal}
-        onClose={() => { setWaModal(false); loadStatuses(); }}
-        onStatusChanged={loadStatuses}
+        onClose={() => { setWaModal(false); void loadStatuses(true); }}
+        onStatusChanged={() => { invalidateIntegrationsSnapshot(); void loadStatuses(true); }}
       />
       <GenericConnectSheet
         visible={!!vaultSheetProvider}
         provider={vaultSheetProvider}
         onClose={() => setVaultSheetProvider(null)}
         onConnected={(msg) => {
-          void loadStatuses();
+          invalidateIntegrationsSnapshot();
+          void loadStatuses(true);
           showToast(msg);
         }}
       />
