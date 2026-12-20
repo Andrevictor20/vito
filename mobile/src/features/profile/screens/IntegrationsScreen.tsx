@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AppState,
-  Image,
   Linking,
   RefreshControl,
   SafeAreaView,
@@ -13,19 +12,16 @@ import {
   View,
 } from 'react-native';
 import { ProtoUiIcon, type ProtoUiIconName } from '../../../icons/ProtoUiIcons';
-import { BrandLogo } from '../../../icons/IconRegistry';
 import { useNavigation } from '@react-navigation/native';
 import { HeaderRoundButton, SubScreenHeader } from '../../../components/common/Header';
 import { AmbientGlassWash, VitoGlassSurface } from '../../../components/glass';
 import { useTheme } from '../../../context/ThemeContext';
-import { hapticFeedback } from '../../../theme/motion';
-import { PressableScale } from '../../../theme/vitoMotion';
 import { api } from '../../../services/api';
-import { withHexAlpha } from '../../finance/utils/financeHelpers';
 import { googleAuthService } from '../../../services/googleAuthService';
 import { calendarSyncService } from '../../calendar/services/calendarApi';
 import { GenericConnectSheet } from '../components/GenericConnectSheet';
 import { IntegrationDetailSheet, IntegrationSuggestSheet } from '../components/IntegrationDetailSheet';
+import { IntegrationsDirectorySections } from '../components/IntegrationsDirectorySections';
 import {
   DEFAULT_VAULT_PROVIDERS,
   filterVaultProvidersForUI,
@@ -60,7 +56,6 @@ export const IntegrationsScreen: React.FC = () => {
   const { colors } = useTheme();
   const navigation = useNavigation();
   const [query, setQuery] = useState('');
-  const [selectedCat, setSelectedCat] = useState<string>('Todas');
   const [calConnected, setCalConnected] = useState(false);
   const [gmailConnected, setGmailConnected] = useState(false);
   const [gmailEmail, setGmailEmail] = useState('');
@@ -125,7 +120,7 @@ export const IntegrationsScreen: React.FC = () => {
         id: 'gcal',
         name: 'Google Agenda',
         desc: 'Eventos e horários livres',
-        category: 'Agenda',
+        category: 'Essenciais',
         icon: 'calendar-today',
         color: '#0a7cff',
         connected: calConnected,
@@ -136,7 +131,7 @@ export const IntegrationsScreen: React.FC = () => {
         id: 'gmail',
         name: 'Gmail',
         desc: 'Faturas, boletos e voos',
-        category: 'E-mail',
+        category: 'Essenciais',
         icon: 'mail-outline',
         color: '#ff2d46',
         connected: gmailConnected,
@@ -147,7 +142,7 @@ export const IntegrationsScreen: React.FC = () => {
         id: 'wa',
         name: 'WhatsApp',
         desc: 'Mensagens e avisos',
-        category: 'Mensagens',
+        category: 'Essenciais',
         icon: 'chat-bubble-outline',
         color: '#0aa55c',
         connected: waConnected,
@@ -158,25 +153,27 @@ export const IntegrationsScreen: React.FC = () => {
         id: 'gdrive',
         name: 'Google Drive (Docs e Planilhas)',
         desc: 'Documentos, planilhas e Drive',
-        category: 'Arquivos',
+        category: 'Arquivos & Nuvem',
         icon: 'folder-open',
         color: '#0f9d58',
         connected: workspaceConnected,
         detailSub: workspaceEmail ? `${workspaceEmail} · Docs e Planilhas ativos` : 'Documentos, planilhas e Drive',
         actions: ['Buscar no Drive', 'Criar documento', 'Atualizar planilha'],
       },
-      ...vaultProviders.map((vp): IntegrationItem => ({
-        id: vp.provider_key,
-        name: vp.display_name,
-        desc: vp.description,
-        category: vp.category || 'Projetos',
-        icon: 'extension',
-        color: '#2563eb',
-        connected: Boolean(vp.connected),
-        detailSub: vp.account_label ? `${vp.account_label} · ativo` : vp.description,
-        actions: ['Consultar dados', 'Executar pelo Vito'],
-        vaultSpec: vp,
-      })),
+      ...vaultProviders
+        .filter((vp) => vp.provider_key !== 'mcp_custom')
+        .map((vp): IntegrationItem => ({
+          id: vp.provider_key,
+          name: vp.display_name,
+          desc: vp.description,
+          category: 'Essenciais',
+          icon: 'extension',
+          color: '#2563eb',
+          connected: Boolean(vp.connected),
+          detailSub: vp.account_label ? `${vp.account_label} · ativo` : vp.description,
+          actions: ['Consultar dados', 'Executar pelo Vito'],
+          vaultSpec: vp,
+        })),
       ...(composioCatalog.configured
         ? composioCatalog.items.map((ci): IntegrationItem => ({
             id: `composio_${ci.slug}`,
@@ -197,17 +194,6 @@ export const IntegrationsScreen: React.FC = () => {
     [calConnected, gmailConnected, gmailEmail, workspaceConnected, workspaceEmail, waConnected, vaultProviders, composioCatalog]
   );
 
-  const categories = useMemo(
-    () => Array.from(new Set(['Todas', 'Agenda', 'E-mail', 'Mensagens', ...composioCatalog.categories])),
-    [composioCatalog.categories]
-  );
-  const q = query.trim().toLowerCase();
-  const matches = (it: IntegrationItem) =>
-    (selectedCat === 'Todas' || it.category === selectedCat) &&
-    (!q || `${it.name} ${it.desc} ${it.category}`.toLowerCase().includes(q));
-
-  const connectedList = items.filter((i) => i.connected && matches(i));
-  const availableList = items.filter((i) => !i.connected && matches(i));
   const totalConnected = items.filter((i) => i.connected).length;
   const totalAvailable = items.length - totalConnected;
 
@@ -301,88 +287,21 @@ export const IntegrationsScreen: React.FC = () => {
             style={[styles.searchInput, { color: colors.ink }]}
             value={query}
             onChangeText={setQuery}
-            placeholder="Buscar integrações"
+            placeholder={`Buscar entre ${items.length} integrações`}
             placeholderTextColor={colors.muted}
           />
+          {!!query && (
+            <TouchableOpacity onPress={() => setQuery('')}>
+              <ProtoUiIcon name="close" size={16} color={colors.muted} />
+            </TouchableOpacity>
+          )}
         </VitoGlassSurface>
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
-          {categories.map((cat) => {
-            const active = selectedCat === cat;
-            return (
-              <PressableScale
-                key={cat}
-                onPress={() => {
-                  hapticFeedback.selection();
-                  setSelectedCat(cat);
-                }}
-                accessibilityRole="button"
-              >
-                {active ? (
-                  <View style={[styles.chip, { backgroundColor: colors.ink, borderColor: colors.ink }]}>
-                    <Text style={[styles.chipText, { color: colors.bg }]}>{cat}</Text>
-                  </View>
-                ) : (
-                  <VitoGlassSurface variant="chip" borderRadius={999} style={styles.chip}>
-                    <Text style={[styles.chipText, { color: colors.ink }]}>{cat}</Text>
-                  </VitoGlassSurface>
-                )}
-              </PressableScale>
-            );
-          })}
-        </ScrollView>
-
-        {[
-          { title: 'Conectadas', list: connectedList },
-          { title: 'Disponíveis', list: availableList },
-        ].map((sec) =>
-          sec.list.length > 0 ? (
-            <View key={sec.title} style={styles.section}>
-              <View style={styles.secHeader}>
-                <Text style={[styles.secTitle, { color: colors.ink }]}>{sec.title}</Text>
-                <Text style={[styles.secCount, { color: colors.muted }]}>{sec.list.length}</Text>
-              </View>
-              <VitoGlassSurface variant="card" borderRadius={22} style={styles.card}>
-                {sec.list.map((it, idx) => (
-                  <TouchableOpacity
-                    key={it.id}
-                    style={[
-                      styles.row,
-                      idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
-                    ]}
-                    onPress={() => setActiveApp(it)}
-                  >
-                    <View style={[styles.appIcon, { backgroundColor: withHexAlpha(colors.ink, 0.05) }]}>
-                      {it.logo ? (
-                        <Image source={{ uri: it.logo }} style={{ width: 22, height: 22, borderRadius: 5 }} />
-                      ) : (
-                        <BrandLogo group="app" id={it.id} size={22} color={it.color} />
-                      )}
-                    </View>
-                    <View style={styles.rowText}>
-                      <Text style={[styles.rowTitle, { color: colors.ink }]}>{it.name}</Text>
-                      <Text style={[styles.rowSub, { color: colors.muted }]}>{it.desc}</Text>
-                    </View>
-                    <View
-                      style={[
-                        styles.statusPill,
-                        { backgroundColor: it.connected ? colors.greenBg : withHexAlpha(colors.ink, 0.06) },
-                      ]}
-                    >
-                      <Text style={[styles.statusPillText, { color: it.connected ? colors.acc : colors.ink }]}>
-                        {it.connected ? '✓ Conectado' : 'Conectar'}
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-                ))}
-              </VitoGlassSurface>
-            </View>
-          ) : null
-        )}
-
-        {connectedList.length === 0 && availableList.length === 0 && (
-          <Text style={[styles.empty, { color: colors.muted }]}>Nenhuma integração encontrada.</Text>
-        )}
+        <IntegrationsDirectorySections
+          items={items}
+          query={query}
+          onSelectApp={(item) => setActiveApp(item)}
+        />
 
         <View style={styles.section}>
           <View style={styles.secHeader}>

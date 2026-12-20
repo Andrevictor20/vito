@@ -172,10 +172,15 @@ func (h *Handler) HandleCatalog(w http.ResponseWriter, r *http.Request) {
 
 	items := make([]CatalogItem, 0, len(CuratedCatalog))
 	for _, tk := range CuratedCatalog {
-		accID := activeBySlug[strings.ToLower(tk.Slug)]
+		slugLower := strings.ToLower(tk.Slug)
+		accID := activeBySlug[slugLower]
+		logo := logos[slugLower]
+		if logo == "" {
+			logo = "https://logos.composio.dev/api/" + slugLower
+		}
 		items = append(items, CatalogItem{
 			CuratedToolkit:     tk,
-			Logo:               logos[strings.ToLower(tk.Slug)],
+			Logo:               logo,
 			Connected:          accID != "",
 			ConnectedAccountID: accID,
 		})

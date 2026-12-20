@@ -108,7 +108,7 @@ func TestComposioHandlers_EndToEnd(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &catResp); err != nil {
 		t.Fatal(err)
 	}
-	if !catResp.Configured || len(catResp.Categories) != 9 || len(catResp.Items) != 40 {
+	if !catResp.Configured || len(catResp.Categories) != 5 || len(catResp.Items) != 40 {
 		t.Fatalf("resposta catálogo inesperada: configured=%v cats=%d items=%d", catResp.Configured, len(catResp.Categories), len(catResp.Items))
 	}
 	var fathomFound bool
