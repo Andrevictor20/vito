@@ -144,7 +144,13 @@ export const IntegrationDetailSheet: React.FC<IntegrationDetailSheetProps> = ({
                     Contas conectadas ({accounts.length})
                   </Text>
                   {accounts.map((acc, idx) => {
-                    const label = acc.alias || `Conta ${idx + 1}`;
+                    const identity = (acc.email || acc.account_label || '').trim();
+                    const aliasTrimmed = (acc.alias || '').trim();
+                    const label = aliasTrimmed || identity || `Conta ${idx + 1}`;
+                    const secondaryInfo =
+                      aliasTrimmed && identity && identity.toLowerCase() !== aliasTrimmed.toLowerCase()
+                        ? `${identity} · Ativa`
+                        : 'Ativa · OAuth';
                     return (
                       <VitoGlassSurface
                         key={acc.id}
@@ -171,8 +177,8 @@ export const IntegrationDetailSheet: React.FC<IntegrationDetailSheetProps> = ({
                                 { backgroundColor: colors.accents?.emerald || '#10b981' },
                               ]}
                             />
-                            <Text style={[ds.accountSub, { color: colors.muted }]}>
-                              Ativa · OAuth
+                            <Text style={[ds.accountSub, { color: colors.muted }]} numberOfLines={1}>
+                              {secondaryInfo}
                             </Text>
                           </View>
                         </View>

@@ -407,7 +407,7 @@ func (g *GuardrailPlugin) AfterTool(ctx agent.Context, t tool.Tool, args, result
 			cards := decodeChatCards(rawCards)
 			if len(cards) > 0 {
 				hadCards = true
-				col.Cards = append(col.Cards, cards...)
+				col.AddCards(cards)
 				waMsg, gmailMsg := extractMessageCards(cards)
 				if waMsg != nil {
 					col.WhatsAppMessage = waMsg

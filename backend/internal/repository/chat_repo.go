@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"github.com/andrevmp/vito/backend/internal/platform/database"
 	"time"
@@ -82,7 +83,7 @@ func (r *ChatRepositorySQLite) GetSessionWithMessages(ctx context.Context, sessi
 	}
 
 	query := `
-		SELECT id, session_id, user_id, sender, text, timestamp, COALESCE(image_uri, ''), COALESCE(action_performed, ''), created_at
+		SELECT id, session_id, user_id, sender, text, timestamp, COALESCE(image_uri, ''), COALESCE(action_performed, ''), COALESCE(cards_json, '[]'), created_at
 		FROM chat_messages
 		WHERE session_id = ? AND user_id = ?
 		ORDER BY timestamp ASC
@@ -96,10 +97,14 @@ func (r *ChatRepositorySQLite) GetSessionWithMessages(ctx context.Context, sessi
 	messages := make([]domain.ChatMessage, 0)
 	for rows.Next() {
 		var m domain.ChatMessage
+		var cardsJSON string
 		if err := rows.Scan(
-			&m.ID, &m.SessionID, &m.UserID, &m.Sender, &m.Text, &m.Timestamp, &m.ImageURI, &m.ActionPerformed, &m.CreatedAt,
+			&m.ID, &m.SessionID, &m.UserID, &m.Sender, &m.Text, &m.Timestamp, &m.ImageURI, &m.ActionPerformed, &cardsJSON, &m.CreatedAt,
 		); err != nil {
 			return nil, err
+		}
+		if cardsJSON != "" && cardsJSON != "[]" {
+			_ = json.Unmarshal([]byte(cardsJSON), &m.Cards)
 		}
 		messages = append(messages, m)
 	}
@@ -150,12 +155,13 @@ func (r *ChatRepositorySQLite) SaveMessages(ctx context.Context, messages []doma
 		defer func() { _ = tx.Rollback() }()
 
 		stmt, err := tx.PrepareContext(ctx, `
-			INSERT INTO chat_messages (id, session_id, user_id, sender, text, timestamp, image_uri, action_performed, created_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+			INSERT INTO chat_messages (id, session_id, user_id, sender, text, timestamp, image_uri, action_performed, cards_json, created_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT(id) DO UPDATE SET
 				text = excluded.text,
 				image_uri = excluded.image_uri,
-				action_performed = excluded.action_performed
+				action_performed = excluded.action_performed,
+				cards_json = excluded.cards_json
 		`)
 		if err != nil {
 			return err
@@ -170,8 +176,14 @@ func (r *ChatRepositorySQLite) SaveMessages(ctx context.Context, messages []doma
 			if m.Timestamp.IsZero() {
 				m.Timestamp = now
 			}
+			cardsJSON := "[]"
+			if len(m.Cards) > 0 {
+				if b, err := json.Marshal(m.Cards); err == nil {
+					cardsJSON = string(b)
+				}
+			}
 			_, err := stmt.ExecContext(ctx,
-				m.ID, m.SessionID, m.UserID, m.Sender, m.Text, m.Timestamp, m.ImageURI, m.ActionPerformed, m.CreatedAt,
+				m.ID, m.SessionID, m.UserID, m.Sender, m.Text, m.Timestamp, m.ImageURI, m.ActionPerformed, cardsJSON, m.CreatedAt,
 			)
 			if err != nil {
 				return err

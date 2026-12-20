@@ -3,6 +3,8 @@ import type { IntegrationProviderSpec } from '../../../types';
 export interface ComposioAccountSummary {
   id: string;
   alias?: string;
+  email?: string;
+  account_label?: string;
   status: string;
 }
 

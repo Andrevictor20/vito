@@ -11,7 +11,8 @@ import (
 
 // SandboxToolset expõe operações determinísticas de Code Interpreter em sandbox sem rede (MLY-16).
 type SandboxToolset struct {
-	exec *Executor
+	exec  *Executor
+	store *ArtifactStore
 }
 
 // NewSandboxToolset instancia o toolset de sandbox com a configuração informada.
@@ -19,6 +20,11 @@ func NewSandboxToolset(cfg Config) *SandboxToolset {
 	return &SandboxToolset{
 		exec: NewExecutor(cfg),
 	}
+}
+
+// SetArtifactStore conecta persistência cross-device de artefatos no SQLite.
+func (t *SandboxToolset) SetArtifactStore(store *ArtifactStore) {
+	t.store = store
 }
 
 func (t *SandboxToolset) Name() domain.ToolsetName {
@@ -35,7 +41,7 @@ func (t *SandboxToolset) IsWriteOperation(operation string, _ json.RawMessage) (
 }
 
 // Execute executa a operação solicitada dentro do sandbox isolado.
-func (t *SandboxToolset) Execute(ctx context.Context, _ *domain.ToolExecutionContext, operation string, rawParams json.RawMessage) (*domain.ToolExecutionResult, error) {
+func (t *SandboxToolset) Execute(ctx context.Context, execCtx *domain.ToolExecutionContext, operation string, rawParams json.RawMessage) (*domain.ToolExecutionResult, error) {
 	if t.exec == nil || !t.exec.Enabled() {
 		return &domain.ToolExecutionResult{
 			Status:        "ERROR",
@@ -113,11 +119,24 @@ func (t *SandboxToolset) Execute(ctx context.Context, _ *domain.ToolExecutionCon
 		if err != nil {
 			return nil, err
 		}
+		if t.store != nil && execCtx != nil && strings.TrimSpace(execCtx.UserID) != "" {
+			if stored, saveErr := t.store.SaveArtifact(ctx, execCtx.UserID, execCtx.ThreadID, p); saveErr == nil && stored != nil {
+				card.ID = "artifact-" + stored.ID
+				card.Data["artifact_id"] = stored.ID
+				card.Data["share_token"] = stored.ShareToken
+				card.Data["public_url"] = stored.PublicURL
+				card.Data["version"] = stored.Version
+			}
+		}
+		summary := fmt.Sprintf("Artefato '%s' (%v, v%v) criado e renderizado no chat.", card.Title, card.Data["kind"], card.Data["version"])
+		if pubURL, ok := card.Data["public_url"].(string); ok && pubURL != "" {
+			summary = fmt.Sprintf("%s Link persistente: %s", summary, pubURL)
+		}
 		return &domain.ToolExecutionResult{
 			Status:        "COMPLETED",
 			Data:          card.Data,
 			Cards:         []domain.ChatCard{card},
-			SummaryForLLM: fmt.Sprintf("Artefato '%s' (%v, v%v) criado e renderizado no chat.", card.Title, card.Data["kind"], card.Data["version"]),
+			SummaryForLLM: summary,
 		}, nil
 
 	default:

@@ -69,6 +69,8 @@ type AgentSubsystem struct {
 	CommuteSvc          *maps.CommuteService
 	ComposioClient      *composio.Client
 	ComposioHandler     *composio.Handler
+	ArtifactStore       *sandbox.ArtifactStore
+	ArtifactHandler     *sandbox.ArtifactHandler
 }
 
 // setupAgentSubsystem instancia e orquestra o cérebro único do assistente, ferramentas e memória.
@@ -374,7 +376,11 @@ func setupAgentSubsystem(
 		todoSvc,
 		utilities.NewImageGenerator(aiProviderRT.Registry, nil),
 	))
-	registry.Register(sandbox.NewSandboxToolset(sandbox.DefaultConfigFromEnv()))
+	artifactStore := sandbox.NewArtifactStore(db, cfg.PublicBaseURL)
+	artifactHandler := sandbox.NewArtifactHandler(artifactStore)
+	sandboxTS := sandbox.NewSandboxToolset(sandbox.DefaultConfigFromEnv())
+	sandboxTS.SetArtifactStore(artifactStore)
+	registry.Register(sandboxTS)
 
 	proactiveBridge := service.NewProactiveConversationBridge(convRepo)
 	bgTasks := adkengine.NewBackgroundTaskManager(proactiveBridge, traceRecorder)
@@ -403,6 +409,7 @@ func setupAgentSubsystem(
 		MiniLaya:            miniLayaEng,
 		BackgroundTasks:     bgTasks,
 		ProactiveBridge:     proactiveBridge,
+		ArtifactStore:       artifactStore,
 	})
 	if adkErr == nil && adkFacade != nil {
 		consolidationWorker.SetSemanticExtractor(aimemory.NewADKMemoryExtractor(adkFacade.RoutedLLM()))
@@ -460,6 +467,8 @@ func setupAgentSubsystem(
 		CommuteSvc:          intRT.CommuteSvc,
 		ComposioClient:      intRT.ComposioClient,
 		ComposioHandler:     intRT.ComposioHandler,
+		ArtifactStore:       artifactStore,
+		ArtifactHandler:     artifactHandler,
 	}
 }
 

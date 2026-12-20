@@ -428,6 +428,7 @@ func main() {
 		// Gmail e Google Drive/Docs/Sheets migrados 100% para Composio (handlers nativos desligados).
 		VaultHandler:            agentSys.VaultHandler,
 		ComposioHandler:         agentSys.ComposioHandler,
+		ArtifactHandler:         agentSys.ArtifactHandler,
 		TelegramHandler:         agentSys.TelegramHandler,
 		WhatsAppAuthHandler:     whatsappAuthHandler,
 		VoiceHandler:            voiceStreamHandler,

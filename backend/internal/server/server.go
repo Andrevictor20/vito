@@ -9,6 +9,7 @@ import (
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
 
+	"github.com/andrevmp/vito/backend/internal/ai/sandbox"
 	"github.com/andrevmp/vito/backend/internal/bots"
 	"github.com/andrevmp/vito/backend/internal/calendar"
 	"github.com/andrevmp/vito/backend/internal/calendar/booking"
@@ -63,6 +64,7 @@ type Config struct {
 	WorkspaceHandler        *gworkspace.WorkspaceHandler
 	VaultHandler            *vault.IntegrationsVaultHandler
 	ComposioHandler         *composio.Handler
+	ArtifactHandler         *sandbox.ArtifactHandler
 	TelegramHandler         *telegram.TelegramWebhookHandler
 	WhatsAppAuthHandler     *waauth.WhatsAppAuthHandler
 	VoiceHandler            *handler.VoiceStreamHandler
@@ -147,6 +149,9 @@ func (s *Server) registerRoutes() {
 			c.BookingHandler.RegisterPublicRoutes(pub)
 		})
 	}
+	if c.ArtifactHandler != nil {
+		c.ArtifactHandler.RegisterPublicRoutes(s.router)
+	}
 
 	meetingLimiter := middleware.NewRateLimiter(60, 1*time.Minute)
 	if c.MeetingHandler != nil || c.P2PHandler != nil {
@@ -212,6 +217,9 @@ func (s *Server) registerRoutes() {
 					}
 					if c.ComposioHandler != nil {
 						c.ComposioHandler.RegisterProtectedRoutes(protected)
+					}
+					if c.ArtifactHandler != nil {
+						c.ArtifactHandler.RegisterProtectedRoutes(protected)
 					}
 					if c.TelegramHandler != nil {
 						c.TelegramHandler.RegisterProtectedRoutes(protected)

@@ -32,9 +32,11 @@ type TriggerWebhookEvent struct {
 
 // ConnectedAccountSummary resume uma conta conectada individual de um toolkit (suporte multi-conta).
 type ConnectedAccountSummary struct {
-	ID     string `json:"id"`
-	Alias  string `json:"alias,omitempty"`
-	Status string `json:"status"`
+	ID           string `json:"id"`
+	Alias        string `json:"alias,omitempty"`
+	Email        string `json:"email,omitempty"`
+	AccountLabel string `json:"account_label,omitempty"`
+	Status       string `json:"status"`
 }
 
 // CatalogItem combina os metadados curados com o status real do usuário e o logo em cache.
@@ -171,9 +173,11 @@ func (h *Handler) HandleCatalog(w http.ResponseWriter, r *http.Request) {
 			for _, acc := range accounts {
 				if acc.ToolkitSlug != "" && strings.EqualFold(acc.Status, "ACTIVE") {
 					activeBySlug[acc.ToolkitSlug] = append(activeBySlug[acc.ToolkitSlug], ConnectedAccountSummary{
-						ID:     acc.ID,
-						Alias:  acc.Alias,
-						Status: acc.Status,
+						ID:           acc.ID,
+						Alias:        acc.Alias,
+						Email:        acc.Email,
+						AccountLabel: acc.AccountLabel,
+						Status:       acc.Status,
 					})
 				}
 			}

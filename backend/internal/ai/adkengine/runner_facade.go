@@ -17,6 +17,7 @@ import (
 	"github.com/andrevmp/vito/backend/internal/ai"
 	"github.com/andrevmp/vito/backend/internal/ai/fastpath"
 	"github.com/andrevmp/vito/backend/internal/ai/minilaya"
+	"github.com/andrevmp/vito/backend/internal/ai/sandbox"
 	"github.com/andrevmp/vito/backend/internal/domain"
 	"github.com/andrevmp/vito/backend/internal/repository"
 	"github.com/andrevmp/vito/backend/internal/service"
@@ -76,6 +77,7 @@ type FacadeConfig struct {
 	MiniLaya            minilaya.DecisionEngine
 	BackgroundTasks     *BackgroundTaskManager
 	ProactiveBridge     ProactiveContextProvider
+	ArtifactStore       *sandbox.ArtifactStore
 }
 
 // ADKLoopFacade encapsula o google.golang.org/adk/v2/runner.Runner mantendo 100% de compatibilidade
@@ -441,6 +443,8 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 		}
 	}
 	finalAnswer = domain.SanitizeUserFacingText(finalAnswer)
+	finalAnswer, collectedCards = PromoteHTMLCodeBlockToArtifact(finalAnswer, collectedCards)
+	collectedCards = PersistArtifactCards(runCtx, f.cfg.ArtifactStore, userID, threadID, collectedCards)
 
 	if onDelta != nil {
 		if !streamedText && strings.TrimSpace(finalAnswer) != "" {
@@ -483,20 +487,4 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 	}
 	collectedEntities.ApplyToResponse(out)
 	return out, nil
-}
-
-// ToolsetBridge expõe o bridge compilado do facade para reuso sem duplicação no wiring.
-func (f *ADKLoopFacade) ToolsetBridge() *ToolsetBridge {
-	if f == nil {
-		return nil
-	}
-	return f.bridge
-}
-
-// GuardrailPlugin expõe o plugin de guardrails compartilhado pelo facade.
-func (f *ADKLoopFacade) GuardrailPlugin() *GuardrailPlugin {
-	if f == nil {
-		return nil
-	}
-	return f.guardrail
 }

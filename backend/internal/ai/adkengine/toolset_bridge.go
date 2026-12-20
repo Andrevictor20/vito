@@ -363,6 +363,13 @@ func (b *ToolsetBridge) executeResolved(ctx agent.Context, ts domain.DomainTools
 			"summary_for_llm": "Operação concluída.",
 		}, nil
 	}
+	if len(res.Cards) > 0 {
+		if col := turnCollectorFromAgentContext(ctx); col != nil {
+			col.Mu.Lock()
+			col.AddCards(res.Cards)
+			col.Mu.Unlock()
+		}
+	}
 	return encodeToolExecutionResultMap(res, string(ts.Name()), operation), nil
 }
 

@@ -9,6 +9,11 @@ import { FormattedChatMessageText } from './FormattedChatMessageText';
 import { ChatMessageActionBar } from './ChatMessageActionBar';
 import { ThinkingProcessAccordion } from './ThinkingProcessAccordion';
 import { sanitizeChatDisplayText } from '../utils/chatMessageBuilder';
+import {
+  buildPromptWithConnectors,
+  parseConnectorMentionsFromMessage,
+} from '../utils/chatConnectorMention';
+import { UserConnectorMentionPills } from './UserConnectorMentionPills';
 import { navigateToAiProviders } from '../../../navigation/navigationRef';
 
 interface ChatMessageBubbleProps {
@@ -39,9 +44,14 @@ const ChatMessageBubbleComponent: React.FC<ChatMessageBubbleProps> = ({
   const [draftText, setDraftText] = React.useState(message.text);
   const isUser = message.sender === 'user';
 
+  const parsedMentions = React.useMemo(
+    () => (isUser ? parseConnectorMentionsFromMessage(message.text) : { connectors: [], body: message.text }),
+    [isUser, message.text]
+  );
+
   React.useEffect(() => {
-    setDraftText(message.text);
-  }, [message.text]);
+    setDraftText(isUser ? parsedMentions.body : message.text);
+  }, [isUser, parsedMentions.body, message.text]);
 
   const displayText = React.useMemo(() => {
     const baseText = isUser ? message.text : sanitizeChatDisplayText(message.text);
@@ -58,12 +68,12 @@ const ChatMessageBubbleComponent: React.FC<ChatMessageBubbleProps> = ({
 
   const handleStartEdit = () => {
     if (disabled) return;
-    setDraftText(message.text);
+    setDraftText(isUser ? parsedMentions.body : message.text);
     setIsEditing(true);
   };
 
   const handleCancelEdit = () => {
-    setDraftText(message.text);
+    setDraftText(isUser ? parsedMentions.body : message.text);
     setIsEditing(false);
   };
 
@@ -71,10 +81,14 @@ const ChatMessageBubbleComponent: React.FC<ChatMessageBubbleProps> = ({
     const trimmed = draftText.trim();
     if (!trimmed) return;
     setIsEditing(false);
+    const nextText =
+      parsedMentions.connectors.length > 0
+        ? buildPromptWithConnectors(trimmed, parsedMentions.connectors)
+        : trimmed;
     if (onSaveEdit) {
-      onSaveEdit(message.id, trimmed);
+      onSaveEdit(message.id, nextText);
     } else if (onEditMessage) {
-      onEditMessage(trimmed);
+      onEditMessage(nextText);
     }
   };
 
@@ -150,22 +164,33 @@ const ChatMessageBubbleComponent: React.FC<ChatMessageBubbleProps> = ({
                 </View>
               </View>
             ) : (
-              <View style={message.id.includes('audio') ? styles.voiceTextRow : undefined}>
-                {message.id.includes('audio') && (
-                  <View style={{ marginRight: 6, marginTop: 2 }}>
-                    <ProtoUiIcon name="mic" size={16} color={colors.bg} />
+              <View>
+                {parsedMentions.connectors.length > 0 && (
+                  <UserConnectorMentionPills
+                    mentions={parsedMentions.connectors}
+                    textColor={colors.bg}
+                    isDark={isDark}
+                  />
+                )}
+                {parsedMentions.body.length > 0 && (
+                  <View style={message.id.includes('audio') ? styles.voiceTextRow : undefined}>
+                    {message.id.includes('audio') && (
+                      <View style={{ marginRight: 6, marginTop: 2 }}>
+                        <ProtoUiIcon name="mic" size={16} color={colors.bg} />
+                      </View>
+                    )}
+                    <FormattedChatMessageText
+                      text={parsedMentions.body}
+                      isUser={isUser}
+                      textColor={colors.bg}
+                      isDark={isDark}
+                      style={[
+                        styles.messageTextUser,
+                        message.id.includes('audio') && { flexShrink: 1 },
+                      ]}
+                    />
                   </View>
                 )}
-                <FormattedChatMessageText
-                  text={message.text}
-                  isUser={isUser}
-                  textColor={colors.bg}
-                  isDark={isDark}
-                  style={[
-                    styles.messageTextUser,
-                    message.id.includes('audio') && { flexShrink: 1 },
-                  ]}
-                />
               </View>
             )}
 

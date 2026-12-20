@@ -142,3 +142,47 @@ func TestChatRepository_MessagesAndCascadingDelete(t *testing.T) {
 		t.Errorf("esperava nil após deleção, obteve %+v", deleted)
 	}
 }
+
+func TestChatRepository_CardsRoundtrip(t *testing.T) {
+	db, repo := setupTestChatDB(t)
+	defer db.Close()
+	ctx := context.Background()
+
+	now := time.Now().UTC()
+	if err := repo.SaveSession(ctx, &domain.ChatSession{
+		ID: "session-cards", UserID: "user-1", Title: "Sites", Preview: "Artefato", CreatedAt: now, UpdatedAt: now,
+	}); err != nil {
+		t.Fatalf("SaveSession falhou: %v", err)
+	}
+
+	msgs := []domain.ChatMessage{
+		{
+			ID:        "msg-art-1",
+			SessionID: "session-cards",
+			UserID:    "user-1",
+			Sender:    "vito",
+			Text:      "Site pronto",
+			Timestamp: now,
+			Cards: []domain.ChatCard{
+				{
+					ID:    "artifact-flores",
+					Type:  "artifact",
+					Title: "Flores da Ilha",
+					Data:  map[string]any{"kind": "html", "public_url": "http://localhost:8180/artifacts/tok123"},
+				},
+			},
+		},
+	}
+	if err := repo.SaveMessages(ctx, msgs); err != nil {
+		t.Fatalf("SaveMessages falhou: %v", err)
+	}
+
+	swm, err := repo.GetSessionWithMessages(ctx, "session-cards", "user-1")
+	if err != nil || swm == nil || len(swm.Messages) != 1 {
+		t.Fatalf("GetSessionWithMessages falhou: %#v err=%v", swm, err)
+	}
+	cards := swm.Messages[0].Cards
+	if len(cards) != 1 || cards[0].Type != "artifact" || cards[0].Data["public_url"] != "http://localhost:8180/artifacts/tok123" {
+		t.Fatalf("cards não preservados no roundtrip: %#v", cards)
+	}
+}

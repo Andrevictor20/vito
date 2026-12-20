@@ -1,10 +1,13 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   applyConnectorMention,
   buildPromptWithConnectors,
   detectConnectorTrigger,
   filterConnectors,
+  parseConnectorMentionsFromMessage,
 } from '../features/chat/utils/chatConnectorMention';
 import { computeIntegrationsCounts } from '../features/profile/services/integrationsCounts';
 import { DEFAULT_VAULT_PROVIDERS } from '../features/profile/screens/defaultVaultProviders';
@@ -48,6 +51,56 @@ describe('Chat Connector Mentions (@ and /)', () => {
       buildPromptWithConnectors('ultimos 5', [{ slug: 'gmail', name: 'Gmail' }]),
       '[Usar integração: Gmail (gmail)]\nultimos 5'
     );
+  });
+
+  it('faz parse de menções de conectores na bolha do chat', () => {
+    const single = parseConnectorMentionsFromMessage(
+      '[Usar integração: Circleback (circleback_mcp)]\nQuais minhas últimas reuniões?'
+    );
+    assert.deepStrictEqual(single, {
+      connectors: [{ name: 'Circleback', slug: 'circleback_mcp' }],
+      body: 'Quais minhas últimas reuniões?',
+    });
+
+    const multi = parseConnectorMentionsFromMessage(
+      '[Usar integração: Gmail (gmail), Google Agenda (google_calendar)]\nResumo de hoje'
+    );
+    assert.deepStrictEqual(multi, {
+      connectors: [
+        { name: 'Gmail', slug: 'gmail' },
+        { name: 'Google Agenda', slug: 'google_calendar' },
+      ],
+      body: 'Resumo de hoje',
+    });
+
+    const plain = parseConnectorMentionsFromMessage('Mensagem normal');
+    assert.deepStrictEqual(plain, { connectors: [], body: 'Mensagem normal' });
+  });
+
+  it('usa VitoGlassSurface e IntegrationAppIcon (sem ponto verde) e prioriza email/label no detail sheet', () => {
+    const sheetSrc = fs.readFileSync(
+      path.resolve(__dirname, '../features/chat/components/ChatAttachmentSheet.tsx'),
+      'utf8'
+    );
+    const popoverSrc = fs.readFileSync(
+      path.resolve(__dirname, '../features/chat/components/ChatConnectorPopover.tsx'),
+      'utf8'
+    );
+    const dockSrc = fs.readFileSync(
+      path.resolve(__dirname, '../features/chat/components/ChatInputDock.tsx'),
+      'utf8'
+    );
+    const detailSrc = fs.readFileSync(
+      path.resolve(__dirname, '../features/profile/components/IntegrationDetailSheet.tsx'),
+      'utf8'
+    );
+
+    assert.ok(sheetSrc.includes('VitoGlassSurface') && sheetSrc.includes('IntegrationAppIcon'));
+    assert.ok(!sheetSrc.includes('styles.dot'));
+    assert.ok(popoverSrc.includes('VitoGlassSurface') && popoverSrc.includes('IntegrationAppIcon'));
+    assert.ok(!popoverSrc.includes('styles.dot'));
+    assert.ok(dockSrc.includes('IntegrationAppIcon') && !dockSrc.includes('styles.connDot'));
+    assert.ok(detailSrc.includes('acc.email') && detailSrc.includes('acc.account_label'));
   });
 });
 

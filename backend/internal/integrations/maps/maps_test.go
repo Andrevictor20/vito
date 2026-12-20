@@ -211,4 +211,17 @@ func TestCommuteService_GooglePrimaryAndTomTomFallback(t *testing.T) {
 	if cardData["origin_lat"] == nil || cardData["dest_lat"] == nil {
 		t.Fatalf("esperava origin_lat/dest_lat no card route_map, veio %#v", cardData)
 	}
+
+	// 5. Cache L2 preserva origin/destination originais e coordenadas GPS
+	l2Svc := NewCommuteService(db, nil, http.DefaultClient)
+	l2Est, err := l2Svc.CheckRoute(context.Background(), "u-any", "-2.539100,-44.282900", "Shopping da Ilha")
+	if err == nil && l2Est.CacheSource == "l2_sqlite" {
+		if l2Est.Origin != "-2.539100,-44.282900" || l2Est.Destination != "Shopping da Ilha" || l2Est.OriginLat == 0 {
+			t.Fatalf("L2 deveria preservar origem/destino e origin_lat, veio %#v", l2Est)
+		}
+	}
+	lat, lng, ok := parseLatLngPair("-2.5391, -44.2829")
+	if !ok || lat != -2.5391 || lng != -44.2829 {
+		t.Fatalf("parseLatLngPair falhou: %v %v %v", lat, lng, ok)
+	}
 }

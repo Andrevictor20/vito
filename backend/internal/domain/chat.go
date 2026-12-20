@@ -30,9 +30,10 @@ type ChatMessage struct {
 	Sender          string    `json:"sender"` // "user" ou "vito"
 	Text            string    `json:"text"`
 	Timestamp       time.Time `json:"timestamp"`
-	ImageURI        string    `json:"image_uri,omitempty"`
-	ActionPerformed string    `json:"action_performed,omitempty"`
-	CreatedAt       time.Time `json:"created_at"`
+	ImageURI        string     `json:"image_uri,omitempty"`
+	ActionPerformed string     `json:"action_performed,omitempty"`
+	Cards           []ChatCard `json:"cards,omitempty"`
+	CreatedAt       time.Time  `json:"created_at"`
 }
 
 // ChatSessionWithMessages agrega uma sessão e suas respectivas mensagens.

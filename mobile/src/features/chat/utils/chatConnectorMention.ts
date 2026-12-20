@@ -5,6 +5,7 @@ export interface ConnectorMentionItem {
   connected: boolean;
   logo?: string;
   icon?: string;
+  color?: string;
   description?: string;
 }
 
@@ -70,4 +71,41 @@ export function buildPromptWithConnectors(
   if (!activeConnectors || activeConnectors.length === 0) return trimmed;
   const tags = activeConnectors.map((c) => `${c.name} (${c.slug})`).join(', ');
   return `[Usar integração: ${tags}]\n${trimmed}`;
+}
+
+export interface ParsedConnectorMention {
+  name: string;
+  slug: string;
+}
+
+/**
+ * Extrai menções de integração do prefixo `[Usar integração: Nome (slug), ...]` gerado no envio.
+ */
+export function parseConnectorMentionsFromMessage(text: string): {
+  connectors: ParsedConnectorMention[];
+  body: string;
+} {
+  if (!text) return { connectors: [], body: '' };
+  const match = text.match(/^\[Usar integração:\s*([^\]]+)\]\n?([\s\S]*)$/);
+  if (!match) return { connectors: [], body: text };
+
+  const rawTags = match[1] || '';
+  const body = (match[2] || '').trim();
+  const connectors: ParsedConnectorMention[] = [];
+
+  for (const part of rawTags.split(',')) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    const itemMatch = trimmed.match(/^(.+?)\s*\(([^)]+)\)$/);
+    if (itemMatch) {
+      const name = itemMatch[1].trim();
+      const slug = itemMatch[2].trim();
+      if (name && slug) connectors.push({ name, slug });
+    } else {
+      connectors.push({ name: trimmed, slug: trimmed.toLowerCase().replace(/\s+/g, '_') });
+    }
+  }
+
+  if (connectors.length === 0) return { connectors: [], body: text };
+  return { connectors, body };
 }

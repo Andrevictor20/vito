@@ -400,6 +400,7 @@ export class ChatApi {
             timestamp: m.timestamp,
             image_uri: m.imageUri,
             action_performed: m.action_performed,
+            cards: m.cards,
           })),
         }),
       });

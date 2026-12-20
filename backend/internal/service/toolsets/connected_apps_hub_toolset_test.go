@@ -239,3 +239,31 @@ func TestConnectedAppsHub_ComposioMCPRouterAndScopeGuard(t *testing.T) {
 		t.Fatalf("esperava COMPLETED com AutonomyLevel=confirmed, veio res=%#v err=%v", execOK, err)
 	}
 }
+
+func TestComposioCirclebackAliasesAndReadOnlyClassification(t *testing.T) {
+	if got := resolveComposioAlias("circleback"); got != "circleback_mcp" {
+		t.Fatalf("esperava alias circleback -> circleback_mcp, veio %q", got)
+	}
+	readSlugs := []string{
+		"CIRCLEBACK_MCP_SEARCH_MEETINGS",
+		"SEARCH_MEETINGS",
+		"GET_MEETING_NOTES",
+		"QUERY_MEETINGS",
+		"LIST_TRANSCRIPTS",
+	}
+	for _, slug := range readSlugs {
+		if !isReadOnlyComposioToolSlug(slug) {
+			t.Fatalf("esperava %s classificado como leitura", slug)
+		}
+	}
+	writeSlugs := []string{
+		"CIRCLEBACK_MCP_CREATE_MEETING",
+		"DELETE_MEETING",
+		"UPDATE_MEETING_NOTES",
+	}
+	for _, slug := range writeSlugs {
+		if isReadOnlyComposioToolSlug(slug) {
+			t.Fatalf("esperava %s classificado como escrita", slug)
+		}
+	}
+}

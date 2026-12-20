@@ -1,10 +1,13 @@
 package adkengine
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 
+	"github.com/andrevmp/vito/backend/internal/ai/sandbox"
 	"github.com/andrevmp/vito/backend/internal/domain"
 )
 
@@ -53,6 +56,7 @@ var integrationPrefixes = []struct {
 	{prefix: "airtable", meta: integrationCardMeta{Provider: "airtable", Label: "Airtable"}},
 	{prefix: "stripe", meta: integrationCardMeta{Provider: "stripe", Label: "Stripe"}},
 	{prefix: "fathom", meta: integrationCardMeta{Provider: "fathom", Label: "Fathom"}},
+	{prefix: "circleback", meta: integrationCardMeta{Provider: "circleback_mcp", Label: "Circleback"}},
 	{prefix: "composio", meta: integrationCardMeta{Provider: "composio", Label: "Integração"}},
 	{prefix: "connected_apps", meta: integrationCardMeta{Provider: "connected_app", Label: "Integração"}},
 }
@@ -193,4 +197,143 @@ func buildIntegrationFallbackCard(toolsetName, operation, status string, result 
 			"status_label": "CONCLUÍDO",
 		},
 	}, true
+}
+
+// AddCards adiciona cards ao TurnCollector evitando duplicatas por (type, id) ou (type, title).
+func (c *TurnCollector) AddCards(cards []domain.ChatCard) {
+	if c == nil || len(cards) == 0 {
+		return
+	}
+	seen := make(map[string]bool, len(c.Cards))
+	for _, existing := range c.Cards {
+		seen[chatCardDedupKey(existing)] = true
+	}
+	for _, card := range cards {
+		key := chatCardDedupKey(card)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		c.Cards = append(c.Cards, card)
+	}
+}
+
+func chatCardDedupKey(card domain.ChatCard) string {
+	t := strings.ToLower(strings.TrimSpace(card.Type))
+	if id := strings.TrimSpace(card.ID); id != "" {
+		return t + ":" + id
+	}
+	return t + ":" + strings.TrimSpace(card.Title) + ":" + strings.TrimSpace(card.Subtitle)
+}
+
+var (
+	htmlFencedBlockRe = regexp.MustCompile("(?is)```html\\s*\\n([\\s\\S]*?)```")
+	htmlTitleTagRe    = regexp.MustCompile(`(?is)<title[^>]*>(.*?)</title>`)
+	htmlTagHintRe     = regexp.MustCompile(`(?is)<(?:div|section|header|main|footer|style|script|body|h1|form|table)\b`)
+)
+
+// PromoteHTMLCodeBlockToArtifact converte automaticamente blocos ```html substanciais em um card `artifact`
+// quando a LLM despejou o código direto no texto em vez de chamar `sandbox_create_artifact`.
+func PromoteHTMLCodeBlockToArtifact(finalAnswer string, existingCards []domain.ChatCard) (string, []domain.ChatCard) {
+	if strings.TrimSpace(finalAnswer) == "" {
+		return finalAnswer, existingCards
+	}
+	for _, c := range existingCards {
+		if strings.EqualFold(strings.TrimSpace(c.Type), "artifact") {
+			return finalAnswer, existingCards
+		}
+	}
+	loc := htmlFencedBlockRe.FindStringSubmatchIndex(finalAnswer)
+	if len(loc) < 4 {
+		return finalAnswer, existingCards
+	}
+	htmlCode := strings.TrimSpace(finalAnswer[loc[2]:loc[3]])
+	low := strings.ToLower(htmlCode)
+	isFullDoc := strings.Contains(low, "<!doctype html") || strings.Contains(low, "<html")
+	isSubstantial := len(htmlCode) >= 250 && htmlTagHintRe.MatchString(htmlCode)
+	if !isFullDoc && !isSubstantial {
+		return finalAnswer, existingCards
+	}
+
+	title := "Página Interativa"
+	if tm := htmlTitleTagRe.FindStringSubmatch(htmlCode); len(tm) > 1 {
+		if clean := strings.TrimSpace(tm[1]); clean != "" {
+			title = clean
+		}
+	}
+
+	card, err := sandbox.BuildArtifactCard(sandbox.ArtifactInput{
+		Title:       title,
+		Kind:        "html",
+		Code:        htmlCode,
+		Description: "Site interativo pronto para visualização",
+	})
+	if err != nil {
+		return finalAnswer, existingCards
+	}
+
+	replacement := fmt.Sprintf("Criei o artefato interativo **%s** abaixo — toque para visualizar ou abrir em tela cheia.", title)
+	before := strings.TrimRight(finalAnswer[:loc[0]], " \t\r\n")
+	after := strings.TrimLeft(finalAnswer[loc[1]:], " \t\r\n")
+	var updated strings.Builder
+	if before != "" {
+		updated.WriteString(before)
+		updated.WriteString("\n\n")
+	}
+	updated.WriteString(replacement)
+	if after != "" {
+		updated.WriteString("\n\n")
+		updated.WriteString(after)
+	}
+	return strings.TrimSpace(updated.String()), append(existingCards, card)
+}
+
+// PersistArtifactCards salva no ArtifactStore qualquer card `artifact` que ainda não tenha `public_url`.
+func PersistArtifactCards(ctx context.Context, store *sandbox.ArtifactStore, userID, threadID string, cards []domain.ChatCard) []domain.ChatCard {
+	if store == nil || strings.TrimSpace(userID) == "" || len(cards) == 0 {
+		return cards
+	}
+	for i := range cards {
+		if !strings.EqualFold(strings.TrimSpace(cards[i].Type), "artifact") {
+			continue
+		}
+		if cards[i].Data == nil {
+			cards[i].Data = map[string]any{}
+		}
+		if pub, _ := cards[i].Data["public_url"].(string); strings.TrimSpace(pub) != "" {
+			continue
+		}
+		code, _ := cards[i].Data["code"].(string)
+		if strings.TrimSpace(code) == "" {
+			continue
+		}
+		title, _ := cards[i].Data["title"].(string)
+		if strings.TrimSpace(title) == "" {
+			title = cards[i].Title
+		}
+		kind, _ := cards[i].Data["kind"].(string)
+		desc, _ := cards[i].Data["description"].(string)
+		artID, _ := cards[i].Data["artifact_id"].(string)
+		version := 1
+		if v, ok := cards[i].Data["version"].(int); ok && v > 0 {
+			version = v
+		}
+		stored, err := store.SaveArtifact(ctx, userID, threadID, sandbox.ArtifactInput{
+			ArtifactID:  artID,
+			Title:       title,
+			Kind:        kind,
+			Code:        code,
+			Description: desc,
+			Version:     version,
+		})
+		if err != nil || stored == nil {
+			continue
+		}
+		cards[i].ID = "artifact-" + stored.ID
+		cards[i].Data["artifact_id"] = stored.ID
+		cards[i].Data["share_token"] = stored.ShareToken
+		cards[i].Data["public_url"] = stored.PublicURL
+		cards[i].Data["version"] = stored.Version
+	}
+	return cards
 }

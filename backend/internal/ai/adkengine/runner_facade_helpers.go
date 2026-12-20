@@ -360,3 +360,19 @@ func extractMessageCards(cards []domain.ChatCard) (*domain.ChatWhatsAppMessage, 
 	}
 	return waMsg, gmailMsg
 }
+
+// ToolsetBridge expõe o bridge compilado do facade para reuso sem duplicação no wiring.
+func (f *ADKLoopFacade) ToolsetBridge() *ToolsetBridge {
+	if f == nil {
+		return nil
+	}
+	return f.bridge
+}
+
+// GuardrailPlugin expõe o plugin de guardrails compartilhado pelo facade.
+func (f *ADKLoopFacade) GuardrailPlugin() *GuardrailPlugin {
+	if f == nil {
+		return nil
+	}
+	return f.guardrail
+}

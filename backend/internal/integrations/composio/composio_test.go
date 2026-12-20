@@ -217,3 +217,63 @@ func TestComposioHandlers_EndToEnd(t *testing.T) {
 		t.Fatalf("payload da sessão não deveria habilitar instant: %#v", capturedSessionBody)
 	}
 }
+
+func TestConnectedAccount_IdentityExtraction(t *testing.T) {
+	// 1. Extração de state.val.email e ignorar valores redigidos
+	var acc1 ConnectedAccount
+	raw1 := `{"id":"ca_1","user_id":"u1","status":"ACTIVE","toolkit":{"slug":"gmail"},"state":{"authScheme":"OAUTH2","val":{"email":"andre@vito.app","access_token":"REDACTED","displayName":"André"}}}`
+	if err := json.Unmarshal([]byte(raw1), &acc1); err != nil {
+		t.Fatalf("unmarshal falhou: %v", err)
+	}
+	if acc1.Email != "andre@vito.app" || acc1.AccountLabel != "andre@vito.app" {
+		t.Fatalf("esperava email andre@vito.app, veio email=%q label=%q", acc1.Email, acc1.AccountLabel)
+	}
+
+	// 2. Extração de JWT id_token quando email direto não vem
+	jwtPayload := base64.RawURLEncoding.EncodeToString([]byte(`{"email":"jwt@vito.app"}`))
+	var acc2 ConnectedAccount
+	raw2 := `{"id":"ca_2","user_id":"u1","status":"ACTIVE","toolkit":"circleback_mcp","data":{"id_token":"hdr.` + jwtPayload + `.sig","display_name":"ANDRE's workspace"}}`
+	if err := json.Unmarshal([]byte(raw2), &acc2); err != nil {
+		t.Fatalf("unmarshal jwt falhou: %v", err)
+	}
+	if acc2.Email != "jwt@vito.app" || acc2.AccountLabel != "jwt@vito.app" {
+		t.Fatalf("esperava email do id_token jwt@vito.app, veio email=%q label=%q", acc2.Email, acc2.AccountLabel)
+	}
+
+	// 3. Fallback para label legível quando não há email e ignora REDACTED / ***
+	var acc3 ConnectedAccount
+	raw3 := `{"id":"ca_3","user_id":"u1","status":"ACTIVE","toolkit":{"slug":"github"},"state":{"val":{"email":"REDACTED","login":"andrevmp"}}}`
+	if err := json.Unmarshal([]byte(raw3), &acc3); err != nil {
+		t.Fatalf("unmarshal label falhou: %v", err)
+	}
+	if acc3.Email != "" || acc3.AccountLabel != "andrevmp" {
+		t.Fatalf("esperava fallback para label andrevmp, veio email=%q label=%q", acc3.Email, acc3.AccountLabel)
+	}
+
+	// 4. HandleCatalog expõe email e account_label no JSON
+	mockAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/api/v3/connected_accounts":
+			_, _ = w.Write([]byte(`{"items":[{"id":"ca_em","user_id":"u1","status":"ACTIVE","toolkit":{"slug":"gmail"},"state":{"val":{"email":"victor@example.com"}}}]}`))
+		case "/api/v3/toolkits":
+			_, _ = w.Write([]byte(`{"items":[],"next_cursor":""}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer mockAPI.Close()
+	client := NewClient("test-key", mockAPI.Client())
+	client.SetBaseURL(mockAPI.URL)
+	h := NewHandler(client, "https://vito.rasppi.cloud", "sign-secret-key-32-bytes-minimum", "wh", nil)
+	r := chi.NewRouter()
+	h.RegisterProtectedRoutes(r)
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, withAuthUser(httptest.NewRequest(http.MethodGet, "/integrations/composio/catalog", nil), "u1"))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("catalog retornou %d", rec.Code)
+	}
+	if !strings.Contains(rec.Body.String(), `"email":"victor@example.com"`) || !strings.Contains(rec.Body.String(), `"account_label":"victor@example.com"`) {
+		t.Fatalf("esperava email e account_label no catálogo, veio %s", rec.Body.String())
+	}
+}

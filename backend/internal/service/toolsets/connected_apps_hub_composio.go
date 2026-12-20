@@ -60,6 +60,9 @@ var composioProviderAliases = map[string]string{
 	"slides":           "googleslides",
 	"apresentacao":     "googleslides",
 	"apresentação":     "googleslides",
+	"circleback":       "circleback_mcp",
+	"fathom":           "fathom",
+	"meet":             "googlemeet",
 }
 
 func resolveComposioAlias(term string) string {
@@ -78,7 +81,11 @@ var composioWriteSlugTokens = []string{
 
 var composioReadSlugTokens = []string{
 	"_FETCH", "_LIST", "_GET", "_SEARCH", "_FIND", "_READ",
-	"_CHECK", "_RETRIEVE", "_COUNT",
+	"_CHECK", "_RETRIEVE", "_COUNT", "_QUERY", "_TRANSCRIPT", "_MEETINGS",
+}
+
+var composioReadSlugPrefixes = []string{
+	"SEARCH_", "LIST_", "GET_", "FETCH_", "FIND_", "READ_", "QUERY_", "RETRIEVE_",
 }
 
 // isReadOnlyComposioToolSlug retorna true apenas quando o slug da ferramenta é inequivocamente de leitura.
@@ -90,6 +97,11 @@ func isReadOnlyComposioToolSlug(slug string) bool {
 	for _, tok := range composioWriteSlugTokens {
 		if strings.Contains(upper, tok) {
 			return false
+		}
+	}
+	for _, pref := range composioReadSlugPrefixes {
+		if strings.HasPrefix(upper, pref) {
+			return true
 		}
 	}
 	for _, tok := range composioReadSlugTokens {

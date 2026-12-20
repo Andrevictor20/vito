@@ -114,17 +114,25 @@ func (s *CommuteService) SetGoogleDailyLimit(limit int) {
 // RoundLocationKey normaliza endereços ou arredonda coordenadas "lat,lng" para 3 casas decimais (~110m).
 func RoundLocationKey(raw string) string {
 	trimmed := strings.TrimSpace(raw)
-	parts := strings.Split(trimmed, ",")
-	if len(parts) == 2 {
-		lat, err1 := strconv.ParseFloat(strings.TrimSpace(parts[0]), 64)
-		lng, err2 := strconv.ParseFloat(strings.TrimSpace(parts[1]), 64)
-		if err1 == nil && err2 == nil {
-			rLat := math.Round(lat*1000) / 1000
-			rLng := math.Round(lng*1000) / 1000
-			return fmt.Sprintf("%.3f,%.3f", rLat, rLng)
-		}
+	if lat, lng, ok := parseLatLngPair(trimmed); ok {
+		rLat := math.Round(lat*1000) / 1000
+		rLng := math.Round(lng*1000) / 1000
+		return fmt.Sprintf("%.3f,%.3f", rLat, rLng)
 	}
 	return strings.ToLower(trimmed)
+}
+
+func parseLatLngPair(raw string) (float64, float64, bool) {
+	parts := strings.Split(strings.TrimSpace(raw), ",")
+	if len(parts) != 2 {
+		return 0, 0, false
+	}
+	lat, err1 := strconv.ParseFloat(strings.TrimSpace(parts[0]), 64)
+	lng, err2 := strconv.ParseFloat(strings.TrimSpace(parts[1]), 64)
+	if err1 != nil || err2 != nil {
+		return 0, 0, false
+	}
+	return lat, lng, true
 }
 
 // CheckRoute consulta o tempo de trânsito entre origem e destino usando L1 -> L2 -> Routes API v2.
@@ -149,6 +157,16 @@ func (s *CommuteService) CheckRoute(ctx context.Context, userID, origin, destina
 
 	// 2. Cache L2 em SQLite
 	if est, ok := s.loadFromL2(ctx, cacheKey, now); ok {
+		est.Origin = origin
+		est.Destination = destination
+		if lat, lng, okCoords := parseLatLngPair(origin); okCoords {
+			est.OriginLat = lat
+			est.OriginLng = lng
+		}
+		if lat, lng, okCoords := parseLatLngPair(destination); okCoords {
+			est.DestLat = lat
+			est.DestLng = lng
+		}
 		s.saveToL1(cacheKey, *est, now.Add(s.cacheTTL))
 		return est, nil
 	}

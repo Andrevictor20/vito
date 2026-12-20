@@ -11,6 +11,10 @@ import { ProtoUiIcon, type ProtoUiIconName } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
 import { hapticFeedback } from '../../../theme/motion';
 import type { ConnectorMentionItem } from '../utils/chatConnectorMention';
+import { VitoGlassSurface } from '../../../components/glass';
+import { getFloatingSurfaceShadow } from '../../../theme/surfaces';
+import { v5Radii } from '../../../theme/tokens';
+import { IntegrationAppIcon } from '../../profile/components/IntegrationAppIcon';
 import { attachMenuStyles as styles } from './ChatAttachmentSheet.styles';
 
 export type ChatAttachmentOption = 'camera' | 'gallery' | 'file' | 'connectors' | 'integrations';
@@ -63,7 +67,6 @@ export const ChatAttachmentSheet: React.FC<ChatAttachmentSheetProps> = ({
   if (!visible) return null;
 
   const connectedList = connectors.filter((c) => c.connected);
-  const surfaceBg = isDark ? '#242426' : '#FFFFFF';
 
   const handlePressOption = (id: ChatAttachmentOption) => {
     hapticFeedback.light();
@@ -84,11 +87,10 @@ export const ChatAttachmentSheet: React.FC<ChatAttachmentSheetProps> = ({
           accessibilityLabel="Fechar menu de anexos"
         />
 
-        <View
-          style={[
-            styles.popover,
-            { backgroundColor: surfaceBg, borderColor: colors.hairline },
-          ]}
+        <VitoGlassSurface
+          variant="sheet"
+          borderRadius={v5Radii.sheet}
+          style={[styles.popover, getFloatingSurfaceShadow(isDark)]}
         >
           {showConnectors ? (
             <>
@@ -117,11 +119,12 @@ export const ChatAttachmentSheet: React.FC<ChatAttachmentSheetProps> = ({
                       }}
                       activeOpacity={0.7}
                     >
-                      <View
-                        style={[
-                          styles.dot,
-                          { backgroundColor: colors.accents?.emerald || '#10b981' },
-                        ]}
+                      <IntegrationAppIcon
+                        id={c.id}
+                        name={c.name}
+                        logo={c.logo}
+                        color={c.color || colors.acc}
+                        size={18}
                       />
                       <Text style={[styles.rowLabel, { color: colors.ink }]} numberOfLines={1}>
                         {c.name}
@@ -141,7 +144,9 @@ export const ChatAttachmentSheet: React.FC<ChatAttachmentSheetProps> = ({
                 }}
                 activeOpacity={0.7}
               >
-                <ProtoUiIcon name="tune" size={18} color={colors.muted} />
+                <View style={[styles.iconBadge, { backgroundColor: colors.glassTintChip }]}>
+                  <ProtoUiIcon name="tune" size={17} color={colors.muted} />
+                </View>
                 <Text style={[styles.rowLabel, { color: colors.muted }]}>Gerenciar integrações</Text>
               </TouchableOpacity>
             </>
@@ -156,7 +161,9 @@ export const ChatAttachmentSheet: React.FC<ChatAttachmentSheetProps> = ({
                   accessibilityRole="button"
                   accessibilityLabel={opt.title}
                 >
-                  <ProtoUiIcon name={opt.icon} size={20} color={colors.ink} />
+                  <View style={[styles.iconBadge, { backgroundColor: colors.glassTintChip }]}>
+                    <ProtoUiIcon name={opt.icon} size={18} color={colors.ink} />
+                  </View>
                   <Text style={[styles.rowLabel, { color: colors.ink }]}>{opt.title}</Text>
                 </TouchableOpacity>
               ))}
@@ -170,7 +177,9 @@ export const ChatAttachmentSheet: React.FC<ChatAttachmentSheetProps> = ({
                   accessibilityRole="button"
                   accessibilityLabel={opt.title}
                 >
-                  <ProtoUiIcon name={opt.icon} size={20} color={colors.ink} />
+                  <View style={[styles.iconBadge, { backgroundColor: colors.glassTintChip }]}>
+                    <ProtoUiIcon name={opt.icon} size={18} color={colors.ink} />
+                  </View>
                   <Text style={[styles.rowLabel, { color: colors.ink }]}>{opt.title}</Text>
                   {opt.id === 'connectors' && connectedList.length > 0 && (
                     <Text style={[styles.rowMeta, { color: colors.muted }]}>
@@ -181,7 +190,7 @@ export const ChatAttachmentSheet: React.FC<ChatAttachmentSheetProps> = ({
               ))}
             </>
           )}
-        </View>
+        </VitoGlassSurface>
       </View>
     </Modal>
   );

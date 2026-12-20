@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 
 export interface InteractiveRouteMapCanvasProps {
@@ -10,19 +10,38 @@ export interface InteractiveRouteMapCanvasProps {
 export const InteractiveRouteMapCanvas: React.FC<InteractiveRouteMapCanvasProps> = ({
   html,
   height,
-}) => (
-  <WebView
-    originWhitelist={['*']}
-    source={{ html }}
-    style={[styles.webview, { height }]}
-    javaScriptEnabled
-    domStorageEnabled
-    nestedScrollEnabled
-    scrollEnabled={false}
-    showsHorizontalScrollIndicator={false}
-    showsVerticalScrollIndicator={false}
-  />
-);
+}) => {
+  if (Platform.OS === 'web') {
+    return (
+      <View style={[styles.webview, { height, overflow: 'hidden' }]}>
+        {React.createElement('iframe', {
+          srcDoc: html,
+          title: 'Mapa da rota',
+          sandbox: 'allow-scripts allow-same-origin',
+          style: {
+            width: '100%',
+            height: '100%',
+            border: 'none',
+            display: 'block',
+          },
+        })}
+      </View>
+    );
+  }
+  return (
+    <WebView
+      originWhitelist={['*']}
+      source={{ html }}
+      style={[styles.webview, { height }]}
+      javaScriptEnabled
+      domStorageEnabled
+      nestedScrollEnabled
+      scrollEnabled={false}
+      showsHorizontalScrollIndicator={false}
+      showsVerticalScrollIndicator={false}
+    />
+  );
+};
 
 const styles = StyleSheet.create({
   webview: {

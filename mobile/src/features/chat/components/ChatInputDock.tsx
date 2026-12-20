@@ -37,6 +37,7 @@ import {
   type ConnectorMentionItem,
 } from '../utils/chatConnectorMention';
 import { ChatConnectorPopover } from './ChatConnectorPopover';
+import { IntegrationAppIcon } from '../../profile/components/IntegrationAppIcon';
 import { chatInputDockStyles as styles } from './ChatInputDock.styles';
 
 export interface ChatInputDockRef {
@@ -247,7 +248,13 @@ export const ChatInputDock = forwardRef<ChatInputDockRef, ChatInputDockProps>(
                   { backgroundColor: colors.glassTintChip, borderColor: colors.glassStroke },
                 ]}
               >
-                <View style={[styles.connDot, { backgroundColor: colors.accents?.emerald || '#10b981' }]} />
+                <IntegrationAppIcon
+                  id={c.id}
+                  name={c.name}
+                  logo={c.logo}
+                  color={c.color || colors.acc}
+                  size={14}
+                />
                 <Text style={[styles.filePillText, { color: colors.ink }]} numberOfLines={1}>
                   @{c.name}
                 </Text>
