@@ -290,16 +290,18 @@ const ChatMessageBubbleComponent: React.FC<ChatMessageBubbleProps> = ({
             </View>
           )}
 
-          {/* Barra de Ações Minimalista Estilo Claude / Gemini */}
-          <ChatMessageActionBar
-            messageId={message.id}
-            messageText={message.text}
-            timestamp={message.timestamp}
-            modelUsed={message.modelUsed}
-            onPlayAudio={onPlayAudio}
-            isPlayingAudio={isPlayingAudio}
-            disabled={disabled}
-          />
+          {/* Barra de Ações Minimalista Estilo Claude / Gemini (oculta enquanto streaming sem texto) */}
+          {!(message.id.startsWith('vito-stream-') && displayText.trim().length === 0) && (
+            <ChatMessageActionBar
+              messageId={message.id}
+              messageText={message.text}
+              timestamp={message.timestamp}
+              modelUsed={message.modelUsed}
+              onPlayAudio={onPlayAudio}
+              isPlayingAudio={isPlayingAudio}
+              disabled={disabled}
+            />
+          )}
         </View>
       )}
     </View>

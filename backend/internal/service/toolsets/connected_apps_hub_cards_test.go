@@ -56,8 +56,8 @@ func TestExtractHubOutcomeCards_GmailInboxAndWriteAndIntegration(t *testing.T) {
 	if strings.Contains(snip, "<") || strings.Contains(snip, "&amp;") || strings.Contains(snip, "https://") {
 		t.Fatalf("snippet ainda contém HTML/entidade/URL longa: %q", snip)
 	}
-	if emails[0]["date"] != "20/12 18:30" {
-		t.Fatalf("data formatada inesperada: %q", emails[0]["date"])
+	if emails[0]["date"] != "20/12 15:30" {
+		t.Fatalf("data formatada inesperada (esperava BRT 20/12 15:30): %q", emails[0]["date"])
 	}
 
 	// 2. GMAIL_SEND_EMAIL gera card gmail
@@ -79,21 +79,74 @@ func TestExtractHubOutcomeCards_GmailInboxAndWriteAndIntegration(t *testing.T) {
 		t.Fatalf("esperava card gmail para envio, obteve %+v", sendCards)
 	}
 
-	// 3. Integração genérica (Notion) gera card integration sem JSON bruto
+	// 3. Leitura genérica (Notion/Drive) NÃO deve gerar card ruidoso "Ação concluída" / "Atualizado no"
+	readCards := extractHubOutcomeCards(
+		[]hubCallOutcome{{ActionID: "composio:COMPOSIO_MULTI_EXECUTE_TOOL", Result: map[string]any{"raw": `{"secret":1}`}}},
+		[]hubInvokeCall{{
+			ActionID: "composio:COMPOSIO_MULTI_EXECUTE_TOOL",
+			Params: map[string]any{
+				"tools": []any{
+					map[string]any{"tool_slug": "NOTION_SEARCH_PAGES"},
+					map[string]any{"tool_slug": "GOOGLEDRIVE_FIND_FILE"},
+				},
+			},
+		}},
+	)
+	if len(readCards) != 0 {
+		t.Fatalf("não esperava card ruidoso em leitura Notion/Drive, obteve %+v", readCards)
+	}
+
+	// 3b. Escrita bem-sucedida (Notion) gera card integration sem JSON bruto
 	intCards := extractHubOutcomeCards(
 		[]hubCallOutcome{{ActionID: "composio:COMPOSIO_MULTI_EXECUTE_TOOL", Result: map[string]any{"raw": `{"secret":1}`}}},
 		[]hubInvokeCall{{
 			ActionID: "composio:COMPOSIO_MULTI_EXECUTE_TOOL",
 			Params: map[string]any{
-				"tools": []any{map[string]any{"tool_slug": "NOTION_SEARCH_PAGES"}},
+				"tools": []any{map[string]any{"tool_slug": "NOTION_CREATE_PAGE"}},
 			},
 		}},
 	)
 	if len(intCards) != 1 || intCards[0].Type != "integration" || intCards[0].ActionValue != "notion" {
-		t.Fatalf("esperava card integration para notion, obteve %+v", intCards)
+		t.Fatalf("esperava card integration para notion write, obteve %+v", intCards)
 	}
 	if strings.HasPrefix(strings.TrimSpace(intCards[0].Subtitle), "{") {
 		t.Fatalf("subtítulo não pode conter JSON bruto: %q", intCards[0].Subtitle)
+	}
+
+	// 3c. Sub-tool com response.successful=false (ex.: Notion 401) NÃO pode emitir card CONCLUÍDO
+	failedSubCards := extractHubOutcomeCards(
+		[]hubCallOutcome{{
+			ActionID: "composio:COMPOSIO_MULTI_EXECUTE_TOOL",
+			Result: map[string]any{
+				"content": []any{
+					map[string]any{
+						"type": "text",
+						"text": `{"data":{"results":[{"tool_slug":"NOTION_CREATE_PAGE","response":{"successful":false,"error":"401 unauthorized"}}]}}`,
+					},
+				},
+			},
+		}},
+		[]hubInvokeCall{{
+			ActionID: "composio:COMPOSIO_MULTI_EXECUTE_TOOL",
+			Params: map[string]any{
+				"tools": []any{map[string]any{"tool_slug": "NOTION_CREATE_PAGE"}},
+			},
+		}},
+	)
+	if len(failedSubCards) != 0 {
+		t.Fatalf("sub-tool com erro não pode emitir card CONCLUÍDO, obteve %+v", failedSubCards)
+	}
+
+	// 3d. _WHO_AM_I é read-only e GOOGLEDRIVE_FIND_FILE recebe trashed = false por padrão
+	if !isReadOnlyComposioToolSlug("GITHUB_WHO_AM_I") || !isReadOnlyComposioToolSlug("LINKEDIN_WHO_AM_I") {
+		t.Fatal("esperava _WHO_AM_I classificado como read-only")
+	}
+	driveParams := normalizeComposioMultiExecuteParams("COMPOSIO_MULTI_EXECUTE_TOOL", map[string]any{
+		"tools": []any{map[string]any{"tool_slug": "GOOGLEDRIVE_FIND_FILE", "arguments": map[string]any{}}},
+	})
+	driveArgs := driveParams["tools"].([]any)[0].(map[string]any)["arguments"].(map[string]any)
+	if driveArgs["q"] != "trashed = false" {
+		t.Fatalf("esperava trashed = false padrão em GOOGLEDRIVE_FIND_FILE, obteve %#v", driveArgs["q"])
 	}
 
 	// 4. Meta-tools de descoberta e erros não emitem cards

@@ -5,9 +5,17 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/andrevmp/vito/backend/internal/domain"
 )
+
+var defaultDisplayLocation = func() *time.Location {
+	if loc, err := time.LoadLocation("America/Sao_Paulo"); err == nil {
+		return loc
+	}
+	return time.FixedZone("BRT", -3*3600)
+}()
 
 type hubCallOutcome struct {
 	ActionID string `json:"action_id"`
@@ -105,13 +113,102 @@ func extractMultiExecuteTools(params map[string]any) []hubSubToolCall {
 }
 
 func extractCardsForSubTools(subTools []hubSubToolCall, result any) []domain.ChatCard {
+	parsedResults := extractMultiExecuteResultItems(result)
 	var cards []domain.ChatCard
-	for _, st := range subTools {
-		if card, ok := extractCardForAction(st.Slug, st.Params, result); ok {
+	for idx, st := range subTools {
+		subRes := result
+		if len(parsedResults) > 0 {
+			if item, found := findSubToolResultItem(parsedResults, idx, st.Slug); found {
+				if isSubToolResultFailed(item) {
+					continue
+				}
+				subRes = item
+			}
+		}
+		if card, ok := extractCardForAction(st.Slug, st.Params, subRes); ok {
 			cards = append(cards, card)
 		}
 	}
 	return cards
+}
+
+func extractMultiExecuteResultItems(result any) []map[string]any {
+	var found []map[string]any
+	var walk func(node any, depth int)
+	walk = func(node any, depth int) {
+		if len(found) > 0 || node == nil || depth > 8 {
+			return
+		}
+		switch v := node.(type) {
+		case string:
+			trimmed := strings.TrimSpace(v)
+			if strings.HasPrefix(trimmed, "{") || strings.HasPrefix(trimmed, "[") {
+				var decoded any
+				if json.Unmarshal([]byte(trimmed), &decoded) == nil {
+					walk(decoded, depth+1)
+				}
+			}
+		case map[string]any:
+			if raw, ok := v["results"].([]any); ok && len(raw) > 0 {
+				items := make([]map[string]any, 0, len(raw))
+				for _, r := range raw {
+					if m, ok := r.(map[string]any); ok {
+						items = append(items, m)
+					}
+				}
+				if len(items) > 0 {
+					found = items
+					return
+				}
+			}
+			for _, key := range []string{"data", "content", "text", "response"} {
+				if child, ok := v[key]; ok {
+					walk(child, depth+1)
+				}
+			}
+		case []any:
+			for _, item := range v {
+				walk(item, depth+1)
+			}
+		}
+	}
+	walk(result, 0)
+	return found
+}
+
+func findSubToolResultItem(items []map[string]any, idx int, slug string) (map[string]any, bool) {
+	upperSlug := strings.ToUpper(strings.TrimSpace(slug))
+	for _, it := range items {
+		if ts, ok := it["tool_slug"].(string); ok && strings.ToUpper(strings.TrimSpace(ts)) == upperSlug {
+			return it, true
+		}
+	}
+	if idx >= 0 && idx < len(items) {
+		return items[idx], true
+	}
+	return nil, false
+}
+
+func isSubToolResultFailed(item map[string]any) bool {
+	if item == nil {
+		return false
+	}
+	if errVal, exists := item["error"]; exists && errVal != nil {
+		if s, ok := errVal.(string); !ok || strings.TrimSpace(s) != "" {
+			return true
+		}
+	}
+	if resp, ok := item["response"].(map[string]any); ok {
+		if succ, exists := resp["successful"].(bool); exists && !succ {
+			return true
+		}
+		if errVal, exists := resp["error"]; exists && errVal != nil {
+			if s, ok := errVal.(string); !ok || strings.TrimSpace(s) != "" {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func extractCardForAction(actionID string, params map[string]any, result any) (domain.ChatCard, bool) {
@@ -167,18 +264,26 @@ func extractCardForAction(actionID string, params map[string]any, result any) (d
 		}, true
 	}
 
-	// 3. Google Docs / Sheets / Drive
+	// 3. Leituras genéricas (não-Gmail) não emitem card ruidoso "Atualizado no..." / "Ação concluída no..."
+	if isReadOnlyComposioToolSlug(upper) {
+		return domain.ChatCard{}, false
+	}
+
+	// 4. Google Docs / Sheets / Drive / Slides (apenas ações de escrita)
 	if strings.Contains(upper, "GOOGLEDOCS_") {
 		return buildWorkspaceHubCard("gdocs", "Google Docs", "google_drive", params, result), true
 	}
 	if strings.Contains(upper, "GOOGLESHEETS_") {
 		return buildWorkspaceHubCard("gsheets", "Google Sheets", "google_drive", params, result), true
 	}
+	if strings.Contains(upper, "GOOGLESLIDES_") {
+		return buildWorkspaceHubCard("integration", "Google Slides", "googleslides", params, result), true
+	}
 	if strings.Contains(upper, "GOOGLEDRIVE_") {
 		return buildWorkspaceHubCard("integration", "Google Drive", "google_drive", params, result), true
 	}
 
-	// 4. Outras integrações conectadas
+	// 5. Outras integrações conectadas (apenas ações de escrita)
 	provider, label := detectHubIntegrationProvider(upper)
 	if provider == "" {
 		return domain.ChatCard{}, false
@@ -379,7 +484,12 @@ func formatShortEmailDate(raw string) string {
 	if s == "" {
 		return ""
 	}
-	// ISO-8601 (ex.: 2026-12-20T18:30:00Z) -> 20/12 18:30
+	// RFC3339 / ISO-8601 com timezone (ex.: 2026-12-21T03:02:06Z) -> converte p/ BRT (America/Sao_Paulo)
+	for _, layout := range []string{time.RFC3339Nano, time.RFC3339} {
+		if t, err := time.Parse(layout, s); err == nil {
+			return t.In(defaultDisplayLocation).Format("02/01 15:04")
+		}
+	}
 	if len(s) >= 16 && s[4] == '-' && s[7] == '-' && (s[10] == 'T' || s[10] == ' ') {
 		return fmt.Sprintf("%s/%s %s", s[8:10], s[5:7], s[11:16])
 	}

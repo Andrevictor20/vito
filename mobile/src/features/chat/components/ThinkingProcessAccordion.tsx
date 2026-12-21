@@ -67,7 +67,7 @@ export const ThinkingProcessAccordion: React.FC<ThinkingProcessAccordionProps> =
   const summaryLabel = summaryParts.join(' · ') || 'Etapas concluídas';
 
   return (
-    <View style={styles.wrapper}>
+    <View style={styles.wrapper} collapsable={false}>
       <TouchableOpacity
         style={styles.headerRow}
         onPress={() => {
@@ -100,7 +100,7 @@ export const ThinkingProcessAccordion: React.FC<ThinkingProcessAccordionProps> =
       </TouchableOpacity>
 
       {expanded && (
-        <View style={[styles.guideBlock, { borderLeftColor: colors.hairline || colors.line }]}>
+        <View style={[styles.guideBlock, { borderLeftColor: colors.hairline || colors.line }]} collapsable={false}>
           {hasReasoning && (
             <Text style={[styles.reasoningText, { color: colors.muted }]}>
               {reasoning!.trim()}
@@ -138,10 +138,11 @@ export const ThinkingProcessAccordion: React.FC<ThinkingProcessAccordionProps> =
 
 const styles = StyleSheet.create({
   wrapper: {
-    alignSelf: 'flex-start',
+    width: '100%',
+    alignSelf: 'stretch',
+    overflow: 'hidden',
     marginTop: 2,
     marginBottom: 8,
-    maxWidth: '100%',
   },
   headerRow: {
     minHeight: 44,

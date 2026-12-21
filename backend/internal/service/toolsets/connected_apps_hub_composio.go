@@ -82,6 +82,7 @@ var composioWriteSlugTokens = []string{
 var composioReadSlugTokens = []string{
 	"_FETCH", "_LIST", "_GET", "_SEARCH", "_FIND", "_READ",
 	"_CHECK", "_RETRIEVE", "_COUNT", "_QUERY", "_TRANSCRIPT", "_MEETINGS",
+	"_WHO_AM_I",
 }
 
 var composioReadSlugPrefixes = []string{
@@ -155,7 +156,8 @@ func normalizeComposioMultiExecuteParams(actionName string, params map[string]an
 		if strings.TrimSpace(slug) == "" {
 			slug, _ = m["name"].(string)
 		}
-		if !strings.EqualFold(strings.TrimSpace(slug), "CIRCLEBACK_MCP_SEARCH_MEETINGS") {
+		slugUpper := strings.ToUpper(strings.TrimSpace(slug))
+		if slugUpper != "CIRCLEBACK_MCP_SEARCH_MEETINGS" && slugUpper != "GOOGLEDRIVE_FIND_FILE" {
 			continue
 		}
 		args, ok := m["arguments"].(map[string]any)
@@ -163,8 +165,24 @@ func normalizeComposioMultiExecuteParams(actionName string, params map[string]an
 			args = make(map[string]any)
 			m["arguments"] = args
 		}
-		if val, exists := args["pageIndex"]; !exists || val == nil {
-			args["pageIndex"] = 0
+		if slugUpper == "CIRCLEBACK_MCP_SEARCH_MEETINGS" {
+			if val, exists := args["pageIndex"]; !exists || val == nil {
+				args["pageIndex"] = 0
+			}
+			continue
+		}
+		if slugUpper == "GOOGLEDRIVE_FIND_FILE" {
+			qRaw, _ := args["q"].(string)
+			qTrim := strings.TrimSpace(qRaw)
+			if qTrim == "" {
+				args["q"] = "trashed = false"
+			} else if !strings.Contains(strings.ToLower(qTrim), "trashed") {
+				if strings.Contains(strings.ToLower(qTrim), " or ") {
+					args["q"] = "(" + qTrim + ") and trashed = false"
+				} else {
+					args["q"] = qTrim + " and trashed = false"
+				}
+			}
 		}
 	}
 	return params
