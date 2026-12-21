@@ -462,4 +462,31 @@ export class ChatApi {
       body: JSON.stringify({ voice }),
     });
   }
+
+  async listArtifacts(): Promise<SavedArtifactItem[]> {
+    const res = await this.client.request<{ items?: SavedArtifactItem[] }>('/api/v1/artifacts', {
+      method: 'GET',
+    });
+    return Array.isArray(res?.items) ? res.items : [];
+  }
+
+  async deleteArtifact(id: string): Promise<void> {
+    await this.client.request<void>(`/api/v1/artifacts/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+  }
+}
+
+export interface SavedArtifactItem {
+  id: string;
+  thread_id?: string;
+  share_token: string;
+  title: string;
+  kind: string;
+  code: string;
+  description?: string;
+  version: number;
+  public_url: string;
+  created_at: string;
+  updated_at: string;
 }

@@ -135,10 +135,18 @@ func buildRouteMapCard(est *RouteEstimate, leaveAt string) domain.ChatCard {
 	return domain.ChatCard{
 		ID:       id,
 		Type:     "route_map",
-		Title:    fmt.Sprintf("%s → %s", est.Origin, est.Destination),
+		Title:    fmt.Sprintf("%s → %s", formatOriginLabel(est.Origin), est.Destination),
 		Subtitle: est.Summary,
 		Data:     data,
 	}
+}
+
+func formatOriginLabel(origin string) string {
+	trimmed := strings.TrimSpace(origin)
+	if _, _, ok := parseLatLngPair(trimmed); ok {
+		return "Sua localização"
+	}
+	return trimmed
 }
 
 func isCurrentLocationAlias(raw string) bool {

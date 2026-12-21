@@ -104,7 +104,8 @@ export const integrationDetailStyles = StyleSheet.create({
   },
   accountTitle: {
     fontFamily: 'Geist_600SemiBold',
-    fontSize: 14,
+    fontSize: 13,
+    flexShrink: 1,
   },
   accountSubRow: {
     flexDirection: 'row',

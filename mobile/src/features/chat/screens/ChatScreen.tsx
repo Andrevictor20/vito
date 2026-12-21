@@ -16,6 +16,7 @@ import { buildPromptWithConnectors } from '../utils/chatConnectorMention';
 import { useChatAttachmentsAndConnectors } from '../hooks/useChatAttachmentsAndConnectors';
 import { ChatEmptyWelcome } from '../components/ChatEmptyWelcome';
 import { ChatHistoryDrawer } from '../components/ChatHistoryDrawer';
+import { ArtifactsLibraryModal } from '../components/ArtifactsLibraryModal';
 import { ChatInputDock, ChatInputDockRef } from '../components/ChatInputDock';
 import {
   ChatMascotAndActionsOverlays,
@@ -106,6 +107,7 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
     } = useChatAttachmentsAndConnectors(loading, ImagePickerModule, clearSelectedImage);
     const [attachSheetVisible, setAttachSheetVisible] = useState(false);
     const [historyVisible, setHistoryVisible] = useState(false);
+    const [artifactsModalVisible, setArtifactsModalVisible] = useState(false);
     const [mascotStudioVisible, setMascotStudioVisible] = useState(false);
     const [thinkMore, setThinkMore] = useState(false);
     const [actionsSheetVisible, setActionsSheetVisible] = useState(false);
@@ -457,6 +459,12 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
           onSelectConversation={switchConversation}
           onDeleteConversation={deleteConversation}
           onTogglePin={togglePinConversation}
+          onOpenArtifacts={() => setArtifactsModalVisible(true)}
+        />
+
+        <ArtifactsLibraryModal
+          visible={artifactsModalVisible}
+          onClose={() => setArtifactsModalVisible(false)}
         />
 
         <ModelPickerSheet

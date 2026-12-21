@@ -333,12 +333,12 @@ func (c *Client) CreateToolRouterSession(ctx context.Context, userID string, ena
 	body := map[string]any{
 		"user_id": strings.TrimSpace(userID),
 		"toolkits": map[string]any{
-			"enabled": enabledToolkits,
+			"enable": enabledToolkits,
 		},
 		"manage_connections": map[string]any{
-			"enabled":                    true,
-			"callback_url":               strings.TrimSpace(callbackURL),
-			"enable_connection_removal":  true,
+			"enable":                      true,
+			"callback_url":                strings.TrimSpace(callbackURL),
+			"enable_connection_removal":   true,
 			"enable_wait_for_connections": false,
 		},
 	}

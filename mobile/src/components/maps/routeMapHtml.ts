@@ -51,9 +51,10 @@ export function buildRouteMapHtml(data: RouteMapData, isDark: boolean): string {
     leaveAt: data.leaveAt || '',
   });
 
-  const tileUrl = isDark
-    ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-    : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+  const tileUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+  const tileFilterCss = isDark
+    ? '.leaflet-tile-pane { filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(88%); }'
+    : '';
   const bg = isDark ? '#121316' : '#eff3f8';
   const ink = isDark ? '#f5f6f8' : '#111827';
   const muted = isDark ? '#9aa0aa' : '#6b7280';
@@ -70,6 +71,7 @@ export function buildRouteMapHtml(data: RouteMapData, isDark: boolean): string {
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <style>
   html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: ${bg}; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; overflow: hidden; }
+  ${tileFilterCss}
   .leaflet-control-attribution { font-size: 9px !important; opacity: 0.55; background: transparent !important; color: ${muted} !important; }
   .leaflet-control-attribution a { color: ${muted} !important; }
   .leaflet-control-zoom { border: 1px solid ${pillBorder} !important; border-radius: 12px !important; overflow: hidden; box-shadow: 0 4px 14px rgba(0,0,0,0.15) !important; }

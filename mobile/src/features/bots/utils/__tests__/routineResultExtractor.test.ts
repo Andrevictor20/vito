@@ -127,7 +127,8 @@ describe('routineResultExtractor + formatRoutineCategoryPt + routeMapHtml', () =
       true
     );
     assert.ok(html.includes('unpkg.com/leaflet@1.9.4'));
-    assert.ok(html.includes('dark_all'));
+    assert.ok(html.includes('tile.openstreetmap.org'));
+    assert.ok(html.includes('invert(100%)'));
     assert.ok(!html.includes('Av Paulista </script> 1000'));
     assert.ok(html.includes('\\u003c/script\\u003e'));
 

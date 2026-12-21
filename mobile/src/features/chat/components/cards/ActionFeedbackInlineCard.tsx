@@ -52,7 +52,7 @@ const FEEDBACK_SPECS: Record<ActionFeedbackCardType, FeedbackCardStyleSpec> = {
   },
   event: {
     icon: 'calendar-today',
-    eyebrow: 'AGENDA · ADICIONADO',
+    eyebrow: 'AGENDA',
     defaultTitle: 'Compromisso agendado',
     actionLabel: 'Abrir agenda',
     targetTab: 'calendar',

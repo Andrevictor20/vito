@@ -5,7 +5,7 @@ export const attachMenuStyles = StyleSheet.create({
     flex: 1,
     justifyContent: 'flex-end',
     paddingHorizontal: 16,
-    paddingBottom: 120,
+    paddingBottom: 178,
   },
   backdrop: {
     ...StyleSheet.absoluteFill,

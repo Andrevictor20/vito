@@ -216,6 +216,14 @@ func TestComposioHandlers_EndToEnd(t *testing.T) {
 	if _, hasInstant := capturedSessionBody["instant"]; hasInstant {
 		t.Fatalf("payload da sessão não deveria habilitar instant: %#v", capturedSessionBody)
 	}
+	tkCfg, _ := capturedSessionBody["toolkits"].(map[string]any)
+	if tkCfg == nil || tkCfg["enable"] == nil || tkCfg["enabled"] != nil {
+		t.Fatalf("payload toolkits deve usar 'enable' (API v3.1), veio: %#v", capturedSessionBody["toolkits"])
+	}
+	mcCfg, _ := capturedSessionBody["manage_connections"].(map[string]any)
+	if mcCfg == nil || mcCfg["enable"] != true || mcCfg["enabled"] != nil {
+		t.Fatalf("payload manage_connections deve usar 'enable' (API v3.1), veio: %#v", capturedSessionBody["manage_connections"])
+	}
 }
 
 func TestConnectedAccount_IdentityExtraction(t *testing.T) {

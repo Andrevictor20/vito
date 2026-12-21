@@ -224,4 +224,8 @@ func TestCommuteService_GooglePrimaryAndTomTomFallback(t *testing.T) {
 	if !ok || lat != -2.5391 || lng != -44.2829 {
 		t.Fatalf("parseLatLngPair falhou: %v %v %v", lat, lng, ok)
 	}
+	gpsCard := buildRouteMapCard(&RouteEstimate{Origin: "-2.541446,-44.234892", Destination: "Shopping da Ilha", Summary: "22 min"}, "")
+	if gpsCard.Title != "Sua localização → Shopping da Ilha" {
+		t.Fatalf("esperava título amigável para origem GPS, veio %q", gpsCard.Title)
+	}
 }

@@ -211,6 +211,12 @@ export class ApiService extends ApiClient {
   sendMessageFeedback(messageId: string, rating: 'like' | 'dislike', content?: string): Promise<void> {
     return this.chatApi.sendMessageFeedback(messageId, rating, content);
   }
+  listArtifacts(): Promise<import('../../features/chat/services/chatApi').SavedArtifactItem[]> {
+    return this.chatApi.listArtifacts();
+  }
+  deleteArtifact(id: string): Promise<void> {
+    return this.chatApi.deleteArtifact(id);
+  }
 
   voiceTTS(
     text: string,

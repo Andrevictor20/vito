@@ -48,6 +48,7 @@ interface ChatHistoryDrawerProps {
   onTogglePin?: (id: string) => void;
   pendingCount?: number;
   onRetrySync?: () => void;
+  onOpenArtifacts?: () => void;
 }
 
 const PANEL_WIDTH = Math.min(Dimensions.get('window').width * 0.86, 340);
@@ -62,6 +63,7 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
   onTogglePin,
   pendingCount,
   onRetrySync,
+  onOpenArtifacts,
 }) => {
   const { colors, isDark } = useTheme();
   const reduceMotion = useReduceMotion();
@@ -268,6 +270,28 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
                   </TouchableOpacity>
                 )}
               </VitoGlassSurface>
+
+          {onOpenArtifacts && (
+            <PressableScale
+              onPress={() => {
+                onClose();
+                onOpenArtifacts();
+              }}
+              accessibilityLabel="Abrir Meus Artefatos"
+              accessibilityRole="button"
+            >
+              <VitoGlassSurface variant="chip" borderRadius={16} style={styles.artifactsBtn}>
+                <ProtoUiIcon name="auto-awesome" size={18} color={colors.ink} />
+                <View style={styles.artifactsTextCol}>
+                  <Text style={[styles.artifactsTitle, { color: colors.ink }]}>Meus Artefatos</Text>
+                  <Text style={[styles.artifactsSub, { color: colors.muted }]} numberOfLines={1}>
+                    Sites e páginas salvas
+                  </Text>
+                </View>
+                <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
+              </VitoGlassSurface>
+            </PressableScale>
+          )}
 
           {showPending && (
             <VitoGlassSurface

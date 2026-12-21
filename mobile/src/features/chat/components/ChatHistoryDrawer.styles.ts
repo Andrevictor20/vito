@@ -52,6 +52,17 @@ export const chatHistoryDrawerStyles = StyleSheet.create({
     gap: 8,
   },
   searchInput: { flex: 1, fontFamily: 'Geist', fontSize: 14.5, paddingVertical: 0 },
+  artifactsBtn: {
+    marginTop: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  artifactsTextCol: { flex: 1, minWidth: 0 },
+  artifactsTitle: { fontFamily: 'Geist_600SemiBold', fontSize: 14 },
+  artifactsSub: { fontFamily: 'Geist', fontSize: 12, marginTop: 1 },
   suggestionCard: {
     marginTop: 12,
     padding: 12,

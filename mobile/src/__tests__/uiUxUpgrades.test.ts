@@ -102,6 +102,25 @@ describe('Chat Connector Mentions (@ and /)', () => {
     assert.ok(dockSrc.includes('IntegrationAppIcon') && !dockSrc.includes('styles.connDot'));
     assert.ok(detailSrc.includes('acc.email') && detailSrc.includes('acc.account_label'));
   });
+
+  it('usa tile OSM sem API key, eyebrow neutro de Agenda e botão Meus Artefatos no menu lateral', () => {
+    const mapHtmlSrc = fs.readFileSync(
+      path.resolve(__dirname, '../components/maps/routeMapHtml.ts'),
+      'utf8'
+    );
+    const feedbackSrc = fs.readFileSync(
+      path.resolve(__dirname, '../features/chat/components/cards/ActionFeedbackInlineCard.tsx'),
+      'utf8'
+    );
+    const drawerSrc = fs.readFileSync(
+      path.resolve(__dirname, '../features/chat/components/ChatHistoryDrawer.tsx'),
+      'utf8'
+    );
+
+    assert.ok(mapHtmlSrc.includes('tile.openstreetmap.org') && !mapHtmlSrc.includes('cartocdn.com'));
+    assert.ok(!feedbackSrc.includes('AGENDA · ADICIONADO'));
+    assert.ok(drawerSrc.includes('onOpenArtifacts') && drawerSrc.includes('Meus Artefatos'));
+  });
 });
 
 describe('computeIntegrationsCounts (Perfil x Integrações)', () => {

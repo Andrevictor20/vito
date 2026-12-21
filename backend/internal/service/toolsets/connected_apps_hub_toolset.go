@@ -127,8 +127,8 @@ func (h *ConnectedAppsHubToolset) discoverActions(ctx context.Context, userID st
 	provFilter := strings.ToLower(strings.TrimSpace(params.Provider))
 	provAlias := resolveComposioAlias(provFilter)
 
-	var out []HubActionSummary
-	var composioFallback []HubActionSummary
+	out := make([]HubActionSummary, 0)
+	composioFallback := make([]HubActionSummary, 0)
 	for _, entry := range catalog {
 		if entry.detail.Source == "composio_mcp" {
 			composioFallback = append(composioFallback, entry.detail.HubActionSummary)

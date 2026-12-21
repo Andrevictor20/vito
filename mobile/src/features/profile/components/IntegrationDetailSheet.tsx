@@ -146,7 +146,11 @@ export const IntegrationDetailSheet: React.FC<IntegrationDetailSheetProps> = ({
                   {accounts.map((acc, idx) => {
                     const identity = (acc.email || acc.account_label || '').trim();
                     const aliasTrimmed = (acc.alias || '').trim();
-                    const label = aliasTrimmed || identity || `Conta ${idx + 1}`;
+                    const fallbackLabel =
+                      accounts.length === 1
+                        ? `${activeApp.name} conectada`
+                        : `${activeApp.name} · Conta ${idx + 1}`;
+                    const label = aliasTrimmed || identity || fallbackLabel;
                     const secondaryInfo =
                       aliasTrimmed && identity && identity.toLowerCase() !== aliasTrimmed.toLowerCase()
                         ? `${identity} · Ativa`
