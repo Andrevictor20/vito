@@ -29,7 +29,8 @@ func (c *MiniLayaEffortClassifier) Classify(text, channel string) (EffortDecisio
 		return EffortDecision{}, false
 	}
 
-	isVoice := strings.Contains(strings.ToLower(channel), "voice")
+	lowerChannel := strings.ToLower(strings.TrimSpace(channel))
+	isFastChannel := strings.Contains(lowerChannel, "voice") || lowerChannel == "whatsapp"
 	switch res.Label {
 	case "off":
 		return EffortDecision{
@@ -39,7 +40,7 @@ func (c *MiniLayaEffortClassifier) Classify(text, channel string) (EffortDecisio
 		}, true
 	case "low":
 		budget := int32(512)
-		if isVoice {
+		if isFastChannel {
 			budget = 256
 		}
 		return EffortDecision{
@@ -49,25 +50,25 @@ func (c *MiniLayaEffortClassifier) Classify(text, channel string) (EffortDecisio
 		}, true
 	case "med":
 		budget := int32(1024)
-		if isVoice {
+		if isFastChannel {
 			budget = 512
 		}
 		return EffortDecision{
 			Intent:               IntentAnalysis,
 			ThinkingBudget:       budget,
-			PreferReasoningModel: true,
+			PreferReasoningModel: !isFastChannel,
 			Source:               "minilaya",
 		}, true
 	case "high":
 		budget := int32(2048)
-		if isVoice {
+		if isFastChannel {
 			budget = 512
 		}
 		return EffortDecision{
 			Intent:               IntentMultiStep,
 			ThinkingBudget:       budget,
 			PreferReasoningModel: true,
-			NeedsPlanner:         !isVoice,
+			NeedsPlanner:         !isFastChannel,
 			Source:               "minilaya",
 		}, true
 	default:

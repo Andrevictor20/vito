@@ -41,7 +41,8 @@ func SetEffortClassifier(c EffortClassifier) {
 
 // ClassifyTurnEffort decide a intenção, o ThinkingBudget e se o turno requer modelo de raciocínio.
 func ClassifyTurnEffort(text, channel, effortOverride string) EffortDecision {
-	isVoice := strings.Contains(strings.ToLower(channel), "voice")
+	lowerChannel := strings.ToLower(strings.TrimSpace(channel))
+	isFastChannel := strings.Contains(lowerChannel, "voice") || lowerChannel == "whatsapp"
 	override := strings.ToLower(strings.TrimSpace(effortOverride))
 
 	switch override {
@@ -49,19 +50,19 @@ func ClassifyTurnEffort(text, channel, effortOverride string) EffortDecision {
 		return EffortDecision{Intent: IntentSimple, ThinkingBudget: 0, Source: "override"}
 	case "low":
 		budget := int32(512)
-		if isVoice {
+		if isFastChannel {
 			budget = 256
 		}
 		return EffortDecision{Intent: IntentAction, ThinkingBudget: budget, Source: "override"}
 	case "med", "medium":
 		budget := int32(2048)
-		if isVoice {
+		if isFastChannel {
 			budget = 512
 		}
-		return EffortDecision{Intent: IntentAnalysis, ThinkingBudget: budget, PreferReasoningModel: true, Source: "override"}
+		return EffortDecision{Intent: IntentAnalysis, ThinkingBudget: budget, PreferReasoningModel: !isFastChannel, Source: "override"}
 	case "high":
 		budget := int32(8192)
-		if isVoice {
+		if isFastChannel {
 			budget = 512
 		}
 		return EffortDecision{Intent: IntentMultiStep, ThinkingBudget: budget, PreferReasoningModel: true, Source: "override"}
@@ -76,14 +77,14 @@ func ClassifyTurnEffort(text, channel, effortOverride string) EffortDecision {
 	lower := strings.ToLower(strings.TrimSpace(text))
 	intent := inferRuleBasedIntent(lower)
 
-	if isVoice {
+	if isFastChannel {
 		switch intent {
 		case IntentAction:
-			return EffortDecision{Intent: intent, ThinkingBudget: 256, Source: "rules_voice"}
+			return EffortDecision{Intent: intent, ThinkingBudget: 256, Source: "rules_fast"}
 		case IntentAnalysis, IntentMultiStep:
-			return EffortDecision{Intent: intent, ThinkingBudget: 512, PreferReasoningModel: true, Source: "rules_voice"}
+			return EffortDecision{Intent: intent, ThinkingBudget: 512, PreferReasoningModel: intent == IntentMultiStep, Source: "rules_fast"}
 		default:
-			return EffortDecision{Intent: IntentSimple, ThinkingBudget: 0, Source: "rules_voice"}
+			return EffortDecision{Intent: IntentSimple, ThinkingBudget: 0, Source: "rules_fast"}
 		}
 	}
 

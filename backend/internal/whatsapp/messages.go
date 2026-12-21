@@ -375,6 +375,7 @@ func (s *WhatsAppService) processPendingMessage(pending *pendingMessage) error {
 			UserID:               integration.UserID,
 			ThreadID:             pending.threadID,
 			Channel:              "whatsapp",
+			EffortOverride:       domain.EffortAuto,
 			Message:              rawText,
 			QuotedContext:        strings.Join(quotedParts, "\n\n"),
 			WhatsAppPrivateScope: privateScope,
