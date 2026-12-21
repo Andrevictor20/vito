@@ -13,12 +13,14 @@ import { useTheme } from '../../../context/ThemeContext';
 import { MOTION_CURVES } from '../../../theme/motion';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { PressableScale, useReduceMotion } from '../../../theme/vitoMotion';
-import { BotTemplate, SkillPackage } from '../types/bots';
+import { BotAppInfo, BotTemplate, SkillPackage } from '../types/bots';
+import { getActionDisplayName } from '../utils/botsHelpers';
 import { RoutineIconBadge } from './RoutineIconBadge';
 
 export interface BotsCatalogTabProps {
   templates: BotTemplate[];
   skills: SkillPackage[];
+  apps?: BotAppInfo[];
   onSelectTemplate: (template: BotTemplate) => void;
   onSelectSkill: (skill: SkillPackage) => void;
   onCreateRoutineFromScratch: () => void;
@@ -88,6 +90,7 @@ function resolveTone(
 export const BotsCatalogTab: React.FC<BotsCatalogTabProps> = ({
   templates,
   skills,
+  apps = [],
   onSelectTemplate,
   onSelectSkill,
   onCreateRoutineFromScratch,
@@ -274,7 +277,7 @@ export const BotsCatalogTab: React.FC<BotsCatalogTabProps> = ({
                       {skill.description}
                     </Text>
                     <Text style={[styles.skillActions, { color: tone.fg }]} numberOfLines={1}>
-                      Usa: {(skill.actions ?? []).join(', ')}
+                      Usa: {(skill.actions ?? []).map((k) => getActionDisplayName(k, apps)).join(', ')}
                     </Text>
                   </View>
                   <ProtoUiIcon name="chevron-right" size={20} color={colors.muted} />

@@ -81,9 +81,17 @@ export const BotCard: React.FC<BotCardProps> = ({
         </View>
       </View>
 
-      <Text style={[styles.goal, { color: colors.muted }]} numberOfLines={2}>
-        {bot.goal}
-      </Text>
+      {!!bot.last_line ? (
+        <View style={[styles.resultPreviewBox, { backgroundColor: colors.surf }]}>
+          <Text style={[styles.resultPreviewText, { color: colors.ink }]} numberOfLines={2}>
+            {bot.last_line}
+          </Text>
+        </View>
+      ) : (
+        <Text style={[styles.goal, { color: colors.muted }]} numberOfLines={2}>
+          {bot.goal}
+        </Text>
+      )}
 
       {firstPending && (
         <View
@@ -161,12 +169,6 @@ export const BotCard: React.FC<BotCardProps> = ({
         </View>
       )}
 
-      {!!bot.last_line && (
-        <Text style={[styles.lastLine, { color: colors.muted }]} numberOfLines={1}>
-          {bot.last_line}
-        </Text>
-      )}
-
       <View style={[styles.footer, { borderTopColor: colors.hairline }]}>
         <View style={styles.appStack}>
           {appKeys.map((appKey, idx) => {
@@ -195,6 +197,12 @@ export const BotCard: React.FC<BotCardProps> = ({
           <Text style={[styles.timeAgo, { color: colors.muted }]}>
             {formatTimeAgoPt(bot.last_run_at)}
           </Text>
+          {bot.quiet && (
+            <View style={[styles.channelBadge, { backgroundColor: colors.surf }]}>
+              <ProtoUiIcon name="notifications-off" size={10} color={colors.muted} />
+              <Text style={[styles.channelBadgeText, { color: colors.muted }]}>Silencioso</Text>
+            </View>
+          )}
         </View>
 
         <View style={styles.actionsBadge}>
@@ -237,6 +245,30 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     lineHeight: 19,
     marginTop: 10,
+  },
+  resultPreviewBox: {
+    marginTop: 10,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  resultPreviewText: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '500',
+  },
+  channelBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    marginLeft: 8,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  channelBadgeText: {
+    fontSize: 10,
+    fontWeight: '600',
   },
   switchWrap: {
     marginLeft: 4,

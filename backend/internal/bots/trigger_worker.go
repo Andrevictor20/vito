@@ -136,6 +136,14 @@ type TriggerWorker struct {
 	// nil desliga o fast-path determinístico de preço-alvo (Fase 1).
 	// Na volta: (valor, exibição, ok, erro). ok=false cai no fluxo IA.
 	priceFetcher func(ctx context.Context, t *domain.Trigger) (value float64, display string, ok bool, err error)
+	// proactiveNotifier grava alertas disparados pela rotina na sua thread dedicada
+	// para garantir continuidade entre push e conversa.
+	proactiveNotifier func(ctx context.Context, userID, triggerID, title, message string) error
+}
+
+// SetProactiveNotifier instala o callback que espelha alertas de rotina na thread dedicada.
+func (w *TriggerWorker) SetProactiveNotifier(fn func(ctx context.Context, userID, triggerID, title, message string) error) {
+	w.proactiveNotifier = fn
 }
 
 // SetEvaluator substitui o avaliador do TriggerWorker (ex.: pelo BotRunner ADK v2).
@@ -274,11 +282,17 @@ func (w *TriggerWorker) checkPriceFastPath(ctx context.Context, now time.Time, t
 			}
 			_, _ = w.notifSvc.SendPushToUser(t.UserID, pushTitle, summary, "urgent", pushData)
 			_ = w.triggerRepo.UpdateLastNotifiedAt(t.ID, now.UTC())
+			if w.proactiveNotifier != nil {
+				_ = w.proactiveNotifier(ctx, t.UserID, t.ID, pushTitle, summary)
+			}
 		} else {
 			notified = false
 		}
 	} else {
 		_ = w.triggerRepo.UpdateLastNotifiedAt(t.ID, now.UTC())
+		if w.proactiveNotifier != nil && t.UserID != "" {
+			_ = w.proactiveNotifier(ctx, t.UserID, t.ID, fmt.Sprintf("Preço atingido: %s", t.Title), summary)
+		}
 	}
 	_ = w.triggerRepo.UpdateRunResult(t.ID, summary, t.Status, "success", now.UTC(), &nextCheck)
 	return true, notified
@@ -393,7 +407,12 @@ func (w *TriggerWorker) CheckAndEvaluateTriggers(now time.Time) (int, error) {
 				}
 				_, _ = w.notifSvc.SendPushToUser(t.UserID, pushTitle, summary, priority, pushData)
 				_ = w.triggerRepo.UpdateLastNotifiedAt(t.ID, now.UTC())
+				if w.proactiveNotifier != nil {
+					_ = w.proactiveNotifier(context.Background(), t.UserID, t.ID, pushTitle, summary)
+				}
 			}
+		} else if evalErr == nil && w.proactiveNotifier != nil && t.UserID != "" {
+			_ = w.proactiveNotifier(context.Background(), t.UserID, t.ID, fmt.Sprintf("Rotina: %s", t.Title), summary)
 		}
 
 		// 3. Calcula o próximo horário com base no scheduled_time e fuso

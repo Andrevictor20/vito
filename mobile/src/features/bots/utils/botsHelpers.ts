@@ -4,7 +4,9 @@ import {
   ActionPolicy,
   Bot,
   BotAnimState,
+  BotAppInfo,
   BotSkin,
+  SkillPackage,
 } from '../types/bots';
 
 export const BOTS_DEFAULT_SUBTITLE = 'O que o Vito acompanha e faz por você';
@@ -132,4 +134,87 @@ export function formatRoutineCategoryPt(category?: string): string {
 export function findRadarCopyViolations(texts: string[]): string[] {
   const regex = /\bradar(?:es)?\b/i;
   return texts.filter((t) => regex.test(t));
+}
+
+const DEFAULT_SKILL_LABELS: Record<string, string> = {
+  cmp: 'Comparar preços',
+  inv: 'Organizar faturas',
+  prep: 'Preparar prazos',
+  leave: 'Hora de sair',
+  brief: 'Resumo objetivo',
+  card: 'Cartões e tarefas',
+  draft: 'Rascunho de resposta',
+  spend: 'Monitorar gastos',
+  tri: 'Triagem de mensagens',
+};
+
+const DEFAULT_ACTION_LABELS: Record<string, string> = {
+  search: 'Pesquisa web',
+  notify: 'Notificação',
+  spend: 'Finanças',
+  free: 'Horários livres',
+  evt: 'Agenda',
+  mailr: 'Ler e-mails',
+  mails: 'Enviar e-mail',
+  task: 'Tarefas',
+  wasend: 'WhatsApp',
+  waread: 'Ler WhatsApp',
+  route: 'Rota e trânsito',
+  card: 'Trello',
+  share: 'Compartilhar',
+  publish: 'Publicar',
+  delete: 'Excluir',
+  pay: 'Pagamento',
+};
+
+/**
+ * Resolve o nome amigável de uma habilidade pelo catálogo carregado ou mapa local.
+ */
+export function getSkillDisplayName(
+  skillKey: string,
+  skills?: Pick<SkillPackage, 'key' | 'name'>[],
+): string {
+  const key = (skillKey || '').trim();
+  if (!key) return '';
+  const match = skills?.find((s) => s.key === key);
+  if (match?.name) return match.name;
+  return DEFAULT_SKILL_LABELS[key] || key;
+}
+
+/**
+ * Resolve o nome amigável de uma ação pelos apps carregados ou mapa local.
+ */
+export function getActionDisplayName(
+  actionKey: string,
+  apps?: Pick<BotAppInfo, 'actions'>[],
+): string {
+  const key = (actionKey || '').trim();
+  if (!key) return '';
+  if (apps) {
+    for (const app of apps) {
+      const found = app.actions?.find((a) => a.action_key === key);
+      if (found?.label) return found.label;
+    }
+  }
+  return DEFAULT_ACTION_LABELS[key] || key;
+}
+
+/**
+ * Enriquece o objetivo do template com respostas preenchidas nas perguntas de configuração.
+ */
+export function buildGoalWithSetupAnswers(
+  baseGoal: string,
+  questions: string[] | undefined,
+  answers: Record<number, string>,
+): string {
+  const cleanBase = (baseGoal || '').trim();
+  if (!questions || questions.length === 0) return cleanBase;
+  const details = questions
+    .map((q, idx) => {
+      const ans = (answers[idx] || '').trim();
+      return ans ? `${q} ${ans}` : '';
+    })
+    .filter(Boolean);
+  if (details.length === 0) return cleanBase;
+  return `${cleanBase}\nPreferências: ${details.join(' · ')}`;
 }

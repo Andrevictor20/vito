@@ -332,6 +332,9 @@ func main() {
 	// Injeta ponte proativa e governança cognitiva (Ondas 2 e 3: AttentionBudget, CrossDomainBriefing e EntityLinks)
 	proactiveBridge := service.NewProactiveConversationBridge(agentSys.ConversationStore)
 	morningBriefingWorker.SetProactiveBridge(proactiveBridge)
+	triggerWorker.SetProactiveNotifier(func(ctx context.Context, userID, triggerID, _, message string) error {
+		return proactiveBridge.RecordRoutineNotification(ctx, userID, triggerID, message)
+	})
 	cognitiveRes := wireCognitiveRuntime(CognitiveRuntimeConfig{
 		DB: db, EventRepo: eventRepo, NotifSvc: notifSvc, PendingSvc: pendingSvc,
 		ReminderWorker: reminderWorker, TodoReminderWorker: todoReminderWorker,

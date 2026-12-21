@@ -1,0 +1,201 @@
+import React, { useState } from 'react';
+import {
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
+import { useTheme } from '../../../context/ThemeContext';
+import { VitoGlassSurface } from '../../../components/glass';
+import { PressableScale } from '../../../theme/vitoMotion';
+import { withHexAlpha } from '../../finance/utils/financeHelpers';
+import { Bot } from '../types/bots';
+import { formatTimeAgoPt } from '../utils/botsHelpers';
+import { RoutineLastResultCard } from './results/RoutineLastResultCard';
+
+const RUN_STATUS_PT: Record<string, string> = {
+  ok: 'Concluída',
+  ok_silent: 'Sem novidades',
+  pending: 'Aguardando aprovação',
+  error: 'Com falha',
+  partial: 'Parcial',
+};
+
+export interface BotActivityTabProps {
+  bot: Bot;
+  runningNow: boolean;
+  onRunNow: () => void;
+  onOpenChat: () => void;
+}
+
+/**
+ * Aba Atividade com transparência em 3 camadas (estilo Muse):
+ * 1) Manchete do resultado (RoutineLastResultCard)
+ * 2) O que foi verificado / ações feitas / o que falhou
+ * 3) Histórico técnico expansível sob demanda
+ */
+export const BotActivityTab: React.FC<BotActivityTabProps> = ({
+  bot,
+  runningNow,
+  onRunNow,
+  onOpenChat,
+}) => {
+  const { colors } = useTheme();
+  const [expandedRunId, setExpandedRunId] = useState<string | null>(null);
+  const runs = bot.runs ?? [];
+
+  return (
+    <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      {/* Camada 1: Manchete visual do último resultado */}
+      <RoutineLastResultCard bot={bot} runningNow={runningNow} onRunNow={onRunNow} />
+
+      {/* Ações rápidas */}
+      <View style={styles.heroActions}>
+        <PressableScale
+          containerStyle={styles.heroBtnFlex}
+          style={[styles.primaryBtn, { backgroundColor: colors.ink }]}
+          onPress={onRunNow}
+          disabled={runningNow}
+        >
+          {runningNow ? (
+            <ActivityIndicator size="small" color={colors.bg} />
+          ) : (
+            <ProtoUiIcon name="play-arrow" size={18} color={colors.bg} />
+          )}
+          <Text style={[styles.primaryBtnText, { color: colors.bg }]}>
+            {runningNow ? 'Executando...' : 'Executar agora'}
+          </Text>
+        </PressableScale>
+
+        <PressableScale
+          containerStyle={styles.heroBtnFlex}
+          onPress={onOpenChat}
+          accessibilityLabel="Abrir chat da rotina"
+        >
+          <VitoGlassSurface variant="chip" borderRadius={999} style={styles.secondaryBtn}>
+            <ProtoUiIcon name="chat-bubble-outline" size={16} color={colors.ink} />
+            <Text style={[styles.secondaryBtnText, { color: colors.ink }]}>
+              Chat da rotina
+            </Text>
+          </VitoGlassSurface>
+        </PressableScale>
+      </View>
+
+      {/* Camadas 2 e 3: Timeline de execuções */}
+      <VitoGlassSurface variant="card" borderRadius={22} style={styles.card}>
+        <Text style={[styles.sectionLabel, { color: colors.muted }]}>
+          ATIVIDADE RECENTE ({runs.length})
+        </Text>
+
+        {runs.length === 0 ? (
+          <Text style={[styles.emptyText, { color: colors.muted }]}>
+            Nenhuma execução registrada ainda. Toque em "Executar agora" para testar.
+          </Text>
+        ) : (
+          runs.slice(0, 8).map((run) => {
+            const expanded = expandedRunId === run.id;
+            const hasDetails =
+              (run.verified ?? []).length > 0 ||
+              (run.actions_done ?? []).length > 0 ||
+              (run.pending ?? []).length > 0 ||
+              (run.cant ?? []).length > 0;
+
+            return (
+              <TouchableOpacity
+                key={run.id}
+                activeOpacity={0.85}
+                style={[styles.runBox, { backgroundColor: withHexAlpha(colors.ink, 0.04) }]}
+                onPress={() => setExpandedRunId(expanded ? null : run.id)}
+              >
+                <View style={styles.runHead}>
+                  <Text style={[styles.runStatus, { color: colors.ink }]}>
+                    {RUN_STATUS_PT[run.status] || run.status} · {formatTimeAgoPt(run.ran_at)}
+                  </Text>
+                  {hasDetails && (
+                    <ProtoUiIcon
+                      name={expanded ? 'keyboard-arrow-up' : 'keyboard-arrow-down'}
+                      size={18}
+                      color={colors.muted}
+                    />
+                  )}
+                </View>
+
+                <Text style={[styles.runSummary, { color: colors.muted }]} numberOfLines={expanded ? undefined : 2}>
+                  {run.summary}
+                </Text>
+
+                {/* Camada 2 & 3 expandidas sob demanda */}
+                {expanded && hasDetails && (
+                  <View style={[styles.detailsBox, { borderTopColor: colors.hairline }]}>
+                    {(run.verified ?? []).length > 0 && (
+                      <Text style={[styles.runList, { color: colors.acc }]}>
+                        Verificado: {(run.verified ?? []).join('; ')}
+                      </Text>
+                    )}
+                    {(run.actions_done ?? []).length > 0 && (
+                      <Text style={[styles.runList, { color: colors.blue }]}>
+                        Ações feitas: {(run.actions_done ?? []).join('; ')}
+                      </Text>
+                    )}
+                    {(run.pending ?? []).length > 0 && (
+                      <Text style={[styles.runList, { color: colors.orange }]}>
+                        Aguardando: {(run.pending ?? []).join('; ')}
+                      </Text>
+                    )}
+                    {(run.cant ?? []).length > 0 && (
+                      <Text style={[styles.runList, { color: colors.red }]}>
+                        Não consegui verificar: {(run.cant ?? []).join('; ')}
+                      </Text>
+                    )}
+                  </View>
+                )}
+              </TouchableOpacity>
+            );
+          })
+        )}
+      </VitoGlassSurface>
+    </ScrollView>
+  );
+};
+
+const styles = StyleSheet.create({
+  scrollContent: { padding: 16, paddingBottom: 110, gap: 12 },
+  heroActions: { flexDirection: 'row', gap: 8 },
+  heroBtnFlex: { flex: 1 },
+  primaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+  },
+  primaryBtnText: { fontSize: 13.5, fontWeight: '700' },
+  secondaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+  },
+  secondaryBtnText: { fontSize: 13.5, fontWeight: '700' },
+  card: { padding: 14, gap: 10 },
+  sectionLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 0.7 },
+  emptyText: { fontSize: 13, lineHeight: 19 },
+  runBox: { padding: 12, borderRadius: 14, gap: 5 },
+  runHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  runStatus: { fontSize: 12.5, fontWeight: '700' },
+  runSummary: { fontSize: 13, lineHeight: 18 },
+  detailsBox: {
+    marginTop: 6,
+    paddingTop: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 4,
+  },
+  runList: { fontSize: 11.5, lineHeight: 16 },
+});

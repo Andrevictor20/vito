@@ -300,6 +300,7 @@ export const BotsScreen: React.FC<BotsScreenProps> = ({
           <BotsCatalogTab
             templates={templates}
             skills={skills}
+            apps={apps}
             onSelectTemplate={(tpl) => setSelectedTemplate(tpl)}
             onSelectSkill={(sk) => setSelectedSkill(sk)}
             onCreateRoutineFromScratch={() =>
@@ -323,11 +324,16 @@ export const BotsScreen: React.FC<BotsScreenProps> = ({
         visible={!!selectedTemplate}
         template={selectedTemplate}
         apps={apps}
+        skills={skills}
         onClose={() => setSelectedTemplate(null)}
-        onActivate={async (tpl) => {
+        onActivate={async (tpl, options) => {
           const created = await createBot({
             template_key: tpl.key,
+            goal: options?.goal,
           });
+          if (options?.quietOnlyOnChange) {
+            await updateBot(created.id, { quiet: true, quiet_only_on_change: true }).catch(() => {});
+          }
           setActiveTab('my_bots');
           setSelectedBotId(created.id);
         }}

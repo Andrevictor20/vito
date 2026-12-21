@@ -80,7 +80,9 @@ describe('Fatia 3 — Paridade Visual de Perfil, Sub-telas de Finanças e Sub-te
     const botsScreen = readSrc('features/bots/screens/BotsScreen.tsx');
     assert.equal(detail.includes('fontSize: 21'), true, '#s-rdd h1 deve usar 21px');
     assert.equal(detail.includes('borderBottomWidth'), false, 'BotDetailView sbar não deve ter borderBottomWidth');
-    assert.equal(detail.includes('BotChatTab'), false, 'BotDetailView não deve manter chat interno redundante');
+    assert.equal(detail.includes('BotChatTab'), true, 'BotDetailView deve exibir chat dedicado da rotina');
+    assert.equal(detail.includes('BotActivityTab'), true, 'BotDetailView deve exibir aba de Atividade');
+    assert.equal(detail.includes('BotConfigTab'), true, 'BotDetailView deve exibir aba de Configuração');
     assert.equal(botsScreen.includes("from 'react-native-reanimated'"), true, 'BotsScreen deve animar troca de aba em Reanimated 4');
 
     const detailsTab = readSrc('features/bots/components/BotDetailsTab.tsx');

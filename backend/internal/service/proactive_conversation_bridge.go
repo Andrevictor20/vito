@@ -50,6 +50,39 @@ func (b *ProactiveConversationBridge) RecordProactiveNotification(ctx context.Co
 	return b.repo.CreateTurn(ctx, &turn)
 }
 
+// RecordRoutineNotification grava um alerta disparado por uma rotina diretamente na thread dedicada (channel='bot').
+func (b *ProactiveConversationBridge) RecordRoutineNotification(ctx context.Context, userID, triggerID, message string) error {
+	if b == nil || b.repo == nil {
+		return nil
+	}
+	uid := strings.TrimSpace(userID)
+	rid := strings.TrimSpace(triggerID)
+	msg := strings.TrimSpace(message)
+	if uid == "" || rid == "" || msg == "" {
+		return nil
+	}
+
+	thread, err := b.repo.GetOrCreateThread(ctx, uid, "bot", "bot_"+rid)
+	if err != nil {
+		return err
+	}
+
+	turn := repository.ConversationTurn{
+		ID:         uuid.New().String(),
+		ThreadID:   thread.ID,
+		UserID:     uid,
+		Channel:    "bot",
+		Role:       "assistant",
+		Origin:     "proactive_worker",
+		WorkerType: "routine_trigger",
+		Content:    msg,
+		ModelUsed:  "routine_worker_engine",
+		CreatedAt:  time.Now().UTC(),
+	}
+
+	return b.repo.CreateTurn(ctx, &turn)
+}
+
 // GetRecentProactiveContext carrega nudges proativos recentes da thread para continuidade no turno seguinte (MLY-18).
 func (b *ProactiveConversationBridge) GetRecentProactiveContext(ctx context.Context, userID, threadID string, within time.Duration) string {
 	if b == nil || b.repo == nil || strings.TrimSpace(userID) == "" {

@@ -1,8 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
-import { AmbientGlassWash, VitoGlassSurface } from '../../../components/glass';
+import {
+  AmbientGlassWash,
+  LiquidSegmentedControl,
+  VitoGlassSurface,
+} from '../../../components/glass';
 import { PressableScale } from '../../../theme/vitoMotion';
 import { api } from '../../../services/api';
 import { navigateToAiProviders } from '../../../navigation/navigationRef';
@@ -21,8 +25,12 @@ import { ModelPickerSheet } from '../../profile/components/ai/ModelPickerSheet';
 import { ConfirmDeleteModal } from '../../../components/ui/ConfirmDeleteModal';
 import { VitoSwitch } from '../../../components/ui/VitoSwitch';
 import { AddActionSheet, AddSkillSheet } from './BotCatalogSheets';
-import { BotDetailsTab } from './BotDetailsTab';
+import { BotActivityTab } from './BotActivityTab';
+import { BotChatTab } from './BotChatTab';
+import { BotConfigTab } from './BotConfigTab';
 import { RoutineIconBadge } from './RoutineIconBadge';
+
+type DetailTab = 'activity' | 'chat' | 'config';
 
 export interface BotDetailViewProps {
   bot: Bot;
@@ -70,6 +78,8 @@ export const BotDetailView: React.FC<BotDetailViewProps> = ({
   onUpgradeSkill,
 }) => {
   const { colors } = useTheme();
+  const [activeTab, setActiveTab] = useState<DetailTab>('activity');
+  const [chatDraft, setChatDraft] = useState<string>('');
   const [runningNow, setRunningNow] = useState(false);
   const [showAddSkill, setShowAddSkill] = useState(false);
   const [showAddAction, setShowAddAction] = useState(false);
@@ -135,22 +145,50 @@ export const BotDetailView: React.FC<BotDetailViewProps> = ({
         />
       </View>
 
-      <BotDetailsTab
-        bot={bot}
-        runningNow={runningNow}
-        onRunNow={handleRunNow}
-        onTalkWithVito={onTalkWithVito ? () => onTalkWithVito(bot) : undefined}
-        onOpenAddSkill={() => setShowAddSkill(true)}
-        onOpenAddAction={() => setShowAddAction(true)}
-        onOpenModelPicker={() => setShowModelPicker(true)}
-        onUpdateActionPolicy={(actionKey, policy, alwaysAsk) =>
-          onUpdateActionPolicy(bot.id, actionKey, policy, alwaysAsk)
-        }
-        onRemoveSkill={(skillKey) => onRemoveSkill(bot.id, skillKey)}
-        onUpgradeSkill={(skillKey) => onUpgradeSkill(bot.id, skillKey)}
-        onToggleQuiet={(quiet) => onUpdateBot(bot.id, { quiet })}
-        onDeleteBot={() => setShowDeleteConfirm(true)}
-      />
+      <View style={styles.segWrap}>
+        <LiquidSegmentedControl
+          value={activeTab}
+          onChange={(id) => setActiveTab(id as DetailTab)}
+          options={[
+            { id: 'activity', label: 'Atividade' },
+            { id: 'chat', label: 'Chat' },
+            { id: 'config', label: 'Configurar' },
+          ]}
+        />
+      </View>
+
+      {activeTab === 'activity' ? (
+        <BotActivityTab
+          bot={bot}
+          runningNow={runningNow}
+          onRunNow={handleRunNow}
+          onOpenChat={() => setActiveTab('chat')}
+        />
+      ) : activeTab === 'chat' ? (
+        <BotChatTab
+          bot={bot}
+          initialDraft={chatDraft}
+          onDraftConsumed={() => setChatDraft('')}
+        />
+      ) : (
+        <BotConfigTab
+          bot={bot}
+          onUpdateBot={(payload) => onUpdateBot(bot.id, payload)}
+          onOpenAddSkill={() => setShowAddSkill(true)}
+          onOpenAddAction={() => setShowAddAction(true)}
+          onOpenModelPicker={() => setShowModelPicker(true)}
+          onUpdateActionPolicy={(actionKey, policy, alwaysAsk) =>
+            onUpdateActionPolicy(bot.id, actionKey, policy, alwaysAsk)
+          }
+          onRemoveSkill={(skillKey) => onRemoveSkill(bot.id, skillKey)}
+          onUpgradeSkill={(skillKey) => onUpgradeSkill(bot.id, skillKey)}
+          onDeleteBot={() => setShowDeleteConfirm(true)}
+          onTeachMemoryInChat={(prompt) => {
+            setChatDraft(prompt);
+            setActiveTab('chat');
+          }}
+        />
+      )}
 
       <AddSkillSheet
         visible={showAddSkill}
