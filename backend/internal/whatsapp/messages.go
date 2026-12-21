@@ -59,6 +59,7 @@ const imageUnavailablePrompt = "Não consegui baixar a imagem desta mensagem. Re
 func (s *WhatsAppService) processNormalizedInbound(ctx context.Context, instanceName, upsertType string, msg *inboundMessage) error {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
+	startedAt := time.Now()
 
 	if msg == nil {
 		return nil
@@ -146,12 +147,17 @@ func (s *WhatsAppService) processNormalizedInbound(ctx context.Context, instance
 	}
 
 	calledVito, cleanText := hasVitoCallWithAlias(rawText, integration.TriggerAlias)
+	repliedToVito := !calledVito && s.isReplyToVitoMessage(ctx, integration.UserID, msg)
+	triggeredVito := calledVito || repliedToVito
+	if repliedToVito {
+		log.Printf("↩️ [WhatsAppInbound] ativação por resposta direta a mensagem do Vito (kind=%s jid=%s quotedID=%s)", chatKind, msg.RemoteJID, msg.QuotedID)
+	}
 
 	// Regra 1: Captura de tela / Imagem (msg.IsImage)
-	// O Vito NUNCA deve responder a prints ou fotos a menos que tenha a marcação
-	// explícita (@vito, /vito, !vito) na legenda da imagem. Sem marcação, arquiva silenciosamente no shadow inbox.
+	// O Vito só responde a prints/fotos com marcação explícita (@vito, /vito, !vito)
+	// ou em resposta direta (reply) a uma mensagem do próprio Vito.
 	if msg.IsImage {
-		if !calledVito {
+		if !triggeredVito {
 			s.archiveMessage(ctx, integration.UserID, instanceName, msg, chatKind, rawText, "user")
 			log.Printf("ℹ️ [WhatsAppInbound] imagem sem menção explícita arquivada silenciosamente (jid=%s)", msg.RemoteJID)
 			return nil
@@ -163,11 +169,10 @@ func (s *WhatsAppService) processNormalizedInbound(ctx context.Context, instance
 	}
 
 	// Regra 2: Áudio (msg.IsAudio)
-	// O áudio é transcrito e arquivado no shadow inbox. Porém, o Vito só deve responder
-	// se tiver a marcação explícita (@vito, /vito, !vito).
-	// Sem menção explícita ao Vito, o áudio é arquivado silenciosamente sem reação nem resposta.
+	// O áudio é transcrito e arquivado no shadow inbox. Porém, o Vito só responde
+	// com marcação explícita (@vito, /vito, !vito) ou em resposta direta ao Vito.
 	if msg.IsAudio {
-		if !calledVito {
+		if !triggeredVito {
 			s.archiveMessage(ctx, integration.UserID, instanceName, msg, chatKind, rawText, "user")
 			log.Printf("ℹ️ [WhatsAppInbound] áudio sem menção explícita arquivado silenciosamente (jid=%s)", msg.RemoteJID)
 			return nil
@@ -179,11 +184,10 @@ func (s *WhatsAppService) processNormalizedInbound(ctx context.Context, instance
 	}
 
 	// Regra 3: Texto comum (não imagem, não áudio)
-	// O Vito SÓ deve ser ativado no WhatsApp se tiver a marcação explícita de @vito, /vito e !vito.
-	// Em qualquer conversa (inclusive chat 'Você', grupos comigo mesmo e grupos com terceiros),
-	// mensagens sem a marcação explícita são arquivadas silenciosamente no shadow inbox sem resposta nem reação.
+	// O Vito é ativado por marcação explícita (@vito, /vito, !vito, @alias) OU
+	// quando o usuário responde diretamente (reply/citação) a uma mensagem do Vito.
 	if !msg.IsImage && !msg.IsAudio {
-		if !calledVito {
+		if !triggeredVito {
 			s.archiveMessage(ctx, integration.UserID, instanceName, msg, chatKind, rawText, "user")
 			log.Printf("ℹ️ [WhatsAppInbound] texto sem marcação explícita arquivado silenciosamente (kind=%s jid=%s)", chatKind, msg.RemoteJID)
 			return nil
@@ -241,20 +245,28 @@ func (s *WhatsAppService) processNormalizedInbound(ctx context.Context, instance
 		return nil
 	}
 
-	// Feedback visual imediato: reagir com olhinho para confirmar leitura (timeout curto).
+	// Feedback visual imediato em paralelo: não bloqueia a chamada de IA aguardando
+	// rede/FindContacts da reação 👀. Em testes com AsyncRunner síncrono, roda inline.
 	if msg.MessageID != "" && msg.RemoteJID != "" {
-		reactTarget := s.resolveTargetJIDForMessage(ctx, instanceName, msg, chatKind, ownerJID, integration.Phone)
-		reactCtx, reactCancel := context.WithTimeout(ctx, 5*time.Second)
-		var reactErr error
-		if senderAware, ok := s.client.(domain.SenderAwareReactionTransport); ok {
-			reactErr = senderAware.SendReactionWithSender(reactCtx, instanceName, reactTarget, msg.Participant, msg.MessageID, "👀", msg.FromMe)
+		sendReaction := func() {
+			reactCtx, reactCancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer reactCancel()
+			reactTarget := s.resolveTargetJIDForMessage(reactCtx, instanceName, msg, chatKind, ownerJID, integration.Phone)
+			var reactErr error
+			if senderAware, ok := s.client.(domain.SenderAwareReactionTransport); ok {
+				reactErr = senderAware.SendReactionWithSender(reactCtx, instanceName, reactTarget, msg.Participant, msg.MessageID, "👀", msg.FromMe)
+			} else {
+				reactErr = s.client.SendReaction(reactCtx, instanceName, reactTarget, msg.MessageID, "👀", msg.FromMe)
+			}
+			if reactErr != nil {
+				log.Printf("⚠️ [WhatsAppService] falha ao enviar reação 👀 para %s: %v", reactTarget, reactErr)
+			}
+		}
+		if s.runAsync != nil {
+			s.runAsync(sendReaction)
 		} else {
-			reactErr = s.client.SendReaction(reactCtx, instanceName, reactTarget, msg.MessageID, "👀", msg.FromMe)
+			go sendReaction()
 		}
-		if reactErr != nil {
-			log.Printf("⚠️ [WhatsAppService] falha ao enviar reação 👀 para %s: %v", reactTarget, reactErr)
-		}
-		reactCancel()
 	}
 
 	// O diretório de contatos e as pendências só podem entrar no prompt quando a
@@ -272,6 +284,7 @@ func (s *WhatsAppService) processNormalizedInbound(ctx context.Context, instance
 		privateScope: privateScope,
 		mediaPayload: msg.MediaPayload,
 		threadID:     threadID,
+		startedAt:    startedAt,
 	}
 	return s.processPendingMessage(pending)
 }
@@ -287,6 +300,7 @@ type pendingMessage struct {
 	privateScope bool
 	mediaPayload interface{}
 	threadID     string
+	startedAt    time.Time
 }
 
 // processPendingMessage monta o contexto, chama o assistente e responde.
@@ -343,6 +357,7 @@ func (s *WhatsAppService) processPendingMessage(pending *pendingMessage) error {
 	var replyText, modelUsed string
 	var err error
 
+	var aiDuration time.Duration
 	if s.agentLoop != nil {
 		var quotedParts []string
 		if strings.TrimSpace(quoted) != "" {
@@ -355,6 +370,7 @@ func (s *WhatsAppService) processPendingMessage(pending *pendingMessage) error {
 			}
 			quotedParts = append(quotedParts, "Janela recente do WhatsApp:\n"+strings.Join(winLines, "\n"))
 		}
+		aiStart := time.Now()
 		adkResp, adkErr := s.agentLoop.Run(ctx, domain.UnifiedAssistantRequest{
 			UserID:               integration.UserID,
 			ThreadID:             pending.threadID,
@@ -365,6 +381,7 @@ func (s *WhatsAppService) processPendingMessage(pending *pendingMessage) error {
 			ImageB64:             imageB64,
 			ImageMime:            imageMime,
 		})
+		aiDuration = time.Since(aiStart)
 		err = adkErr
 		if adkResp != nil {
 			replyText = adkResp.Reply
@@ -410,7 +427,8 @@ func (s *WhatsAppService) processPendingMessage(pending *pendingMessage) error {
 		return nil
 	}
 
-	log.Printf("📤 [WhatsAppService] resposta enviada com sucesso para %s (%d bytes)", targetJID, len(formattedReply))
+	log.Printf("📤 [WhatsAppService] resposta enviada para %s (%d bytes, total_ms=%d, ai_ms=%d)",
+		targetJID, len(formattedReply), time.Since(pending.startedAt).Milliseconds(), aiDuration.Milliseconds())
 	if s.agentLoop == nil {
 		s.recordBridgeOutgoing(ctx, integration.UserID, pending.threadID, msg.RemoteJID, replyText, modelUsed)
 	}

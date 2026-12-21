@@ -120,6 +120,28 @@ func (s *WhatsAppService) buildContext(ctx context.Context, userID string, msg *
 	return quoted, window
 }
 
+// isReplyToVitoMessage identifica se a mensagem recebida é uma resposta encadeada
+// (citação/reply) a uma mensagem enviada anteriormente pelo próprio Vito.
+// Aceita tanto a assinatura do Vito no QuotedText quanto o registro arquivado
+// no shadow inbox com Kind == "vito" (quando o prefixo já foi removido).
+func (s *WhatsAppService) isReplyToVitoMessage(ctx context.Context, userID string, msg *inboundMessage) bool {
+	if msg == nil {
+		return false
+	}
+	if IsVitoMessage(msg.QuotedText) {
+		return true
+	}
+	quotedID := strings.TrimSpace(msg.QuotedID)
+	if s.contextSvc != nil && userID != "" && quotedID != "" {
+		if archived, err := s.contextSvc.MessageByID(ctx, userID, quotedID); err == nil && archived != nil {
+			if archived.Kind == messageKindVito || IsVitoMessage(archived.Text) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // resolveQuoted resolve a mensagem marcada ("responder a esta mensagem").
 func (s *WhatsAppService) resolveQuoted(ctx context.Context, userID string, msg *inboundMessage) string {
 	if msg == nil {
