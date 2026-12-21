@@ -9,6 +9,10 @@ const LOCK_TTL_MS = 120_000;
 const MAX_CONCURRENCY = 2;
 const FOLLOW_UP_DELAY_MS = 35_000;
 const MAX_FOLLOW_UP_ATTEMPTS = 2;
+const SYNC_NOTIF_ID = 'vito-finance-sync-summary';
+const LAST_NOTIF_SIG_KEY = 'vito:finance:last_bg_notif_sig';
+const LAST_NOTIF_AT_KEY = 'vito:finance:last_bg_notif_at';
+const NOTIF_COOLDOWN_MS = 60 * 60 * 1000;
 
 export interface SyncItemReport {
   connectionId: string;
@@ -207,21 +211,50 @@ export async function runFinanceSync(options: RunFinanceSyncOptions = {}): Promi
 
       if (options.isBackground && newTransactionsCount > 0) {
         try {
-          const Notifications = require('expo-notifications') as typeof import('expo-notifications');
-          const hideAmounts = (await AsyncStorage.getItem('vito:finance:privacy_hidden')) === '1';
-          const bodyText = hideAmounts
-            ? 'Novas movimentações foram sincronizadas com segurança.'
-            : newTransactionsCount === 1
-              ? '1 nova movimentação sincronizada.'
-              : `${newTransactionsCount} novas movimentações sincronizadas.`;
-          await Notifications.scheduleNotificationAsync({
-            content: {
-              title: 'Finanças atualizadas',
-              body: bodyText,
-              data: { type: 'finance_sync' },
-            },
-            trigger: null,
-          }).catch(() => {});
+          let isAppActive = false;
+          try {
+            const { AppState } = require('react-native') as typeof import('react-native');
+            isAppActive = AppState?.currentState === 'active';
+          } catch {
+            isAppActive = false;
+          }
+          if (!isAppActive) {
+            const sig = items
+              .map((i) => `${i.itemId}:${i.transactionsCount}`)
+              .sort()
+              .join('|');
+            const [prevSig, prevAtRaw] = await Promise.all([
+              AsyncStorage.getItem(LAST_NOTIF_SIG_KEY).catch(() => null),
+              AsyncStorage.getItem(LAST_NOTIF_AT_KEY).catch(() => null),
+            ]);
+            const prevAt = prevAtRaw ? Number(prevAtRaw) : 0;
+            const now = Date.now();
+            const isDuplicateWithinCooldown =
+              prevSig === sig && prevAt > 0 && now - prevAt < NOTIF_COOLDOWN_MS;
+
+            if (!isDuplicateWithinCooldown) {
+              const Notifications = require('expo-notifications') as typeof import('expo-notifications');
+              const hideAmounts = (await AsyncStorage.getItem('vito:finance:privacy_hidden')) === '1';
+              const bodyText = hideAmounts
+                ? 'Novas movimentações foram sincronizadas com segurança.'
+                : newTransactionsCount === 1
+                  ? '1 nova movimentação sincronizada.'
+                  : `${newTransactionsCount} novas movimentações sincronizadas.`;
+              await Notifications.scheduleNotificationAsync({
+                identifier: SYNC_NOTIF_ID,
+                content: {
+                  title: 'Finanças atualizadas',
+                  body: bodyText,
+                  data: { type: 'finance_sync' },
+                },
+                trigger: null,
+              }).catch(() => {});
+              await Promise.all([
+                AsyncStorage.setItem(LAST_NOTIF_SIG_KEY, sig).catch(() => {}),
+                AsyncStorage.setItem(LAST_NOTIF_AT_KEY, String(now)).catch(() => {}),
+              ]);
+            }
+          }
         } catch {
           // Ambiente sem Notifications nativo (ex.: testes Node)
         }
