@@ -38,6 +38,7 @@ export interface ByokBackupRecord extends ByokBackupPayload {
 
 export interface FinanceWebhookConfigResponse {
   enabled: boolean;
+  health_status?: 'active' | 'manual_pending' | 'disabled';
   webhook_url: string;
   base_webhook_url: string;
   secret: string;
@@ -45,6 +46,15 @@ export interface FinanceWebhookConfigResponse {
   pluggy_webhook_id: string;
   last_triggered_at?: string | null;
   recommended_events: string[];
+}
+
+export interface FinanceWebhookTestResponse {
+  ok: boolean;
+  webhook_url: string;
+  enabled: boolean;
+  health_status?: 'active' | 'manual_pending' | 'disabled';
+  push_dispatched: number;
+  tested_at: string;
 }
 
 export class FinanceApi {
@@ -385,6 +395,13 @@ export class FinanceApi {
 
   async rotateWebhookSecret(): Promise<FinanceWebhookConfigResponse> {
     return this.client.request<FinanceWebhookConfigResponse>('/api/v1/finance/webhook-config/rotate', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  }
+
+  async testWebhookConfig(): Promise<FinanceWebhookTestResponse> {
+    return this.client.request<FinanceWebhookTestResponse>('/api/v1/finance/webhook-config/test', {
       method: 'POST',
       body: JSON.stringify({}),
     });

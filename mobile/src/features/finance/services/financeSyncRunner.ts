@@ -26,6 +26,7 @@ export interface SyncItemReport {
 
 export interface SyncRunReport {
   totalTransactions: number;
+  newTransactionsCount: number;
   totalAccounts: number;
   items: SyncItemReport[];
   skippedByLock?: boolean;
@@ -99,16 +100,16 @@ export async function runFinanceSync(options: RunFinanceSyncOptions = {}): Promi
   inFlightPromise = (async (): Promise<SyncRunReport> => {
     const acquired = await acquireStorageLock();
     if (!acquired) {
-      return { totalTransactions: 0, totalAccounts: 0, items: [], skippedByLock: true };
+      return { totalTransactions: 0, newTransactionsCount: 0, totalAccounts: 0, items: [], skippedByLock: true };
     }
 
     try {
       const keys = await byokStore.getKeys();
-      if (!keys) return { totalTransactions: 0, totalAccounts: 0, items: [] };
+      if (!keys) return { totalTransactions: 0, newTransactionsCount: 0, totalAccounts: 0, items: [] };
 
       const conns = await api.finance.getConnections().catch(() => []);
       if (!Array.isArray(conns) || conns.length === 0) {
-        return { totalTransactions: 0, totalAccounts: 0, items: [] };
+        return { totalTransactions: 0, newTransactionsCount: 0, totalAccounts: 0, items: [] };
       }
 
       const apiKey = await getOrRefreshPluggyApiKey(keys.clientId, keys.clientSecret);
@@ -190,8 +191,31 @@ export async function runFinanceSync(options: RunFinanceSyncOptions = {}): Promi
 
       const totalTransactions = items.reduce((acc, i) => acc + i.transactionsCount, 0);
       const totalAccounts = items.reduce((acc, i) => acc + i.accountsCount, 0);
+      const newTransactionsCount = totalTransactions;
       const pendingFollowUp = items.some((i) => i.pendingFollowUp);
       const attempt = options.followUpAttempt ?? 0;
+
+      if (options.isBackground && newTransactionsCount > 0) {
+        try {
+          const Notifications = require('expo-notifications') as typeof import('expo-notifications');
+          const hideAmounts = (await AsyncStorage.getItem('vito:finance:privacy_hidden')) === '1';
+          const bodyText = hideAmounts
+            ? 'Novas movimentações foram sincronizadas com segurança.'
+            : newTransactionsCount === 1
+              ? '1 nova movimentação sincronizada.'
+              : `${newTransactionsCount} novas movimentações sincronizadas.`;
+          await Notifications.scheduleNotificationAsync({
+            content: {
+              title: 'Finanças atualizadas',
+              body: bodyText,
+              data: { type: 'finance_sync' },
+            },
+            trigger: null,
+          }).catch(() => {});
+        } catch {
+          // Ambiente sem Notifications nativo (ex.: testes Node)
+        }
+      }
 
       if (pendingFollowUp && attempt < MAX_FOLLOW_UP_ATTEMPTS) {
         if (followUpTimer) clearTimeout(followUpTimer);
@@ -211,7 +235,7 @@ export async function runFinanceSync(options: RunFinanceSyncOptions = {}): Promi
         }, FOLLOW_UP_DELAY_MS);
       }
 
-      return { totalTransactions, totalAccounts, items, pendingFollowUp };
+      return { totalTransactions, newTransactionsCount, totalAccounts, items, pendingFollowUp };
     } finally {
       await releaseStorageLock();
       inFlightPromise = null;

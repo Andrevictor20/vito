@@ -14,6 +14,11 @@ import {
   maskBRL,
   withHexAlpha,
 } from '../../utils/financeHelpers';
+import {
+  cleanMerchantName,
+  isNeutralMovement,
+  translateCategoryPtBr,
+} from '../../utils/transactionHygiene';
 import { TransactionSemanticBadge } from '../shared/FinanceSemanticIcons';
 
 export type TxQuickFilter = 'all' | 'out' | 'in' | 'card';
@@ -70,7 +75,9 @@ export const RecentTransactionsList: React.FC<RecentTransactionsListProps> = ({
     const q = query.trim().toLowerCase();
     return base.filter((tx) => {
       if (q) {
-        const hay = `${tx.clean_merchant_name || ''} ${tx.description || ''} ${tx.category || ''}`.toLowerCase();
+        const cleaned = cleanMerchantName(tx.clean_merchant_name || tx.description);
+        const catPt = translateCategoryPtBr(tx.category);
+        const hay = `${cleaned} ${tx.description || ''} ${catPt} ${tx.category || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       if (filter === 'in') return isCreditTransaction(tx);
@@ -81,13 +88,16 @@ export const RecentTransactionsList: React.FC<RecentTransactionsListProps> = ({
   }, [transactions, query, filter]);
 
   const totals = useMemo(() => {
-    let income = 0;
-    let expense = 0;
+    const totalsResult = { income: 0, expense: 0, transfers: 0 };
     for (const tx of filtered) {
-      if (isCreditTransaction(tx)) income += Math.abs(tx.amount);
-      else expense += Math.abs(tx.amount);
+      if (isNeutralMovement(tx)) {
+        totalsResult.transfers += Math.abs(tx.amount);
+        continue;
+      }
+      if (isCreditTransaction(tx)) totalsResult.income += Math.abs(tx.amount);
+      else totalsResult.expense += Math.abs(tx.amount);
     }
-    return { income, expense };
+    return totalsResult;
   }, [filtered]);
 
   const grouped = useMemo(
@@ -153,8 +163,13 @@ export const RecentTransactionsList: React.FC<RecentTransactionsListProps> = ({
                 Entrou: {maskBRL(isPrivacyHidden, formatBRL(totals.income, 0))}
               </Text>
               <Text style={[styles.miniLabel, { color: colors.muted }]}>
-                Saiu: {maskBRL(isPrivacyHidden, formatBRL(totals.expense, 0))}
+                Gastos: {maskBRL(isPrivacyHidden, formatBRL(totals.expense, 0))}
               </Text>
+              {totals.transfers > 0 && (
+                <Text style={[styles.miniLabel, { color: colors.muted }]}>
+                  Transf.: {maskBRL(isPrivacyHidden, formatBRL(totals.transfers, 0))}
+                </Text>
+              )}
             </View>
           )}
         </View>

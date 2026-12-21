@@ -17,6 +17,7 @@ import { tabularNumbers } from '../../../../theme/tokens';
 import { dataSync } from '../../../../services/dataSync';
 import { api } from '../../../../services/api';
 import { formatBRL, formatShortTxDate, maskBRL } from '../../utils/financeHelpers';
+import { cleanMerchantName } from '../../utils/transactionHygiene';
 import type { FinanceTag, FinanceTransaction } from '../../types/finance';
 
 interface TransactionDetailSheetProps {
@@ -107,7 +108,7 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
   };
 
   const isDebit = transaction.amount < 0 || transaction.transaction_type === 'DEBIT';
-  const title = transaction.clean_merchant_name || transaction.description || 'Lançamento';
+  const title = cleanMerchantName(transaction.clean_merchant_name || transaction.description || 'Lançamento');
   const excluded = Boolean(transaction.exclude_from_totals);
 
   const handleToggleExclude = async (val: boolean) => {

@@ -34,6 +34,17 @@ export const FinanceCalendarSyncSheet: React.FC<FinanceCalendarSyncSheetProps> =
     dataSync.notify('refresh_events');
   };
 
+  const toggleReminderDay = async (day: number) => {
+    if (!prefs) return;
+    const current = Array.isArray(prefs.reminder_days_before) ? prefs.reminder_days_before : [2, 0];
+    const exists = current.includes(day);
+    const nextDays = exists ? current.filter((d) => d !== day) : [...current, day].sort((a, b) => b - a);
+    const finalDays = nextDays.length > 0 ? nextDays : [0];
+    const next = { ...prefs, reminder_days_before: finalDays };
+    setPrefs(next);
+    await api.finance.updateCalendarSyncPrefs(next).catch(() => {});
+  };
+
   const handleSyncNow = async () => {
     setSaving(true);
     try {
@@ -62,6 +73,7 @@ export const FinanceCalendarSyncSheet: React.FC<FinanceCalendarSyncSheetProps> =
                   ['sync_card_due', 'Vencimento de faturas'],
                   ['sync_card_closing', 'Fechamento de ciclo (melhor dia)'],
                   ['sync_payable_bills', 'Boletos e contas a pagar'],
+                  ['sync_recurring', 'Assinaturas recorrentes'],
                   ['push_to_external_calendar', 'Enviar ao Google Calendar / CalDAV'],
                   ['hide_amounts_in_calendar', 'Ocultar valores em calendário externo'],
                 ] as const
@@ -71,6 +83,36 @@ export const FinanceCalendarSyncSheet: React.FC<FinanceCalendarSyncSheetProps> =
                   <Switch value={Boolean(prefs[key])} onValueChange={(v) => void toggle(key, v)} />
                 </View>
               ))}
+              <View style={[styles.daysBox, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
+                <Text style={[styles.rowLabel, { color: colors.ink, marginBottom: 6 }]}>Antecedência dos lembretes</Text>
+                <View style={styles.daysRow}>
+                  {[
+                    { day: 3, label: 'D-3' },
+                    { day: 2, label: 'D-2' },
+                    { day: 1, label: 'D-1' },
+                    { day: 0, label: 'No dia' },
+                  ].map(({ day, label }) => {
+                    const active = (prefs.reminder_days_before ?? [2, 0]).includes(day);
+                    return (
+                      <TouchableOpacity
+                        key={day}
+                        onPress={() => void toggleReminderDay(day)}
+                        style={[
+                          styles.dayChip,
+                          {
+                            backgroundColor: active ? colors.ink : 'transparent',
+                            borderColor: active ? colors.ink : colors.hairline,
+                          },
+                        ]}
+                      >
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: active ? colors.bg : colors.muted }}>
+                          {label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
               {!!feedback && <Text style={{ fontSize: 12.5, color: colors.acc, fontWeight: '600' }}>{feedback}</Text>}
               <TouchableOpacity
                 style={[styles.btn, { backgroundColor: colors.ink }]}
@@ -93,6 +135,9 @@ const styles = StyleSheet.create({
   title: { fontSize: 18, fontWeight: '700' },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12, borderWidth: 1 },
   rowLabel: { fontSize: 13.5, fontWeight: '600', flex: 1, paddingRight: 8 },
+  daysBox: { paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12, borderWidth: 1 },
+  daysRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+  dayChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1 },
   btn: { height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
   btnText: { fontSize: 14.5, fontWeight: '700' },
 });

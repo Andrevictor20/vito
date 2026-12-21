@@ -167,8 +167,17 @@ func (h *PluggyWebhookHandler) buildConfigPayload(cfg *domain.FinanceWebhookConf
 			webhookURL = baseWebhookURL + "?secret=" + secret
 		}
 	}
+	healthStatus := "disabled"
+	if enabled {
+		if pluggyWebhookID != "" {
+			healthStatus = "active"
+		} else {
+			healthStatus = "manual_pending"
+		}
+	}
 	return map[string]any{
 		"enabled":           enabled,
+		"health_status":     healthStatus,
 		"webhook_url":       webhookURL,
 		"base_webhook_url":  baseWebhookURL,
 		"secret":            secret,
@@ -249,4 +258,43 @@ func (h *PluggyWebhookHandler) RotateWebhookSecret(w http.ResponseWriter, r *htt
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, h.buildConfigPayload(cfg))
+}
+
+// TestWebhook dispara um silent push de teste fim-a-fim para validar o ciclo de tempo real no aparelho.
+func (h *PluggyWebhookHandler) TestWebhook(w http.ResponseWriter, r *http.Request) {
+	userID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok || userID == "" {
+		httpx.WriteJSONError(w, http.StatusUnauthorized, "não autorizado")
+		return
+	}
+	if h.store == nil {
+		httpx.WriteJSONError(w, http.StatusServiceUnavailable, "armazenamento de webhook indisponível")
+		return
+	}
+	cfg, err := h.store.GetOrCreateWebhookConfig(r.Context(), userID)
+	if err != nil {
+		httpx.WriteJSONError(w, http.StatusInternalServerError, "erro ao carregar configuração do webhook")
+		return
+	}
+	payload := h.buildConfigPayload(cfg)
+	dispatched := 0
+	if h.pushSender != nil {
+		data := map[string]interface{}{
+			"type":   "finance_pluggy_sync",
+			"silent": true,
+			"event":  "webhook/test",
+			"test":   true,
+		}
+		if n, pushErr := h.pushSender.SendPushToUser(userID, "", "", "silent", data); pushErr == nil {
+			dispatched = n
+		}
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"ok":              true,
+		"webhook_url":     payload["webhook_url"],
+		"enabled":         cfg.Enabled,
+		"health_status":   payload["health_status"],
+		"push_dispatched": dispatched,
+		"tested_at":       time.Now().UTC().Format(time.RFC3339),
+	})
 }

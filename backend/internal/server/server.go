@@ -237,6 +237,7 @@ func (s *Server) registerRoutes() {
 						protected.Get("/finance/webhook-config", c.PluggyWebhookHandler.GetWebhookConfig)
 						protected.Put("/finance/webhook-config", c.PluggyWebhookHandler.UpdateWebhookConfig)
 						protected.Post("/finance/webhook-config/rotate", c.PluggyWebhookHandler.RotateWebhookSecret)
+						protected.Post("/finance/webhook-config/test", c.PluggyWebhookHandler.TestWebhook)
 					}
 					c.BotHandler.RegisterRoutes(protected)
 					c.AIProviderHandler.RegisterRoutes(protected)

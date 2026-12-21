@@ -1,5 +1,11 @@
 import type { FinanceWebhookConfigResponse } from './financeApi';
-import { authenticate, createPluggyWebhook, PluggyError } from './pluggyService';
+import {
+  authenticate,
+  createPluggyWebhook,
+  deletePluggyWebhook,
+  listPluggyWebhooks,
+  PluggyError,
+} from './pluggyService';
 
 export interface PluggyWebhookAutoDeps {
   getWebhookConfig: () => Promise<FinanceWebhookConfigResponse>;
@@ -8,7 +14,9 @@ export interface PluggyWebhookAutoDeps {
     pluggy_webhook_id?: string;
   }) => Promise<FinanceWebhookConfigResponse>;
   resolveApiKey?: () => Promise<string | null>;
+  listWebhooks?: typeof listPluggyWebhooks;
   createWebhook?: typeof createPluggyWebhook;
+  deleteWebhook?: typeof deletePluggyWebhook;
 }
 
 export interface PluggyWebhookAutoResult {
@@ -30,6 +38,8 @@ async function resolveDeps(overrides?: Partial<PluggyWebhookAutoDeps>): Promise<
       updateWebhookConfig: overrides.updateWebhookConfig,
       resolveApiKey: overrides.resolveApiKey ?? resolveDefaultApiKey,
       createWebhook: overrides.createWebhook ?? createPluggyWebhook,
+      listWebhooks: overrides.listWebhooks,
+      deleteWebhook: overrides.deleteWebhook ?? deletePluggyWebhook,
     };
   }
   const { api } = await import('../../../services/api');
@@ -37,7 +47,9 @@ async function resolveDeps(overrides?: Partial<PluggyWebhookAutoDeps>): Promise<
     getWebhookConfig: overrides?.getWebhookConfig ?? (() => api.finance.getWebhookConfig()),
     updateWebhookConfig: overrides?.updateWebhookConfig ?? ((payload) => api.finance.updateWebhookConfig(payload)),
     resolveApiKey: overrides?.resolveApiKey ?? resolveDefaultApiKey,
+    listWebhooks: overrides?.listWebhooks ?? listPluggyWebhooks,
     createWebhook: overrides?.createWebhook ?? createPluggyWebhook,
+    deleteWebhook: overrides?.deleteWebhook ?? deletePluggyWebhook,
   };
 }
 
@@ -61,6 +73,30 @@ export async function ensurePluggyWebhookEnabled(options?: {
     const apiKey = options?.apiKey || (await deps.resolveApiKey?.()) || '';
     if (!apiKey || !cfg.webhook_url || !cfg.secret) {
       return { status: 'skipped' };
+    }
+
+    const listFn = deps.listWebhooks;
+    const deleteFn = deps.deleteWebhook ?? deletePluggyWebhook;
+    let reusableId = '';
+    if (listFn) {
+      const existing = await listFn(apiKey);
+      const baseUrl = cfg.base_webhook_url || cfg.webhook_url.split('?')[0];
+      for (const wh of existing) {
+        if (!wh?.id || !wh.url) continue;
+        if (wh.url === cfg.webhook_url && !wh.disabledAt && !reusableId) {
+          reusableId = wh.id;
+        } else if (baseUrl && wh.url.startsWith(baseUrl)) {
+          await deleteFn(apiKey, wh.id).catch(() => {});
+        }
+      }
+    }
+
+    if (reusableId) {
+      await deps.updateWebhookConfig({
+        enabled: true,
+        pluggy_webhook_id: reusableId,
+      });
+      return { status: 'enabled', webhookId: reusableId };
     }
 
     const createFn = deps.createWebhook ?? createPluggyWebhook;

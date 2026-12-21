@@ -272,6 +272,20 @@ export interface PluggyWebhook {
   disabledAt?: string | null;
 }
 
+/** Lista webhooks cadastrados na conta Pluggy do usuário (GET /webhooks). */
+export async function listPluggyWebhooks(
+  apiKey: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<PluggyWebhook[]> {
+  const res = await call(fetchImpl, '/webhooks', {
+    method: 'GET',
+    headers: authHeaders(apiKey),
+  });
+  const json = (await res.json()) as { results?: PluggyWebhook[] } | PluggyWebhook[];
+  if (Array.isArray(json)) return json;
+  return Array.isArray(json?.results) ? json.results : [];
+}
+
 /** Registra um webhook BYOK diretamente na conta Pluggy do usuário (Zero IP Leak). */
 export async function createPluggyWebhook(
   apiKey: string,

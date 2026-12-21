@@ -35,6 +35,7 @@ func RunPeriodicAutomations(
 	_ = applyMonthlyWalletRecharges(ctx, db, userID, now)
 	if proRepo != nil {
 		_, _ = proRepo.GetWealthSummary(ctx, userID, now)
+		_, _ = proRepo.ProjectToAgenda(ctx, userID, now)
 	}
 	return nil
 }

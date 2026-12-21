@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, DeviceEventEmitter, StyleSheet, Text, View } from 'react-native';
 import { VitoGlassSurface } from '../../../../components/glass';
 import { VitoSwitch } from '../../../../components/ui/VitoSwitch';
 import { useTheme } from '../../../../context/ThemeContext';
@@ -17,6 +17,11 @@ import {
   deletePluggyWebhook,
   PluggyError,
 } from '../../services/pluggyService';
+import {
+  getFinanceBackgroundSyncStatus,
+  WEBHOOK_TEST_ACK_EVENT,
+  type BackgroundSyncStatus,
+} from '../../services/financeBackgroundSync';
 import { formatRelativeSync } from '../../utils/financeHelpers';
 import { subScreenStyles as styles } from './financeSubScreenStyles';
 
@@ -31,11 +36,16 @@ export const FinanceWebhookCard: React.FC = () => {
   const [cfg, setCfg] = useState<FinanceWebhookConfigResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [bgStatus, setBgStatus] = useState<BackgroundSyncStatus>('unavailable');
   const [manualUrlHint, setManualUrlHint] = useState(false);
   const [feedback, setFeedback] = useState('');
 
   useEffect(() => {
     let active = true;
+    void getFinanceBackgroundSyncStatus().then((st) => {
+      if (active) setBgStatus(st);
+    });
     api.finance
       .getWebhookConfig()
       .then((res) => {
@@ -162,6 +172,51 @@ export const FinanceWebhookCard: React.FC = () => {
     }
   };
 
+  const handleTestConnection = async () => {
+    if (testing || busy) return;
+    setTesting(true);
+    setFeedback('Enviando sinal de teste para este aparelho...');
+    const startedAt = Date.now();
+    let settled = false;
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
+    const sub = DeviceEventEmitter.addListener(WEBHOOK_TEST_ACK_EVENT, () => {
+      if (settled) return;
+      settled = true;
+      if (timeoutId) clearTimeout(timeoutId);
+      sub.remove();
+      const elapsed = ((Date.now() - startedAt) / 1000).toFixed(1);
+      setFeedback(`Conexão em tempo real verificada em ${elapsed}s.`);
+      setTesting(false);
+    });
+    timeoutId = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      sub.remove();
+      setFeedback('Sinal enviado. Se não recebeu em 10s, confira as permissões de notificação do app.');
+      setTesting(false);
+    }, 10_000);
+    try {
+      const res = await api.finance.testWebhookConfig();
+      if (!res.push_dispatched) {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timeoutId);
+          sub.remove();
+          setFeedback('Nenhum dispositivo registrado para receber push agora.');
+          setTesting(false);
+        }
+      }
+    } catch {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timeoutId);
+        sub.remove();
+        setFeedback('Não foi possível disparar o teste agora.');
+        setTesting(false);
+      }
+    }
+  };
+
   const enabled = Boolean(cfg?.enabled);
 
   return (
@@ -201,11 +256,32 @@ export const FinanceWebhookCard: React.FC = () => {
               Última atualização automática {formatRelativeSync(cfg.last_triggered_at)}
             </Text>
           )}
+          <Text style={[styles.rowMeta, { color: bgStatus === 'active' ? colors.acc : colors.muted }]}>
+            {bgStatus === 'active'
+              ? 'Sincronização em segundo plano pronta'
+              : 'Segundo plano disponível após atualização do aplicativo'}
+          </Text>
         </View>
       )}
 
-      {enabled && cfg && (
-        <View style={localStyles.actionsRow}>
+      <View style={localStyles.actionsRow}>
+        <PressableScale
+          onPress={() => {
+            hapticFeedback.selection();
+            void handleTestConnection();
+          }}
+          disabled={testing || busy}
+          accessibilityRole="button"
+        >
+          <VitoGlassSurface variant="chip" borderRadius={999} style={localStyles.smallBtn}>
+            <ProtoUiIcon name="bolt" size={13} color={colors.ink} />
+            <Text style={[localStyles.smallBtnText, { color: colors.ink }]}>
+              {testing ? 'Testando...' : 'Testar conexão agora'}
+            </Text>
+          </VitoGlassSurface>
+        </PressableScale>
+        {enabled && cfg && (
+          <>
           <PressableScale
             onPress={() => {
               hapticFeedback.selection();
@@ -233,8 +309,9 @@ export const FinanceWebhookCard: React.FC = () => {
               <Text style={[localStyles.smallBtnText, { color: colors.ink }]}>Gerar novo link</Text>
             </VitoGlassSurface>
           </PressableScale>
-        </View>
-      )}
+          </>
+        )}
+      </View>
 
       {!!feedback && (
         <Text style={[styles.rowMeta, { color: colors.muted, marginTop: 8 }]}>{feedback}</Text>

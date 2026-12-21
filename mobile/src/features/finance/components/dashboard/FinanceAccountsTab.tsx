@@ -23,7 +23,9 @@ import {
   maskBRL,
   withHexAlpha,
 } from '../../utils/financeHelpers';
+import { formatCardDisplayName } from '../../utils/transactionHygiene';
 import { FinanceBankBadge } from '../shared/FinanceSemanticIcons';
+import { FinanceWebhookCard } from '../subscreens/FinanceWebhookCard';
 
 interface FinanceAccountsTabProps {
   totalBalance: number;
@@ -308,7 +310,7 @@ export const FinanceAccountsTab: React.FC<FinanceAccountsTabProps> = ({
             <FinanceBankBadge institutionName={card.institution_name} size={30} rounded />
             <View style={styles.rowBody}>
               <Text style={[styles.rowTitle, { color: colors.ink }]} numberOfLines={1}>
-                {card.name || getBankBrand(card.institution_name).name}
+                {formatCardDisplayName(card)}
               </Text>
             </View>
             <Text style={[styles.rowVal, tabularNumbers, { color: colors.ink }]}>
@@ -317,6 +319,9 @@ export const FinanceAccountsTab: React.FC<FinanceAccountsTabProps> = ({
           </View>
         ))}
       </VitoGlassSurface>
+
+      {/* Card 4: Atualização automática (Webhook Pluggy & Tempo Real) */}
+      <FinanceWebhookCard />
     </View>
   );
 };

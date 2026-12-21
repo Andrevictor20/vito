@@ -129,6 +129,7 @@ export function matchesAgendaPeriod(event: Event, period: AgendaPeriod, now: Dat
 }
 
 export function inferEventCategory(event: Event): string {
+  if (event.source === 'vito_finance') return 'finance';
   if (event.category) return event.category.toLowerCase();
   const text = `${event.title || ''} ${event.description || ''}`.toLowerCase();
   const isAllDay = isAllDayEvent(event);

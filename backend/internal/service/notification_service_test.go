@@ -303,13 +303,25 @@ func TestNotificationService_SendPushToUser_StripsMarkdownAndPreventsBlankCards(
 			t.Errorf("push silencioso data-only não deve incluir %q (evita card em branco em Silenciosas): %#v", forbiddenKey, rawPayloads[0])
 		}
 	}
+	if rawPayloads[0]["priority"] != "high" {
+		t.Errorf("esperava priority=high no data-only finance_pluggy_sync, obteve %#v", rawPayloads[0]["priority"])
+	}
+
+	// 2b. Outro push silencioso genérico mantém priority=normal
+	n, err = svc.SendPushToUser("user-clean", "", "", "silent", map[string]interface{}{
+		"type":   "generic_silent_sync",
+		"silent": true,
+	})
+	if err != nil || n != 1 || calls != 3 {
+		t.Fatalf("esperava 1 envio data-only genérico, obteve n=%d calls=%d err=%v", n, calls, err)
+	}
 	if rawPayloads[0]["priority"] != "normal" {
-		t.Errorf("esperava priority=normal no data-only, obteve %#v", rawPayloads[0]["priority"])
+		t.Errorf("esperava priority=normal no data-only genérico, obteve %#v", rawPayloads[0]["priority"])
 	}
 
 	// 3. Push NÃO silencioso com título e corpo vazios deve ser descartado (zero chamadas HTTP)
 	n, err = svc.SendPushToUser("user-clean", "  ", "", "default", map[string]interface{}{"type": "generic"})
-	if err != nil || n != 0 || calls != 2 {
+	if err != nil || n != 0 || calls != 3 {
 		t.Fatalf("esperava descarte de push vazio não silencioso, obteve n=%d calls=%d err=%v", n, calls, err)
 	}
 }

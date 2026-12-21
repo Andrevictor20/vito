@@ -1,7 +1,12 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { syncPluggyItem } from './pluggySync';
-import { createPluggyWebhook, deletePluggyWebhook, PluggyError } from './pluggyService';
+import {
+  createPluggyWebhook,
+  deletePluggyWebhook,
+  listPluggyWebhooks,
+  PluggyError,
+} from './pluggyService';
 import { ensurePluggyWebhookEnabled } from './pluggyWebhookAuto';
 
 type FetchCall = { url: string; init?: RequestInit };
@@ -288,5 +293,79 @@ describe('SyncEngine v3 (Onda 0)', () => {
     });
 
     assert.equal(result.status, 'failed');
+  });
+
+  it('lista webhooks, reaproveita ativo com mesma URL e remove obsoletos', async () => {
+    const deleted: string[] = [];
+    let createCalls = 0;
+    let updatedPayload: { enabled: boolean; pluggy_webhook_id?: string } | null = null;
+
+    const listFetch = (async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        results: [
+          { id: 'wh-keep', event: 'all', url: 'https://vito.rasppi.cloud/api/v1/webhooks/pluggy?secret=sec-new' },
+          { id: 'wh-stale', event: 'all', url: 'https://vito.rasppi.cloud/api/v1/webhooks/pluggy?secret=sec-old' },
+        ],
+      }),
+    }) as Response) as unknown as typeof fetch;
+
+    const webhooks = await listPluggyWebhooks('api-k', listFetch);
+    assert.equal(webhooks.length, 2);
+
+    const result = await ensurePluggyWebhookEnabled({
+      apiKey: 'api-fresh',
+      deps: {
+        getWebhookConfig: async () => ({
+          enabled: false,
+          webhook_url: 'https://vito.rasppi.cloud/api/v1/webhooks/pluggy?secret=sec-new',
+          base_webhook_url: 'https://vito.rasppi.cloud/api/v1/webhooks/pluggy',
+          secret: 'sec-new',
+          header_name: 'X-Pluggy-Webhook-Secret',
+          pluggy_webhook_id: '',
+          recommended_events: ['item/updated'],
+        }),
+        listWebhooks: async () => webhooks,
+        deleteWebhook: async (_key, id) => {
+          deleted.push(id);
+        },
+        createWebhook: async () => {
+          createCalls += 1;
+          return { id: 'wh-dup', event: 'all', url: '' };
+        },
+        updateWebhookConfig: async (payload) => {
+          updatedPayload = payload;
+          return {
+            enabled: payload.enabled,
+            webhook_url: 'https://vito.rasppi.cloud/api/v1/webhooks/pluggy?secret=sec-new',
+            base_webhook_url: 'https://vito.rasppi.cloud/api/v1/webhooks/pluggy',
+            secret: 'sec-new',
+            header_name: 'X-Pluggy-Webhook-Secret',
+            pluggy_webhook_id: payload.pluggy_webhook_id ?? '',
+            recommended_events: ['item/updated'],
+          };
+        },
+      },
+    });
+
+    assert.equal(result.status, 'enabled');
+    assert.equal(result.webhookId, 'wh-keep');
+    assert.equal(createCalls, 0);
+    assert.deepEqual(deleted, ['wh-stale']);
+    assert.deepEqual(updatedPayload, { enabled: true, pluggy_webhook_id: 'wh-keep' });
+  });
+
+  it('mapeia 403 em GET /webhooks para webhooks_api_disabled', async () => {
+    const blockedFetch = (async () => ({
+      ok: false,
+      status: 403,
+      json: async () => ({ codeDescription: 'WEBHOOKS_API_FEATURE_NOT_ENABLED' }),
+    }) as Response) as unknown as typeof fetch;
+
+    await assert.rejects(
+      () => listPluggyWebhooks('api-k', blockedFetch),
+      (err: unknown) => err instanceof PluggyError && err.kind === 'webhooks_api_disabled',
+    );
   });
 });

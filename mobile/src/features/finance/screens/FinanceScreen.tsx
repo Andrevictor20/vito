@@ -24,7 +24,7 @@ import { useTheme } from '../../../context/ThemeContext';
 import { MOTION_CURVES, hapticFeedback } from '../../../theme/motion';
 import { StaggerItem, useReduceMotion } from '../../../theme/vitoMotion';
 import { api } from '../../../services/api';
-import { chatPromptBus, dataSync } from '../../../services/dataSync';
+import { chatPromptBus, dataSync, tabNavigationBus } from '../../../services/dataSync';
 import type {
   BestCardTodayResponse,
   FinanceAccount,
@@ -34,7 +34,6 @@ import type {
   FinanceWealthSummary,
   FinancialSummary,
 } from '../types/finance';
-import { PluggyConnectModal } from './PluggyConnectModal';
 import { FinanceHeroAndRail } from '../components/dashboard/FinanceHeroAndRail';
 import { FinanceAccountsTab } from '../components/dashboard/FinanceAccountsTab';
 import { FinanceMonthAndCards } from '../components/dashboard/FinanceMonthAndCards';
@@ -47,15 +46,9 @@ import {
   FinancePlanningActionsCard,
   mergeLimitsIntoSummary,
 } from '../components/dashboard/FinancePromptChipsBar';
-import { FinanceAskSheet } from '../components/subscreens/FinanceAskSheet';
-import { FinanceSubScreenModal } from '../components/subscreens/FinanceSubScreenModal';
-import { TransactionDetailSheet } from '../components/sheets/TransactionDetailSheet';
-import { TransactionSplitSheet } from '../components/sheets/TransactionSplitSheet';
-import { LinkReimbursementSheet } from '../components/sheets/LinkReimbursementSheet';
-import { ManualWalletFormSheet, QuickManualExpenseSheet } from '../components/sheets/ManualWalletSheets';
-import { SpendingLimitFormSheet } from '../components/sheets/SpendingLimitFormSheet';
-import { FinanceCalendarSyncSheet } from '../components/sheets/FinanceCalendarSyncSheet';
-import { CanIBuySimulatorSheet } from '../components/sheets/CanIBuySimulatorSheet';
+import { FinanceModalsHost } from '../components/FinanceModalsHost';
+import { FinanceReviewQueueCard } from '../components/overview/FinanceReviewQueueCard';
+import { FinanceUpcomingWeekCard } from '../components/overview/FinanceUpcomingWeekCard';
 import {
   EMPTY_FINANCIAL_SUMMARY,
   formatBRL,
@@ -319,6 +312,12 @@ export const FinanceScreen: React.FC = () => {
                     alerts={summary.attention_alerts}
                     onPressAlertAction={sendPromptToVito}
                   />
+                  <FinanceReviewQueueCard
+                    transactions={transactions}
+                    isPrivacyHidden={isPrivacyHidden}
+                    onConfirm={(tx) => setSelectedTx(tx)}
+                    onPressItem={(tx) => setSelectedTx(tx)}
+                  />
                 </StaggerItem>
 
                 <StaggerItem index={2}>
@@ -344,6 +343,11 @@ export const FinanceScreen: React.FC = () => {
                 </StaggerItem>
 
                 <StaggerItem index={3}>
+                  <FinanceUpcomingWeekCard
+                    items={[]}
+                    isPrivacyHidden={isPrivacyHidden}
+                    onOpenAgenda={() => tabNavigationBus.notify('calendar')}
+                  />
                   <RecentTransactionsList
                     transactions={transactions}
                     isPrivacyHidden={isPrivacyHidden}
@@ -418,74 +422,37 @@ export const FinanceScreen: React.FC = () => {
         </ScrollView>
       </Animated.View>
 
-      <FinanceAskSheet
-        visible={askSheetVisible}
-        onClose={() => setAskSheetVisible(false)}
-        onSelectQuestion={sendPromptToVito}
-      />
-
-      {subScreenKey && (
-        <FinanceSubScreenModal
-          visible={Boolean(subScreenKey)}
-          screenKey={subScreenKey}
-          summary={summary}
-          wealthSummary={wealthSummary}
-          accounts={accounts}
-          transactions={transactions}
-          connections={connections}
-          isPrivacyHidden={isPrivacyHidden}
-          onClose={() => setSubScreenKey(null)}
-          onAskVito={sendPromptToVito}
-          onOpenPluggyModal={() => setConnectModalVisible(true)}
-          onChangeSubScreen={(k) => setSubScreenKey(k)}
-          onSelectTransaction={(tx) => {
-            setSubScreenKey(null);
-            setTimeout(() => setSelectedTx(tx), 60);
-          }}
-          onOpenManualWallet={() => {
-            setSubScreenKey(null);
-            setTimeout(() => setManualWalletVisible(true), 60);
-          }}
-          onOpenManualExpense={() => {
-            setSubScreenKey(null);
-            setTimeout(() => setManualExpenseVisible(true), 60);
-          }}
-          onOpenNewLimit={() => {
-            setSubScreenKey(null);
-            setTimeout(() => setNewLimitVisible(true), 60);
-          }}
-          onOpenCalendarSync={() => {
-            setSubScreenKey(null);
-            setTimeout(() => setCalendarSyncVisible(true), 60);
-          }}
-        />
-      )}
-
-      <TransactionDetailSheet
-        visible={Boolean(selectedTx)}
-        transaction={selectedTx}
+      <FinanceModalsHost
+        summary={summary}
+        wealthSummary={wealthSummary}
+        accounts={accounts}
+        transactions={transactions}
+        connections={connections}
         isPrivacyHidden={isPrivacyHidden}
-        onClose={() => setSelectedTx(null)}
-        onOpenSplit={(tx) => setSplitTx(tx)}
-        onOpenReimbursement={(tx) => setReimbTx(tx)}
+        askSheetVisible={askSheetVisible}
+        subScreenKey={subScreenKey}
+        selectedTx={selectedTx}
+        splitTx={splitTx}
+        reimbTx={reimbTx}
+        manualWalletVisible={manualWalletVisible}
+        manualExpenseVisible={manualExpenseVisible}
+        newLimitVisible={newLimitVisible}
+        calendarSyncVisible={calendarSyncVisible}
+        canIBuyVisible={canIBuyVisible}
+        connectModalVisible={connectModalVisible}
+        onCloseAsk={() => setAskSheetVisible(false)}
+        onSetSubScreen={setSubScreenKey}
+        onSetSelectedTx={setSelectedTx}
+        onSetSplitTx={setSplitTx}
+        onSetReimbTx={setReimbTx}
+        onSetManualWallet={setManualWalletVisible}
+        onSetManualExpense={setManualExpenseVisible}
+        onSetNewLimit={setNewLimitVisible}
+        onSetCalendarSync={setCalendarSyncVisible}
+        onSetCanIBuy={setCanIBuyVisible}
+        onSetConnectModal={setConnectModalVisible}
         onAskVito={sendPromptToVito}
-      />
-      <TransactionSplitSheet visible={Boolean(splitTx)} transaction={splitTx} onClose={() => setSplitTx(null)} />
-      <LinkReimbursementSheet visible={Boolean(reimbTx)} transaction={reimbTx} onClose={() => setReimbTx(null)} />
-      <ManualWalletFormSheet visible={manualWalletVisible} onClose={() => setManualWalletVisible(false)} />
-      <QuickManualExpenseSheet visible={manualExpenseVisible} accounts={accounts} onClose={() => setManualExpenseVisible(false)} />
-      <SpendingLimitFormSheet visible={newLimitVisible} onClose={() => setNewLimitVisible(false)} />
-      <FinanceCalendarSyncSheet visible={calendarSyncVisible} onClose={() => setCalendarSyncVisible(false)} />
-      <CanIBuySimulatorSheet visible={canIBuyVisible} isPrivacyHidden={isPrivacyHidden} onClose={() => setCanIBuyVisible(false)} />
-
-      <PluggyConnectModal
-        visible={connectModalVisible}
-        onClose={() => setConnectModalVisible(false)}
-        onConnectionSuccess={() => void loadAllFinanceData()}
-        onOpenCustomLimits={() => {
-          setConnectModalVisible(false);
-          setSubScreenKey('goal');
-        }}
+        onReloadFinance={() => void loadAllFinanceData()}
       />
     </View>
   );

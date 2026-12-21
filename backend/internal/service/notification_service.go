@@ -268,6 +268,10 @@ func (s *NotificationService) SendPushToUser(userID, title, body, priority strin
 		// para impedir que o Android exiba um card em branco em "Silenciosas".
 		silentDataOnly = true
 		expoPriority = "normal"
+		if dataType, ok := data["type"].(string); ok && dataType == "finance_pluggy_sync" {
+			// Alta prioridade no FCM para acordar o app mesmo em Doze Mode no Android.
+			expoPriority = "high"
+		}
 	}
 
 	var messages []PushMessage

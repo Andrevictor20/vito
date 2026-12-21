@@ -129,37 +129,69 @@ func (c *FinanceTriggerCollector) CollectAndNotify(ctx context.Context, userID s
 }
 
 func (c *FinanceTriggerCollector) collectProAlerts(ctx context.Context, userID string, now time.Time) {
-	// 4. F9: Boletos vencendo em D-0..D-2
-	if bills, err := c.proRepo.ListPayableBills(ctx, userID, "PENDING"); err == nil {
-		today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
-		for _, b := range bills {
-			due, pErr := time.Parse("2006-01-02", b.DueDate)
-			if pErr != nil {
-				continue
+	// 4. F9 + Calendário Financeiro: lembretes unificados (D-2 / D-0 / prefs.ReminderDaysBefore)
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	if prefs, pErr := c.proRepo.GetCalendarSyncPrefs(ctx, userID); pErr == nil && prefs != nil && prefs.Enabled {
+		daysList := prefs.ReminderDaysBefore
+		if len(daysList) == 0 {
+			daysList = []int{2, 0}
+		}
+		maxDay := 2
+		dayAllowed := make(map[int]bool, len(daysList))
+		for _, d := range daysList {
+			if d >= 0 {
+				dayAllowed[d] = true
+				if d > maxDay {
+					maxDay = d
+				}
 			}
-			days := int(due.Sub(today).Hours() / 24)
-			if days < 0 || days > 2 {
-				continue
+		}
+		if milestones, mErr := c.proRepo.BuildFinanceMilestones(ctx, userID, today, today.AddDate(0, 0, maxDay)); mErr == nil {
+			for _, m := range milestones {
+				if m.Status == "PAID" || m.Status == "DISMISSED" {
+					continue
+				}
+				due, dErr := time.Parse("2006-01-02", m.Date)
+				if dErr != nil {
+					continue
+				}
+				days := int(due.Sub(today).Hours() / 24)
+				isBill := m.Kind == "PAYABLE_BILL_DUE"
+				if isBill {
+					if days < 0 || days > 2 {
+						continue
+					}
+				} else if !dayAllowed[days] {
+					continue
+				}
+				when := "hoje"
+				urgency := "high"
+				if days == 1 {
+					when = "amanhã"
+					urgency = "normal"
+				} else if days > 1 {
+					when = fmt.Sprintf("em %d dias", days)
+					urgency = "normal"
+				}
+				body := fmt.Sprintf("Data: %s.", m.Date)
+				if !prefs.HideAmountsInCalendar && m.Amount > 0 {
+					body = fmt.Sprintf("Valor de R$ %.2f (%s).", m.Amount, m.Date)
+				}
+				dedupKey := fmt.Sprintf("finance_milestone:%s:d%d", m.Key, days)
+				if isBill {
+					dedupKey = fmt.Sprintf("finance_bill_due:%s:%d", m.SourceEntityID, days)
+				}
+				_, _ = c.attention.ShouldDeliver(ctx, service.AttentionCandidate{
+					UserID:       userID,
+					SourceWorker: "finance_trigger",
+					Category:     "financas",
+					Urgency:      urgency,
+					DedupKey:     dedupKey,
+					Title:        fmt.Sprintf("%s vence %s", m.Title, when),
+					Body:         body,
+					Now:          now,
+				})
 			}
-			when := "hoje"
-			urgency := "high"
-			if days == 1 {
-				when = "amanhã"
-				urgency = "normal"
-			} else if days == 2 {
-				when = "em 2 dias"
-				urgency = "normal"
-			}
-			_, _ = c.attention.ShouldDeliver(ctx, service.AttentionCandidate{
-				UserID:       userID,
-				SourceWorker: "finance_trigger",
-				Category:     "financas",
-				Urgency:      urgency,
-				DedupKey:     fmt.Sprintf("finance_bill_due:%s:%d", b.ID, days),
-				Title:        fmt.Sprintf("Boleto %s vence %s", b.Title, when),
-				Body:         fmt.Sprintf("Valor de R$ %.2f (%s).", b.Amount, b.DueDate),
-				Now:          now,
-			})
 		}
 	}
 

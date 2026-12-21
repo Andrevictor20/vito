@@ -264,3 +264,52 @@ func TestPluggyWebhookHandler_PerUserBYOKAndFailClosed(t *testing.T) {
 		t.Fatalf("novo segredo deveria funcionar e disparar push: code=%d calls=%d", newRec.Code, len(push.calls))
 	}
 }
+
+func TestPluggyWebhookHandler_TestWebhook(t *testing.T) {
+	db, err := database.Open(filepath.Join(t.TempDir(), "pluggy_webhook_test_endpoint.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+
+	userID := "user-wh-test"
+	userRepo := repository.NewUserRepository(db)
+	if err := userRepo.Create(&domain.User{
+		ID:        userID,
+		Name:      "Webhook Tester",
+		Email:     "whtest@test.com",
+		CreatedAt: time.Now().UTC(),
+		UpdatedAt: time.Now().UTC(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	repo := finance.NewFinanceRepository(db)
+	push := &recordingSilentPush{}
+	h := finance.NewPluggyWebhookHandler(repo, push, "", "https://vito.rasppi.cloud")
+
+	rec := httptest.NewRecorder()
+	req := withWebhookAuthUser(httptest.NewRequest(http.MethodPost, "/api/v1/finance/webhook-config/test", nil), userID)
+	h.TestWebhook(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("esperava 200 no TestWebhook, obteve %d: %s", rec.Code, rec.Body.String())
+	}
+
+	var resp struct {
+		OK             bool   `json:"ok"`
+		WebhookURL     string `json:"webhook_url"`
+		Enabled        bool   `json:"enabled"`
+		HealthStatus   string `json:"health_status"`
+		PushDispatched int    `json:"push_dispatched"`
+		TestedAt       string `json:"tested_at"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if !resp.OK || resp.PushDispatched != 1 || resp.TestedAt == "" || resp.HealthStatus != "disabled" {
+		t.Fatalf("resposta inesperada no TestWebhook: %+v", resp)
+	}
+	if len(push.calls) != 1 || push.calls[0].data["test"] != true || push.calls[0].data["type"] != "finance_pluggy_sync" {
+		t.Fatalf("silent push de teste inesperado: %+v", push.calls)
+	}
+}

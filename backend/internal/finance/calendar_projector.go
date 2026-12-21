@@ -254,6 +254,47 @@ func (r *sqliteFinanceProRepo) BuildFinanceMilestones(ctx context.Context, userI
 		}
 	}
 
+	// 6. Assinaturas Recorrentes
+	if prefs.SyncRecurring {
+		subRows, sErr := r.db.QueryContext(ctx, `
+			SELECT description, MAX(ABS(amount)), MAX(occurred_at)
+			FROM finance_transactions
+			WHERE user_id = ? AND COALESCE(is_recurring, 0) = 1 AND amount < 0
+			GROUP BY LOWER(TRIM(description))
+			LIMIT 25
+		`, userID)
+		if sErr == nil {
+			defer subRows.Close()
+			for subRows.Next() {
+				var desc string
+				var amt float64
+				var lastAt time.Time
+				if subRows.Scan(&desc, &amt, &lastAt) != nil {
+					continue
+				}
+				name := strings.TrimSpace(desc)
+				if name == "" || lastAt.IsZero() {
+					continue
+				}
+				slug := strings.NewReplacer(" ", "-", "/", "-", "*", "-", ".", "").Replace(strings.ToLower(name))
+				if len(slug) > 28 {
+					slug = slug[:28]
+				}
+				for _, d := range occurrencesInRange(lastAt.Day(), from, to) {
+					ds := d.Format("2006-01-02")
+					out = append(out, domain.FinanceCalendarMilestone{
+						Key:    "sub:" + slug + ":" + ds,
+						Kind:   "RECURRING_SUBSCRIPTION",
+						Title:  "Assinatura " + name,
+						Date:   ds,
+						Amount: amt,
+						Status: "OPEN",
+					})
+				}
+			}
+		}
+	}
+
 	// Enriquecer com calendar_event_id se já projetado
 	linkRows, lErr := r.db.QueryContext(ctx, `
 		SELECT finance_event_key, calendar_event_id FROM finance_calendar_links WHERE user_id = ?
