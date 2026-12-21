@@ -224,6 +224,14 @@ func TestComposioHandlers_EndToEnd(t *testing.T) {
 	if mcCfg == nil || mcCfg["enable"] != true || mcCfg["enabled"] != nil {
 		t.Fatalf("payload manage_connections deve usar 'enable' (API v3.1), veio: %#v", capturedSessionBody["manage_connections"])
 	}
+	acCfg, _ := capturedSessionBody["auth_configs"].(map[string]any)
+	if acCfg == nil || acCfg["fathom"] != "ac_pUFUolTZdEhh" || acCfg["notion"] != "ac_wvubUJqO-Ca8" {
+		t.Fatalf("payload deve vincular auth_configs explícitos do catálogo curado, veio: %#v", capturedSessionBody["auth_configs"])
+	}
+	maCfg, _ := capturedSessionBody["multi_account"].(map[string]any)
+	if maCfg == nil || maCfg["enable"] != true {
+		t.Fatalf("payload deve habilitar multi_account, veio: %#v", capturedSessionBody["multi_account"])
+	}
 }
 
 func TestConnectedAccount_IdentityExtraction(t *testing.T) {

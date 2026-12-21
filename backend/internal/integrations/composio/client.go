@@ -361,11 +361,27 @@ func (c *Client) DisconnectAccount(ctx context.Context, accountID string) error 
 }
 
 // CreateToolRouterSession cria uma sessão Tool Router escopada por usuário (sem Instant Tools).
+// Vincula explicitamente auth_configs do catálogo curado para evitar que o Tool Router selecione
+// auth_configs duplicados sem contas ativas, e habilita multi_account.
 func (c *Client) CreateToolRouterSession(ctx context.Context, userID string, enabledToolkits []string, callbackURL string) (*ToolRouterSession, error) {
+	authConfigs := make(map[string]string, len(enabledToolkits))
+	for _, rawSlug := range enabledToolkits {
+		slug := strings.ToLower(strings.TrimSpace(rawSlug))
+		if slug == "" {
+			continue
+		}
+		if tk, ok := FindCuratedToolkit(slug); ok && strings.TrimSpace(tk.AuthConfigID) != "" {
+			authConfigs[slug] = strings.TrimSpace(tk.AuthConfigID)
+		}
+	}
 	body := map[string]any{
 		"user_id": strings.TrimSpace(userID),
 		"toolkits": map[string]any{
 			"enable": enabledToolkits,
+		},
+		"multi_account": map[string]any{
+			"enable":                     true,
+			"require_explicit_selection": false,
 		},
 		"manage_connections": map[string]any{
 			"enable":                      true,
@@ -373,6 +389,9 @@ func (c *Client) CreateToolRouterSession(ctx context.Context, userID string, ena
 			"enable_connection_removal":   true,
 			"enable_wait_for_connections": false,
 		},
+	}
+	if len(authConfigs) > 0 {
+		body["auth_configs"] = authConfigs
 	}
 	var out ToolRouterSession
 	if err := c.doJSON(ctx, http.MethodPost, "/api/v3.1/tool_router/session", body, &out); err != nil {
