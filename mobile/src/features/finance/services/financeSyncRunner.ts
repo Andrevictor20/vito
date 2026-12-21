@@ -32,6 +32,7 @@ export interface SyncRunReport {
   totalAccounts: number;
   items: SyncItemReport[];
   skippedByLock?: boolean;
+  skipReason?: 'lock' | 'missing_keys' | 'no_connections' | 'no_matching_item';
   pendingFollowUp?: boolean;
 }
 
@@ -102,16 +103,18 @@ export async function runFinanceSync(options: RunFinanceSyncOptions = {}): Promi
   inFlightPromise = (async (): Promise<SyncRunReport> => {
     const acquired = await acquireStorageLock();
     if (!acquired) {
-      return { totalTransactions: 0, newTransactionsCount: 0, totalAccounts: 0, items: [], skippedByLock: true };
+      return { totalTransactions: 0, newTransactionsCount: 0, totalAccounts: 0, items: [], skippedByLock: true, skipReason: 'lock' };
     }
 
     try {
-      const keys = await byokStore.getKeys();
-      if (!keys) return { totalTransactions: 0, newTransactionsCount: 0, totalAccounts: 0, items: [] };
+      const keys = (await byokStore.getKeys()) ?? (await byokStore.restoreBackupKeys());
+      if (!keys) {
+        return { totalTransactions: 0, newTransactionsCount: 0, totalAccounts: 0, items: [], skipReason: 'missing_keys' };
+      }
 
       const conns = await api.finance.getConnections().catch(() => []);
       if (!Array.isArray(conns) || conns.length === 0) {
-        return { totalTransactions: 0, newTransactionsCount: 0, totalAccounts: 0, items: [] };
+        return { totalTransactions: 0, newTransactionsCount: 0, totalAccounts: 0, items: [], skipReason: 'no_connections' };
       }
 
       const apiKey = await getOrRefreshPluggyApiKey(keys.clientId, keys.clientSecret);
@@ -121,6 +124,9 @@ export async function runFinanceSync(options: RunFinanceSyncOptions = {}): Promi
         if (options.connectionId && c.id !== options.connectionId) return false;
         return true;
       });
+      if (validConns.length === 0) {
+        return { totalTransactions: 0, newTransactionsCount: 0, totalAccounts: 0, items: [], skipReason: 'no_matching_item' };
+      }
 
       const tasks = validConns.map((c) => async (): Promise<SyncItemReport> => {
         try {

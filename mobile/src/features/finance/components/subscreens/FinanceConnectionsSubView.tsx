@@ -52,10 +52,15 @@ export const ConnectionsSubView: React.FC<ConnectionsSubViewProps> = ({
       }
       const item = report.items[0];
       if (!item) {
-        setConnFeedback((prev) => ({
-          ...prev,
-          [connId]: 'Nenhuma conexão elegível encontrada para atualizar.',
-        }));
+        const msg =
+          report.skipReason === 'missing_keys'
+            ? 'Chaves da Pluggy não encontradas neste aparelho. Toque em "Conectar ou gerenciar instituições" para salvar suas chaves.'
+            : report.skipReason === 'no_connections'
+              ? 'Nenhuma conexão bancária retornada pelo servidor.'
+              : report.skipReason === 'no_matching_item'
+                ? 'Esta conexão não possui identificador Pluggy válido. Reconecte a instituição.'
+                : 'Nenhuma conexão elegível encontrada para atualizar.';
+        setConnFeedback((prev) => ({ ...prev, [connId]: msg }));
       } else if (!item.ok && item.error) {
         setConnFeedback((prev) => ({
           ...prev,
