@@ -127,9 +127,19 @@ func (r *sqliteFinanceProRepo) BuildFinanceMilestones(ctx context.Context, userI
 	// 1 & 2. Cartões: Vencimento da fatura + Fechamento de ciclo
 	if prefs.SyncCardDue || prefs.SyncCardClosing {
 		rows, qErr := r.db.QueryContext(ctx, `
-			SELECT id, institution_name, name, ABS(balance), closing_day, due_day
-			FROM finance_accounts
-			WHERE user_id = ? AND account_type = 'CREDIT'
+			SELECT c.id,
+			       CASE
+			         WHEN LOWER(TRIM(COALESCE(c.institution_name, ''))) IN ('', 'meupluggy', 'meu pluggy', 'pluggy')
+			         THEN COALESCE((
+			           SELECT b.name FROM finance_accounts b
+			           WHERE b.user_id = c.user_id AND b.connection_id = c.connection_id AND b.account_type = 'BANK'
+			           LIMIT 1
+			         ), c.institution_name)
+			         ELSE c.institution_name
+			       END,
+			       c.name, ABS(c.balance), c.closing_day, c.due_day
+			FROM finance_accounts c
+			WHERE c.user_id = ? AND c.account_type = 'CREDIT'
 		`, userID)
 		if qErr == nil {
 			defer rows.Close()
@@ -140,13 +150,14 @@ func (r *sqliteFinanceProRepo) BuildFinanceMilestones(ctx context.Context, userI
 				if sErr := rows.Scan(&id, &inst, &name, &bal, &closingDay, &dueDay); sErr != nil {
 					continue
 				}
+				cardLabel := formatCardWithIssuer(inst, name)
 				if prefs.SyncCardDue && dueDay.Valid && dueDay.Int64 >= 1 && dueDay.Int64 <= 31 {
 					for _, d := range occurrencesInRange(int(dueDay.Int64), from, to) {
 						ds := d.Format("2006-01-02")
 						out = append(out, domain.FinanceCalendarMilestone{
 							Key:            "card_due:" + id + ":" + ds,
 							Kind:           "CARD_BILL_DUE",
-							Title:          "Fatura " + name,
+							Title:          "Fatura " + cardLabel,
 							Date:           ds,
 							Amount:         bal,
 							Status:         "OPEN",
@@ -161,7 +172,7 @@ func (r *sqliteFinanceProRepo) BuildFinanceMilestones(ctx context.Context, userI
 						out = append(out, domain.FinanceCalendarMilestone{
 							Key:            "card_close:" + id + ":" + ds,
 							Kind:           "CARD_CYCLE_CLOSING",
-							Title:          "Fechamento " + name + " (melhor dia amanhã)",
+							Title:          "Fechamento " + cardLabel + " (melhor dia amanhã)",
 							Date:           ds,
 							AccountName:    inst,
 							SourceEntityID: id,
