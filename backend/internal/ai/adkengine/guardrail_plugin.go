@@ -200,7 +200,7 @@ func (g *GuardrailPlugin) BeforeModel(ctx agent.Context, llmReq *model.LLMReques
 	}
 
 	ApplyBeforeModelConfig(llmReq, channel, effort, staticPrompt, volatileCtx)
-	PruneLLMRequestTools(llmReq, extractLastUserText(llmReq), HardMaxToolsPerTurn)
+	PruneLLMRequestTools(llmReq, resolveTurnUserText(ctx, llmReq), HardMaxToolsPerTurn)
 	return nil, nil
 }
 

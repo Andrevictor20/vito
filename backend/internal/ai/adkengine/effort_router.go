@@ -3,6 +3,7 @@ package adkengine
 import (
 	"strings"
 
+	"google.golang.org/adk/v2/agent"
 	"google.golang.org/adk/v2/model"
 	"google.golang.org/genai"
 )
@@ -184,19 +185,44 @@ func extractLastUserText(llmReq *model.LLMRequest) string {
 	if llmReq == nil {
 		return ""
 	}
-	var lastUserText string
 	for i := len(llmReq.Contents) - 1; i >= 0; i-- {
 		c := llmReq.Contents[i]
-		if c != nil && c.Role == genai.RoleUser {
-			for _, p := range c.Parts {
-				if p != nil && p.Text != "" {
-					lastUserText += " " + strings.ToLower(p.Text)
-				}
-			}
-			if strings.TrimSpace(lastUserText) != "" {
-				break
+		if c == nil || c.Role != genai.RoleUser {
+			continue
+		}
+		var candidate strings.Builder
+		for _, p := range c.Parts {
+			if p != nil && p.Text != "" {
+				candidate.WriteByte(' ')
+				candidate.WriteString(strings.ToLower(p.Text))
 			}
 		}
+		trimmed := strings.TrimSpace(candidate.String())
+		if trimmed == "" || strings.HasPrefix(trimmed, "for context:") {
+			continue
+		}
+		return trimmed
 	}
-	return strings.TrimSpace(lastUserText)
+	return ""
+}
+
+func resolveTurnUserText(ctx agent.Context, llmReq *model.LLMRequest) string {
+	if text := extractLastUserText(llmReq); text != "" {
+		return text
+	}
+	if ctx == nil || ctx.UserContent() == nil {
+		return ""
+	}
+	var candidate strings.Builder
+	for _, p := range ctx.UserContent().Parts {
+		if p != nil && p.Text != "" {
+			candidate.WriteByte(' ')
+			candidate.WriteString(strings.ToLower(p.Text))
+		}
+	}
+	trimmed := strings.TrimSpace(candidate.String())
+	if strings.HasPrefix(trimmed, "for context:") {
+		return ""
+	}
+	return trimmed
 }

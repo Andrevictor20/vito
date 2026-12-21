@@ -267,3 +267,49 @@ func TestComposioCirclebackAliasesAndReadOnlyClassification(t *testing.T) {
 		}
 	}
 }
+
+func TestNormalizeComposioMultiExecuteParamsCirclebackPageIndex(t *testing.T) {
+	// Injeta pageIndex: 0 quando arguments está ausente ou nil
+	paramsMissing := map[string]any{
+		"tools": []any{
+			map[string]any{
+				"tool_slug": "CIRCLEBACK_MCP_SEARCH_MEETINGS",
+			},
+		},
+	}
+	gotMissing := normalizeComposioMultiExecuteParams("COMPOSIO_MULTI_EXECUTE_TOOL", paramsMissing)
+	args0 := gotMissing["tools"].([]any)[0].(map[string]any)["arguments"].(map[string]any)
+	if args0["pageIndex"] != 0 {
+		t.Fatalf("esperava pageIndex=0 injetado, veio %#v", args0["pageIndex"])
+	}
+
+	// Injeta pageIndex: 0 quando arguments está presente mas pageIndex é nil
+	paramsNil := map[string]any{
+		"tools": []any{
+			map[string]any{
+				"tool_slug": "circleback_mcp_search_meetings",
+				"arguments": map[string]any{"pageIndex": nil, "query": "teste"},
+			},
+		},
+	}
+	gotNil := normalizeComposioMultiExecuteParams("COMPOSIO_MULTI_EXECUTE_TOOL", paramsNil)
+	args1 := gotNil["tools"].([]any)[0].(map[string]any)["arguments"].(map[string]any)
+	if args1["pageIndex"] != 0 || args1["query"] != "teste" {
+		t.Fatalf("esperava pageIndex=0 preservando query, veio %#v", args1)
+	}
+
+	// Preserva pageIndex já informado pelo modelo
+	paramsSet := map[string]any{
+		"tools": []any{
+			map[string]any{
+				"tool_slug": "CIRCLEBACK_MCP_SEARCH_MEETINGS",
+				"arguments": map[string]any{"pageIndex": 2},
+			},
+		},
+	}
+	gotSet := normalizeComposioMultiExecuteParams("COMPOSIO_MULTI_EXECUTE_TOOL", paramsSet)
+	args2 := gotSet["tools"].([]any)[0].(map[string]any)["arguments"].(map[string]any)
+	if args2["pageIndex"] != 2 {
+		t.Fatalf("esperava pageIndex=2 preservado, veio %#v", args2["pageIndex"])
+	}
+}

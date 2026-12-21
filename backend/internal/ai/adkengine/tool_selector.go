@@ -326,6 +326,9 @@ func scoreToolDeclaration(name string, relevant map[domain.ToolsetName]bool) int
 	if n == "sandbox_create_artifact" && relevant[domain.ToolsetCodeSandbox] {
 		return 2
 	}
+	if (n == "hub_discover_actions" || n == "hub_invoke_actions") && relevant[domain.ToolsetConnectedAppsHub] {
+		return 2
+	}
 	ts := inferToolsetFromDeclName(n)
 	if ts != "" && relevant[ts] {
 		return 1

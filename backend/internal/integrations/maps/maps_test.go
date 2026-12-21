@@ -115,10 +115,12 @@ func TestCommuteService_CacheL1L2AndCircuitBreaker(t *testing.T) {
 func TestCommuteService_GooglePrimaryAndTomTomFallback(t *testing.T) {
 	googleStatus := int32(http.StatusOK)
 	var googleCalls, geocodeCalls, routeCalls int32
+	var lastSearchQuery string
 	tomTomSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		if strings.HasPrefix(r.URL.Path, "/search/2/geocode/") {
+		if strings.HasPrefix(r.URL.Path, "/search/2/search/") {
 			atomic.AddInt32(&geocodeCalls, 1)
+			lastSearchQuery = r.URL.RawQuery
 			_, _ = w.Write([]byte(`{"results":[{"position":{"lat":-23.55,"lon":-46.63}}]}`))
 			return
 		}
@@ -212,7 +214,16 @@ func TestCommuteService_GooglePrimaryAndTomTomFallback(t *testing.T) {
 		t.Fatalf("esperava origin_lat/dest_lat no card route_map, veio %#v", cardData)
 	}
 
-	// 5. Cache L2 preserva origin/destination originais e coordenadas GPS
+	// 5. TomTom Search com origem GPS envia bias lat/lon e countrySet=BR ao buscar POI de destino
+	_, err = svc.CheckRoute(context.Background(), "u-any", "-2.539100,-44.282900", "Shopping da Ilha")
+	if err != nil {
+		t.Fatalf("esperava sucesso na busca fuzzy TomTom com bias GPS, veio %v", err)
+	}
+	if !strings.Contains(lastSearchQuery, "countrySet=BR") || !strings.Contains(lastSearchQuery, "lat=-2.539100") || !strings.Contains(lastSearchQuery, "lon=-44.282900") {
+		t.Fatalf("esperava countrySet=BR e bias lat/lon no search TomTom, veio %q", lastSearchQuery)
+	}
+
+	// 6. Cache L2 preserva origin/destination originais e coordenadas GPS
 	l2Svc := NewCommuteService(db, nil, http.DefaultClient)
 	l2Est, err := l2Svc.CheckRoute(context.Background(), "u-any", "-2.539100,-44.282900", "Shopping da Ilha")
 	if err == nil && l2Est.CacheSource == "l2_sqlite" {

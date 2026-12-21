@@ -137,6 +137,39 @@ func isMultiExecuteCallReadOnly(params map[string]any) bool {
 	return true
 }
 
+// normalizeComposioMultiExecuteParams garante argumentos obrigatórios conhecidos em ferramentas Composio/MCP.
+func normalizeComposioMultiExecuteParams(actionName string, params map[string]any) map[string]any {
+	if !strings.EqualFold(strings.TrimSpace(actionName), "COMPOSIO_MULTI_EXECUTE_TOOL") || len(params) == 0 {
+		return params
+	}
+	rawTools, ok := params["tools"].([]any)
+	if !ok || len(rawTools) == 0 {
+		return params
+	}
+	for _, item := range rawTools {
+		m, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		slug, _ := m["tool_slug"].(string)
+		if strings.TrimSpace(slug) == "" {
+			slug, _ = m["name"].(string)
+		}
+		if !strings.EqualFold(strings.TrimSpace(slug), "CIRCLEBACK_MCP_SEARCH_MEETINGS") {
+			continue
+		}
+		args, ok := m["arguments"].(map[string]any)
+		if !ok || args == nil {
+			args = make(map[string]any)
+			m["arguments"] = args
+		}
+		if val, exists := args["pageIndex"]; !exists || val == nil {
+			args["pageIndex"] = 0
+		}
+	}
+	return params
+}
+
 func (h *ConnectedAppsHubToolset) appendComposioActions(ctx context.Context, userID string, catalog map[string]hubCatalogEntry) {
 	if h.composioClient == nil || !h.composioClient.IsConfigured() {
 		return

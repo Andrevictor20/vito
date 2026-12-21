@@ -3,6 +3,9 @@ package adkengine
 import (
 	"testing"
 
+	"google.golang.org/adk/v2/model"
+	"google.golang.org/genai"
+
 	"github.com/andrevmp/vito/backend/internal/domain"
 )
 
@@ -120,6 +123,117 @@ func TestTopologyIncludesCirclebackHubAndRootSandbox(t *testing.T) {
 	}
 	if !containsSubstr(insts["vito_executive"], "sandbox_create_artifact") {
 		t.Fatalf("vito_executive deveria instruir uso de sandbox_create_artifact")
+	}
+	if !containsSubstr(insts["vito_routine_agent"], "pageIndex") {
+		t.Fatalf("vito_routine_agent deveria instruir uso de pageIndex em CIRCLEBACK_MCP_SEARCH_MEETINGS")
+	}
+}
+
+func TestExtractLastUserTextAndPruneAfterTransfer(t *testing.T) {
+	reqSite := &model.LLMRequest{
+		Contents: []*genai.Content{
+			{
+				Role:  genai.RoleUser,
+				Parts: []*genai.Part{{Text: "Crie um site de floricultura Flores da Ilha"}},
+			},
+			{
+				Role:  genai.RoleUser,
+				Parts: []*genai.Part{{Text: "For context: [vito_executive] called tool transfer_to_agent with args {agent_name: vito_workspace_agent}."}},
+			},
+		},
+		Config: &genai.GenerateContentConfig{
+			Tools: []*genai.Tool{
+				{
+					FunctionDeclarations: []*genai.FunctionDeclaration{
+						{Name: "memory_search"},
+						{Name: "memory_save"},
+						{Name: "util_weather"},
+						{Name: "util_calculate"},
+						{Name: "util_convert"},
+						{Name: "util_exchange_rate"},
+						{Name: "util_quick_reminder"},
+						{Name: "util_generate_image"},
+						{Name: "hub_discover_actions"},
+						{Name: "hub_describe_action"},
+						{Name: "hub_invoke_actions"},
+						{Name: "notion_search"},
+						{Name: "linear_list_issues"},
+						{Name: "trello_list_boards"},
+						{Name: "sandbox_eval_expression"},
+						{Name: "sandbox_analyze_csv"},
+						{Name: "sandbox_format_table"},
+						{Name: "sandbox_create_artifact"},
+					},
+				},
+			},
+		},
+	}
+
+	got := extractLastUserText(reqSite)
+	if got != "crie um site de floricultura flores da ilha" {
+		t.Fatalf("extractLastUserText deveria ignorar mensagem 'For context:' e retornar pedido real, veio %q", got)
+	}
+
+	PruneLLMRequestTools(reqSite, got, HardMaxToolsPerTurn)
+	foundSandbox := false
+	for _, fd := range reqSite.Config.Tools[0].FunctionDeclarations {
+		if fd.Name == "sandbox_create_artifact" {
+			foundSandbox = true
+			break
+		}
+	}
+	if !foundSandbox {
+		t.Fatalf("PruneLLMRequestTools removeu sandbox_create_artifact em pedido de site após transfer_to_agent")
+	}
+
+	reqCircleback := &model.LLMRequest{
+		Contents: []*genai.Content{
+			{
+				Role:  genai.RoleUser,
+				Parts: []*genai.Part{{Text: "[Usar integração: Circleback (circleback_mcp)]\nQuais minhas últimas reuniões gravadas?"}},
+			},
+			{
+				Role:  genai.RoleUser,
+				Parts: []*genai.Part{{Text: "For context: [vito_executive] called tool transfer_to_agent with args {agent_name: vito_routine_agent}."}},
+			},
+		},
+		Config: &genai.GenerateContentConfig{
+			Tools: []*genai.Tool{
+				{
+					FunctionDeclarations: []*genai.FunctionDeclaration{
+						{Name: "calendar_list_events"},
+						{Name: "calendar_create_event"},
+						{Name: "calendar_delete_event"},
+						{Name: "todo_list_todos"},
+						{Name: "todo_create_todo"},
+						{Name: "todo_complete_todo"},
+						{Name: "todo_delete_todo"},
+						{Name: "booking_list_types"},
+						{Name: "booking_create_link"},
+						{Name: "maps_check_route"},
+						{Name: "maps_leave_alert"},
+						{Name: "hub_describe_action"},
+						{Name: "hub_discover_actions"},
+						{Name: "hub_invoke_actions"},
+					},
+				},
+			},
+		},
+	}
+
+	gotCB := extractLastUserText(reqCircleback)
+	PruneLLMRequestTools(reqCircleback, gotCB, HardMaxToolsPerTurn)
+	var hasDiscover, hasInvoke bool
+	for _, fd := range reqCircleback.Config.Tools[0].FunctionDeclarations {
+		if fd.Name == "hub_discover_actions" {
+			hasDiscover = true
+		}
+		if fd.Name == "hub_invoke_actions" {
+			hasInvoke = true
+		}
+	}
+	if !hasDiscover || !hasInvoke {
+		t.Fatalf("PruneLLMRequestTools deveria preservar hub_discover_actions e hub_invoke_actions para Circleback (discover=%v, invoke=%v)", hasDiscover, hasInvoke)
 	}
 }
 

@@ -5,14 +5,15 @@ import {
   Linking,
   Modal,
   Platform,
-  SafeAreaView,
   ScrollView,
   Share,
+  StatusBar as RNStatusBar,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { useTheme } from '../../../context/ThemeContext';
 import { VitoGlassSurface } from '../../../components/glass';
@@ -49,6 +50,12 @@ function formatArtifactDate(iso: string): string {
 
 export const ArtifactsLibraryModal: React.FC<ArtifactsLibraryModalProps> = ({ visible, onClose }) => {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const topInset =
+    Platform.OS === 'android'
+      ? Math.max((RNStatusBar.currentHeight || 0) + 12, insets.top + 8, 36)
+      : Math.max(insets.top + 8, 16);
+  const bottomInset = Math.max(insets.bottom, 16);
   const [items, setItems] = useState<SavedArtifactItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [previewItem, setPreviewItem] = useState<SavedArtifactItem | null>(null);
@@ -103,8 +110,13 @@ export const ArtifactsLibraryModal: React.FC<ArtifactsLibraryModalProps> = ({ vi
   };
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
+    <Modal visible={visible} animationType="slide" statusBarTranslucent onRequestClose={onClose}>
+      <View
+        style={[
+          styles.safe,
+          { backgroundColor: colors.bg, paddingTop: topInset, paddingBottom: bottomInset },
+        ]}
+      >
         <View style={[styles.header, { borderBottomColor: colors.hairline }]}>
           <View style={styles.headerText}>
             <Text style={[styles.title, { color: colors.ink }]}>Meus Artefatos</Text>
@@ -203,8 +215,13 @@ export const ArtifactsLibraryModal: React.FC<ArtifactsLibraryModalProps> = ({ vi
           </ScrollView>
         )}
 
-        <Modal visible={!!previewItem} animationType="slide" onRequestClose={() => setPreviewItem(null)}>
-          <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
+        <Modal visible={!!previewItem} animationType="slide" statusBarTranslucent onRequestClose={() => setPreviewItem(null)}>
+          <View
+            style={[
+              styles.safe,
+              { backgroundColor: colors.bg, paddingTop: topInset, paddingBottom: bottomInset },
+            ]}
+          >
             <View style={[styles.header, { borderBottomColor: colors.hairline }]}>
               <Text style={[styles.cardTitle, { color: colors.ink, flex: 1 }]} numberOfLines={1}>
                 {previewItem?.title || ''}
@@ -245,9 +262,9 @@ export const ArtifactsLibraryModal: React.FC<ArtifactsLibraryModalProps> = ({ vi
                 </Text>
               </ScrollView>
             )}
-          </SafeAreaView>
+          </View>
         </Modal>
-      </SafeAreaView>
+      </View>
     </Modal>
   );
 };

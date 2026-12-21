@@ -12,9 +12,28 @@ const TECH_PATTERNS = [
   /max number of llm calls exceeded/i,
 ];
 
+const CONNECTOR_MENTION_RE = /\[Usar integração:\s*([^\]]+)\]\s*/gi;
+
+function stripConnectorMentions(raw: string): string {
+  const input = raw || '';
+  if (!/\[Usar integração:/i.test(input)) return input;
+  const labels: string[] = [];
+  const withoutTags = input
+    .replace(CONNECTOR_MENTION_RE, (_match, group: string) => {
+      for (const part of group.split(',')) {
+        const cleanName = part.replace(/\([^)]*\)/g, '').trim();
+        if (cleanName) labels.push(`@${cleanName}`);
+      }
+      return '';
+    })
+    .trim();
+  if (withoutTags) return withoutTags;
+  return labels.join(' ');
+}
+
 /** Remove marcações cruas de Markdown e termos técnicos em prévias da lista de conversas. */
 export function stripPreviewMarkup(raw: string): string {
-  return (raw || '')
+  return stripConnectorMentions(raw || '')
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
     .replace(/[*_`#>~]+/g, '')
     .replace(/safe-to-spend/gi, 'Disponível para gastar')
@@ -35,8 +54,10 @@ export function cleanSnippet(raw: string, maxLen = 32): string {
 /** Título semântico a partir da primeira mensagem do usuário. */
 export function semanticTitle(firstUserText: string | undefined, fallback = 'Conversa Atual'): string {
   if (!firstUserText || !firstUserText.trim()) return fallback;
+  const cleaned = stripConnectorMentions(firstUserText.trim());
+  if (!cleaned) return fallback;
   // Corta na primeira pontuação forte para virar "título", não frase.
-  const head = firstUserText.trim().split(/[.!?\n]/)[0];
+  const head = cleaned.split(/[.!?\n]/)[0];
   return cleanSnippet(head, 34) || fallback;
 }
 

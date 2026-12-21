@@ -10,6 +10,14 @@ describe('chatPreview', () => {
   it('título semântico corta na pontuação', () => {
     assert.equal(semanticTitle('Criar evento dentista amanhã. E outra coisa'), 'Criar evento dentista amanhã');
     assert.equal(semanticTitle(''), 'Conversa Atual');
+    assert.equal(
+      semanticTitle('[Usar integração: Circleback (circleback_mcp)]\nQuais minhas últimas reuniões?'),
+      'Quais minhas últimas reuniões',
+    );
+    assert.equal(
+      semanticTitle('[Usar integração: Circleback (circleback_mcp)]'),
+      '@Circleback',
+    );
   });
 
   it('prévia higieniza erro técnico', () => {
@@ -23,6 +31,10 @@ describe('chatPreview', () => {
     assert.equal(humanizePreview('Safe-to-Spend diário: R$ 52.59'), 'Disponível para gastar diário: R$ 52.59');
     assert.equal(humanizePreview('*(Geração Interrompida)*'), 'Resposta interrompida');
     assert.equal(humanizePreview('max number of llm calls exceeded'), 'A resposta precisou ser interrompida');
+    assert.equal(
+      humanizePreview('[Usar integração: Circleback (circleback_mcp)]\nQuais minhas últimas reuniões?'),
+      'Quais minhas últimas reuniões?',
+    );
     assert.equal(humanizePreview(''), 'Sem mensagens');
   });
 });

@@ -252,7 +252,8 @@ func (h *ConnectedAppsHubToolset) invokeActions(ctx context.Context, execCtx *do
 		go func(i int, c hubInvokeCall) {
 			defer wg.Done()
 			entry := catalog[strings.TrimSpace(c.ActionID)]
-			res, execErr := entry.exec(ctx, execCtx, c.Params)
+			normalizedParams := normalizeComposioMultiExecuteParams(entry.detail.Name, c.Params)
+			res, execErr := entry.exec(ctx, execCtx, normalizedParams)
 			if execErr != nil {
 				outcomes[i] = hubCallOutcome{ActionID: c.ActionID, Error: execErr.Error()}
 				return
