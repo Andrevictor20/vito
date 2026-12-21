@@ -4,15 +4,18 @@ import (
 	"context"
 	"database/sql"
 	"log"
+	"strings"
+	"time"
 
 	"github.com/andrevmp/vito/backend/internal/ai/adkengine"
 	"github.com/andrevmp/vito/backend/internal/ai/search"
 	"github.com/andrevmp/vito/backend/internal/bots"
 	"github.com/andrevmp/vito/backend/internal/bots/catalog"
 	"github.com/andrevmp/vito/backend/internal/domain"
+	"github.com/andrevmp/vito/backend/internal/integrations/composio"
+	"github.com/andrevmp/vito/backend/internal/integrations/vault"
 	"github.com/andrevmp/vito/backend/internal/repository"
 	"github.com/andrevmp/vito/backend/internal/service"
-	"github.com/andrevmp/vito/backend/internal/integrations/vault"
 )
 
 func triggerFromBot(b *domain.Bot) *domain.Trigger {
@@ -122,10 +125,11 @@ func setupBotSubsystem(
 		convRepo = agentSys.ConversationStore
 	}
 	botRunner := bots.NewBotRunner(botRepo, triggerRepo, convRepo, cat, botRuntime, notifSvc, budgetSvc)
-	if agentSys != nil && agentSys.VaultSvc != nil {
+	if agentSys != nil && (agentSys.VaultSvc != nil || agentSys.ComposioClient != nil) {
 		vaultSvc := agentSys.VaultSvc
+		composioClient := agentSys.ComposioClient
 		botRunner.SetAppConnectionChecker(func(checkCtx context.Context, userID string) map[string]bool {
-			return checkConnectedBotApps(checkCtx, vaultSvc, userID)
+			return checkAllConnectedBotApps(checkCtx, vaultSvc, composioClient, userID)
 		})
 	}
 	if agentSys != nil && agentSys.MiniLaya != nil && agentSys.MiniLaya.Ready() {
@@ -144,9 +148,11 @@ func setupBotSubsystem(
 	botHandler := bots.NewBotHandler(db, botRepo, cat)
 	botHandler.SetBotRunner(botRunner)
 	botHandler.SetBotChatService(botChatSvc.AsHandlerService())
-	if agentSys != nil && agentSys.VaultSvc != nil {
-		vaultSvc := agentSys.VaultSvc
-		botHandler.MergeAppConnectionChecker(vaultAppConnectionChecker{vaultSvc: vaultSvc})
+	if agentSys != nil && (agentSys.VaultSvc != nil || agentSys.ComposioClient != nil) {
+		botHandler.MergeAppConnectionChecker(vaultAppConnectionChecker{
+			vaultSvc:       agentSys.VaultSvc,
+			composioClient: agentSys.ComposioClient,
+		})
 	}
 	if agentSys != nil {
 		if agentSys.ConfGate != nil {
@@ -166,9 +172,49 @@ func setupBotSubsystem(
 }
 
 type vaultAppConnectionChecker struct {
-	vaultSvc *vault.VaultService
+	vaultSvc       *vault.VaultService
+	composioClient *composio.Client
 }
 
 func (v vaultAppConnectionChecker) ConnectedApps(ctx context.Context, userID string) map[string]bool {
-	return checkConnectedBotApps(ctx, v.vaultSvc, userID)
+	return checkAllConnectedBotApps(ctx, v.vaultSvc, v.composioClient, userID)
+}
+
+func checkAllConnectedBotApps(
+	ctx context.Context,
+	vaultSvc *vault.VaultService,
+	composioClient *composio.Client,
+	userID string,
+) map[string]bool {
+	status := checkConnectedBotApps(ctx, vaultSvc, userID)
+	if composioClient == nil || !composioClient.IsConfigured() || strings.TrimSpace(userID) == "" {
+		return status
+	}
+	subCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
+	defer cancel()
+	accounts, err := composioClient.ListConnectedAccounts(subCtx, userID)
+	if err != nil {
+		return status
+	}
+	for _, acc := range accounts {
+		if !strings.EqualFold(acc.Status, "ACTIVE") {
+			continue
+		}
+		slug := strings.ToLower(strings.TrimSpace(acc.ToolkitSlug))
+		if slug == "" {
+			continue
+		}
+		status[slug] = true
+		switch slug {
+		case "gmail":
+			status["gmail"] = true
+		case "googlecalendar", "google_calendar":
+			status["gcal"] = true
+		case "outlook":
+			status["outlook"] = true
+		case "whatsapp":
+			status["wa"] = true
+		}
+	}
+	return status
 }

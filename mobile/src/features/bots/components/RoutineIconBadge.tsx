@@ -70,6 +70,10 @@ const ICON_ALIASES: Record<string, string> = {
   car: 'directions-car',
   search: 'search',
   gavel: 'gavel',
+  'message-circle': 'chat',
+  'message-square': 'chat',
+  'mail-open': 'mail',
+  inbox: 'inbox',
 };
 
 export function resolveRoutineVisual(

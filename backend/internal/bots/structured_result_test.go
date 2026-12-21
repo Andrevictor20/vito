@@ -119,3 +119,29 @@ func TestEnrichBotRunReport_NewsAndCommute(t *testing.T) {
 		t.Fatalf("commute inesperado: %+v", cm)
 	}
 }
+
+func TestEnrichBotRunReport_FinancePreservesMidSentenceValues(t *testing.T) {
+	bot := &domain.Bot{Title: "Controle de gastos", Category: "finance"}
+	rep := &domain.BotRunReport{
+		Summary: "Resumo do mês: Gastos totais de R$ 3.379,94, saldo consolidado de R$ 1.235,69 e faturas abertas de R$ 1.541,51.",
+		Verified: []string{
+			"Gastos do mês",
+			"Saldo consolidado",
+			"Faturas abertas",
+		},
+	}
+	EnrichBotRunReport(bot, rep, nil)
+	if rep.Structured == nil || rep.Structured.Finance == nil {
+		t.Fatalf("esperava structured.finance, veio %+v", rep.Structured)
+	}
+	items := rep.Structured.Finance.Items
+	if len(items) != 1 {
+		t.Fatalf("esperava apenas 1 item com valor real (ignorando labels vazios), veio %+v", items)
+	}
+	if items[0].Label != rep.Summary {
+		t.Fatalf("frase completa foi corrompida: got=%q want=%q", items[0].Label, rep.Summary)
+	}
+	if items[0].Value != "" {
+		t.Fatalf("esperava value vazio para frase com múltiplos valores, veio %q", items[0].Value)
+	}
+}

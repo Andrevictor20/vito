@@ -249,15 +249,21 @@ func enrichFinanceResult(rep *domain.BotRunReport) {
 				continue
 			}
 			_, disp, ok := findFirstPrice(clean)
+			if !ok {
+				continue
+			}
 			label := clean
-			if ok {
-				label = strings.TrimSpace(strings.Replace(clean, disp, "", 1))
+			if strings.HasSuffix(clean, disp) {
+				label = strings.TrimSpace(strings.TrimSuffix(clean, disp))
 				label = strings.TrimRight(label, ":- ")
+				if label == "" {
+					label = "Resumo"
+				}
+				fn.Items = append(fn.Items, domain.BotFinanceMetric{Label: label, Value: disp, Tone: "neutral"})
+			} else {
+				// Não remover valores do meio de frases completas para não corromper o texto.
+				fn.Items = append(fn.Items, domain.BotFinanceMetric{Label: clean, Value: "", Tone: "neutral"})
 			}
-			if label == "" {
-				label = "Resumo"
-			}
-			fn.Items = append(fn.Items, domain.BotFinanceMetric{Label: label, Value: disp, Tone: "neutral"})
 			if len(fn.Items) >= 5 {
 				break
 			}
