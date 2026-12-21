@@ -182,8 +182,8 @@ export const useBots = (userId?: string) => {
   const runBot = useCallback(
     async (id: string) => {
       const report = await api.runBot(id);
-      await loadBotDetails(id);
       await fetchAll(false);
+      await loadBotDetails(id);
       return report;
     },
     [fetchAll, loadBotDetails]

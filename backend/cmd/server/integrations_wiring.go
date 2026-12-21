@@ -143,6 +143,15 @@ func checkConnectedBotApps(ctx context.Context, vaultSvc *vault.VaultService, us
 			status["maps"] = true
 		case "microsoft":
 			status["outlook"] = true
+		case "google", "google_workspace":
+			status["gmail"] = true
+			status["gcal"] = true
+		case "google_calendar", "calendar":
+			status["gcal"] = true
+		case "gmail":
+			status["gmail"] = true
+		case "whatsapp":
+			status["wa"] = true
 		}
 	}
 	return status

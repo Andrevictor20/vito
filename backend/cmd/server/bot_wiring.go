@@ -12,6 +12,7 @@ import (
 	"github.com/andrevmp/vito/backend/internal/domain"
 	"github.com/andrevmp/vito/backend/internal/repository"
 	"github.com/andrevmp/vito/backend/internal/service"
+	"github.com/andrevmp/vito/backend/internal/integrations/vault"
 )
 
 func triggerFromBot(b *domain.Bot) *domain.Trigger {
@@ -143,6 +144,10 @@ func setupBotSubsystem(
 	botHandler := bots.NewBotHandler(db, botRepo, cat)
 	botHandler.SetBotRunner(botRunner)
 	botHandler.SetBotChatService(botChatSvc.AsHandlerService())
+	if agentSys != nil && agentSys.VaultSvc != nil {
+		vaultSvc := agentSys.VaultSvc
+		botHandler.MergeAppConnectionChecker(vaultAppConnectionChecker{vaultSvc: vaultSvc})
+	}
 	if agentSys != nil {
 		if agentSys.ConfGate != nil {
 			botHandler.SetConfirmationGate(agentSys.ConfGate)
@@ -158,4 +163,12 @@ func setupBotSubsystem(
 		}
 	}
 	return botHandler, botRunner
+}
+
+type vaultAppConnectionChecker struct {
+	vaultSvc *vault.VaultService
+}
+
+func (v vaultAppConnectionChecker) ConnectedApps(ctx context.Context, userID string) map[string]bool {
+	return checkConnectedBotApps(ctx, v.vaultSvc, userID)
 }

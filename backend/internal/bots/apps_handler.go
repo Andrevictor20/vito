@@ -216,6 +216,36 @@ func mustJSONString(v any) string {
 	return string(b)
 }
 
+// SetAppConnectionChecker é usado para combinar fontes (banco legado + vault).
+func (h *BotHandler) MergeAppConnectionChecker(extra AppConnectionChecker) {
+	base := h.appChecker
+	h.appChecker = mergedAppConnectionChecker{base: base, extra: extra}
+}
+
+type mergedAppConnectionChecker struct {
+	base  AppConnectionChecker
+	extra AppConnectionChecker
+}
+
+func (m mergedAppConnectionChecker) ConnectedApps(ctx context.Context, userID string) map[string]bool {
+	out := make(map[string]bool)
+	if m.base != nil {
+		for k, v := range m.base.ConnectedApps(ctx, userID) {
+			if v {
+				out[k] = true
+			}
+		}
+	}
+	if m.extra != nil {
+		for k, v := range m.extra.ConnectedApps(ctx, userID) {
+			if v {
+				out[k] = true
+			}
+		}
+	}
+	return out
+}
+
 func (h *BotHandler) userAppConnections(ctx context.Context, userID string) map[string]bool {
 	if h.appChecker == nil {
 		return map[string]bool{"vito": true, "web": true, "fin": true}

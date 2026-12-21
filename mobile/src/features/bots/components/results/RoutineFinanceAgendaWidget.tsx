@@ -52,7 +52,7 @@ export const RoutineFinanceWidget: React.FC<{
                 idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
               ]}
             >
-              <Text style={[styles.metricLabel, { color: colors.muted }]} numberOfLines={1}>
+              <Text style={[styles.metricLabel, { color: colors.muted }]}>
                 {item.label}
               </Text>
               <Text style={[styles.metricValue, { color: colors.ink }]}>{item.value}</Text>

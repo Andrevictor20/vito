@@ -173,6 +173,7 @@ func (a *BotRuntimeAdapter) ExecuteBotTurn(ctx context.Context, req bots.BotRunt
 
 	userContent := genai.NewContentFromText(req.Prompt, genai.RoleUser)
 	var finalParts []string
+	sawFunctionCallAfterText := false
 	for ev, runErr := range r.Run(
 		runCtx,
 		req.UserID,
@@ -190,10 +191,25 @@ func (a *BotRuntimeAdapter) ExecuteBotTurn(ctx context.Context, req bots.BotRunt
 		if ev == nil || ev.Partial || ev.Content == nil || ev.Content.Role != genai.RoleModel {
 			continue
 		}
+		hasCall := false
 		for _, p := range ev.Content.Parts {
-			if p != nil && !p.Thought && strings.TrimSpace(p.Text) != "" {
+			if p == nil {
+				continue
+			}
+			if p.FunctionCall != nil {
+				hasCall = true
+				continue
+			}
+			if !p.Thought && p.Text != "" {
+				if sawFunctionCallAfterText {
+					finalParts = nil
+					sawFunctionCallAfterText = false
+				}
 				finalParts = append(finalParts, p.Text)
 			}
+		}
+		if hasCall && len(finalParts) > 0 {
+			sawFunctionCallAfterText = true
 		}
 	}
 
@@ -210,7 +226,7 @@ func (a *BotRuntimeAdapter) ExecuteBotTurn(ctx context.Context, req bots.BotRunt
 	if collector.RequiresConfirmation && collector.SuspendedPromptText != "" {
 		res.Text = collector.SuspendedPromptText
 	} else if len(finalParts) > 0 {
-		res.Text = strings.TrimSpace(finalParts[len(finalParts)-1])
+		res.Text = strings.TrimSpace(strings.Join(finalParts, ""))
 	}
 	collector.Mu.Unlock()
 

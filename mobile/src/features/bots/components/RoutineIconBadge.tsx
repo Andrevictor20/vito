@@ -51,6 +51,27 @@ function resolveTone(
   }
 }
 
+const ICON_ALIASES: Record<string, string> = {
+  tag: 'local-offer',
+  clock: 'schedule',
+  trophy: 'emoji-events',
+  plane: 'flight',
+  news: 'newspaper',
+  mail: 'mail',
+  wallet: 'account-balance-wallet',
+  bill: 'receipt-long',
+  receipt: 'receipt-long',
+  calendar: 'event',
+  kanban: 'view-kanban',
+  bell: 'notifications',
+  bolt: 'bolt',
+  target: 'track-changes',
+  map: 'place',
+  car: 'directions-car',
+  search: 'search',
+  gavel: 'gavel',
+};
+
 export function resolveRoutineVisual(
   icon?: string | null,
   color?: string | null,
@@ -59,10 +80,11 @@ export function resolveRoutineVisual(
   const matched = category
     ? CATEGORY_ICON_FALLBACK.find(([re]) => re.test(category))?.[1]
     : undefined;
-  const rawIcon = (icon || '').trim();
+  const rawIcon = (icon || '').trim().toLowerCase();
+  const mappedIcon = ICON_ALIASES[rawIcon] || (icon || '').trim();
   const iconName =
-    rawIcon && rawIcon !== 'smart-toy'
-      ? rawIcon
+    mappedIcon && mappedIcon !== 'smart-toy'
+      ? mappedIcon
       : matched?.icon || 'auto-awesome';
   const toneKey = (color || '').trim() || matched?.tone || 'blue';
   return { iconName, toneKey };

@@ -46,29 +46,32 @@ export const BotActivityTab: React.FC<BotActivityTabProps> = ({
   const { colors } = useTheme();
   const [expandedRunId, setExpandedRunId] = useState<string | null>(null);
   const runs = bot.runs ?? [];
+  const hasAnyResult = runs.length > 0 || !!bot.last_structured || !!bot.last_run_at;
 
   return (
     <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
       {/* Camada 1: Manchete visual do último resultado */}
       <RoutineLastResultCard bot={bot} runningNow={runningNow} onRunNow={onRunNow} />
 
-      {/* Ações rápidas */}
+      {/* Ações rápidas (evita botão duplicado no estado vazio) */}
       <View style={styles.heroActions}>
-        <PressableScale
-          containerStyle={styles.heroBtnFlex}
-          style={[styles.primaryBtn, { backgroundColor: colors.ink }]}
-          onPress={onRunNow}
-          disabled={runningNow}
-        >
-          {runningNow ? (
-            <ActivityIndicator size="small" color={colors.bg} />
-          ) : (
-            <ProtoUiIcon name="play-arrow" size={18} color={colors.bg} />
-          )}
-          <Text style={[styles.primaryBtnText, { color: colors.bg }]}>
-            {runningNow ? 'Executando...' : 'Executar agora'}
-          </Text>
-        </PressableScale>
+        {hasAnyResult && (
+          <PressableScale
+            containerStyle={styles.heroBtnFlex}
+            style={[styles.primaryBtn, { backgroundColor: colors.ink }]}
+            onPress={onRunNow}
+            disabled={runningNow}
+          >
+            {runningNow ? (
+              <ActivityIndicator size="small" color={colors.bg} />
+            ) : (
+              <ProtoUiIcon name="play-arrow" size={18} color={colors.bg} />
+            )}
+            <Text style={[styles.primaryBtnText, { color: colors.bg }]}>
+              {runningNow ? 'Executando...' : 'Executar agora'}
+            </Text>
+          </PressableScale>
+        )}
 
         <PressableScale
           containerStyle={styles.heroBtnFlex}

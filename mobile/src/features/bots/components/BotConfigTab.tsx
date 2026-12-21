@@ -26,10 +26,10 @@ import {
 import { VitoSwitch } from '../../../components/ui/VitoSwitch';
 
 const SCHEDULE_PRESETS: readonly BotTriggerRule[] = [
-  { kind: 'schedule', label: 'A cada 6 horas', cron: '0 */6 * * *' },
-  { kind: 'schedule', label: 'Todo dia às 08:00', cron: '0 8 * * *' },
+  { kind: 'schedule', label: 'Todo dia de manhã', cron: '0 8 * * *' },
   { kind: 'schedule', label: 'Todo dia às 09:00', cron: '0 9 * * *' },
-  { kind: 'schedule', label: 'Toda segunda às 09:00', cron: '0 9 * * 1' },
+  { kind: 'schedule', label: 'Todo dia à noite', cron: '0 20 * * *' },
+  { kind: 'schedule', label: 'A cada hora', cron: '0 * * * *' },
   { kind: 'condition', label: 'Sob demanda' },
 ];
 
