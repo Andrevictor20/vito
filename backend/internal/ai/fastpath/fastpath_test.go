@@ -127,6 +127,12 @@ func TestMLY06_HardNegativesAndAmbiguousFallBackToADK(t *testing.T) {
 		{UserID: "u1", Channel: "app_mobile", Message: "Qual desses celulares tem o processador mais forte, com base no Antutu?"},
 		{UserID: "u1", Channel: "app_mobile", Message: "Qual deles tem melhor câmera?"},
 		{UserID: "u1", Channel: "app_mobile", Message: "Compara esses dois"},
+		{UserID: "u1", Channel: "app_mobile", Message: "Quais os principais pontos da reunião?"},
+		{UserID: "u1", Channel: "app_mobile", Message: "E os itens de ação dela?"},
+	}
+
+	if !fastpath.HasContextualReference("Quais os principais pontos da reunião?") {
+		t.Fatal("esperava HasContextualReference=true para 'Quais os principais pontos da reunião?'")
 	}
 
 	for _, req := range mustFallbackToADK {

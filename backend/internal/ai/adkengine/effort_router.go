@@ -206,8 +206,37 @@ func extractLastUserText(llmReq *model.LLMRequest) string {
 	return ""
 }
 
+func extractRecentTurnContextText(llmReq *model.LLMRequest, maxUserTurns int) string {
+	if llmReq == nil || maxUserTurns <= 0 {
+		return ""
+	}
+	collected := make([]string, 0, maxUserTurns)
+	for i := len(llmReq.Contents) - 1; i >= 0 && len(collected) < maxUserTurns; i-- {
+		c := llmReq.Contents[i]
+		if c == nil || c.Role != genai.RoleUser {
+			continue
+		}
+		var candidate strings.Builder
+		for _, p := range c.Parts {
+			if p != nil && p.Text != "" {
+				candidate.WriteByte(' ')
+				candidate.WriteString(strings.ToLower(p.Text))
+			}
+		}
+		trimmed := strings.TrimSpace(candidate.String())
+		if trimmed == "" || strings.HasPrefix(trimmed, "for context:") {
+			continue
+		}
+		collected = append(collected, trimmed)
+	}
+	if len(collected) == 0 {
+		return ""
+	}
+	return strings.Join(collected, " ")
+}
+
 func resolveTurnUserText(ctx agent.Context, llmReq *model.LLMRequest) string {
-	if text := extractLastUserText(llmReq); text != "" {
+	if text := extractRecentTurnContextText(llmReq, 3); text != "" {
 		return text
 	}
 	if ctx == nil || ctx.UserContent() == nil {

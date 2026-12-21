@@ -162,22 +162,34 @@ func buildIntegrationFallbackCard(toolsetName, operation, status string, result 
 	if summary == "" {
 		summary, _ = result["result"].(string)
 	}
+	rawSummaryLower := strings.ToLower(strings.TrimSpace(summary))
 	trimmedSummary := strings.TrimSpace(summary)
 	if strings.HasPrefix(trimmedSummary, "{") || strings.HasPrefix(trimmedSummary, "[") {
 		summary = ""
 	}
+	// Evita poluir o chat com card genérico "Ação concluída no Integração" em buscas/leituras via hub_invoke_actions.
+	if strings.EqualFold(strings.TrimSpace(operation), "invoke_actions") {
+		readMarkers := []string{"_search", "_list", "_get", "_fetch", "search_meetings", "composio_search_tools"}
+		for _, marker := range readMarkers {
+			if strings.Contains(rawSummaryLower, marker) {
+				return domain.ChatCard{}, false
+			}
+		}
+	}
 	// Se for hub/composio genérico, tenta identificar o provedor real pelo resumo retornado
-	if (meta.Provider == "composio" || meta.Provider == "connected_app") && summary != "" {
-		lowSum := strings.ToLower(summary)
+	if (meta.Provider == "composio" || meta.Provider == "connected_app") && rawSummaryLower != "" {
 		for _, entry := range integrationPrefixes {
 			if entry.prefix == "composio" || entry.prefix == "connected_apps" {
 				continue
 			}
-			if strings.Contains(lowSum, entry.prefix) {
+			if strings.Contains(rawSummaryLower, entry.prefix) {
 				meta = entry.meta
 				break
 			}
 		}
+	}
+	if strings.EqualFold(strings.TrimSpace(operation), "invoke_actions") && meta.Provider == "connected_app" {
+		return domain.ChatCard{}, false
 	}
 	subtitle := truncateCardText(summary, 90)
 	if subtitle == "" {

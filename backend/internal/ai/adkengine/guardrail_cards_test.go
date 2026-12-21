@@ -237,6 +237,102 @@ func TestExtractLastUserTextAndPruneAfterTransfer(t *testing.T) {
 	}
 }
 
+func TestFollowUpContextAndSuppressHubReadCard(t *testing.T) {
+	// Follow-up de Circleback deve manter hub_discover_actions e hub_invoke_actions
+	reqCBFollowUp := &model.LLMRequest{
+		Contents: []*genai.Content{
+			{Role: genai.RoleUser, Parts: []*genai.Part{{Text: "[Usar integração: Circleback (circleback_mcp)]\nQuais minhas últimas reuniões?"}}},
+			{Role: genai.RoleModel, Parts: []*genai.Part{{Text: "Encontrei a reunião Teste de gravação."}}},
+			{Role: genai.RoleUser, Parts: []*genai.Part{{Text: "Quais os principais pontos e itens de ação?"}}},
+		},
+		Config: &genai.GenerateContentConfig{
+			Tools: []*genai.Tool{
+				{
+					FunctionDeclarations: []*genai.FunctionDeclaration{
+						{Name: "calendar_list_events"},
+						{Name: "calendar_create_event"},
+						{Name: "calendar_delete_event"},
+						{Name: "todo_list_todos"},
+						{Name: "todo_create_todo"},
+						{Name: "todo_complete_todo"},
+						{Name: "todo_delete_todo"},
+						{Name: "booking_list_types"},
+						{Name: "booking_create_link"},
+						{Name: "maps_check_route"},
+						{Name: "maps_leave_alert"},
+						{Name: "hub_describe_action"},
+						{Name: "hub_discover_actions"},
+						{Name: "hub_invoke_actions"},
+					},
+				},
+			},
+		},
+	}
+	PruneLLMRequestTools(reqCBFollowUp, resolveTurnUserText(nil, reqCBFollowUp), HardMaxToolsPerTurn)
+	var hasDiscover, hasInvoke bool
+	for _, fd := range reqCBFollowUp.Config.Tools[0].FunctionDeclarations {
+		if fd.Name == "hub_discover_actions" {
+			hasDiscover = true
+		}
+		if fd.Name == "hub_invoke_actions" {
+			hasInvoke = true
+		}
+	}
+	if !hasDiscover || !hasInvoke {
+		t.Fatalf("follow-up de Circleback deveria manter hub_discover_actions e hub_invoke_actions (discover=%v, invoke=%v)", hasDiscover, hasInvoke)
+	}
+
+	// Follow-up de artefato deve manter sandbox_create_artifact
+	reqArtFollowUp := &model.LLMRequest{
+		Contents: []*genai.Content{
+			{Role: genai.RoleUser, Parts: []*genai.Part{{Text: "Crie um site de floricultura"}}},
+			{Role: genai.RoleModel, Parts: []*genai.Part{{Text: "Site criado."}}},
+			{Role: genai.RoleUser, Parts: []*genai.Part{{Text: "Muda a cor do botão para azul"}}},
+		},
+		Config: &genai.GenerateContentConfig{
+			Tools: []*genai.Tool{
+				{
+					FunctionDeclarations: []*genai.FunctionDeclaration{
+						{Name: "memory_search"},
+						{Name: "memory_save"},
+						{Name: "util_weather"},
+						{Name: "util_calculate"},
+						{Name: "util_convert"},
+						{Name: "util_exchange_rate"},
+						{Name: "util_quick_reminder"},
+						{Name: "util_generate_image"},
+						{Name: "hub_discover_actions"},
+						{Name: "hub_describe_action"},
+						{Name: "hub_invoke_actions"},
+						{Name: "notion_search"},
+						{Name: "linear_list_issues"},
+						{Name: "trello_list_boards"},
+						{Name: "sandbox_create_artifact"},
+					},
+				},
+			},
+		},
+	}
+	PruneLLMRequestTools(reqArtFollowUp, resolveTurnUserText(nil, reqArtFollowUp), HardMaxToolsPerTurn)
+	foundSandbox := false
+	for _, fd := range reqArtFollowUp.Config.Tools[0].FunctionDeclarations {
+		if fd.Name == "sandbox_create_artifact" {
+			foundSandbox = true
+			break
+		}
+	}
+	if !foundSandbox {
+		t.Fatal("follow-up de artefato deveria preservar sandbox_create_artifact")
+	}
+
+	// Busca de leitura via invoke_actions não deve gerar card genérico "Ação concluída no Integração"
+	if card, ok := buildIntegrationFallbackCard("connected_apps_hub", "invoke_actions", "COMPLETED", map[string]any{
+		"summary_for_llm": `[{"action_id":"composio:COMPOSIO_MULTI_EXECUTE_TOOL","result":{"tool_slug":"CIRCLEBACK_MCP_SEARCH_MEETINGS"}}]`,
+	}); ok {
+		t.Fatalf("leitura em invoke_actions não deveria gerar card fallback genérico, veio %+v", card)
+	}
+}
+
 func containsSubstr(s, sub string) bool {
 	return len(s) >= len(sub) && (s == sub || indexOfFold(s, sub) >= 0)
 }

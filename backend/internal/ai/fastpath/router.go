@@ -61,7 +61,7 @@ func (r *Router) TryHandle(
 
 	// Trava dura anti-falso-positivo (ML-01 / MLY-06): negação, análise, multi-etapa ou anáfora contextual sempre vão para o ADK.
 	feats := minilaya.ExtractFeaturesPTBR(msg, req.Channel)
-	if feats[0] > 0 || feats[14] > 0 || feats[15] > 0 || hasContextualReference(msg) {
+	if feats[0] > 0 || feats[14] > 0 || feats[15] > 0 || HasContextualReference(msg) {
 		return nil, false
 	}
 	if !matchesRouteDomainGuard(choice.Label, msg, feats) {
@@ -149,14 +149,29 @@ var contextualRefCues = []string{
 	" desses ", " dessas ", " desse ", " dessa ", " disso ",
 	" deles ", " delas ", " deste ", " desta ", " destes ", " destas ",
 	" anterior ", " acima ", " citados ", " mencionados ",
+	" da reunião ", " da reuniao ", " da gravação ", " da gravacao ",
+	" da transcrição ", " da transcricao ", " do e-mail ", " do email ",
+	" da mensagem ", " do documento ", " da planilha ", " do site ",
+	" do artefato ", " do relatório ", " do relatorio ",
+	" sobre ela ", " sobre ele ", " sobre isso ", " nela ", " nele ",
+	" principais pontos ", " itens de ação ", " itens de acao ",
+	" o que foi dito ", " o que ficou ", " mais detalhes ",
 }
 
 var agendaPhraseCues = []string{
 	"o que tenho", "minha agenda", "meus compromissos",
 }
 
-func hasContextualReference(msg string) bool {
-	padded := " " + strings.ToLower(strings.TrimSpace(msg)) + " "
+var meetingContentCues = []string{
+	"pontos", "resumo", "notas", "transcri", "gravad", "ata",
+	"circleback", "fathom", "decis", "itens de a",
+}
+
+// HasContextualReference indica se a mensagem depende do contexto recente da conversa (follow-up/anáfora).
+func HasContextualReference(msg string) bool {
+	cleaned := strings.ToLower(strings.TrimSpace(msg))
+	cleaned = strings.NewReplacer("?", " ", "!", " ", ".", " ", ",", " ").Replace(cleaned)
+	padded := " " + strings.Join(strings.Fields(cleaned), " ") + " "
 	for _, cue := range contextualRefCues {
 		if strings.Contains(padded, cue) {
 			return true
@@ -170,10 +185,15 @@ func matchesRouteDomainGuard(label, msg string, feats [minilaya.NumFeatures]floa
 	case "fast_finance_summary", "fast_finance_cards", "fast_finance_limits":
 		return feats[16] > 0
 	case "fast_agenda_today", "fast_agenda_week":
+		lower := strings.ToLower(msg)
+		for _, mc := range meetingContentCues {
+			if strings.Contains(lower, mc) {
+				return false
+			}
+		}
 		if feats[17] > 0 {
 			return true
 		}
-		lower := strings.ToLower(msg)
 		for _, cue := range agendaPhraseCues {
 			if strings.Contains(lower, cue) {
 				return true
