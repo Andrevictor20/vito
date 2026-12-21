@@ -268,7 +268,7 @@ export const FinanceAccountsTab: React.FC<FinanceAccountsTabProps> = ({
         {bestCard && (
           <View style={[styles.bestBadge, { backgroundColor: withHexAlpha(colors.acc, 0.14) }]}>
             <Text style={[styles.bestBadgeText, { color: colors.acc }]}>
-              Melhor cartão hoje: {bestCard.card_name} ({bestCard.days_until_due}d p/ pagar)
+              Melhor cartão hoje: {formatCardDisplayName({ institution_name: bestCard.institution_name, name: bestCard.card_name })} ({bestCard.days_until_due}d p/ pagar)
             </Text>
           </View>
         )}

@@ -12,6 +12,7 @@ import { dataSync } from '../../../../services/dataSync';
 import type { FinanceAccount, FinanceConnection } from '../../types/finance';
 import { formatAccountDisplayName, formatBRL, formatRelativeSync, maskBRL } from '../../utils/financeHelpers';
 import { FinanceBankBadge } from '../shared/FinanceSemanticIcons';
+import { MerchantBrandIcon } from '../shared/MerchantBrandIcon';
 import { FinanceWebhookCard } from './FinanceWebhookCard';
 import { subScreenStyles as styles } from './financeSubScreenStyles';
 
@@ -42,19 +43,54 @@ export const ConnectionsSubView: React.FC<ConnectionsSubViewProps> = ({
     try {
       const report = await forceBankRefresh(connId);
       dataSync.notify('refresh_finance');
+      if (report.skippedByLock) {
+        setConnFeedback((prev) => ({
+          ...prev,
+          [connId]: 'Já existe uma sincronização em andamento. Aguarde alguns segundos.',
+        }));
+        return;
+      }
       const item = report.items[0];
-      if (item?.cooldownBlocked) {
+      if (!item) {
+        setConnFeedback((prev) => ({
+          ...prev,
+          [connId]: 'Nenhuma conexão elegível encontrada para atualizar.',
+        }));
+      } else if (!item.ok && item.error) {
+        setConnFeedback((prev) => ({
+          ...prev,
+          [connId]: `Falha ao atualizar: ${item.error}`,
+        }));
+      } else if (item.needsReconnect) {
+        setConnFeedback((prev) => ({
+          ...prev,
+          [connId]: 'Esta instituição precisa de reconexão para liberar novos dados.',
+        }));
+      } else if (item.cooldownBlocked) {
         setConnFeedback((prev) => ({
           ...prev,
           [connId]: 'A instituição permite uma nova atualização a cada 1h; seus dados mais recentes já foram carregados.',
         }));
-      } else if (item?.pendingFollowUp || item?.status === 'UPDATING') {
+      } else if (item.refreshFailed) {
+        setConnFeedback((prev) => ({
+          ...prev,
+          [connId]: item.refreshError
+            ? `Dados lidos do cache (${item.refreshError}).`
+            : 'Não foi possível solicitar coleta nova ao banco agora; dados locais sincronizados.',
+        }));
+      } else if (item.pendingFollowUp || item.status === 'UPDATING') {
         setConnFeedback((prev) => ({
           ...prev,
           [connId]: 'Banco ainda processando. O Vito conclui a coleta em segundos.',
         }));
       } else {
-        setConnFeedback((prev) => ({ ...prev, [connId]: 'Atualizado agora.' }));
+        setConnFeedback((prev) => ({
+          ...prev,
+          [connId]:
+            item.transactionsCount > 0
+              ? `Sincronizado (${item.transactionsCount} lançamento${item.transactionsCount === 1 ? '' : 's'} lido${item.transactionsCount === 1 ? '' : 's'}).`
+              : 'Sincronizado agora (sem novas movimentações).',
+        }));
       }
     } catch {
       setConnFeedback((prev) => ({
@@ -101,7 +137,9 @@ export const ConnectionsSubView: React.FC<ConnectionsSubViewProps> = ({
           const connAccounts = accounts.filter(
             (a) => a.connection_id === conn.id || (a.source !== 'MANUAL' && a.institution_name === conn.institution_name)
           );
-          const bankFreshRef = conn.pluggy_last_updated_at || conn.last_bank_refresh_at || conn.last_sync_at;
+          const bankFreshRef = [conn.last_sync_at, conn.last_bank_refresh_at, conn.pluggy_last_updated_at]
+            .filter((iso): iso is string => Boolean(iso && !Number.isNaN(Date.parse(iso))))
+            .sort((a, b) => Date.parse(b) - Date.parse(a))[0] || conn.last_sync_at;
           const feedback = connFeedback[conn.id];
 
           return (
@@ -112,7 +150,7 @@ export const ConnectionsSubView: React.FC<ConnectionsSubViewProps> = ({
               style={styles.card2}
             >
               <View style={localStyles.connTop}>
-                <FinanceBankBadge institutionName={conn.institution_name} size={40} />
+                <MerchantBrandIcon name={displayName} size={40} />
                 <View style={styles.rowBody}>
                   <Text style={[styles.rowTitle, { color: colors.ink }]} numberOfLines={1}>
                     {displayName}

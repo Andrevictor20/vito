@@ -12,6 +12,7 @@ import (
 
 	"github.com/andrevmp/vito/backend/internal/domain"
 	"github.com/andrevmp/vito/backend/internal/platform/database"
+	"github.com/andrevmp/vito/backend/internal/platform/timeutil"
 	"github.com/google/uuid"
 )
 
@@ -268,10 +269,11 @@ func (r *sqliteFinanceProRepo) BuildFinanceMilestones(ctx context.Context, userI
 			for subRows.Next() {
 				var desc string
 				var amt float64
-				var lastAt time.Time
-				if subRows.Scan(&desc, &amt, &lastAt) != nil {
+				var rawLastAt any
+				if subRows.Scan(&desc, &amt, &rawLastAt) != nil {
 					continue
 				}
+				lastAt := timeutil.ParseDBTime(rawLastAt)
 				name := strings.TrimSpace(desc)
 				if name == "" || lastAt.IsZero() {
 					continue

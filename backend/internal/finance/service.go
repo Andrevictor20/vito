@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"log"
 	"regexp"
 	"strings"
 	"time"
@@ -47,6 +48,11 @@ func NewFinanceService(repo FinanceRepository, analyticsRepo ...FinanceAnalytics
 	return &FinanceService{repo: repo, analyticsRepo: aRepo, proRepo: proRepo, db: db}
 }
 
+func isGenericInstitutionName(name string) bool {
+	n := strings.ToLower(strings.TrimSpace(name))
+	return n == "" || n == "meu pluggy" || n == "meupluggy" || n == "pluggy"
+}
+
 // SetAnalyticsRepository injeta o repositório analítico financeiro.
 func (s *FinanceService) SetAnalyticsRepository(repo FinanceAnalyticsRepository) {
 	s.analyticsRepo = repo
@@ -65,24 +71,31 @@ func (s *FinanceService) IngestSyncPayload(ctx context.Context, userID string, p
 
 	// 1. Atualizar ou registrar conexão se houver itemId
 	connID := payload.ConnectionID
+	existingInstName := ""
 	if payload.PluggyItemID != "" {
-		if connID == "" {
-			existing, err := s.repo.GetConnectionByPluggyItemID(ctx, userID, payload.PluggyItemID)
-			if err == nil && existing != nil {
+		existing, err := s.repo.GetConnectionByPluggyItemID(ctx, userID, payload.PluggyItemID)
+		if err == nil && existing != nil {
+			if connID == "" {
 				connID = existing.ID
-			} else {
-				connID = uuid.NewString()
 			}
-			payload.ConnectionID = connID
+			existingInstName = strings.TrimSpace(existing.InstitutionName)
 		}
+		if connID == "" {
+			connID = uuid.NewString()
+		}
+		payload.ConnectionID = connID
 		now := time.Now().UTC()
-		instName := payload.InstitutionName
+		instName := strings.TrimSpace(payload.InstitutionName)
+		if isGenericInstitutionName(instName) && !isGenericInstitutionName(existingInstName) {
+			instName = existingInstName
+		}
 		if instName == "" && len(payload.Accounts) > 0 {
 			instName = payload.Accounts[0].InstitutionName
 		}
 		if instName == "" {
 			instName = "Meu Pluggy"
 		}
+		payload.InstitutionName = instName
 		connectorID := payload.ConnectorID
 		if connectorID <= 0 {
 			connectorID = 200
@@ -121,6 +134,14 @@ func (s *FinanceService) IngestSyncPayload(ctx context.Context, userID string, p
 			if payload.Accounts[i].ConnectionID == "" && connID != "" {
 				payload.Accounts[i].ConnectionID = connID
 			}
+			inst := strings.TrimSpace(payload.InstitutionName)
+			accInst := strings.TrimSpace(payload.Accounts[i].InstitutionName)
+			accName := strings.TrimSpace(payload.Accounts[i].Name)
+			if !isGenericInstitutionName(inst) {
+				if isGenericInstitutionName(accInst) || strings.EqualFold(accInst, accName) {
+					payload.Accounts[i].InstitutionName = inst
+				}
+			}
 		}
 		if err := s.repo.UpsertAccountsBatch(ctx, userID, payload.Accounts); err != nil {
 			return fmt.Errorf("falha ao persistir contas: %w", err)
@@ -158,7 +179,9 @@ func (s *FinanceService) IngestSyncPayload(ctx context.Context, userID string, p
 			_ = s.proRepo.UpsertInvestmentsBatch(ctx, userID, connID, payload.Investments)
 		}
 		if len(payload.Accounts) > 0 || len(payload.Transactions) > 0 || len(payload.Investments) > 0 {
-			_, _ = s.proRepo.ProjectToAgenda(ctx, userID, time.Now().UTC())
+			if _, pErr := s.proRepo.ProjectToAgenda(ctx, userID, time.Now().UTC()); pErr != nil {
+				log.Printf("[Finance] ProjectToAgenda falhou para user %s: %v", userID, pErr)
+			}
 		}
 		if len(payload.Loans) > 0 {
 			for i := range payload.Loans {

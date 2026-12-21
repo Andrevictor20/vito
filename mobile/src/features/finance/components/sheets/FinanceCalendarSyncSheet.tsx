@@ -17,11 +17,18 @@ export const FinanceCalendarSyncSheet: React.FC<FinanceCalendarSyncSheetProps> =
   const [prefs, setPrefs] = useState<FinanceCalendarSyncPrefs | null>(null);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
 
   useEffect(() => {
     if (!visible) return;
     setFeedback('');
-    void api.finance.getCalendarSyncPrefs().then(setPrefs).catch(() => {});
+    setErrorMsg('');
+    void api.finance
+      .getCalendarSyncPrefs()
+      .then(setPrefs)
+      .catch((err) => {
+        setErrorMsg(err instanceof Error ? err.message : 'Não foi possível carregar as preferências da Agenda.');
+      });
   }, [visible]);
 
   if (!visible) return null;
@@ -47,10 +54,19 @@ export const FinanceCalendarSyncSheet: React.FC<FinanceCalendarSyncSheetProps> =
 
   const handleSyncNow = async () => {
     setSaving(true);
+    setFeedback('');
+    setErrorMsg('');
     try {
       const res = await api.finance.syncCalendarNow();
       dataSync.notify('refresh_events');
-      setFeedback(`${res.projected_count} marco(s) sincronizado(s) na Agenda.`);
+      const count = res?.projected_count ?? 0;
+      setFeedback(
+        count > 0
+          ? `${count} marco(s) sincronizado(s) na Agenda.`
+          : 'Agenda já está em dia (nenhum novo marco financeiro para projetar).',
+      );
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Falha ao sincronizar eventos financeiros na Agenda.');
     } finally {
       setSaving(false);
     }
@@ -113,6 +129,7 @@ export const FinanceCalendarSyncSheet: React.FC<FinanceCalendarSyncSheetProps> =
                   })}
                 </View>
               </View>
+              {!!errorMsg && <Text style={{ fontSize: 12.5, color: colors.red, fontWeight: '600' }}>{errorMsg}</Text>}
               {!!feedback && <Text style={{ fontSize: 12.5, color: colors.acc, fontWeight: '600' }}>{feedback}</Text>}
               <TouchableOpacity
                 style={[styles.btn, { backgroundColor: colors.ink }]}

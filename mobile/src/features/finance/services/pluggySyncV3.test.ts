@@ -12,7 +12,7 @@ import { ensurePluggyWebhookEnabled } from './pluggyWebhookAuto';
 type FetchCall = { url: string; init?: RequestInit };
 
 describe('SyncEngine v3 (Onda 0)', () => {
-  it('envia body {} no PATCH /items/{id}, usa createdAtFrom e repassa pluggy_last_updated_at', async () => {
+  it('envia body {} no PATCH /items/{id}, faz fetch completo em force_bank e repassa pluggy_last_updated_at', async () => {
     const calls: FetchCall[] = [];
     let capturedSyncPayload: Record<string, unknown> = {};
 
@@ -81,7 +81,8 @@ describe('SyncEngine v3 (Onda 0)', () => {
       assert.ok(patchCall);
       assert.equal(patchCall?.init?.body, '{}');
       const txCall = calls.find((c) => c.url.includes('/v2/transactions'));
-      assert.ok(txCall?.url.includes('createdAtFrom='));
+      assert.ok(txCall);
+      assert.equal(txCall?.url.includes('createdAtFrom='), false);
       assert.equal(capturedSyncPayload.pluggy_last_updated_at, '2026-12-13T20:00:00.000Z');
       assert.equal(capturedSyncPayload.next_auto_sync_at, '2026-12-14T08:00:00.000Z');
   });

@@ -28,6 +28,8 @@ export interface PluggySyncResult {
   skippedNoChange?: boolean;
   pendingFollowUp?: boolean;
   cooldownBlocked?: boolean;
+  refreshFailed?: boolean;
+  refreshError?: string;
   pluggyLastUpdatedAt?: string;
   nextAutoSyncAt?: string;
   errorMessage?: string;
@@ -167,11 +169,19 @@ async function refreshAndPollItem(
   resolved: string,
   state: { apiKey: string },
   options?: SyncPluggyItemOptions,
-): Promise<{ item: PluggyItem | null; refreshedAt?: string; cooldownBlocked: boolean }> {
+): Promise<{
+  item: PluggyItem | null;
+  refreshedAt?: string;
+  cooldownBlocked: boolean;
+  refreshFailed: boolean;
+  refreshError?: string;
+}> {
   const mode = options?.mode ?? 'quick_sync';
   const sleepImpl = options?.httpOptions?.sleepImpl ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
   let refreshedAt: string | undefined;
   let cooldownBlocked = false;
+  let refreshFailed = false;
+  let refreshError: string | undefined;
 
   if (shouldTriggerBankRefresh(mode, options?.lastBankRefreshAt, options?.pluggyLastUpdatedAt)) {
     try {
@@ -183,8 +193,16 @@ async function refreshAndPollItem(
     } catch (err) {
       if (err instanceof PluggyError && err.kind === 'rate_limited') {
         cooldownBlocked = true;
+      } else {
+        refreshFailed = true;
+        refreshError =
+          err instanceof PluggyError
+            ? err.codeDescription || err.message
+            : err instanceof Error
+              ? err.message
+              : 'Falha ao solicitar atualização ao banco.';
       }
-      // Segue para leitura do item atual mesmo se PATCH estiver em cooldown (409/429)
+      console.warn('[PluggySync] PATCH /items falhou:', resolved, err instanceof Error ? err.message : err);
     }
   }
 
@@ -200,7 +218,7 @@ async function refreshAndPollItem(
     item = await getItem(state.apiKey, resolved, options?.httpOptions?.fetchImpl).catch(() => item);
   }
 
-  return { item, refreshedAt, cooldownBlocked };
+  return { item, refreshedAt, cooldownBlocked, refreshFailed, refreshError };
 }
 
 export async function syncPluggyItem(
@@ -232,9 +250,9 @@ export async function syncPluggyItem(
 
   onProgress?.(3);
 
-  const { item: itemDetails, refreshedAt, cooldownBlocked } = await refreshAndPollItem(resolved, keyState, options);
+  const { item: itemDetails, refreshedAt, cooldownBlocked, refreshFailed, refreshError } = await refreshAndPollItem(resolved, keyState, options);
   const mappedStatus = mapPluggyStatus(itemDetails?.status);
-  const instFallback = itemDetails?.connector?.name || 'Meu Pluggy';
+  const instFallback = itemDetails?.connector?.name || '';
 
   if (mappedStatus === 'WAITING_USER_INPUT' || mappedStatus === 'LOGIN_ERROR' || mappedStatus === 'OUTDATED') {
     if (options?.connectionId) {
@@ -329,9 +347,19 @@ export async function syncPluggyItem(
       }
     }
 
+    const rawConnector = String(instFallback || '').trim();
+    const isGenericConnector = !rawConnector || /^meu\s*pluggy$/i.test(rawConnector);
+    const accMarketing = String(a.marketingName || '').trim();
+    const accRawName = String(a.name || '').trim();
+    const derivedInst = !isGenericConnector
+      ? rawConnector
+      : accMarketing && accMarketing.toLowerCase() !== accRawName.toLowerCase()
+        ? accMarketing
+        : '';
+
     accounts.push({
       pluggy_account_id: String(a.id),
-      institution_name: String(instFallback || a.marketingName || a.name),
+      institution_name: derivedInst || rawConnector || accMarketing || accRawName,
       account_type: accType,
       account_subtype: a.subtype as FinanceAccount['account_subtype'],
       name: String(a.name || (accType === 'CREDIT' ? 'Cartão de Crédito' : 'Conta Corrente')),
@@ -348,7 +376,8 @@ export async function syncPluggyItem(
   const institutionName = accounts[0]?.institution_name || instFallback;
   onProgress?.(4);
 
-  const cutoffMs = options?.lastSyncAt ? Date.parse(options.lastSyncAt) - INCREMENTAL_OVERLAP_MS : NaN;
+  const useIncremental = options?.mode !== 'force_bank';
+  const cutoffMs = useIncremental && options?.lastSyncAt ? Date.parse(options.lastSyncAt) - INCREMENTAL_OVERLAP_MS : NaN;
   const createdAtFromIso = !Number.isNaN(cutoffMs) ? new Date(cutoffMs).toISOString() : undefined;
   const transactions: NonNullable<FinanceSyncPayload['transactions']> = [];
 
@@ -451,7 +480,7 @@ export async function syncPluggyItem(
     connection_id: options?.connectionId,
     pluggy_item_id: resolved,
     connector_id: itemDetails?.connector?.id ?? 200,
-    institution_name: institutionName,
+    institution_name: institutionName || 'Meu Pluggy',
     status: 'UPDATED',
     pluggy_execution_status: itemDetails?.executionStatus || 'SUCCESS',
     last_bank_refresh_at: refreshedAt,
@@ -478,6 +507,8 @@ export async function syncPluggyItem(
     institutionName,
     status: 'UPDATED',
     cooldownBlocked,
+    refreshFailed,
+    refreshError,
     pluggyLastUpdatedAt: itemDetails?.lastUpdatedAt,
     nextAutoSyncAt: itemDetails?.nextAutoSyncAt,
   };

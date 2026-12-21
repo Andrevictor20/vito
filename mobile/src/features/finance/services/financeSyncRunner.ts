@@ -21,6 +21,8 @@ export interface SyncItemReport {
   needsReconnect?: boolean;
   pendingFollowUp?: boolean;
   cooldownBlocked?: boolean;
+  refreshFailed?: boolean;
+  refreshError?: string;
   error?: string;
 }
 
@@ -146,6 +148,8 @@ export async function runFinanceSync(options: RunFinanceSyncOptions = {}): Promi
             needsReconnect: res.needsReconnect,
             pendingFollowUp: res.pendingFollowUp,
             cooldownBlocked: res.cooldownBlocked,
+            refreshFailed: res.refreshFailed,
+            refreshError: res.refreshError,
           };
           options.onItemProgress?.(itemReport);
           return itemReport;

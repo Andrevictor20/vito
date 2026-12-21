@@ -10,6 +10,22 @@ import (
 	"github.com/andrevmp/vito/backend/internal/domain"
 )
 
+func formatCardWithIssuer(institution, name string) string {
+	inst := strings.TrimSpace(institution)
+	n := strings.TrimSpace(name)
+	if n == "" {
+		if inst != "" {
+			return inst
+		}
+		return "Cartão"
+	}
+	lowerInst := strings.ToLower(inst)
+	if inst == "" || lowerInst == "meu pluggy" || lowerInst == "meupluggy" || strings.Contains(strings.ToLower(n), lowerInst) {
+		return n
+	}
+	return inst + " " + n
+}
+
 func daysUntilNextCardDue(closingDay, dueDay int, now time.Time) int {
 	loc := now.UTC()
 	today := time.Date(loc.Year(), loc.Month(), loc.Day(), 0, 0, 0, 0, time.UTC)
@@ -71,13 +87,14 @@ func (s *FinanceService) GetBestCardToday(ctx context.Context, userID string, no
 		}
 		if score > bestScore {
 			bestScore = score
-			reason := fmt.Sprintf("%s: %d dias para pagar", acc.Name, days)
+			displayName := formatCardWithIssuer(acc.InstitutionName, acc.Name)
+			reason := fmt.Sprintf("%s: %d dias para pagar", displayName, days)
 			if avail > 0 {
-				reason = fmt.Sprintf("%s: %d dias p/ pagar e R$ %.0f livres", acc.Name, days, avail)
+				reason = fmt.Sprintf("%s: %d dias p/ pagar e R$ %.0f livres", displayName, days, avail)
 			}
 			best = &domain.BestCardTodayResponse{
 				AccountID:       acc.ID,
-				CardName:        acc.Name,
+				CardName:        displayName,
 				InstitutionName: acc.InstitutionName,
 				DaysUntilDue:    days,
 				AvailableLimit:  math.Round(avail*100) / 100,
