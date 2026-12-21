@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatPhoneNumber, cleanPhoneNumber, isValidPhoneNumber, toE164Phone } from './phoneFormat';
+import { formatPhoneNumber, formatBRPhoneDisplay, cleanPhoneNumber, isValidPhoneNumber, toE164Phone } from './phoneFormat';
 
 describe('Phone format helpers (TDD)', () => {
   it('limpa caracteres não numéricos preservando o +', () => {
@@ -11,6 +11,17 @@ describe('Phone format helpers (TDD)', () => {
   it('formata números brasileiros no formato (XX) XXXXX-XXXX', () => {
     assert.equal(formatPhoneNumber('11987654321'), '(11) 98765-4321');
     assert.equal(formatPhoneNumber('+5511987654321'), '+55 (11) 98765-4321');
+  });
+
+  it('formata números brasileiros para exibição em card sem DDI 55', () => {
+    assert.equal(formatBRPhoneDisplay('11987654321'), '(11) 98765-4321');
+    assert.equal(formatBRPhoneDisplay('1133334444'), '(11) 3333-4444');
+    assert.equal(formatBRPhoneDisplay('5511987654321'), '(11) 98765-4321');
+    assert.equal(formatBRPhoneDisplay('+5511987654321'), '(11) 98765-4321');
+    assert.equal(formatBRPhoneDisplay('5511987654321:2@s.whatsapp.net'), '(11) 98765-4321');
+    assert.equal(formatBRPhoneDisplay('+14155550199'), '+14155550199');
+    assert.equal(formatBRPhoneDisplay('447911123456'), '+447911123456');
+    assert.equal(formatBRPhoneDisplay(''), '');
   });
 
   it('valida telefones com tamanho válido', () => {

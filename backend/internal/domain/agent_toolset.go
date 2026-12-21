@@ -135,6 +135,11 @@ type DomainToolset interface {
 	Execute(ctx context.Context, execCtx *ToolExecutionContext, operation string, rawParams json.RawMessage) (*ToolExecutionResult, error)
 }
 
+// PreviewEnricher permite que um DomainToolset enriqueça o preview de confirmação com dados vivos.
+type PreviewEnricher interface {
+	EnrichPreview(ctx context.Context, execCtx *ToolExecutionContext, operation string, preview map[string]any) map[string]any
+}
+
 // ScopeGuard é a interface para verificação de segurança antes de execução de escrita.
 // Implementado pelo Agente 2 (a ser criado), integrado ao agent_loop.go e ao confirmation_state_machine.go.
 type ScopeGuard interface {

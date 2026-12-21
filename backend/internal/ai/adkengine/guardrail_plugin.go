@@ -287,6 +287,9 @@ func (g *GuardrailPlugin) BeforeTool(ctx agent.Context, t tool.Tool, args map[st
 	}
 
 	if decision != domain.PolicyAllow {
+		if enricher, ok := res.Toolset.(domain.PreviewEnricher); ok {
+			preview = enricher.EnrichPreview(ctx, execCtx, res.Operation, preview)
+		}
 		var pendingID string
 		if g.confirmationGate != nil {
 			previewBytes, _ := json.Marshal(preview)

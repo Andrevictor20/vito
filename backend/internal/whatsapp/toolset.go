@@ -105,6 +105,93 @@ func (t *WhatsAppToolset) IsWriteOperation(op string, rawParams json.RawMessage)
 	}
 }
 
+// EnrichPreview complementa o preview de confirmação de envio com nome salvo,
+// número formatado (DD) XXXXX-XXXX e URL da foto de perfil (best-effort).
+func (t *WhatsAppToolset) EnrichPreview(ctx context.Context, execCtx *domain.ToolExecutionContext, op string, preview map[string]any) map[string]any {
+	if op != "send_message" || preview == nil {
+		return preview
+	}
+	out := make(map[string]any, len(preview)+4)
+	for k, v := range preview {
+		out[k] = v
+	}
+
+	rawRecipient, _ := out["recipient"].(string)
+	rawRecipient = strings.TrimSpace(rawRecipient)
+	if rawRecipient == "" {
+		return out
+	}
+
+	userID := ""
+	if execCtx != nil {
+		userID = execCtx.UserID
+	}
+
+	resolvedTarget := rawRecipient
+	if !strings.Contains(resolvedTarget, "@") && t.entityResolver != nil && userID != "" {
+		if links, err := t.entityResolver.Resolve(ctx, userID, resolvedTarget); err == nil {
+			for _, el := range links {
+				if p := strings.TrimSpace(el.Phone); p != "" {
+					resolvedTarget = p
+					break
+				}
+				if j := strings.TrimSpace(el.WhatsAppJID); j != "" {
+					resolvedTarget = j
+					break
+				}
+			}
+		}
+	}
+
+	var info *WhatsAppRecipientPreview
+	if resolver, ok := t.waService.(RecipientPreviewResolver); ok && userID != "" {
+		info = resolver.ResolveRecipientPreview(ctx, userID, resolvedTarget)
+	}
+
+	if info != nil {
+		if info.Name != "" {
+			out["recipient_name"] = info.Name
+		}
+		if info.Phone != "" {
+			out["recipient_phone"] = info.Phone
+		}
+		if info.PhotoURL != "" {
+			out["recipient_photo"] = info.PhotoURL
+		}
+		if info.JID != "" {
+			out["recipient_jid"] = info.JID
+		}
+	}
+
+	if _, hasPhone := out["recipient_phone"]; !hasPhone {
+		if !strings.Contains(resolvedTarget, "@g.us") && len(domain.PhoneDigits(resolvedTarget)) >= 8 {
+			out["recipient_phone"] = domain.FormatBRPhone(resolvedTarget)
+		}
+	}
+	if _, hasName := out["recipient_name"]; !hasName && !isLikelyPhoneOrJID(rawRecipient) {
+		out["recipient_name"] = rawRecipient
+	}
+
+	return out
+}
+
+func isLikelyPhoneOrJID(s string) bool {
+	trimmed := strings.TrimSpace(s)
+	if strings.Contains(trimmed, "@") {
+		return true
+	}
+	if trimmed == "" {
+		return false
+	}
+	for _, r := range trimmed {
+		if (r >= '0' && r <= '9') || r == '+' || r == '-' || r == ' ' || r == '(' || r == ')' {
+			continue
+		}
+		return false
+	}
+	return len(domain.PhoneDigits(trimmed)) >= 8
+}
+
 func (t *WhatsAppToolset) Execute(ctx context.Context, execCtx *domain.ToolExecutionContext, op string, rawParams json.RawMessage) (*domain.ToolExecutionResult, error) {
 	var params struct {
 		Recipient string `json:"recipient"`
@@ -140,15 +227,37 @@ func (t *WhatsAppToolset) Execute(ctx context.Context, execCtx *domain.ToolExecu
 				}, nil
 			}
 		}
+		cardTitle := recipient
+		cardData := map[string]any{}
+		if resolver, ok := t.waService.(RecipientPreviewResolver); ok {
+			if info := resolver.ResolveRecipientPreview(ctx, execCtx.UserID, recipient); info != nil {
+				if info.Name != "" {
+					cardTitle = info.Name
+				}
+				if info.Phone != "" {
+					cardData["recipient_phone"] = info.Phone
+				}
+				if info.PhotoURL != "" {
+					cardData["recipient_photo"] = info.PhotoURL
+				}
+			}
+		}
+		if _, hasPhone := cardData["recipient_phone"]; !hasPhone && !strings.Contains(recipient, "@g.us") && len(domain.PhoneDigits(recipient)) >= 8 {
+			cardData["recipient_phone"] = domain.FormatBRPhone(recipient)
+		}
+		if len(cardData) == 0 {
+			cardData = nil
+		}
 		return &domain.ToolExecutionResult{
 			Status:        "COMPLETED",
 			SummaryForLLM: fmt.Sprintf("Mensagem WhatsApp enviada com sucesso para %s: %q.", recipient, params.Message),
 			Cards: []domain.ChatCard{{
 				ID:          "wa-sent",
 				Type:        "whatsapp",
-				Title:       recipient,
+				Title:       cardTitle,
 				Subtitle:    params.Message,
 				ActionLabel: "Enviado",
+				Data:        cardData,
 			}},
 		}, nil
 

@@ -15,9 +15,10 @@ import (
 
 // Compile-time check: *Manager implementa os contratos de transporte do domínio.
 var (
-	_ domain.WhatsAppTransport            = (*Manager)(nil)
-	_ domain.QuotedRefWhatsAppTransport   = (*Manager)(nil)
-	_ domain.SenderAwareReactionTransport = (*Manager)(nil)
+	_ domain.WhatsAppTransport               = (*Manager)(nil)
+	_ domain.QuotedRefWhatsAppTransport      = (*Manager)(nil)
+	_ domain.SenderAwareReactionTransport    = (*Manager)(nil)
+	_ domain.ProfilePictureWhatsAppTransport = (*Manager)(nil)
 )
 
 // SendText envia uma mensagem de texto simples via whatsmeow.

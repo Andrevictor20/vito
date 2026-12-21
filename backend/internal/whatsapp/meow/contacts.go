@@ -2,9 +2,11 @@ package meow
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
+	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/types"
 
 	"github.com/andrevmp/vito/backend/internal/domain"
@@ -148,6 +150,42 @@ func (m *Manager) FindParticipants(ctx context.Context, instanceName, groupJID s
 		participants = append(participants, jid.ToNonAD().String())
 	}
 	return participants, nil
+}
+
+// GetProfilePictureURL consulta a miniatura (preview) da foto de perfil de um contato ou grupo via whatsmeow.
+// Contatos sem foto ou com restrição de privacidade retornam URL vazia sem erro.
+func (m *Manager) GetProfilePictureURL(ctx context.Context, instanceName, jid string) (string, error) {
+	trimmed := strings.TrimSpace(jid)
+	if trimmed == "" {
+		return "", nil
+	}
+	cli, err := m.requireClient(instanceName)
+	if err != nil {
+		return "", err
+	}
+	parsed, err := types.ParseJID(trimmed)
+	if err != nil {
+		return "", fmt.Errorf("JID inválido para foto de perfil %q: %w", jid, err)
+	}
+	target := parsed.ToNonAD()
+	if target.Server == types.HiddenUserServer {
+		if dev := cli.Device(); dev != nil && dev.LIDs != nil {
+			if pn, lidErr := dev.LIDs.GetPNForLID(ctx, target); lidErr == nil && !pn.IsEmpty() {
+				target = pn.ToNonAD()
+			}
+		}
+	}
+	info, err := cli.GetProfilePictureInfo(ctx, target, &whatsmeow.GetProfilePictureParams{Preview: true})
+	if err != nil {
+		if errors.Is(err, whatsmeow.ErrProfilePictureNotSet) || errors.Is(err, whatsmeow.ErrProfilePictureUnauthorized) {
+			return "", nil
+		}
+		return "", fmt.Errorf("whatsmeow GetProfilePictureInfo falhou para %s: %w", target.String(), err)
+	}
+	if info == nil {
+		return "", nil
+	}
+	return strings.TrimSpace(info.URL), nil
 }
 
 // FindMessages é mantido como no-op compatível: no whatsmeow o histórico chega via HistorySync in-process.

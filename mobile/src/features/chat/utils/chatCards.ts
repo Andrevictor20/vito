@@ -219,9 +219,14 @@ export const toChatWhatsAppMessage = (res: AssistantChatResponse): ChatWhatsAppM
     if (waCard) {
       const isSent = waCard.action_label === 'Enviado' || !waCard.confirm;
       const recName = waCard.title ? waCard.title.replace(/^WhatsApp para\s+/i, '') : 'Contato';
+      const cardData = (waCard as { data?: Record<string, unknown> }).data;
+      const recPhone = typeof cardData?.recipient_phone === 'string' ? cardData.recipient_phone : undefined;
+      const recPhoto = typeof cardData?.recipient_photo === 'string' ? cardData.recipient_photo : undefined;
       return {
         id: waCard.id,
         recipient_name: recName,
+        recipient_phone: recPhone,
+        recipient_photo: recPhoto,
         message: waCard.subtitle || '',
         status: isSent ? 'sent' : 'ready',
         sent_at: isSent ? new Date().toISOString() : undefined,

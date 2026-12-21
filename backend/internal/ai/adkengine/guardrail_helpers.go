@@ -282,25 +282,47 @@ func FormatSuspendedAction(
 	switch operation {
 	case "send_message":
 		rec := previewString(preview, "recipient")
+		recName := previewString(preview, "recipient_name")
+		recPhone := previewString(preview, "recipient_phone")
+		recPhoto := previewString(preview, "recipient_photo")
 		msg := previewString(preview, "message")
-		if rec == "" {
-			rec = "o destinatário"
+		if recPhone == "" && rec != "" && !strings.Contains(rec, "@g.us") && len(domain.PhoneDigits(rec)) >= 8 {
+			recPhone = domain.FormatBRPhone(rec)
 		}
-		finalAnswer = fmt.Sprintf("Preparei a mensagem para %s:\n\n\"%s\"\n\nPosso enviar?", rec, msg)
+		if recName == "" {
+			recName = rec
+		}
+		if recName == "" {
+			recName = "o destinatário"
+		}
+		var cardData map[string]any
+		if recPhone != "" || recPhoto != "" {
+			cardData = make(map[string]any, 2)
+			if recPhone != "" {
+				cardData["recipient_phone"] = recPhone
+			}
+			if recPhoto != "" {
+				cardData["recipient_photo"] = recPhoto
+			}
+		}
+		finalAnswer = fmt.Sprintf("Preparei a mensagem para %s:\n\n\"%s\"\n\nPosso enviar?", recName, msg)
 		card = domain.ChatCard{
 			ID:          pendingID,
 			Type:        "whatsapp",
-			Title:       fmt.Sprintf("WhatsApp para %s", rec),
+			Title:       fmt.Sprintf("WhatsApp para %s", recName),
 			Subtitle:    msg,
 			ActionLabel: "Confirmar Envio",
 			Confirm:     true,
 			Dismiss:     true,
+			Data:        cardData,
 		}
 		waMsg = &domain.ChatWhatsAppMessage{
-			ID:            pendingID,
-			RecipientName: rec,
-			Message:       msg,
-			Status:        "ready",
+			ID:             pendingID,
+			RecipientName:  recName,
+			RecipientPhone: recPhone,
+			RecipientPhoto: recPhoto,
+			Message:        msg,
+			Status:         "ready",
 		}
 	case "send_email":
 		to := previewString(preview, "to")

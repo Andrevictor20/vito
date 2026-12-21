@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Alert, Image, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../../../context/ThemeContext';
 import { ChatWhatsAppMessage } from '../../../../types';
 import { WhatsAppGlyph } from '../../../../icons/AppGlyphs';
 import { getContactInitials, formatRecipientPreview } from '../../utils/chatCards';
+import { formatBRPhoneDisplay } from '../../../../utils/formatting/phoneFormat';
 import { chatPromptBus } from '../../../../services/dataSync';
 import { hapticFeedback } from '../../../../theme/motion';
 import { MessagePreviewCardShell } from './MessagePreviewCardShell';
@@ -29,6 +30,9 @@ export const WhatsAppMessageInlineCard: React.FC<WhatsAppMessageInlineCardProps>
 }) => {
   const { colors } = useTheme();
   const [photoError, setPhotoError] = useState(false);
+  useEffect(() => {
+    setPhotoError(false);
+  }, [messageData.recipient_photo]);
   const [isEditing, setIsEditing] = useState(false);
   const [hasEditedDraft, setHasEditedDraft] = useState(false);
   const [draftText, setDraftText] = useState(messageData.message);
@@ -45,7 +49,8 @@ export const WhatsAppMessageInlineCard: React.FC<WhatsAppMessageInlineCardProps>
   const isSent = status === 'sent';
   const isCancelled = status === 'cancelled';
   const initials = getContactInitials(messageData.recipient_name);
-  const recipientSubtitle = formatRecipientPreview(undefined, messageData.recipient_phone || 'WhatsApp');
+  const formattedPhone = formatBRPhoneDisplay(messageData.recipient_phone);
+  const recipientSubtitle = formatRecipientPreview(undefined, formattedPhone || 'WhatsApp');
   const hasPhoto = Boolean(messageData.recipient_photo && !photoError);
 
   const handleConfirmSend = async () => {

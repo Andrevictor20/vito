@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ChatWhatsAppMessage } from '../../types';
 import { Send, Edit2, CheckCircle2, Check, X } from 'lucide-react';
+import { formatBRPhoneDisplay } from '../../utils/phoneFormat';
 
 interface WhatsAppMessageCardProps {
   messageData: ChatWhatsAppMessage;
@@ -12,6 +13,9 @@ export const WhatsAppMessageCard: React.FC<WhatsAppMessageCardProps> = ({
   onConfirmSend,
 }) => {
   const [photoError, setPhotoError] = useState(false);
+  useEffect(() => {
+    setPhotoError(false);
+  }, [messageData.recipient_photo]);
   const [isEditing, setIsEditing] = useState(false);
   const [draftText, setDraftText] = useState(messageData.message);
   const [status, setStatus] = useState<'draft' | 'ready' | 'sent' | 'cancelled'>(
@@ -89,7 +93,7 @@ export const WhatsAppMessageCard: React.FC<WhatsAppMessageCardProps> = ({
             </span>
           </div>
           <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 truncate mt-0.5">
-            {messageData.recipient_phone || 'WhatsApp Direct'}
+            {formatBRPhoneDisplay(messageData.recipient_phone) || 'WhatsApp Direct'}
           </p>
         </div>
       </div>

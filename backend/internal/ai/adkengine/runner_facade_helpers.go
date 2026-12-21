@@ -341,12 +341,23 @@ func extractMessageCards(cards []domain.ChatCard) (*domain.ChatWhatsAppMessage, 
 	for _, c := range cards {
 		switch c.Type {
 		case "whatsapp":
+			var phone, photo string
+			if c.Data != nil {
+				if p, ok := c.Data["recipient_phone"].(string); ok {
+					phone = strings.TrimSpace(p)
+				}
+				if u, ok := c.Data["recipient_photo"].(string); ok {
+					photo = strings.TrimSpace(u)
+				}
+			}
 			waMsg = &domain.ChatWhatsAppMessage{
-				ID:            c.ID,
-				RecipientName: c.Title,
-				Message:       c.Subtitle,
-				Status:        "sent",
-				SentAt:        now,
+				ID:             c.ID,
+				RecipientName:  c.Title,
+				RecipientPhone: phone,
+				RecipientPhoto: photo,
+				Message:        c.Subtitle,
+				Status:         "sent",
+				SentAt:         now,
 			}
 		case "gmail":
 			gmailMsg = &domain.ChatGmailMessage{

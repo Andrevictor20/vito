@@ -104,6 +104,9 @@ func (f *bridgeFakeWAClient) GetGroupInfo(_ context.Context, jid types.JID) (*ty
 	}
 	return nil, errors.New("not found")
 }
+func (f *bridgeFakeWAClient) GetProfilePictureInfo(context.Context, types.JID, *whatsmeow.GetProfilePictureParams) (*types.ProfilePictureInfo, error) {
+	return nil, whatsmeow.ErrProfilePictureNotSet
+}
 func (f *bridgeFakeWAClient) Download(context.Context, whatsmeow.DownloadableMessage) ([]byte, error) {
 	return f.mediaBytes, nil
 }

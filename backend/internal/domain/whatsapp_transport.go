@@ -85,6 +85,11 @@ type SenderAwareReactionTransport interface {
 	SendReactionWithSender(ctx context.Context, instanceName, remoteJID, senderJID, messageID, reaction string, fromMe bool) error
 }
 
+// ProfilePictureWhatsAppTransport estende WhatsAppTransport com consulta de foto de perfil (miniatura/preview).
+type ProfilePictureWhatsAppTransport interface {
+	GetProfilePictureURL(ctx context.Context, instanceName, jid string) (string, error)
+}
+
 // NormalizeWhatsAppJID remove sufixos de dispositivo multi-device (:33, :1) de JIDs 1-on-1.
 func NormalizeWhatsAppJID(jid string) string {
 	trimmed := strings.TrimSpace(jid)

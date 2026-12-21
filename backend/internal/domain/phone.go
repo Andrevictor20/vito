@@ -62,6 +62,50 @@ func PhoneDigits(raw string) string {
 	return b.String()
 }
 
+// FormatBRPhone formata um telefone brasileiro para exibição amigável:
+// (DD) XXXXX-XXXX (celular) ou (DD) XXXX-XXXX (fixo), removendo DDI 55 quando presente.
+// Para números internacionais (12–15 dígitos não-BR), retorna +<dígitos>.
+// Quando não há dígitos suficientes, devolve o texto original aparado.
+func FormatBRPhone(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return ""
+	}
+	// Descarta sufixo JID (@s.whatsapp.net, @lid, :device) se presente.
+	if at := strings.IndexByte(trimmed, '@'); at >= 0 {
+		trimmed = trimmed[:at]
+	}
+	if colon := strings.IndexByte(trimmed, ':'); colon >= 0 {
+		trimmed = trimmed[:colon]
+	}
+	hasPlus := strings.HasPrefix(trimmed, "+")
+	digits := PhoneDigits(trimmed)
+	if digits == "" {
+		return strings.TrimSpace(raw)
+	}
+	if hasPlus && !strings.HasPrefix(digits, "55") {
+		if len(digits) >= 8 && len(digits) <= 15 {
+			return "+" + digits
+		}
+		return strings.TrimSpace(raw)
+	}
+	if strings.HasPrefix(digits, "55") && (len(digits) == 12 || len(digits) == 13) {
+		digits = digits[2:]
+	} else if strings.HasPrefix(digits, "0") && (len(digits) == 11 || len(digits) == 12) {
+		digits = digits[1:]
+	}
+	switch len(digits) {
+	case 11:
+		return "(" + digits[:2] + ") " + digits[2:7] + "-" + digits[7:]
+	case 10:
+		return "(" + digits[:2] + ") " + digits[2:6] + "-" + digits[6:]
+	}
+	if len(digits) >= 12 && len(digits) <= 15 {
+		return "+" + digits
+	}
+	return strings.TrimSpace(raw)
+}
+
 // CanonicalBRPhone remove o 9º dígito de um celular brasileiro (DDI 55 + DDD + 9 + 8 dígitos)
 // para normalização canônica de chaves de lookup entre contatos e WhatsApp.
 func CanonicalBRPhone(digits string) string {

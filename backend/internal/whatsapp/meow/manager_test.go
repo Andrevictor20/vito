@@ -44,6 +44,7 @@ type fakeWAClient struct {
 	isOnWhatsAppFn func(phones []string) ([]types.IsOnWhatsAppResponse, error)
 	joinedGroups   []*types.GroupInfo
 	groupInfoByJID map[types.JID]*types.GroupInfo
+	profilePicFn   func(jid types.JID, params *whatsmeow.GetProfilePictureParams) (*types.ProfilePictureInfo, error)
 	downloadBytes  []byte
 	downloadErr    error
 }
@@ -185,6 +186,16 @@ func (f *fakeWAClient) GetGroupInfo(_ context.Context, jid types.JID) (*types.Gr
 		}
 	}
 	return nil, errors.New("grupo não encontrado")
+}
+
+func (f *fakeWAClient) GetProfilePictureInfo(_ context.Context, jid types.JID, params *whatsmeow.GetProfilePictureParams) (*types.ProfilePictureInfo, error) {
+	f.mu.Lock()
+	fn := f.profilePicFn
+	f.mu.Unlock()
+	if fn != nil {
+		return fn(jid, params)
+	}
+	return nil, whatsmeow.ErrProfilePictureNotSet
 }
 
 func (f *fakeWAClient) Download(context.Context, whatsmeow.DownloadableMessage) ([]byte, error) {

@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ChatWhatsAppMessage } from '../../../types';
 import { WhatsAppGlyph } from '../ChatCardIcons';
+import { formatBRPhoneDisplay } from '../../../utils/phoneFormat';
 
 export interface WhatsAppMessageCardProps {
   messageData: ChatWhatsAppMessage;
@@ -8,16 +9,33 @@ export interface WhatsAppMessageCardProps {
   disabled?: boolean;
 }
 
+const getInitials = (name?: string): string => {
+  if (!name?.trim()) return '?';
+  const stopWords = new Set(['de', 'da', 'do', 'dos', 'das', 'e']);
+  const parts = name
+    .trim()
+    .split(/\s+/)
+    .filter((p) => !stopWords.has(p.toLowerCase()));
+  if (parts.length === 0) return name.trim().slice(0, 1).toUpperCase();
+  if (parts.length === 1) return parts[0].slice(0, 1).toUpperCase();
+  return (parts[0][0] + parts[1][0]).toUpperCase();
+};
+
 export const WhatsAppMessageCard: React.FC<WhatsAppMessageCardProps> = ({
   messageData,
   onConfirmSend,
   disabled = false,
 }) => {
+  const [photoError, setPhotoError] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [text, setText] = useState(messageData.message);
   const [status, setStatus] = useState<'draft' | 'ready' | 'sent' | 'cancelled'>(
     messageData.status || 'ready'
   );
+
+  useEffect(() => {
+    setPhotoError(false);
+  }, [messageData.recipient_photo]);
 
   const handleSend = () => {
     if (disabled || status === 'sent') return;
@@ -25,18 +43,35 @@ export const WhatsAppMessageCard: React.FC<WhatsAppMessageCardProps> = ({
     onConfirmSend?.({ ...messageData, message: text, status: 'sent' });
   };
 
+  const hasPhoto = Boolean(messageData.recipient_photo && !photoError);
+  const formattedPhone = formatBRPhoneDisplay(messageData.recipient_phone) || 'WhatsApp';
+
   return (
     <div className="mt-3 p-4 rounded-2xl bg-white dark:bg-[#12151A] border border-zinc-200 dark:border-[#222730] shadow-sm max-w-lg transition-all">
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 flex items-center justify-center shrink-0">
-          <WhatsAppGlyph color="#10b981" size={20} />
+        <div className="relative w-11 h-11 shrink-0">
+          {hasPhoto ? (
+            <img
+              src={messageData.recipient_photo}
+              alt={messageData.recipient_name || 'Contato WhatsApp'}
+              onError={() => setPhotoError(true)}
+              className="w-11 h-11 rounded-full object-cover ring-1 ring-emerald-500/20"
+            />
+          ) : (
+            <div className="w-11 h-11 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 font-semibold text-sm flex items-center justify-center ring-1 ring-emerald-500/20">
+              {getInitials(messageData.recipient_name)}
+            </div>
+          )}
+          <span className="absolute -bottom-0.5 -right-0.5 w-4.5 h-4.5 rounded-full bg-[#25D366] flex items-center justify-center ring-2 ring-white dark:ring-[#12151A]">
+            <WhatsAppGlyph color="#ffffff" size={10} />
+          </span>
         </div>
         <div className="flex-1 min-w-0">
           <div className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 truncate">
             {messageData.recipient_name || 'Contato WhatsApp'}
           </div>
           <div className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
-            {messageData.recipient_phone || 'WhatsApp'}
+            {formattedPhone}
           </div>
         </div>
         {status === 'sent' && (
