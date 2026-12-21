@@ -6,6 +6,7 @@ import { api } from '../../services/api';
 import type { AiReasoningEffort, ChatMessage, ConversationSession } from '../../types';
 import {
   buildDesktopAssistantMessage,
+  applyDesktopConfirmationResolution,
   formatDesktopModelLabel,
   mergeDesktopSessionMessages,
   sanitizeChatDisplayText,
@@ -230,21 +231,18 @@ export const ChatView: React.FC<ChatViewProps> = ({ initialPrompt, initialBotId,
 
   const handleResolveConfirmation = async (messageId: string, pendingId: string, reject: boolean, inputs?: Record<string, unknown>) => {
     const res = await confirmAssistantAction(pendingId, { reject, threadId: activeSessionId || undefined, confirmInputs: inputs });
-    const vitoMsg = buildDesktopAssistantMessage(res, reject ? 'Ação cancelada.' : 'Ação concluída com sucesso.');
-    const nextList = [
-      ...messages.map((m) =>
-        m.id === messageId
-          ? { ...m, confirmationStatus: (reject ? 'cancelled' : 'confirmed') as 'cancelled' | 'confirmed' }
-          : m
-      ),
-      vitoMsg,
-    ];
+    const nextList = applyDesktopConfirmationResolution(messages, messageId, reject, res, () =>
+      buildDesktopAssistantMessage(res, reject ? 'Ação cancelada.' : 'Ação concluída com sucesso.')
+    );
     setMessages(nextList);
     const sid = activeSessionId || res.thread_id || '';
     if (sid) {
       saveDesktopSessionMessages(user?.id, sid, nextList);
+      const previewText = nextList.length > messages.length
+        ? nextList[nextList.length - 1].text
+        : (res.reply || res.message || (reject ? 'Ação cancelada.' : 'Ação concluída com sucesso.'));
       void syncChatSession(
-        { id: sid, title: 'Conversa', preview: vitoMsg.text.slice(0, 50), timestamp: new Date().toISOString() },
+        { id: sid, title: 'Conversa', preview: previewText.slice(0, 50), timestamp: new Date().toISOString() },
         nextList
       );
     }

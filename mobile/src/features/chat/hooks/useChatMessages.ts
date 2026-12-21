@@ -12,6 +12,7 @@ import {
   notifyAssistantResult,
   handleAssistantSideEffects,
 } from './chatMessageEffects';
+import { applyConfirmationResolution } from '../utils/chatMessageBuilder';
 import { formatHistoryForStream, runAssistantStreamTurn } from './chatStreamRunner';
 import {
   buildUpdatedSessionList,
@@ -369,18 +370,14 @@ export function useChatMessages(
         threadId: activeRef.current || activeSessionId,
         confirmInputs: inputs,
       });
-      const vitoMsg = buildAssistantMessage(
-        'vito-confirm',
-        res,
-        reject ? 'Ação cancelada.' : 'Ação concluída com sucesso.',
-      );
       setMessages((prev) => {
-        const updated = prev.map((m) =>
-          m.id === messageId
-            ? { ...m, confirmationStatus: (reject ? 'cancelled' : 'confirmed') as 'cancelled' | 'confirmed' }
-            : m,
+        const nextList = applyConfirmationResolution(prev, messageId, reject, res, () =>
+          buildAssistantMessage(
+            'vito-confirm',
+            res,
+            reject ? 'Ação cancelada.' : 'Ação concluída com sucesso.',
+          ),
         );
-        const nextList = [...updated, vitoMsg];
         saveMessages(nextList);
         return nextList;
       });

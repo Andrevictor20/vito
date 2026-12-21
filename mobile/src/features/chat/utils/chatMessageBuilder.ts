@@ -189,3 +189,56 @@ export const buildAssistantMessage = (
     byokWarning,
   };
 };
+
+const hasNewResultEntity = (msg: ChatMessage): boolean =>
+  Boolean(msg.event || msg.todo || msg.trigger || msg.pending || msg.booking || msg.meeting);
+
+/**
+ * Atualiza o card de confirmação in-place (sem duplicar bolha/card no chat).
+ * Só anexa uma nova mensagem quando a confirmação não é de WhatsApp/Gmail
+ * e o backend retorna uma nova entidade de resultado (evento, tarefa, etc.).
+ */
+export const applyConfirmationResolution = (
+  prev: ChatMessage[],
+  messageId: string,
+  reject: boolean,
+  res: AssistantChatResponse,
+  buildFallback: () => ChatMessage
+): ChatMessage[] => {
+  const now = new Date().toISOString();
+  let matched: ChatMessage | undefined;
+
+  const updated = prev.map((m) => {
+    if (m.id !== messageId) return m;
+    matched = m;
+    const nextStatus = (reject ? 'cancelled' : 'confirmed') as 'cancelled' | 'confirmed';
+    const nextMsgStatus = (reject ? 'cancelled' : 'sent') as 'cancelled' | 'sent';
+    return {
+      ...m,
+      confirmationStatus: nextStatus,
+      whatsapp_message: m.whatsapp_message
+        ? {
+            ...m.whatsapp_message,
+            status: nextMsgStatus,
+            sent_at: reject ? m.whatsapp_message.sent_at : (res.whatsapp_message?.sent_at || now),
+          }
+        : undefined,
+      gmail_message: m.gmail_message
+        ? {
+            ...m.gmail_message,
+            status: nextMsgStatus,
+            sent_at: reject ? m.gmail_message.sent_at : (res.gmail_message?.sent_at || now),
+          }
+        : undefined,
+    };
+  });
+
+  if (reject) return updated;
+  if (matched?.whatsapp_message || matched?.gmail_message) return updated;
+
+  const candidate = buildFallback();
+  if (matched && !hasNewResultEntity(candidate)) {
+    return updated;
+  }
+  return [...updated, candidate];
+};

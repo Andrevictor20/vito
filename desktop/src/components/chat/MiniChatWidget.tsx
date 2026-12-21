@@ -7,7 +7,10 @@ import { ChatIdeasDeck } from './ChatIdeasDeck';
 import { FormattedChatMessageText } from './FormattedChatMessageText';
 import { ChatThinkingIndicator } from './ChatThinkingIndicator';
 import { ChatStructuredCards } from './cards/ChatStructuredCards';
-import { buildDesktopAssistantMessage } from '../../utils/chatCardExtractors';
+import {
+  applyDesktopConfirmationResolution,
+  buildDesktopAssistantMessage,
+} from '../../utils/chatCardExtractors';
 import { handleAssistantSideEffects } from '../../hooks/chatMessageEffects';
 import {
   X,
@@ -98,15 +101,11 @@ export const MiniChatWidget: React.FC<MiniChatWidgetProps> = ({ onExpandToFullCh
     inputs?: Record<string, unknown>
   ) => {
     const res = await api.assistantConfirm(pendingId, { reject, confirmInputs: inputs });
-    const vitoMsg = buildDesktopAssistantMessage(res, reject ? 'Ação cancelada.' : 'Ação concluída com sucesso.');
-    setMessages((prev) => [
-      ...prev.map((m) =>
-        m.id === messageId
-          ? { ...m, confirmationStatus: (reject ? 'cancelled' : 'confirmed') as 'cancelled' | 'confirmed' }
-          : m
-      ),
-      vitoMsg,
-    ]);
+    setMessages((prev) =>
+      applyDesktopConfirmationResolution(prev, messageId, reject, res, () =>
+        buildDesktopAssistantMessage(res, reject ? 'Ação cancelada.' : 'Ação concluída com sucesso.')
+      )
+    );
     handleAssistantSideEffects(res);
   };
 
