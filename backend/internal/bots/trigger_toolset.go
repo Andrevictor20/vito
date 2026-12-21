@@ -402,10 +402,106 @@ func (t *BotTriggerToolset) buildBotForCreation(
 	}
 
 	bot.Actions = upsertActionSlice(bot.Actions, "notify", domain.ActionPolicyAuto)
+	// Infere automaticamente integrações necessárias a partir do título/objetivo
+	// quando a rotina é criada em linguagem natural pelo chat (sem template explícito).
+	inferredActions, inferredCategory := inferActionsAndCategoryFromIntent(bot.Title + " " + bot.Goal)
+	for _, actKey := range inferredActions {
+		if spec, exists := domain.ActionCatalog[actKey]; exists {
+			bot.Actions = upsertActionSlice(bot.Actions, actKey, spec.DefaultPolicy)
+		}
+	}
+	if bot.TemplateKey == "" && inferredCategory != "" {
+		bot.Category = inferredCategory
+	}
 	if len(bot.Actions) <= 1 {
 		bot.Actions = upsertActionSlice(bot.Actions, "search", domain.ActionCatalog["search"].DefaultPolicy)
 	}
 	return bot
+}
+
+// inferActionsAndCategoryFromIntent mapeia intenções em português/inglês para
+// as ações oficiais do ActionCatalog e a categoria editorial da rotina.
+func inferActionsAndCategoryFromIntent(text string) ([]string, string) {
+	hay := strings.ToLower(strings.TrimSpace(text))
+	if hay == "" {
+		return nil, ""
+	}
+	var actions []string
+	category := ""
+	add := func(key string) {
+		for _, k := range actions {
+			if k == key {
+				return
+			}
+		}
+		actions = append(actions, key)
+	}
+
+	if containsAny(hay, "outlook") {
+		add("omail")
+		if category == "" {
+			category = "Comunicação"
+		}
+		if containsAny(hay, "evento", "reunião", "reuniao", "agenda", "calendário", "calendario") {
+			add("oevt")
+		}
+	}
+	if containsAny(hay, "gmail", "e-mail", "email", "emails", "e-mails", "caixa de entrada", "inbox", "boleto", "fatura") {
+		add("mailr")
+		if category == "" {
+			category = "Comunicação"
+		}
+		if containsAny(hay, "rascunh", "responder", "resposta", "draft") {
+			add("draft")
+		}
+	}
+	if containsAny(hay, "whatsapp", "wpp", "zap", "mensagem", "mensagens", "grupo") {
+		add("waread")
+		if category == "" {
+			category = "Comunicação"
+		}
+		if containsAny(hay, "enviar", "mandar", "responder", "cobrar", "avisar ") {
+			add("wasend")
+		}
+	}
+	if containsAny(hay, "agenda", "calendário", "calendario", "reunião", "reuniao", "reuniões", "reunioes", "compromisso", "compromissos", "horário livre", "horario livre") {
+		add("free")
+		if containsAny(hay, "criar evento", "agendar", "marcar", "propor evento") {
+			add("evt")
+		}
+		if category == "" {
+			category = "Agenda"
+		}
+	}
+	if containsAny(hay, "trello", "board", "kanban", "quadro") {
+		add("tcard")
+		if containsAny(hay, "mover", "coluna", "etapa") {
+			add("tmove")
+		}
+		if category == "" {
+			category = "Projetos"
+		}
+	}
+	if containsAny(hay, "gasto", "gastos", "finança", "financa", "finanças", "financas", "orçamento", "orcamento", "fatura", "despesa", "cartão de crédito", "cartao de credito", "saldo") {
+		add("spend")
+		if category == "" {
+			category = "Finanças pessoais"
+		}
+	}
+	if containsAny(hay, "trânsito", "transito", "rota", "trajeto", "hora de sair", "sair de casa", "maps", "estádio", "estadio") {
+		add("route")
+		add("leave")
+		if category == "" {
+			category = "Rotina"
+		}
+	}
+	if containsAny(hay, "tarefa", "tarefas", "lembrete", "lembretes", "prazo", "prazos", "todo") {
+		add("task")
+	}
+	if containsAny(hay, "preço", "preco", "preços", "precos", "voo", "voos", "passagem", "passagens", "oferta", "ofertas", "promoção", "promocao", "notícia", "noticia", "notícias", "noticias", "edital", "editais") {
+		add("search")
+	}
+	return actions, category
 }
 
 func triggerFromBot(b *domain.Bot) *domain.Trigger {
