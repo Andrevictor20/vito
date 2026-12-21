@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -134,5 +135,21 @@ func TestStream_ContinuesInBackgroundAndNotifiesOnDisconnect(t *testing.T) {
 	defer push.mu.Unlock()
 	if push.calls != 1 || push.userID != "user-bg" || push.data["thread_id"] != "conv-bg-1" || push.data["type"] != "chat_turn_done" {
 		t.Fatalf("push notification inesperada: calls=%d uid=%q data=%#v", push.calls, push.userID, push.data)
+	}
+}
+
+func TestTruncatePushPreview_StripsMarkdownBeforeTruncating(t *testing.T) {
+	raw := "Aqui está o resumo dos seus canais no Slack e do repositório **Vito** no GitHub:\n\n### 📦 Repositório GitHub (`Andrevmp/vito`)\n- **Commit:** `8528fce`"
+	got := truncatePushPreview(raw, 110)
+	for _, forbidden := range []string{"**", "###", "`"} {
+		if strings.Contains(got, forbidden) {
+			t.Errorf("preview ainda contém markdown %q: %q", forbidden, got)
+		}
+	}
+	if !strings.Contains(got, "Andrevmp/v") {
+		t.Errorf("esperava que a remoção do markdown liberasse espaço para Andrevmp/v: %q", got)
+	}
+	if full := truncatePushPreview(raw, 160); !strings.Contains(full, "Andrevmp/vito") || strings.Contains(full, "**") || strings.Contains(full, "###") || strings.Contains(full, "`") {
+		t.Errorf("preview completo inesperado: %q", full)
 	}
 }

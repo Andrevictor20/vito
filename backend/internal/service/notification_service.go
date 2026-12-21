@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
@@ -22,9 +23,9 @@ var (
 // PushMessage define o payload enviado para o serviço Expo Push API.
 type PushMessage struct {
 	To         string                 `json:"to"`
-	Title      string                 `json:"title"`
+	Title      string                 `json:"title,omitempty"`
 	Subtitle   string                 `json:"subtitle,omitempty"`
-	Body       string                 `json:"body"`
+	Body       string                 `json:"body,omitempty"`
 	Data       map[string]interface{} `json:"data,omitempty"`
 	Sound      string                 `json:"sound,omitempty"`
 	ChannelID  string                 `json:"channelId,omitempty"`
@@ -98,6 +99,72 @@ func (s *NotificationService) UnregisterDeviceToken(userID, token string) error 
 	return s.tokenRepo.Delete(userID, trimmedToken)
 }
 
+var (
+	mdFenceRe       = regexp.MustCompile("(?s)```[a-zA-Z0-9_-]*\\s*\\n?(.*?)```")
+	mdImageRe       = regexp.MustCompile(`!\[([^\]]*)\]\([^)]*\)`)
+	mdLinkRe        = regexp.MustCompile(`\[([^\]]+)\]\([^)]*\)`)
+	mdLineHeadingRe = regexp.MustCompile(`(?m)^\s{0,3}#{1,6}\s+`)
+	mdInlineHeadRe  = regexp.MustCompile(`(?:^|\s)#{2,6}\s+`)
+	mdBlockquoteRe  = regexp.MustCompile(`(?m)^\s{0,3}>\s?`)
+	mdRuleRe        = regexp.MustCompile(`(?m)^\s*(?:[-*_]\s*){3,}$`)
+	mdBulletRe      = regexp.MustCompile(`(?m)^\s*(?:[-*+•]|\d+[.)])\s+`)
+	mdInlineCodeRe  = regexp.MustCompile("`([^`]+)`")
+	mdBoldItalicRe  = regexp.MustCompile(`\*\*\*([^*]+)\*\*\*`)
+	mdBoldRe        = regexp.MustCompile(`\*\*([^*]+)\*\*`)
+	mdStrikeRe      = regexp.MustCompile(`~~([^~]+)~~`)
+	mdItalicStarRe  = regexp.MustCompile(`\*([^*\n]+)\*`)
+	mdBoldUnderRe   = regexp.MustCompile(`(^|[\s(\[{])__([^_\n]+)__([\s.,;:!?)\]}]|$)`)
+	mdItalicUnderRe = regexp.MustCompile(`(^|[\s(\[{])_([^_\n]+)_([\s.,;:!?)\]}]|$)`)
+	mdHTMLTagRe     = regexp.MustCompile(`</?[a-zA-Z][a-zA-Z0-9]*(?:\s[^>]*)?>`)
+)
+
+// StripMarkdownForNotification remove marcações de Markdown para exibição limpa em notificações nativas.
+func StripMarkdownForNotification(raw string) string {
+	s := strings.ReplaceAll(raw, "\r\n", "\n")
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return ""
+	}
+	s = mdFenceRe.ReplaceAllString(s, " $1 ")
+	s = mdImageRe.ReplaceAllString(s, "$1")
+	s = mdLinkRe.ReplaceAllString(s, "$1")
+	s = mdRuleRe.ReplaceAllString(s, " ")
+	s = mdLineHeadingRe.ReplaceAllString(s, "")
+	s = mdBlockquoteRe.ReplaceAllString(s, "")
+	s = mdBulletRe.ReplaceAllString(s, "")
+	s = mdInlineHeadRe.ReplaceAllString(s, " ")
+	s = mdInlineCodeRe.ReplaceAllString(s, "$1")
+	s = mdBoldItalicRe.ReplaceAllString(s, "$1")
+	s = mdBoldRe.ReplaceAllString(s, "$1")
+	s = mdStrikeRe.ReplaceAllString(s, "$1")
+	s = mdBoldUnderRe.ReplaceAllString(s, "$1$2$3")
+	s = mdItalicStarRe.ReplaceAllString(s, "$1")
+	s = mdItalicUnderRe.ReplaceAllString(s, "$1$2$3")
+	s = mdHTMLTagRe.ReplaceAllString(s, "")
+	// Remove delimitadores residuais de Markdown truncado (ex.: "**Vito", "`Andrevmp")
+	s = strings.ReplaceAll(s, "**", "")
+	s = strings.ReplaceAll(s, "~~", "")
+	s = strings.ReplaceAll(s, "`", "")
+	s = strings.ReplaceAll(s, "```", "")
+	return strings.Join(strings.Fields(s), " ")
+}
+
+func isSilentDataPush(priority string, data map[string]interface{}) bool {
+	if strings.EqualFold(strings.TrimSpace(priority), "silent") {
+		return true
+	}
+	if data == nil {
+		return false
+	}
+	if silentFlag, ok := data["silent"].(bool); ok && silentFlag {
+		return true
+	}
+	if dataType, ok := data["type"].(string); ok && dataType == "finance_pluggy_sync" {
+		return true
+	}
+	return false
+}
+
 func sanitizeNotificationTitle(raw string) string {
 	s := strings.TrimSpace(raw)
 	for strings.HasPrefix(strings.ToUpper(s), "[TESTE]") {
@@ -106,10 +173,11 @@ func sanitizeNotificationTitle(raw string) string {
 	for _, prefix := range []string{"⚡", "⏰", "📌", "✓"} {
 		s = strings.TrimSpace(strings.TrimPrefix(s, prefix))
 	}
-	if s == "" {
-		return strings.TrimSpace(raw)
+	cleaned := StripMarkdownForNotification(s)
+	if cleaned == "" {
+		return StripMarkdownForNotification(raw)
 	}
-	return s
+	return cleaned
 }
 
 // SendPushToUser despacha uma notificação push para todos os dispositivos registrados do usuário.
@@ -189,6 +257,19 @@ func (s *NotificationService) SendPushToUser(userID, title, body, priority strin
 	}
 
 	cleanTitle := sanitizeNotificationTitle(title)
+	cleanBody := StripMarkdownForNotification(body)
+	silentDataOnly := false
+	if cleanTitle == "" && cleanBody == "" {
+		if !isSilentDataPush(priority, data) {
+			log.Printf("[NotificationService] Push ignorado: título e corpo vazios para user=%s (tipo=%v)", userID, data["type"])
+			return 0, nil
+		}
+		// Mensagem silenciosa data-only: omite title/body/subtitle/channelId/sound
+		// para impedir que o Android exiba um card em branco em "Silenciosas".
+		silentDataOnly = true
+		expoPriority = "normal"
+	}
+
 	var messages []PushMessage
 	seenTokens := make(map[string]struct{}, len(tokens))
 	for _, t := range tokens {
@@ -200,11 +281,19 @@ func (s *NotificationService) SendPushToUser(userID, title, body, priority strin
 			continue
 		}
 		seenTokens[tok] = struct{}{}
+		if silentDataOnly {
+			messages = append(messages, PushMessage{
+				To:       tok,
+				Data:     data,
+				Priority: expoPriority,
+			})
+			continue
+		}
 		messages = append(messages, PushMessage{
 			To:         tok,
 			Title:      cleanTitle,
 			Subtitle:   subtitle,
-			Body:       body,
+			Body:       cleanBody,
 			Data:       data,
 			Sound:      sound,
 			ChannelID:  channelID,
@@ -212,8 +301,15 @@ func (s *NotificationService) SendPushToUser(userID, title, body, priority strin
 			Priority:   expoPriority,
 		})
 	}
+	if len(messages) == 0 {
+		return 0, nil
+	}
 
-	log.Printf("[NotificationService] Despachando push para user=%s (%d dispositivo(s), canal=%s, prioridade=%s): %q", userID, len(messages), channelID, expoPriority, title)
+	if silentDataOnly {
+		log.Printf("[NotificationService] Despachando push data-only silencioso para user=%s (%d dispositivo(s), tipo=%v)", userID, len(messages), data["type"])
+	} else {
+		log.Printf("[NotificationService] Despachando push para user=%s (%d dispositivo(s), canal=%s, prioridade=%s): %q", userID, len(messages), channelID, expoPriority, cleanTitle)
+	}
 
 	payloadBytes, err := json.Marshal(messages)
 	if err != nil {
@@ -250,8 +346,8 @@ func (s *NotificationService) SendPushToUser(userID, title, body, priority strin
 	var expoResp expoTicketResponse
 	if err := json.NewDecoder(resp.Body).Decode(&expoResp); err == nil {
 		for i, ticket := range expoResp.Data {
-			if ticket.Status == "error" && i < len(tokens) {
-				tokenVal := tokens[i].Token
+			if ticket.Status == "error" && i < len(messages) {
+				tokenVal := messages[i].To
 				errDetail := ""
 				if ticket.Details != nil {
 					if d, ok := ticket.Details["error"].(string); ok {

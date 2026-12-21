@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/andrevmp/vito/backend/internal/domain"
+	"github.com/andrevmp/vito/backend/internal/service"
 )
 
 const activeTurnTTL = 15 * time.Minute
@@ -121,7 +122,7 @@ func (t *activeTurnTracker) pruneLocked(now time.Time) {
 }
 
 func truncatePushPreview(text string, maxRunes int) string {
-	clean := strings.Join(strings.Fields(strings.TrimSpace(text)), " ")
+	clean := service.StripMarkdownForNotification(text)
 	if clean == "" {
 		return "Toque para ver a resposta completa."
 	}
@@ -129,5 +130,5 @@ func truncatePushPreview(text string, maxRunes int) string {
 	if len(r) <= maxRunes {
 		return clean
 	}
-	return string(r[:maxRunes-1]) + "…"
+	return strings.TrimRight(string(r[:maxRunes-1]), " ") + "…"
 }

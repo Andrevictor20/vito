@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -224,5 +225,91 @@ func TestNotificationService_DomainChannelsSubtitlesAndCategories(t *testing.T) 
 				t.Errorf("categoryId = %q, want %q", last[0].CategoryID, tc.wantCat)
 			}
 		})
+	}
+}
+
+func TestStripMarkdownForNotification(t *testing.T) {
+	raw := "Aqui está o resumo dos seus canais no Slack e do repositório **Vito** no GitHub:\n\n" +
+		"### 📦 Repositório GitHub (`Andrevmp/vito`)\n" +
+		"- **Último commit:** `8528fce` — [Ver PR](https://github.com/Andrevmp/vito)\n" +
+		"- Ferramenta usada: `slack_read_channel` e _itálico_ com ~~riscado~~ e **truncado"
+	got := service.StripMarkdownForNotification(raw)
+	for _, forbidden := range []string{"**", "###", "`", "[Ver PR]", "https://", "~~", "_itálico_"} {
+		if strings.Contains(got, forbidden) {
+			t.Errorf("esperava remover %q, obteve: %q", forbidden, got)
+		}
+	}
+	for _, expected := range []string{"Vito", "📦 Repositório GitHub", "Andrevmp/vito", "8528fce", "Ver PR", "slack_read_channel", "itálico", "riscado", "truncado"} {
+		if !strings.Contains(got, expected) {
+			t.Errorf("esperava preservar %q, obteve: %q", expected, got)
+		}
+	}
+
+	inlineHeading := "Resumo: ### Próximos passos **amanhã** (`ok`)"
+	gotInline := service.StripMarkdownForNotification(inlineHeading)
+	if strings.Contains(gotInline, "###") || strings.Contains(gotInline, "**") || strings.Contains(gotInline, "`") {
+		t.Errorf("markdown inline não foi limpo: %q", gotInline)
+	}
+}
+
+func TestNotificationService_SendPushToUser_StripsMarkdownAndPreventsBlankCards(t *testing.T) {
+	repo := &mockDeviceTokenRepo{
+		tokens: []domain.DeviceToken{
+			{ID: "dt-clean", UserID: "user-clean", Token: "ExponentPushToken[clean]", Platform: "android"},
+		},
+	}
+
+	var rawPayloads []map[string]interface{}
+	calls := 0
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		var msgs []map[string]interface{}
+		if err := json.NewDecoder(r.Body).Decode(&msgs); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		rawPayloads = msgs
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"data":[{"status":"ok"}]}`))
+	}))
+	defer ts.Close()
+
+	svc := service.NewNotificationService(repo, ts.Client())
+	svc.SetExpoAPIURL(ts.URL)
+
+	// 1. Markdown no título e corpo deve ser removido antes do envio
+	n, err := svc.SendPushToUser("user-clean", "**Vito** terminou", "### 📦 GitHub (`Andrevmp/vito`)", "high", map[string]interface{}{"type": "chat_turn_done"})
+	if err != nil || n != 1 || calls != 1 {
+		t.Fatalf("esperava 1 envio, obteve n=%d calls=%d err=%v", n, calls, err)
+	}
+	if rawPayloads[0]["title"] != "Vito terminou" {
+		t.Errorf("title com markdown residual: %#v", rawPayloads[0]["title"])
+	}
+	if bodyStr, _ := rawPayloads[0]["body"].(string); strings.Contains(bodyStr, "###") || strings.Contains(bodyStr, "`") {
+		t.Errorf("body com markdown residual: %q", bodyStr)
+	}
+
+	// 2. Push silencioso de sync (finance_pluggy_sync) deve ser data-only (sem title/body/subtitle/channelId/sound)
+	n, err = svc.SendPushToUser("user-clean", "", "", "silent", map[string]interface{}{
+		"type":    "finance_pluggy_sync",
+		"silent":  true,
+		"item_id": "item-1",
+	})
+	if err != nil || n != 1 || calls != 2 {
+		t.Fatalf("esperava 1 envio data-only silencioso, obteve n=%d calls=%d err=%v", n, calls, err)
+	}
+	for _, forbiddenKey := range []string{"title", "subtitle", "body", "sound", "channelId", "categoryId"} {
+		if _, exists := rawPayloads[0][forbiddenKey]; exists {
+			t.Errorf("push silencioso data-only não deve incluir %q (evita card em branco em Silenciosas): %#v", forbiddenKey, rawPayloads[0])
+		}
+	}
+	if rawPayloads[0]["priority"] != "normal" {
+		t.Errorf("esperava priority=normal no data-only, obteve %#v", rawPayloads[0]["priority"])
+	}
+
+	// 3. Push NÃO silencioso com título e corpo vazios deve ser descartado (zero chamadas HTTP)
+	n, err = svc.SendPushToUser("user-clean", "  ", "", "default", map[string]interface{}{"type": "generic"})
+	if err != nil || n != 0 || calls != 2 {
+		t.Fatalf("esperava descarte de push vazio não silencioso, obteve n=%d calls=%d err=%v", n, calls, err)
 	}
 }
