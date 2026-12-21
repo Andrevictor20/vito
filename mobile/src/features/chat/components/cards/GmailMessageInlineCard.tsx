@@ -42,9 +42,20 @@ export const GmailMessageInlineCard: React.FC<GmailMessageInlineCardProps> = ({
       : confirmationStatus === 'cancelled'
         ? 'cancelled'
         : messageData.status || 'ready');
+  const isDraft = status === 'draft';
   const isSent = status === 'sent';
   const isCancelled = status === 'cancelled';
-  const recipientLabel = formatRecipientPreview(messageData.recipient_name, messageData.recipient_email);
+  const cleanRecipientEmail = messageData.recipient_email.replace(/^Para:\s*/i, '').trim();
+  const recipientLabel = formatRecipientPreview(messageData.recipient_name, cleanRecipientEmail);
+  const titleLabel = messageData.recipient_name?.trim() || cleanRecipientEmail || 'Gmail';
+  const subtitleLabel =
+    recipientLabel && recipientLabel.toLowerCase() !== titleLabel.toLowerCase()
+      ? recipientLabel
+      : isDraft
+        ? 'Rascunho salvo no Gmail'
+        : isSent
+          ? 'Enviado via Gmail'
+          : '';
 
   const handleConfirmSend = async () => {
     if (disabled || sending || isSent || isCancelled) return;
@@ -103,11 +114,11 @@ export const GmailMessageInlineCard: React.FC<GmailMessageInlineCardProps> = ({
           <MailIcon color={colors.red} size={22} />
         </View>
       }
-      title={messageData.recipient_name || messageData.recipient_email}
-      subtitle={recipientLabel}
-      tagLabel={isSent ? 'Enviado' : 'Gmail'}
-      tagBg={isSent ? colors.greenBg : colors.redBg}
-      tagColor={isSent ? colors.acc : colors.red}
+      title={titleLabel}
+      subtitle={subtitleLabel}
+      tagLabel={isDraft ? 'Rascunho' : isSent ? 'Enviado' : 'Gmail'}
+      tagBg={isDraft ? colors.blueBg : isSent ? colors.greenBg : colors.redBg}
+      tagColor={isDraft ? colors.blue : isSent ? colors.acc : colors.red}
       extraHeaderSection={
         <View style={styles.subjectRow}>
           <Text style={[styles.subjectLabel, { color: colors.muted }]}>Assunto:</Text>
@@ -134,11 +145,15 @@ export const GmailMessageInlineCard: React.FC<GmailMessageInlineCardProps> = ({
       inputPlaceholder="Digite o conteúdo do e-mail..."
       inputA11yLabel="Campo de conteúdo do e-mail"
       isEditing={isEditing}
-      isSent={isSent}
+      isSent={isSent || isDraft}
       isCancelled={isCancelled}
       sending={sending}
       disabled={disabled}
-      sentBannerText="E-mail enviado com sucesso via Gmail"
+      sentBannerText={
+        isDraft
+          ? 'Rascunho salvo no Gmail (não enviado)'
+          : 'E-mail enviado com sucesso via Gmail'
+      }
       cancelledBannerText="Envio de e-mail cancelado."
       confirmA11yLabel="Confirmar envio do e-mail via Gmail"
       editA11yLabel="Editar e-mail"

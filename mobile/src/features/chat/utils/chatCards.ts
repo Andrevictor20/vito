@@ -270,13 +270,23 @@ export const toChatGmailMessage = (res: AssistantChatResponse): ChatGmailMessage
   if (res.cards && Array.isArray(res.cards)) {
     const gmCard = res.cards.find((c) => c.type === 'gmail');
     if (gmCard) {
-      const isSent = gmCard.action_label === 'Enviado' || !gmCard.confirm;
+      const cardData = (gmCard as { data?: Record<string, unknown> }).data;
+      const isDraft =
+        cardData?.is_draft === true || (gmCard.action_label || '').toLowerCase() === 'rascunho';
+      const isSent = !isDraft && (gmCard.action_label === 'Enviado' || !gmCard.confirm);
+      const rawTo =
+        (typeof cardData?.recipient_email === 'string' && cardData.recipient_email.trim()) ||
+        (gmCard.subtitle ? gmCard.subtitle.replace(/^Para:\s+/i, '').trim() : '');
+      const rawBody = typeof cardData?.body === 'string' ? cardData.body.trim() : '';
       return {
         id: gmCard.id,
-        recipient_email: gmCard.subtitle ? gmCard.subtitle.replace(/^Para:\s+/i, '') : '',
-        subject: gmCard.title || 'Sem assunto',
-        body: '',
-        status: isSent ? 'sent' : 'ready',
+        recipient_email: rawTo,
+        subject:
+          (typeof cardData?.subject === 'string' && cardData.subject.trim()) ||
+          gmCard.title ||
+          'Sem assunto',
+        body: rawBody,
+        status: isDraft ? 'draft' : isSent ? 'sent' : 'ready',
         sent_at: isSent ? new Date().toISOString() : undefined,
       };
     }

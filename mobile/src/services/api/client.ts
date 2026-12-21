@@ -291,7 +291,7 @@ export class ApiClient {
 
     const isAiEndpoint = endpoint.includes('/assistant/');
     const isIntegrationEndpoint = endpoint.includes('/integrations/');
-    const defaultTimeout = isAiEndpoint || isIntegrationEndpoint ? 60000 : 15000;
+    const defaultTimeout = isAiEndpoint ? 120000 : isIntegrationEndpoint ? 60000 : 15000;
     const timeoutMs = options.timeoutMs || defaultTimeout;
 
     const controller = new AbortController();

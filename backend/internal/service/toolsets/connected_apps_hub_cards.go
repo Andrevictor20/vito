@@ -237,11 +237,13 @@ func extractCardForAction(actionID string, params map[string]any, result any) (d
 		if subject == "" {
 			subject = "Mensagem no Gmail"
 		}
+		body := firstNonEmptyString(params, "body", "message", "text", "content")
+		isDraft := strings.Contains(upper, "DRAFT")
 		actionLabel := "Enviado"
 		subtitle := "E-mail enviado via Gmail"
-		if strings.Contains(upper, "DRAFT") {
+		if isDraft {
 			actionLabel = "Rascunho"
-			subtitle = "Rascunho criado no Gmail"
+			subtitle = "Rascunho salvo no Gmail"
 		}
 		if to != "" {
 			subtitle = "Para: " + to
@@ -253,6 +255,12 @@ func extractCardForAction(actionID string, params map[string]any, result any) (d
 			Subtitle:    subtitle,
 			ActionLabel: actionLabel,
 			ActionValue: "gmail",
+			Data: map[string]any{
+				"recipient_email": to,
+				"subject":         subject,
+				"body":            body,
+				"is_draft":        isDraft,
+			},
 		}, true
 	}
 
