@@ -105,11 +105,14 @@ func TestStream_ContinuesInBackgroundAndNotifiesOnDisconnect(t *testing.T) {
 		t.Fatalf("motor ADK foi cancelado junto com o socket HTTP: %v", err)
 	}
 
-	// Aguarda push e marcação done
+	// Aguarda marcação done e envio assíncrono da push notification
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {
 		st := h.turnTracker.get("user-bg", "conv-bg-1")
-		if st.Status == "done" {
+		push.mu.Lock()
+		calls := push.calls
+		push.mu.Unlock()
+		if st.Status == "done" && calls >= 1 {
 			break
 		}
 		time.Sleep(10 * time.Millisecond)
