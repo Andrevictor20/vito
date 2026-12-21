@@ -10,8 +10,23 @@ import (
 	"github.com/andrevmp/vito/backend/internal/domain"
 )
 
+func normalizeShortIssuer(raw string) string {
+	s := strings.TrimSpace(raw)
+	l := strings.ToLower(s)
+	if s == "" || l == "meu pluggy" || l == "meupluggy" || l == "pluggy" {
+		return ""
+	}
+	if strings.Contains(l, "nu pagamentos") || strings.Contains(l, "nubank") {
+		return "Nubank"
+	}
+	if strings.Contains(l, "banco inter") || l == "inter" {
+		return "Inter"
+	}
+	return s
+}
+
 func formatCardWithIssuer(institution, name string) string {
-	inst := strings.TrimSpace(institution)
+	inst := normalizeShortIssuer(institution)
 	n := strings.TrimSpace(name)
 	if n == "" {
 		if inst != "" {
@@ -19,8 +34,7 @@ func formatCardWithIssuer(institution, name string) string {
 		}
 		return "Cartão"
 	}
-	lowerInst := strings.ToLower(inst)
-	if inst == "" || lowerInst == "meu pluggy" || lowerInst == "meupluggy" || strings.Contains(strings.ToLower(n), lowerInst) {
+	if inst == "" || strings.Contains(strings.ToLower(n), strings.ToLower(inst)) {
 		return n
 	}
 	return inst + " " + n

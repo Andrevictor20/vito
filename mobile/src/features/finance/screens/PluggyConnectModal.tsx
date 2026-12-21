@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { ActivityIndicator, Alert, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { BrandLogo } from '../../../icons/IconRegistry';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -226,11 +226,17 @@ export const PluggyConnectModal: React.FC<PluggyConnectModalProps> = ({
           <Text style={[styles.contextLabel, { color: colors.muted }]}>{contextLabel}</Text>
         </View>
 
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={styles.scrollContent}
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            automaticallyAdjustKeyboardInsets
+            contentContainerStyle={[styles.scrollContent, { paddingBottom: 140 }]}
+          >
           {renderFlow()}
 
           {showConnectionsSection && (
@@ -294,7 +300,8 @@ export const PluggyConnectModal: React.FC<PluggyConnectModalProps> = ({
               )}
             </View>
           )}
-        </ScrollView>
+          </ScrollView>
+        </KeyboardAvoidingView>
       </View>
 
       <PluggyConnectWidgetModal

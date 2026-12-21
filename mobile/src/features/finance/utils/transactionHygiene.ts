@@ -136,13 +136,30 @@ export function isNeutralMovement(tx: HygieneTransactionLike): boolean {
   return false;
 }
 
+function normalizeIssuerLabel(raw?: string | null): string {
+  const s = (raw ?? '').trim();
+  if (!s || /^meu\s*pluggy$/i.test(s) || /^pluggy$/i.test(s)) return '';
+  if (/nu\s+pagamentos|nubank/i.test(s)) return 'Nubank';
+  if (/banco\s+inter|\binter\b/i.test(s)) return 'Inter';
+  return cleanMerchantName(s);
+}
+
 /**
- * Diferencia cartões homônimos pelo emissor (ex.: "Gold" no Nubank -> "Nubank Gold").
+ * Diferencia cartões homônimos pelo emissor (ex.: "Gold" no Nubank -> "Nubank Gold"),
+ * removendo razões sociais longas e evitando prefixar "MeuPluggy" ou duplicar o banco.
  */
 export function formatCardDisplayName(acc: HygieneAccountLike): string {
-  const name = (acc.name ?? '').trim();
-  const instRaw = (acc.institution_name ?? '').trim();
-  const inst = cleanMerchantName(instRaw);
+  const rawName = (acc.name ?? '').trim();
+  const inst = normalizeIssuerLabel(acc.institution_name);
+
+  // Limpa razão social longa eventualmente já concatenada no próprio nome
+  let name = rawName
+    .replace(/nu\s+pagamentos(?:\s+s\.?a\.?)?(?:\s*-\s*institui[cç][aã]o\s+de\s+pagamento)?(?:\s*\([^)]*\))?/gi, '')
+    .replace(/banco\s+inter(?:\s+s\.?a\.?)?/gi, '')
+    .replace(/^meu\s*pluggy\s+/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!name) name = rawName;
 
   if (!name) return inst || 'Cartão';
   if (!inst || inst === 'Movimentação') return name;

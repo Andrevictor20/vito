@@ -126,6 +126,21 @@ func (s *FinanceService) IngestSyncPayload(ctx context.Context, userID string, p
 
 	// 2. Persistir contas em lote
 	if len(payload.Accounts) > 0 {
+		batchIssuer := normalizeShortIssuer(payload.InstitutionName)
+		if batchIssuer == "" {
+			for _, a := range payload.Accounts {
+				if a.AccountType == domain.AccountTypeBank {
+					if cand := normalizeShortIssuer(a.Name); cand != "" && (cand == "Nubank" || cand == "Inter") {
+						batchIssuer = cand
+						break
+					}
+					if cand := normalizeShortIssuer(a.InstitutionName); cand != "" {
+						batchIssuer = cand
+						break
+					}
+				}
+			}
+		}
 		for i := range payload.Accounts {
 			payload.Accounts[i].UserID = userID
 			if payload.Accounts[i].ID == "" {
@@ -134,7 +149,10 @@ func (s *FinanceService) IngestSyncPayload(ctx context.Context, userID string, p
 			if payload.Accounts[i].ConnectionID == "" && connID != "" {
 				payload.Accounts[i].ConnectionID = connID
 			}
-			inst := strings.TrimSpace(payload.InstitutionName)
+			inst := batchIssuer
+			if inst == "" {
+				inst = strings.TrimSpace(payload.InstitutionName)
+			}
 			accInst := strings.TrimSpace(payload.Accounts[i].InstitutionName)
 			accName := strings.TrimSpace(payload.Accounts[i].Name)
 			if !isGenericInstitutionName(inst) {

@@ -296,25 +296,32 @@ export const FinanceAccountsTab: React.FC<FinanceAccountsTabProps> = ({
           </View>
         </View>
 
-        {creditStats.creditAccounts.map((card, idx) => (
-          <View
-            key={card.id || `cc_${idx}`}
-            style={[
-              styles.listRow,
-              { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
-            ]}
-          >
-            <MerchantBrandIcon name={card.institution_name || card.name} size={30} />
-            <View style={styles.rowBody}>
-              <Text style={[styles.rowTitle, { color: colors.ink }]} numberOfLines={1}>
-                {formatCardDisplayName(card)}
+        {creditStats.creditAccounts.map((card, idx) => {
+          const siblingBank = bankAccounts.find((b) => b.connection_id && b.connection_id === card.connection_id);
+          const resolvedInst =
+            !card.institution_name || /^meu\s*pluggy$/i.test(card.institution_name.trim())
+              ? siblingBank?.name || siblingBank?.institution_name || card.institution_name
+              : card.institution_name;
+          return (
+            <View
+              key={card.id || `cc_${idx}`}
+              style={[
+                styles.listRow,
+                { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
+              ]}
+            >
+              <MerchantBrandIcon name={cleanMerchantName(resolvedInst || card.name)} size={30} />
+              <View style={styles.rowBody}>
+                <Text style={[styles.rowTitle, { color: colors.ink }]} numberOfLines={1}>
+                  {formatCardDisplayName({ ...card, institution_name: resolvedInst })}
+                </Text>
+              </View>
+              <Text style={[styles.rowVal, tabularNumbers, { color: colors.ink }]}>
+                {maskBRL(isPrivacyHidden, formatBRL(Math.abs(card.balance), 0))}
               </Text>
             </View>
-            <Text style={[styles.rowVal, tabularNumbers, { color: colors.ink }]}>
-              {maskBRL(isPrivacyHidden, formatBRL(Math.abs(card.balance), 0))}
-            </Text>
-          </View>
-        ))}
+          );
+        })}
       </VitoGlassSurface>
 
       {/* Card 4: Atualização automática (Webhook Pluggy & Tempo Real) */}
