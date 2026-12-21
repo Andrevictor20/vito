@@ -6,6 +6,8 @@ import (
 	"log"
 	"net/http"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/andrevmp/vito/backend/internal/ai"
 	aivoice "github.com/andrevmp/vito/backend/internal/ai/voice"
@@ -110,11 +112,34 @@ func (h *AssistantStreamHandler) Stream(w http.ResponseWriter, r *http.Request) 
 	w.Header().Set("X-Accel-Buffering", "no")
 	flusher.Flush()
 
+	var writeMu sync.Mutex
+	doneHB := make(chan struct{})
+	defer close(doneHB)
+	go func() {
+		ticker := time.NewTicker(10 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-doneHB:
+				return
+			case <-r.Context().Done():
+				return
+			case <-ticker.C:
+				writeMu.Lock()
+				_, _ = fmt.Fprint(w, ": keepalive\n\n")
+				flusher.Flush()
+				writeMu.Unlock()
+			}
+		}
+	}()
+
 	onDelta := func(delta ai.StreamDelta) error {
 		deltaBytes, err := json.Marshal(delta)
 		if err != nil {
 			return err
 		}
+		writeMu.Lock()
+		defer writeMu.Unlock()
 		_, err = fmt.Fprintf(w, "data: %s\n\n", deltaBytes)
 		if err != nil {
 			return err
@@ -124,21 +149,28 @@ func (h *AssistantStreamHandler) Stream(w http.ResponseWriter, r *http.Request) 
 	}
 
 	if h.engine == nil {
+		writeMu.Lock()
 		_, _ = fmt.Fprintf(w, "event: error\ndata: motor ADK v2 não configurado\n\n")
 		flusher.Flush()
+		writeMu.Unlock()
 		return
 	}
 	resp, err := h.engine.RunStream(r.Context(), req, onDelta)
 	if err != nil {
 		log.Printf("❌ [AssistantStreamHandler] Erro no stream: %v", err)
-		_, _ = fmt.Fprintf(w, "event: error\ndata: %s\n\n", err.Error())
+		friendly := ai.FriendlyAIMessage(ai.ClassifyAIError(err))
+		writeMu.Lock()
+		_, _ = fmt.Fprintf(w, "event: error\ndata: %s\n\n", friendly)
 		flusher.Flush()
+		writeMu.Unlock()
 		return
 	}
 
 	finalBytes, _ := json.Marshal(resp)
+	writeMu.Lock()
 	_, _ = fmt.Fprintf(w, "event: done\ndata: %s\n\n", finalBytes)
 	flusher.Flush()
+	writeMu.Unlock()
 }
 
 // Confirm executa a confirmação de uma ação pendente pelo ID.

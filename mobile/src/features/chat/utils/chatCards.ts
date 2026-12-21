@@ -146,9 +146,11 @@ export const sanitizeErrorMessage = (err: unknown): string => {
   const msg = err instanceof Error ? err.message : String(err || '');
   const lower = msg.toLowerCase();
   if (lower.includes('tempo limite') || lower.includes('timeout')) {
-    return 'O servidor demorou a responder. Verifique sua conexão — nada foi criado. Tente de novo com uma frase mais completa.';
+    return 'O servidor demorou a responder. Se você pediu alguma alteração, confira se ela já foi concluída antes de tentar novamente.';
   }
   if (
+    lower.includes('stream was reset') ||
+    lower.includes('internal_error') ||
     lower.includes('fetch failed') ||
     lower.includes('unknownhost') ||
     lower.includes('network request failed') ||
@@ -157,7 +159,7 @@ export const sanitizeErrorMessage = (err: unknown): string => {
     lower.includes('failed to connect') ||
     lower.includes('enotfound')
   ) {
-    return 'Oscilação temporária de conexão com o servidor. Verifique sua internet e tente novamente em instantes.';
+    return 'Oscilação temporária de conexão com o servidor. Se você pediu alguma alteração, confira se ela já foi concluída antes de tentar novamente.';
   }
   if (
     lower.includes('invalid_argument') ||
