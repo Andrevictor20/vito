@@ -17,8 +17,9 @@ import (
 	"google.golang.org/genai"
 )
 
-// defaultOpenAICompatMaxTokens evita reserva excessiva de créditos (ex.: 65535 tokens no OpenRouter).
-const defaultOpenAICompatMaxTokens = 1024
+// defaultOpenAICompatMaxTokens evita reserva excessiva de créditos (ex.: 65535 tokens no OpenRouter)
+// mantendo folga para modelos com raciocínio (ex.: nemotron-3.5-lightning) não truncarem a resposta final.
+const defaultOpenAICompatMaxTokens = 2560
 
 // OpenAICompatOption configura o adaptador OpenAICompatLLM.
 type OpenAICompatOption func(*OpenAICompatLLM)

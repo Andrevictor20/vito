@@ -74,7 +74,12 @@ const isTableRowCandidate = (line: string): boolean => {
   return trimmed.startsWith('|') && trimmed.endsWith('|') && trimmed.length >= 3;
 };
 
-const renderInlineFormatted = (raw: string, textColor: string, isDark: boolean) => {
+const renderInlineFormatted = (
+  raw: string,
+  textColor: string,
+  isDark: boolean,
+  inheritedStyle?: { fontWeight?: '700'; fontStyle?: 'italic' }
+): React.ReactNode => {
   if (!raw) return null;
 
   const unescaped = raw.replace(/\\\|/g, '|');
@@ -85,24 +90,38 @@ const renderInlineFormatted = (raw: string, textColor: string, isDark: boolean) 
   return parts.map((part, idx) => {
     if (part.startsWith('**') && part.endsWith('**') && part.length >= 4) {
       return (
-        <Text key={idx} style={{ fontWeight: '700', color: textColor }}>
-          {part.slice(2, -2)}
+        <Text key={idx} style={[inheritedStyle, { fontWeight: '700', color: textColor }]}>
+          {renderInlineFormatted(part.slice(2, -2), textColor, isDark, {
+            ...inheritedStyle,
+            fontWeight: '700',
+          })}
         </Text>
       );
     }
     if (part.startsWith('`') && part.endsWith('`') && part.length >= 2) {
+      const inner = part.slice(1, -1);
+      // E-mails e URLs curtas envolvidos em crases pela LLM ficam mais limpos sem chip escuro pesado
+      const isEmailLike = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inner.trim());
+      if (isEmailLike) {
+        return (
+          <Text key={idx} style={[inheritedStyle, { color: textColor, fontWeight: inheritedStyle?.fontWeight || '500' }]}>
+            {inner}
+          </Text>
+        );
+      }
       return (
         <Text
           key={idx}
           style={[
             styles.inlineCode,
+            inheritedStyle,
             {
               backgroundColor: isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.06)',
               color: textColor,
             },
           ]}
         >
-          {part.slice(1, -1)}
+          {inner}
         </Text>
       );
     }
@@ -112,7 +131,7 @@ const renderInlineFormatted = (raw: string, textColor: string, isDark: boolean) 
       return (
         <Text
           key={idx}
-          style={[styles.inlineLink, { color: textColor }]}
+          style={[styles.inlineLink, inheritedStyle, { color: textColor }]}
           onPress={() => {
             if (/^https?:\/\//i.test(url)) {
               Linking.openURL(url).catch(() => {});
@@ -125,13 +144,16 @@ const renderInlineFormatted = (raw: string, textColor: string, isDark: boolean) 
     }
     if (part.startsWith('*') && part.endsWith('*') && part.length >= 3) {
       return (
-        <Text key={idx} style={{ fontStyle: 'italic', color: textColor }}>
-          {part.slice(1, -1)}
+        <Text key={idx} style={[inheritedStyle, { fontStyle: 'italic', color: textColor }]}>
+          {renderInlineFormatted(part.slice(1, -1), textColor, isDark, {
+            ...inheritedStyle,
+            fontStyle: 'italic',
+          })}
         </Text>
       );
     }
     return (
-      <Text key={idx} style={{ color: textColor }}>
+      <Text key={idx} style={[inheritedStyle, { color: textColor }]}>
         {part}
       </Text>
     );
@@ -334,10 +356,17 @@ export const FormattedChatMessageText: React.FC<FormattedChatMessageTextProps> =
       }
 
       if (/^[\*\-\+•]\s+/.test(trimmed)) {
+        const leadingSpaces = (line.match(/^\s*/) || [''])[0].replace(/\t/g, '  ').length;
+        const indentLevel = Math.min(3, Math.floor(leadingSpaces / 2));
         const bulletClean = trimmed.replace(/^[\*\-\+•]\s+/, '').trim();
         elements.push(
-          <View key={`bullet-${lineIdx}`} style={styles.bulletRow}>
-            <Text style={[styles.bulletSymbol, { color: textColor }]}>•</Text>
+          <View
+            key={`bullet-${lineIdx}`}
+            style={[styles.bulletRow, indentLevel > 0 && { paddingLeft: 2 + indentLevel * 16 }]}
+          >
+            <Text style={[styles.bulletSymbol, { color: textColor }]}>
+              {indentLevel > 0 ? '◦' : '•'}
+            </Text>
             <Text style={[style, styles.bulletContent, { color: textColor }]}>
               {renderInlineFormatted(bulletClean, textColor, isDark)}
             </Text>

@@ -289,8 +289,8 @@ func TestOpenAICompatLLM_AppliesSafeDefaultMaxTokens(t *testing.T) {
 		}
 	}
 
-	if len(seenMaxTokens) != 2 || seenMaxTokens[0] != 1024 || seenMaxTokens[1] != 320 {
-		t.Fatalf("esperava max_tokens=[1024, 320], obteve %v", seenMaxTokens)
+	if len(seenMaxTokens) != 2 || seenMaxTokens[0] != 2560 || seenMaxTokens[1] != 320 {
+		t.Fatalf("esperava max_tokens=[2560, 320], obteve %v", seenMaxTokens)
 	}
 }
 
