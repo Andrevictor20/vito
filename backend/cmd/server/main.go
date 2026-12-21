@@ -308,6 +308,9 @@ func main() {
 	if agentSys.AssistantEngine != nil {
 		todoHandler.SetAssistantEngine(agentSys.AssistantEngine)
 	}
+	if agentSys.StreamHandler != nil && notifSvc != nil {
+		agentSys.StreamHandler.SetPushNotifier(notifSvc)
+	}
 	if agentSys.StreamHandler != nil {
 		if whisperTranscriber != nil {
 			agentSys.StreamHandler.SetTranscriber(whisperTranscriber)

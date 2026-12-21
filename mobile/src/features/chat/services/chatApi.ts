@@ -135,6 +135,20 @@ export class ChatApi {
     });
   }
 
+  async getAssistantTurnStatus(threadId: string): Promise<{
+    status: 'idle' | 'running' | 'done' | 'error';
+    thread_id: string;
+    response?: AssistantChatResponse;
+    error?: string;
+    started_at?: number;
+    finished_at?: number;
+  }> {
+    return this.client.request(
+      `/api/v1/assistant/chat/status?thread_id=${encodeURIComponent(threadId)}`,
+      { method: 'GET', timeoutMs: 10000 }
+    );
+  }
+
   async assistantAudio(
     audioUri: string,
     filename: string = 'audio.m4a',

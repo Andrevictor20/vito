@@ -1,10 +1,16 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
+import { AppState, DeviceEventEmitter } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { ChatMessage, ConversationSession } from '../../../types';
 import { api } from '../../../services/api';
 import { isAbortError, truncateMessagesForEdit } from '../utils/chatActions';
 import { humanizePreview } from '../utils/chatPreview';
-import { toChatMeeting, toChatBooking, sanitizeErrorMessage } from '../utils/chatCards';
+import {
+  toChatMeeting,
+  toChatBooking,
+  sanitizeErrorMessage,
+  isConnectionAbortError,
+} from '../utils/chatCards';
 import type { ChatStorageKeys } from '../services/chatStorageService';
 import { getChatStorageKeys } from '../services/chatStorageService';
 import {
@@ -77,6 +83,12 @@ export function useChatMessages(
   const abortControllerRef = useRef<AbortController | null>(null);
   const isUserStoppedRef = useRef<boolean>(false);
   const activeBotIdRef = useRef<string | undefined>(undefined);
+  const appStateRef = useRef<string>(AppState.currentState || 'active');
+  const pendingBgTurnRef = useRef<{
+    threadId: string;
+    baseMessages: ChatMessage[];
+  } | null>(null);
+  const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const setRoutineContext = useCallback((botId?: string) => {
     activeBotIdRef.current = botId;
@@ -124,12 +136,81 @@ export function useChatMessages(
     [activeSessionId, keys.sessionsKey, keys.chatKey, setSessions],
   );
 
+  const clearBgPoll = useCallback(() => {
+    if (pollTimerRef.current) {
+      clearInterval(pollTimerRef.current);
+      pollTimerRef.current = null;
+    }
+  }, []);
+
+  const checkPendingBackgroundTurn = useCallback(async () => {
+    const pending = pendingBgTurnRef.current;
+    if (!pending) {
+      clearBgPoll();
+      return;
+    }
+    try {
+      const st = await api.getAssistantTurnStatus(pending.threadId);
+      if (!pendingBgTurnRef.current || pendingBgTurnRef.current.threadId !== pending.threadId) {
+        return;
+      }
+      if (st.status === 'done' && st.response) {
+        pendingBgTurnRef.current = null;
+        clearBgPoll();
+        const vitoMsg = buildAssistantMessage('vito', st.response, 'Instrução processada com sucesso.');
+        const withVito = [...pending.baseMessages, vitoMsg];
+        setMessages(withVito);
+        saveMessages(withVito);
+        handleAssistantSideEffects(st.response, onDataChanged);
+      } else if (st.status === 'error') {
+        pendingBgTurnRef.current = null;
+        clearBgPoll();
+        const errorMsg = createChatMessage('err', 'vito', st.error || 'Ocorreu uma instabilidade ao concluir a resposta.');
+        const withError = [...pending.baseMessages, errorMsg];
+        setMessages(withError);
+        saveMessages(withError);
+      } else if (st.status === 'idle') {
+        pendingBgTurnRef.current = null;
+        clearBgPoll();
+      }
+    } catch {
+      // Rede ainda oscilando; tenta novamente no próximo ciclo/foreground.
+    }
+  }, [clearBgPoll, onDataChanged, saveMessages]);
+
+  useEffect(() => {
+    const subApp = AppState.addEventListener('change', (nextState) => {
+      const prevState = appStateRef.current;
+      appStateRef.current = nextState;
+      if (prevState !== 'active' && nextState === 'active' && pendingBgTurnRef.current) {
+        void checkPendingBackgroundTurn();
+        if (!pollTimerRef.current) {
+          pollTimerRef.current = setInterval(() => {
+            if (appStateRef.current === 'active') {
+              void checkPendingBackgroundTurn();
+            }
+          }, 3000);
+        }
+      }
+    });
+    const subNotif = DeviceEventEmitter.addListener('vito:chat-turn-done', () => {
+      void checkPendingBackgroundTurn();
+    });
+    return () => {
+      clearBgPoll();
+      subApp.remove();
+      subNotif.remove();
+    };
+  }, [checkPendingBackgroundTurn, clearBgPoll]);
+
   const runManagedTurn = useCallback(
     async (
       baseMessages: ChatMessage[],
       runStream: (signal: AbortSignal) => ReturnType<typeof runAssistantStreamTurn>,
       warnLabel: string,
     ) => {
+      clearBgPoll();
+      pendingBgTurnRef.current = null;
       setMessages(baseMessages);
       saveMessages(baseMessages);
       setLoading(true);
@@ -138,6 +219,7 @@ export function useChatMessages(
       abortControllerRef.current = controller;
       isUserStoppedRef.current = false;
       setStreamingSteps([]);
+      const turnThreadId = activeRef.current || activeSessionId;
 
       try {
         const { res, vitoMsg } = await runStream(controller.signal);
@@ -150,6 +232,27 @@ export function useChatMessages(
           const withStopped = [...baseMessages, createStoppedChatMessage()];
           setMessages(withStopped);
           saveMessages(withStopped);
+          return;
+        }
+        const wentBackground = appStateRef.current !== 'active';
+        if (wentBackground || isConnectionAbortError(err)) {
+          pendingBgTurnRef.current = { threadId: turnThreadId, baseMessages };
+          const bgMsg = createChatMessage(
+            'vito-bg',
+            'vito',
+            'O Vito continua trabalhando em segundo plano. Você receberá uma notificação quando a resposta estiver pronta.',
+          );
+          const withBg = [...baseMessages, bgMsg];
+          setMessages(withBg);
+          saveMessages(withBg);
+          if (appStateRef.current === 'active') {
+            void checkPendingBackgroundTurn();
+            pollTimerRef.current = setInterval(() => {
+              if (appStateRef.current === 'active') {
+                void checkPendingBackgroundTurn();
+              }
+            }, 3000);
+          }
           return;
         }
         console.warn(warnLabel, err);
@@ -166,7 +269,7 @@ export function useChatMessages(
         setLoading(false);
       }
     },
-    [onDataChanged, saveMessages],
+    [activeSessionId, checkPendingBackgroundTurn, clearBgPoll, onDataChanged, saveMessages],
   );
 
   const sendMessage = useCallback(

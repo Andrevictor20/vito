@@ -142,6 +142,22 @@ export const toChatBooking = (res: AssistantChatResponse): ChatBooking | undefin
   };
 };
 
+export const isConnectionAbortError = (err: unknown): boolean => {
+  const msg = err instanceof Error ? err.message : String(err || '');
+  const lower = msg.toLowerCase();
+  return (
+    lower.includes('software caused connection abort') ||
+    lower.includes('connection abort') ||
+    lower.includes('econnaborted') ||
+    lower.includes('stream was reset') ||
+    lower.includes('internal_error') ||
+    lower.includes('stream sse encerrado sem resposta final') ||
+    lower.includes('network request failed') ||
+    lower.includes('broken pipe') ||
+    lower.includes('connection reset')
+  );
+};
+
 export const sanitizeErrorMessage = (err: unknown): string => {
   const msg = err instanceof Error ? err.message : String(err || '');
   const lower = msg.toLowerCase();
@@ -149,11 +165,9 @@ export const sanitizeErrorMessage = (err: unknown): string => {
     return 'O servidor demorou a responder. Se você pediu alguma alteração, confira se ela já foi concluída antes de tentar novamente.';
   }
   if (
-    lower.includes('stream was reset') ||
-    lower.includes('internal_error') ||
+    isConnectionAbortError(err) ||
     lower.includes('fetch failed') ||
     lower.includes('unknownhost') ||
-    lower.includes('network request failed') ||
     lower.includes('network error') ||
     lower.includes('econnrefused') ||
     lower.includes('failed to connect') ||

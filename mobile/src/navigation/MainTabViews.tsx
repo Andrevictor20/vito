@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { DeviceEventEmitter, StyleSheet, View } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { DOCK_TABS, type DockTabType } from '../components/common/FloatingTabBar';
 import { Header, HeaderRoundButton } from '../components/common/Header';
@@ -137,6 +137,10 @@ export const useRadarPushSync = (onSelectTab: (tab: MainTabType) => void) => {
         dataSync.notify('refresh_bookings');
         dataSync.notify('refresh_events');
         onSelectTab('booking');
+      }
+      if (data.type === 'chat_turn_done') {
+        onSelectTab('chat');
+        DeviceEventEmitter.emit('vito:chat-turn-done', data);
       }
     });
     return () => {

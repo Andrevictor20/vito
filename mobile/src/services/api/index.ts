@@ -181,6 +181,9 @@ export class ApiService extends ApiClient {
     options?: { reject?: boolean; reason?: string; threadId?: string; confirmInputs?: Record<string, unknown> }
   ): Promise<AssistantChatResponse> =>
     this.chatApi.assistantConfirm(pendingId, options);
+  getAssistantTurnStatus(threadId: string) {
+    return this.chatApi.getAssistantTurnStatus(threadId);
+  }
   assistantAudio(audioUri: string, filename: string = 'audio.m4a', options?: string | AssistantChatOptions): Promise<AssistantChatResponse> {
     return this.chatApi.assistantAudio(audioUri, filename, options);
   }

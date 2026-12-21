@@ -1,12 +1,14 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log"
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/andrevmp/vito/backend/internal/ai"
@@ -24,15 +26,25 @@ type BackgroundTaskLister interface {
 
 // AssistantStreamHandler expõe os endpoints unificados REST, SSE e multimodais para o motor ADK.
 type AssistantStreamHandler struct {
-	engine      service.AssistantEngine
-	transcriber aivoice.AudioTranscriber
-	ttsService  aivoice.TTSService
-	bgTasks     BackgroundTaskLister
+	engine       service.AssistantEngine
+	transcriber  aivoice.AudioTranscriber
+	ttsService   aivoice.TTSService
+	bgTasks      BackgroundTaskLister
+	pushNotifier AssistantPushNotifier
+	turnTracker  *activeTurnTracker
 }
 
 // NewAssistantStreamHandler cria o handler.
 func NewAssistantStreamHandler(engine service.AssistantEngine) *AssistantStreamHandler {
-	return &AssistantStreamHandler{engine: engine}
+	return &AssistantStreamHandler{
+		engine:      engine,
+		turnTracker: newActiveTurnTracker(),
+	}
+}
+
+// SetPushNotifier conecta o serviço de push notifications para avisar o usuário quando um turno concluir em background.
+func (h *AssistantStreamHandler) SetPushNotifier(n AssistantPushNotifier) {
+	h.pushNotifier = n
 }
 
 // SetBackgroundTasks conecta o listador de tarefas em background para consulta via HTTP.
@@ -113,8 +125,14 @@ func (h *AssistantStreamHandler) Stream(w http.ResponseWriter, r *http.Request) 
 	flusher.Flush()
 
 	var writeMu sync.Mutex
+	var clientClosed bool
 	doneHB := make(chan struct{})
-	defer close(doneHB)
+	defer func() {
+		writeMu.Lock()
+		clientClosed = true
+		writeMu.Unlock()
+		close(doneHB)
+	}()
 	go func() {
 		ticker := time.NewTicker(10 * time.Second)
 		defer ticker.Stop()
@@ -126,8 +144,10 @@ func (h *AssistantStreamHandler) Stream(w http.ResponseWriter, r *http.Request) 
 				return
 			case <-ticker.C:
 				writeMu.Lock()
-				_, _ = fmt.Fprint(w, ": keepalive\n\n")
-				flusher.Flush()
+				if !clientClosed {
+					_, _ = fmt.Fprint(w, ": keepalive\n\n")
+					flusher.Flush()
+				}
 				writeMu.Unlock()
 			}
 		}
@@ -140,6 +160,9 @@ func (h *AssistantStreamHandler) Stream(w http.ResponseWriter, r *http.Request) 
 		}
 		writeMu.Lock()
 		defer writeMu.Unlock()
+		if clientClosed {
+			return fmt.Errorf("client disconnected")
+		}
 		_, err = fmt.Fprintf(w, "data: %s\n\n", deltaBytes)
 		if err != nil {
 			return err
@@ -155,22 +178,112 @@ func (h *AssistantStreamHandler) Stream(w http.ResponseWriter, r *http.Request) 
 		writeMu.Unlock()
 		return
 	}
-	resp, err := h.engine.RunStream(r.Context(), req, onDelta)
-	if err != nil {
-		log.Printf("❌ [AssistantStreamHandler] Erro no stream: %v", err)
-		friendly := ai.FriendlyAIMessage(ai.ClassifyAIError(err))
-		writeMu.Lock()
-		_, _ = fmt.Fprintf(w, "event: error\ndata: %s\n\n", friendly)
-		flusher.Flush()
-		writeMu.Unlock()
-		return
+
+	// Executa o turno em contexto desacoplado do socket HTTP: se o usuário sair do app
+	// ("Software caused connection abort"), o Vito conclui em segundo plano, salva no banco
+	// e envia push notification avisando que a resposta está pronta.
+	var disconnected atomic.Bool
+	threadID := strings.TrimSpace(req.ThreadID)
+	if h.turnTracker != nil {
+		h.turnTracker.markRunning(userID, threadID)
 	}
 
-	finalBytes, _ := json.Marshal(resp)
-	writeMu.Lock()
-	_, _ = fmt.Fprintf(w, "event: done\ndata: %s\n\n", finalBytes)
-	flusher.Flush()
-	writeMu.Unlock()
+	safeOnDelta := func(delta ai.StreamDelta) error {
+		if disconnected.Load() {
+			return nil
+		}
+		if err := onDelta(delta); err != nil {
+			disconnected.Store(true)
+			return nil
+		}
+		return nil
+	}
+
+	bgCtx, bgCancel := context.WithTimeout(context.WithoutCancel(r.Context()), 3*time.Minute)
+	type runOutcome struct {
+		resp *domain.UnifiedAssistantResponse
+		err  error
+	}
+	outcomeCh := make(chan runOutcome, 1)
+
+	go func() {
+		defer bgCancel()
+		resp, err := h.engine.RunStream(bgCtx, req, safeOnDelta)
+		if err != nil {
+			friendly := ai.FriendlyAIMessage(ai.ClassifyAIError(err))
+			if h.turnTracker != nil {
+				h.turnTracker.markError(userID, threadID, friendly)
+			}
+			if disconnected.Load() && h.pushNotifier != nil {
+				_, _ = h.pushNotifier.SendPushToUser(
+					userID,
+					"Vito encontrou uma instabilidade",
+					truncatePushPreview(friendly, 110),
+					"normal",
+					map[string]interface{}{"type": "chat_turn_done", "thread_id": threadID, "status": "error"},
+				)
+			}
+			outcomeCh <- runOutcome{err: err}
+			return
+		}
+		if h.turnTracker != nil {
+			h.turnTracker.markDone(userID, threadID, resp)
+		}
+		if disconnected.Load() && h.pushNotifier != nil {
+			preview := resp.Text
+			if preview == "" {
+				preview = resp.Reply
+			}
+			if preview == "" {
+				preview = resp.Message
+			}
+			_, _ = h.pushNotifier.SendPushToUser(
+				userID,
+				"Vito terminou sua resposta",
+				truncatePushPreview(preview, 110),
+				"high",
+				map[string]interface{}{"type": "chat_turn_done", "thread_id": threadID, "status": "done"},
+			)
+		}
+		outcomeCh <- runOutcome{resp: resp}
+	}()
+
+	select {
+	case <-r.Context().Done():
+		disconnected.Store(true)
+		log.Printf("📱 [AssistantStreamHandler] Cliente desconectou (thread=%s); continuando turno em segundo plano.", threadID)
+		return
+	case res := <-outcomeCh:
+		if res.err != nil {
+			log.Printf("❌ [AssistantStreamHandler] Erro no stream: %v", res.err)
+			friendly := ai.FriendlyAIMessage(ai.ClassifyAIError(res.err))
+			writeMu.Lock()
+			_, _ = fmt.Fprintf(w, "event: error\ndata: %s\n\n", friendly)
+			flusher.Flush()
+			writeMu.Unlock()
+			return
+		}
+		finalBytes, _ := json.Marshal(res.resp)
+		writeMu.Lock()
+		_, _ = fmt.Fprintf(w, "event: done\ndata: %s\n\n", finalBytes)
+		flusher.Flush()
+		writeMu.Unlock()
+	}
+}
+
+// TurnStatus retorna o estado do último turno de uma thread para retomada automática após voltar do background.
+func (h *AssistantStreamHandler) TurnStatus(w http.ResponseWriter, r *http.Request) {
+	userID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok || userID == "" {
+		httpx.WriteJSONError(w, http.StatusUnauthorized, "não autorizado")
+		return
+	}
+	threadID := strings.TrimSpace(r.URL.Query().Get("thread_id"))
+	if h.turnTracker == nil || threadID == "" {
+		httpx.WriteJSON(w, http.StatusOK, ActiveChatTurnStatus{Status: "idle", ThreadID: threadID})
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, h.turnTracker.get(userID, threadID))
 }
 
 // Confirm executa a confirmação de uma ação pendente pelo ID.

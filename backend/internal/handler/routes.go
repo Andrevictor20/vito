@@ -41,6 +41,7 @@ func (h *AssistantStreamHandler) RegisterRoutes(r chi.Router) {
 	r.Post("/assistant/chat", h.Chat)
 	r.Post("/assistant/stream", h.Stream)
 	r.Post("/assistant/chat/stream", h.Stream)
+	r.Get("/assistant/chat/status", h.TurnStatus)
 	r.Post("/assistant/confirm", h.Confirm)
 	r.Post("/assistant/audio", h.AudioChat)
 	r.Post("/assistant/vision", h.VisionChat)
