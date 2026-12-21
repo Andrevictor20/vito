@@ -87,15 +87,17 @@ func (c *dbAppConnectionChecker) ConnectedApps(ctx context.Context, userID strin
 		return res
 	}
 	var count int
-	if err := c.db.QueryRowContext(ctx, `SELECT COUNT(1) FROM calendar_integrations WHERE user_id = ? AND status = 'active' AND provider = 'google'`, userID).Scan(&count); err == nil && count > 0 {
+	if err := c.db.QueryRowContext(ctx, `SELECT COUNT(1) FROM calendar_integrations WHERE user_id = ? AND status IN ('active', 'connected') AND provider = 'google'`, userID).Scan(&count); err == nil && count > 0 {
 		res["gcal"] = true
 	}
 	count = 0
-	if err := c.db.QueryRowContext(ctx, `SELECT COUNT(1) FROM calendar_integrations WHERE user_id = ? AND status = 'active' AND provider = 'google_workspace'`, userID).Scan(&count); err == nil && count > 0 {
+	if err := c.db.QueryRowContext(ctx, `SELECT COUNT(1) FROM calendar_integrations WHERE user_id = ? AND status IN ('active', 'connected') AND provider = 'google_workspace'`, userID).Scan(&count); err == nil && count > 0 {
 		res["google_workspace"] = true
+		res["gmail"] = true
+		res["gcal"] = true
 	}
 	count = 0
-	if err := c.db.QueryRowContext(ctx, `SELECT COUNT(1) FROM gmail_integrations WHERE user_id = ? AND status = 'active'`, userID).Scan(&count); err == nil && count > 0 {
+	if err := c.db.QueryRowContext(ctx, `SELECT COUNT(1) FROM gmail_integrations WHERE user_id = ? AND status IN ('active', 'connected')`, userID).Scan(&count); err == nil && count > 0 {
 		res["gmail"] = true
 	}
 	count = 0
