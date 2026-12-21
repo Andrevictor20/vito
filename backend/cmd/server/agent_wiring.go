@@ -253,6 +253,30 @@ func setupAgentSubsystem(
 		}
 	}
 
+	if cfg.GroqAPIKey != "" {
+		groqModel := cfg.GroqModel
+		if groqModel == "" {
+			groqModel = "llama-3.3-70b-versatile"
+		}
+		groqLLM := adkengine.NewOpenAICompatLLM(
+			"groq",
+			groqModel,
+			"https://api.groq.com/openai/v1/chat/completions",
+			cfg.GroqAPIKey,
+			adkengine.WithOpenAISupportsReasoning(false),
+			adkengine.WithOpenAISupportsTools(true),
+		)
+		serverPool = append(serverPool, adkengine.ServerPoolEntry{
+			ProviderKey: "groq",
+			DisplayName: "Groq",
+			ModelID:     groqModel,
+			Role:        service.ModelRoleFast,
+			Tier:        2,
+			LLM:         groqLLM,
+		})
+		log.Printf("⚡ [ADK Server Pool] Provedor Groq ADK registrado (%s, Tier 2)", groqModel)
+	}
+
 	if cfg.OpenRouterAPIKey != "" {
 		openRouterModel := cfg.OpenRouterModel
 		if openRouterModel == "" {
@@ -278,29 +302,6 @@ func setupAgentSubsystem(
 			LLM:         orLLM,
 		})
 		log.Printf("🤖 [ADK Server Pool] Provedor OpenRouter ADK registrado (%s, Tier 3)", openRouterModel)
-	}
-
-	if cfg.GroqAPIKey != "" {
-		groqModel := cfg.GroqModel
-		if groqModel == "" {
-			groqModel = "llama-3.3-70b-versatile"
-		}
-		groqLLM := adkengine.NewOpenAICompatLLM(
-			"groq",
-			groqModel,
-			"https://api.groq.com/openai/v1/chat/completions",
-			cfg.GroqAPIKey,
-			adkengine.WithOpenAISupportsReasoning(false),
-			adkengine.WithOpenAISupportsTools(true),
-		)
-		serverPool = append(serverPool, adkengine.ServerPoolEntry{
-			ProviderKey: "groq",
-			DisplayName: "Groq",
-			ModelID:     groqModel,
-			Tier:        2,
-			LLM:         groqLLM,
-		})
-		log.Printf("⚡ [ADK Server Pool] Provedor Groq ADK registrado (%s, Tier 2)", groqModel)
 	}
 
 	if cfg.FreeAIAPIKey != "" {

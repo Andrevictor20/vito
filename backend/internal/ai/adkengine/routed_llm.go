@@ -71,24 +71,33 @@ type ServerPoolEntry struct {
 }
 
 // RoutedLLM implementa google.golang.org/adk/v2/model.LLM integrando ModelResolver (BYOK)
-// e ServerPool nativo ADK v2 (Sticky Thread + failover automático).
+// e ServerPool nativo ADK v2 (Sticky Thread + failover automático + cooldown).
 type RoutedLLM struct {
-	serverPool    []ServerPoolEntry
-	stickyMu      sync.RWMutex
-	stickyThreads map[string]string
-	defaultModel  string
-	resolver      *service.ModelResolver
-	providerRepo  domain.AIProviderRepository
-	registry      *service.UserProviderRegistry
-	traceRecorder ai.TraceRecorder
-	backoff       time.Duration
+	serverPool         []ServerPoolEntry
+	stickyMu           sync.RWMutex
+	stickyThreads      map[string]string
+	cooldownMu         sync.RWMutex
+	cooldownUntil      map[string]time.Time
+	fastChannelTimeout time.Duration
+	defaultStepTimeout time.Duration
+	providerCooldown   time.Duration
+	defaultModel       string
+	resolver           *service.ModelResolver
+	providerRepo       domain.AIProviderRepository
+	registry           *service.UserProviderRegistry
+	traceRecorder      ai.TraceRecorder
+	backoff            time.Duration
 }
 
 // NewRoutedLLM cria uma instância de model.LLM configurada com os provedores do ServerPool do Vito.
 func NewRoutedLLM(entries ...ServerPoolEntry) *RoutedLLM {
 	r := &RoutedLLM{
-		stickyThreads: make(map[string]string),
-		defaultModel:  "gemini-3.5-flash-lite",
+		stickyThreads:      make(map[string]string),
+		cooldownUntil:      make(map[string]time.Time),
+		fastChannelTimeout: 8 * time.Second,
+		defaultStepTimeout: 25 * time.Second,
+		providerCooldown:   2 * time.Minute,
+		defaultModel:       "gemini-3.5-flash-lite",
 	}
 	if len(entries) > 0 {
 		r.SetServerPool(entries)

@@ -38,7 +38,14 @@ func (r *RoutedLLM) generateFromServerPool(
 		shouldBuffer := idx < len(ordered)-1 && (entry.Tier <= 2 || strings.EqualFold(entry.Role, "fast"))
 		var buffered []*model.LLMResponse
 
-		stepErr := consumeLLMStep(ctx, entry.LLM, stepReq, stream, func(resp *model.LLMResponse) {
+		stepTimeout := r.stepTimeoutForTurn(meta)
+		stepCtx := ctx
+		var cancelStep context.CancelFunc
+		if stepTimeout > 0 {
+			stepCtx, cancelStep = context.WithTimeout(ctx, stepTimeout)
+		}
+
+		stepErr := consumeLLMStep(stepCtx, entry.LLM, stepReq, stream, func(resp *model.LLMResponse) {
 			if resp == nil {
 				return
 			}
@@ -49,6 +56,9 @@ func (r *RoutedLLM) generateFromServerPool(
 			yieldedAny = true
 			yield(resp, nil)
 		})
+		if cancelStep != nil {
+			cancelStep()
+		}
 		if stepErr == nil && shouldBuffer {
 			if hasMeaningfulResponses(buffered) {
 				for _, r := range buffered {
@@ -57,12 +67,15 @@ func (r *RoutedLLM) generateFromServerPool(
 				}
 			} else {
 				escalatedFromWeak = true
-				log.Printf("⚠️ [ADK Server Pool] %s (%s) retornou resposta vazia/baixa confiança; escalonando", entry.DisplayName, entry.ModelID)
+				r.markProviderCooldown(entry.ProviderKey)
+				log.Printf("⚠️ [ADK Server Pool] %s (%s) retornou resposta vazia/baixa confiança em %dms; escalonando", entry.DisplayName, entry.ModelID, time.Since(started).Milliseconds())
 				lastErr = fmt.Errorf("%s (%s): resposta vazia", entry.DisplayName, entry.ModelID)
 				continue
 			}
 		}
 		if stepErr == nil {
+			log.Printf("⏱️ [ADK Server Pool] %s (%s) ok em %dms", entry.DisplayName, entry.ModelID, time.Since(started).Milliseconds())
+			r.clearProviderCooldown(entry.ProviderKey)
 			if idx > 0 && meta != nil {
 				meta.Mu.Lock()
 				meta.FallbackUsed = true
@@ -80,11 +93,12 @@ func (r *RoutedLLM) generateFromServerPool(
 			return
 		}
 		if yieldedAny {
-			log.Printf("⚠️ [ADK Server Pool] %s (%s) falhou após stream parcial: %v", entry.DisplayName, entry.ModelID, stepErr)
+			log.Printf("⚠️ [ADK Server Pool] %s (%s) falhou após stream parcial em %dms: %v", entry.DisplayName, entry.ModelID, time.Since(started).Milliseconds(), stepErr)
 			yield(nil, stepErr)
 			return
 		}
-		log.Printf("⚠️ [ADK Server Pool] %s (%s) falhou, tentando próximo provedor: %v", entry.DisplayName, entry.ModelID, stepErr)
+		r.markProviderCooldown(entry.ProviderKey)
+		log.Printf("⚠️ [ADK Server Pool] %s (%s) falhou em %dms, tentando próximo provedor: %v", entry.DisplayName, entry.ModelID, time.Since(started).Milliseconds(), stepErr)
 		lastErr = fmt.Errorf("%s (%s): %w", entry.DisplayName, entry.ModelID, stepErr)
 	}
 
@@ -111,6 +125,70 @@ func hasMeaningfulResponses(resps []*model.LLMResponse) bool {
 	return false
 }
 
+func (r *RoutedLLM) stepTimeoutForTurn(meta *TurnExecutionMeta) time.Duration {
+	if r == nil {
+		return 0
+	}
+	if meta != nil {
+		ch := strings.ToLower(strings.TrimSpace(meta.Channel))
+		if ch == "whatsapp" || strings.Contains(ch, "voice") {
+			return r.fastChannelTimeout
+		}
+	}
+	return r.defaultStepTimeout
+}
+
+func (r *RoutedLLM) markProviderCooldown(providerKey string) {
+	if r == nil || providerKey == "" || r.providerCooldown <= 0 {
+		return
+	}
+	r.cooldownMu.Lock()
+	if r.cooldownUntil == nil {
+		r.cooldownUntil = make(map[string]time.Time)
+	}
+	r.cooldownUntil[providerKey] = time.Now().Add(r.providerCooldown)
+	r.cooldownMu.Unlock()
+}
+
+func (r *RoutedLLM) clearProviderCooldown(providerKey string) {
+	if r == nil || providerKey == "" {
+		return
+	}
+	r.cooldownMu.Lock()
+	delete(r.cooldownUntil, providerKey)
+	r.cooldownMu.Unlock()
+}
+
+func (r *RoutedLLM) isProviderInCooldown(providerKey string, now time.Time) bool {
+	if r == nil || providerKey == "" {
+		return false
+	}
+	r.cooldownMu.RLock()
+	until, ok := r.cooldownUntil[providerKey]
+	r.cooldownMu.RUnlock()
+	return ok && now.Before(until)
+}
+
+func (r *RoutedLLM) deprioritizeCooldown(entries []ServerPoolEntry) []ServerPoolEntry {
+	if len(entries) <= 1 {
+		return entries
+	}
+	now := time.Now()
+	healthy := make([]ServerPoolEntry, 0, len(entries))
+	cooled := make([]ServerPoolEntry, 0)
+	for _, entry := range entries {
+		if r.isProviderInCooldown(entry.ProviderKey, now) {
+			cooled = append(cooled, entry)
+		} else {
+			healthy = append(healthy, entry)
+		}
+	}
+	if len(cooled) == 0 || len(healthy) == 0 {
+		return entries
+	}
+	return append(healthy, cooled...)
+}
+
 func (r *RoutedLLM) orderServerPoolForTurn(meta *TurnExecutionMeta) []ServerPoolEntry {
 	if len(r.serverPool) <= 1 {
 		return r.serverPool
@@ -126,17 +204,17 @@ func (r *RoutedLLM) orderServerPoolForTurn(meta *TurnExecutionMeta) []ServerPool
 			}
 		}
 		if len(reasoningEntries) > 0 {
-			return append(reasoningEntries, otherEntries...)
+			return r.deprioritizeCooldown(append(reasoningEntries, otherEntries...))
 		}
 	}
 	if meta == nil || strings.TrimSpace(meta.ThreadID) == "" {
-		return r.serverPool
+		return r.deprioritizeCooldown(r.serverPool)
 	}
 	r.stickyMu.RLock()
 	stickyKey := r.stickyThreads[meta.ThreadID]
 	r.stickyMu.RUnlock()
 	if stickyKey == "" {
-		return r.serverPool
+		return r.deprioritizeCooldown(r.serverPool)
 	}
 	out := make([]ServerPoolEntry, 0, len(r.serverPool))
 	for _, entry := range r.serverPool {
@@ -149,7 +227,7 @@ func (r *RoutedLLM) orderServerPoolForTurn(meta *TurnExecutionMeta) []ServerPool
 			out = append(out, entry)
 		}
 	}
-	return out
+	return r.deprioritizeCooldown(out)
 }
 
 func (r *RoutedLLM) rememberStickyProvider(meta *TurnExecutionMeta, providerKey string) {
