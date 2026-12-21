@@ -1,6 +1,5 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { BrandLogo } from '../../../../icons/IconRegistry';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { ProtoRingChart } from '../../../../charts/ProtoRingChart';
 import { VitoGlassSurface } from '../../../../components/glass';
@@ -23,8 +22,8 @@ import {
   maskBRL,
   withHexAlpha,
 } from '../../utils/financeHelpers';
-import { formatCardDisplayName } from '../../utils/transactionHygiene';
-import { FinanceBankBadge } from '../shared/FinanceSemanticIcons';
+import { cleanMerchantName, formatCardDisplayName } from '../../utils/transactionHygiene';
+import { MerchantBrandIcon } from '../shared/MerchantBrandIcon';
 import { FinanceWebhookCard } from '../subscreens/FinanceWebhookCard';
 
 interface FinanceAccountsTabProps {
@@ -211,12 +210,10 @@ export const FinanceAccountsTab: React.FC<FinanceAccountsTabProps> = ({
                 onPress={() => (outdated ? onOpenSubScreen('conn') : onSelectAccount(acc))}
                 activeOpacity={0.75}
               >
-                <View style={[styles.bankDot, { backgroundColor: brand.color }]}>
-                  <BrandLogo group="bank" id={brand.name} size={18} color={brand.textColor} />
-                </View>
+                <MerchantBrandIcon name={cleanMerchantName(acc.name || brand.name)} size={34} />
                 <View style={styles.rowBody}>
                   <Text style={[styles.rowTitle, { color: colors.ink }]} numberOfLines={1}>
-                    {acc.name || brand.name}
+                    {cleanMerchantName(acc.name || brand.name)}
                   </Text>
                   <Text style={[styles.rowSub, { color: outdated ? colors.orange : colors.muted }]}>
                     {outdated ? 'Precisa reconectar' : acc.source === 'MANUAL' ? 'Carteira manual' : 'Atualizada'}
@@ -307,7 +304,7 @@ export const FinanceAccountsTab: React.FC<FinanceAccountsTabProps> = ({
               { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
             ]}
           >
-            <FinanceBankBadge institutionName={card.institution_name} size={30} rounded />
+            <MerchantBrandIcon name={card.institution_name || card.name} size={30} />
             <View style={styles.rowBody}>
               <Text style={[styles.rowTitle, { color: colors.ink }]} numberOfLines={1}>
                 {formatCardDisplayName(card)}

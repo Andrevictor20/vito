@@ -430,12 +430,13 @@ export async function syncPluggyItem(
         });
       }
 
-      if (allOlderThanCutoff) break;
-
       const rawObj = pageData && typeof pageData === 'object' && !Array.isArray(pageData) ? (pageData as RawRecord) : null;
-      const nextQuery = typeof rawObj?.next === 'string' ? rawObj.next : null;
+      const nextQuery = typeof rawObj?.next === 'string' ? rawObj.next.trim() : null;
+      if (allOlderThanCutoff && pagesFetched > 0) break;
       nextUrl = nextQuery
-        ? `https://api.pluggy.ai/v2/transactions${nextQuery.startsWith('?') ? nextQuery : `?${nextQuery}`}`
+        ? nextQuery.startsWith('http')
+          ? nextQuery
+          : `https://api.pluggy.ai/v2/transactions${nextQuery.startsWith('?') ? nextQuery : `?${nextQuery}`}`
         : null;
       pagesFetched += 1;
     }
