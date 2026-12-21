@@ -340,6 +340,7 @@ export interface AISettings {
   auto_focus_blocks: boolean;
   persona_style?: 'balanced' | 'direct' | 'warm' | 'professional' | 'relaxed' | string;
   preferred_voice?: string;
+  mascot_skin_json?: string;
   created_at: string;
   updated_at: string;
 }

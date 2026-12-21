@@ -14,49 +14,53 @@ export interface LegalDocContent {
 export const LEGAL_DOCS: Record<LegalDocKind, LegalDocContent> = {
   terms: {
     title: 'Termos de Uso',
-    updatedAt: 'Atualizados em 15 de novembro de 2026',
+    updatedAt: 'Atualizados em 21 de dezembro de 2026',
     sections: [
       {
-        heading: 'Uso do serviço',
-        body: 'O Vito é destinado a maiores de 13 anos. Você é responsável pelo conteúdo que envia e pelas ações que autoriza.',
+        heading: '1. Aceitação e elegibilidade',
+        body: 'Ao acessar ou usar o Vito, você concorda com estes Termos. O serviço é destinado a maiores de 13 anos (ou idade mínima legal em sua região, com autorização do responsável quando exigido).',
       },
       {
-        heading: 'Inteligência artificial',
-        body: 'As respostas podem conter imprecisões e não constituem aconselhamento financeiro, jurídico ou médico.',
+        heading: '2. Conta, segurança e uso adequado',
+        body: 'Você é responsável pela segurança das suas credenciais, pelo conteúdo enviado e pelas ações aprovadas nas integrações. É proibido usar o Vito para spam, fraude ou violação de direitos de terceiros.',
       },
       {
-        heading: 'Assinaturas',
-        body: 'Planos pagos renovam automaticamente e podem ser cancelados a qualquer momento na loja de aplicativos.',
+        heading: '3. Inteligência artificial e limitações',
+        body: 'As respostas são geradas por IA e podem conter imprecisões. Revise sempre datas, valores e decisões relevantes. O Vito não substitui aconselhamento financeiro, jurídico ou médico.',
       },
       {
-        heading: 'Encerramento',
-        body: 'Você pode excluir sua conta quando quiser. Podemos suspender contas que violem estes termos.',
+        heading: '4. Integrações de terceiros',
+        body: 'Google Calendar, Gmail, WhatsApp e outros apps opcionais dependem de serviços externos e só são ativados mediante sua autorização. Você pode desconectá-los a qualquer momento.',
+      },
+      {
+        heading: '5. Planos, encerramento e contato',
+        body: 'Planos pagos renovam conforme as regras da loja e podem ser cancelados a qualquer momento. Você pode excluir sua conta no app. Dúvidas: vito.assistant.notify@gmail.com.',
       },
     ],
   },
   priv: {
     title: 'Política de Privacidade',
-    updatedAt: 'Atualizada em 15 de novembro de 2026',
+    updatedAt: 'Atualizada em 21 de dezembro de 2026',
     sections: [
       {
-        heading: 'Dados que coletamos',
-        body: 'Conta (nome, e-mail), conteúdo que você cria (eventos, tarefas, conversas) e dados das integrações que você conecta.',
+        heading: '1. Dados que coletamos',
+        body: 'Cadastro (nome, e-mail, telefone opcional), conteúdo criado no app (eventos, tarefas, memórias, finanças, conversas), preferências (tema, aparência do mascote, @alias do WhatsApp) e dados das integrações conectadas.',
       },
       {
-        heading: 'Como usamos',
-        body: 'Para operar o app, personalizar respostas e melhorar a segurança. Não vendemos seus dados nem os usamos para publicidade.',
+        heading: '2. Finalidade e base legal (LGPD)',
+        body: 'Operamos o serviço, sincronizamos suas preferências e protegemos sua conta conforme a LGPD (Lei nº 13.709/2018). Não vendemos seus dados nem os usamos para publicidade direcionada.',
       },
       {
-        heading: 'Provedores de IA',
-        body: 'Com o seu consentimento, enviamos o conteúdo necessário a provedores de IA para gerar respostas. Eles não podem usá-lo para treinar modelos.',
+        heading: '3. Provedores de IA',
+        body: 'Com seu consentimento, enviamos apenas o conteúdo necessário aos provedores de IA configurados para gerar respostas. Senhas e tokens OAuth não são expostos em prompts nem em exportações.',
       },
       {
-        heading: 'Retenção e exclusão',
-        body: 'Mantemos os dados enquanto a conta existir. Ao excluir a conta, apagamos tudo em até 30 dias.',
+        heading: '4. Segurança, retenção e exclusão',
+        body: 'Usamos autenticação, comunicação criptografada (HTTPS/TLS) e segregação por usuário. Ao excluir a conta em Perfil › Privacidade e dados, os dados são removidos em até 30 dias.',
       },
       {
-        heading: 'Seus direitos',
-        body: 'Acesse, corrija, exporte ou exclua seus dados a qualquer momento no app ou em privacidade@vito.app.',
+        heading: '5. Seus direitos (Art. 18 da LGPD)',
+        body: 'Acesse, corrija, exporte seus dados em JSON ou exclua sua conta pelo app ou pelo e-mail vito.assistant.notify@gmail.com.',
       },
     ],
   },

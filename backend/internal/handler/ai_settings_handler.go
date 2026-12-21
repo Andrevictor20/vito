@@ -25,8 +25,9 @@ type updateAISettingsRequest struct {
 	AutoFocusBlocks *bool  `json:"auto_focus_blocks"`
 	PersonaStyle    string `json:"persona_style"`
 	PreferredVoice  string `json:"preferred_voice"`
-	EmojiPolicy     string `json:"emoji_policy"`
-	ResponseLength  string `json:"response_length"`
+	EmojiPolicy     string  `json:"emoji_policy"`
+	ResponseLength  string  `json:"response_length"`
+	MascotSkinJSON  *string `json:"mascot_skin_json"`
 }
 
 // GetSettings retorna as configurações de IA do usuário logado.
@@ -92,6 +93,14 @@ func (h *AISettingsHandler) UpdateSettings(w http.ResponseWriter, r *http.Reques
 	}
 	if l := strings.TrimSpace(req.ResponseLength); l != "" {
 		current.ResponseLength = l
+	}
+	if req.MascotSkinJSON != nil {
+		raw := strings.TrimSpace(*req.MascotSkinJSON)
+		if raw != "" && !json.Valid([]byte(raw)) {
+			httpx.WriteJSONError(w, http.StatusBadRequest, "mascot_skin_json inválido")
+			return
+		}
+		current.MascotSkinJSON = raw
 	}
 
 	if err := h.repo.UpsertSettings(current); err != nil {

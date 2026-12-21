@@ -67,6 +67,8 @@ func (h *WhatsAppHandler) RegisterRoutes(r chi.Router) {
 		wr.Get("/contacts", h.GetContacts)
 		wr.Get("/context-settings", h.GetContextSettings)
 		wr.Put("/context-settings", h.UpdateContextSettings)
+		wr.Get("/trigger-settings", h.GetTriggerSettings)
+		wr.Put("/trigger-settings", h.UpdateTriggerSettings)
 		wr.Get("/context-preview", h.GetContextPreview)
 		wr.Get("/context-directory", h.GetContextDirectory)
 		wr.Get("/media-status", h.GetMediaStatus)

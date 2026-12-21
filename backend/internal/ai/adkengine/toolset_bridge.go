@@ -120,10 +120,11 @@ func NewToolsetBridge(registry *toolsets.ToolsetsRegistry) *ToolsetBridge {
 }
 
 func allAtomicSpecs() []AtomicToolSpec {
-	out := make([]AtomicToolSpec, 0, len(canonicalAtomicSpecs)+len(plano14AtomicSpecs)+len(integrationsAtomicSpecs))
+	out := make([]AtomicToolSpec, 0, len(canonicalAtomicSpecs)+len(plano14AtomicSpecs)+len(integrationsAtomicSpecs)+len(appSettingsAtomicSpecs))
 	out = append(out, canonicalAtomicSpecs...)
 	out = append(out, plano14AtomicSpecs...)
 	out = append(out, integrationsAtomicSpecs...)
+	out = append(out, appSettingsAtomicSpecs...)
 	return out
 }
 

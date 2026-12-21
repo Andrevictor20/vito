@@ -72,6 +72,16 @@ func (m *MockWhatsAppRepoForLinking) UpdateStatus(ctx context.Context, id string
 	return domain.ErrWhatsAppIntegrationNotFound
 }
 
+func (m *MockWhatsAppRepoForLinking) UpdateTriggerAlias(ctx context.Context, userID string, alias string) error {
+	for _, it := range m.integrations {
+		if it.UserID == userID {
+			it.TriggerAlias = alias
+			return nil
+		}
+	}
+	return domain.ErrWhatsAppIntegrationNotFound
+}
+
 func (m *MockWhatsAppRepoForLinking) Delete(ctx context.Context, userID string) error {
 	for k, it := range m.integrations {
 		if it.UserID == userID {

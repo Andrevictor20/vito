@@ -84,6 +84,14 @@ func NewWhatsAppService(
 // SetAgentLoop conecta o motor Google ADK / service.AssistantEngine ao canal do WhatsApp.
 func (s *WhatsAppService) SetAgentLoop(loop service.AssistantEngine) { s.agentLoop = loop }
 
+// Repo expõe o repositório de integrações do WhatsApp para toolsets internos.
+func (s *WhatsAppService) Repo() domain.WhatsAppRepository {
+	if s == nil {
+		return nil
+	}
+	return s.repo
+}
+
 // SetAsyncRunner injeta o executor de tarefas em background.
 func (s *WhatsAppService) SetAsyncRunner(runner AsyncRunner) {
 	if runner == nil {

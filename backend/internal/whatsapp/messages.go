@@ -14,15 +14,34 @@ import (
 // reVitoTrigger detecta comandos ou menções explícitas ao Vito nas mensagens (@vito, /vito, !vito).
 var reVitoTrigger = regexp.MustCompile(`(?i)(?:^|[\s([{\n\r])[@!/]vito\b[:,!-]?\s*`)
 
+// buildAliasTriggerRegex compila a regex para detectar @alias, /alias ou !alias mantendo @vito como fallback.
+func buildAliasTriggerRegex(customAlias string) *regexp.Regexp {
+	normalized, err := domain.NormalizeWhatsAppTriggerAlias(customAlias)
+	if err != nil || normalized == "" || normalized == "vito" {
+		return reVitoTrigger
+	}
+	pattern := `(?i)(?:^|[\s([{\n\r])[@!/](?:` + regexp.QuoteMeta(normalized) + `|vito)\b[:,!-]?\s*`
+	compiled, err := regexp.Compile(pattern)
+	if err != nil {
+		return reVitoTrigger
+	}
+	return compiled
+}
+
 // hasVitoCall verifica se a mensagem chama explicitamente o Vito (@vito, /vito, !vito).
-// O Vito só deve ser ativado no WhatsApp se tiver a marcação explícita de @vito, /vito e !vito.
 func hasVitoCall(text string) (bool, string) {
+	return hasVitoCallWithAlias(text, "vito")
+}
+
+// hasVitoCallWithAlias verifica se a mensagem chama explicitamente o alias personalizado ou @vito (fallback).
+func hasVitoCallWithAlias(text, customAlias string) (bool, string) {
 	trimmed := strings.TrimSpace(text)
 	if trimmed == "" {
 		return false, ""
 	}
-	if reVitoTrigger.MatchString(trimmed) {
-		clean := strings.TrimSpace(reVitoTrigger.ReplaceAllString(trimmed, " "))
+	re := buildAliasTriggerRegex(customAlias)
+	if re.MatchString(trimmed) {
+		clean := strings.TrimSpace(re.ReplaceAllString(trimmed, " "))
 		return true, clean
 	}
 	return false, trimmed
@@ -126,7 +145,7 @@ func (s *WhatsAppService) processNormalizedInbound(ctx context.Context, instance
 		return nil
 	}
 
-	calledVito, cleanText := hasVitoCall(rawText)
+	calledVito, cleanText := hasVitoCallWithAlias(rawText, integration.TriggerAlias)
 
 	// Regra 1: Captura de tela / Imagem (msg.IsImage)
 	// O Vito NUNCA deve responder a prints ou fotos a menos que tenha a marcação

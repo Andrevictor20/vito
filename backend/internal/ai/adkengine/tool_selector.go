@@ -229,6 +229,16 @@ func inferRelevantToolsets(lower string) []domain.ToolsetName {
 	if containsAnyCue(lower, "lembr", "prefer", "memória", "memoria", "perfil") {
 		add(domain.ToolsetMemoryProfile)
 	}
+	if containsAnyCue(lower,
+		"tema", "modo escuro", "modo claro", "dark mode", "light mode",
+		"mascote", "aparência", "aparencia", "skin", "personalizar vito",
+		"gravata", "chapéu", "chapeu", "cartola", "olhos",
+		"desconectar", "conectar app", "alias", "chamamento", "configuraç", "configurac",
+		"exportar dados", "exportação", "lgpd", "privacidade", "suporte",
+		"notificaç", "notificac", "autonomia", "emoji", "voz", "proativo", "assistido",
+	) {
+		add(domain.ToolsetAppSettings)
+	}
 	if len(out) == 0 {
 		add(domain.ToolsetCalendar, domain.ToolsetTaskPending, domain.ToolsetMemoryProfile)
 	}

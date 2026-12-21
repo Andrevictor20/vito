@@ -18,6 +18,7 @@ import { FinanceSummaryCard } from './FinanceSummaryCard';
 import { SpendingLimitAlertCard } from './SpendingLimitAlertCard';
 import { WorkspaceResourceCard } from './WorkspaceResourceCard';
 import { ArtifactInlineCard } from './ArtifactInlineCard';
+import { AppActionInlineCard } from './AppActionInlineCard';
 import { SmoothCardEntrance } from './SmoothCardEntrance';
 
 export interface ChatStructuredCardsProps {
@@ -85,6 +86,7 @@ export const ChatStructuredCards: React.FC<ChatStructuredCardsProps> = ({
   const routeMapCards = (message.cards || []).filter((c) => c.type === 'route_map');
   const integrationCards = (message.cards || []).filter((c) => c.type === 'integration');
   const artifactCards = (message.cards || []).filter((c) => c.type === 'artifact');
+  const appActionCards = (message.cards || []).filter((c) => c.type === 'app_action');
   const pendingConfId = message.pending_confirmation_id || confirmCard?.id || '';
   const showActionConfirm =
     Boolean(message.requires_confirmation || confirmCard) &&
@@ -211,6 +213,11 @@ export const ChatStructuredCards: React.FC<ChatStructuredCardsProps> = ({
       {artifactCards.map((ac, idx) => (
         <SmoothCardEntrance key={ac.id || `art-${idx}`}>
           <ArtifactInlineCard card={ac} />
+        </SmoothCardEntrance>
+      ))}
+      {appActionCards.map((card, idx) => (
+        <SmoothCardEntrance key={card.id || `app-action-${idx}`}>
+          <AppActionInlineCard card={card} onNavigate={onNavigateTab} />
         </SmoothCardEntrance>
       ))}
       {showActionConfirm && (

@@ -198,6 +198,16 @@ func setupAgentSubsystem(
 	} else {
 		registry.Register(toolsets.NewMemoryProfileToolset())
 	}
+	var waRepoForSettings domain.WhatsAppRepository
+	if waSvc != nil {
+		waRepoForSettings = waSvc.Repo()
+	}
+	appSettingsTS := toolsets.NewAppSettingsToolset(aiSettingsRepo, waRepoForSettings)
+	if db != nil {
+		appSettingsTS.SetNotificationRepo(repository.NewNotificationsInboxRepository(db))
+		appSettingsTS.SetComplianceRepo(repository.NewStoreComplianceRepository(db))
+	}
+	registry.Register(appSettingsTS)
 	// Google Drive/Docs/Sheets nativos desativados — migrados 100% para Composio.
 	intRT := setupIntegrationsSubsystem(cfg, db, scopeGuard, registry)
 

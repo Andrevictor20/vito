@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../../../context/ThemeContext';
-import { MailIcon } from '../../../../icons/AppGlyphs';
+import { IntegrationAppIcon } from '../../../profile/components/IntegrationAppIcon';
 import { ChatCardPayload } from '../../../../types';
 
 export interface GmailInboxEmailItem {
@@ -40,8 +40,8 @@ export const GmailInboxInlineCard: React.FC<GmailInboxInlineCardProps> = ({ card
   return (
     <View style={[styles.card, { backgroundColor: colors.surf, borderColor: colors.line }]}>
       <View style={styles.header}>
-        <View style={[styles.iconChip, { backgroundColor: colors.redBg }]}>
-          <MailIcon color={colors.red} size={18} />
+        <View style={[styles.iconChip, { backgroundColor: '#FFFFFF' }]}>
+          <IntegrationAppIcon id="gmail" name="Gmail" color={colors.red} size={20} />
         </View>
         <View style={styles.headerText}>
           <Text style={[styles.eyebrow, { color: colors.red }]}>GMAIL · CAIXA DE ENTRADA</Text>

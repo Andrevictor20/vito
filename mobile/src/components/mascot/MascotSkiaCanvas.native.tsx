@@ -126,9 +126,10 @@ export const MascotSkiaCanvas: React.FC<MascotSkiaCanvasProps> = ({
   const showHappyEyes = resolvedState === 'happy';
   const showSleepingEyes = resolvedState === 'sleeping';
   const showDefaultEyes = !showHappyEyes && !showSleepingEyes;
+  const colorKey = `${c.fill}|${c.stroke}|${c.eyes}|${c.bowtie}|${c.hat}|${c.band}`;
 
   return (
-    <Canvas style={{ width: size, height: size }}>
+    <Canvas key={colorKey} style={{ width: size, height: size }}>
       <Group transform={[{ scale: scaleFactor }]}>
         <Group origin={vec(250, 280)} transform={wholeTransform}>
           {!isCompact && resolvedState === 'happy' ? (

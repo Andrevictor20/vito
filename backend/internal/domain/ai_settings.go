@@ -29,6 +29,7 @@ type AISettings struct {
 	ResponseLength  string       `json:"response_length,omitempty"`
 	DefaultModel    string       `json:"default_model"`
 	DefaultEffort   string       `json:"default_effort"`
+	MascotSkinJSON  string       `json:"mascot_skin_json,omitempty"`
 	CreatedAt       time.Time    `json:"created_at"`
 	UpdatedAt       time.Time    `json:"updated_at"`
 }

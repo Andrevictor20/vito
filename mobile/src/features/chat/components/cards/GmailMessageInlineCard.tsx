@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useTheme } from '../../../../context/ThemeContext';
 import { ChatGmailMessage } from '../../../../types';
-import { MailIcon } from '../../../../icons/AppGlyphs';
+import { IntegrationAppIcon } from '../../../profile/components/IntegrationAppIcon';
 import { formatRecipientPreview } from '../../utils/chatCards';
 import { chatPromptBus } from '../../../../services/dataSync';
 import { hapticFeedback } from '../../../../theme/motion';
@@ -110,8 +110,8 @@ export const GmailMessageInlineCard: React.FC<GmailMessageInlineCardProps> = ({
   return (
     <MessagePreviewCardShell
       leadingSlot={
-        <View style={[styles.chip, { backgroundColor: colors.redBg }]}>
-          <MailIcon color={colors.red} size={22} />
+        <View style={[styles.chip, { backgroundColor: '#FFFFFF' }]}>
+          <IntegrationAppIcon id="gmail" name="Gmail" color={colors.red} size={22} />
         </View>
       }
       title={titleLabel}

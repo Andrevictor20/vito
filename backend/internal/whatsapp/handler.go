@@ -125,6 +125,7 @@ func (h *WhatsAppHandler) GetStatus(w http.ResponseWriter, r *http.Request) {
 		"status":            status.Status,
 		"phone":             status.Phone,
 		"pairing_code":      status.PairingCode,
+		"trigger_alias":     defaultTriggerAlias(status.TriggerAlias),
 		"last_connected_at": status.LastConnectedAt,
 	})
 }

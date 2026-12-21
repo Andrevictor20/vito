@@ -284,16 +284,19 @@ export const StorePanel: React.FC<StorePanelProps> = ({ initialPage = 'pro', onL
               pill
               onClick={async () => {
                 const res = await api.store.exportAccountData().catch(() => null);
-                if (res?.data) {
-                  const blob = new Blob([JSON.stringify(res.data, null, 2)], { type: 'application/json' });
-                  const url = URL.createObjectURL(blob);
-                  const a = document.createElement('a');
-                  a.href = url;
-                  a.download = 'vito-dados-lgpd.json';
-                  a.click();
-                  URL.revokeObjectURL(url);
+                if (!res?.data) {
+                  showToast('Não foi possível exportar seus dados agora. Tente novamente.');
+                  return;
                 }
-                showToast('Exportação LGPD JSON pronta');
+                const blob = new Blob([JSON.stringify(res, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                const stamp = new Date().toISOString().slice(0, 10);
+                a.href = url;
+                a.download = `vito-dados-${stamp}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+                showToast(`Exportação concluída (vito-dados-${stamp}.json)`);
               }}
             >
               Baixar meus dados (LGPD JSON)

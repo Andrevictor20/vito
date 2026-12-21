@@ -151,6 +151,9 @@ type LGPDExportData struct {
 	NotificationPreferences *NotificationPreferences `json:"notification_preferences,omitempty"`
 	PrivacySettings         *PrivacySettings         `json:"privacy_settings,omitempty"`
 	Subscription            *UserSubscription        `json:"subscription,omitempty"`
+	AISettings              *AISettings              `json:"ai_settings,omitempty"`
+	ChatMessagesCount       int                      `json:"chat_messages_count"`
+	WhatsAppTriggerAlias    string                   `json:"whatsapp_trigger_alias,omitempty"`
 }
 
 // StoreComplianceRepository define o contrato de persistência de assinaturas, privacidade e conformidade.

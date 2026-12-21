@@ -372,6 +372,7 @@ export interface AISettings {
   preferred_voice?: string;
   default_model?: string;
   default_effort?: AiReasoningEffort;
+  mascot_skin_json?: string;
 }
 
 export type AiProviderKey =

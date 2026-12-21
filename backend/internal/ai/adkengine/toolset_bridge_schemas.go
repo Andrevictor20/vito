@@ -187,6 +187,9 @@ func (b *ToolsetBridge) buildTypedAtomicFunctionTool(spec AtomicToolSpec, ts dom
 	if ft, handled, err := b.buildPlano14TypedTool(spec, ts); handled {
 		return ft, err
 	}
+	if ft, handled, err := b.buildAppSettingsTypedTool(spec, ts); handled {
+		return ft, err
+	}
 	if ft, handled, err := b.buildIntegrationsTypedTool(spec, ts); handled {
 		return ft, err
 	}

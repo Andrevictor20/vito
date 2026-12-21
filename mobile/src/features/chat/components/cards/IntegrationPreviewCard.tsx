@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTheme } from '../../../../context/ThemeContext';
 import { ProtoUiIcon, type ProtoUiIconName } from '../../../../icons/ProtoUiIcons';
+import { IntegrationAppIcon } from '../../../profile/components/IntegrationAppIcon';
 import { BaseInlineCard, type InlineCardAction } from './BaseInlineCard';
 
 export type FutureIntegrationProvider =
@@ -80,6 +81,14 @@ const PROVIDER_META: Record<
   connected_app: { name: 'INTEGRAÇÃO', icon: 'extension', colorKey: 'blue' },
 };
 
+const OFFICIAL_APP_ID_MAP: Partial<Record<FutureIntegrationProvider, string>> = {
+  gmail: 'gmail',
+  outlook: 'outlook',
+  github: 'github',
+  google_drive: 'gdrive',
+  telegram: 'telegram',
+};
+
 /**
  * Contrato unificado para cards inline de integrações e ações em apps conectados.
  */
@@ -97,13 +106,20 @@ export const IntegrationPreviewCard: React.FC<{ data: IntegrationPreviewData }> 
     green: { fg: colors.accents?.emerald || '#0B7A53', bg: colors.greenBg || 'rgba(11,122,83,0.12)' },
   }[meta.colorKey];
 
+  const officialAppId = OFFICIAL_APP_ID_MAP[key];
   const displayName = data.label ? data.label.toUpperCase() : meta.name;
   const eyebrow = data.statusLabel ? `${displayName} · ${data.statusLabel}` : displayName;
 
   return (
     <BaseInlineCard
-      icon={<ProtoUiIcon name={meta.icon} size={20} color={colorMap.fg} />}
-      chipBg={colorMap.bg}
+      icon={
+        officialAppId ? (
+          <IntegrationAppIcon id={officialAppId} name={displayName} color={colorMap.fg} size={20} />
+        ) : (
+          <ProtoUiIcon name={meta.icon} size={20} color={colorMap.fg} />
+        )
+      }
+      chipBg={officialAppId ? '#FFFFFF' : colorMap.bg}
       eyebrow={eyebrow}
       eyebrowColor={colorMap.fg}
       title={data.title}

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useTheme } from '../../../../context/ThemeContext';
 import { Event } from '../../../../types';
 import { formatEventDuration } from '../../utils/chatCards';
-import { CalIcon } from '../../../../icons/AppGlyphs';
+import { IntegrationAppIcon } from '../../../profile/components/IntegrationAppIcon';
 import { tabNavigationBus, chatPromptBus } from '../../../../services/dataSync';
 import { hapticFeedback } from '../../../../theme/motion';
 import { BaseInlineCard } from './BaseInlineCard';
@@ -30,8 +30,8 @@ export const EventInlineCard: React.FC<EventInlineCardProps> = ({ event, onPress
 
   return (
     <BaseInlineCard
-      icon={<CalIcon color={colors.blue} size={20} />}
-      chipBg={colors.blueBg}
+      icon={<IntegrationAppIcon id="gcal" name="Google Agenda" color={colors.blue} size={20} />}
+      chipBg="#FFFFFF"
       eyebrow={undone ? 'AGENDA · REMOVIDO' : 'AGENDA · ADICIONADO'}
       eyebrowColor={colors.blue}
       title={event.title}

@@ -329,6 +329,9 @@ func (m *mockWhatsAppRepoForRegression) Delete(ctx context.Context, userID strin
 func (m *mockWhatsAppRepoForRegression) UpdateStatus(ctx context.Context, id, status string, lastConnectedAt *time.Time) error {
 	return nil
 }
+func (m *mockWhatsAppRepoForRegression) UpdateTriggerAlias(ctx context.Context, userID, alias string) error {
+	return nil
+}
 
 type mockProviderForRegression struct{}
 

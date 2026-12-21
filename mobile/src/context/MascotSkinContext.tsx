@@ -5,6 +5,7 @@ import {
   MascotSkin,
   parseMascotSkin,
 } from '../components/mascot/mascotPalettes';
+import { api } from '../services/api';
 
 export const MASCOT_SKIN_STORAGE_KEY = '@vito:mascot_skin_v1';
 
@@ -13,6 +14,7 @@ interface MascotSkinContextValue {
   hydrated: boolean;
   setSkin: (next: MascotSkin) => Promise<void>;
   resetSkin: () => Promise<void>;
+  syncFromServer: () => Promise<void>;
 }
 
 const MascotSkinContext = createContext<MascotSkinContextValue>({
@@ -20,6 +22,7 @@ const MascotSkinContext = createContext<MascotSkinContextValue>({
   hydrated: false,
   setSkin: async () => {},
   resetSkin: async () => {},
+  syncFromServer: async () => {},
 });
 
 /** Provedor global da skin personalizada do Vito (persistida em AsyncStorage). */
@@ -43,13 +46,32 @@ export const MascotSkinProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     };
   }, []);
 
+  const syncFromServer = useCallback(async () => {
+    try {
+      const settings = await api.getAISettings();
+      if (settings?.mascot_skin_json) {
+        const parsed = parseMascotSkin(settings.mascot_skin_json);
+        setSkinState(parsed);
+        await AsyncStorage.setItem(MASCOT_SKIN_STORAGE_KEY, JSON.stringify(parsed));
+      }
+    } catch {
+      // Sem rede ou deslogado: mantém cache local
+    }
+  }, []);
+
   const setSkin = useCallback(async (next: MascotSkin) => {
     const normalized = parseMascotSkin(null, next);
+    const serialized = JSON.stringify(normalized);
     setSkinState(normalized);
     try {
-      await AsyncStorage.setItem(MASCOT_SKIN_STORAGE_KEY, JSON.stringify(normalized));
+      await AsyncStorage.setItem(MASCOT_SKIN_STORAGE_KEY, serialized);
     } catch {
       // Fallback silencioso caso storage falhe em runtime restrito
+    }
+    try {
+      await api.updateAISettings({ mascot_skin_json: serialized });
+    } catch {
+      // Falha de rede não bloqueia troca visual local
     }
   }, []);
 
@@ -60,10 +82,15 @@ export const MascotSkinProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     } catch {
       // Ignora erro de limpeza local
     }
+    try {
+      await api.updateAISettings({ mascot_skin_json: '' });
+    } catch {
+      // Ignora falha de rede
+    }
   }, []);
 
   return (
-    <MascotSkinContext.Provider value={{ skin, hydrated, setSkin, resetSkin }}>
+    <MascotSkinContext.Provider value={{ skin, hydrated, setSkin, resetSkin, syncFromServer }}>
       {children}
     </MascotSkinContext.Provider>
   );

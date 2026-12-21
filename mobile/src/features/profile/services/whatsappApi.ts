@@ -5,6 +5,7 @@ export interface WhatsAppIntegrationStatus {
   status: 'disconnected' | 'connecting' | 'connected';
   phone?: string;
   pairing_code?: string;
+  trigger_alias?: string;
   last_connected_at?: string;
 }
 
@@ -37,5 +38,16 @@ export class WhatsAppApi {
 
   async getContacts(): Promise<{ contacts: WhatsAppMatchedContact[]; count: number }> {
     return this.client.request<{ contacts: WhatsAppMatchedContact[]; count: number }>('/api/v1/integrations/whatsapp/contacts');
+  }
+
+  async getTriggerSettings(): Promise<{ trigger_alias: string; fallback: string }> {
+    return this.client.request<{ trigger_alias: string; fallback: string }>('/api/v1/integrations/whatsapp/trigger-settings');
+  }
+
+  async updateTriggerSettings(alias: string): Promise<{ trigger_alias: string; fallback: string }> {
+    return this.client.request<{ trigger_alias: string; fallback: string }>('/api/v1/integrations/whatsapp/trigger-settings', {
+      method: 'PUT',
+      body: JSON.stringify({ trigger_alias: alias }),
+    });
   }
 }

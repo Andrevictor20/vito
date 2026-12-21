@@ -69,7 +69,7 @@ export const StoreHelpView: React.FC<StoreHelpViewProps> = ({
     <View style={styles.section}>
       <VitoGlassSurface variant="card" borderRadius={22} style={styles.lst}>
         {[
-          { icon: 'mail-outline' as const, title: 'Falar com o suporte', sub: 'suporte@vito.app', onPress: onOpenContact },
+          { icon: 'mail-outline' as const, title: 'Falar com o suporte', sub: 'vito.assistant.notify@gmail.com', onPress: onOpenContact },
           { icon: 'flag' as const, title: 'Denunciar resposta da IA', sub: 'Conteúdo incorreto ou inadequado', onPress: onOpenReport },
           { icon: 'star-outline' as const, title: 'Avaliar o Vito', sub: 'Deixe uma nota de 1 a 5 estrelas', onPress: onOpenRate },
         ].map((r, idx) => (
@@ -137,7 +137,7 @@ export const StoreAboutView: React.FC<StoreAboutViewProps> = ({ appVersion, onOp
         </VitoGlassSurface>
         <Text style={[styles.heroTitle, { color: colors.ink }]}>Vito</Text>
         <Text style={[styles.heroSub, { color: colors.muted }]}>
-          Seu assistente pessoal com IA.{'\n'}© 2026 Vito Tecnologia Ltda.
+          Seu assistente pessoal com IA.{'\n'}vito.assistant.notify@gmail.com
         </Text>
       </View>
 

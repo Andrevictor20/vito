@@ -3,6 +3,8 @@ package domain
 import (
 	"context"
 	"errors"
+	"regexp"
+	"strings"
 	"time"
 )
 
@@ -10,7 +12,25 @@ var (
 	ErrWhatsAppIntegrationNotFound = errors.New("integração do WhatsApp não encontrada")
 	ErrWhatsAppInvalidPhone        = errors.New("número de telefone inválido para WhatsApp")
 	ErrWhatsAppAlreadyConnecting   = errors.New("já existe uma tentativa de conexão em andamento")
+	ErrWhatsAppInvalidTriggerAlias = errors.New("alias de chamamento inválido (use de 1 a 24 letras, números, '.', '_' ou '-')")
 )
+
+var reValidWhatsAppAlias = regexp.MustCompile(`^[a-z0-9][a-z0-9_.-]{0,23}$`)
+
+// NormalizeWhatsAppTriggerAlias limpa prefixos (@, /, !), converte para minúsculas e valida o alias.
+// String vazia retorna "vito" (padrão).
+func NormalizeWhatsAppTriggerAlias(raw string) (string, error) {
+	s := strings.TrimSpace(raw)
+	s = strings.TrimLeft(s, "@/!")
+	s = strings.ToLower(strings.TrimSpace(s))
+	if s == "" {
+		return "vito", nil
+	}
+	if !reValidWhatsAppAlias.MatchString(s) {
+		return "", ErrWhatsAppInvalidTriggerAlias
+	}
+	return s, nil
+}
 
 const (
 	WhatsAppStatusDisconnected = "disconnected"
@@ -26,6 +46,7 @@ type WhatsAppIntegration struct {
 	Phone           string     `json:"phone,omitempty"`
 	Status          string     `json:"status"` // "disconnected", "connecting", "connected"
 	PairingCode     string     `json:"pairing_code,omitempty"`
+	TriggerAlias    string     `json:"trigger_alias,omitempty"`
 	LastConnectedAt *time.Time `json:"last_connected_at,omitempty"`
 	CreatedAt       time.Time  `json:"created_at"`
 	UpdatedAt       time.Time  `json:"updated_at"`
@@ -40,6 +61,7 @@ type WhatsAppRepository interface {
 	ListAll(ctx context.Context) ([]WhatsAppIntegration, error)
 	Upsert(ctx context.Context, integration *WhatsAppIntegration) error
 	UpdateStatus(ctx context.Context, id string, status string, lastConnectedAt *time.Time) error
+	UpdateTriggerAlias(ctx context.Context, userID string, alias string) error
 	Delete(ctx context.Context, userID string) error
 }
 

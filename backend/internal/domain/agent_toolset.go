@@ -31,6 +31,7 @@ const (
 	ToolsetOutlook           ToolsetName = "outlook_assistant"
 	ToolsetTrello            ToolsetName = "trello_board"
 	ToolsetCodeSandbox       ToolsetName = "code_sandbox"
+	ToolsetAppSettings       ToolsetName = "app_settings_manager"
 )
 
 // PolicyDecision representa o veredito granular de aprovação por parâmetro (Plano 08 - Bloco 0).

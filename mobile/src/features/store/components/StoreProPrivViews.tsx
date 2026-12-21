@@ -270,7 +270,7 @@ export const StorePrivView: React.FC<StorePrivViewProps> = ({
           <View style={styles.rowText}>
             <Text style={[styles.rowTitle, { color: colors.ink }]}>Baixar meus dados</Text>
             <Text style={[styles.rowSub, { color: colors.muted }]}>
-              Receba uma cópia dos seus dados por e-mail
+              Gere e compartilhe uma cópia em JSON com todos os seus dados
             </Text>
           </View>
           <ProtoUiIcon name="chevron-right" size={20} color={colors.muted} />

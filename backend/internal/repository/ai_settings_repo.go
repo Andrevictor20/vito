@@ -29,6 +29,7 @@ func (r *AISettingsRepositorySQLite) GetSettings(userID string) (*domain.AISetti
 		       COALESCE(response_length, 'adaptive'),
 		       COALESCE(default_model, ''),
 		       COALESCE(default_effort, 'auto'),
+		       COALESCE(mascot_skin_json, ''),
 		       created_at, updated_at
 		FROM user_ai_settings
 		WHERE user_id = ?
@@ -38,7 +39,7 @@ func (r *AISettingsRepositorySQLite) GetSettings(userID string) (*domain.AISetti
 	var s domain.AISettings
 	var autoFocus bool
 	var modeStr string
-	var persona, voice, emoji, respLen, defModel, defEffort string
+	var persona, voice, emoji, respLen, defModel, defEffort, mascotSkin string
 	var createdAt, updatedAt time.Time
 
 	err := row.Scan(
@@ -51,6 +52,7 @@ func (r *AISettingsRepositorySQLite) GetSettings(userID string) (*domain.AISetti
 		&respLen,
 		&defModel,
 		&defEffort,
+		&mascotSkin,
 		&createdAt,
 		&updatedAt,
 	)
@@ -69,6 +71,7 @@ func (r *AISettingsRepositorySQLite) GetSettings(userID string) (*domain.AISetti
 	s.ResponseLength = respLen
 	s.DefaultModel = defModel
 	s.DefaultEffort = defEffort
+	s.MascotSkinJSON = mascotSkin
 	s.CreatedAt = createdAt
 	s.UpdatedAt = updatedAt
 
@@ -107,8 +110,8 @@ func (r *AISettingsRepositorySQLite) UpsertSettings(s *domain.AISettings) error 
 		INSERT INTO user_ai_settings (
 			user_id, autonomy_mode, auto_focus_blocks,
 			persona_style, preferred_voice, emoji_policy, response_length,
-			default_model, default_effort, created_at, updated_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			default_model, default_effort, mascot_skin_json, created_at, updated_at
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(user_id) DO UPDATE SET
 			autonomy_mode = excluded.autonomy_mode,
 			auto_focus_blocks = excluded.auto_focus_blocks,
@@ -118,6 +121,7 @@ func (r *AISettingsRepositorySQLite) UpsertSettings(s *domain.AISettings) error 
 			response_length = excluded.response_length,
 			default_model = excluded.default_model,
 			default_effort = excluded.default_effort,
+			mascot_skin_json = excluded.mascot_skin_json,
 			updated_at = excluded.updated_at
 	`
 	return database.ExecuteQueuedWrite(context.Background(), func() error {
@@ -132,6 +136,7 @@ func (r *AISettingsRepositorySQLite) UpsertSettings(s *domain.AISettings) error 
 			s.ResponseLength,
 			s.DefaultModel,
 			s.DefaultEffort,
+			s.MascotSkinJSON,
 			s.CreatedAt,
 			s.UpdatedAt,
 		)

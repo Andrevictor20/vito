@@ -6,7 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import { NavigationContainer, NavigatorScreenParams, type LinkingOptions } from '@react-navigation/native';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { MascotSkinProvider } from './context/MascotSkinContext';
+import { MascotSkinProvider, useMascotSkin } from './context/MascotSkinContext';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { RootNavigator } from './navigation/RootNavigator';
 import { navigationRef } from './navigation/navigationRef';
@@ -60,6 +60,7 @@ const linking: LinkingOptions<RootStackParamList> = {
 const MainNavigator: React.FC = () => {
   const { user, isInitialLoading } = useAuth();
   const { isDark, colors } = useTheme();
+  const { syncFromServer: syncMascotSkin } = useMascotSkin();
   const [serverUrl, setServerUrl] = useState(DEFAULT_SERVER_URL);
   const [splashDone, setSplashDone] = useState(false);
   const prevUserIdRef = useRef<string | null>(null);
@@ -72,6 +73,8 @@ const MainNavigator: React.FC = () => {
     if (!currentId) {
       return;
     }
+
+    void syncMascotSkin();
 
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;

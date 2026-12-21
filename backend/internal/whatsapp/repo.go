@@ -23,7 +23,7 @@ func NewWhatsAppRepository(db *sql.DB) *WhatsAppRepositorySQLite {
 // GetByUserID busca a integração ativa pelo ID do usuário.
 func (r *WhatsAppRepositorySQLite) GetByUserID(ctx context.Context, userID string) (*domain.WhatsAppIntegration, error) {
 	query := `
-		SELECT id, user_id, instance_name, phone, status, pairing_code, last_connected_at, created_at, updated_at
+		SELECT id, user_id, instance_name, phone, status, pairing_code, COALESCE(trigger_alias, 'vito'), last_connected_at, created_at, updated_at
 		FROM whatsapp_integrations
 		WHERE user_id = ?
 		LIMIT 1
@@ -39,6 +39,7 @@ func (r *WhatsAppRepositorySQLite) GetByUserID(ctx context.Context, userID strin
 		&phone,
 		&w.Status,
 		&pairingCode,
+		&w.TriggerAlias,
 		&lastConnectedAt,
 		&w.CreatedAt,
 		&w.UpdatedAt,
@@ -60,6 +61,9 @@ func (r *WhatsAppRepositorySQLite) GetByUserID(ctx context.Context, userID strin
 		t := lastConnectedAt.Time
 		w.LastConnectedAt = &t
 	}
+	if w.TriggerAlias == "" {
+		w.TriggerAlias = "vito"
+	}
 
 	return &w, nil
 }
@@ -67,7 +71,7 @@ func (r *WhatsAppRepositorySQLite) GetByUserID(ctx context.Context, userID strin
 // GetByInstanceName busca a integração pelo nome da instância na Evolution API.
 func (r *WhatsAppRepositorySQLite) GetByInstanceName(ctx context.Context, instanceName string) (*domain.WhatsAppIntegration, error) {
 	query := `
-		SELECT id, user_id, instance_name, phone, status, pairing_code, last_connected_at, created_at, updated_at
+		SELECT id, user_id, instance_name, phone, status, pairing_code, COALESCE(trigger_alias, 'vito'), last_connected_at, created_at, updated_at
 		FROM whatsapp_integrations
 		WHERE instance_name = ?
 		LIMIT 1
@@ -83,6 +87,7 @@ func (r *WhatsAppRepositorySQLite) GetByInstanceName(ctx context.Context, instan
 		&phone,
 		&w.Status,
 		&pairingCode,
+		&w.TriggerAlias,
 		&lastConnectedAt,
 		&w.CreatedAt,
 		&w.UpdatedAt,
@@ -111,7 +116,7 @@ func (r *WhatsAppRepositorySQLite) GetByInstanceName(ctx context.Context, instan
 // GetByPhone busca a integração pelo número de telefone cadastrado.
 func (r *WhatsAppRepositorySQLite) GetByPhone(ctx context.Context, phone string) (*domain.WhatsAppIntegration, error) {
 	query := `
-		SELECT id, user_id, instance_name, phone, status, pairing_code, last_connected_at, created_at, updated_at
+		SELECT id, user_id, instance_name, phone, status, pairing_code, COALESCE(trigger_alias, 'vito'), last_connected_at, created_at, updated_at
 		FROM whatsapp_integrations
 		WHERE phone = ?
 		LIMIT 1
@@ -127,6 +132,7 @@ func (r *WhatsAppRepositorySQLite) GetByPhone(ctx context.Context, phone string)
 		&phoneCol,
 		&w.Status,
 		&pairingCode,
+		&w.TriggerAlias,
 		&lastConnectedAt,
 		&w.CreatedAt,
 		&w.UpdatedAt,
@@ -155,7 +161,7 @@ func (r *WhatsAppRepositorySQLite) GetByPhone(ctx context.Context, phone string)
 // FindConnectedInstance busca a integração de WhatsApp mais recente que esteja conectada ("connected").
 func (r *WhatsAppRepositorySQLite) FindConnectedInstance(ctx context.Context) (*domain.WhatsAppIntegration, error) {
 	query := `
-		SELECT id, user_id, instance_name, phone, status, pairing_code, last_connected_at, created_at, updated_at
+		SELECT id, user_id, instance_name, phone, status, pairing_code, COALESCE(trigger_alias, 'vito'), last_connected_at, created_at, updated_at
 		FROM whatsapp_integrations
 		WHERE status = 'connected'
 		ORDER BY COALESCE(last_connected_at, updated_at) DESC
@@ -172,6 +178,7 @@ func (r *WhatsAppRepositorySQLite) FindConnectedInstance(ctx context.Context) (*
 		&phoneCol,
 		&w.Status,
 		&pairingCode,
+		&w.TriggerAlias,
 		&lastConnectedAt,
 		&w.CreatedAt,
 		&w.UpdatedAt,
@@ -200,7 +207,7 @@ func (r *WhatsAppRepositorySQLite) FindConnectedInstance(ctx context.Context) (*
 // ListAll retorna todas as integrações do WhatsApp (usado pelo backfill de contexto).
 func (r *WhatsAppRepositorySQLite) ListAll(ctx context.Context) ([]domain.WhatsAppIntegration, error) {
 	query := `
-		SELECT id, user_id, instance_name, phone, status, pairing_code, last_connected_at, created_at, updated_at
+		SELECT id, user_id, instance_name, phone, status, pairing_code, COALESCE(trigger_alias, 'vito'), last_connected_at, created_at, updated_at
 		FROM whatsapp_integrations
 		ORDER BY COALESCE(last_connected_at, updated_at) DESC
 	`
@@ -217,7 +224,7 @@ func (r *WhatsAppRepositorySQLite) ListAll(ctx context.Context) ([]domain.WhatsA
 		var lastConnectedAt sql.NullTime
 		if err := rows.Scan(
 			&w.ID, &w.UserID, &w.InstanceName, &phoneCol, &w.Status,
-			&pairingCode, &lastConnectedAt, &w.CreatedAt, &w.UpdatedAt,
+			&pairingCode, &w.TriggerAlias, &lastConnectedAt, &w.CreatedAt, &w.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -243,15 +250,19 @@ func (r *WhatsAppRepositorySQLite) Upsert(ctx context.Context, i *domain.WhatsAp
 	}
 	i.UpdatedAt = now
 
+	if i.TriggerAlias == "" {
+		i.TriggerAlias = "vito"
+	}
 	query := `
 		INSERT INTO whatsapp_integrations (
-			id, user_id, instance_name, phone, status, pairing_code, last_connected_at, created_at, updated_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+			id, user_id, instance_name, phone, status, pairing_code, trigger_alias, last_connected_at, created_at, updated_at
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(user_id) DO UPDATE SET
 			instance_name = excluded.instance_name,
 			phone = excluded.phone,
 			status = excluded.status,
 			pairing_code = excluded.pairing_code,
+			trigger_alias = CASE WHEN excluded.trigger_alias != '' THEN excluded.trigger_alias ELSE whatsapp_integrations.trigger_alias END,
 			last_connected_at = excluded.last_connected_at,
 			updated_at = excluded.updated_at
 	`
@@ -263,11 +274,29 @@ func (r *WhatsAppRepositorySQLite) Upsert(ctx context.Context, i *domain.WhatsAp
 			i.Phone,
 			i.Status,
 			i.PairingCode,
+			i.TriggerAlias,
 			i.LastConnectedAt,
 			i.CreatedAt,
 			i.UpdatedAt,
 		)
 		return err
+	})
+}
+
+// UpdateTriggerAlias atualiza o @alias de chamamento do Vito no WhatsApp para o usuário.
+func (r *WhatsAppRepositorySQLite) UpdateTriggerAlias(ctx context.Context, userID string, alias string) error {
+	normalized, err := domain.NormalizeWhatsAppTriggerAlias(alias)
+	if err != nil {
+		return err
+	}
+	query := `
+		UPDATE whatsapp_integrations
+		SET trigger_alias = ?, updated_at = ?
+		WHERE user_id = ?
+	`
+	return database.ExecuteQueuedWrite(ctx, func() error {
+		_, execErr := r.db.ExecContext(ctx, query, normalized, time.Now().UTC(), userID)
+		return execErr
 	})
 }
 

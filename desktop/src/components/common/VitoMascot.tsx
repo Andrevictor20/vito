@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useMascotSkin } from '../../context/MascotSkinContext';
 import { MascotVectorRig } from '../mascot/MascotVectorRig';
 import {
   MascotAnimationState,
@@ -36,9 +37,11 @@ export const VitoMascot: React.FC<VitoMascotProps> = ({
   onClick,
   onStateChange,
 }) => {
+  const { skin: globalSkin } = useMascotSkin();
   const [cycledState, setCycledState] = useState<MascotAnimationState | null>(null);
   const propState = normalizeMascotState(state);
   const activeState = cycleOnTap && cycledState ? cycledState : propState;
+  const effectiveSkin = skin ?? globalSkin;
 
   const handleClick = () => {
     if (cycleOnTap) {
@@ -59,7 +62,7 @@ export const VitoMascot: React.FC<VitoMascotProps> = ({
       data-state={activeState}
     >
       <MascotVectorRig
-        skin={skin}
+        skin={effectiveSkin}
         state={activeState}
         size={size}
         animated={animated}

@@ -21,6 +21,7 @@ import { IntegrationPreviewCard } from './IntegrationPreviewCard';
 import { ActionFeedbackInlineCard } from './ActionFeedbackInlineCard';
 import { RouteMapInlineCard } from './RouteMapInlineCard';
 import { ArtifactInlineCard } from './ArtifactInlineCard';
+import { AppActionInlineCard } from './AppActionInlineCard';
 import { selectExtraFeedbackCards } from '../../utils/chatCards';
 import { SmoothCardEntrance } from './SmoothCardEntrance';
 
@@ -58,6 +59,7 @@ export const ChatStructuredCards: React.FC<ChatStructuredCardsProps> = ({
   const routeMapCards = (message.cards || []).filter((c) => c.type === 'route_map');
   const gmailInboxCards = (message.cards || []).filter((c) => c.type === 'gmail_inbox');
   const artifactCards = (message.cards || []).filter((c) => c.type === 'artifact');
+  const appActionCards = (message.cards || []).filter((c) => c.type === 'app_action');
   const extraFeedbackCards = selectExtraFeedbackCards(message);
   const pendingConfId = message.pending_confirmation_id || confirmCard?.id || '';
   const showActionConfirm =
@@ -215,6 +217,11 @@ export const ChatStructuredCards: React.FC<ChatStructuredCardsProps> = ({
           </SmoothCardEntrance>
         );
       })}
+      {appActionCards.map((card, idx) => (
+        <SmoothCardEntrance key={card.id || `app-action-${idx}`}>
+          <AppActionInlineCard card={card} />
+        </SmoothCardEntrance>
+      ))}
       {showActionConfirm && (
         <SmoothCardEntrance>
           <ActionConfirmationCard

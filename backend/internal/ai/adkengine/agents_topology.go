@@ -94,6 +94,7 @@ func BuildAgentTopologyWithOptions(llm model.LLM, bridge *ToolsetBridge, opts To
 			domain.ToolsetBots,
 			domain.ToolsetMapsCommute,
 			domain.ToolsetCodeSandbox,
+			domain.ToolsetAppSettings,
 		)
 	}
 	if opts.EnableLoadMemory {

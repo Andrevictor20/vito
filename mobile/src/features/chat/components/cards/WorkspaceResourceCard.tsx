@@ -1,6 +1,7 @@
 import React from 'react';
 import { Image, Linking, StyleSheet, View } from 'react-native';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
+import { IntegrationAppIcon } from '../../../profile/components/IntegrationAppIcon';
 import { useTheme } from '../../../../context/ThemeContext';
 import { ChatCardPayload } from '../../../../types';
 import { BaseInlineCard } from './BaseInlineCard';
@@ -37,8 +38,14 @@ export const WorkspaceResourceCard: React.FC<WorkspaceResourceCardProps> = ({ ca
         <Image source={{ uri: targetUrl }} style={styles.preview} resizeMode="cover" />
       )}
       <BaseInlineCard
-        icon={<ProtoUiIcon name={iconName} size={20} color={accentColor} />}
-        chipBg={colors.bg}
+        icon={
+          isImage ? (
+            <ProtoUiIcon name={iconName} size={20} color={accentColor} />
+          ) : (
+            <IntegrationAppIcon id="gdrive" name={eyebrow} color={accentColor} size={20} />
+          )
+        }
+        chipBg={isImage ? colors.bg : '#FFFFFF'}
         eyebrow={eyebrow}
         eyebrowColor={accentColor}
         title={card.title || eyebrow}

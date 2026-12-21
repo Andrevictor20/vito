@@ -35,7 +35,7 @@ export const StoreHelpView: React.FC<StoreHelpViewProps> = ({ onToast }) => {
             onClick={async () => {
               await api.store.sendSupportContact(supportMsg.trim()).catch(() => {});
               setSupportMsg('');
-              onToast('Mensagem enviada para suporte@vito.app');
+              onToast('Solicitação registrada! Contato: vito.assistant.notify@gmail.com');
             }}
           >
             Enviar mensagem
@@ -120,7 +120,7 @@ export const StoreAboutView: React.FC = () => {
         <VitoMascot size={54} state="idle" />
         <h3 className="text-xl font-bold">Vito</h3>
         <p className="text-xs text-[var(--muted)]">
-          Seu assistente pessoal com IA · © 2026 Vito Tecnologia Ltda.
+          Seu assistente pessoal com IA · Contato: vito.assistant.notify@gmail.com
         </p>
         <span className="text-[11px] text-[var(--muted)]">
           Versão 1.0.0 · build OTA 01a1663 · Classificação indicativa: 13+

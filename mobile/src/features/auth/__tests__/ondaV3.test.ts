@@ -34,7 +34,7 @@ describe('Plano 09 Onda V3 — Splash, Onboarding, Login v5 e Permissões (Mobil
     assert.equal(LEGAL_DOCS.terms.title, 'Termos de Uso')
     assert.equal(LEGAL_DOCS.priv.title, 'Política de Privacidade')
     assert.ok(LEGAL_DOCS.terms.sections.some((s) => s.body.includes('13 anos')))
-    assert.ok(LEGAL_DOCS.priv.sections.some((s) => s.body.includes('privacidade@vito.app')))
+    assert.ok(LEGAL_DOCS.priv.sections.some((s) => s.body.includes('vito.assistant.notify@gmail.com')))
   })
 
   it('Chaves e preferências padrão de onboarding e permissões pós-login estão definidas', () => {

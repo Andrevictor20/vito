@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useAuth } from './context/AuthContext';
+import { MascotSkinProvider } from './context/MascotSkinContext';
 import { AuthView } from './components/auth/AuthView';
 import { SplashScreen } from './components/auth/SplashScreen';
 import {
@@ -31,7 +32,7 @@ export const App: React.FC = () => {
   }, [user?.id, loading]);
 
   return (
-    <>
+    <MascotSkinProvider userId={user?.id ?? null}>
       {!loading && (!user ? <AuthView /> : <DesktopLayout />)}
       {user && (
         <PostLoginPermissionsModal
@@ -46,6 +47,6 @@ export const App: React.FC = () => {
           onFinish={() => setSplashDone(true)}
         />
       )}
-    </>
+    </MascotSkinProvider>
   );
 };

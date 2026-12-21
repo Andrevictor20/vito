@@ -9,6 +9,7 @@ import { withHexAlpha } from '../../finance/utils/financeHelpers';
 import type { ComposioAccountSummary } from '../screens/defaultVaultProviders';
 import { integrationsStyles as styles } from '../screens/IntegrationsScreen.styles';
 import { IntegrationAppIcon } from './IntegrationAppIcon';
+import { WhatsAppTriggerAliasEditor } from './WhatsAppTriggerAliasEditor';
 import { integrationDetailStyles as ds } from './IntegrationDetailSheet.styles';
 
 export interface IntegrationDetailItem {
@@ -135,6 +136,10 @@ export const IntegrationDetailSheet: React.FC<IntegrationDetailSheetProps> = ({
               </VitoGlassSurface>
             ))}
           </View>
+
+          {activeApp.id === 'wa' && (
+            <WhatsAppTriggerAliasEditor showToast={showToast} />
+          )}
 
           {isComposio && activeApp.composioSlug ? (
             <View>

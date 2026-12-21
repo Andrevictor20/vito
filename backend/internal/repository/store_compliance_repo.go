@@ -324,6 +324,18 @@ func (r *StoreComplianceRepositorySQLite) CollectLGPDExportData(ctx context.Cont
 	if sub, err := r.GetSubscription(ctx, userID); err == nil {
 		data.Subscription = sub
 	}
+	aiRepo := NewAISettingsRepository(r.db)
+	if aiSet, err := aiRepo.GetSettings(userID); err == nil {
+		data.AISettings = aiSet
+	}
+	var msgCount int
+	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM chat_messages cm INNER JOIN chat_threads ct ON ct.id = cm.thread_id WHERE ct.user_id = ?`, userID).Scan(&msgCount); err == nil {
+		data.ChatMessagesCount = msgCount
+	}
+	var waAlias sql.NullString
+	if err := r.db.QueryRowContext(ctx, `SELECT trigger_alias FROM whatsapp_integrations WHERE user_id = ? LIMIT 1`, userID).Scan(&waAlias); err == nil && waAlias.Valid {
+		data.WhatsAppTriggerAlias = waAlias.String
+	}
 
 	return data, nil
 }
