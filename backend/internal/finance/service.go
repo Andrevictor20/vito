@@ -313,7 +313,15 @@ func (s *FinanceService) ListConnections(ctx context.Context, userID string) ([]
 
 // DeleteConnection desconecta e expurga os dados de uma instituição.
 func (s *FinanceService) DeleteConnection(ctx context.Context, userID, connectionID string) error {
-	return s.repo.DeleteConnection(ctx, userID, connectionID)
+	if err := s.repo.DeleteConnection(ctx, userID, connectionID); err != nil {
+		return err
+	}
+	if s.proRepo != nil {
+		if _, pErr := s.proRepo.ProjectToAgenda(ctx, userID, time.Now().UTC()); pErr != nil {
+			log.Printf("[Finance] ProjectToAgenda após delete falhou para user %s: %v", userID, pErr)
+		}
+	}
+	return nil
 }
 
 // ListAccounts lista todas as contas bancárias do usuário.
