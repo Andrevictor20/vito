@@ -279,18 +279,50 @@ func (c *Client) doJSON(ctx context.Context, method, path string, body any, out 
 	return nil
 }
 
-// ListConnectedAccounts lista contas ACTIVE de um usuário no Composio.
+// ListConnectedAccounts lista todas as contas ACTIVE de um usuário no Composio (paginado via cursor).
 func (c *Client) ListConnectedAccounts(ctx context.Context, userID string) ([]ConnectedAccount, error) {
-	q := url.Values{}
-	q.Set("user_ids", strings.TrimSpace(userID))
-	q.Set("statuses", "ACTIVE")
-	var parsed struct {
-		Items []ConnectedAccount `json:"items"`
+	const (
+		pageLimit = "100"
+		maxPages  = 20
+	)
+	uid := strings.TrimSpace(userID)
+	cursor := ""
+	seenCursors := make(map[string]bool)
+	seenIDs := make(map[string]bool)
+	var all []ConnectedAccount
+
+	for page := 0; page < maxPages; page++ {
+		q := url.Values{}
+		q.Set("user_ids", uid)
+		q.Set("statuses", "ACTIVE")
+		q.Set("limit", pageLimit)
+		if cursor != "" {
+			q.Set("cursor", cursor)
+		}
+		var parsed struct {
+			Items      []ConnectedAccount `json:"items"`
+			NextCursor string             `json:"next_cursor"`
+		}
+		if err := c.doJSON(ctx, http.MethodGet, "/api/v3/connected_accounts?"+q.Encode(), nil, &parsed); err != nil {
+			return nil, err
+		}
+		for _, it := range parsed.Items {
+			if it.ID != "" {
+				if seenIDs[it.ID] {
+					continue
+				}
+				seenIDs[it.ID] = true
+			}
+			all = append(all, it)
+		}
+		next := strings.TrimSpace(parsed.NextCursor)
+		if next == "" || len(parsed.Items) == 0 || seenCursors[next] {
+			break
+		}
+		seenCursors[next] = true
+		cursor = next
 	}
-	if err := c.doJSON(ctx, http.MethodGet, "/api/v3/connected_accounts?"+q.Encode(), nil, &parsed); err != nil {
-		return nil, err
-	}
-	return parsed.Items, nil
+	return all, nil
 }
 
 // GetConnectedAccount consulta o estado real de uma conta conectada.

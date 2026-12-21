@@ -105,23 +105,37 @@ export async function refreshIntegrationsSnapshot(force = false): Promise<Integr
   }
 
   const task = (async (): Promise<IntegrationsSnapshot> => {
-    const [cals, wa, vp, mcps, comp] = await Promise.all([
-      calendarSyncService.listIntegrations().catch(() => []),
-      api.getWhatsAppStatus().catch(() => ({ status: 'disconnected' })),
-      api.listIntegrationProviders().catch(() => []),
-      api.listMCPServers().catch(() => []),
-      api.getComposioCatalog().catch(() => EMPTY_COMPOSIO_CATALOG),
+    const prev = memoryIntegrationsSnapshot ?? (await getCachedIntegrationsSnapshot());
+    const [calsRes, waRes, vpRes, mcpsRes, compRes] = await Promise.allSettled([
+      calendarSyncService.listIntegrations(),
+      api.getWhatsAppStatus(),
+      api.listIntegrationProviders(),
+      api.listMCPServers(),
+      api.getComposioCatalog(),
     ]);
 
-    const calConnected = Array.isArray(cals) && cals.some((c) => c.status === 'active');
-    const waConnected = wa?.status === 'connected';
+    const calConnected =
+      calsRes.status === 'fulfilled'
+        ? Array.isArray(calsRes.value) && calsRes.value.some((c) => c.status === 'active')
+        : (prev?.calConnected ?? false);
+    const waConnected =
+      waRes.status === 'fulfilled'
+        ? waRes.value?.status === 'connected'
+        : (prev?.waConnected ?? false);
     const composioCatalog =
-      comp && Array.isArray(comp.items) ? comp : EMPTY_COMPOSIO_CATALOG;
+      compRes.status === 'fulfilled' && compRes.value && Array.isArray(compRes.value.items)
+        ? compRes.value
+        : (prev?.composioCatalog ?? EMPTY_COMPOSIO_CATALOG);
     const vaultProviders = filterVaultProvidersForUI(
-      mergeVaultProviders(vp),
+      vpRes.status === 'fulfilled'
+        ? mergeVaultProviders(vpRes.value)
+        : (prev?.vaultProviders ?? DEFAULT_VAULT_PROVIDERS),
       Boolean(composioCatalog.configured)
     );
-    const mcpServers = Array.isArray(mcps) ? mcps : [];
+    const mcpServers =
+      mcpsRes.status === 'fulfilled' && Array.isArray(mcpsRes.value)
+        ? mcpsRes.value
+        : (prev?.mcpServers ?? []);
 
     const counts = computeIntegrationsCounts({
       calConnected,

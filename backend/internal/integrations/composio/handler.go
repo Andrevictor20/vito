@@ -169,20 +169,22 @@ func (h *Handler) HandleCatalog(w http.ResponseWriter, r *http.Request) {
 	logos := map[string]string{}
 
 	if configured {
-		if accounts, err := h.client.ListConnectedAccounts(r.Context(), userID); err == nil {
-			for _, acc := range accounts {
-				if acc.ToolkitSlug != "" && strings.EqualFold(acc.Status, "ACTIVE") {
-					activeBySlug[acc.ToolkitSlug] = append(activeBySlug[acc.ToolkitSlug], ConnectedAccountSummary{
-						ID:           acc.ID,
-						Alias:        acc.Alias,
-						Email:        acc.Email,
-						AccountLabel: acc.AccountLabel,
-						Status:       acc.Status,
-					})
-				}
-			}
-		} else {
+		accounts, err := h.client.ListConnectedAccounts(r.Context(), userID)
+		if err != nil {
 			log.Printf("⚠️ [Composio] Falha ao listar contas de %s: %v", userID, err)
+			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "falha ao consultar contas conectadas no Composio"})
+			return
+		}
+		for _, acc := range accounts {
+			if acc.ToolkitSlug != "" && strings.EqualFold(acc.Status, "ACTIVE") {
+				activeBySlug[acc.ToolkitSlug] = append(activeBySlug[acc.ToolkitSlug], ConnectedAccountSummary{
+					ID:           acc.ID,
+					Alias:        acc.Alias,
+					Email:        acc.Email,
+					AccountLabel: acc.AccountLabel,
+					Status:       acc.Status,
+				})
+			}
 		}
 		logos = h.client.GetToolkitLogos(r.Context())
 	}

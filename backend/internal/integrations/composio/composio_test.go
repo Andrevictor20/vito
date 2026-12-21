@@ -285,3 +285,67 @@ func TestConnectedAccount_IdentityExtraction(t *testing.T) {
 		t.Fatalf("esperava email e account_label no catálogo, veio %s", rec.Body.String())
 	}
 }
+
+func TestListConnectedAccounts_PaginationAndCatalogFailure(t *testing.T) {
+	var seenLimits []string
+	var seenCursors []string
+	mockAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path != "/api/v3/connected_accounts" {
+			http.NotFound(w, r)
+			return
+		}
+		seenLimits = append(seenLimits, r.URL.Query().Get("limit"))
+		cur := r.URL.Query().Get("cursor")
+		seenCursors = append(seenCursors, cur)
+		switch cur {
+		case "":
+			_, _ = w.Write([]byte(`{"items":[{"id":"ca_1","user_id":"u1","status":"ACTIVE","toolkit":{"slug":"notion"}},{"id":"ca_2","user_id":"u1","status":"ACTIVE","toolkit":{"slug":"github"}}],"next_cursor":"p2"}`))
+		case "p2":
+			// ca_2 duplicado de propósito para garantir deduplicação entre páginas
+			_, _ = w.Write([]byte(`{"items":[{"id":"ca_2","user_id":"u1","status":"ACTIVE","toolkit":{"slug":"github"}},{"id":"ca_3","user_id":"u1","status":"ACTIVE","toolkit":{"slug":"canva"}}],"next_cursor":"p3"}`))
+		case "p3":
+			// cursor repetido de propósito para garantir parada contra loop infinito
+			_, _ = w.Write([]byte(`{"items":[{"id":"ca_4","user_id":"u1","status":"ACTIVE","toolkit":{"slug":"miro"}}],"next_cursor":"p3"}`))
+		default:
+			t.Fatalf("cursor inesperado: %q", cur)
+		}
+	}))
+	defer mockAPI.Close()
+
+	client := NewClient("test-key", mockAPI.Client())
+	client.SetBaseURL(mockAPI.URL)
+
+	accounts, err := client.ListConnectedAccounts(context.Background(), "u1")
+	if err != nil {
+		t.Fatalf("ListConnectedAccounts falhou: %v", err)
+	}
+	if len(accounts) != 4 {
+		t.Fatalf("esperava 4 contas únicas paginadas, veio %d: %#v", len(accounts), accounts)
+	}
+	for i, lim := range seenLimits {
+		if lim != "100" {
+			t.Fatalf("chamada %d deveria enviar limit=100, enviou %q", i, lim)
+		}
+	}
+	if len(seenCursors) != 3 || seenCursors[0] != "" || seenCursors[1] != "p2" || seenCursors[2] != "p3" {
+		t.Fatalf("sequência de cursores inesperada: %#v", seenCursors)
+	}
+
+	// Quando Composio falha ao listar contas, /catalog deve retornar 502 (nunca 200 com tudo desconectado).
+	errAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "upstream down", http.StatusInternalServerError)
+	}))
+	defer errAPI.Close()
+
+	errClient := NewClient("test-key", errAPI.Client())
+	errClient.SetBaseURL(errAPI.URL)
+	h := NewHandler(errClient, "https://vito.rasppi.cloud", "sign-secret-key-32-bytes-minimum", "wh", nil)
+	r := chi.NewRouter()
+	h.RegisterProtectedRoutes(r)
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, withAuthUser(httptest.NewRequest(http.MethodGet, "/integrations/composio/catalog", nil), "u1"))
+	if rec.Code != http.StatusBadGateway {
+		t.Fatalf("esperava 502 quando Composio falha, veio %d: %s", rec.Code, rec.Body.String())
+	}
+}

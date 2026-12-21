@@ -42,7 +42,7 @@ func (b *connectedIntegrationsContextBuilder) BuildConnectedIntegrationsContext(
 	}
 	b.mu.RUnlock()
 
-	subCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	subCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
 
 	var connected []string
