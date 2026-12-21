@@ -57,12 +57,33 @@ const INCREMENTAL_OVERLAP_MS = 10 * 24 * 60 * 60 * 1000;
 const POLL_DELAYS_MS = [2000, 3000, 5000, 8000, 10000, 12000];
 
 const RECURRING_PATTERNS = [
-  /netflix/i, /spotify/i, /google/i, /prime/i, /amazon/i, /apple/i, /icloud/i,
-  /claro/i, /vivo/i, /tim/i, /deezer/i, /max/i, /disney/i, /uber\s*pass/i,
-  /youtube/i, /chatgpt/i, /openai/i, /gympass/i, /totalpass/i, /smartfit/i,
-  /assinatura/i, /mensalidade/i, /streaming/i, /sem\s*parar/i, /veloe/i,
-  /dropbox/i, /github/i, /notion/i, /cursor/i, /globo/i, /premiere/i,
+  /\bnetflix\b/i, /\bspotify\b/i, /\bgoogle\s*(?:one|workspace|storage|play\s*pass)\b/i,
+  /\bamazon\s*prime\b/i, /\bprime\s*video\b/i, /\bicloud\b/i, /\bapple\s*(?:one|music|tv\+|arcade)\b/i,
+  /\bclaro\s*(?:residencial|internet|movel|tv|flex|controle|pos|fibra)\b/i,
+  /\bvivo\s*(?:fibra|controle|pos|easy|total)\b/i,
+  /\btim\s*(?:fibra|controle|pos|black|ultrafibra)\b/i,
+  /\bdeezer\b/i, /\bhbo\s*max\b/i, /\bdisney\s*\+?/i, /\buber\s*pass\b/i,
+  /\byoutube\s*(?:premium|music)\b/i, /\bchatgpt\s*plus\b/i, /\bopenai\b/i,
+  /\bgympass\b/i, /\bwellhub\b/i, /\btotalpass\b/i, /\bsmart\s*fit\b/i,
+  /\bassinatura\b/i, /\bmensalidade\b/i, /\bstreaming\b/i, /\bsem\s*parar\b/i, /\bveloe\b/i,
+  /\bdropbox\b/i, /\bgithub\b/i, /\bnotion\b/i, /\bcursor\b/i,
+  /\bglobo\s*play\b/i, /\bpremiere\b/i, /\btelecine\b/i, /\bparamount\s*\+?\b/i,
 ];
+
+const NON_SUBSCRIPTION_PATTERNS = [
+  /\bdrogaria\b/i, /\bfarm[aá]cia\b/i, /\bmercado\b/i, /\bsupermercado\b/i,
+  /\bpadaria\b/i, /\brestaurante\b/i, /\blanchonete\b/i, /\bposto\b/i,
+  /\bhortifruti\b/i, /\bpizzaria\b/i, /\bbarbearia\b/i, /\bsal[aã]o\b/i,
+  /\bcompra\s+no\s+d[eé]bito\b/i, /\buber\s*\*?\s*trip\b/i, /\buberrides\b/i,
+];
+
+function isExplicitSubscription(desc: string, cleanMerchant?: string): boolean {
+  const combined = `${desc} ${cleanMerchant || ''}`;
+  if (NON_SUBSCRIPTION_PATTERNS.some((p) => p.test(combined))) {
+    return false;
+  }
+  return RECURRING_PATTERNS.some((p) => p.test(desc) || (cleanMerchant ? p.test(cleanMerchant) : false));
+}
 
 const results = (j: RawRecord | RawRecord[] | null): RawRecord[] => {
   if (Array.isArray(j)) return j;
@@ -310,7 +331,7 @@ export async function syncPluggyItem(
 
     accounts.push({
       pluggy_account_id: String(a.id),
-      institution_name: String(a.marketingName || a.name || instFallback),
+      institution_name: String(instFallback || a.marketingName || a.name),
       account_type: accType,
       account_subtype: a.subtype as FinanceAccount['account_subtype'],
       name: String(a.name || (accType === 'CREDIT' ? 'Cartão de Crédito' : 'Conta Corrente')),
@@ -355,7 +376,11 @@ export async function syncPluggyItem(
           throw txErr;
         }
       }
-      const txs = results(pageData);
+      let txs = results(pageData);
+      if (pagesFetched === 0 && createdAtFromIso && txs.length === 0) {
+        pageData = await fetchPluggyJson(baseTxUrl, keyState, options);
+        txs = results(pageData);
+      }
       let allOlderThanCutoff = !Number.isNaN(cutoffMs) && txs.length > 0;
 
       for (const t of txs) {
@@ -375,7 +400,7 @@ export async function syncPluggyItem(
         const cleanMerchant = merchant?.name || (t.merchantName as string | undefined) || undefined;
         const isRecurring = Boolean(
           t.isRecurring ||
-          RECURRING_PATTERNS.some((p) => p.test(desc) || (cleanMerchant && p.test(cleanMerchant))),
+          isExplicitSubscription(desc, cleanMerchant),
         );
 
         const cardMeta = (t.creditCardMetadata || {}) as Record<string, unknown>;

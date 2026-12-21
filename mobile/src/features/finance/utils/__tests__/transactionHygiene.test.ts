@@ -14,6 +14,8 @@ describe('transactionHygiene (Fase 3)', () => {
     assert.equal(cleanMerchantName('IFD*Padaria Central'), 'iFood Padaria Central');
     assert.equal(cleanMerchantName('Nu Pagamentos S.A. - Conta'), 'Nubank');
     assert.equal(cleanMerchantName('PAG*Spotify'), 'Spotify');
+    assert.equal(cleanMerchantName('Compra no débito|INFPAY* Padaria'), 'Padaria');
+    assert.equal(cleanMerchantName('Transferência Recebida|ALVIM'), 'Pix recebido · ALVIM');
   });
 
   it('traduz categorias técnicas Pluggy para PT-BR', () => {

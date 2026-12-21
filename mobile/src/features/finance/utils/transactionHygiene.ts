@@ -13,12 +13,15 @@ export interface HygieneAccountLike {
 }
 
 const MERCHANT_CLEAN_RULES: Array<[RegExp, string]> = [
+  [/^compra\s+no\s+(?:d[eé]bito|cr[eé]dito)\s*\|\s*/i, ''],
+  [/^transfer[eê]ncia\s+recebida\s*\|\s*/i, 'Pix recebido · '],
+  [/^transfer[eê]ncia\s+enviada(?:\s+pelo\s+pix)?\s*\|\s*/i, 'Pix · '],
   [/^(?:di|dl|pag|mp|ec|sq|eebanx)\s*\*\s*/i, ''],
+  [/\binfpay\s*\*\s*/i, ''],
   [/^uber\s*\*?\s*(?:trip|rides|eats|help|pending).*$/i, 'Uber'],
   [/^uberrides.*$/i, 'Uber'],
   [/^ifood\b.*$/i, 'iFood'],
   [/^ifd\s*\*\s*/i, 'iFood '],
-  [/^infpay\s*\*\s*/i, ''],
   [/^pag\s*\*\s*/i, ''],
   [/^nu\s+pagamentos(?:\s+s\.?a\.?)?.*$/i, 'Nubank'],
   [/^banco\s+inter(?:\s+s\.?a\.?)?.*$/i, 'Inter'],

@@ -19,7 +19,7 @@ import {
   isNeutralMovement,
   translateCategoryPtBr,
 } from '../../utils/transactionHygiene';
-import { TransactionSemanticBadge } from '../shared/FinanceSemanticIcons';
+import { MerchantBrandIcon } from '../shared/MerchantBrandIcon';
 
 export type TxQuickFilter = 'all' | 'out' | 'in' | 'card';
 
@@ -189,8 +189,9 @@ export const RecentTransactionsList: React.FC<RecentTransactionsListProps> = ({
               <Text style={[styles.fxDay, { color: colors.muted }]}>{group.dayLabel}</Text>
               {group.items.map((tx, idx) => {
                 const isCredit = isCreditTransaction(tx);
-                const methodKind = getPaymentMethodKind(tx);
-                const merchantName = tx.clean_merchant_name || tx.description || 'Lançamento bancário';
+                const merchantName = cleanMerchantName(tx.clean_merchant_name || tx.description || 'Lançamento bancário');
+                const categoryPtBr = translateCategoryPtBr(tx.category);
+                const neutral = isNeutralMovement(tx);
 
                 return (
                   <TouchableOpacity
@@ -202,13 +203,9 @@ export const RecentTransactionsList: React.FC<RecentTransactionsListProps> = ({
                     onPress={() => onSelectTransaction?.(tx)}
                     activeOpacity={0.75}
                   >
-                    <TransactionSemanticBadge
-                      merchant={merchantName}
-                      category={tx.category}
-                      isCredit={isCredit}
-                      isPix={methodKind === 'pix'}
-                      isDark={isDark}
-                      index={idx}
+                    <MerchantBrandIcon
+                      name={merchantName}
+                      category={categoryPtBr}
                       size={38}
                     />
 
@@ -217,7 +214,7 @@ export const RecentTransactionsList: React.FC<RecentTransactionsListProps> = ({
                         {merchantName}
                       </Text>
                       <Text style={[styles.txMeta, { color: colors.muted }]} numberOfLines={1}>
-                        {tx.category || 'Geral'}
+                        {neutral ? 'Transferência neutra' : categoryPtBr}
                         {tx.split_count && tx.split_count > 1 ? ` · Dividido (${tx.split_count})` : ''}
                         {typeof tx.net_amount === 'number' && tx.reimbursed_amount
                           ? ` · Líq. ${maskBRL(isPrivacyHidden, formatBRL(tx.net_amount))}`

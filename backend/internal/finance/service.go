@@ -146,7 +146,6 @@ func (s *FinanceService) IngestSyncPayload(ctx context.Context, userID string, p
 		if s.proRepo != nil {
 			_, _ = s.proRepo.ApplyAutoTagsForUser(ctx, userID)
 			_, _ = s.proRepo.ReconcilePayableBills(ctx, userID)
-			_, _ = s.proRepo.ProjectToAgenda(ctx, userID, time.Now().UTC())
 		}
 	}
 
@@ -157,6 +156,9 @@ func (s *FinanceService) IngestSyncPayload(ctx context.Context, userID string, p
 				payload.Investments[i].Name = SanitizeFinancialDescription(payload.Investments[i].Name)
 			}
 			_ = s.proRepo.UpsertInvestmentsBatch(ctx, userID, connID, payload.Investments)
+		}
+		if len(payload.Accounts) > 0 || len(payload.Transactions) > 0 || len(payload.Investments) > 0 {
+			_, _ = s.proRepo.ProjectToAgenda(ctx, userID, time.Now().UTC())
 		}
 		if len(payload.Loans) > 0 {
 			for i := range payload.Loans {

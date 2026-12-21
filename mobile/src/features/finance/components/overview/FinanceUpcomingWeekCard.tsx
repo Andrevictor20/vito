@@ -68,7 +68,7 @@ export const FinanceUpcomingWeekCard: React.FC<FinanceUpcomingWeekCardProps> = (
 };
 
 const styles = StyleSheet.create({
-  card: { padding: 14, gap: 8 },
+  card: { padding: 14, gap: 8, marginTop: 14 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   title: { fontFamily: 'Geist_600SemiBold', fontSize: 13.5 },

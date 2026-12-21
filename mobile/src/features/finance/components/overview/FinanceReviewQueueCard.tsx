@@ -74,7 +74,7 @@ export const FinanceReviewQueueCard: React.FC<FinanceReviewQueueCardProps> = ({
 };
 
 const styles = StyleSheet.create({
-  card: { padding: 14, gap: 8 },
+  card: { padding: 14, gap: 8, marginTop: 14 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   title: { fontFamily: 'Geist_600SemiBold', fontSize: 13.5 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 8, gap: 8 },

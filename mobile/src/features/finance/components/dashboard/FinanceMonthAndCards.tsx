@@ -9,6 +9,7 @@ import { hapticFeedback } from '../../../../theme/motion';
 import { AnimatedSegmentedBar, CountUpText } from '../../../../theme/vitoMotion';
 import type { BestCardTodayResponse, FinanceAccount, FinanceSubScreenKey, FinancialSummary } from '../../types/finance';
 import { getBankBrand } from '../../utils/bankBrands';
+import { translateCategoryPtBr } from '../../utils/transactionHygiene';
 import {
   computeCreditCardStats,
   formatBRL,
@@ -147,7 +148,7 @@ export const FinanceMonthAndCards: React.FC<FinanceMonthAndCardsProps> = ({
                   ]}
                 />
                 <Text style={[styles.fxLegName, { color: colors.ink }]} numberOfLines={1}>
-                  {cat.category}
+                  {translateCategoryPtBr(cat.category)}
                 </Text>
                 <Text style={[styles.fxLegVal, tabularNumbers, { color: colors.muted }]}>
                   {maskBRL(isPrivacyHidden, formatBRL(getCategoryAmount(cat), 0))}

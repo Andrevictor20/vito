@@ -354,6 +354,10 @@ func (r *sqliteFinanceRepo) GetFinancialSummary(ctx context.Context, userID stri
 		       category, ABS(amount), occurred_at
 		FROM finance_transactions
 		WHERE user_id = ? AND is_recurring = 1
+		  AND LOWER(COALESCE(description, '')) NOT LIKE '%drogaria%'
+		  AND LOWER(COALESCE(description, '')) NOT LIKE '%farmacia%'
+		  AND LOWER(COALESCE(description, '')) NOT LIKE '%farmácia%'
+		  AND LOWER(COALESCE(description, '')) NOT LIKE '%compra no d%'
 		GROUP BY merchant
 		ORDER BY occurred_at DESC
 		LIMIT 10

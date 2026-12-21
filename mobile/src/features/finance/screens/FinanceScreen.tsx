@@ -48,7 +48,7 @@ import {
 } from '../components/dashboard/FinancePromptChipsBar';
 import { FinanceModalsHost } from '../components/FinanceModalsHost';
 import { FinanceReviewQueueCard } from '../components/overview/FinanceReviewQueueCard';
-import { FinanceUpcomingWeekCard } from '../components/overview/FinanceUpcomingWeekCard';
+import { FinanceUpcomingWeekCard, type UpcomingFinanceItem } from '../components/overview/FinanceUpcomingWeekCard';
 import {
   EMPTY_FINANCIAL_SUMMARY,
   formatBRL,
@@ -111,7 +111,8 @@ export const FinanceScreen: React.FC = () => {
       duration: 260,
       easing: Easing.bezier(x1, y1, x2, y2),
     });
-    return () => cancelAnimation(subTabFade);
+
+  return () => cancelAnimation(subTabFade);
   }, [activeSubTab, reduceMotion, subTabFade]);
 
   const subTabContentStyle = useAnimatedStyle(() => ({
@@ -171,7 +172,8 @@ export const FinanceScreen: React.FC = () => {
   useEffect(() => {
     void loadAllFinanceData();
     const unsub = dataSync.subscribe('refresh_finance', loadAllFinanceData);
-    return () => unsub();
+
+  return () => unsub();
   }, [loadAllFinanceData]);
 
   useFinanceAutoSync({
@@ -208,6 +210,23 @@ export const FinanceScreen: React.FC = () => {
     connectedCount > 0
       ? `${connectedCount} ${connectedCount === 1 ? 'banco conectado' : 'bancos conectados'}`
       : 'Conecte seus bancos';
+
+  const upcomingWeekItems: UpcomingFinanceItem[] = [
+    ...accounts
+      .filter((a) => a.account_type === 'CREDIT' && Math.abs(a.balance) > 0 && a.due_day)
+      .map((a) => ({
+        id: `card_${a.id}`,
+        title: `Fatura ${a.name || a.institution_name || 'Cartão'}`,
+        dateLabel: `Vence dia ${a.due_day}`,
+        amount: Math.abs(a.balance),
+      })),
+    ...summary.subscriptions.slice(0, 3).map((s, idx) => ({
+      id: `sub_${idx}_${s.merchant_name || 'sub'}`,
+      title: s.merchant_name || 'Assinatura',
+      dateLabel: 'Assinatura mensal',
+      amount: s.amount || 0,
+    })),
+  ].slice(0, 4);
 
   return (
     <View style={[styles.container, { backgroundColor: 'transparent' }]}>
@@ -344,7 +363,7 @@ export const FinanceScreen: React.FC = () => {
 
                 <StaggerItem index={3}>
                   <FinanceUpcomingWeekCard
-                    items={[]}
+                    items={upcomingWeekItems}
                     isPrivacyHidden={isPrivacyHidden}
                     onOpenAgenda={() => tabNavigationBus.notify('calendar')}
                   />

@@ -18,6 +18,11 @@ import {
   maskBRL,
 } from '../../utils/financeHelpers';
 import {
+  formatCardDisplayName,
+  isNeutralMovement,
+  translateCategoryPtBr,
+} from '../../utils/transactionHygiene';
+import {
   CategorySemanticBadge,
   FinanceBankBadge,
   resolveCategoryVisual,
@@ -143,8 +148,8 @@ export const CardsSubView: React.FC<SubViewCommonProps> = ({
 
   const cardTxByCat = new Map<string, number>();
   for (const tx of transactions) {
-    if (!isCreditTransaction(tx) && getPaymentMethodKind(tx) === 'card') {
-      const cat = tx.category || 'Outros';
+    if (!isCreditTransaction(tx) && getPaymentMethodKind(tx) === 'card' && !isNeutralMovement(tx)) {
+      const cat = translateCategoryPtBr(tx.category || 'Outros');
       cardTxByCat.set(cat, (cardTxByCat.get(cat) || 0) + Math.abs(tx.amount));
     }
   }
@@ -157,7 +162,7 @@ export const CardsSubView: React.FC<SubViewCommonProps> = ({
     <View>
       <StaggerItem index={0} style={[styles.card2, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
         <Text style={[styles.eyebrow, { color: colors.muted }]}>
-          FATURA ATUAL · {primary?.name || 'Cartão'}
+          FATURA ATUAL · {primary ? formatCardDisplayName(primary) : 'Cartão'}
         </Text>
         <CountUpText
           value={stats.totalBill}
