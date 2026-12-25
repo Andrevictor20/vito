@@ -305,6 +305,8 @@ export class LiveVoiceSession {
     if (!this.isReady || !text.trim()) return;
     this.lastUserText = text.trim();
     this.currentReplyBuf = '';
+    this.clearListeningTimer();
+    this.callbacks.onStateChange('THINKING');
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
       this.ws.send(JSON.stringify({ type: 'TEXT', text: text.trim() }));
     }

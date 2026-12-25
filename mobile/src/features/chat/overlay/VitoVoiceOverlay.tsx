@@ -280,9 +280,13 @@ export function VitoVoiceOverlay({
   const handleSelectSuggestion = useCallback(async (promptText: string) => {
     if (isClosingRef.current) return;
     if (useLiveModeRef.current && liveSessionRef.current) {
+      if (inactivityTimerRef.current) {
+        clearTimeout(inactivityTimerRef.current);
+        inactivityTimerRef.current = null;
+      }
       setUserTranscript(promptText);
       setState('THINKING');
-      setTranscript(promptText);
+      setTranscript('Processando...');
       liveSessionRef.current.sendText(promptText);
       return;
     }
@@ -383,7 +387,17 @@ export function VitoVoiceOverlay({
           setTranscript('Ouvindo você...');
           latestRef.current.resetInactivityTimer('LISTENING');
         },
-        onStateChange: (next) => { setState(next); if (next === 'LISTENING') latestRef.current.resetInactivityTimer('LISTENING'); },
+        onStateChange: (next) => {
+          setState(next);
+          if (next === 'THINKING' || next === 'SPEAKING') {
+            if (inactivityTimerRef.current) {
+              clearTimeout(inactivityTimerRef.current);
+              inactivityTimerRef.current = null;
+            }
+          } else if (next === 'LISTENING') {
+            latestRef.current.resetInactivityTimer('LISTENING');
+          }
+        },
         onUserTranscript: (txt) => { setUserTranscript(txt); if (inactivityTimerRef.current) clearTimeout(inactivityTimerRef.current); },
         onBotDelta: (acc) => { setReplyText(acc); setTranscript(acc); setHighlightedWordCount(splitReplyWordsForHighlight(acc).length); },
         onBotComplete: (uText, bText) => {

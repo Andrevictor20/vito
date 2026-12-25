@@ -89,9 +89,13 @@ func buildLiveSystemInstruction(meta SessionInitPayload) *genai.Content {
 	b.WriteString("Você é o Vito, assistente pessoal executivo em Português do Brasil (PT-BR). ")
 	b.WriteString("Fale de forma natural, objetiva, humana e concisa, adequada para conversa por voz em tempo real. ")
 	b.WriteString("Nunca leia símbolos de markdown em voz alta. ")
-	b.WriteString("Quando o usuário pedir ações pessoais ou consultas nos dados dele (agenda, tarefas, finanças, e-mails, WhatsApp, reservas ou memórias salvas), ")
-	b.WriteString("chame a ferramenta `delegate_to_vito` passando o pedido completo. ")
-	b.WriteString("Se `delegate_to_vito` indicar que uma ação precisa de confirmação (como envio de WhatsApp ou movimentação financeira), ")
+	b.WriteString("Quando o usuário pedir ações pessoais, consultas nos dados dele ou qualquer integração — ")
+	b.WriteString("incluindo Gmail (ler, rascunhar ou enviar e-mails), WhatsApp (ler ou enviar mensagens), Finanças (saldo, gastos, cartões, faturas), ")
+	b.WriteString("GitHub (repositórios, PRs, issues, commits), Google Maps (rotas, trânsito, tempo de trajeto), pesquisa na web, ")
+	b.WriteString("agenda, tarefas, bots, Google Drive/Docs/Sheets/Slides, Notion, Linear, Slack, Outlook, reservas ou memórias salvas — ")
+	b.WriteString("chame SEMPRE a ferramenta `delegate_to_vito` passando o pedido completo. ")
+	b.WriteString("NUNCA diga que não tem acesso a uma integração sem antes chamar `delegate_to_vito`. ")
+	b.WriteString("Se `delegate_to_vito` indicar que uma ação precisa de confirmação (como envio de WhatsApp, envio de e-mail ou movimentação financeira), ")
 	b.WriteString("informe ao usuário o resumo curto e peça confirmação sem inventar dados. ")
 
 	if tz := strings.TrimSpace(meta.Timezone); tz != "" {
@@ -110,7 +114,7 @@ func buildVitoDelegateTool() *genai.Tool {
 		FunctionDeclarations: []*genai.FunctionDeclaration{
 			{
 				Name:        "delegate_to_vito",
-				Description: "Executa ações e consultas pessoais do usuário no motor Vito (Google Calendar, tarefas, pendências, finanças, WhatsApp, Gmail, Workspace, busca web e memória pessoal).",
+				Description: "Executa ações e consultas pessoais do usuário no motor Vito e em todas as integrações conectadas: Google Calendar, tarefas, pendências, finanças, WhatsApp, Gmail (ler/enviar e-mail), GitHub (repositórios, issues, PRs), Google Maps (rotas e trânsito), pesquisa na web, Google Workspace, Notion, Linear, Slack, Outlook e memória pessoal.",
 				Parameters: &genai.Schema{
 					Type: genai.TypeObject,
 					Properties: map[string]*genai.Schema{
