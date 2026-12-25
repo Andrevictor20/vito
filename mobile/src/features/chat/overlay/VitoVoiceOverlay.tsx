@@ -39,7 +39,7 @@ export function VitoVoiceOverlay({
   onSwitchToText,
 }: VitoVoiceOverlayProps) {
   const [state, setState] = useState<ConversationState>('LISTENING');
-  const [transcript, setTranscript] = useState<string>('Ouvindo você...');
+  const [transcript, setTranscript] = useState<string>('Conectando ao modo Live...');
   const [userTranscript, setUserTranscript] = useState<string>('');
   const [replyText, setReplyText] = useState<string>('');
   const [highlightedWordCount, setHighlightedWordCount] = useState<number>(0);
@@ -158,6 +158,11 @@ export function VitoVoiceOverlay({
 
   const resetInactivityTimer = useCallback((nextState: ConversationState = 'LISTENING') => {
     if (inactivityTimerRef.current) clearTimeout(inactivityTimerRef.current);
+    const timeoutMs = useLiveModeRef.current && !isCompact
+      ? 60000
+      : nextState === 'IDLE'
+        ? 11000
+        : 15000;
     inactivityTimerRef.current = setTimeout(() => {
       if (isClosingRef.current) return;
       if (isCompact && (stateRef.current === 'IDLE' || stateRef.current === 'LISTENING')) {
@@ -166,7 +171,7 @@ export function VitoVoiceOverlay({
       } else if (!isCompact && stateRef.current === 'LISTENING') {
         handleClose();
       }
-    }, nextState === 'IDLE' ? 11000 : 15000);
+    }, timeoutMs);
   }, [isCompact, handleClose]);
 
   const playNeuralVoiceReply = useCallback(
@@ -373,7 +378,11 @@ export function VitoVoiceOverlay({
         screenContext: initialScreenContext,
         voice,
         threadId: voiceSessionIdRef.current,
-        onReady: (tid) => { voiceSessionIdRef.current = tid; },
+        onReady: (tid) => {
+          voiceSessionIdRef.current = tid;
+          setTranscript('Ouvindo você...');
+          latestRef.current.resetInactivityTimer('LISTENING');
+        },
         onStateChange: (next) => { setState(next); if (next === 'LISTENING') latestRef.current.resetInactivityTimer('LISTENING'); },
         onUserTranscript: (txt) => { setUserTranscript(txt); if (inactivityTimerRef.current) clearTimeout(inactivityTimerRef.current); },
         onBotDelta: (acc) => { setReplyText(acc); setTranscript(acc); setHighlightedWordCount(splitReplyWordsForHighlight(acc).length); },
@@ -387,6 +396,7 @@ export function VitoVoiceOverlay({
           console.warn('[VitoVoiceOverlay] Modo Live indisponível, usando cascata:', reason || 'desconhecido');
           useLiveModeRef.current = false;
           liveSessionRef.current = null;
+          setTranscript('Modo voz padrão ativo · Pode falar...');
           if (!isClosingRef.current && !isMutedRef.current) {
             VitoDuplexAudioModule?.startRecording?.().catch(() => {});
           }

@@ -44,19 +44,33 @@ class LiveAudioStreamEngine(
             AudioFormat.ENCODING_PCM_16BIT
         ).coerceAtLeast(INPUT_SAMPLE_RATE * 2)
 
-        val source = try {
-            MediaRecorder.AudioSource.VOICE_COMMUNICATION
-        } catch (_: Exception) {
-            MediaRecorder.AudioSource.VOICE_RECOGNITION
-        }
-
-        val recorder = AudioRecord(
-            source,
-            INPUT_SAMPLE_RATE,
-            AudioFormat.CHANNEL_IN_MONO,
-            AudioFormat.ENCODING_PCM_16BIT,
-            minBuf
+        val candidateSources = listOf(
+            MediaRecorder.AudioSource.VOICE_COMMUNICATION,
+            MediaRecorder.AudioSource.VOICE_RECOGNITION,
+            MediaRecorder.AudioSource.MIC,
         )
+        var recorder: AudioRecord? = null
+        for (source in candidateSources) {
+            val candidate = try {
+                AudioRecord(
+                    source,
+                    INPUT_SAMPLE_RATE,
+                    AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT,
+                    minBuf
+                )
+            } catch (_: Exception) {
+                null
+            }
+            if (candidate != null && candidate.state == AudioRecord.STATE_INITIALIZED) {
+                recorder = candidate
+                break
+            }
+            try { candidate?.release() } catch (_: Exception) {}
+        }
+        if (recorder == null) {
+            throw IllegalStateException("AudioRecord não pôde ser inicializado (verifique permissão RECORD_AUDIO ou microfone)")
+        }
         val sessionId = recorder.audioSessionId
         if (AcousticEchoCanceler.isAvailable() && sessionId != 0) {
             echoCanceler = AcousticEchoCanceler.create(sessionId)?.apply { enabled = true }

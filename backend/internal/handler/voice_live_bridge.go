@@ -219,6 +219,7 @@ func (h *VoiceStreamHandler) runGeminiLiveSession(
 	if _, err := connectSession(""); err != nil {
 		return err
 	}
+	log.Printf("🎙️ [VoiceLive] Sessão iniciada model=%s voice=%s user=%s thread=%s", resolveGeminiLiveModel(), voice.MapVoiceToGemini(voicePref), userID, threadID)
 	defer func() {
 		metrics.logSummary(userID, threadID)
 		if s := getSession(); s != nil {
@@ -256,6 +257,7 @@ func (h *VoiceStreamHandler) runGeminiLiveSession(
 			if msg == nil {
 				continue
 			}
+			metrics.recordServerMsg()
 
 			if msg.SessionResumptionUpdate != nil && msg.SessionResumptionUpdate.Resumable && msg.SessionResumptionUpdate.NewHandle != "" {
 				sessMu.Lock()
@@ -314,6 +316,7 @@ func (h *VoiceStreamHandler) runGeminiLiveSession(
 							if ttfa := metrics.recordFirstAudio(); ttfa > 0 {
 								log.Printf("⚡ [VoiceLive] TTFA=%dms thread=%s", ttfa, threadID)
 							}
+							metrics.recordAudioOut()
 							sendEvent(VoiceServerEvent{
 								Type:       "AUDIO",
 								AudioB64:   base64.StdEncoding.EncodeToString(part.InlineData.Data),
@@ -380,9 +383,11 @@ func (h *VoiceStreamHandler) runGeminiLiveSession(
 				if sendErr := s.SendRealtimeInput(genai.LiveRealtimeInput{
 					Audio: &genai.Blob{Data: raw, MIMEType: audioMime},
 				}); sendErr != nil {
+					log.Printf("⚠️ [VoiceLive] Erro SendRealtimeInput (binário): %v", sendErr)
 					errCh <- sendErr
 					return
 				}
+				metrics.recordAudioIn(len(raw))
 				continue
 			}
 
@@ -403,9 +408,11 @@ func (h *VoiceStreamHandler) runGeminiLiveSession(
 				if sendErr := s.SendRealtimeInput(genai.LiveRealtimeInput{
 					Audio: &genai.Blob{Data: pcm, MIMEType: fmt.Sprintf("audio/pcm;rate=%d", sr)},
 				}); sendErr != nil {
+					log.Printf("⚠️ [VoiceLive] Erro SendRealtimeInput (chunk): %v", sendErr)
 					errCh <- sendErr
 					return
 				}
+				metrics.recordAudioIn(len(pcm))
 			case "AUDIO_END":
 				metrics.markInputBoundary()
 				_ = s.SendRealtimeInput(genai.LiveRealtimeInput{AudioStreamEnd: true})

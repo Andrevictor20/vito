@@ -104,13 +104,28 @@ class VitoDuplexAudioModule(private val reactContext: ReactApplicationContext) :
             val minBufferSize = AudioRecord.getMinBufferSize(sampleRate, channelConfigIn, audioEncoding)
             val bufferSize = minBufferSize.coerceAtLeast(sampleRate * 2)
 
-            val audioSource = try {
-                MediaRecorder.AudioSource.VOICE_RECOGNITION
-            } catch (_: Exception) {
-                MediaRecorder.AudioSource.MIC
+            val candidateSources = listOf(
+                MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                MediaRecorder.AudioSource.MIC,
+            )
+            var initializedRecord: AudioRecord? = null
+            for (source in candidateSources) {
+                val candidate = try {
+                    AudioRecord(source, sampleRate, channelConfigIn, audioEncoding, bufferSize)
+                } catch (_: Exception) {
+                    null
+                }
+                if (candidate != null && candidate.state == AudioRecord.STATE_INITIALIZED) {
+                    initializedRecord = candidate
+                    break
+                }
+                try { candidate?.release() } catch (_: Exception) {}
             }
-
-            audioRecord = AudioRecord(audioSource, sampleRate, channelConfigIn, audioEncoding, bufferSize)
+            if (initializedRecord == null) {
+                promise.reject("AUDIO_RECORD_INIT_ERROR", "AudioRecord não pôde ser inicializado (verifique permissão RECORD_AUDIO ou microfone)")
+                return
+            }
+            audioRecord = initializedRecord
             val sessionId = audioRecord?.audioSessionId ?: 0
             if (AcousticEchoCanceler.isAvailable() && sessionId != 0) {
                 echoCanceler = AcousticEchoCanceler.create(sessionId)?.apply { enabled = true }

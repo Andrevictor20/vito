@@ -36,8 +36,31 @@ type voiceLiveMetrics struct {
 	turnsCount       int
 	bargeInCount     int
 	goAwayReconnects int
+	audioChunksIn    int64
+	audioBytesIn     int64
+	audioChunksOut   int64
+	serverMsgsIn     int64
 	lastUserText     string
 	usedDelegateTool bool
+}
+
+func (m *voiceLiveMetrics) recordAudioIn(nBytes int) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.audioChunksIn++
+	m.audioBytesIn += int64(nBytes)
+}
+
+func (m *voiceLiveMetrics) recordAudioOut() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.audioChunksOut++
+}
+
+func (m *voiceLiveMetrics) recordServerMsg() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.serverMsgsIn++
 }
 
 func (m *voiceLiveMetrics) markInputBoundary() {
@@ -109,8 +132,8 @@ func (m *voiceLiveMetrics) logSummary(userID, threadID string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	log.Printf(
-		"📊 [VoiceLiveMetrics] user=%s thread=%s turns=%d barge_in=%d go_away_reconnects=%d",
-		userID, threadID, m.turnsCount, m.bargeInCount, m.goAwayReconnects,
+		"📊 [VoiceLiveMetrics] user=%s thread=%s turns=%d barge_in=%d go_away_reconnects=%d chunks_in=%d bytes_in=%d msgs_in=%d audio_out=%d",
+		userID, threadID, m.turnsCount, m.bargeInCount, m.goAwayReconnects, m.audioChunksIn, m.audioBytesIn, m.serverMsgsIn, m.audioChunksOut,
 	)
 }
 

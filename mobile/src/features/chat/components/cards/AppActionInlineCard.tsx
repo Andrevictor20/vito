@@ -128,19 +128,19 @@ export const AppActionInlineCard: React.FC<AppActionInlineCardProps> = ({ card, 
     if (action === 'open_screen') {
       autoAppliedCardIds.add(cardKey);
       setApplied(true);
-      const timer = setTimeout(() => {
+      setTimeout(() => {
         navigateToTargetScreen(screenTarget);
-      }, 350);
-      return () => clearTimeout(timer);
+      }, 300);
+      return;
     }
 
     if (action === 'open_integration' && mode === 'connect') {
       autoAppliedCardIds.add(cardKey);
       setApplied(true);
-      const timer = setTimeout(() => {
+      setTimeout(() => {
         navigateToIntegrations();
-      }, 350);
-      return () => clearTimeout(timer);
+      }, 300);
+      return;
     }
   }, [action, cardKey, data.value, messageTimestamp, mode, screenTarget, setThemeMode]);
 
