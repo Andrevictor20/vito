@@ -394,7 +394,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       </VitoGlassSurface>
       </StaggerItem>
 
-      {/* Rodapé: Trocar / Sair / Excluir conta + OTA */}
+      {/* Rodapé: Trocar / Sair */}
       <StaggerItem index={7}>
       <View style={styles.out}>
         <TouchableOpacity style={[styles.outBtn, { borderColor: colors.line }]} onPress={logout}>
@@ -407,13 +407,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           <Text style={[styles.outBtnText, { color: colors.red }]}>Encerrar sessão</Text>
         </TouchableOpacity>
       </View>
-
-      <TouchableOpacity
-        style={[styles.delBtn, { borderColor: colors.red }]}
-        onPress={() => navigateToStore('priv')}
-      >
-        <Text style={[styles.delBtnText, { color: colors.red }]}>Excluir conta</Text>
-      </TouchableOpacity>
 
       <Text style={[styles.ver, { color: colors.muted }]}>
         Vito {appVersion}
