@@ -231,13 +231,14 @@ func inferRelevantToolsets(lower string) []domain.ToolsetName {
 		add(domain.ToolsetMemoryProfile)
 	}
 	if containsAnyCue(lower,
-		"tema", "modo escuro", "modo claro", "dark mode", "light mode", "dark", "light",
-		"escurec", "clareia", "clarear", "interface", "layout", "cor do app", "aparência", "aparencia",
-		"abre ", "abra ", "abrir ", "vai para", "ir para", "navega", "mostra a tela", "mostre a tela",
+		"tema", "modo escuro", "modo claro", "modo sistema", "dark mode", "light mode", "dark", "light",
+		"escurec", "clareia", "clarear", "fundo preto", "fundo branco", "troca a cor", "interface", "layout", "cor do app", "aparência", "aparencia",
+		"abre ", "abra ", "abrir ", "vai para", "ir para", "ir pra", "me leva", "navega", "mostra a tela", "mostre a tela",
 		"desconectar", "conectar app", "alias", "chamamento", "configuraç", "configurac", "config",
-		"exportar dados", "exportação", "lgpd", "privacidade", "suporte",
-		"notificaç", "notificac", "autonomia", "emoji", "voz", "proativo", "assistido",
-		"desativa", "ativa ", "desliga", "liga ", "ajuste", "ajustar",
+		"exportar dados", "exportação", "lgpd", "privacidade", "suporte", "ajuda", "sobre o app",
+		"notificaç", "notificac", "silencia", "muta", "autonomia", "emoji", "voz", "proativo", "assistido",
+		"mais curto", "mais detalhad", "estilo de resposta", "muda o estilo", "provedor", "chave api", "byok",
+		"plano", "assinatura", "desativa", "ativa ", "desliga", "liga ", "ajuste", "ajustar",
 	) {
 		add(domain.ToolsetAppSettings)
 	}
@@ -303,11 +304,17 @@ func PruneLLMRequestTools(llmReq *model.LLMRequest, userText string, maxTools in
 		}
 	}
 
-	// Mantém ordem estável por prioridade: estruturais (2) -> domínio relevante (1) -> demais (0)
+	// Mantém ordem estável por prioridade: estruturais (2) -> domínio relevante (1) -> demais (0).
+	// Quando o turno pede controle do app (app_settings) sem pedir memória, evita preencher
+	// vagas residuais com memory_* para que o modelo não confunda tema/tela com preferência em memória.
+	avoidMemoryNoise := relevantSet[domain.ToolsetAppSettings] && !relevantSet[domain.ToolsetMemoryProfile]
 	selected := make([]indexedDecl, 0, maxTools)
 	for prio := 2; prio >= 0 && len(selected) < maxTools; prio-- {
 		for _, c := range candidates {
 			if c.score == prio {
+				if prio == 0 && avoidMemoryNoise && strings.HasPrefix(strings.ToLower(c.decl.Name), "memory_") {
+					continue
+				}
 				selected = append(selected, c)
 				if len(selected) >= maxTools {
 					break

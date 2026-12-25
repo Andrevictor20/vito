@@ -40,7 +40,7 @@ type AppIntegrationActionArgs struct {
 }
 
 type AppOpenScreenArgs struct {
-	Screen string `json:"screen" jsonschema:"Tela desejada: chat, calendar, tasks, finance, bots, notifications, integrations, behavior, voice, notif, priv, help, plans, profile ou settings."`
+	Screen string `json:"screen" jsonschema:"Tela desejada: chat, calendar, tasks, finance, bots, booking, notifications, integrations, behavior, voice, memory, ai_providers, notif, priv, help, plans, about, profile ou settings."`
 }
 
 type AppExportDataArgs struct{}

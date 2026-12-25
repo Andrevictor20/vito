@@ -132,14 +132,21 @@ export class LiveVoiceSession {
       this.handleServerEvent(ev);
     };
 
-    ws.onerror = () => {
+    ws.onerror = (err: unknown) => {
       if (this.isClosed) return;
-      this.fail('Falha na conexão com o stream Gemini Live');
+      const msg =
+        err && typeof err === 'object' && 'message' in err
+          ? String((err as { message?: unknown }).message || '')
+          : '';
+      console.warn('[LiveVoice] WebSocket error:', msg || 'sem detalhe');
+      this.fail(msg ? `Falha no stream Live: ${msg}` : 'Falha na conexão com o stream Gemini Live');
     };
 
-    ws.onclose = () => {
+    ws.onclose = (ev: { code?: number; reason?: string } | undefined) => {
       if (this.isClosed) return;
-      this.fail('Conexão Gemini Live encerrada');
+      const detail = ev?.code ? ` (code=${ev.code}${ev.reason ? `, reason=${ev.reason}` : ''})` : '';
+      console.warn(`[LiveVoice] WebSocket closed${detail}`);
+      this.fail(`Conexão Gemini Live encerrada${detail}`);
     };
   }
 
@@ -147,8 +154,13 @@ export class LiveVoiceSession {
   private fail(reason: string): void {
     if (this.isClosed || this.hasFailed) return;
     this.hasFailed = true;
+    console.warn('[LiveVoice] Fallback para modo cascata:', reason);
     this.clearListeningTimer();
     this.cleanupAudioAndListeners();
+    try {
+      this.ws?.close();
+    } catch {}
+    this.ws = null;
     this.callbacks.onFallbackToCascade(reason);
   }
 
@@ -278,6 +290,9 @@ export class LiveVoiceSession {
     if (!this.isReady) return;
     if (muted) {
       VitoDuplexAudioModule?.interruptLivePlayback?.();
+      try {
+        VitoDuplexAudioModule?.stopLiveStreaming?.().catch(() => {});
+      } catch {}
       if (this.ws && this.ws.readyState === WebSocket.OPEN) {
         this.ws.send(JSON.stringify({ type: 'AUDIO_END' }));
       }
@@ -336,7 +351,7 @@ export interface LiveOverlayBindingHandlers {
   onBotDelta: (txt: string) => void;
   onBotComplete: (userText: string, botText: string) => void;
   onTurnMetadata: (meta: LiveTurnMetadata) => void;
-  onFallback: () => void;
+  onFallback: (reason?: string) => void;
 }
 
 export function startOverlayLiveSession(h: LiveOverlayBindingHandlers): LiveVoiceSession {
@@ -354,10 +369,13 @@ export function startOverlayLiveSession(h: LiveOverlayBindingHandlers): LiveVoic
       onBotTranscriptDelta: h.onBotDelta,
       onBotTurnComplete: (u, b) => h.onBotComplete(u, b),
       onTurnMetadata: h.onTurnMetadata,
-      onFallbackToCascade: h.onFallback,
+      onFallbackToCascade: (reason) => h.onFallback(reason),
     },
   );
-  live.connect().catch(() => h.onFallback());
+  live.connect().catch((err: unknown) => {
+    const msg = err instanceof Error ? err.message : 'erro desconhecido';
+    h.onFallback(msg);
+  });
   return live;
 }
 

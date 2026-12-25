@@ -58,6 +58,8 @@ func ClassifyToolStep(toolName string) (domainName, label string) {
 		return "tasks", "Organizando Tarefas"
 	case strings.Contains(n, "bot") || strings.Contains(n, "routine") || strings.Contains(n, "trigger"):
 		return "bots", "Consultando Rotinas"
+	case strings.HasPrefix(n, "app_"):
+		return "app_settings", "Ajustando aplicativo"
 	case strings.Contains(n, "memory") || strings.Contains(n, "preference") || strings.Contains(n, "profile"):
 		return "memory", "Lembrando preferências"
 	case strings.Contains(n, "search") || strings.Contains(n, "web") || strings.Contains(n, "searx") || strings.Contains(n, "browse") || strings.Contains(n, "fetch_url"):

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -18,7 +19,29 @@ import (
 	"github.com/andrevmp/vito/backend/internal/ai/voice"
 )
 
-const defaultGeminiLiveModel = "gemini-4-live"
+const (
+	defaultGeminiLiveModel  = "gemini-4-live"
+	fallbackGeminiLiveModel = "gemini-2.5-flash-native-audio-preview-12-2025"
+)
+
+func resolveGeminiLiveModel() string {
+	if m := strings.TrimSpace(os.Getenv("GEMINI_LIVE_MODEL")); m != "" {
+		return m
+	}
+	return defaultGeminiLiveModel
+}
+
+func shouldFallbackLiveModel(err error) bool {
+	if err == nil {
+		return false
+	}
+	lower := strings.ToLower(err.Error())
+	return strings.Contains(lower, "not found") ||
+		strings.Contains(lower, "not supported") ||
+		strings.Contains(lower, "unsupported") ||
+		strings.Contains(lower, "invalid model") ||
+		strings.Contains(lower, "404")
+}
 
 // LiveSession abstrai uma sessão bidirecional da Gemini Live API para permitir testes determinísticos.
 type LiveSession interface {
@@ -166,7 +189,12 @@ func (h *VoiceStreamHandler) runGeminiLiveSession(
 		metaSnapshot := meta
 		sessMu.Unlock()
 		cfg := h.buildLiveConnectConfig(metaSnapshot, voicePref, handle)
-		s, err := h.liveDialer(ctx, defaultGeminiLiveModel, cfg)
+		primaryModel := resolveGeminiLiveModel()
+		s, err := h.liveDialer(ctx, primaryModel, cfg)
+		if err != nil && primaryModel != fallbackGeminiLiveModel && shouldFallbackLiveModel(err) {
+			log.Printf("⚠️ [VoiceLive] Modelo %s indisponível (%v); tentando fallback %s", primaryModel, err, fallbackGeminiLiveModel)
+			s, err = h.liveDialer(ctx, fallbackGeminiLiveModel, cfg)
+		}
 		if err != nil {
 			return nil, err
 		}

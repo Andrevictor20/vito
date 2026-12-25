@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { NativeModules, Animated, Easing, DeviceEventEmitter, BackHandler } from 'react-native';
+import { NativeModules, Animated, Easing, DeviceEventEmitter, BackHandler, PermissionsAndroid, Platform } from 'react-native';
 import { ThemeProvider } from '../../../context/ThemeContext';
 import api from '../../../services/api';
 import {
@@ -383,19 +383,50 @@ export function VitoVoiceOverlay({
           if (isGoodbyeUtterance(uText) || isGoodbyeUtterance(bText)) setTimeout(() => latestRef.current.handleClose(), 900);
         },
         onTurnMetadata: (meta) => { setWhatsappCard(extractWhatsAppCardData(meta)); setActionCard(extractOverlayActionCard(meta)); setHasSources(Boolean(meta?.sources?.length)); },
-        onFallback: () => { useLiveModeRef.current = false; liveSessionRef.current = null; if (!isClosingRef.current && !isMutedRef.current) VitoDuplexAudioModule?.startRecording?.().catch(() => {}); },
+        onFallback: (reason) => {
+          console.warn('[VitoVoiceOverlay] Modo Live indisponível, usando cascata:', reason || 'desconhecido');
+          useLiveModeRef.current = false;
+          liveSessionRef.current = null;
+          if (!isClosingRef.current && !isMutedRef.current) {
+            VitoDuplexAudioModule?.startRecording?.().catch(() => {});
+          }
+        },
       });
     };
-    if (LiveVoiceSession.isSupported()) {
-      useLiveModeRef.current = true;
-      api.init().catch(() => {})
-        .then(() => api.getAISettings())
-        .then((s) => s?.preferred_voice || 'Puck')
-        .catch(() => 'Puck')
-        .then(startLive);
-    } else {
-      VitoDuplexAudioModule?.startRecording?.().catch(() => {});
-    }
+
+    const ensureMicPermissionAndStart = async () => {
+      if (Platform.OS === 'android') {
+        try {
+          const already = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO);
+          if (!already) {
+            const granted = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO);
+            if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
+              if (!cancelled) {
+                setTranscript('Permissão de microfone necessária para conversar por voz.');
+                setState('IDLE');
+              }
+              return;
+            }
+          }
+        } catch {
+          // Segue tentando caso módulo nativo trate a permissão
+        }
+      }
+      if (cancelled || isClosingRef.current) return;
+
+      if (LiveVoiceSession.isSupported()) {
+        useLiveModeRef.current = true;
+        api.init().catch(() => {})
+          .then(() => api.getAISettings())
+          .then((s) => s?.preferred_voice || 'Puck')
+          .catch(() => 'Puck')
+          .then(startLive);
+      } else {
+        VitoDuplexAudioModule?.startRecording?.().catch(() => {});
+      }
+    };
+
+    void ensureMicPermissionAndStart();
     latestRef.current.resetInactivityTimer('LISTENING');
 
     const durationInterval = setInterval(() => setDurationSeconds((d) => d + 1), 1000);

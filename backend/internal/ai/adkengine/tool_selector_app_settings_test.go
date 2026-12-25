@@ -7,6 +7,7 @@ import (
 	"google.golang.org/genai"
 
 	"github.com/andrevmp/vito/backend/internal/domain"
+	"github.com/andrevmp/vito/backend/internal/service/toolsets"
 )
 
 func TestInferToolsetAndPrunePreservesAppSettingsTools(t *testing.T) {
@@ -61,5 +62,22 @@ func TestInferToolsetAndPrunePreservesAppSettingsTools(t *testing.T) {
 	}
 	if !kept["app_set_theme"] || !kept["app_open_screen"] {
 		t.Fatalf("PruneLLMRequestTools removeu tools app_* em pedido de tema: kept=%v", kept)
+	}
+}
+
+func TestBuildAppSettingsTypedToolsSucceeds(t *testing.T) {
+	reg := toolsets.NewToolsetsRegistry()
+	reg.Register(&stubToolset{name: domain.ToolsetAppSettings})
+	reg.Register(&stubToolset{name: domain.ToolsetMemoryProfile})
+	bridge := NewToolsetBridge(reg)
+	tools := bridge.BuildDomainTools(domain.ToolsetMemoryProfile, domain.ToolsetAppSettings)
+	names := map[string]bool{}
+	for _, tl := range tools {
+		names[tl.Name()] = true
+	}
+	for _, want := range []string{"app_set_theme", "app_open_screen", "app_set_whatsapp_alias", "app_set_ai_settings", "app_set_notification_pref", "app_set_privacy_setting", "app_connect_integration", "app_disconnect_integration", "app_export_data"} {
+		if !names[want] {
+			t.Errorf("tool %q ausente em BuildDomainTools: got=%v", want, names)
+		}
 	}
 }

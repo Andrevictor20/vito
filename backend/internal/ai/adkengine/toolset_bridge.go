@@ -56,7 +56,7 @@ var canonicalAtomicSpecs = []AtomicToolSpec{
 	// Memória e Perfil
 	{AtomicName: "memory_search", ToolsetName: domain.ToolsetMemoryProfile, Operation: "search_memories", Description: "Pesquisa fatos e preferências nas memórias de longo prazo do usuário.", ActionKey: "mem:read"},
 	{AtomicName: "memory_get_profile", ToolsetName: domain.ToolsetMemoryProfile, Operation: "get_profile", Description: "Obtém o perfil permanente e preferências conhecidas do usuário.", ActionKey: "mem:read"},
-	{AtomicName: "memory_update_profile", ToolsetName: domain.ToolsetMemoryProfile, Operation: "update_profile", Description: "Registra uma nova preferência ou fato de longo prazo sobre o usuário.", ActionKey: "mem:write"},
+	{AtomicName: "memory_update_profile", ToolsetName: domain.ToolsetMemoryProfile, Operation: "update_profile", Description: "Registra uma nova preferência ou fato de longo prazo sobre o usuário. NÃO use para mudar tema, abrir telas ou ajustar configurações internas do app Vito (use as ferramentas app_*).", ActionKey: "mem:write"},
 	// Bots e Vigílias
 	{AtomicName: "bot_list_bots", ToolsetName: domain.ToolsetBots, Operation: "list_triggers", Description: "Lista os bots e vigílias proativas ativas do usuário.", ActionKey: "bot:list"},
 	{AtomicName: "bot_create_bot", ToolsetName: domain.ToolsetBots, Operation: "create_trigger", Description: "Cria um novo bot ou vigília proativa para monitorar preços, notícias ou mudanças.", ActionKey: "bot:create"},
