@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   RefreshControl,
   ScrollView,
   Text,
@@ -23,6 +24,7 @@ import { v5Radii } from '../../../theme/tokens';
 import { useTheme } from '../../../context/ThemeContext';
 import { MOTION_CURVES, hapticFeedback } from '../../../theme/motion';
 import { StaggerItem, useReduceMotion } from '../../../theme/vitoMotion';
+import { getCenteredContentStyle, useResponsiveLayout } from '../../../utils/device/responsiveLayout';
 import { api } from '../../../services/api';
 import { chatPromptBus, dataSync, tabNavigationBus } from '../../../services/dataSync';
 import type {
@@ -69,6 +71,7 @@ const FINANCE_SUBTABS: readonly { id: FinanceSubTab; label: string }[] = [
 export const FinanceScreen: React.FC = () => {
   const { colors } = useTheme();
   const reduceMotion = useReduceMotion();
+  const layout = useResponsiveLayout();
   const [activeSubTab, setActiveSubTab] = useState<FinanceSubTab>('overview');
   const [summary, setSummary] = useState<FinancialSummary>(EMPTY_FINANCIAL_SUMMARY);
   const [accounts, setAccounts] = useState<FinanceAccount[]>([]);
@@ -106,9 +109,9 @@ export const FinanceScreen: React.FC = () => {
     }
     const [x1, y1, x2, y2] = MOTION_CURVES.q;
     cancelAnimation(subTabFade);
-    subTabFade.value = 0;
+    subTabFade.value = Platform.OS === 'android' ? 0.88 : 0;
     subTabFade.value = withTiming(1, {
-      duration: 260,
+      duration: Platform.OS === 'android' ? 160 : 240,
       easing: Easing.bezier(x1, y1, x2, y2),
     });
 
@@ -265,7 +268,7 @@ export const FinanceScreen: React.FC = () => {
         }
       />
 
-      <View style={styles.switcherWrap}>
+      <View style={[styles.switcherWrap, getCenteredContentStyle(layout)]}>
         <LiquidSegmentedControl
           options={FINANCE_SUBTABS}
           value={activeSubTab}
@@ -276,7 +279,7 @@ export const FinanceScreen: React.FC = () => {
 
       <Animated.View style={subTabContentStyle}>
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[styles.scrollContent, getCenteredContentStyle(layout), { paddingBottom: layout.dockClearance }]}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.ink} />
           }

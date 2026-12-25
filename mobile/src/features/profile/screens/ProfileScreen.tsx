@@ -20,6 +20,7 @@ import { AmbientGlassWash, VitoGlassSurface } from '../../../components/glass';
 import { hapticFeedback } from '../../../theme/motion';
 import { v5Radii } from '../../../theme/tokens';
 import { StaggerItem } from '../../../theme/vitoMotion';
+import { getCenteredContentStyle, useResponsiveLayout } from '../../../utils/device/responsiveLayout';
 import { api } from '../../../services/api';
 import {
   getCachedIntegrationsSnapshot,
@@ -60,6 +61,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   const { skin, setSkin } = useMascotSkin();
   const { colors, themeMode, setThemeMode } = useTheme();
   const navigation = useNavigation();
+  const layout = useResponsiveLayout();
   const aiModel = useProfileAiModel();
 
   const [phoneVisible, setPhoneVisible] = useState(false);
@@ -177,7 +179,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   const body = (
     <ScrollView
       style={[styles.scroll, { backgroundColor: 'transparent' }]}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, getCenteredContentStyle(layout), { paddingBottom: layout.dockClearance }]}
       keyboardShouldPersistTaps="handled"
       refreshControl={
         onRefresh ? (

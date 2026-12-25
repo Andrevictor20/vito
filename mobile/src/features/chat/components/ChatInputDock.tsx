@@ -23,6 +23,7 @@ import {
   WaveSvgIcon,
 } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
+import { useResponsiveLayout } from '../../../utils/device/responsiveLayout';
 import { VitoGlassSurface } from '../../../components/glass';
 import { getFloatingSurfaceShadow } from '../../../theme/surfaces';
 import { tokens, v5Radii } from '../../../theme/tokens';
@@ -106,6 +107,7 @@ export const ChatInputDock = forwardRef<ChatInputDockRef, ChatInputDockProps>(
     ref
   ) => {
     const { colors, isDark } = useTheme();
+    const layout = useResponsiveLayout();
     const reduceMotion = useReduceMotion();
     const [inputText, setInputText] = useState('');
     const inputTextRef = useRef('');
@@ -190,7 +192,17 @@ export const ChatInputDock = forwardRef<ChatInputDockRef, ChatInputDockProps>(
     };
 
     return (
-      <View style={styles.dockWrapper}>
+      <View
+        style={[
+          styles.dockWrapper,
+          {
+            width: '100%',
+            maxWidth: layout.contentMaxWidth,
+            alignSelf: 'center',
+            paddingHorizontal: layout.gutter,
+          },
+        ]}
+      >
         {connectorTrigger && (
           <ChatConnectorPopover
             items={filteredConnectors}

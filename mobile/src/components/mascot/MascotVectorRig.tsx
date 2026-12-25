@@ -4,6 +4,7 @@ import Animated, { Extrapolation, interpolate, useAnimatedProps } from 'react-na
 import Svg, { Circle, G, Line, Path, Rect, type GProps, type RectProps } from 'react-native-svg';
 import { useTheme } from '../../context/ThemeContext';
 import { useMascotSkin } from '../../context/MascotSkinContext';
+import { useScreenFocus } from '../../theme/screenFocusContext';
 import {
   ALERT_LINES,
   BODY_FILL_PATHS,
@@ -59,13 +60,14 @@ export const MascotVectorRig: React.FC<MascotVectorRigProps> = ({
 }) => {
   const { isDark } = useTheme();
   const { skin: globalSkin } = useMascotSkin();
+  const { active: screenActive } = useScreenFocus();
   const resolvedState = normalizeMascotState(state);
   const c = resolveSkin(skin ?? globalSkin, darkStage ?? isDark);
   const isCompact = size <= 34;
 
   const anim = useMascotAnimation({
     state: resolvedState,
-    animated,
+    animated: animated && screenActive,
     speed,
   });
 

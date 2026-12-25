@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AmbientGlassWash, VitoGlassSurface } from '../../../components/glass';
 import { PressableScale } from '../../../theme/vitoMotion';
 import { useTheme } from '../../../context/ThemeContext';
+import { getCenteredContentStyle, useResponsiveLayout } from '../../../utils/device/responsiveLayout';
 import { hapticFeedback } from '../../../theme/motion';
 import { api } from '../../../services/api';
 import { dataSync } from '../../../services/dataSync';
@@ -39,6 +40,7 @@ export const PluggyConnectModal: React.FC<PluggyConnectModalProps> = ({
   onOpenCustomLimits,
 }) => {
   const { colors, isDark } = useTheme();
+  const layout = useResponsiveLayout();
   const insets = useSafeAreaInsets();
   const [connections, setConnections] = useState<FinanceConnection[]>([]);
   const [loading, setLoading] = useState(false);
@@ -213,7 +215,7 @@ export const PluggyConnectModal: React.FC<PluggyConnectModalProps> = ({
         ]}
       >
         <AmbientGlassWash />
-        <View style={styles.ftop}>
+        <View style={[styles.ftop, getCenteredContentStyle(layout)]}>
           <PressableScale
             onPress={onClose}
             accessibilityRole="button"
@@ -235,7 +237,7 @@ export const PluggyConnectModal: React.FC<PluggyConnectModalProps> = ({
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
             automaticallyAdjustKeyboardInsets
-            contentContainerStyle={[styles.scrollContent, { paddingBottom: 140 }]}
+            contentContainerStyle={[styles.scrollContent, getCenteredContentStyle(layout), { paddingBottom: 140 }]}
           >
           {renderFlow()}
 

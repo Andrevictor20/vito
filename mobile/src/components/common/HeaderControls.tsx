@@ -6,6 +6,7 @@ import { getFloatingSurfaceShadow } from '../../theme/surfaces';
 import { PressableScale, useReduceMotion } from '../../theme/vitoMotion';
 import { useTheme } from '../../context/ThemeContext';
 import { VitoGlassSurface } from '../glass';
+import { useResponsiveLayout } from '../../utils/device/responsiveLayout';
 
 export type HeaderRoundButtonVariant = 'default' | 'primary';
 
@@ -234,6 +235,13 @@ export const SubScreenHeader: React.FC<SubScreenHeaderProps> = ({
   showDivider = false,
 }) => {
   const { colors } = useTheme();
+  const layout = useResponsiveLayout();
+  const responsiveRow = {
+    paddingHorizontal: layout.gutter,
+    width: '100%' as const,
+    maxWidth: layout.contentMaxWidth,
+    alignSelf: 'center' as const,
+  };
   const headerContent = (
     <>
       <HeaderRoundButton
@@ -243,7 +251,14 @@ export const SubScreenHeader: React.FC<SubScreenHeaderProps> = ({
         size={20}
       />
       <View style={controlStyles.sbarTitleCol}>
-        <Text style={[controlStyles.sbarTitle, { color: colors.ink }]} numberOfLines={1}>
+        <Text
+          style={[
+            controlStyles.sbarTitle,
+            layout.isCompact && { fontSize: 22, lineHeight: 26 },
+            { color: colors.ink },
+          ]}
+          numberOfLines={1}
+        >
           {title}
         </Text>
         {!!subtitle && (
@@ -258,7 +273,7 @@ export const SubScreenHeader: React.FC<SubScreenHeaderProps> = ({
 
   if (!showDivider) {
     return (
-      <View accessibilityRole="header" style={controlStyles.sbarWrapper}>
+      <View accessibilityRole="header" style={[controlStyles.sbarWrapper, responsiveRow]}>
         {headerContent}
       </View>
     );
@@ -272,6 +287,7 @@ export const SubScreenHeader: React.FC<SubScreenHeaderProps> = ({
       accessibilityRole="header"
       style={[
         controlStyles.sbarWrapper,
+        responsiveRow,
         {
           borderBottomWidth: StyleSheet.hairlineWidth,
           borderBottomColor: colors.glassStroke,

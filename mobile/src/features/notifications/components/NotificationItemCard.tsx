@@ -24,7 +24,7 @@ function getDomainIcon(domain: string): string {
   return 'notifications-none';
 }
 
-export const NotificationItemCard: React.FC<NotificationItemCardProps> = ({
+export const NotificationItemCard: React.FC<NotificationItemCardProps> = React.memo(({
   item,
   busy = false,
   onAction,
@@ -130,7 +130,7 @@ export const NotificationItemCard: React.FC<NotificationItemCardProps> = ({
       )}
     </VitoGlassSurface>
   );
-};
+});
 
 const styles = StyleSheet.create({
   card: {

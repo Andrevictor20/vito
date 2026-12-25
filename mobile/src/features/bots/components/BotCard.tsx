@@ -24,7 +24,7 @@ export interface BotCardProps {
   resolvingId?: string | null;
 }
 
-export const BotCard: React.FC<BotCardProps> = ({
+export const BotCard: React.FC<BotCardProps> = React.memo(({
   bot,
   onPress,
   onToggle,
@@ -215,7 +215,7 @@ export const BotCard: React.FC<BotCardProps> = ({
     </TouchableOpacity>
     </VitoGlassSurface>
   );
-};
+});
 
 const styles = StyleSheet.create({
   cardWrap: {

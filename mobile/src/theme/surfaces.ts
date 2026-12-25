@@ -118,10 +118,10 @@ export function getLiquidGlassTokens(isDark: boolean, variant: GlassVariant): Li
 export function getFloatingSurfaceShadow(isDark: boolean): ViewStyle {
   return {
     shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: isDark ? 0.55 : 0.13,
-    shadowRadius: isDark ? 24 : 18,
-    elevation: isDark ? 8 : 4,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: isDark ? 0.35 : 0.08,
+    shadowRadius: isDark ? 12 : 10,
+    elevation: isDark ? 3 : 2,
   };
 }
 
@@ -133,10 +133,10 @@ export function getDockGlassStyle(isDark: boolean): ViewStyle {
     borderWidth: 1,
     borderColor: palette.glassStroke,
     shadowColor: '#000000',
-    shadowOffset: { width: 0, height: isDark ? 12 : 10 },
-    shadowOpacity: isDark ? 0.55 : 0.11,
-    shadowRadius: isDark ? 36 : 32,
-    elevation: isDark ? 12 : 8,
+    shadowOffset: { width: 0, height: isDark ? 8 : 6 },
+    shadowOpacity: isDark ? 0.42 : 0.09,
+    shadowRadius: isDark ? 20 : 16,
+    elevation: isDark ? 6 : 4,
   };
 }
 

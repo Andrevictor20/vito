@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Platform,
   Pressable,
   Text,
   type PressableProps,
@@ -69,13 +70,15 @@ export function useStaggeredEntrance(index: number, enabled = true, replayKey = 
       return;
     }
     cancelAnimation(progress);
-    const delayMs = enterCount <= 1 ? getStaggerDelayMs(index) : 0;
-    progress.value = enterCount <= 1 ? 0 : 0.88;
+    const isAndroid = Platform.OS === 'android';
+    const rawDelay = enterCount <= 1 ? getStaggerDelayMs(index) : 0;
+    const delayMs = isAndroid ? Math.min(rawDelay, 60) : rawDelay;
+    progress.value = enterCount <= 1 ? (isAndroid ? 0.86 : 0) : 0.92;
     const anim =
-      enterCount <= 1
+      enterCount <= 1 && !isAndroid
         ? withSpring(1, springs.entrance)
         : withTiming(1, {
-            duration: 180,
+            duration: isAndroid ? 160 : 180,
             easing: Easing.bezier(
               MOTION_CURVES.q[0],
               MOTION_CURVES.q[1],
@@ -147,16 +150,23 @@ export function useCountUp(
       return;
     }
 
+    const isAndroid = Platform.OS === 'android';
+    const effDuration = isAndroid ? Math.min(durationMs, 420) : durationMs;
     let rafId = 0;
     let timerId: ReturnType<typeof setTimeout> | null = null;
-    setDisplay(formatCountUpValue(0, decimals, locale));
+    let lastEmit = 0;
+    setDisplay(formatCountUpValue(isAndroid ? absTarget * 0.5 : 0, decimals, locale));
 
     const startAnimation = () => {
       const start = Date.now();
       const tick = () => {
-        const elapsed = Date.now() - start;
-        const p = Math.min(1, elapsed / durationMs);
-        setDisplay(formatCountUpValue(computeCountUpValue(absTarget, p), decimals, locale));
+        const now = Date.now();
+        const elapsed = now - start;
+        const p = Math.min(1, elapsed / effDuration);
+        if (p >= 1 || now - lastEmit >= 32) {
+          lastEmit = now;
+          setDisplay(formatCountUpValue(computeCountUpValue(absTarget, p), decimals, locale));
+        }
         if (p < 1) {
           rafId = requestAnimationFrame(tick);
         }

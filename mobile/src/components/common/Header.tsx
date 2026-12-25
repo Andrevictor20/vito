@@ -16,6 +16,7 @@ import { PressableScale } from '../../theme/vitoMotion';
 import { useTheme } from '../../context/ThemeContext';
 import { tabNavigationBus } from '../../services/dataSync';
 import { GlassActionGroup, VitoGlassSurface } from '../glass';
+import { useResponsiveLayout } from '../../utils/device/responsiveLayout';
 import type { MainTabType } from '../../utils/navigation/pagerNavigation';
 import {
   HeaderIconButton,
@@ -107,6 +108,7 @@ export const Header: React.FC<HeaderProps> = ({
   hasActiveFilters = false,
 }) => {
   const { colors, isDark } = useTheme();
+  const layout = useResponsiveLayout();
   const [internalSearchOpen, setInternalSearchOpen] = useState(false);
   const [internalQuery, setInternalQuery] = useState('');
 
@@ -114,7 +116,9 @@ export const Header: React.FC<HeaderProps> = ({
   const isSearching = isSearchControlled ? searchOpen : internalSearchOpen;
 
   const handleToggleSearch = () => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    if (Platform.OS !== 'android') {
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    }
     if (onToggleSearch) {
       onToggleSearch();
     } else {
@@ -152,6 +156,7 @@ export const Header: React.FC<HeaderProps> = ({
       <Text
         style={[
           styles.h1Title,
+          layout.isCompact && { fontSize: 27, lineHeight: 30, letterSpacing: -0.8 },
           centered && styles.titleCenter,
           { color: colors.ink },
         ]}
@@ -387,9 +392,16 @@ export const Header: React.FC<HeaderProps> = ({
     </>
   );
 
+  const responsiveHeaderPad = {
+    paddingHorizontal: layout.gutter,
+    width: '100%' as const,
+    maxWidth: layout.contentMaxWidth,
+    alignSelf: 'center' as const,
+  };
+
   if (!showDivider) {
     return (
-      <View accessibilityRole="header" style={styles.headerWrapper}>
+      <View accessibilityRole="header" style={[styles.headerWrapper, responsiveHeaderPad]}>
         {headerBody}
       </View>
     );
@@ -405,13 +417,14 @@ export const Header: React.FC<HeaderProps> = ({
       accessibilityRole="header"
       style={[
         styles.headerWrapper,
+        { paddingHorizontal: 0 },
         {
           borderBottomColor: colors.glassStroke,
           borderBottomWidth: StyleSheet.hairlineWidth,
         },
       ]}
     >
-      {headerBody}
+      <View style={responsiveHeaderPad}>{headerBody}</View>
     </VitoGlassSurface>
   );
 };

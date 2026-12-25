@@ -49,7 +49,9 @@ export const CompletedAccordion: React.FC<CompletedAccordionProps> = ({
   if (completedRows.length === 0) return null;
 
   const toggleOpen = () => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    if (Platform.OS !== 'android') {
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    }
     hapticFeedback.selection();
     setIsOpen((prev) => !prev);
   };

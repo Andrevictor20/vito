@@ -1,4 +1,5 @@
 import React from 'react';
+import { PixelRatio } from 'react-native';
 import {
   Canvas,
   Circle,
@@ -128,8 +129,9 @@ export const MascotSkiaCanvas: React.FC<MascotSkiaCanvasProps> = ({
   const showDefaultEyes = !showHappyEyes && !showSleepingEyes;
   const colorKey = `${c.fill}|${c.stroke}|${c.eyes}|${c.bowtie}|${c.hat}|${c.band}`;
 
+  const dprKey = `${colorKey}-${PixelRatio.get().toFixed(2)}`;
   return (
-    <Canvas key={colorKey} style={{ width: size, height: size }}>
+    <Canvas key={dprKey} style={{ width: size, height: size }}>
       <Group transform={[{ scale: scaleFactor }]}>
         <Group origin={vec(250, 280)} transform={wholeTransform}>
           {!isCompact && resolvedState === 'happy' ? (

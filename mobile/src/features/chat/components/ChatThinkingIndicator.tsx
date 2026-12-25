@@ -1,5 +1,16 @@
-import React, { useEffect, useRef } from 'react';
-import { StyleSheet, View, Text, Animated, Easing } from 'react-native';
+import React, { useEffect } from 'react';
+import { StyleSheet, View, Text } from 'react-native';
+import Animated, {
+  Easing,
+  cancelAnimation,
+  interpolate,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { useTheme } from '../../../context/ThemeContext';
 
@@ -26,73 +37,58 @@ function SparkleIcon({ color, size = 14 }: { color: string; size?: number }) {
  * - Estado sóbrio e contínuo com "Pensando..." discreto.
  * - Onda suave e fluida de 3 pontos com interpolação de escala e translação vertical a 60fps.
  */
-export const ChatThinkingIndicator: React.FC = () => {
-  const { colors } = useTheme();
-
-  // Animação de respiração orgânica da fagulha (pulso suave)
-  const pulseAnim = useRef(new Animated.Value(0.7)).current;
-
-  // Animações dos 3 pontos ondulantes (staggered wave)
-  const dot1 = useRef(new Animated.Value(0)).current;
-  const dot2 = useRef(new Animated.Value(0)).current;
-  const dot3 = useRef(new Animated.Value(0)).current;
+const ThinkingDot: React.FC<{ color: string; delay: number }> = ({ color, delay }) => {
+  const progress = useSharedValue(0);
 
   useEffect(() => {
-    // 1. Pulso suave e contínuo da fagulha
-    const pulseLoop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulseAnim, {
-          toValue: 1,
-          duration: 1000,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulseAnim, {
-          toValue: 0.6,
-          duration: 1000,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-      ])
+    progress.value = withDelay(
+      delay,
+      withRepeat(
+        withSequence(
+          withTiming(1, { duration: 420, easing: Easing.out(Easing.cubic) }),
+          withTiming(0, { duration: 420, easing: Easing.in(Easing.cubic) }),
+          withDelay(Math.max(0, 420 - delay), withTiming(0, { duration: 0 }))
+        ),
+        -1,
+        false
+      )
     );
-    pulseLoop.start();
+    return () => cancelAnimation(progress);
+  }, [delay, progress]);
 
-    // 2. Onda contínua e calma dos 3 pontos (60fps)
-    const createDotAnimation = (anim: Animated.Value, delay: number) =>
-      Animated.loop(
-        Animated.sequence([
-          Animated.delay(delay),
-          Animated.timing(anim, {
-            toValue: 1,
-            duration: 420,
-            easing: Easing.out(Easing.cubic),
-            useNativeDriver: true,
-          }),
-          Animated.timing(anim, {
-            toValue: 0,
-            duration: 420,
-            easing: Easing.in(Easing.cubic),
-            useNativeDriver: true,
-          }),
-          Animated.delay(Math.max(0, 420 - delay)),
-        ])
-      );
+  const dotStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(progress.value, [0, 1], [0.35, 1]),
+    transform: [
+      { translateY: interpolate(progress.value, [0, 1], [0, -4]) },
+      { scale: interpolate(progress.value, [0, 1], [0.85, 1.15]) },
+    ],
+  }));
 
-    const wave1 = createDotAnimation(dot1, 0);
-    const wave2 = createDotAnimation(dot2, 160);
-    const wave3 = createDotAnimation(dot3, 320);
+  return <Animated.View style={[styles.dot, { backgroundColor: color }, dotStyle]} />;
+};
 
-    wave1.start();
-    wave2.start();
-    wave3.start();
+export const ChatThinkingIndicator: React.FC = () => {
+  const { colors } = useTheme();
+  const pulse = useSharedValue(0.7);
 
-    return () => {
-      pulseLoop.stop();
-      wave1.stop();
-      wave2.stop();
-      wave3.stop();
-    };
-  }, [pulseAnim, dot1, dot2, dot3]);
+  useEffect(() => {
+    pulse.value = withRepeat(
+      withSequence(
+        withTiming(1, { duration: 1000, easing: Easing.inOut(Easing.ease) }),
+        withTiming(0.6, { duration: 1000, easing: Easing.inOut(Easing.ease) })
+      ),
+      -1,
+      false
+    );
+    return () => cancelAnimation(pulse);
+  }, [pulse]);
+
+  const sparkleStyle = useAnimatedStyle(() => ({
+    opacity: pulse.value,
+    transform: [{ scale: pulse.value }],
+  }));
+
+  const dotColor = colors.primary || colors.ink;
 
   return (
     <View
@@ -101,52 +97,16 @@ export const ChatThinkingIndicator: React.FC = () => {
       accessibilityRole="progressbar"
       accessibilityLabel="Vito está pensando"
     >
-      {/* Ícone de fagulha com respiração orgânica */}
-      <Animated.View
-        style={[
-          styles.sparkleWrapper,
-          {
-            transform: [{ scale: pulseAnim }],
-            opacity: pulseAnim,
-          },
-        ]}
-      >
-        <SparkleIcon color={colors.primary || colors.ink} size={14} />
+      <Animated.View style={[styles.sparkleWrapper, sparkleStyle]}>
+        <SparkleIcon color={dotColor} size={14} />
       </Animated.View>
 
-      {/* Três pontos ondulantes (fluid wave dots) */}
       <View style={styles.dotsRow}>
-        {[dot1, dot2, dot3].map((anim, idx) => {
-          const translateY = anim.interpolate({
-            inputRange: [0, 1],
-            outputRange: [0, -4],
-          });
-          const opacity = anim.interpolate({
-            inputRange: [0, 1],
-            outputRange: [0.35, 1],
-          });
-          const scale = anim.interpolate({
-            inputRange: [0, 1],
-            outputRange: [0.85, 1.15],
-          });
-
-          return (
-            <Animated.View
-              key={idx}
-              style={[
-                styles.dot,
-                {
-                  backgroundColor: colors.primary || colors.ink,
-                  opacity,
-                  transform: [{ translateY }, { scale }],
-                },
-              ]}
-            />
-          );
-        })}
+        <ThinkingDot color={dotColor} delay={0} />
+        <ThinkingDot color={dotColor} delay={160} />
+        <ThinkingDot color={dotColor} delay={320} />
       </View>
 
-      {/* Texto sóbrio e calmo constante */}
       <Text
         style={[
           styles.phraseText,

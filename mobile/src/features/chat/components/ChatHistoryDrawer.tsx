@@ -200,13 +200,14 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
     <Modal visible={mounted} transparent animationType="none" statusBarTranslucent onRequestClose={onClose}>
       <View style={styles.root}>
         <Animated.View style={[StyleSheet.absoluteFill, backdropStyle]}>
-          <BlurView
-            intensity={20}
-            tint={isDark ? 'dark' : 'light'}
-            experimentalBlurMethod="dimezisBlurView"
-            style={StyleSheet.absoluteFill}
-          />
-          <View style={styles.backdrop} />
+          {Platform.OS === 'ios' ? (
+            <BlurView
+              intensity={20}
+              tint={isDark ? 'dark' : 'light'}
+              style={StyleSheet.absoluteFill}
+            />
+          ) : null}
+          <View style={[styles.backdrop, Platform.OS === 'android' && { backgroundColor: 'rgba(0, 0, 0, 0.48)' }]} />
           <TouchableOpacity
             style={StyleSheet.absoluteFill}
             activeOpacity={1}

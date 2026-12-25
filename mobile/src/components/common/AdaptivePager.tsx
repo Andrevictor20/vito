@@ -7,7 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { type LayoutChangeEvent, StyleSheet, View } from 'react-native';
+import { type LayoutChangeEvent, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, {
   Easing,
   Extrapolation,
@@ -151,8 +151,19 @@ const PagerPage: React.FC<PagerPageProps> = ({
 export const AdaptivePager = forwardRef<AdaptivePagerRef, AdaptivePagerProps>(
   ({ initialPage = 0, scrollEnabled = true, onPageSelected, progressSV, children, style }, ref) => {
     const reduceMotion = useReduceMotion();
+    const { width: windowWidth } = useWindowDimensions();
     const count = React.Children.count(children);
     const [activeIndex, setActiveIndex] = useState(initialPage);
+    const [visited, setVisited] = useState<Set<number>>(() => new Set([initialPage]));
+
+    useEffect(() => {
+      setVisited((prev) => {
+        if (prev.has(activeIndex)) return prev;
+        const next = new Set(prev);
+        next.add(activeIndex);
+        return next;
+      });
+    }, [activeIndex]);
 
     const internalProgress = useSharedValue(initialPage);
     const pageProgress = progressSV ?? internalProgress;
@@ -163,7 +174,7 @@ export const AdaptivePager = forwardRef<AdaptivePagerRef, AdaptivePagerProps>(
     const jumpToIndex = useSharedValue(-1);
     const jumpProgress = useSharedValue(1);
     const jumpDir = useSharedValue(1);
-    const widthSV = useSharedValue(390);
+    const widthSV = useSharedValue(windowWidth > 0 ? windowWidth : 390);
     const activeSV = useSharedValue(initialPage);
 
     const activeRef = useRef(initialPage);
@@ -172,6 +183,12 @@ export const AdaptivePager = forwardRef<AdaptivePagerRef, AdaptivePagerProps>(
       (nextIndex: number) => {
         if (nextIndex < 0 || nextIndex >= count || nextIndex === activeRef.current) return;
         activeRef.current = nextIndex;
+        setVisited((prev) => {
+          if (prev.has(nextIndex)) return prev;
+          const next = new Set(prev);
+          next.add(nextIndex);
+          return next;
+        });
         setActiveIndex(nextIndex);
         onPageSelected?.(nextIndex);
       },
@@ -186,6 +203,12 @@ export const AdaptivePager = forwardRef<AdaptivePagerRef, AdaptivePagerProps>(
         const delta = Math.abs(nextIndex - previous);
         activeRef.current = nextIndex;
         activeSV.value = nextIndex;
+        setVisited((prev) => {
+          if (prev.has(nextIndex)) return prev;
+          const next = new Set(prev);
+          next.add(nextIndex);
+          return next;
+        });
         setActiveIndex(nextIndex);
         onPageSelected?.(nextIndex);
 
@@ -212,7 +235,7 @@ export const AdaptivePager = forwardRef<AdaptivePagerRef, AdaptivePagerProps>(
 
         const [qx1, qy1, qx2, qy2] = MOTION_CURVES.q;
         jumpProgress.value = withTiming(1, {
-          duration: 290,
+          duration: 210,
           easing: Easing.bezier(qx1, qy1, qx2, qy2),
         });
       },
@@ -336,7 +359,7 @@ export const AdaptivePager = forwardRef<AdaptivePagerRef, AdaptivePagerProps>(
               jumpDir={jumpDir}
               widthSV={widthSV}
             >
-              {child}
+              {visited.has(index) ? child : null}
             </PagerPage>
           ))}
         </View>

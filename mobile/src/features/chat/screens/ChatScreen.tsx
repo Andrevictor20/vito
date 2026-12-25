@@ -39,6 +39,8 @@ import { pagerSwipeLockBus } from '../../../services/dataSync';
 import type { ChatMessage, TimeSlot } from '../../../types';
 import { pickWelcomeGreeting } from '../utils/chatGreetings';
 import { resolveKeyboardHeight } from '../../../utils/device/keyboardHeight';
+import { useResponsiveLayout } from '../../../utils/device/responsiveLayout';
+import { getDeviceTierProfile } from '../../../utils/device/deviceTier';
 import { styles } from './ChatScreen.styles';
 
 let ImagePickerModule: typeof import('expo-image-picker') | null = null;
@@ -65,6 +67,8 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
   ({ onDataChanged, onKeyboardStateChange, onLoadingStateChange }, ref) => {
     const { user } = useAuth();
     const { colors } = useTheme();
+    const layout = useResponsiveLayout();
+    const deviceTier = React.useMemo(() => getDeviceTierProfile(), []);
     const firstName = user?.name ? user.name.split(' ')[0] : 'Usuário';
     const {
       messages,
@@ -354,8 +358,18 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
           contentContainerStyle={[
             styles.messagesList,
             messages.length === 0 && styles.emptyMessagesList,
-            { paddingBottom: isKeyboardOpen ? 28 : 12 },
+            {
+              width: '100%',
+              maxWidth: layout.contentMaxWidth,
+              alignSelf: 'center',
+              paddingHorizontal: layout.gutter,
+              paddingBottom: isKeyboardOpen ? 28 : 12,
+            },
           ]}
+          removeClippedSubviews={Platform.OS === 'android'}
+          initialNumToRender={deviceTier.listInitialNumToRender}
+          maxToRenderPerBatch={deviceTier.listMaxToRenderPerBatch}
+          windowSize={deviceTier.listWindowSize}
           keyboardShouldPersistTaps="handled"
           scrollEventThrottle={32}
           onScroll={(e) => {

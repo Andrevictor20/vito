@@ -10,6 +10,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { MOTION_CURVES, MOTION_DURATIONS, VFX_COLORS } from './motion';
+import { getDeviceTierProfile } from '../utils/device/deviceTier';
 import { useReduceMotion } from './useReduceMotion';
 
 export interface ThemeRevealPayload {
@@ -230,19 +231,18 @@ const VfxParticle: React.FC<{
 const VfxBurstNode: React.FC<{ x: number; y: number }> = ({ x, y }) => {
   const ringAnim = useSharedValue(0);
   const particleAnim = useSharedValue(0);
-  const vectors = useMemo(
-    () =>
-      Array.from({ length: 12 }, (_, i) => {
-        const angle = (i / 12) * Math.PI * 2 + (i % 3) * 0.12;
-        const dist = 28 + (i % 4) * 7;
-        return {
-          dx: Math.cos(angle) * dist,
-          dy: Math.sin(angle) * dist,
-          color: VFX_COLORS[i % VFX_COLORS.length],
-        };
-      }),
-    []
-  );
+  const vectors = useMemo(() => {
+    const count = getDeviceTierProfile().vfxParticleCount;
+    return Array.from({ length: count }, (_, i) => {
+      const angle = (i / count) * Math.PI * 2 + (i % 3) * 0.12;
+      const dist = 28 + (i % 4) * 7;
+      return {
+        dx: Math.cos(angle) * dist,
+        dy: Math.sin(angle) * dist,
+        color: VFX_COLORS[i % VFX_COLORS.length],
+      };
+    });
+  }, []);
 
   useEffect(() => {
     ringAnim.value = withTiming(1, {

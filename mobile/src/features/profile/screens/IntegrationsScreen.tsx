@@ -16,6 +16,7 @@ import { useNavigation } from '@react-navigation/native';
 import { HeaderRoundButton, SubScreenHeader } from '../../../components/common/Header';
 import { AmbientGlassWash, VitoGlassSurface } from '../../../components/glass';
 import { useTheme } from '../../../context/ThemeContext';
+import { getCenteredContentStyle, useResponsiveLayout } from '../../../utils/device/responsiveLayout';
 import { api } from '../../../services/api';
 import {
   EMPTY_COMPOSIO_CATALOG,
@@ -56,6 +57,7 @@ interface IntegrationItem {
 
 export const IntegrationsScreen: React.FC = () => {
   const { colors } = useTheme();
+  const layout = useResponsiveLayout();
   const navigation = useNavigation();
   const [query, setQuery] = useState('');
   const initialSnap = getCachedIntegrationsSnapshotSync();
@@ -241,7 +243,7 @@ export const IntegrationsScreen: React.FC = () => {
       />
 
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, getCenteredContentStyle(layout)]}
         keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={() => void loadStatuses(true)} tintColor={colors.ink} />

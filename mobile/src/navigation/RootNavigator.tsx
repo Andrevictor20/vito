@@ -1,5 +1,5 @@
 import React from 'react';
-import { Easing, View } from 'react-native';
+import { Easing, Platform, View } from 'react-native';
 import {
   createStackNavigator,
   type StackCardStyleInterpolator,
@@ -85,12 +85,12 @@ const vitoCardInterpolator: StackCardStyleInterpolator = ({ current, next, closi
 
 const OPEN_SPEC = {
   animation: 'timing',
-  config: { duration: 380, easing: Easing.bezier(0.22, 1, 0.36, 1) },
+  config: { duration: 260, easing: Easing.bezier(0.22, 1, 0.36, 1) },
 } as const;
 
 const CLOSE_SPEC = {
   animation: 'timing',
-  config: { duration: 320, easing: Easing.bezier(0.22, 1, 0.36, 1) },
+  config: { duration: 220, easing: Easing.bezier(0.22, 1, 0.36, 1) },
 } as const;
 
 // MOB-02: AuthStack pública separada da área autenticada (MainTabs + sub-telas v5).
@@ -102,7 +102,7 @@ export const RootNavigator: React.FC<RootNavigatorProps> = ({ serverUrl, onToggl
     headerShown: false,
     animationEnabled: true,
     gestureEnabled: false,
-    detachPreviousScreen: false,
+    detachPreviousScreen: Platform.OS === 'android',
     cardStyleInterpolator: vitoCardInterpolator,
     transitionSpec: { open: OPEN_SPEC, close: CLOSE_SPEC },
     cardStyle: { backgroundColor: colors.bg },

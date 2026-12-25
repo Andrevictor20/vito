@@ -15,6 +15,7 @@ import { useNavigation } from '@react-navigation/native';
 import { tokens } from '../../../theme/tokens';
 import { useTheme } from '../../../context/ThemeContext';
 import { hapticFeedback } from '../../../theme/motion';
+import { getCenteredContentStyle, useResponsiveLayout } from '../../../utils/device/responsiveLayout';
 import { api } from '../../../services/api';
 import { dataSync } from '../../../services/dataSync';
 import { notificationsInboxStore } from '../services/notificationsInboxStore';
@@ -36,6 +37,7 @@ import { getTaskBucket } from '../../tasks/utils/taskBuckets';
 export const NotificationsScreen: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
   const { colors } = useTheme();
   const navigation = useNavigation();
+  const layout = useResponsiveLayout();
   const [items, setItems] = useState<InboxNotification[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -289,7 +291,7 @@ export const NotificationsScreen: React.FC<{ onBack?: () => void }> = ({ onBack 
       </View>
 
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, getCenteredContentStyle(layout)]}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

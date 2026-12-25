@@ -1,6 +1,6 @@
-import React, { useId } from 'react';
+import React from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../context/ThemeContext';
 
 export type FadeEdge = 'top' | 'bottom' | 'left' | 'right';
@@ -32,11 +32,14 @@ export const ScrollEdgeFade: React.FC<ScrollEdgeFadeProps> = ({
   style,
 }) => {
   const { colors } = useTheme();
-  const uid = useId().replace(/:/g, '');
-  const gradId = `vitoEdgeFade_${edge}_${uid}`;
   const fadeColor = color ?? colors.bg;
   const coords = EDGE_COORDS[edge];
   const isStartOpaque = edge === 'top' || edge === 'left';
+  const start = { x: Number(coords.x1), y: Number(coords.y1) };
+  const end = { x: Number(coords.x2), y: Number(coords.y2) };
+  const gradColors: readonly [string, string] = isStartOpaque
+    ? [fadeColor, 'transparent']
+    : ['transparent', fadeColor];
 
   const posStyle: ViewStyle =
     edge === 'bottom'
@@ -48,29 +51,8 @@ export const ScrollEdgeFade: React.FC<ScrollEdgeFadeProps> = ({
           : { top: 0, bottom: 0, left: 0, width: size };
 
   return (
-    <View pointerEvents="none" style={[styles.base, posStyle, style]}>
-      <Svg width="100%" height="100%" preserveAspectRatio="none">
-        <Defs>
-          <LinearGradient id={gradId} x1={coords.x1} y1={coords.y1} x2={coords.x2} y2={coords.y2}>
-            <Stop
-              offset="0"
-              stopColor={fadeColor}
-              stopOpacity={isStartOpaque ? String(maxOpacity) : '0'}
-            />
-            <Stop
-              offset="0.55"
-              stopColor={fadeColor}
-              stopOpacity={String(Number((maxOpacity * 0.42).toFixed(2)))}
-            />
-            <Stop
-              offset="1"
-              stopColor={fadeColor}
-              stopOpacity={isStartOpaque ? '0' : String(maxOpacity)}
-            />
-          </LinearGradient>
-        </Defs>
-        <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${gradId})`} />
-      </Svg>
+    <View pointerEvents="none" style={[styles.base, posStyle, { opacity: maxOpacity }, style]}>
+      <LinearGradient colors={gradColors} start={start} end={end} style={StyleSheet.absoluteFill} />
     </View>
   );
 };

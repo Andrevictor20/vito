@@ -16,6 +16,7 @@ import { SmartActionSheetModal } from '../../../components/ui/SmartActionSheetMo
 import { buildBookingSmartActions } from '../../../utils/formatting/smartActionBuilders';
 import { bookingStyles as styles } from './BookingScreen.styles';
 import { copyToClipboard } from '../../../utils/device/clipboard';
+import { useResponsiveLayout } from '../../../utils/device/responsiveLayout';
 import { useBookingData } from '../hooks/useBookingData';
 
 const extractBookingUsername = (types: BookingType[]): string => {
@@ -42,6 +43,7 @@ export const BookingScreen: React.FC<BookingScreenProps> = ({
   const { colors, isDark } = useTheme();
   const { user: authUser } = useAuth();
   const navigation = useNavigation();
+  const layout = useResponsiveLayout();
   const firstCreateRender = React.useRef(true);
 
   const [activeTab, setActiveTab] = useState<BookingTabKey>('links');
@@ -201,6 +203,7 @@ export const BookingScreen: React.FC<BookingScreenProps> = ({
         />
       )}
 
+      <View style={{ flex: 1, width: '100%', maxWidth: layout.contentMaxWidth, alignSelf: 'center' }}>
       <BookingSegmentedControl
         activeTab={activeTab}
         linksCount={linksCount}
@@ -240,6 +243,7 @@ export const BookingScreen: React.FC<BookingScreenProps> = ({
       )}
 
       {renderActionSheet()}
+      </View>
     </View>
   );
 };

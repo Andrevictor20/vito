@@ -56,7 +56,7 @@ export function groupTransactionsByDay(
   return groups;
 }
 
-export const RecentTransactionsList: React.FC<RecentTransactionsListProps> = ({
+export const RecentTransactionsList: React.FC<RecentTransactionsListProps> = React.memo(({
   transactions,
   isPrivacyHidden,
   onViewAll,
@@ -242,7 +242,7 @@ export const RecentTransactionsList: React.FC<RecentTransactionsListProps> = ({
       </VitoGlassSurface>
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   container: {

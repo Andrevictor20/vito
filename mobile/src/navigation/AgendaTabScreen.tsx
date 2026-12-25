@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { View, StyleSheet, DeviceEventEmitter } from 'react-native';
+import { View, StyleSheet, DeviceEventEmitter, Platform } from 'react-native';
 import Animated, {
   Easing,
   Extrapolation,
@@ -25,6 +25,7 @@ import { useHomeDataContext } from './HomeDataProvider';
 import { useTheme } from '../context/ThemeContext';
 import { SectionTransition } from '../components/common/SectionTransition';
 import { useReduceMotion } from '../theme/vitoMotion';
+import { getCenteredContentStyle, useResponsiveLayout } from '../utils/device/responsiveLayout';
 import { chatPromptBus } from '../services/dataSync';
 import {
   AgendaFilterState,
@@ -66,6 +67,7 @@ export const AgendaTabScreen: React.FC<AgendaTabScreenProps> = ({
   const home = useHomeDataContext();
   const { colors } = useTheme();
   const reduceMotion = useReduceMotion();
+  const layout = useResponsiveLayout();
   const [internalSubTab, setInternalSubTab] = useState<PlanosSubTab>('day');
   const activeSubTab = controlledSubTab ?? internalSubTab;
   const setSubTab = useCallback(
@@ -91,9 +93,9 @@ export const AgendaTabScreen: React.FC<AgendaTabScreenProps> = ({
     }
     const [x1, y1, x2, y2] = MOTION_CURVES.q;
     cancelAnimation(subTabFade);
-    subTabFade.value = 0;
+    subTabFade.value = Platform.OS === 'android' ? 0.88 : 0;
     subTabFade.value = withTiming(1, {
-      duration: 260,
+      duration: Platform.OS === 'android' ? 160 : 240,
       easing: Easing.bezier(x1, y1, x2, y2),
     });
     return () => cancelAnimation(subTabFade);
@@ -232,7 +234,7 @@ export const AgendaTabScreen: React.FC<AgendaTabScreenProps> = ({
       />
 
       {/* Switcher Dia · Tarefas · Booking (LiquidSegmentedControl unificado com Rotinas) */}
-      <View style={styles.switcherWrap}>
+      <View style={[styles.switcherWrap, getCenteredContentStyle(layout)]}>
         <LiquidSegmentedControl
           options={PLANOS_SUBTABS}
           value={activeSubTab}

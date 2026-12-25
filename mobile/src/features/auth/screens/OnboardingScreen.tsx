@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AccessibilityInfo,
+  Platform,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -29,6 +30,7 @@ import { MOTION_CURVES, hapticFeedback, springs } from '../../../theme/motion'
 import { PressableScale } from '../../../theme/vitoMotion'
 import { VitoGlassSurface } from '../../../components/glass'
 import { MascotVectorRig } from '../../../components/mascot/MascotVectorRig'
+import { useResponsiveLayout } from '../../../utils/device/responsiveLayout'
 import {
   clampWithRubberBand,
   resolveSwipeTargetIndex,
@@ -79,10 +81,12 @@ const RiseText: React.FC<{
       v.value = 1
       return
     }
-    v.value = 0
+    v.value = Platform.OS === 'android' ? 0.85 : 0
     v.value = withDelay(
-      delay,
-      withSpring(1, springs.entrance),
+      Platform.OS === 'android' ? Math.min(delay, 60) : delay,
+      Platform.OS === 'android'
+        ? withTiming(1, { duration: 180, easing: Easing.out(Easing.cubic) })
+        : withSpring(1, springs.entrance),
     )
     return () => cancelAnimation(v)
   }, [active, delay, reduceMotion, v])
@@ -98,18 +102,30 @@ const RiseText: React.FC<{
   return <Animated.Text style={[...style, animStyle]}>{children}</Animated.Text>
 }
 
-/** .ob-dots button: largura 7 -> 24 com mola física (Reanimated 4 UI thread). */
+/** .ob-dots button: escala horizontal na GPU (sem reflow de layout em Android fraco). */
 const Dot: React.FC<{ active: boolean; on: string; off: string }> = ({ active, on, off }) => {
-  const w = useSharedValue(active ? 24 : 7)
+  const s = useSharedValue(active ? 1 : 0.3)
   useEffect(() => {
-    cancelAnimation(w)
-    w.value = withSpring(active ? 24 : 7, springs.liquidTab)
-    return () => cancelAnimation(w)
-  }, [active, w])
+    cancelAnimation(s)
+    s.value =
+      Platform.OS === 'android'
+        ? withTiming(active ? 1 : 0.3, { duration: 160, easing: Easing.out(Easing.cubic) })
+        : withSpring(active ? 1 : 0.3, springs.liquidTab)
+    return () => cancelAnimation(s)
+  }, [active, s])
   const animStyle = useAnimatedStyle(() => ({
-    width: w.value,
+    transform: [{ scaleX: s.value }],
+    opacity: interpolate(s.value, [0.3, 1], [0.55, 1], Extrapolation.CLAMP),
   }))
-  return <Animated.View style={[styles.dot, { backgroundColor: active ? on : off }, animStyle]} />
+  return (
+    <Animated.View
+      style={[
+        styles.dot,
+        { width: active ? 22 : 10, backgroundColor: active ? on : off },
+        animStyle,
+      ]}
+    />
+  )
 }
 
 export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }) => {
@@ -117,6 +133,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
   const palette = loginPalette(isDark)
   const insets = useSafeAreaInsets()
   const { width } = useWindowDimensions()
+  const layout = useResponsiveLayout()
 
   const [index, setIndex] = useState(0)
   const [live, setLive] = useState(false)
@@ -318,7 +335,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
         rootExitStyle,
       ]}
     >
-      <View style={styles.topbar}>
+      <View style={[styles.topbar, { paddingHorizontal: layout.gutter, width: '100%', maxWidth: layout.isTablet ? 560 : undefined, alignSelf: 'center' }]}>
         <View style={styles.brand}>
           <MascotVectorRig size={36} state="blink" animated={!reduceMotion} />
           <Text style={[styles.brandName, { color: palette.ink }]}>vito</Text>
@@ -352,8 +369,8 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
             ]}
           >
             {ONBOARDING_SLIDES.map((slide, idx) => (
-              <View key={slide.id} style={[styles.slide, { width }]}>
-                <View style={styles.artContainer}>
+              <View key={slide.id} style={[styles.slide, { width, paddingHorizontal: layout.gutter }]}>
+                <View style={[styles.artContainer, layout.isTablet && { maxWidth: 460, alignSelf: 'center', width: '100%' }]}>
                   <OnboardingSlideArt
                     slideIndex={idx}
                     active={live && idx === index}
@@ -365,7 +382,12 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
                   active={live && idx === index}
                   delay={ONBOARDING_TITLE_DELAY_MS}
                   reduceMotion={reduceMotion}
-                  style={[styles.title, { color: palette.ink }]}
+                  style={[
+                    styles.title,
+                    layout.isCompact ? { fontSize: 26, lineHeight: 30 } : {},
+                    layout.isTablet ? { maxWidth: 460, alignSelf: 'center' } : {},
+                    { color: palette.ink },
+                  ]}
                 >
                   {slide.title}
                 </RiseText>
@@ -373,7 +395,11 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
                   active={live && idx === index}
                   delay={ONBOARDING_DESC_DELAY_MS}
                   reduceMotion={reduceMotion}
-                  style={[styles.description, { color: palette.muted }]}
+                  style={[
+                    styles.description,
+                    layout.isTablet ? { maxWidth: 440, alignSelf: 'center' } : {},
+                    { color: palette.muted },
+                  ]}
                 >
                   {slide.description}
                 </RiseText>
@@ -383,7 +409,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
         </View>
       </GestureDetector>
 
-      <View style={styles.footer}>
+      <View style={[styles.footer, { paddingHorizontal: layout.gutter, width: '100%', maxWidth: layout.isTablet ? 520 : undefined, alignSelf: 'center' }]}>
         <View style={styles.dotsCenter}>
           <VitoGlassSurface variant="chip" borderRadius={999} style={styles.dotsPill}>
             <View style={styles.dotsRow}>

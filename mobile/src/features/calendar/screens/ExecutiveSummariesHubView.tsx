@@ -23,6 +23,7 @@ import { SubScreenHeader, HeaderRoundButton } from '../../../components/common/H
 import { AmbientGlassWash, LiquidSegmentedControl } from '../../../components/glass';
 import { tokens } from '../../../theme/tokens';
 import { useTheme } from '../../../context/ThemeContext';
+import { getCenteredContentStyle, useResponsiveLayout } from '../../../utils/device/responsiveLayout';
 import { MOTION_CURVES, hapticFeedback } from '../../../theme/motion';
 import { useReduceMotion } from '../../../theme/vitoMotion';
 import { api } from '../../../services/api';
@@ -60,6 +61,7 @@ export const ExecutiveSummariesHubView: React.FC<ExecutiveSummariesHubViewProps>
   onOpenChatWithPrompt,
 }) => {
   const { colors, isDark } = useTheme();
+  const layout = useResponsiveLayout();
   const reduceMotion = useReduceMotion();
 
   const [horizon, setHorizon] = useState<SummaryHorizon>('daily');
@@ -229,7 +231,7 @@ export const ExecutiveSummariesHubView: React.FC<ExecutiveSummariesHubViewProps>
       />
 
       {/* Segmented Control Liquid Glass ("Diário", "Semanal", "Mensal") */}
-      <View style={styles.segWrapper}>
+      <View style={[styles.segWrapper, getCenteredContentStyle(layout)]}>
         <LiquidSegmentedControl
           options={HORIZON_OPTIONS}
           value={horizon}
@@ -241,7 +243,7 @@ export const ExecutiveSummariesHubView: React.FC<ExecutiveSummariesHubViewProps>
       <Animated.View style={horizonContentStyle}>
       <ScrollView
         style={styles.container}
-        contentContainerStyle={styles.contentContainer}
+        contentContainerStyle={[styles.contentContainer, getCenteredContentStyle(layout)]}
         keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl

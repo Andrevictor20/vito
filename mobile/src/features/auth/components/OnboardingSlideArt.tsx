@@ -7,7 +7,7 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native'
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg'
+import { LinearGradient } from 'expo-linear-gradient'
 import type { LoginPalette } from '../utils/loginPalette'
 import { VitoGlassSurface } from '../../../components/glass'
 import { MascotVectorRig } from '../../../components/mascot/MascotVectorRig'
@@ -58,16 +58,13 @@ export const OnboardingSlideArt: React.FC<OnboardingSlideArtProps> = ({
     return (
       <View style={styles.artWrap}>
         <Floaty active={active} reduceMotion={reduceMotion} ms={ONBOARDING_GLOW_FLOAT_MS} style={styles.glowOrb}>
-          <Svg width={270} height={270}>
-            <Defs>
-              <RadialGradient id="obGlow" cx="35%" cy="30%" r="95.5%" fx="35%" fy="30%">
-                <Stop offset="0" stopColor={palette.blue} stopOpacity="0.38" />
-                <Stop offset="0.55" stopColor={palette.purple} stopOpacity="0.26" />
-                <Stop offset="0.72" stopColor={palette.purple} stopOpacity="0" />
-              </RadialGradient>
-            </Defs>
-            <Rect x="0" y="0" width="270" height="270" fill="url(#obGlow)" />
-          </Svg>
+          <LinearGradient
+            colors={[palette.blue, palette.purple, 'transparent']}
+            locations={[0, 0.5, 1]}
+            start={{ x: 0.2, y: 0.15 }}
+            end={{ x: 0.85, y: 0.9 }}
+            style={{ width: 250, height: 250, borderRadius: 125, opacity: 0.28 }}
+          />
         </Floaty>
         <MascotVectorRig size={210} state="gentleman" animated={!reduceMotion && active} />
         {pill('Agenda', styles.pillLeft, 0)}

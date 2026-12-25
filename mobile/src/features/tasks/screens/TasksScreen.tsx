@@ -20,6 +20,7 @@ import { tokens } from '../../../theme/tokens';
 import { useTheme } from '../../../context/ThemeContext';
 import { hapticFeedback } from '../../../theme/motion';
 import { StaggerItem } from '../../../theme/vitoMotion';
+import { getCenteredContentStyle, useResponsiveLayout } from '../../../utils/device/responsiveLayout';
 import type { Todo } from '../../../types';
 import { TaskRow } from '../components/TaskRow';
 import { TaskListChips } from '../components/TaskListChips';
@@ -105,6 +106,7 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({
   searchOpen: externalSearchOpen,
 }) => {
   const { colors } = useTheme();
+  const layout = useResponsiveLayout();
   const [activeFilter] = useState<TaskFilterType>('all');
   const [selectedListId, setSelectedListId] = useState<string>('all');
   const [lists, setLists] = useState<TaskListDef[]>(DEFAULT_TASK_LISTS);
@@ -245,7 +247,9 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({
   );
 
   const toggleGroupCollapse = (bucket: TaskBucket) => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    if (Platform.OS !== 'android') {
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    }
     setCollapsedBuckets((prev) => ({ ...prev, [bucket]: !prev[bucket] }));
   };
 
@@ -296,7 +300,11 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({
 
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          getCenteredContentStyle(layout),
+          { paddingHorizontal: 0, paddingBottom: layout.dockClearance + 22 },
+        ]}
         keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl

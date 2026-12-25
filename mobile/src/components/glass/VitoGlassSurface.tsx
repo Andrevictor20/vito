@@ -63,32 +63,31 @@ export const VitoGlassSurface: React.FC<VitoGlassSurfaceProps> = ({
   const resolvedRadius = borderRadius ?? DEFAULT_RADIUS_BY_VARIANT[variant];
   const innerRadius = Math.max(0, resolvedRadius - 1);
   const intensity = intensityOverride ?? glass.blurIntensity;
+  const isAndroid = Platform.OS === 'android';
+  const useLiveBlur = Platform.OS === 'ios' && !opaqueFallback;
+  const useAndroidTonal = isAndroid && !opaqueFallback;
+  const renderSpecular = showSpecularRim && !opaqueFallback && (!isAndroid || variant === 'dock' || variant === 'sheet');
+
+  const androidBg =
+    variant === 'card' || variant === 'sheet'
+      ? isDark
+        ? colors.surf
+        : colors.bg
+      : variant === 'header'
+        ? colors.bg
+        : isDark
+          ? colors.surfaceVariant
+          : colors.surf;
 
   const cornerStyle: ViewStyle = bottomFlat
-    ? {
-        borderTopLeftRadius: resolvedRadius,
-        borderTopRightRadius: resolvedRadius,
-        borderBottomLeftRadius: 0,
-        borderBottomRightRadius: 0,
-      }
+    ? { borderTopLeftRadius: resolvedRadius, borderTopRightRadius: resolvedRadius, borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }
     : { borderRadius: resolvedRadius };
-
   const innerCornerStyle: ViewStyle = bottomFlat
-    ? {
-        borderTopLeftRadius: innerRadius,
-        borderTopRightRadius: innerRadius,
-        borderBottomLeftRadius: 0,
-        borderBottomRightRadius: 0,
-      }
+    ? { borderTopLeftRadius: innerRadius, borderTopRightRadius: innerRadius, borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }
     : { borderRadius: innerRadius };
-
   const webGlassStyle: StyleProp<ViewStyle> =
     Platform.OS === 'web' && !opaqueFallback
-      ? ({
-          backdropFilter: glass.webBackdropFilter,
-          WebkitBackdropFilter: glass.webBackdropFilter,
-          boxShadow: glass.webBoxShadow,
-        } as ViewStyle)
+      ? ({ backdropFilter: glass.webBackdropFilter, WebkitBackdropFilter: glass.webBackdropFilter, boxShadow: glass.webBoxShadow } as ViewStyle)
       : null;
 
   return (
@@ -101,34 +100,35 @@ export const VitoGlassSurface: React.FC<VitoGlassSurfaceProps> = ({
         {
           backgroundColor: opaqueFallback
             ? colors.surf
-            : Platform.OS === 'web'
-              ? glass.tintColor
-              : 'transparent',
-          borderWidth: showBorder ? (isDark ? StyleSheet.hairlineWidth : 1) : 0,
-          borderColor: showBorder ? glass.strokeColor : 'transparent',
+            : useAndroidTonal
+              ? androidBg
+              : Platform.OS === 'web'
+                ? glass.tintColor
+                : 'transparent',
+          borderWidth: showBorder ? StyleSheet.hairlineWidth : 0,
+          borderColor: showBorder ? (useAndroidTonal ? colors.line : glass.strokeColor) : 'transparent',
         },
         webGlassStyle,
         style,
       ]}
     >
-      {Platform.OS !== 'web' && !opaqueFallback ? (
+      {useLiveBlur ? (
         <BlurView
           pointerEvents="none"
           intensity={intensity}
           tint={isDark ? 'dark' : 'light'}
-          experimentalBlurMethod="dimezisBlurView"
           style={[StyleSheet.absoluteFill, cornerStyle]}
         />
       ) : null}
 
-      {Platform.OS !== 'web' && !opaqueFallback ? (
+      {useLiveBlur ? (
         <View
           pointerEvents="none"
           style={[StyleSheet.absoluteFill, cornerStyle, { backgroundColor: glass.tintColor }]}
         />
       ) : null}
 
-      {showSpecularRim && !opaqueFallback ? (
+      {renderSpecular ? (
         <>
           <LinearGradient
             pointerEvents="none"
@@ -136,7 +136,7 @@ export const VitoGlassSurface: React.FC<VitoGlassSurfaceProps> = ({
             locations={[0, 0.42, 1]}
             start={{ x: 0.04, y: 0 }}
             end={{ x: 0.96, y: 1 }}
-            style={[StyleSheet.absoluteFill, cornerStyle]}
+            style={[StyleSheet.absoluteFill, cornerStyle, isAndroid && { opacity: 0.35 }]}
           />
           {resolvedRadius > 0 ? (
             <View
@@ -149,7 +149,8 @@ export const VitoGlassSurface: React.FC<VitoGlassSurfaceProps> = ({
                   borderColor: glass.innerGlowColor,
                   borderTopColor: glass.rimTopColor,
                   borderBottomColor: bottomFlat ? 'transparent' : glass.rimBottomColor,
-                  borderBottomWidth: bottomFlat ? 0 : 1,
+                  borderBottomWidth: bottomFlat ? 0 : StyleSheet.hairlineWidth,
+                  opacity: isAndroid ? 0.55 : 1,
                 },
               ]}
             />

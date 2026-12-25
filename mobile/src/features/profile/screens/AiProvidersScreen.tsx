@@ -13,6 +13,7 @@ import { useNavigation } from '@react-navigation/native';
 import { HeaderRoundButton, SubScreenHeader } from '../../../components/common/Header';
 import { AmbientGlassWash, VitoGlassSurface } from '../../../components/glass';
 import { useTheme } from '../../../context/ThemeContext';
+import { getCenteredContentStyle, useResponsiveLayout } from '../../../utils/device/responsiveLayout';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { api } from '../../../services/api';
 import { mergeProvidersWithCatalog } from '../../../services/ai/aiProviderCatalog';
@@ -39,6 +40,7 @@ function formatProviderCompany(company?: string): string {
 
 export const AiProvidersScreen: React.FC = () => {
   const { colors } = useTheme();
+  const layout = useResponsiveLayout();
   const navigation = useNavigation();
   const [providers, setProviders] = useState<UserAIProvider[]>(() => mergeProvidersWithCatalog([]));
   const [loading, setLoading] = useState(true);
@@ -172,7 +174,7 @@ export const AiProvidersScreen: React.FC = () => {
         }
       />
 
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[styles.content, getCenteredContentStyle(layout)]} keyboardShouldPersistTaps="handled">
         <VitoGlassSurface variant="pill" borderRadius={22} style={styles.searchBox}>
           <ProtoUiIcon name="search" size={18} color={colors.muted} />
           <TextInput

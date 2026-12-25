@@ -6,10 +6,11 @@ import {
   type ViewStyle,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg'
+import { LinearGradient } from 'expo-linear-gradient'
 import * as Updates from 'expo-updates'
 import { useAuth } from '../../../context/AuthContext'
 import { useTheme } from '../../../context/ThemeContext'
+import { useResponsiveLayout } from '../../../utils/device/responsiveLayout'
 import { WhatsAppAuthModal } from '../components/WhatsAppAuthModal'
 import { hasSeenOnboarding, markOnboardingSeen } from '../utils/onboardingStorage'
 import { OnboardingScreen } from './OnboardingScreen'
@@ -39,6 +40,7 @@ const LONG_PRESS_MS = 600
 export const LoginScreen: React.FC<LoginScreenProps> = () => {
   const { login, register, loginWithGoogle, isLoading } = useAuth()
   const { isDark, toggleTheme } = useTheme()
+  const layout = useResponsiveLayout()
   const insets = useSafeAreaInsets()
   const { state: demoState, advanceScene, reduceMotion } = useDemoLoop()
   const currentScene = DEMO_SCENES[demoState.sceneIndex]
@@ -201,17 +203,25 @@ export const LoginScreen: React.FC<LoginScreenProps> = () => {
   return (
     <View testID="s-login" style={rootStyle}>
       <View style={styles.glowBackdrop} pointerEvents="none">
-        <Svg width="100%" height="100%">
-          <Defs>
-            <RadialGradient id="lgGlowGrad" cx="50%" cy="50%" r="50%">
-              <Stop offset="0%" stopColor={glowColor} stopOpacity={isDark ? GLOW_OPACITY_DARK : GLOW_OPACITY_LIGHT} />
-              <Stop offset="100%" stopColor={glowColor} stopOpacity="0" />
-            </RadialGradient>
-          </Defs>
-          <Rect x="0" y="0" width="100%" height="100%" fill="url(#lgGlowGrad)" />
-        </Svg>
+        <LinearGradient
+          colors={[glowColor, 'transparent']}
+          locations={[0, 1]}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+          style={[
+            StyleSheet.absoluteFill,
+            { opacity: isDark ? GLOW_OPACITY_DARK : GLOW_OPACITY_LIGHT },
+          ]}
+        />
       </View>
 
+      <View
+        style={
+          layout.isTablet
+            ? { flex: 1, width: '100%', maxWidth: 520, alignSelf: 'center' }
+            : { flex: 1 }
+        }
+      >
       <View
         onTouchStart={handleLongPressStart}
         onTouchEnd={handleLongPressEnd}
@@ -241,6 +251,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = () => {
         onOpenLegal={setLegalDoc}
         loading={isLoading}
       />
+      </View>
 
       <EmailSheet
         visible={emailSheetVisible}
@@ -276,17 +287,16 @@ export const LoginScreen: React.FC<LoginScreenProps> = () => {
 
 /** .lg-glow: 320px, opacity .14 (claro) / .20 (escuro). */
 export const GLOW_SIZE = 320
-const GLOW_OPACITY_LIGHT = '0.14'
-const GLOW_OPACITY_DARK = '0.20'
+const GLOW_OPACITY_LIGHT = 0.14
+const GLOW_OPACITY_DARK = 0.2
 
 const styles = StyleSheet.create({
   glowBackdrop: {
     position: 'absolute',
-    top: '16%',
-    left: '50%',
-    width: GLOW_SIZE,
-    height: GLOW_SIZE,
-    marginLeft: -GLOW_SIZE / 2,
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 360,
     zIndex: 0,
   } as ViewStyle,
   stage: {

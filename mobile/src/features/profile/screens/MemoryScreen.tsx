@@ -14,6 +14,7 @@ import { HeaderRoundButton, SubScreenHeader } from '../../../components/common/H
 import { AmbientGlassWash, LiquidSegmentedControl, VitoGlassSurface } from '../../../components/glass';
 import { VitoSheet } from '../../../components/ui/VitoSheet';
 import { useTheme } from '../../../context/ThemeContext';
+import { getCenteredContentStyle, useResponsiveLayout } from '../../../utils/device/responsiveLayout';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { api } from '../../../services/api';
 import { PressableScale } from '../../../theme/vitoMotion';
@@ -76,6 +77,7 @@ function formatMemoryChannel(raw?: string): string {
 
 export const MemoryScreen: React.FC = () => {
   const { colors } = useTheme();
+  const layout = useResponsiveLayout();
   const navigation = useNavigation();
   const [data, setData] = useState<MemoriesResponse>({ themes: [], episodes: [], facts: [] });
   const [loading, setLoading] = useState(true);
@@ -200,7 +202,7 @@ export const MemoryScreen: React.FC = () => {
         }
       />
 
-      <View style={styles.segWrap}>
+      <View style={[styles.segWrap, getCenteredContentStyle(layout)]}>
         <LiquidSegmentedControl
           size="sm"
           value={tab}
@@ -213,7 +215,7 @@ export const MemoryScreen: React.FC = () => {
         />
       </View>
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, getCenteredContentStyle(layout)]}>
         {loading ? (
           <ActivityIndicator style={{ marginTop: 32 }} color={colors.ink} />
         ) : tab === 'themes' ? (

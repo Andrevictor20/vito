@@ -7,7 +7,7 @@ import {
   Easing,
   ActivityIndicator,
 } from 'react-native';
-import Svg, { Defs, RadialGradient, Circle, Stop, Path, Rect } from 'react-native-svg';
+import Svg, { Path, Rect } from 'react-native-svg';
 import { useTheme } from '../../../context/ThemeContext';
 import { VitoGlassSurface } from '../../../components/glass';
 import { VitoMascot } from '../../../components/common/VitoMascot';
@@ -198,17 +198,15 @@ export const VoiceFullscreenView: React.FC<VoiceFullscreenViewProps> = ({
               },
             ]}
           >
-            <Svg width={220} height={220} viewBox="0 0 220 220">
-              <Defs>
-                <RadialGradient id="haloGrad" cx="50%" cy="50%" rx="50%" ry="50%">
-                  <Stop offset="0%" stopColor={stateColor} stopOpacity="0.8" />
-                  <Stop offset="45%" stopColor={state === 'THINKING' ? '#F59E0B' : '#3B82F6'} stopOpacity="0.5" />
-                  <Stop offset="75%" stopColor="#8B5CF6" stopOpacity="0.3" />
-                  <Stop offset="100%" stopColor={stateColor} stopOpacity="0" />
-                </RadialGradient>
-              </Defs>
-              <Circle cx={110} cy={110} r={105} fill="url(#haloGrad)" />
-            </Svg>
+            <View
+              style={{
+                width: 210,
+                height: 210,
+                borderRadius: 105,
+                backgroundColor: stateColor,
+                opacity: 0.24,
+              }}
+            />
           </Animated.View>
 
           {/* Anéis pulsantes */}

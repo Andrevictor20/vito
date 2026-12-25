@@ -258,8 +258,10 @@ const styles = StyleSheet.create({
   wordmark: {
     fontFamily: 'Geist_500Medium',
     fontSize: SPLASH_WORD_SIZE,
-    lineHeight: SPLASH_WORD_SIZE + 2,
-    letterSpacing: -2.07,
+    lineHeight: SPLASH_WORD_SIZE + 6,
+    letterSpacing: -0.5,
+    minWidth: 140,
+    paddingHorizontal: 16,
     textAlign: 'center',
   } as TextStyle,
   progressTrack: {

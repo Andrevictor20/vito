@@ -1,5 +1,14 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import Animated, {
+  Easing,
+  cancelAnimation,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
 import { tokens } from '../../../theme/tokens';
@@ -26,7 +35,7 @@ export const ThinkingProcessAccordion: React.FC<ThinkingProcessAccordionProps> =
   const { colors } = useTheme();
   const [expanded, setExpanded] = useState(false);
   const [userToggled, setUserToggled] = useState(false);
-  const pulse = useRef(new Animated.Value(0.65)).current;
+  const pulse = useSharedValue(0.65);
   const hasReasoning = Boolean(reasoning && reasoning.trim().length > 0);
 
   useEffect(() => {
@@ -36,19 +45,25 @@ export const ThinkingProcessAccordion: React.FC<ThinkingProcessAccordionProps> =
   }, [isStreaming, userToggled]);
 
   useEffect(() => {
+    cancelAnimation(pulse);
     if (!isStreaming) {
-      pulse.setValue(1);
+      pulse.value = 0.7;
       return;
     }
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, { toValue: 1, duration: 750, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 0.4, duration: 750, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-      ])
+    pulse.value = withRepeat(
+      withSequence(
+        withTiming(1, { duration: 750, easing: Easing.inOut(Easing.ease) }),
+        withTiming(0.4, { duration: 750, easing: Easing.inOut(Easing.ease) })
+      ),
+      -1,
+      false
     );
-    loop.start();
-    return () => loop.stop();
+    return () => cancelAnimation(pulse);
   }, [isStreaming, pulse]);
+
+  const pulseStyle = useAnimatedStyle(() => ({
+    opacity: pulse.value,
+  }));
 
   if (steps.length === 0 && !hasReasoning) {
     return isStreaming ? <ChatThinkingIndicator /> : null;
@@ -80,7 +95,7 @@ export const ThinkingProcessAccordion: React.FC<ThinkingProcessAccordionProps> =
         accessibilityLabel="Ver etapas de execução do Vito"
         accessibilityLiveRegion="polite"
       >
-        <Animated.View style={{ opacity: isStreaming ? pulse : 0.7 }}>
+        <Animated.View style={pulseStyle}>
           <ProtoUiIcon name="auto-awesome" size={14} color={isStreaming ? colors.ink : colors.muted} />
         </Animated.View>
         <Text

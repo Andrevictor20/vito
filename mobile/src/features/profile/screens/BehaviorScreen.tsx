@@ -16,6 +16,7 @@ import {
 } from '../../../components/glass';
 import { VitoSwitch } from '../../../components/ui/VitoSwitch';
 import { useTheme } from '../../../context/ThemeContext';
+import { getCenteredContentStyle, useResponsiveLayout } from '../../../utils/device/responsiveLayout';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { navigateToScreen } from '../../../navigation/screensNav';
 import { api } from '../../../services/api';
@@ -34,6 +35,7 @@ const PERSONAS = [
 
 export const BehaviorScreen: React.FC = () => {
   const { colors } = useTheme();
+  const layout = useResponsiveLayout();
   const navigation = useNavigation();
   const [autMode, setAutMode] = useState<'assisted' | 'proactive'>('assisted');
   const [focusBlocks, setFocusBlocks] = useState(true);
@@ -115,7 +117,7 @@ export const BehaviorScreen: React.FC = () => {
         onPressBack={() => navigation.goBack()}
       />
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, getCenteredContentStyle(layout)]}>
         <LiquidSegmentedControl
           value={autMode}
           onChange={(id) => handleAutonomy(id as 'assisted' | 'proactive')}

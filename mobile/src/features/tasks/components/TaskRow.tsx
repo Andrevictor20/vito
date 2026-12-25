@@ -58,7 +58,7 @@ interface TaskRowProps {
 
 const SWIPE_THRESHOLD = 90;
 
-export const TaskRow: React.FC<TaskRowProps> = ({
+export const TaskRow: React.FC<TaskRowProps> = React.memo(({
   row,
   listDef,
   hideList = false,
@@ -147,7 +147,9 @@ export const TaskRow: React.FC<TaskRowProps> = ({
   const subPercent = totalSubs > 0 ? (doneSubs / totalSubs) * 100 : 0;
 
   const toggleSubtasks = () => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    if (Platform.OS !== 'android') {
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    }
     setExpanded((prev) => !prev);
   };
 
@@ -374,7 +376,7 @@ export const TaskRow: React.FC<TaskRowProps> = ({
       />
     </>
   );
-};
+});
 
 const styles = StyleSheet.create({
   swipeWrap: { position: 'relative', overflow: 'hidden' },

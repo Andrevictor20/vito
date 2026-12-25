@@ -12,6 +12,7 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import { SubScreenHeader } from '../../../components/common/Header';
 import { AmbientGlassWash } from '../../../components/glass';
 import { useTheme } from '../../../context/ThemeContext';
+import { getCenteredContentStyle, useResponsiveLayout } from '../../../utils/device/responsiveLayout';
 import { useAuth } from '../../../context/AuthContext';
 import { api } from '../../../services/api';
 import { copyToClipboard } from '../../../utils/device/clipboard';
@@ -47,6 +48,7 @@ const PAGE_HEADERS: Record<StorePage, [string, string]> = {
 
 export const StoreScreen: React.FC = () => {
   const { colors } = useTheme();
+  const layout = useResponsiveLayout();
   const { logout } = useAuth();
   const navigation = useNavigation();
   const route = useRoute<{ key: string; name: string; params?: { page?: StorePage } }>();
@@ -187,7 +189,7 @@ export const StoreScreen: React.FC = () => {
         onPressBack={() => navigation.goBack()}
       />
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, getCenteredContentStyle(layout)]}>
         {page === 'pro' && (
           <StoreProView
             subscription={subscription}

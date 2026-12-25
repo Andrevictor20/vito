@@ -27,6 +27,7 @@ import { MOTION_CURVES, MOTION_DURATIONS, PRESS_SCALE, hapticFeedback, springs }
 import { v5Radii } from '../../theme/tokens';
 import { useReduceMotion } from '../../theme/vitoMotion';
 import { ScrollEdgeFade, VitoGlassSurface } from '../glass';
+import { useResponsiveLayout } from '../../utils/device/responsiveLayout';
 import type { MainTabType } from '../../utils/navigation/pagerNavigation';
 
 export type DockTabType = 'chat' | 'calendar' | 'finance' | 'triggers';
@@ -116,9 +117,10 @@ const DockTabButton: React.FC<{
   onPress: () => void;
   onMeasure: (id: DockTabType, x: number, width: number) => void;
   bg: string;
+  ink: string;
   muted: string;
   reduceMotion: boolean;
-}> = ({ tab, isActive, onPress, onMeasure, bg, muted, reduceMotion }) => {
+}> = ({ tab, isActive, onPress, onMeasure, bg, ink, muted, reduceMotion }) => {
   const expand = useSharedValue(isActive ? 1 : 0);
   const iconScale = useSharedValue(1);
   const iconRotate = useSharedValue(0);
@@ -137,9 +139,15 @@ const DockTabButton: React.FC<{
       return;
     }
 
-    expand.value = withSpring(isActive ? 1 : 0, DOCK_SPRING);
+    expand.value =
+      Platform.OS === 'android'
+        ? withTiming(isActive ? 1 : 0, {
+            duration: 170,
+            easing: Easing.out(Easing.cubic),
+          })
+        : withSpring(isActive ? 1 : 0, DOCK_SPRING);
 
-    if (isActive && !prevActive.current) {
+    if (isActive && !prevActive.current && Platform.OS !== 'android') {
       iconScale.value = withSequence(
         withTiming(0.82, { duration: 75, easing: Easing.out(Easing.quad) }),
         withSpring(1, ICON_SPRING),
@@ -164,23 +172,35 @@ const DockTabButton: React.FC<{
     transform: [{ scale: pressScale.value }],
   }));
 
-  const buttonStyle = useAnimatedStyle(() => ({
-    paddingHorizontal: interpolate(expand.value, [0, 1], [12, 16], Extrapolation.CLAMP),
-  }));
+  const buttonStyle = useAnimatedStyle(() => {
+    if (Platform.OS === 'android') {
+      return { paddingHorizontal: isActive ? 14 : 11 };
+    }
+    return {
+      paddingHorizontal: interpolate(expand.value, [0, 1], [12, 16], Extrapolation.CLAMP),
+    };
+  }, [isActive]);
 
   const iconStyle = useAnimatedStyle(() => ({
     transform: [{ scale: iconScale.value }, { rotate: `${iconRotate.value}deg` }],
   }));
 
-  const labelStyle = useAnimatedStyle(() => ({
-    maxWidth: interpolate(expand.value, [0, 1], [0, 88], Extrapolation.CLAMP),
-    marginLeft: interpolate(expand.value, [0, 1], [0, 8], Extrapolation.CLAMP),
-    opacity: interpolate(expand.value, [0, 0.28, 1], [0, 0, 1], Extrapolation.CLAMP),
-    transform: [
-      { translateX: interpolate(expand.value, [0, 1], [-6, 0], Extrapolation.CLAMP) },
-    ],
-    overflow: 'hidden',
-  }));
+  const labelStyle = useAnimatedStyle(() => {
+    if (Platform.OS === 'android') {
+      return isActive
+        ? { marginLeft: 7, opacity: 1 }
+        : { width: 0, opacity: 0, overflow: 'hidden' };
+    }
+    return {
+      maxWidth: interpolate(expand.value, [0, 1], [0, 88], Extrapolation.CLAMP),
+      marginLeft: interpolate(expand.value, [0, 1], [0, 8], Extrapolation.CLAMP),
+      opacity: interpolate(expand.value, [0, 0.28, 1], [0, 0, 1], Extrapolation.CLAMP),
+      transform: [
+        { translateX: interpolate(expand.value, [0, 1], [-6, 0], Extrapolation.CLAMP) },
+      ],
+      overflow: 'hidden',
+    };
+  }, [isActive]);
 
   const stdEase = Easing.bezier(
     MOTION_CURVES.std[0],
@@ -188,6 +208,31 @@ const DockTabButton: React.FC<{
     MOTION_CURVES.std[2],
     MOTION_CURVES.std[3]
   );
+
+  if (Platform.OS === 'android') {
+    return (
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="tab"
+        accessibilityState={{ selected: isActive }}
+        accessibilityLabel={tab.accessibilityLabel}
+        style={[
+          styles.tabButton,
+          {
+            paddingHorizontal: isActive ? 16 : 12,
+            backgroundColor: isActive ? ink : 'transparent',
+          },
+        ]}
+      >
+        <DockSvgIcon id={tab.id} color={isActive ? bg : muted} />
+        {isActive ? (
+          <Text style={[styles.tabLabel, { color: bg, marginLeft: 7 }]} numberOfLines={1}>
+            {tab.label}
+          </Text>
+        ) : null}
+      </Pressable>
+    );
+  }
 
   return (
     <Pressable
@@ -234,6 +279,7 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
   const { colors, isDark } = useTheme();
   const reduceMotion = useReduceMotion();
   const insets = useSafeAreaInsets();
+  const layout = useResponsiveLayout();
 
   // `.dock` (L984–985): entra com transform 420ms ease-q + opacity 280ms ease-std;
   // sai com transform 280ms ease-in + opacity 200ms ease-in. Nunca desmonta.
@@ -260,8 +306,14 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
         indicatorOpacity.value = 1;
         return;
       }
-      indicatorX.value = withSpring(m.x, springs.liquidTab);
-      indicatorW.value = withSpring(m.width, springs.liquidTab);
+      indicatorX.value =
+        Platform.OS === 'android'
+          ? withTiming(m.x, { duration: 180, easing: Easing.out(Easing.cubic) })
+          : withSpring(m.x, springs.liquidTab);
+      indicatorW.value =
+        Platform.OS === 'android'
+          ? withTiming(m.width, { duration: 180, easing: Easing.out(Easing.cubic) })
+          : withSpring(m.width, springs.liquidTab);
       indicatorOpacity.value = 1;
     },
     [indicatorOpacity, indicatorW, indicatorX, reduceMotion],
@@ -293,7 +345,7 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
   }, [activeTab, syncIndicator]);
 
   const indicatorStyle = useAnimatedStyle(() => {
-    if (pagerProgress && indicatorOpacity.value > 0) {
+    if (Platform.OS !== 'android' && pagerProgress && indicatorOpacity.value > 0) {
       const maxIdx = DOCK_TABS.length - 1;
       const clamped = Math.max(0, Math.min(maxIdx, pagerProgress.value));
       const nearest = Math.round(clamped);
@@ -376,28 +428,32 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
         accessibilityRole="tablist"
         style={[
           styles.dockPill,
+          { maxWidth: layout.dockMaxWidth, paddingHorizontal: layout.isCompact ? 6 : 8, gap: layout.isCompact ? 2 : 6 },
           getFloatingSurfaceShadow(isDark),
-          {
-            shadowOffset: { width: 0, height: isDark ? 12 : 10 },
-            shadowOpacity: isDark ? 0.55 : 0.12,
-            shadowRadius: isDark ? 34 : 30,
-            elevation: isDark ? 12 : 8,
-          },
+          Platform.OS === 'android'
+            ? { elevation: isDark ? 4 : 3 }
+            : {
+                shadowOffset: { width: 0, height: isDark ? 12 : 10 },
+                shadowOpacity: isDark ? 0.55 : 0.12,
+                shadowRadius: isDark ? 34 : 30,
+              },
         ]}
       >
-        {/** Indicador deslizante ativo (pílula que viaja com mola entre as abas) */}
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.slidingIndicator,
-            {
-              backgroundColor: colors.ink,
-              borderTopWidth: 1,
-              borderTopColor: colors.glassRimTop,
-            },
-            indicatorStyle,
-          ]}
-        />
+        {/** Indicador deslizante ativo (iOS/Web; no Android a pílula ativa fica direta no botão para zero ghost text/reflow) */}
+        {Platform.OS !== 'android' ? (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.slidingIndicator,
+              {
+                backgroundColor: colors.ink,
+                borderTopWidth: 1,
+                borderTopColor: colors.glassRimTop,
+              },
+              indicatorStyle,
+            ]}
+          />
+        ) : null}
         {DOCK_TABS.map((tab) => (
           <DockTabButton
             key={tab.id}
@@ -406,6 +462,7 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
             onPress={() => handleTabPress(tab.id)}
             onMeasure={handleMeasureTab}
             bg={colors.bg}
+            ink={colors.ink}
             muted={colors.muted}
             reduceMotion={reduceMotion}
           />

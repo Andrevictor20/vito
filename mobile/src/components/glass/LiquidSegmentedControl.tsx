@@ -65,6 +65,7 @@ export const LiquidSegmentedControl: React.FC<LiquidSegmentedControlProps> = ({
   }));
 
   const isSmall = size === 'sm';
+  const dense = options.length >= 4;
 
   return (
     <VitoGlassSurface
@@ -101,9 +102,19 @@ export const LiquidSegmentedControl: React.FC<LiquidSegmentedControlProps> = ({
             }}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
-            style={[styles.option, isSmall && styles.optionSm]}
+            style={[styles.option, isSmall && styles.optionSm, dense && styles.optionDense]}
           >
-            <Text numberOfLines={1} style={[styles.label, isSmall && styles.labelSm, { color: active ? colors.ink : colors.muted }]}>
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.82}
+              style={[
+                styles.label,
+                isSmall && styles.labelSm,
+                dense && styles.labelDense,
+                { color: active ? colors.ink : colors.muted },
+              ]}
+            >
               {opt.label}
             </Text>
             {opt.badge !== undefined ? (
@@ -129,8 +140,10 @@ const styles = StyleSheet.create({
   pillSm: { top: 3, bottom: 3 },
   option: { flex: 1, minHeight: 38, borderRadius: v5Radii.pill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 10 },
   optionSm: { minHeight: 30, paddingHorizontal: 8 },
+  optionDense: { paddingHorizontal: 6, gap: 4 },
   label: { fontFamily: 'Geist_500Medium', fontSize: 13.5, fontWeight: '500' },
   labelSm: { fontSize: 12 },
+  labelDense: { fontSize: 12.5, letterSpacing: -0.15 },
   badge: { paddingHorizontal: 7, paddingVertical: 1, borderRadius: 9 },
   badgeText: { fontFamily: 'Geist_500Medium', fontSize: 11.5, fontWeight: '500' },
 });

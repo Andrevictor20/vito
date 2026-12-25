@@ -411,7 +411,6 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
         reduceMotion={reduceMotion}
         style={[styles.overlaySubScreen, { backgroundColor: colors.bg }]}
       >
-        <AmbientGlassWash />
         <SubScreenHeader
           title="Agendamentos"
           subtitle="Links e votações de horário"
@@ -438,7 +437,6 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
         reduceMotion={reduceMotion}
         style={[styles.overlaySubScreen, { backgroundColor: colors.bg }]}
       >
-        <AmbientGlassWash />
         <SubScreenHeader
           title="Perfil"
           subtitle="Conta, autonomia e integrações"
@@ -457,7 +455,6 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
         reduceMotion={reduceMotion}
         style={[styles.overlaySubScreen, { backgroundColor: colors.bg }]}
       >
-        <AmbientGlassWash />
         <NotificationsScreen onBack={() => setOverlaySubScreen(null)} />
       </SectionTransition>
 

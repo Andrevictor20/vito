@@ -64,7 +64,8 @@ export const VitoSheet: React.FC<VitoSheetProps> = ({
   const insets = useSafeAreaInsets();
   const { colors, isDark } = useTheme();
   const reduceMotion = useReduceMotion();
-  const { height: windowHeight } = useWindowDimensions();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const isTablet = windowWidth >= 600;
 
   const [mounted, setMounted] = useState(visible);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
@@ -227,13 +228,19 @@ export const VitoSheet: React.FC<VitoSheetProps> = ({
     <Modal visible={mounted} transparent animationType="none" statusBarTranslucent onRequestClose={handleClose}>
       <View style={styles.root}>
         <Animated.View style={[StyleSheet.absoluteFill, scrimAnimatedStyle]}>
-          <BlurView
-            intensity={22}
-            tint={isDark ? 'dark' : 'light'}
-            style={StyleSheet.absoluteFill}
-            experimentalBlurMethod="dimezisBlurView"
+          {Platform.OS === 'ios' ? (
+            <BlurView
+              intensity={22}
+              tint={isDark ? 'dark' : 'light'}
+              style={StyleSheet.absoluteFill}
+            />
+          ) : null}
+          <View
+            style={[
+              StyleSheet.absoluteFill,
+              { backgroundColor: Platform.OS === 'ios' ? scrimColor : 'rgba(0, 0, 0, 0.48)' },
+            ]}
           />
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: scrimColor }]} />
           <Pressable
             style={StyleSheet.absoluteFill}
             onPress={handleClose}
@@ -245,17 +252,22 @@ export const VitoSheet: React.FC<VitoSheetProps> = ({
         <Animated.View
           style={[
             styles.sheet,
+            isTablet && {
+              width: '100%',
+              maxWidth: 520,
+              alignSelf: 'center',
+            },
             isFloating
               ? {
-                  left: 8,
-                  right: 8,
+                  left: isTablet ? undefined : 8,
+                  right: isTablet ? undefined : 8,
                   bottom: floatingBottom,
                   borderRadius: 32,
                   maxHeight: windowHeight * 0.9,
                 }
               : {
-                  left: 0,
-                  right: 0,
+                  left: isTablet ? undefined : 0,
+                  right: isTablet ? undefined : 0,
                   bottom: keyboardHeight,
                   borderTopLeftRadius: 30,
                   borderTopRightRadius: 30,

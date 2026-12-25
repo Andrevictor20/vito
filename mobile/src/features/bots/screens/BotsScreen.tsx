@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, BackHandler, StyleSheet, View } from 'react-native';
+import { Alert, BackHandler, Platform, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
   Extrapolation,
@@ -17,6 +17,7 @@ import { useBots } from '../hooks/useBots';
 import { usePendingItems } from '../../tasks/hooks/usePendingItems';
 import { chatPromptBus, tabNavigationBus } from '../../../services/dataSync';
 import { StaggerItem, useReduceMotion } from '../../../theme/vitoMotion';
+import { getCenteredContentStyle, useResponsiveLayout } from '../../../utils/device/responsiveLayout';
 import {
   Bot,
   BotPendingApproval,
@@ -51,6 +52,7 @@ export const BotsScreen: React.FC<BotsScreenProps> = ({
   const { colors } = useTheme();
   const { user } = useAuth();
   const reduceMotion = useReduceMotion();
+  const layout = useResponsiveLayout();
   const tabFade = useSharedValue(1);
   const firstTabRender = useRef(true);
   const {
@@ -92,9 +94,9 @@ export const BotsScreen: React.FC<BotsScreenProps> = ({
     }
     const [x1, y1, x2, y2] = MOTION_CURVES.q;
     cancelAnimation(tabFade);
-    tabFade.value = 0;
+    tabFade.value = Platform.OS === 'android' ? 0.88 : 0;
     tabFade.value = withTiming(1, {
-      duration: 260,
+      duration: Platform.OS === 'android' ? 160 : 240,
       easing: Easing.bezier(x1, y1, x2, y2),
     });
     return () => cancelAnimation(tabFade);
@@ -261,7 +263,7 @@ export const BotsScreen: React.FC<BotsScreenProps> = ({
         />
       </StaggerItem>
 
-      <StaggerItem index={1} style={{ flex: 1 }}>
+      <StaggerItem index={1} style={[{ flex: 1, width: '100%', maxWidth: layout.contentMaxWidth, alignSelf: 'center' }]}>
       <Animated.View style={tabContentStyle}>
         {activeTab === 'my_bots' ? (
           <BotsMyTab
