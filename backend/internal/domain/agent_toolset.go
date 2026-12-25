@@ -13,10 +13,10 @@ const (
 	ToolsetTaskPending    ToolsetName = "task_and_pending_manager"
 	ToolsetMeetingBooking ToolsetName = "meeting_and_booking_manager"
 	ToolsetWhatsApp       ToolsetName = "whatsapp_assistant"
-	ToolsetGmail         ToolsetName = "gmail_assistant"
+	ToolsetGmail          ToolsetName = "gmail_assistant"
 	// ToolsetBots preserva a string literal histórica no SQLite para compatibilidade com registries gravados.
-	ToolsetBots          ToolsetName = "radar_and_trigger_manager"
-	ToolsetMemoryProfile ToolsetName = "memory_and_profile"
+	ToolsetBots              ToolsetName = "radar_and_trigger_manager"
+	ToolsetMemoryProfile     ToolsetName = "memory_and_profile"
 	ToolsetWebSearch         ToolsetName = "web_and_vertical_search"
 	ToolsetFinance           ToolsetName = "finance_manager"
 	ToolsetBrowserAutomation ToolsetName = "browser_automation"

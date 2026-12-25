@@ -1,7 +1,7 @@
 package repository_test
 
 import (
-	"github.com/andrevmp/vito/backend/internal/bots"
+	bots "github.com/andrevmp/vito/backend/internal/routines"
 	"github.com/andrevmp/vito/backend/internal/tasks"
 	"os"
 	"path/filepath"

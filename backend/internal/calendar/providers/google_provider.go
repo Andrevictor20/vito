@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/andrevmp/vito/backend/internal/platform/httpx"
 	"io"
 	"log"
 	"net/http"
@@ -40,7 +41,7 @@ func NewGoogleProvider(cfg GoogleConfig) *GoogleProvider {
 		cfg.AuthURL = "https://oauth2.googleapis.com/token"
 	}
 	if cfg.HTTPClient == nil {
-		cfg.HTTPClient = &http.Client{Timeout: 30 * time.Second}
+		cfg.HTTPClient = httpx.ClientWithTimeout(30 * time.Second)
 	}
 	return &GoogleProvider{cfg: cfg}
 }

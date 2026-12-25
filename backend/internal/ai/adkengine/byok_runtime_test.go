@@ -6,7 +6,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/andrevmp/vito/backend/internal/bots"
+	bots "github.com/andrevmp/vito/backend/internal/routines"
 	"io"
 	"iter"
 	"log"

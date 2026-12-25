@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/andrevmp/vito/backend/internal/domain"
 	"github.com/andrevmp/vito/backend/internal/calendar/providers"
+	"github.com/andrevmp/vito/backend/internal/domain"
 )
 
 func TestAppleCalDAVProvider_FetchEvents(t *testing.T) {

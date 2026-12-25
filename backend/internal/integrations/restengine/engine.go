@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"github.com/andrevmp/vito/backend/internal/platform/httpx"
 	"io"
 	"io/fs"
 	"net/http"
@@ -60,7 +61,7 @@ type DeclarativeToolset struct {
 // NewDeclarativeToolset cria o toolset declarativo para o manifesto fornecido.
 func NewDeclarativeToolset(manifest *ConnectorManifest, vaultSvc *vault.VaultService, client *http.Client) *DeclarativeToolset {
 	if client == nil {
-		client = &http.Client{Timeout: 15 * time.Second}
+		client = httpx.ClientWithTimeout(15 * time.Second)
 	}
 	ops := make(map[string]OperationSpec, len(manifest.Operations))
 	for _, op := range manifest.Operations {

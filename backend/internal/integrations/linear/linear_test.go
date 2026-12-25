@@ -10,8 +10,8 @@ import (
 	"testing"
 
 	"github.com/andrevmp/vito/backend/internal/domain"
+	"github.com/andrevmp/vito/backend/internal/integrations/mcp"
 	"github.com/andrevmp/vito/backend/internal/integrations/vault"
-	"github.com/andrevmp/vito/backend/internal/mcp"
 	"github.com/andrevmp/vito/backend/internal/platform/database"
 )
 

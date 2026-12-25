@@ -1,15 +1,15 @@
 package server_test
 
 import (
-	"github.com/andrevmp/vito/backend/internal/bots"
+	bots "github.com/andrevmp/vito/backend/internal/routines"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"testing"
 
-	"github.com/andrevmp/vito/backend/internal/bots/catalog"
 	"github.com/andrevmp/vito/backend/internal/platform/database"
 	"github.com/andrevmp/vito/backend/internal/repository"
+	"github.com/andrevmp/vito/backend/internal/routines/catalog"
 	"github.com/andrevmp/vito/backend/internal/server"
 	"github.com/andrevmp/vito/backend/internal/service"
 )

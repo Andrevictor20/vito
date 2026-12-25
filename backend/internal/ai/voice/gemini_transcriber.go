@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/andrevmp/vito/backend/internal/platform/httpx"
 	"io"
 	"net/http"
 	"path/filepath"
@@ -23,11 +24,9 @@ type GeminiAudioTranscriber struct {
 // NewGeminiAudioTranscriber cria um transcritor de áudio via Gemini Flash/Lite.
 func NewGeminiAudioTranscriber(apiKey string) *GeminiAudioTranscriber {
 	return &GeminiAudioTranscriber{
-		apiKey:  apiKey,
-		baseURL: "https://generativelanguage.googleapis.com",
-		httpClient: &http.Client{
-			Timeout: 45 * time.Second,
-		},
+		apiKey:     apiKey,
+		baseURL:    "https://generativelanguage.googleapis.com",
+		httpClient: httpx.ClientWithTimeout(45 * time.Second),
 	}
 }
 

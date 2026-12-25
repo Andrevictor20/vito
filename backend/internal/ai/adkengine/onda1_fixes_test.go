@@ -10,8 +10,8 @@ import (
 	"google.golang.org/genai"
 
 	"github.com/andrevmp/vito/backend/internal/ai"
-	"github.com/andrevmp/vito/backend/internal/bots"
 	"github.com/andrevmp/vito/backend/internal/domain"
+	bots "github.com/andrevmp/vito/backend/internal/routines"
 	"github.com/andrevmp/vito/backend/internal/service/toolsets"
 )
 

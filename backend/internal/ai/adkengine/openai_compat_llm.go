@@ -1,7 +1,6 @@
 package adkengine
 
 import (
-	"bufio"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -9,12 +8,13 @@ import (
 	"io"
 	"iter"
 	"net/http"
-	"sort"
 	"strings"
 	"time"
 
 	"google.golang.org/adk/v2/model"
 	"google.golang.org/genai"
+
+	"github.com/andrevmp/vito/backend/internal/platform/httpx"
 )
 
 // defaultOpenAICompatMaxTokens evita reserva excessiva de créditos (ex.: 65535 tokens no OpenRouter)
@@ -67,7 +67,7 @@ func NewOpenAICompatLLM(providerKey, modelID, baseURL, apiKey string, opts ...Op
 	llm := &OpenAICompatLLM{
 		providerKey: strings.ToLower(strings.TrimSpace(providerKey)), modelID: strings.TrimSpace(modelID),
 		baseURL: strings.TrimRight(strings.TrimSpace(baseURL), "/"), apiKey: strings.TrimSpace(apiKey),
-		supportsTools: true, extraHeaders: make(map[string]string), client: &http.Client{Timeout: 60 * time.Second},
+		supportsTools: true, extraHeaders: make(map[string]string), client: httpx.ClientWithTimeout(60 * time.Second),
 	}
 	for _, opt := range opts {
 		if opt != nil {
@@ -331,156 +331,5 @@ func (o *OpenAICompatLLM) parseSyncResponse(body io.Reader, fallbackModel string
 		parts = append(parts, convertOpenAIToolCalls(ch.Message.ToolCalls)...)
 	}
 	modelVer := firstNonEmpty(parsed.Model, fallbackModel)
-	return buildOpenAILLMResponse(modelVer, finishReason, parts, parsed.Usage.PromptTokens, parsed.Usage.CompletionTokens, parsed.Usage.TotalTokens), nil
-}
-
-type oaiStreamChunk struct {
-	Model   string `json:"model"`
-	Choices []struct {
-		FinishReason string `json:"finish_reason"`
-		Delta        struct {
-			Content          string `json:"content"`
-			Reasoning        string `json:"reasoning"`
-			ReasoningContent string `json:"reasoning_content"`
-			ToolCalls        []struct {
-				Index    int    `json:"index"`
-				ID       string `json:"id"`
-				Function struct {
-					Name      string `json:"name"`
-					Arguments string `json:"arguments"`
-				} `json:"function"`
-			} `json:"tool_calls"`
-		} `json:"delta"`
-	} `json:"choices"`
-	Usage *struct {
-		PromptTokens     int `json:"prompt_tokens"`
-		CompletionTokens int `json:"completion_tokens"`
-	} `json:"usage"`
-}
-
-func (o *OpenAICompatLLM) consumeStream(body io.Reader, meta *TurnExecutionMeta, fallbackModel string, yield func(*model.LLMResponse, error) bool) {
-	scanner := bufio.NewScanner(body)
-	scanner.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
-	var textBuf, reasoningBuf strings.Builder
-	toolCalls := make(map[int]*oaiCompatToolCall)
-	var modelVersion, finishReason string
-	var inTokens, outTokens int
-	for scanner.Scan() {
-		line := strings.TrimSpace(scanner.Text())
-		if !strings.HasPrefix(line, "data:") {
-			continue
-		}
-		data := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
-		if data == "[DONE]" {
-			break
-		}
-		var chunk oaiStreamChunk
-		if err := json.Unmarshal([]byte(data), &chunk); err != nil {
-			continue
-		}
-		if chunk.Model != "" {
-			modelVersion = chunk.Model
-		}
-		if chunk.Usage != nil {
-			inTokens, outTokens = chunk.Usage.PromptTokens, chunk.Usage.CompletionTokens
-		}
-		if len(chunk.Choices) == 0 {
-			continue
-		}
-		ch := chunk.Choices[0]
-		if ch.FinishReason != "" {
-			finishReason = ch.FinishReason
-		}
-		if rc := firstNonEmpty(ch.Delta.ReasoningContent, ch.Delta.Reasoning); rc != "" {
-			reasoningBuf.WriteString(rc)
-			if !emitStreamPartial(meta, yield, true, rc) {
-				return
-			}
-		}
-		if ch.Delta.Content != "" {
-			textBuf.WriteString(ch.Delta.Content)
-			if !emitStreamPartial(meta, yield, false, ch.Delta.Content) {
-				return
-			}
-		}
-		for _, tc := range ch.Delta.ToolCalls {
-			entry := toolCalls[tc.Index]
-			if entry == nil {
-				entry = &oaiCompatToolCall{Type: "function"}
-				toolCalls[tc.Index] = entry
-			}
-			if tc.ID != "" {
-				entry.ID = tc.ID
-			}
-			entry.Function.Name += tc.Function.Name
-			entry.Function.Arguments += tc.Function.Arguments
-		}
-	}
-	if err := scanner.Err(); err != nil {
-		yield(nil, fmt.Errorf("erro de leitura no stream %s: %w", o.providerKey, err))
-		return
-	}
-	var finalParts []*genai.Part
-	if reasoningBuf.Len() > 0 {
-		finalParts = append(finalParts, &genai.Part{Text: reasoningBuf.String(), Thought: true})
-	}
-	if textBuf.Len() > 0 {
-		finalParts = append(finalParts, &genai.Part{Text: textBuf.String()})
-	}
-	indices := make([]int, 0, len(toolCalls))
-	for idx := range toolCalls {
-		indices = append(indices, idx)
-	}
-	sort.Ints(indices)
-	ordered := make([]oaiCompatToolCall, 0, len(indices))
-	for _, idx := range indices {
-		ordered = append(ordered, *toolCalls[idx])
-	}
-	finalParts = append(finalParts, convertOpenAIToolCalls(ordered)...)
-	modelVer := firstNonEmpty(modelVersion, fallbackModel)
-	finalResp := buildOpenAILLMResponse(modelVer, mapOpenAIFinishReason(finishReason), finalParts, inTokens, outTokens, inTokens+outTokens)
-	updateMetaFromResponse(meta, o.providerKey, modelVer, finalResp)
-	yield(finalResp, nil)
-}
-
-func buildOpenAILLMResponse(modelVer string, finish genai.FinishReason, parts []*genai.Part, inTok, outTok, totalTok int) *model.LLMResponse {
-	if totalTok == 0 {
-		totalTok = inTok + outTok
-	}
-	return &model.LLMResponse{
-		ModelVersion: modelVer, TurnComplete: true, FinishReason: finish,
-		Content:       &genai.Content{Role: genai.RoleModel, Parts: parts},
-		UsageMetadata: &genai.GenerateContentResponseUsageMetadata{PromptTokenCount: int32(inTok), CandidatesTokenCount: int32(outTok), TotalTokenCount: int32(totalTok)},
-	}
-}
-
-func convertOpenAIToolCalls(tcs []oaiCompatToolCall) []*genai.Part {
-	parts := make([]*genai.Part, 0, len(tcs))
-	for i, tc := range tcs {
-		argsMap := map[string]any{}
-		if strings.TrimSpace(tc.Function.Arguments) != "" {
-			_ = json.Unmarshal([]byte(tc.Function.Arguments), &argsMap)
-		}
-		parts = append(parts, &genai.Part{FunctionCall: &genai.FunctionCall{ID: firstNonEmpty(tc.ID, fmt.Sprintf("call_%s_%d", tc.Function.Name, i+1)), Name: tc.Function.Name, Args: argsMap}})
-	}
-	return parts
-}
-
-func mapOpenAIFinishReason(reason string) genai.FinishReason {
-	if reason == "length" {
-		return genai.FinishReasonMaxTokens
-	}
-	if reason == "content_filter" {
-		return genai.FinishReasonSafety
-	}
-	return genai.FinishReasonStop
-}
-
-func firstNonEmpty(vals ...string) string {
-	for _, v := range vals {
-		if v != "" {
-			return v
-		}
-	}
-	return ""
+	return buildModelLLMResponse(modelVer, finishReason, parts, parsed.Usage.PromptTokens, parsed.Usage.CompletionTokens, parsed.Usage.TotalTokens), nil
 }

@@ -3,7 +3,7 @@ package adkengine
 import (
 	"context"
 	"fmt"
-	"github.com/andrevmp/vito/backend/internal/bots"
+	bots "github.com/andrevmp/vito/backend/internal/routines"
 	"strings"
 
 	"github.com/google/uuid"

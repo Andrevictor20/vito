@@ -32,7 +32,7 @@ func (s *stubAISettingsRepo) ClearProviderPrefs(_ context.Context, _, _ string) 
 	return nil
 }
 
-func TestAppSettingsToolset_ThemeAndMascot(t *testing.T) {
+func TestAppSettingsToolset_ThemeAndDisconnect(t *testing.T) {
 	repo := &stubAISettingsRepo{}
 	ts := NewAppSettingsToolset(repo, nil)
 	execCtx := &domain.ToolExecutionContext{UserID: "u1"}
@@ -45,14 +45,6 @@ func TestAppSettingsToolset_ThemeAndMascot(t *testing.T) {
 		t.Fatalf("esperava tema dark, obteve %v", resTheme.Cards[0].Data["value"])
 	}
 
-	resSkin, err := ts.Execute(context.Background(), execCtx, "set_mascot_skin", json.RawMessage(`{"preset":"noir"}`))
-	if err != nil || resSkin.Status != "COMPLETED" {
-		t.Fatalf("set_mascot_skin falhou: %+v err=%v", resSkin, err)
-	}
-	if repo.saved == nil || repo.saved.MascotSkinJSON == "" {
-		t.Fatalf("esperava MascotSkinJSON salvo no repositório")
-	}
-
 	isWrite, alwaysAsk, _ := ts.IsWriteOperation("disconnect_integration", json.RawMessage(`{"app_id":"gmail"}`))
 	if !isWrite || !alwaysAsk {
 		t.Fatalf("disconnect_integration deve sempre exigir confirmação")
@@ -63,15 +55,6 @@ func TestAppSettingsToolset_ExtraOperations(t *testing.T) {
 	aiRepo := &stubAISettingsRepo{}
 	ts := NewAppSettingsToolset(aiRepo, nil)
 	execCtx := &domain.ToolExecutionContext{UserID: "u1"}
-
-	// Cor individual do mascote em PT-BR
-	resColor, err := ts.Execute(context.Background(), execCtx, "set_mascot_color", json.RawMessage(`{"part":"gravata","color":"azul"}`))
-	if err != nil || resColor.Status != "COMPLETED" {
-		t.Fatalf("set_mascot_color falhou: %+v err=%v", resColor, err)
-	}
-	if aiRepo.saved == nil || !contains(aiRepo.saved.MascotSkinJSON, `"bowtie":"#0369A1"`) {
-		t.Fatalf("esperava gravata azul salva, obteve %+v", aiRepo.saved)
-	}
 
 	// Preferências de IA
 	resAI, err := ts.Execute(context.Background(), execCtx, "set_ai_settings", json.RawMessage(`{"autonomy_mode":"proactive","emoji_policy":"none","response_length":"short"}`))

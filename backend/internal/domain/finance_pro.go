@@ -64,7 +64,7 @@ type ManualAccountInput struct {
 type ManualTransactionInput struct {
 	AccountID       string     `json:"account_id"`
 	Description     string     `json:"description"`
-	Amount          float64    `json:"amount"` // Valor absoluto positivo; TransactionType define débito/crédito
+	Amount          float64    `json:"amount"`           // Valor absoluto positivo; TransactionType define débito/crédito
 	TransactionType string     `json:"transaction_type"` // DEBIT | CREDIT
 	Category        string     `json:"category,omitempty"`
 	OccurredAt      *time.Time `json:"occurred_at,omitempty"`
@@ -72,17 +72,17 @@ type ManualTransactionInput struct {
 
 // PluggyWebhookEvent representa o payload de webhook enviado pela Pluggy.
 type PluggyWebhookEvent struct {
-	Event              string   `json:"event"`
-	EventID            string   `json:"eventId,omitempty"`
-	ItemID             string   `json:"itemId"`
-	AccountID          string   `json:"accountId,omitempty"`
-	ClientUserID       string   `json:"clientUserId,omitempty"`
-	TriggeredBy        string   `json:"triggeredBy,omitempty"`
-	NewTransactions    int      `json:"newTransactions,omitempty"`
-	TransactionIDs     []string `json:"transactionIds,omitempty"`
-	ErrorCode          string   `json:"errorCode,omitempty"`
-	ErrorMessage       string   `json:"errorMessage,omitempty"`
-	WebhookID          string   `json:"webhookId,omitempty"`
+	Event           string   `json:"event"`
+	EventID         string   `json:"eventId,omitempty"`
+	ItemID          string   `json:"itemId"`
+	AccountID       string   `json:"accountId,omitempty"`
+	ClientUserID    string   `json:"clientUserId,omitempty"`
+	TriggeredBy     string   `json:"triggeredBy,omitempty"`
+	NewTransactions int      `json:"newTransactions,omitempty"`
+	TransactionIDs  []string `json:"transactionIds,omitempty"`
+	ErrorCode       string   `json:"errorCode,omitempty"`
+	ErrorMessage    string   `json:"errorMessage,omitempty"`
+	WebhookID       string   `json:"webhookId,omitempty"`
 }
 
 // FinanceWebhookConfig guarda o segredo e estado do webhook Pluggy BYOK por usuário.

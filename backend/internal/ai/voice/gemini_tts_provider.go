@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"github.com/andrevmp/vito/backend/internal/platform/httpx"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -33,12 +34,10 @@ func NewGeminiTTSProvider(apiKey, model string) *GeminiTTSProvider {
 		model = defaultGeminiTTSModel
 	}
 	return &GeminiTTSProvider{
-		apiKey:  apiKey,
-		model:   model,
-		baseURL: "https://generativelanguage.googleapis.com",
-		httpClient: &http.Client{
-			Timeout: 20 * time.Second,
-		},
+		apiKey:     apiKey,
+		model:      model,
+		baseURL:    "https://generativelanguage.googleapis.com",
+		httpClient: httpx.ClientWithTimeout(20 * time.Second),
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/andrevmp/vito/backend/internal/platform/httpx"
 	"io"
 	"net/http"
 	"net/url"
@@ -41,7 +42,7 @@ type OutlookCalendarProvider struct {
 // NewOutlookCalendarProvider cria o provedor de calendário Microsoft 365.
 func NewOutlookCalendarProvider(vaultSvc *vault.VaultService, client *http.Client) *OutlookCalendarProvider {
 	if client == nil {
-		client = &http.Client{Timeout: 15 * time.Second}
+		client = httpx.ClientWithTimeout(15 * time.Second)
 	}
 	return &OutlookCalendarProvider{
 		vaultSvc:   vaultSvc,

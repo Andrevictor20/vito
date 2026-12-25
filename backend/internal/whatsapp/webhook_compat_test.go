@@ -147,10 +147,18 @@ func unwrapMessageSubtypes(raw json.RawMessage) json.RawMessage {
 		return raw
 	}
 	var wrapper struct {
-		EphemeralMessage           struct{ Message json.RawMessage `json:"message"` } `json:"ephemeralMessage"`
-		ViewOnceMessage            struct{ Message json.RawMessage `json:"message"` } `json:"viewOnceMessage"`
-		ViewOnceMessageV2          struct{ Message json.RawMessage `json:"message"` } `json:"viewOnceMessageV2"`
-		DocumentWithCaptionMessage struct{ Message json.RawMessage `json:"message"` } `json:"documentWithCaptionMessage"`
+		EphemeralMessage struct {
+			Message json.RawMessage `json:"message"`
+		} `json:"ephemeralMessage"`
+		ViewOnceMessage struct {
+			Message json.RawMessage `json:"message"`
+		} `json:"viewOnceMessage"`
+		ViewOnceMessageV2 struct {
+			Message json.RawMessage `json:"message"`
+		} `json:"viewOnceMessageV2"`
+		DocumentWithCaptionMessage struct {
+			Message json.RawMessage `json:"message"`
+		} `json:"documentWithCaptionMessage"`
 	}
 	if err := json.Unmarshal(raw, &wrapper); err == nil {
 		for _, inner := range []json.RawMessage{
@@ -362,10 +370,18 @@ func compatExtractText(raw json.RawMessage) string {
 	}
 	var full struct {
 		Conversation        string `json:"conversation"`
-		ExtendedTextMessage struct{ Text string `json:"text"` } `json:"extendedTextMessage"`
-		ImageMessage        struct{ Caption string `json:"caption"` } `json:"imageMessage"`
-		VideoMessage        struct{ Caption string `json:"caption"` } `json:"videoMessage"`
-		DocumentMessage     struct{ Caption string `json:"caption"` } `json:"documentMessage"`
+		ExtendedTextMessage struct {
+			Text string `json:"text"`
+		} `json:"extendedTextMessage"`
+		ImageMessage struct {
+			Caption string `json:"caption"`
+		} `json:"imageMessage"`
+		VideoMessage struct {
+			Caption string `json:"caption"`
+		} `json:"videoMessage"`
+		DocumentMessage struct {
+			Caption string `json:"caption"`
+		} `json:"documentMessage"`
 	}
 	if err := json.Unmarshal(raw, &full); err == nil {
 		for _, c := range []string{full.Conversation, full.ExtendedTextMessage.Text, full.ImageMessage.Caption, full.VideoMessage.Caption, full.DocumentMessage.Caption} {

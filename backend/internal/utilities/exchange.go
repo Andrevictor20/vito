@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/andrevmp/vito/backend/internal/platform/httpx"
 	"net/http"
 	"net/url"
 	"strings"
@@ -32,7 +33,7 @@ type ExchangeService struct {
 // NewExchangeService cria o conversor determinístico.
 func NewExchangeService(httpClient *http.Client) *ExchangeService {
 	if httpClient == nil {
-		httpClient = &http.Client{Timeout: 10 * time.Second}
+		httpClient = httpx.ClientWithTimeout(10 * time.Second)
 	}
 	return &ExchangeService{
 		httpClient:     httpClient,

@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/andrevmp/vito/backend/internal/platform/httpx"
 )
 
 // WebPageContent encapsula o conteúdo extraído de uma página web.
@@ -70,7 +72,7 @@ func (s *WebReaderService) SetBrowserFallback(fn func(ctx context.Context, targe
 // NewWebReaderService cria uma nova instância do serviço de leitura web.
 func NewWebReaderService(client *http.Client) *WebReaderService {
 	if client == nil {
-		client = &http.Client{Timeout: 10 * time.Second}
+		client = httpx.NewClient(10*time.Second, nil)
 	}
 	if client.CheckRedirect == nil {
 		client.CheckRedirect = func(req *http.Request, via []*http.Request) error {

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/andrevmp/vito/backend/internal/platform/httpx"
 	"math"
 	"net/http"
 	"strconv"
@@ -65,7 +66,7 @@ type CommuteService struct {
 // NewCommuteService cria o serviço de trânsito preditivo (Google Routes primário até teto grátis, TomTom fallback).
 func NewCommuteService(db *sql.DB, vaultSvc *vault.VaultService, client *http.Client) *CommuteService {
 	if client == nil {
-		client = &http.Client{Timeout: 10 * time.Second}
+		client = httpx.ClientWithTimeout(10 * time.Second)
 	}
 	return &CommuteService{
 		db:               db,

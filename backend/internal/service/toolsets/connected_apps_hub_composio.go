@@ -9,7 +9,7 @@ import (
 
 	"github.com/andrevmp/vito/backend/internal/domain"
 	"github.com/andrevmp/vito/backend/internal/integrations/composio"
-	"github.com/andrevmp/vito/backend/internal/mcp"
+	"github.com/andrevmp/vito/backend/internal/integrations/mcp"
 )
 
 const composioSessionCacheTTL = 15 * time.Minute

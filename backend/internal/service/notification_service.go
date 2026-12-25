@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/andrevmp/vito/backend/internal/platform/httpx"
 	"log"
 	"net/http"
 	"regexp"
@@ -42,7 +43,7 @@ type NotificationService struct {
 
 // NewNotificationService inicializa o serviço de notificações.
 func NewNotificationService(tokenRepo domain.DeviceTokenRepository, httpClient ...*http.Client) *NotificationService {
-	client := &http.Client{Timeout: 10 * time.Second}
+	client := httpx.ClientWithTimeout(10 * time.Second)
 	if len(httpClient) > 0 && httpClient[0] != nil {
 		client = httpClient[0]
 	}

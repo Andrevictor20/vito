@@ -1,0 +1,233 @@
+package routines
+
+import (
+	"strings"
+	"time"
+
+	"github.com/andrevmp/vito/backend/internal/domain"
+	"github.com/google/uuid"
+)
+
+func (t *BotTriggerToolset) buildBotForCreation(
+	userID, title, intent, templateKey, suggestedSkill string,
+	actionKeys []string,
+) *domain.Bot {
+	now := time.Now().UTC()
+	loc := time.FixedZone("BRT", -3*3600)
+	nextCheck := CalculateNextCheck("", domain.FrequencyDailyMorning, now, loc)
+	bot := &domain.Bot{
+		ID:                uuid.NewString(),
+		UserID:            userID,
+		Title:             title,
+		Goal:              intent,
+		Query:             intent,
+		ConditionType:     string(domain.ConditionDailyBrief),
+		Status:            domain.TriggerStatusActive,
+		Frequency:         domain.FrequencyDailyMorning,
+		DaysOfWeek:        "DAILY",
+		QuietOnlyOnChange: true,
+		TemplateKey:       strings.TrimSpace(templateKey),
+		NextCheckAt:       &nextCheck,
+		CreatedAt:         now,
+		UpdatedAt:         now,
+	}
+
+	if bot.TemplateKey != "" && t.cat != nil {
+		if tpl, ok := t.cat.Template(bot.TemplateKey); ok {
+			if bot.Title == "" {
+				bot.Title = tpl.Name
+			}
+			if bot.Goal == "" {
+				bot.Goal = tpl.Goal
+			}
+			bot.Category = tpl.Category
+			bot.Icon = tpl.Icon
+			bot.Color = tpl.Color
+			applyDefaultSchedule(bot, tpl)
+			if len(tpl.DefaultRules) > 0 {
+				bot.Rules = append([]string{}, tpl.DefaultRules...)
+			}
+			for _, skKey := range tpl.Skills {
+				ver := 1
+				if sk, exists := t.cat.Skill(skKey); exists && sk.Version > 0 {
+					ver = sk.Version
+				}
+				bot.Skills = append(bot.Skills, domain.BotSkill{SkillKey: skKey, Version: ver})
+			}
+			if actionsMap, err := t.cat.ActionsForTemplate(tpl.Key); err == nil {
+				for actKey, pol := range actionsMap {
+					bot.Actions = upsertActionSlice(bot.Actions, actKey, pol)
+				}
+			}
+		}
+	}
+
+	if bot.Category == "" {
+		bot.Category = string(HeuristicClassifyCategory(bot.Title + " " + bot.Goal))
+	}
+
+	if bot.ScheduledTime != "" {
+		nextCheck := CalculateNextCheck(bot.ScheduledTime, bot.Frequency, now, loc)
+		bot.NextCheckAt = &nextCheck
+	}
+
+	if skKey := strings.TrimSpace(suggestedSkill); skKey != "" && t.cat != nil {
+		if sk, ok := t.cat.Skill(skKey); ok {
+			already := false
+			for _, existing := range bot.Skills {
+				if existing.SkillKey == sk.Key {
+					already = true
+					break
+				}
+			}
+			if !already {
+				ver := sk.Version
+				if ver <= 0 {
+					ver = 1
+				}
+				bot.Skills = append(bot.Skills, domain.BotSkill{SkillKey: sk.Key, Version: ver})
+			}
+			for _, actKey := range sk.Actions {
+				if spec, exists := domain.ActionCatalog[actKey]; exists {
+					bot.Actions = upsertActionSlice(bot.Actions, actKey, spec.DefaultPolicy)
+				}
+			}
+		}
+	}
+
+	for _, rawKey := range actionKeys {
+		actKey := strings.TrimSpace(rawKey)
+		if spec, exists := domain.ActionCatalog[actKey]; exists {
+			if domain.ValidateActionPolicy(actKey, spec.DefaultPolicy) == nil {
+				bot.Actions = upsertActionSlice(bot.Actions, actKey, spec.DefaultPolicy)
+			}
+		}
+	}
+
+	bot.Actions = upsertActionSlice(bot.Actions, "notify", domain.ActionPolicyAuto)
+	// Infere automaticamente integrações necessárias a partir do título/objetivo
+	// quando a rotina é criada em linguagem natural pelo chat (sem template explícito).
+	inferredActions, inferredCategory := inferActionsAndCategoryFromIntent(bot.Title + " " + bot.Goal)
+	for _, actKey := range inferredActions {
+		if spec, exists := domain.ActionCatalog[actKey]; exists {
+			bot.Actions = upsertActionSlice(bot.Actions, actKey, spec.DefaultPolicy)
+		}
+	}
+	if bot.TemplateKey == "" && inferredCategory != "" {
+		bot.Category = inferredCategory
+	}
+	if len(bot.Actions) <= 1 {
+		bot.Actions = upsertActionSlice(bot.Actions, "search", domain.ActionCatalog["search"].DefaultPolicy)
+	}
+	return bot
+}
+
+// inferActionsAndCategoryFromIntent mapeia intenções em português/inglês para
+// as ações oficiais do ActionCatalog e a categoria editorial da rotina.
+func inferActionsAndCategoryFromIntent(text string) ([]string, string) {
+	hay := strings.ToLower(strings.TrimSpace(text))
+	if hay == "" {
+		return nil, ""
+	}
+	var actions []string
+	category := ""
+	add := func(key string) {
+		for _, k := range actions {
+			if k == key {
+				return
+			}
+		}
+		actions = append(actions, key)
+	}
+
+	if containsAny(hay, "outlook") {
+		add("omail")
+		if category == "" {
+			category = "Comunicação"
+		}
+		if containsAny(hay, "evento", "reunião", "reuniao", "agenda", "calendário", "calendario") {
+			add("oevt")
+		}
+	}
+	if containsAny(hay, "gmail", "e-mail", "email", "emails", "e-mails", "caixa de entrada", "inbox", "boleto", "fatura") {
+		add("mailr")
+		if category == "" {
+			category = "Comunicação"
+		}
+		if containsAny(hay, "rascunh", "responder", "resposta", "draft") {
+			add("draft")
+		}
+	}
+	if containsAny(hay, "whatsapp", "wpp", "zap", "mensagem", "mensagens", "grupo") {
+		add("waread")
+		if category == "" {
+			category = "Comunicação"
+		}
+		if containsAny(hay, "enviar", "mandar", "responder", "cobrar", "avisar ") {
+			add("wasend")
+		}
+	}
+	if containsAny(hay, "agenda", "calendário", "calendario", "reunião", "reuniao", "reuniões", "reunioes", "compromisso", "compromissos", "horário livre", "horario livre") {
+		add("free")
+		if containsAny(hay, "criar evento", "agendar", "marcar", "propor evento") {
+			add("evt")
+		}
+		if category == "" {
+			category = "Agenda"
+		}
+	}
+	if containsAny(hay, "trello", "board", "kanban", "quadro") {
+		add("tcard")
+		if containsAny(hay, "mover", "coluna", "etapa") {
+			add("tmove")
+		}
+		if category == "" {
+			category = "Projetos"
+		}
+	}
+	if containsAny(hay, "gasto", "gastos", "finança", "financa", "finanças", "financas", "orçamento", "orcamento", "fatura", "despesa", "cartão de crédito", "cartao de credito", "saldo") {
+		add("spend")
+		if category == "" {
+			category = "Finanças pessoais"
+		}
+	}
+	if containsAny(hay, "trânsito", "transito", "rota", "trajeto", "hora de sair", "sair de casa", "maps", "estádio", "estadio") {
+		add("route")
+		add("leave")
+		if category == "" {
+			category = "Rotina"
+		}
+	}
+	if containsAny(hay, "tarefa", "tarefas", "lembrete", "lembretes", "prazo", "prazos", "todo") {
+		add("task")
+	}
+	if containsAny(hay, "preço", "preco", "preços", "precos", "voo", "voos", "passagem", "passagens", "oferta", "ofertas", "promoção", "promocao", "notícia", "noticia", "notícias", "noticias", "edital", "editais") {
+		add("search")
+	}
+	return actions, category
+}
+
+func triggerFromBot(b *domain.Bot) *domain.Trigger {
+	if b == nil {
+		return nil
+	}
+	return &domain.Trigger{
+		ID:            b.ID,
+		UserID:        b.UserID,
+		Title:         b.Title,
+		Category:      domain.TriggerCategory(b.Category),
+		Query:         b.Query,
+		UserIntent:    b.Goal,
+		ConditionType: domain.TriggerConditionType(b.ConditionType),
+		TargetValue:   b.TargetValue,
+		CurrentValue:  b.CurrentValue,
+		Status:        b.Status,
+		Frequency:     b.Frequency,
+		ScheduledTime: b.ScheduledTime,
+		DaysOfWeek:    b.DaysOfWeek,
+		LastCheckedAt: b.LastCheckedAt,
+		NextCheckAt:   b.NextCheckAt,
+		CreatedAt:     b.CreatedAt,
+		UpdatedAt:     b.UpdatedAt,
+	}
+}

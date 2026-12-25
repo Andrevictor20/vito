@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/andrevmp/vito/backend/internal/platform/httpx"
 	"io"
 	"net/http"
 	"net/url"
@@ -30,7 +31,7 @@ type OutlookSyncProvider struct {
 // NewOutlookSyncProvider cria o adaptador Outlook para CalendarSyncService.
 func NewOutlookSyncProvider(clientID, clientSecret string, client *http.Client) *OutlookSyncProvider {
 	if client == nil {
-		client = &http.Client{Timeout: 15 * time.Second}
+		client = httpx.ClientWithTimeout(15 * time.Second)
 	}
 	return &OutlookSyncProvider{
 		clientID:     strings.TrimSpace(clientID),

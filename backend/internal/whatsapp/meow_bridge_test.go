@@ -27,17 +27,17 @@ import (
 )
 
 type bridgeFakeWAClient struct {
-	mu           sync.Mutex
-	device       *store.Device
-	handlers     []whatsmeow.EventHandler
-	sendCalls    []struct {
+	mu        sync.Mutex
+	device    *store.Device
+	handlers  []whatsmeow.EventHandler
+	sendCalls []struct {
 		to  types.JID
 		msg *waE2E.Message
 	}
-	mediaBytes   []byte
-	groups       map[types.JID]*types.GroupInfo
-	isOnWA       func(phones []string) ([]types.IsOnWhatsAppResponse, error)
-	sendErrFn    func(to types.JID) error
+	mediaBytes []byte
+	groups     map[types.JID]*types.GroupInfo
+	isOnWA     func(phones []string) ([]types.IsOnWhatsAppResponse, error)
+	sendErrFn  func(to types.JID) error
 }
 
 func (f *bridgeFakeWAClient) Connect() error    { return nil }

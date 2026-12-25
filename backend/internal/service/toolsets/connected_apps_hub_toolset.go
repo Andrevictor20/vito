@@ -11,9 +11,9 @@ import (
 
 	"github.com/andrevmp/vito/backend/internal/domain"
 	"github.com/andrevmp/vito/backend/internal/integrations/composio"
+	"github.com/andrevmp/vito/backend/internal/integrations/mcp"
 	"github.com/andrevmp/vito/backend/internal/integrations/restengine"
 	"github.com/andrevmp/vito/backend/internal/integrations/vault"
-	"github.com/andrevmp/vito/backend/internal/mcp"
 )
 
 // HubActionSummary descreve uma ação descoberta progressivamente para o usuário.

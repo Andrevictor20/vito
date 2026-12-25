@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/andrevmp/vito/backend/internal/platform/httpx"
 	"io"
 	"log"
 	"net/http"
@@ -29,9 +30,7 @@ func NewShortIoShortenerService(apiKey, domain, publicBaseURL string) *ShortIoSh
 		domain:        domain,
 		publicBaseURL: publicBaseURL,
 		endpoint:      "https://api.short.io/links",
-		httpClient: &http.Client{
-			Timeout: 5 * time.Second,
-		},
+		httpClient:    httpx.ClientWithTimeout(5 * time.Second),
 	}
 }
 

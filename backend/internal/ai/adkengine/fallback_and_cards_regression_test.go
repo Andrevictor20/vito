@@ -154,4 +154,3 @@ func TestBuildIntegrationFallbackCard_SkipsRawJSONSubtitle(t *testing.T) {
 		t.Fatalf("esperava fallback amigável no subtitle, obteve %q", card.Subtitle)
 	}
 }
-

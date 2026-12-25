@@ -7,8 +7,8 @@ import (
 	"strings"
 
 	"github.com/andrevmp/vito/backend/internal/domain"
+	"github.com/andrevmp/vito/backend/internal/integrations/mcp"
 	"github.com/andrevmp/vito/backend/internal/integrations/vault"
-	"github.com/andrevmp/vito/backend/internal/mcp"
 )
 
 const defaultLinearMCPURL = "https://mcp.linear.app/mcp"

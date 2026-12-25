@@ -2,8 +2,8 @@ package service_test
 
 import (
 	"context"
-	"github.com/andrevmp/vito/backend/internal/bots"
 	"github.com/andrevmp/vito/backend/internal/calendar"
+	bots "github.com/andrevmp/vito/backend/internal/routines"
 	"github.com/andrevmp/vito/backend/internal/tasks"
 	"path/filepath"
 	"strings"

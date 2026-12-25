@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/xml"
 	"fmt"
+	"github.com/andrevmp/vito/backend/internal/platform/httpx"
 	"io"
 	"net/http"
 	"strings"
@@ -110,7 +111,7 @@ func (c *TenderCollector) Supports(t *domain.Trigger) bool {
 func (c *TenderCollector) Fetch(ctx context.Context, t *domain.Trigger) ([]TriggerDataPoint, error) {
 	client := c.Client
 	if client == nil {
-		client = &http.Client{Timeout: 8 * time.Second}
+		client = httpx.ClientWithTimeout(8 * time.Second)
 	}
 
 	var allPoints []TriggerDataPoint

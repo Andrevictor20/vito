@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"github.com/andrevmp/vito/backend/internal/platform/httpx"
 	"log"
 	"net/http"
 	"net/url"
@@ -20,11 +21,9 @@ type TurnstileValidator struct {
 // NewTurnstileValidator instancia o validador. Se secretKey for vazia, opera em bypass seguro para dev.
 func NewTurnstileValidator(secretKey string) *TurnstileValidator {
 	return &TurnstileValidator{
-		secretKey: secretKey,
-		endpoint:  "https://challenges.cloudflare.com/turnstile/v0/siteverify",
-		httpClient: &http.Client{
-			Timeout: 5 * time.Second,
-		},
+		secretKey:  secretKey,
+		endpoint:   "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+		httpClient: httpx.ClientWithTimeout(5 * time.Second),
 	}
 }
 

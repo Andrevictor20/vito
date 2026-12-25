@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/xml"
 	"fmt"
+	"github.com/andrevmp/vito/backend/internal/platform/httpx"
 	"io"
 	"net/http"
 	"net/url"
@@ -54,7 +55,7 @@ func FetchGoogleNews(ctx context.Context, query string, maxResults int, customCl
 	if len(customClient) > 0 && customClient[0] != nil {
 		client = customClient[0]
 	} else {
-		client = &http.Client{Timeout: 12 * time.Second}
+		client = httpx.ClientWithTimeout(12 * time.Second)
 	}
 
 	// Bug §8.7/11: retry com backoff + validação de conteúdo não-vazio.

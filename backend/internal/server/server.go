@@ -1,6 +1,7 @@
 package server
 
 import (
+	"database/sql"
 	"net/http"
 	"strings"
 	"time"
@@ -10,20 +11,20 @@ import (
 	"github.com/go-chi/cors"
 
 	"github.com/andrevmp/vito/backend/internal/ai/sandbox"
-	"github.com/andrevmp/vito/backend/internal/bots"
 	"github.com/andrevmp/vito/backend/internal/calendar"
 	"github.com/andrevmp/vito/backend/internal/calendar/booking"
 	"github.com/andrevmp/vito/backend/internal/calendar/meeting"
 	"github.com/andrevmp/vito/backend/internal/calendar/p2p"
 	calsync "github.com/andrevmp/vito/backend/internal/calendar/sync"
 	"github.com/andrevmp/vito/backend/internal/finance"
-	"github.com/andrevmp/vito/backend/internal/gmail"
-	"github.com/andrevmp/vito/backend/internal/gworkspace"
 	"github.com/andrevmp/vito/backend/internal/handler"
+	"github.com/andrevmp/vito/backend/internal/handler/middleware"
 	"github.com/andrevmp/vito/backend/internal/integrations/composio"
+	"github.com/andrevmp/vito/backend/internal/integrations/gmail"
+	"github.com/andrevmp/vito/backend/internal/integrations/gworkspace"
 	"github.com/andrevmp/vito/backend/internal/integrations/telegram"
 	"github.com/andrevmp/vito/backend/internal/integrations/vault"
-	"github.com/andrevmp/vito/backend/internal/handler/middleware"
+	bots "github.com/andrevmp/vito/backend/internal/routines"
 	"github.com/andrevmp/vito/backend/internal/service"
 	"github.com/andrevmp/vito/backend/internal/tasks"
 	"github.com/andrevmp/vito/backend/internal/whatsapp"
@@ -77,6 +78,10 @@ type Config struct {
 	// AllowedOrigins restringe o CORS (SEC-03). Vazio = ["*"] apenas fora
 	// de produção (dev/testes); em produção, vazio nega origens (fail-closed).
 	AllowedOrigins []string
+	// DBPath, ReadDB e WriteDB alimentam o endpoint protegido /admin/runtime-health.
+	DBPath  string
+	ReadDB  *sql.DB
+	WriteDB *sql.DB
 }
 
 // New instancia o servidor com o roteador Chi, middlewares e rotas registrados.
@@ -100,6 +105,8 @@ func (s *Server) setupMiddlewares() {
 	s.router.Use(chimiddleware.RealIP)
 	s.router.Use(chimiddleware.Logger)
 	s.router.Use(chimiddleware.Recoverer)
+	s.router.Use(chimiddleware.Compress(5, "application/json", "text/plain", "text/html", "text/css", "application/javascript"))
+	s.router.Use(restTimeoutExceptStreams(90 * time.Second))
 	s.router.Use(middleware.SecurityHeadersMiddleware)
 	s.router.Use(middleware.BodyLimitMiddleware)
 
@@ -119,6 +126,23 @@ func (s *Server) setupMiddlewares() {
 		AllowCredentials: false,
 		MaxAge:           300,
 	}))
+}
+
+func restTimeoutExceptStreams(timeout time.Duration) func(http.Handler) http.Handler {
+	timeoutMW := chimiddleware.Timeout(timeout)
+	return func(next http.Handler) http.Handler {
+		wrapped := timeoutMW(next)
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			accept := strings.ToLower(r.Header.Get("Accept"))
+			if strings.Contains(accept, "text/event-stream") ||
+				strings.Contains(r.URL.Path, "/stream") ||
+				strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
+				next.ServeHTTP(w, r)
+				return
+			}
+			wrapped.ServeHTTP(w, r)
+		})
+	}
 }
 
 func (s *Server) registerRoutes() {
@@ -243,6 +267,7 @@ func (s *Server) registerRoutes() {
 					c.AIProviderHandler.RegisterRoutes(protected)
 					handler.RegisterNotificationRoutes(protected, c.NotifHandler, c.NotifInboxHandler)
 					c.StoreComplianceHandler.RegisterRoutes(protected)
+					protected.Get("/admin/runtime-health", s.handleRuntimeHealth)
 				})
 			}
 		})

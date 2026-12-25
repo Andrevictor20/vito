@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/andrevmp/vito/backend/internal/domain"
+	"github.com/andrevmp/vito/backend/internal/platform/httpx"
 	"github.com/andrevmp/vito/backend/internal/repository"
 )
 
@@ -409,12 +410,9 @@ func (s *AIProviderService) httpClientForVerify(key domain.ProviderKey) *http.Cl
 	if key == domain.ProviderKeyCustom {
 		return byok.NewSafeHTTPClient(verifyTimeoutSeconds, byok.DefaultSSRFMaxBodyBytes, s.blockedLocalPort)
 	}
-	return &http.Client{
-		Timeout: verifyTimeoutSeconds,
-		CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			return http.ErrUseLastResponse
-		},
-	}
+	return httpx.NewClient(verifyTimeoutSeconds, func(req *http.Request, via []*http.Request) error {
+		return http.ErrUseLastResponse
+	})
 }
 
 func (s *AIProviderService) checkRateLimit(userID string) error {

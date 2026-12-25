@@ -21,17 +21,17 @@ var (
 
 // CreatePendingRequest encapsula a solicitação de suspensão de ação no gate.
 type CreatePendingRequest struct {
-	UserID         string
-	ThreadID       string
-	Channel        string
-	ToolsetName    string
-	Operation      string
+	UserID          string
+	ThreadID        string
+	Channel         string
+	ToolsetName     string
+	Operation       string
 	ArgumentsJSON   string
 	PreviewJSON     string
 	InputSchemaJSON string
 	IdempotencyKey  string
-	TaintedContext bool
-	TTL            time.Duration
+	TaintedContext  bool
+	TTL             time.Duration
 }
 
 // ImplicitFeedbackRecorder registra aprendizado operacional quando o usuário rejeita ou edita uma ação no gate.

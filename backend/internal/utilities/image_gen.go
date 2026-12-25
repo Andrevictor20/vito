@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/andrevmp/vito/backend/internal/platform/httpx"
 	"io"
 	"net/http"
 	"strings"
@@ -40,7 +41,7 @@ type ImageGenerator struct {
 // NewImageGenerator instancia o gerador de imagem BYOK com rate limit.
 func NewImageGenerator(resolver ImageKeyResolver, httpClient *http.Client) *ImageGenerator {
 	if httpClient == nil {
-		httpClient = &http.Client{Timeout: 30 * time.Second}
+		httpClient = httpx.ClientWithTimeout(30 * time.Second)
 	}
 	return &ImageGenerator{
 		resolver:   resolver,

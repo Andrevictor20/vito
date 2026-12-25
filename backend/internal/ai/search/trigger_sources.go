@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"github.com/andrevmp/vito/backend/internal/platform/httpx"
 	"io"
 	"net/http"
 	"net/url"
@@ -162,7 +163,7 @@ func (s *FinanceSource) Fetch(ctx context.Context, t *domain.Trigger) ([]Trigger
 
 	client := s.Client
 	if client == nil {
-		client = &http.Client{Timeout: 8 * time.Second}
+		client = httpx.ClientWithTimeout(8 * time.Second)
 	}
 	baseURL := s.BaseURL
 	if baseURL == "" {
@@ -234,7 +235,7 @@ func weatherCity(t *domain.Trigger) string {
 func (s *WeatherSource) Fetch(ctx context.Context, t *domain.Trigger) ([]TriggerDataPoint, error) {
 	client := s.Client
 	if client == nil {
-		client = &http.Client{Timeout: 8 * time.Second}
+		client = httpx.ClientWithTimeout(8 * time.Second)
 	}
 	city := weatherCity(t)
 

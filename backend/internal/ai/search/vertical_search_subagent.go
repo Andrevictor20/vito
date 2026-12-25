@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/andrevmp/vito/backend/internal/platform/httpx"
 	"io"
 	"net/http"
 	"strings"
@@ -26,7 +27,7 @@ type VerticalSearchSubagent struct {
 func NewVerticalSearchSubagent(searxng *SearXNGClient) *VerticalSearchSubagent {
 	return &VerticalSearchSubagent{
 		searxng:    searxng,
-		httpClient: &http.Client{Timeout: 10 * time.Second},
+		httpClient: httpx.ClientWithTimeout(10 * time.Second),
 	}
 }
 

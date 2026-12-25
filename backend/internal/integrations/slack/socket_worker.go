@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/andrevmp/vito/backend/internal/platform/httpx"
 	"io"
 	"net/http"
 	"strings"
@@ -29,7 +30,7 @@ type SlackSocketWorker struct {
 // NewSlackSocketWorker cria o worker Socket Mode do Slack.
 func NewSlackSocketWorker(vaultSvc *vault.VaultService, engine service.AssistantEngine, client *http.Client) *SlackSocketWorker {
 	if client == nil {
-		client = &http.Client{Timeout: 15 * time.Second}
+		client = httpx.ClientWithTimeout(15 * time.Second)
 	}
 	return &SlackSocketWorker{
 		vaultSvc:   vaultSvc,

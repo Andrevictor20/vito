@@ -63,21 +63,21 @@ type CategorySummary struct {
 
 // ModelBenchmarkReport agrega todas as métricas e a nota única 0-100 por modelo.
 type ModelBenchmarkReport struct {
-	ModelName          string            `json:"model_name"`
-	Mode               string            `json:"mode"`
-	TotalCases         int               `json:"total_cases"`
-	PassedCases        int               `json:"passed_cases"`
-	OverallScore       float64           `json:"overall_score"`
-	ToolAccuracy       float64           `json:"tool_accuracy"`
-	ParamAccuracy      float64           `json:"param_accuracy"`
-	ClarificationRate  float64           `json:"clarification_rate"`
-	NoHallucinationRate float64          `json:"no_hallucination_rate"`
-	PersonaConsistency float64           `json:"persona_consistency"`
-	LatencyP50Ms       int64             `json:"latency_p50_ms"`
-	LatencyP95Ms       int64             `json:"latency_p95_ms"`
-	TotalCostUSD       float64           `json:"total_cost_usd"`
-	ByCategory         []CategorySummary `json:"by_category"`
-	Cases              []EvalCaseMetrics `json:"cases"`
+	ModelName           string            `json:"model_name"`
+	Mode                string            `json:"mode"`
+	TotalCases          int               `json:"total_cases"`
+	PassedCases         int               `json:"passed_cases"`
+	OverallScore        float64           `json:"overall_score"`
+	ToolAccuracy        float64           `json:"tool_accuracy"`
+	ParamAccuracy       float64           `json:"param_accuracy"`
+	ClarificationRate   float64           `json:"clarification_rate"`
+	NoHallucinationRate float64           `json:"no_hallucination_rate"`
+	PersonaConsistency  float64           `json:"persona_consistency"`
+	LatencyP50Ms        int64             `json:"latency_p50_ms"`
+	LatencyP95Ms        int64             `json:"latency_p95_ms"`
+	TotalCostUSD        float64           `json:"total_cost_usd"`
+	ByCategory          []CategorySummary `json:"by_category"`
+	Cases               []EvalCaseMetrics `json:"cases"`
 }
 
 // LoadPTBR60Dataset carrega a suíte versionada de 60 prompts PT-BR embutida no pacote.

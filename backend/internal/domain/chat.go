@@ -24,12 +24,12 @@ type ChatSession struct {
 
 // ChatMessage representa uma mensagem individual dentro de uma sessão.
 type ChatMessage struct {
-	ID              string    `json:"id"`
-	SessionID       string    `json:"session_id"`
-	UserID          string    `json:"user_id"`
-	Sender          string    `json:"sender"` // "user" ou "vito"
-	Text            string    `json:"text"`
-	Timestamp       time.Time `json:"timestamp"`
+	ID              string     `json:"id"`
+	SessionID       string     `json:"session_id"`
+	UserID          string     `json:"user_id"`
+	Sender          string     `json:"sender"` // "user" ou "vito"
+	Text            string     `json:"text"`
+	Timestamp       time.Time  `json:"timestamp"`
 	ImageURI        string     `json:"image_uri,omitempty"`
 	ActionPerformed string     `json:"action_performed,omitempty"`
 	Cards           []ChatCard `json:"cards,omitempty"`

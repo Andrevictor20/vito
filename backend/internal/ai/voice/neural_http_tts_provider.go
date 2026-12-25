@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"github.com/andrevmp/vito/backend/internal/platform/httpx"
 	"io"
 	"net/http"
 	"net/url"
@@ -22,10 +23,8 @@ type NeuralHTTPTTSSynthesizer struct {
 // NewNeuralHTTPTTSSynthesizer cria o sintetizador neural HTTP de contingência.
 func NewNeuralHTTPTTSSynthesizer() *NeuralHTTPTTSSynthesizer {
 	return &NeuralHTTPTTSSynthesizer{
-		baseURL: "https://translate.googleapis.com/translate_tts",
-		httpClient: &http.Client{
-			Timeout: 10 * time.Second,
-		},
+		baseURL:    "https://translate.googleapis.com/translate_tts",
+		httpClient: httpx.ClientWithTimeout(10 * time.Second),
 	}
 }
 

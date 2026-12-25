@@ -12,15 +12,6 @@ type AppSetThemeArgs struct {
 	Theme string `json:"theme" jsonschema:"Tema desejado: 'light' (claro), 'dark' (escuro) ou 'system' (sistema)."`
 }
 
-type AppSetMascotSkinArgs struct {
-	Preset string `json:"preset" jsonschema:"Preset de aparência do mascote Vito: vito, noir, cyber, ocean, amethyst, coral, mint, gold, espresso ou galaxy."`
-}
-
-type AppSetMascotColorArgs struct {
-	Part  string `json:"part" jsonschema:"Parte do mascote: corpo (fill), contorno (stroke), olhos (eyes), gravata (bowtie), chapeu (hat) ou fita (band)."`
-	Color string `json:"color" jsonschema:"Cor em português (azul, vermelho, verde, preto, branco, dourado, roxo, rosa, etc.) ou hex (#RRGGBB)."`
-}
-
 type AppSetWhatsAppAliasArgs struct {
 	Alias string `json:"alias" jsonschema:"Novo @alias de chamamento no WhatsApp (ex.: assistente, v, bob). O comando @vito continua como fallback."`
 }
@@ -56,8 +47,6 @@ type AppExportDataArgs struct{}
 
 var appSettingsAtomicSpecs = []AtomicToolSpec{
 	{AtomicName: "app_set_theme", ToolsetName: domain.ToolsetAppSettings, Operation: "set_theme", Description: "Muda o tema do app Vito entre claro, escuro ou sistema.", ActionKey: "app:settings"},
-	{AtomicName: "app_set_mascot_skin", ToolsetName: domain.ToolsetAppSettings, Operation: "set_mascot_skin", Description: "Muda o estilo/preset visual do mascote Vito e sincroniza entre celular e desktop.", ActionKey: "app:settings"},
-	{AtomicName: "app_set_mascot_color", ToolsetName: domain.ToolsetAppSettings, Operation: "set_mascot_color", Description: "Altera a cor de uma parte específica do mascote Vito (corpo, olhos, gravata, chapéu, fita ou contorno).", ActionKey: "app:settings"},
 	{AtomicName: "app_set_whatsapp_alias", ToolsetName: domain.ToolsetAppSettings, Operation: "set_whatsapp_alias", Description: "Altera o @alias de chamamento do Vito no WhatsApp mantendo @vito como fallback.", ActionKey: "app:settings"},
 	{AtomicName: "app_set_ai_settings", ToolsetName: domain.ToolsetAppSettings, Operation: "set_ai_settings", Description: "Atualiza preferências de IA do usuário (autonomia, blocos de foco, estilo, voz, emojis e tamanho das respostas).", ActionKey: "app:settings"},
 	{AtomicName: "app_set_notification_pref", ToolsetName: domain.ToolsetAppSettings, Operation: "set_notification_pref", Description: "Liga ou desliga notificações por categoria (agenda, tarefas, finanças, bots, resumo, promo).", ActionKey: "app:settings"},
@@ -72,12 +61,6 @@ func (b *ToolsetBridge) buildAppSettingsTypedTool(spec AtomicToolSpec, ts domain
 	switch spec.AtomicName {
 	case "app_set_theme":
 		ft, err := newTypedAtomicTool[AppSetThemeArgs](b, spec, ts)
-		return ft, true, err
-	case "app_set_mascot_skin":
-		ft, err := newTypedAtomicTool[AppSetMascotSkinArgs](b, spec, ts)
-		return ft, true, err
-	case "app_set_mascot_color":
-		ft, err := newTypedAtomicTool[AppSetMascotColorArgs](b, spec, ts)
 		return ft, true, err
 	case "app_set_whatsapp_alias":
 		ft, err := newTypedAtomicTool[AppSetWhatsAppAliasArgs](b, spec, ts)

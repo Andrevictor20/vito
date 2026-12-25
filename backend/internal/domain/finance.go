@@ -129,10 +129,10 @@ type FinanceTransaction struct {
 	OccurredAt          time.Time       `json:"occurred_at"`
 	CreatedAt           time.Time       `json:"created_at"`
 	// PluggyAccountID permite ao backend resolver account_id quando o cliente só conhece o id da Pluggy.
-	PluggyAccountID   string `json:"pluggy_account_id,omitempty"`
-	InstallmentNumber *int   `json:"installment_number,omitempty"`
-	TotalInstallments *int   `json:"total_installments,omitempty"`
-	PaymentType       string `json:"payment_type,omitempty"` // INSTALLMENT, SINGLE
+	PluggyAccountID       string   `json:"pluggy_account_id,omitempty"`
+	InstallmentNumber     *int     `json:"installment_number,omitempty"`
+	TotalInstallments     *int     `json:"total_installments,omitempty"`
+	PaymentType           string   `json:"payment_type,omitempty"` // INSTALLMENT, SINGLE
 	MCC                   *int     `json:"mcc,omitempty"`
 	Status                string   `json:"status,omitempty"` // PENDING, POSTED
 	Source                string   `json:"source,omitempty"` // OPEN_FINANCE | MANUAL

@@ -4,64 +4,22 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"regexp"
 	"strings"
 
 	"github.com/andrevmp/vito/backend/internal/domain"
 	"github.com/google/uuid"
 )
 
-var reHexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
-
-var ptBrColorMap = map[string]string{
-	"preto": "#0A0A0A", "branco": "#FFFFFF", "vermelho": "#FF3B30", "rubi": "#E11D48",
-	"azul": "#0369A1", "celeste": "#38BDF8", "ciano": "#00F5D4", "verde": "#10B981",
-	"menta": "#6EE7B7", "amarelo": "#EAB308", "dourado": "#D97706", "ouro": "#FACC15",
-	"laranja": "#F97316", "roxo": "#581C87", "lilas": "#818CF8", "lilás": "#818CF8",
-	"rosa": "#FF2A85", "coral": "#F43F5E", "cinza": "#71717A", "marrom": "#451A03",
-}
-
-var mascotPartLabels = map[string]string{
-	"fill": "corpo", "corpo": "corpo",
-	"stroke": "contorno", "contorno": "contorno",
-	"eyes": "olhos", "olhos": "olhos",
-	"bowtie": "gravata", "gravata": "gravata",
-	"hat": "chapéu", "chapeu": "chapéu", "chapéu": "chapéu", "cartola": "chapéu",
-	"band": "fita do chapéu", "fita": "fita do chapéu",
-}
-
-var mascotPartKeys = map[string]string{
-	"fill": "fill", "corpo": "fill",
-	"stroke": "stroke", "contorno": "stroke",
-	"eyes": "eyes", "olhos": "eyes",
-	"bowtie": "bowtie", "gravata": "bowtie",
-	"hat": "hat", "chapeu": "hat", "chapéu": "hat", "cartola": "hat",
-	"band": "band", "fita": "band",
-}
-
-func resolveColorHex(raw string) (string, bool) {
-	c := strings.ToLower(strings.TrimSpace(raw))
-	if reHexColor.MatchString(c) {
-		return strings.ToUpper(c), true
-	}
-	if hex, ok := ptBrColorMap[c]; ok {
-		return hex, true
-	}
-	return "", false
-}
-
 type extraAppSettingsParams struct {
-	Part                string `json:"part"`
-	Color               string `json:"color"`
-	AutonomyMode        string `json:"autonomy_mode"`
-	AutoFocusBlocks     *bool  `json:"auto_focus_blocks"`
-	PersonaStyle        string `json:"persona_style"`
-	PreferredVoice      string `json:"preferred_voice"`
-	EmojiPolicy         string `json:"emoji_policy"`
-	ResponseLength      string `json:"response_length"`
-	Category            string `json:"category"`
-	Key                 string `json:"key"`
-	Enabled             *bool  `json:"enabled"`
+	AutonomyMode    string `json:"autonomy_mode"`
+	AutoFocusBlocks *bool  `json:"auto_focus_blocks"`
+	PersonaStyle    string `json:"persona_style"`
+	PreferredVoice  string `json:"preferred_voice"`
+	EmojiPolicy     string `json:"emoji_policy"`
+	ResponseLength  string `json:"response_length"`
+	Category        string `json:"category"`
+	Key             string `json:"key"`
+	Enabled         *bool  `json:"enabled"`
 }
 
 func (t *AppSettingsToolset) executeExtra(
@@ -80,54 +38,6 @@ func (t *AppSettingsToolset) executeExtra(
 	}
 
 	switch op {
-	case "set_mascot_color":
-		partKey, ok := mascotPartKeys[strings.ToLower(strings.TrimSpace(p.Part))]
-		if !ok {
-			return &domain.ToolExecutionResult{
-				Status:        "ERROR",
-				SummaryForLLM: "Parte inválida. Use: corpo, contorno, olhos, gravata, chapéu ou fita.",
-			}, nil
-		}
-		hex, ok := resolveColorHex(p.Color)
-		if !ok {
-			return &domain.ToolExecutionResult{
-				Status:        "ERROR",
-				SummaryForLLM: "Cor inválida. Informe um nome de cor (ex.: azul, vermelho, preto, dourado) ou hex (#RRGGBB).",
-			}, nil
-		}
-		skinMap := map[string]any{
-			"preset": "custom", "fill": "auto", "stroke": "auto",
-			"eyes": "auto", "bowtie": "auto", "hat": "auto", "band": "auto",
-		}
-		if t.aiSettingsRepo != nil && userID != "" {
-			if cur, err := t.aiSettingsRepo.GetSettings(userID); err == nil && cur != nil {
-				if cur.MascotSkinJSON != "" {
-					_ = json.Unmarshal([]byte(cur.MascotSkinJSON), &skinMap)
-				}
-				skinMap["preset"] = "custom"
-				skinMap[partKey] = hex
-				encoded, _ := json.Marshal(skinMap)
-				cur.MascotSkinJSON = string(encoded)
-				_ = t.aiSettingsRepo.UpsertSettings(cur)
-			}
-		} else {
-			skinMap[partKey] = hex
-		}
-		encoded, _ := json.Marshal(skinMap)
-		label := mascotPartLabels[partKey]
-		return &domain.ToolExecutionResult{
-			Status:        "COMPLETED",
-			SummaryForLLM: fmt.Sprintf("Cor de %s do Vito alterada para %s e sincronizada.", label, hex),
-			Cards: []domain.ChatCard{{
-				ID:          uuid.NewString(),
-				Type:        "app_action",
-				Title:       fmt.Sprintf("Vito · %s", label),
-				Subtitle:    fmt.Sprintf("Cor aplicada: %s", hex),
-				ActionLabel: "Aplicar agora",
-				Data:        map[string]any{"action": "set_mascot_skin", "preset": "custom", "skin_json": string(encoded)},
-			}},
-		}, nil
-
 	case "set_ai_settings":
 		if t.aiSettingsRepo == nil || userID == "" {
 			return &domain.ToolExecutionResult{Status: "ERROR", SummaryForLLM: "Repositório de configurações de IA indisponível."}, nil

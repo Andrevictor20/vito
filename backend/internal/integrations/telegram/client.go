@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/andrevmp/vito/backend/internal/platform/httpx"
 	"io"
 	"net/http"
 	"strings"
@@ -25,7 +26,7 @@ func NewBotAPIClient(baseURL string, client *http.Client) *BotAPIClient {
 		baseURL = defaultTelegramAPIBase
 	}
 	if client == nil {
-		client = &http.Client{Timeout: 35 * time.Second}
+		client = httpx.ClientWithTimeout(35 * time.Second)
 	}
 	return &BotAPIClient{
 		baseURL:    strings.TrimRight(baseURL, "/"),

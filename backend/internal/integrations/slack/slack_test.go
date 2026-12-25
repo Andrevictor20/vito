@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"github.com/andrevmp/vito/backend/internal/ai"
-	"github.com/andrevmp/vito/backend/internal/catalog/connectors"
 	"github.com/andrevmp/vito/backend/internal/domain"
+	"github.com/andrevmp/vito/backend/internal/integrations/catalog/connectors"
 	"github.com/andrevmp/vito/backend/internal/integrations/restengine"
 	"github.com/andrevmp/vito/backend/internal/integrations/vault"
 	"github.com/andrevmp/vito/backend/internal/platform/database"

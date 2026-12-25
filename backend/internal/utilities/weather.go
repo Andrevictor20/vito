@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/andrevmp/vito/backend/internal/platform/httpx"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -20,13 +21,13 @@ const (
 
 // WeatherForecast representa a previsão estruturada para uma localidade.
 type WeatherForecast struct {
-	Location    string       `json:"location"`
-	Country     string       `json:"country,omitempty"`
-	TempC       float64      `json:"temp_c"`
-	WindKmh     float64      `json:"wind_kmh"`
-	Condition   string       `json:"condition"`
-	Daily       []DailyWeather `json:"daily"`
-	FetchedAt   time.Time    `json:"fetched_at"`
+	Location  string         `json:"location"`
+	Country   string         `json:"country,omitempty"`
+	TempC     float64        `json:"temp_c"`
+	WindKmh   float64        `json:"wind_kmh"`
+	Condition string         `json:"condition"`
+	Daily     []DailyWeather `json:"daily"`
+	FetchedAt time.Time      `json:"fetched_at"`
 }
 
 // DailyWeather resume a previsão de um dia.
@@ -54,7 +55,7 @@ type WeatherService struct {
 // NewWeatherService cria o cliente de clima Open-Meteo.
 func NewWeatherService(httpClient *http.Client) *WeatherService {
 	if httpClient == nil {
-		httpClient = &http.Client{Timeout: 10 * time.Second}
+		httpClient = httpx.ClientWithTimeout(10 * time.Second)
 	}
 	return &WeatherService{
 		httpClient:   httpClient,

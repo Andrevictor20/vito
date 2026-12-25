@@ -220,11 +220,11 @@ func Load() *Config {
 		// compartilhada por todos os modelos do Gemini e é o gargalo do chat).
 		WhatsAppMediaVisionModel: getEnvOrDefault("WHATSAPP_MEDIA_VISION_MODEL", "google/gemini-3.5-flash-lite"),
 		// Síntese de fala neural (Gemini TTS com voz nativa Puck por padrão).
-		TTSVoice:        getEnvOrDefault("TTS_VOICE", "Puck"),
-		TTSCacheDir:     getEnvOrDefault("TTS_CACHE_DIR", "./data/tts_cache"),
-		SearXNGURL:      getEnvOrDefault("SEARXNG_URL", "http://127.0.0.1:8185"),
-		BrowserCDPURL:   strings.TrimSpace(os.Getenv("BROWSER_CDP_URL")),
-		BrowserCDPToken: strings.TrimSpace(os.Getenv("BROWSER_CDP_TOKEN")),
+		TTSVoice:              getEnvOrDefault("TTS_VOICE", "Puck"),
+		TTSCacheDir:           getEnvOrDefault("TTS_CACHE_DIR", "./data/tts_cache"),
+		SearXNGURL:            getEnvOrDefault("SEARXNG_URL", "http://127.0.0.1:8185"),
+		BrowserCDPURL:         strings.TrimSpace(os.Getenv("BROWSER_CDP_URL")),
+		BrowserCDPToken:       strings.TrimSpace(os.Getenv("BROWSER_CDP_TOKEN")),
 		PluggyWebhookSecret:   strings.TrimSpace(os.Getenv("PLUGGY_WEBHOOK_SECRET")),
 		ComposioAPIKey:        strings.TrimSpace(os.Getenv("COMPOSIO_API_KEY")),
 		ComposioWebhookSecret: strings.TrimSpace(os.Getenv("COMPOSIO_WEBHOOK_SECRET")),

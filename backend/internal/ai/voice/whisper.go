@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/andrevmp/vito/backend/internal/platform/httpx"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -35,9 +36,7 @@ func NewGroqWhisperWithBaseURL(apiKey, baseURL string) *GroqWhisperTranscriber {
 	return &GroqWhisperTranscriber{
 		apiKey:  apiKey,
 		baseURL: baseURL,
-		client: &http.Client{
-			Timeout: 45 * time.Second,
-		},
+		client:  httpx.ClientWithTimeout(45 * time.Second),
 	}
 }
 

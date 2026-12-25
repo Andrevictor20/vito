@@ -7,6 +7,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"github.com/andrevmp/vito/backend/internal/platform/httpx"
 	"io"
 	"net/http"
 	"strings"
@@ -34,7 +35,7 @@ func NewAppleCalDAVProvider(cfg AppleCalDAVConfig) *AppleCalDAVProvider {
 		cfg.BaseURL = "https://caldav.icloud.com"
 	}
 	if cfg.HTTPClient == nil {
-		cfg.HTTPClient = &http.Client{Timeout: 30 * time.Second}
+		cfg.HTTPClient = httpx.ClientWithTimeout(30 * time.Second)
 	}
 	return &AppleCalDAVProvider{cfg: cfg}
 }

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/andrevmp/vito/backend/internal/platform/httpx"
 	"io"
 	"net/http"
 	"net/url"
@@ -62,7 +63,7 @@ func NewSearXNGClient(baseURL string, customClient ...*http.Client) *SearXNGClie
 	if len(customClient) > 0 && customClient[0] != nil {
 		client = customClient[0]
 	} else {
-		client = &http.Client{Timeout: 1800 * time.Millisecond}
+		client = httpx.ClientWithTimeout(1800 * time.Millisecond)
 	}
 
 	return &SearXNGClient{

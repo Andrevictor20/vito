@@ -8,6 +8,13 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/andrevmp/vito/backend/internal/platform/cache"
+)
+
+const (
+	defaultRateLimiterMaxClients = 4096
+	defaultRateLimiterTTL        = 10 * time.Minute
 )
 
 type clientBucket struct {
@@ -15,26 +22,28 @@ type clientBucket struct {
 	lastUpdate time.Time
 }
 
-// RateLimiter implementa limitação de taxa em memória thread-safe (Token Bucket).
+// RateLimiter implementa limitação de taxa em memória thread-safe (Token Bucket)
+// usando cache bounded LRU+TTL sem goroutine/ticker órfão em background.
 type RateLimiter struct {
 	mu       sync.Mutex
 	capacity float64
 	refill   float64
 	window   time.Duration
-	clients  map[string]*clientBucket
+	clients  *cache.BoundedTTL[string, *clientBucket]
 }
 
 // NewRateLimiter instancia um limitador com capacidade 'limit' permitidas ao longo do intervalo 'window'.
 func NewRateLimiter(limit int, window time.Duration) func(http.Handler) http.Handler {
+	ttl := window * 2
+	if ttl < defaultRateLimiterTTL {
+		ttl = defaultRateLimiterTTL
+	}
 	rl := &RateLimiter{
 		capacity: float64(limit),
 		refill:   float64(limit) / window.Seconds(),
 		window:   window,
-		clients:  make(map[string]*clientBucket),
+		clients:  cache.NewBoundedTTL[string, *clientBucket](defaultRateLimiterMaxClients, ttl),
 	}
-
-	// Limpeza periódica em background de entradas inativas para evitar memory leaks
-	go rl.cleanupRoutine()
 
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -42,13 +51,13 @@ func NewRateLimiter(limit int, window time.Duration) func(http.Handler) http.Han
 
 			rl.mu.Lock()
 			now := time.Now()
-			bucket, exists := rl.clients[key]
+			bucket, exists := rl.clients.Get(key)
 			if !exists {
 				bucket = &clientBucket{
 					tokens:     rl.capacity - 1,
 					lastUpdate: now,
 				}
-				rl.clients[key] = bucket
+				rl.clients.Set(key, bucket)
 				rl.mu.Unlock()
 				next.ServeHTTP(w, r)
 				return
@@ -64,6 +73,7 @@ func NewRateLimiter(limit int, window time.Duration) func(http.Handler) http.Han
 
 			if bucket.tokens >= 1 {
 				bucket.tokens--
+				rl.clients.Set(key, bucket)
 				rl.mu.Unlock()
 				next.ServeHTTP(w, r)
 				return
@@ -103,20 +113,4 @@ func (rl *RateLimiter) extractClientKey(r *http.Request) string {
 		return "ip:" + host
 	}
 	return "ip:" + r.RemoteAddr
-}
-
-func (rl *RateLimiter) cleanupRoutine() {
-	ticker := time.NewTicker(5 * time.Minute)
-	defer ticker.Stop()
-
-	for range ticker.C {
-		rl.mu.Lock()
-		now := time.Now()
-		for key, bucket := range rl.clients {
-			if now.Sub(bucket.lastUpdate) > 10*time.Minute {
-				delete(rl.clients, key)
-			}
-		}
-		rl.mu.Unlock()
-	}
 }

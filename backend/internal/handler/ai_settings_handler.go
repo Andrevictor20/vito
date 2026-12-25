@@ -21,10 +21,10 @@ func NewAISettingsHandler(repo domain.AISettingsRepository) *AISettingsHandler {
 }
 
 type updateAISettingsRequest struct {
-	AutonomyMode    string `json:"autonomy_mode"`
-	AutoFocusBlocks *bool  `json:"auto_focus_blocks"`
-	PersonaStyle    string `json:"persona_style"`
-	PreferredVoice  string `json:"preferred_voice"`
+	AutonomyMode    string  `json:"autonomy_mode"`
+	AutoFocusBlocks *bool   `json:"auto_focus_blocks"`
+	PersonaStyle    string  `json:"persona_style"`
+	PreferredVoice  string  `json:"preferred_voice"`
 	EmojiPolicy     string  `json:"emoji_policy"`
 	ResponseLength  string  `json:"response_length"`
 	MascotSkinJSON  *string `json:"mascot_skin_json"`

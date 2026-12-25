@@ -3,9 +3,9 @@ package adkengine_test
 import (
 	"context"
 	"encoding/json"
-	"github.com/andrevmp/vito/backend/internal/bots"
 	"github.com/andrevmp/vito/backend/internal/calendar"
 	"github.com/andrevmp/vito/backend/internal/calendar/booking"
+	bots "github.com/andrevmp/vito/backend/internal/routines"
 	"github.com/andrevmp/vito/backend/internal/tasks"
 	"path/filepath"
 	"testing"

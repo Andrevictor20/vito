@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/andrevmp/vito/backend/internal/platform/httpx"
 	"io"
 	"net/http"
 	"os"
@@ -34,7 +35,7 @@ func (c *FinanceCollector) Supports(t *domain.Trigger) bool {
 func (c *FinanceCollector) Fetch(ctx context.Context, t *domain.Trigger) ([]TriggerDataPoint, error) {
 	client := c.Client
 	if client == nil {
-		client = &http.Client{Timeout: 8 * time.Second}
+		client = httpx.ClientWithTimeout(8 * time.Second)
 	}
 
 	text := strings.ToUpper(t.Title + " " + t.Query)

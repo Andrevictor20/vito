@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/andrevmp/vito/backend/internal/platform/httpx"
 	"net/http"
 	"strings"
 	"time"
@@ -45,7 +46,7 @@ func NewVaultService(repo *VaultRepository, registry *ProviderRegistry, encrypti
 		repo:              repo,
 		registry:          registry,
 		encryptionKey:     encryptionKey,
-		httpClient:        &http.Client{Timeout: 10 * time.Second},
+		httpClient:        httpx.ClientWithTimeout(10 * time.Second),
 		oauthClients:      make(map[string]OAuthClientCredentials),
 		healthCheckers:    make(map[string]ProviderHealthChecker),
 		beforeDeleteHooks: make(map[string]BeforeDeleteHook),

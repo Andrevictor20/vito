@@ -203,11 +203,11 @@ func BuildAgentTopologyWithOptions(llm model.LLM, bridge *ToolsetBridge, opts To
 		WorkspaceAgent: workspaceAgent,
 		BotsAgent:      botsAgent,
 		Instructions: map[string]string{
-			"vito_executive":       rootInstruction,
-			"vito_routine_agent":   routineInstruction,
-			"vito_comms_agent":     commsInstruction,
-			"vito_finance_agent":   financeInstruction,
-			"vito_research_agent":  researchInstruction,
+			"vito_executive":      rootInstruction,
+			"vito_routine_agent":  routineInstruction,
+			"vito_comms_agent":    commsInstruction,
+			"vito_finance_agent":  financeInstruction,
+			"vito_research_agent": researchInstruction,
 		},
 	}, nil
 }
