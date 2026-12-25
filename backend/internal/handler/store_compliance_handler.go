@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log"
 	"net/http"
 
 	"github.com/andrevmp/vito/backend/internal/domain"
@@ -162,10 +163,60 @@ func (h *StoreComplianceHandler) CreateExportPDFLink(w http.ResponseWriter, r *h
 			httpx.WriteJSONError(w, http.StatusBadRequest, err.Error())
 			return
 		}
+		log.Printf("⚠️ [StoreCompliance] CreateExportPDFLink falhou: %v", err)
 		httpx.WriteJSONError(w, http.StatusInternalServerError, "falha ao preparar download em PDF")
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, res)
+}
+
+// CreateExportJSONLink cria um link temporário (10 min) para download do arquivo JSON (POST /api/v1/account/export/json/link).
+func (h *StoreComplianceHandler) CreateExportJSONLink(w http.ResponseWriter, r *http.Request) {
+	userID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok || userID == "" {
+		httpx.WriteJSONError(w, http.StatusUnauthorized, "não autorizado")
+		return
+	}
+	var in service.ExportFilterInput
+	if r.Body != nil {
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil && !errors.Is(err, io.EOF) {
+			httpx.WriteJSONError(w, http.StatusBadRequest, "payload inválido")
+			return
+		}
+	}
+	res, err := h.svc.CreateExportJSONLink(r.Context(), userID, in)
+	if err != nil {
+		if errors.Is(err, service.ErrInvalidExportFilter) {
+			httpx.WriteJSONError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		log.Printf("⚠️ [StoreCompliance] CreateExportJSONLink falhou: %v", err)
+		httpx.WriteJSONError(w, http.StatusInternalServerError, "falha ao preparar download em JSON")
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, res)
+}
+
+// DownloadExportJSON entrega o arquivo JSON completo de portabilidade LGPD via token temporário (GET /api/v1/account/export/json?token=...).
+func (h *StoreComplianceHandler) DownloadExportJSON(w http.ResponseWriter, r *http.Request) {
+	token := r.URL.Query().Get("token")
+	bundle, filename, err := h.svc.ExportJSONBundleByToken(r.Context(), token)
+	if err != nil {
+		if errors.Is(err, service.ErrExportTokenInvalid) {
+			httpx.WriteJSONError(w, http.StatusUnauthorized, err.Error())
+			return
+		}
+		log.Printf("⚠️ [StoreCompliance] DownloadExportJSON falhou: %v", err)
+		httpx.WriteJSONError(w, http.StatusInternalServerError, "falha ao gerar arquivo JSON")
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+filename+`"`)
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusOK)
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	_ = enc.Encode(bundle)
 }
 
 // DownloadExportPDF entrega o relatório PDF estilizado no padrão Vito via token temporário (GET /api/v1/account/export/pdf?token=...).

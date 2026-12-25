@@ -177,20 +177,29 @@ export const StoreScreen: React.FC = () => {
 
   const handleExportJson = async (filter: ExportFilterPayload) => {
     try {
-      const bundle = await api.store.exportAccountData(filter);
-      const jsonStr = JSON.stringify(bundle, null, 2);
+      const link = await api.store.createExportJsonLink(filter);
+      await Linking.openURL(link.downloadUrl);
+      setExportDone(true);
+      showToast('Download do JSON iniciado');
+    } catch {
       try {
+        const bundle = await api.store.exportAccountData(filter);
+        const jsonStr = JSON.stringify(bundle, null, 2);
+        if (jsonStr.length > 250_000) {
+          await copyToClipboard(jsonStr);
+          setExportDone(true);
+          showToast('JSON grande copiado para a área de transferência');
+          return;
+        }
         await Share.share({
           title: 'Meus dados Vito (LGPD)',
           message: jsonStr,
         });
+        setExportDone(true);
+        showToast('Cópia JSON dos seus dados pronta');
       } catch {
-        await copyToClipboard(jsonStr);
+        showToast('Não foi possível exportar os dados agora.');
       }
-      setExportDone(true);
-      showToast('Cópia JSON dos seus dados pronta');
-    } catch {
-      showToast('Não foi possível exportar os dados agora.');
     }
   };
 

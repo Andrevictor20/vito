@@ -132,6 +132,7 @@ func (h *StoreComplianceHandler) RegisterPublicRoutes(r chi.Router) {
 		return
 	}
 	r.Get("/account/export/pdf", h.DownloadExportPDF)
+	r.Get("/account/export/json", h.DownloadExportJSON)
 }
 
 // RegisterRoutes registra as rotas de assinaturas, privacidade LGPD, suporte e denúncia de IA.
@@ -148,6 +149,7 @@ func (h *StoreComplianceHandler) RegisterRoutes(r chi.Router) {
 	r.Put("/privacy/settings", h.UpdatePrivacySettings)
 	r.Post("/account/export", h.ExportAccount)
 	r.Post("/account/export/pdf/link", h.CreateExportPDFLink)
+	r.Post("/account/export/json/link", h.CreateExportJSONLink)
 	r.Post("/account/delete", h.DeleteAccount)
 	r.Post("/support/contact", h.ContactSupport)
 	r.Post("/ai/report", h.ReportAIContent)

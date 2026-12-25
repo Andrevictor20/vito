@@ -168,6 +168,24 @@ export class StoreComplianceApi {
     };
   }
 
+  async createExportJsonLink(filter?: ExportFilterPayload): Promise<ExportPDFLinkResponse> {
+    const res = await this.client.request<{
+      request_id: string;
+      token: string;
+      filename: string;
+      expires_at: string;
+      filter?: { period: ExportPeriod; label: string };
+    }>('/api/v1/account/export/json/link', {
+      method: 'POST',
+      body: filter ? JSON.stringify(filter) : JSON.stringify({ period: '90d' }),
+    });
+    const base = this.client.getBaseUrl().replace(/\/+$/, '');
+    return {
+      ...res,
+      downloadUrl: `${base}/api/v1/account/export/json?token=${encodeURIComponent(res.token)}`,
+    };
+  }
+
   async deleteAccount(confirmation: string): Promise<{ status: string; scheduled_for?: string }> {
     return this.client.request<{ status: string; scheduled_for?: string }>(
       '/api/v1/account/delete',

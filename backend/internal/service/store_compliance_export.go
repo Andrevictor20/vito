@@ -210,7 +210,9 @@ func (s *StoreComplianceService) CreateExportPDFLink(
 	req := &domain.AccountComplianceRequest{
 		ID:          uuid.NewString(),
 		UserID:      userID,
-		Kind:        domain.ComplianceKindExportPDF,
+		// A tabela SQLite account_compliance_requests tem CHECK (kind IN ('export_json','delete_account')).
+		// Persistimos como export_json para compatibilidade sem recriar tabela em produção.
+		Kind:        domain.ComplianceKindExportJSON,
 		Status:      "completed",
 		RequestedAt: now,
 	}
@@ -262,4 +264,68 @@ func (s *StoreComplianceService) RenderExportPDFByToken(ctx context.Context, tok
 	}
 	filename := fmt.Sprintf("vito-meus-dados-%s.pdf", now.Format("2006-01-02"))
 	return pdfBytes, filename, nil
+}
+
+// CreateExportJSONLink cria um link temporário (10 min) para baixar o arquivo JSON completo (LGPD).
+func (s *StoreComplianceService) CreateExportJSONLink(
+	ctx context.Context,
+	userID string,
+	in ExportFilterInput,
+) (*ExportPDFLinkResult, error) {
+	now := time.Now().UTC()
+	filter, err := ResolveExportFilter(in, now)
+	if err != nil {
+		return nil, err
+	}
+	req := &domain.AccountComplianceRequest{
+		ID:          uuid.NewString(),
+		UserID:      userID,
+		Kind:        domain.ComplianceKindExportJSON,
+		Status:      "completed",
+		RequestedAt: now,
+	}
+	if err := s.repo.CreateComplianceRequest(ctx, req); err != nil {
+		return nil, err
+	}
+	if s.pdfTokens == nil {
+		s.pdfTokens = newExportPDFTokenStore()
+	}
+	token, exp, err := s.pdfTokens.put(userID, req.ID, filter, 10*time.Minute)
+	if err != nil {
+		return nil, err
+	}
+	filename := fmt.Sprintf("vito-meus-dados-%s.json", now.Format("2006-01-02"))
+	return &ExportPDFLinkResult{
+		RequestID: req.ID,
+		Token:     token,
+		Filename:  filename,
+		ExpiresAt: exp,
+		Filter:    filter,
+	}, nil
+}
+
+// ExportJSONBundleByToken valida o token temporário e retorna o pacote JSON LGPD do usuário.
+func (s *StoreComplianceService) ExportJSONBundleByToken(ctx context.Context, token string) (*domain.LGPDExportBundle, string, error) {
+	if s.pdfTokens == nil || strings.TrimSpace(token) == "" {
+		return nil, "", ErrExportTokenInvalid
+	}
+	entry, ok := s.pdfTokens.get(strings.TrimSpace(token))
+	if !ok {
+		return nil, "", ErrExportTokenInvalid
+	}
+	now := time.Now().UTC()
+	data, err := s.repo.CollectLGPDExportDataFiltered(ctx, entry.userID, entry.filter)
+	if err != nil {
+		return nil, "", err
+	}
+	bundle := &domain.LGPDExportBundle{
+		RequestID:  entry.requestID,
+		Kind:       domain.ComplianceKindExportJSON,
+		Status:     "completed",
+		ExportedAt: now,
+		Filter:     entry.filter,
+		Data:       *data,
+	}
+	filename := fmt.Sprintf("vito-meus-dados-%s.json", now.Format("2006-01-02"))
+	return bundle, filename, nil
 }
