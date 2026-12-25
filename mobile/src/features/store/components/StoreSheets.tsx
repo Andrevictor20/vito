@@ -12,6 +12,15 @@ import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
 import { VitoSheet } from '../../../components/ui/VitoSheet';
 import { LEGAL_DOCS } from '../data/storeCatalogData';
+import type { ExportFilterPayload, ExportPeriod } from '../services/storeComplianceApi';
+
+const EXPORT_PERIOD_OPTIONS: { key: ExportPeriod; label: string }[] = [
+  { key: '30d', label: '30 dias' },
+  { key: '90d', label: '90 dias' },
+  { key: '1y', label: '1 ano' },
+  { key: 'custom', label: 'Personalizado' },
+  { key: 'all', label: 'Desde o começo' },
+];
 
 export type StoreActiveSheet =
   | null
@@ -28,6 +37,8 @@ interface StoreSheetsProps {
   activeSheet: StoreActiveSheet;
   onClose: () => void;
   exportDone: boolean;
+  onExportPdf: (filter: ExportFilterPayload) => Promise<void>;
+  onExportJson: (filter: ExportFilterPayload) => Promise<void>;
   onSendSupport: (msg: string) => Promise<void>;
   onReportAi: (reason: string) => Promise<void>;
   onRateApp: (stars: number) => void;
@@ -38,6 +49,8 @@ export const StoreSheets: React.FC<StoreSheetsProps> = ({
   activeSheet,
   onClose,
   exportDone,
+  onExportPdf,
+  onExportJson,
   onSendSupport,
   onReportAi,
   onRateApp,
@@ -48,6 +61,9 @@ export const StoreSheets: React.FC<StoreSheetsProps> = ({
   const [stars, setStars] = useState(0);
   const [delText, setDelText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [exportPeriod, setExportPeriod] = useState<ExportPeriod>('90d');
+  const [customFrom, setCustomFrom] = useState('');
+  const [customTo, setCustomTo] = useState('');
 
   if (activeSheet === 'terms' || activeSheet === 'priv' || activeSheet === 'oss') {
     const doc = LEGAL_DOCS[activeSheet];
@@ -161,22 +177,123 @@ export const StoreSheets: React.FC<StoreSheetsProps> = ({
   }
 
   if (activeSheet === 'export') {
+    const customInvalid =
+      exportPeriod === 'custom' &&
+      (!/^\d{4}-\d{2}-\d{2}$/.test(customFrom.trim()) ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(customTo.trim()) ||
+        customFrom.trim() > customTo.trim());
+    const buildFilter = (): ExportFilterPayload =>
+      exportPeriod === 'custom'
+        ? { period: 'custom', from: customFrom.trim(), to: customTo.trim() }
+        : { period: exportPeriod };
+
     return (
-      <VitoSheet visible title="Baixar meus dados" subtitle="Cópia completa em JSON" onClose={onClose}>
-        <View style={[styles.body, { alignItems: 'center', paddingVertical: 20 }]}>
-          {!exportDone ? (
-            <>
-              <ActivityIndicator size="large" color={colors.acc} />
-              <Text style={[styles.docP, { color: colors.muted, marginTop: 12 }]}>
-                Preparando arquivo LGPD em JSON…
+      <VitoSheet
+        visible
+        title="Baixar meus dados"
+        subtitle="Escolha o período e o formato (LGPD)"
+        onClose={onClose}
+      >
+        <View style={styles.body}>
+          <Text style={[styles.docH, { color: colors.ink, marginTop: 0 }]}>Período do histórico</Text>
+          <View style={styles.chipsWrap}>
+            {EXPORT_PERIOD_OPTIONS.map((opt) => {
+              const active = exportPeriod === opt.key;
+              return (
+                <TouchableOpacity
+                  key={opt.key}
+                  style={[
+                    styles.chip,
+                    {
+                      backgroundColor: active ? colors.ink : colors.surf,
+                      borderColor: active ? colors.ink : colors.line,
+                    },
+                  ]}
+                  onPress={() => setExportPeriod(opt.key)}
+                  disabled={busy}
+                >
+                  <Text style={[styles.chipText, { color: active ? colors.bg : colors.ink }]}>
+                    {opt.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {exportPeriod === 'custom' && (
+            <View style={styles.dateRow}>
+              <TextInput
+                style={[styles.input, styles.dateInput, { backgroundColor: colors.surf, borderColor: colors.line, color: colors.ink }]}
+                value={customFrom}
+                onChangeText={setCustomFrom}
+                placeholder="De (AAAA-MM-DD)"
+                placeholderTextColor={colors.muted}
+                autoCapitalize="none"
+              />
+              <TextInput
+                style={[styles.input, styles.dateInput, { backgroundColor: colors.surf, borderColor: colors.line, color: colors.ink }]}
+                value={customTo}
+                onChangeText={setCustomTo}
+                placeholder="Até (AAAA-MM-DD)"
+                placeholderTextColor={colors.muted}
+                autoCapitalize="none"
+              />
+            </View>
+          )}
+
+          {exportPeriod === 'all' && (
+            <View style={[styles.warnBox, { backgroundColor: colors.surf }]}>
+              <Text style={[styles.docP, { color: colors.muted, fontSize: 12.5 }]}>
+                Pode gerar um arquivo maior e levar alguns segundos a mais.
               </Text>
-            </>
+            </View>
+          )}
+
+          <Text style={[styles.docP, { color: colors.muted, fontSize: 12.5 }]}>
+            Dados atuais da conta (perfil, privacidade, contas e metas) sempre são incluídos. Credenciais e segredos são omitidos.
+          </Text>
+
+          {busy ? (
+            <View style={{ alignItems: 'center', paddingVertical: 14 }}>
+              <ActivityIndicator size="large" color={colors.acc} />
+              <Text style={[styles.docP, { color: colors.muted, marginTop: 10 }]}>
+                Preparando sua cópia…
+              </Text>
+            </View>
           ) : (
             <>
-              <ProtoUiIcon name="check-circle" size={40} color={colors.acc} />
-              <Text style={[styles.docH, { color: colors.ink, textAlign: 'center' }]}>
-                Pronto! Cópia JSON gerada para salvar ou compartilhar.
-              </Text>
+              <TouchableOpacity
+                style={[styles.priBtn, { backgroundColor: colors.ink, opacity: customInvalid ? 0.4 : 1 }]}
+                disabled={customInvalid}
+                onPress={async () => {
+                  setBusy(true);
+                  try {
+                    await onExportPdf(buildFilter());
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                <Text style={[styles.priBtnText, { color: colors.bg }]}>
+                  {exportDone ? 'Baixar novo PDF' : 'Baixar PDF (recomendado)'}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.secBtn, { backgroundColor: colors.surf, opacity: customInvalid ? 0.4 : 1 }]}
+                disabled={customInvalid}
+                onPress={async () => {
+                  setBusy(true);
+                  try {
+                    await onExportJson(buildFilter());
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                <Text style={[styles.secBtnText, { color: colors.ink }]}>
+                  Exportar JSON (portabilidade)
+                </Text>
+              </TouchableOpacity>
             </>
           )}
         </View>
@@ -259,4 +376,9 @@ const styles = StyleSheet.create({
   rowTitle: { fontSize: 14.5, fontWeight: '500' },
   starsRow: { flexDirection: 'row', justifyContent: 'center', gap: 10, paddingVertical: 8 },
   starBtn: { padding: 4 },
+  chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1 },
+  chipText: { fontSize: 12.5, fontWeight: '600' },
+  dateRow: { flexDirection: 'row', gap: 8 },
+  dateInput: { flex: 1 },
 });

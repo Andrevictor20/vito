@@ -99,6 +99,7 @@ type ComplianceRequestKind string
 
 const (
 	ComplianceKindExportJSON    ComplianceRequestKind = "export_json"
+	ComplianceKindExportPDF     ComplianceRequestKind = "export_pdf"
 	ComplianceKindDeleteAccount ComplianceRequestKind = "delete_account"
 )
 
@@ -137,23 +138,49 @@ type LGPDExportBundle struct {
 	Kind       ComplianceRequestKind `json:"kind"`
 	Status     string                `json:"status"`
 	ExportedAt time.Time             `json:"exported_at"`
+	Filter     ExportFilter          `json:"filter"`
 	Data       LGPDExportData        `json:"data"`
 }
 
 // LGPDExportData contém todas as coleções do usuário sem campos sensíveis (ex.: password_hash).
 type LGPDExportData struct {
-	User                    *User                    `json:"user,omitempty"`
-	Events                  []Event                  `json:"events"`
-	Todos                   []Todo                   `json:"todos"`
-	Memories                []Memory                 `json:"memories"`
-	Bots                    []Bot                    `json:"bots"`
-	Notifications           []UserNotification       `json:"notifications"`
-	NotificationPreferences *NotificationPreferences `json:"notification_preferences,omitempty"`
-	PrivacySettings         *PrivacySettings         `json:"privacy_settings,omitempty"`
-	Subscription            *UserSubscription        `json:"subscription,omitempty"`
-	AISettings              *AISettings              `json:"ai_settings,omitempty"`
-	ChatMessagesCount       int                      `json:"chat_messages_count"`
-	WhatsAppTriggerAlias    string                   `json:"whatsapp_trigger_alias,omitempty"`
+	User                    *User                         `json:"user,omitempty"`
+	Events                  []Event                       `json:"events"`
+	Meetings                []ExportedMeeting             `json:"meetings"`
+	BookingAppointments     []ExportedBookingAppointment  `json:"booking_appointments"`
+	Todos                   []Todo                        `json:"todos"`
+	TodoSubtasks            []ExportedSubtask             `json:"todo_subtasks"`
+	Memories                []Memory                      `json:"memories"`
+	CoreProfile             []ExportedCoreProfileItem     `json:"core_profile"`
+	Entities                []ExportedUserEntity          `json:"entities"`
+	Bots                    []Bot                         `json:"bots"`
+	BotActions              []ExportedBotAction           `json:"bot_actions"`
+	Notifications           []UserNotification            `json:"notifications"`
+	NotificationPreferences *NotificationPreferences      `json:"notification_preferences,omitempty"`
+	BriefingSettings        *ExportedBriefingSettings     `json:"briefing_settings,omitempty"`
+	PrivacySettings         *PrivacySettings              `json:"privacy_settings,omitempty"`
+	Subscription            *UserSubscription             `json:"subscription,omitempty"`
+	AISettings              *AISettings                   `json:"ai_settings,omitempty"`
+	ChatSessions            []ExportedChatSession         `json:"chat_sessions"`
+	ChatMessages            []ExportedChatMessage         `json:"chat_messages"`
+	ChatMessagesCount       int                           `json:"chat_messages_count"`
+	ConversationThreads     []ExportedConversationThread  `json:"conversation_threads"`
+	ConversationTurns       []ExportedConversationTurn    `json:"conversation_turns"`
+	WhatsAppTriggerAlias    string                        `json:"whatsapp_trigger_alias,omitempty"`
+	WhatsAppMessages        []ExportedWhatsAppMessage     `json:"whatsapp_messages"`
+	SyncedContacts          []ExportedSyncedContact       `json:"synced_contacts"`
+	Artifacts               []ExportedArtifact            `json:"artifacts"`
+	FinanceAccounts         []ExportedFinanceAccount      `json:"finance_accounts"`
+	FinanceTransactions     []ExportedFinanceTransaction  `json:"finance_transactions"`
+	FinanceGoals            []ExportedFinanceGoal         `json:"finance_goals"`
+	FinanceCreditBills      []ExportedFinanceCreditBill   `json:"finance_credit_bills"`
+	FinancePayableBills     []ExportedFinancePayableBill  `json:"finance_payable_bills"`
+	FinanceInvestments      []ExportedFinanceInvestment   `json:"finance_investments"`
+	FinanceLoans            []ExportedFinanceLoan         `json:"finance_loans"`
+	FinanceNetWorth         []ExportedFinanceNetWorthSnapshot `json:"finance_net_worth"`
+	SupportRequests         []SupportRequest              `json:"support_requests"`
+	AIContentReports        []AIContentReport             `json:"ai_content_reports"`
+	ComplianceRequests      []AccountComplianceRequest    `json:"compliance_requests"`
 }
 
 // StoreComplianceRepository define o contrato de persistência de assinaturas, privacidade e conformidade.
@@ -167,4 +194,5 @@ type StoreComplianceRepository interface {
 	CreateAIReport(ctx context.Context, rep *AIContentReport) error
 	CreateSupportRequest(ctx context.Context, req *SupportRequest) error
 	CollectLGPDExportData(ctx context.Context, userID string) (*LGPDExportData, error)
+	CollectLGPDExportDataFiltered(ctx context.Context, userID string, filter ExportFilter) (*LGPDExportData, error)
 }

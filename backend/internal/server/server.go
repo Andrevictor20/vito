@@ -212,6 +212,7 @@ func (s *Server) registerRoutes() {
 			if c.PluggyWebhookHandler != nil {
 				r.Post("/webhooks/pluggy", c.PluggyWebhookHandler.HandleWebhook)
 			}
+			c.StoreComplianceHandler.RegisterPublicRoutes(r)
 
 			if c.AuthSvc != nil {
 				r.Group(func(protected chi.Router) {

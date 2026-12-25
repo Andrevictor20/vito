@@ -2,11 +2,13 @@ package handler
 
 import (
 	"encoding/json"
-	"github.com/andrevmp/vito/backend/internal/platform/httpx"
+	"errors"
+	"io"
 	"net/http"
 
 	"github.com/andrevmp/vito/backend/internal/domain"
 	"github.com/andrevmp/vito/backend/internal/handler/middleware"
+	"github.com/andrevmp/vito/backend/internal/platform/httpx"
 	"github.com/andrevmp/vito/backend/internal/service"
 )
 
@@ -114,19 +116,75 @@ func (h *StoreComplianceHandler) UpdatePrivacySettings(w http.ResponseWriter, r 
 	httpx.WriteJSON(w, http.StatusOK, ps)
 }
 
-// ExportAccount gera o pacote JSON LGPD completo do usuário (POST /api/v1/account/export).
+// ExportAccount gera o pacote JSON LGPD completo do usuário com filtro de período opcional (POST /api/v1/account/export).
 func (h *StoreComplianceHandler) ExportAccount(w http.ResponseWriter, r *http.Request) {
 	userID, ok := middleware.UserIDFromContext(r.Context())
 	if !ok || userID == "" {
 		httpx.WriteJSONError(w, http.StatusUnauthorized, "não autorizado")
 		return
 	}
-	bundle, err := h.svc.ExportAccountJSON(r.Context(), userID)
+	var in service.ExportFilterInput
+	if r.Body != nil {
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil && !errors.Is(err, io.EOF) {
+			httpx.WriteJSONError(w, http.StatusBadRequest, "payload inválido")
+			return
+		}
+	}
+	bundle, err := h.svc.ExportAccountJSONFiltered(r.Context(), userID, in)
 	if err != nil {
+		if errors.Is(err, service.ErrInvalidExportFilter) {
+			httpx.WriteJSONError(w, http.StatusBadRequest, err.Error())
+			return
+		}
 		httpx.WriteJSONError(w, http.StatusInternalServerError, "falha ao exportar dados da conta")
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, bundle)
+}
+
+// CreateExportPDFLink cria um link temporário (10 min) para download do relatório PDF (POST /api/v1/account/export/pdf/link).
+func (h *StoreComplianceHandler) CreateExportPDFLink(w http.ResponseWriter, r *http.Request) {
+	userID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok || userID == "" {
+		httpx.WriteJSONError(w, http.StatusUnauthorized, "não autorizado")
+		return
+	}
+	var in service.ExportFilterInput
+	if r.Body != nil {
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil && !errors.Is(err, io.EOF) {
+			httpx.WriteJSONError(w, http.StatusBadRequest, "payload inválido")
+			return
+		}
+	}
+	res, err := h.svc.CreateExportPDFLink(r.Context(), userID, in)
+	if err != nil {
+		if errors.Is(err, service.ErrInvalidExportFilter) {
+			httpx.WriteJSONError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		httpx.WriteJSONError(w, http.StatusInternalServerError, "falha ao preparar download em PDF")
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, res)
+}
+
+// DownloadExportPDF entrega o relatório PDF estilizado no padrão Vito via token temporário (GET /api/v1/account/export/pdf?token=...).
+func (h *StoreComplianceHandler) DownloadExportPDF(w http.ResponseWriter, r *http.Request) {
+	token := r.URL.Query().Get("token")
+	pdfBytes, filename, err := h.svc.RenderExportPDFByToken(r.Context(), token)
+	if err != nil {
+		if errors.Is(err, service.ErrExportTokenInvalid) {
+			httpx.WriteJSONError(w, http.StatusUnauthorized, err.Error())
+			return
+		}
+		httpx.WriteJSONError(w, http.StatusInternalServerError, "falha ao gerar relatório PDF")
+		return
+	}
+	w.Header().Set("Content-Type", "application/pdf")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+filename+`"`)
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(pdfBytes)
 }
 
 // DeleteAccount agenda a exclusão definitiva em 30 dias após confirmar "EXCLUIR" (POST /api/v1/account/delete).

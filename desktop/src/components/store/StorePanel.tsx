@@ -8,6 +8,8 @@ import {
 import {
   BillingCycle,
   DEFAULT_PRIVACY_SETTINGS,
+  ExportFilterPayload,
+  ExportPeriod,
   PrivacyPermissionsState,
   PrivacySettingsState,
   UserSubscriptionState,
@@ -43,6 +45,10 @@ export const StorePanel: React.FC<StorePanelProps> = ({ initialPage = 'pro', onL
   );
   const [deleteText, setDeleteText] = useState('');
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [exportPeriod, setExportPeriod] = useState<ExportPeriod>('90d');
+  const [exportFrom, setExportFrom] = useState('');
+  const [exportTo, setExportTo] = useState('');
+  const [exportBusy, setExportBusy] = useState(false);
   const [toast, setToast] = useState('');
 
   useEffect(() => {
@@ -277,31 +283,128 @@ export const StorePanel: React.FC<StorePanelProps> = ({ initialPage = 'pro', onL
             ))}
           </div>
 
-          <div className="flex flex-wrap gap-3">
-            <Button
-              variant="outline"
-              size="md"
-              pill
-              onClick={async () => {
-                const res = await api.store.exportAccountData().catch(() => null);
-                if (!res?.data) {
-                  showToast('Não foi possível exportar seus dados agora. Tente novamente.');
-                  return;
-                }
-                const blob = new Blob([JSON.stringify(res, null, 2)], { type: 'application/json' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                const stamp = new Date().toISOString().slice(0, 10);
-                a.href = url;
-                a.download = `vito-dados-${stamp}.json`;
-                a.click();
-                URL.revokeObjectURL(url);
-                showToast(`Exportação concluída (vito-dados-${stamp}.json)`);
-              }}
-            >
-              Baixar meus dados (LGPD JSON)
-            </Button>
+          <div className="p-4 rounded-2xl bg-[var(--surf)] space-y-3">
+            <div>
+              <p className="text-sm font-semibold">Baixar meus dados (LGPD)</p>
+              <p className="text-xs text-[var(--muted)]">
+                Escolha o período do histórico. Dados atuais da conta sempre entram; segredos são omitidos.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {([
+                { key: '30d', label: '30 dias' },
+                { key: '90d', label: '90 dias' },
+                { key: '1y', label: '1 ano' },
+                { key: 'custom', label: 'Personalizado' },
+                { key: 'all', label: 'Desde o começo' },
+              ] as { key: ExportPeriod; label: string }[]).map((opt) => (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => setExportPeriod(opt.key)}
+                  className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                    exportPeriod === opt.key
+                      ? 'bg-[var(--ink)] text-[var(--bg)] border-[var(--ink)]'
+                      : 'bg-[var(--bg)] text-[var(--ink)] border-[var(--line)]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            {exportPeriod === 'custom' && (
+              <div className="flex flex-wrap gap-2">
+                <input
+                  type="date"
+                  value={exportFrom}
+                  onChange={(e) => setExportFrom(e.target.value)}
+                  className="px-3 py-1.5 rounded-xl bg-[var(--bg)] border border-[var(--line)] text-xs"
+                />
+                <input
+                  type="date"
+                  value={exportTo}
+                  onChange={(e) => setExportTo(e.target.value)}
+                  className="px-3 py-1.5 rounded-xl bg-[var(--bg)] border border-[var(--line)] text-xs"
+                />
+              </div>
+            )}
+            {exportPeriod === 'all' && (
+              <p className="text-xs text-[var(--muted)]">
+                Pode gerar um arquivo maior e levar alguns segundos a mais.
+              </p>
+            )}
+            <div className="flex flex-wrap gap-3">
+              <Button
+                variant="pri"
+                size="md"
+                pill
+                disabled={exportBusy}
+                onClick={async () => {
+                  const filter: ExportFilterPayload =
+                    exportPeriod === 'custom'
+                      ? { period: 'custom', from: exportFrom, to: exportTo }
+                      : { period: exportPeriod };
+                  if (filter.period === 'custom' && (!filter.from || !filter.to || filter.from > filter.to)) {
+                    showToast('Informe um intervalo de datas válido.');
+                    return;
+                  }
+                  setExportBusy(true);
+                  try {
+                    const link = await api.store.createExportPdfLink(filter);
+                    window.open(link.downloadUrl, '_blank', 'noopener,noreferrer');
+                    showToast(`Download do PDF iniciado (${link.filename})`);
+                  } catch {
+                    showToast('Não foi possível gerar o PDF agora. Tente novamente.');
+                  } finally {
+                    setExportBusy(false);
+                  }
+                }}
+              >
+                {exportBusy ? 'Preparando…' : 'Baixar meus dados (PDF)'}
+              </Button>
+              <Button
+                variant="outline"
+                size="md"
+                pill
+                disabled={exportBusy}
+                onClick={async () => {
+                  const filter: ExportFilterPayload =
+                    exportPeriod === 'custom'
+                      ? { period: 'custom', from: exportFrom, to: exportTo }
+                      : { period: exportPeriod };
+                  if (filter.period === 'custom' && (!filter.from || !filter.to || filter.from > filter.to)) {
+                    showToast('Informe um intervalo de datas válido.');
+                    return;
+                  }
+                  setExportBusy(true);
+                  try {
+                    const res = await api.store.exportAccountData(filter);
+                    if (!res?.data) {
+                      showToast('Não foi possível exportar seus dados agora. Tente novamente.');
+                      return;
+                    }
+                    const blob = new Blob([JSON.stringify(res, null, 2)], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    const stamp = new Date().toISOString().slice(0, 10);
+                    a.href = url;
+                    a.download = `vito-dados-${stamp}.json`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    showToast(`Exportação concluída (vito-dados-${stamp}.json)`);
+                  } catch {
+                    showToast('Não foi possível exportar seus dados agora. Tente novamente.');
+                  } finally {
+                    setExportBusy(false);
+                  }
+                }}
+              >
+                Exportar JSON (portabilidade)
+              </Button>
+            </div>
+          </div>
 
+          <div className="flex flex-wrap gap-3">
             <Button
               variant="outline"
               size="md"

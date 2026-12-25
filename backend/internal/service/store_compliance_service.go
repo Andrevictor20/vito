@@ -16,6 +16,7 @@ import (
 type StoreComplianceService struct {
 	repo                    domain.StoreComplianceRepository
 	onAccountDeleteSchedule func(ctx context.Context, userID string)
+	pdfTokens               *exportPDFTokenStore
 }
 
 // SetOnAccountDeleteScheduled registra callback disparado ao agendar exclusão de conta (ex.: limpeza LGPD de recibos).
@@ -25,7 +26,7 @@ func (s *StoreComplianceService) SetOnAccountDeleteScheduled(fn func(ctx context
 
 // NewStoreComplianceService instancia o serviço de loja e conformidade LGPD.
 func NewStoreComplianceService(repo domain.StoreComplianceRepository) *StoreComplianceService {
-	return &StoreComplianceService{repo: repo}
+	return &StoreComplianceService{repo: repo, pdfTokens: newExportPDFTokenStore()}
 }
 
 // GetSubscription retorna a assinatura atual do usuário.
@@ -152,30 +153,9 @@ func (s *StoreComplianceService) UpdatePrivacySettings(
 	return cur, nil
 }
 
-// ExportAccountJSON gera o pacote LGPD completo do usuário autenticado e registra a solicitação.
+// ExportAccountJSON gera o pacote LGPD completo (todo o histórico) para retrocompatibilidade.
 func (s *StoreComplianceService) ExportAccountJSON(ctx context.Context, userID string) (*domain.LGPDExportBundle, error) {
-	now := time.Now().UTC()
-	req := &domain.AccountComplianceRequest{
-		ID:          uuid.NewString(),
-		UserID:      userID,
-		Kind:        domain.ComplianceKindExportJSON,
-		Status:      "completed",
-		RequestedAt: now,
-	}
-	if err := s.repo.CreateComplianceRequest(ctx, req); err != nil {
-		return nil, err
-	}
-	data, err := s.repo.CollectLGPDExportData(ctx, userID)
-	if err != nil {
-		return nil, err
-	}
-	return &domain.LGPDExportBundle{
-		RequestID:  req.ID,
-		Kind:       req.Kind,
-		Status:     req.Status,
-		ExportedAt: now,
-		Data:       *data,
-	}, nil
+	return s.ExportAccountJSONFiltered(ctx, userID, ExportFilterInput{Period: string(domain.ExportPeriodAll)})
 }
 
 // ScheduleAccountDeletion exige confirmação explícita "EXCLUIR" e agenda remoção definitiva em 30 dias.

@@ -242,13 +242,17 @@ func (r *StoreComplianceRepositorySQLite) CreateSupportRequest(ctx context.Conte
 	})
 }
 
-// CollectLGPDExportData reúne todos os dados portáveis do usuário autenticado sem segredos.
+// CollectLGPDExportData reúne todos os dados portáveis do usuário autenticado sem segredos (todo o histórico).
 func (r *StoreComplianceRepositorySQLite) CollectLGPDExportData(ctx context.Context, userID string) (*domain.LGPDExportData, error) {
+	return r.CollectLGPDExportDataFiltered(ctx, userID, domain.ExportFilter{
+		Period: domain.ExportPeriodAll,
+		Label:  "Todo o histórico desde o início",
+	})
+}
+
+// CollectLGPDExportDataFiltered reúne todos os dados portáveis do usuário aplicando filtro temporal ao histórico.
+func (r *StoreComplianceRepositorySQLite) CollectLGPDExportDataFiltered(ctx context.Context, userID string, filter domain.ExportFilter) (*domain.LGPDExportData, error) {
 	data := &domain.LGPDExportData{
-		Events:        []domain.Event{},
-		Todos:         []domain.Todo{},
-		Memories:      []domain.Memory{},
-		Bots:          []domain.Bot{},
 		Notifications: []domain.UserNotification{},
 	}
 
@@ -258,62 +262,20 @@ func (r *StoreComplianceRepositorySQLite) CollectLGPDExportData(ctx context.Cont
 		data.User = u
 	}
 
-	if rows, err := r.db.QueryContext(ctx, `SELECT id, title, description, start_at, end_at, created_at FROM events WHERE user_id = ? ORDER BY start_at ASC`, userID); err == nil {
-		defer rows.Close()
-		var evs []domain.Event
-		for rows.Next() {
-			var e domain.Event
-			if scanErr := rows.Scan(&e.ID, &e.Title, &e.Description, &e.StartAt, &e.EndAt, &e.CreatedAt); scanErr == nil {
-				e.UserID = userID
-				evs = append(evs, e)
-			}
-		}
-		if evs != nil {
-			data.Events = evs
-		}
-	}
-
-	if rows, err := r.db.QueryContext(ctx, `SELECT id, title, status, priority, created_at FROM todos WHERE user_id = ? ORDER BY created_at DESC`, userID); err == nil {
-		defer rows.Close()
-		var tds []domain.Todo
-		for rows.Next() {
-			var td domain.Todo
-			if scanErr := rows.Scan(&td.ID, &td.Title, &td.Status, &td.Priority, &td.CreatedAt); scanErr == nil {
-				td.UserID = userID
-				tds = append(tds, td)
-			}
-		}
-		if tds != nil {
-			data.Todos = tds
-		}
-	}
-
-	memRepo := NewMemoryRepository(r.db)
-	if mems, err := memRepo.ListByUser(userID, 1000); err == nil && mems != nil {
-		data.Memories = mems
-	}
-
-	if rows, err := r.db.QueryContext(ctx, `SELECT id, title, goal, status, created_at FROM triggers WHERE user_id = ? ORDER BY created_at DESC`, userID); err == nil {
-		defer rows.Close()
-		var exportedBots []domain.Bot
-		for rows.Next() {
-			var b domain.Bot
-			if scanErr := rows.Scan(&b.ID, &b.Title, &b.Goal, &b.Status, &b.CreatedAt); scanErr == nil {
-				b.UserID = userID
-				exportedBots = append(exportedBots, b)
-			}
-		}
-		if exportedBots != nil {
-			data.Bots = exportedBots
-		}
-	}
+	collectAgendaAndBotsExport(ctx, r.db, userID, filter, data)
+	collectChatAndMemoryExport(ctx, r.db, userID, filter, data)
+	collectFinanceExport(ctx, r.db, userID, filter, data)
 
 	inboxRepo := NewNotificationsInboxRepository(r.db)
 	if notifs, _, err := inboxRepo.ListByUser(ctx, userID, domain.NotificationInboxFilter{
 		IncludeDismissed: true,
-		Limit:            200,
+		Limit:            500,
 	}); err == nil && notifs != nil {
-		data.Notifications = notifs
+		for _, n := range notifs {
+			if filterTimeMatches(n.CreatedAt, filter) {
+				data.Notifications = append(data.Notifications, n)
+			}
+		}
 	}
 	if prefs, err := inboxRepo.GetPreferences(ctx, userID); err == nil {
 		data.NotificationPreferences = prefs
@@ -327,14 +289,6 @@ func (r *StoreComplianceRepositorySQLite) CollectLGPDExportData(ctx context.Cont
 	aiRepo := NewAISettingsRepository(r.db)
 	if aiSet, err := aiRepo.GetSettings(userID); err == nil {
 		data.AISettings = aiSet
-	}
-	var msgCount int
-	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM chat_messages cm INNER JOIN chat_threads ct ON ct.id = cm.thread_id WHERE ct.user_id = ?`, userID).Scan(&msgCount); err == nil {
-		data.ChatMessagesCount = msgCount
-	}
-	var waAlias sql.NullString
-	if err := r.db.QueryRowContext(ctx, `SELECT trigger_alias FROM whatsapp_integrations WHERE user_id = ? LIMIT 1`, userID).Scan(&waAlias); err == nil && waAlias.Valid {
-		data.WhatsAppTriggerAlias = waAlias.String
 	}
 
 	return data, nil

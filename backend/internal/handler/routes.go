@@ -126,6 +126,14 @@ func (h *ChatHandler) RegisterRoutes(r chi.Router) {
 	r.Patch("/threads/{id}/model", h.UpdateThreadModelPref)
 }
 
+// RegisterPublicRoutes registra o download temporário de PDF LGPD validado por token opaco curto.
+func (h *StoreComplianceHandler) RegisterPublicRoutes(r chi.Router) {
+	if h == nil {
+		return
+	}
+	r.Get("/account/export/pdf", h.DownloadExportPDF)
+}
+
 // RegisterRoutes registra as rotas de assinaturas, privacidade LGPD, suporte e denúncia de IA.
 func (h *StoreComplianceHandler) RegisterRoutes(r chi.Router) {
 	if h == nil {
@@ -139,6 +147,7 @@ func (h *StoreComplianceHandler) RegisterRoutes(r chi.Router) {
 	r.Get("/privacy/settings", h.GetPrivacySettings)
 	r.Put("/privacy/settings", h.UpdatePrivacySettings)
 	r.Post("/account/export", h.ExportAccount)
+	r.Post("/account/export/pdf/link", h.CreateExportPDFLink)
 	r.Post("/account/delete", h.DeleteAccount)
 	r.Post("/support/contact", h.ContactSupport)
 	r.Post("/ai/report", h.ReportAIContent)

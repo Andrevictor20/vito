@@ -28,6 +28,7 @@ import {
 import {
   BillingCycle,
   DEFAULT_PRIVACY_SETTINGS,
+  ExportFilterPayload,
   PrivacyPermissionsState,
   PrivacySettingsState,
   UserSubscriptionState,
@@ -158,11 +159,25 @@ export const StoreScreen: React.FC = () => {
     }
   };
 
-  const handleExport = async () => {
+  const handleExport = () => {
     setExportDone(false);
     setActiveSheet('export');
+  };
+
+  const handleExportPdf = async (filter: ExportFilterPayload) => {
     try {
-      const bundle = await api.store.exportAccountData();
+      const link = await api.store.createExportPdfLink(filter);
+      await Linking.openURL(link.downloadUrl);
+      setExportDone(true);
+      showToast('Download do PDF iniciado');
+    } catch {
+      showToast('Não foi possível gerar o PDF agora.');
+    }
+  };
+
+  const handleExportJson = async (filter: ExportFilterPayload) => {
+    try {
+      const bundle = await api.store.exportAccountData(filter);
       const jsonStr = JSON.stringify(bundle, null, 2);
       try {
         await Share.share({
@@ -173,9 +188,8 @@ export const StoreScreen: React.FC = () => {
         await copyToClipboard(jsonStr);
       }
       setExportDone(true);
-      showToast('Cópia dos seus dados pronta');
+      showToast('Cópia JSON dos seus dados pronta');
     } catch {
-      setActiveSheet(null);
       showToast('Não foi possível exportar os dados agora.');
     }
   };
@@ -266,6 +280,8 @@ export const StoreScreen: React.FC = () => {
         activeSheet={activeSheet}
         onClose={() => setActiveSheet(null)}
         exportDone={exportDone}
+        onExportPdf={handleExportPdf}
+        onExportJson={handleExportJson}
         onSendSupport={async (msg) => {
           try {
             await api.store.sendSupportContact(msg);

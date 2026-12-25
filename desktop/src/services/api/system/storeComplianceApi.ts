@@ -2,6 +2,25 @@ import { ApiClient } from '../client';
 
 export type PlanTier = 'free' | 'pro' | 'ultra';
 export type BillingCycle = 'month' | 'year';
+export type ExportPeriod = '30d' | '90d' | '1y' | 'custom' | 'all';
+
+export interface ExportFilterPayload {
+  period: ExportPeriod;
+  from?: string;
+  to?: string;
+}
+
+export interface ExportPDFLinkResponse {
+  request_id: string;
+  token: string;
+  filename: string;
+  expires_at: string;
+  downloadUrl: string;
+  filter?: {
+    period: ExportPeriod;
+    label: string;
+  };
+}
 
 export interface UserSubscriptionState {
   plan: PlanTier;
@@ -114,16 +133,39 @@ export class StoreComplianceApi {
     };
   }
 
-  async exportAccountData(): Promise<{
+  async exportAccountData(filter?: ExportFilterPayload): Promise<{
     request_id?: string;
     status: string;
+    filter?: { period: ExportPeriod; label: string };
     data?: Record<string, unknown>;
   }> {
     return this.client.request<{
       request_id?: string;
       status: string;
+      filter?: { period: ExportPeriod; label: string };
       data?: Record<string, unknown>;
-    }>('/api/v1/account/export', { method: 'POST' });
+    }>('/api/v1/account/export', {
+      method: 'POST',
+      body: filter ? JSON.stringify(filter) : JSON.stringify({ period: '90d' }),
+    });
+  }
+
+  async createExportPdfLink(filter?: ExportFilterPayload): Promise<ExportPDFLinkResponse> {
+    const res = await this.client.request<{
+      request_id: string;
+      token: string;
+      filename: string;
+      expires_at: string;
+      filter?: { period: ExportPeriod; label: string };
+    }>('/api/v1/account/export/pdf/link', {
+      method: 'POST',
+      body: filter ? JSON.stringify(filter) : JSON.stringify({ period: '90d' }),
+    });
+    const base = this.client.getBaseUrl().replace(/\/+$/, '');
+    return {
+      ...res,
+      downloadUrl: `${base}/api/v1/account/export/pdf?token=${encodeURIComponent(res.token)}`,
+    };
   }
 
   async deleteAccount(confirmation: string): Promise<{ status: string; scheduled_for?: string }> {
