@@ -99,11 +99,12 @@ func TestBugfix_BookingSlot_IgnoresHolidays(t *testing.T) {
 	if err := ctx.bookingRepo.CreateType(bt); err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	targetDate := time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC) // Natal (sexta), feriado
+	holidayYear := time.Now().UTC().Year() + 1
+	targetDate := time.Date(holidayYear, 12, 25, 0, 0, 0, 0, time.UTC) // Próximo Natal (garante data futura)
 	hol := &domain.Event{
 		ID: "ev-hol", UserID: ctx.user.ID, Title: "Natal", Category: "holiday",
-		StartAt:   time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC),
-		EndAt:     time.Date(2026, 12, 26, 0, 0, 0, 0, time.UTC),
+		StartAt:   time.Date(holidayYear, 12, 25, 0, 0, 0, 0, time.UTC),
+		EndAt:     time.Date(holidayYear, 12, 26, 0, 0, 0, 0, time.UTC),
 		CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(),
 	}
 	if err := ctx.eventRepo.Create(hol); err != nil {
