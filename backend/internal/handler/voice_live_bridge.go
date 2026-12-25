@@ -258,6 +258,15 @@ func (h *VoiceStreamHandler) runGeminiLiveSession(
 				continue
 			}
 			metrics.recordServerMsg()
+			if msg.SetupComplete != nil {
+				log.Printf("🎙️ [VoiceLive] SetupComplete thread=%s", threadID)
+			}
+			if msg.ToolCall != nil && len(msg.ToolCall.FunctionCalls) > 0 {
+				log.Printf("🛠️ [VoiceLive] ToolCall count=%d thread=%s", len(msg.ToolCall.FunctionCalls), threadID)
+			}
+			if msg.ServerContent != nil && msg.ServerContent.InputTranscription != nil && msg.ServerContent.InputTranscription.Text != "" {
+				log.Printf("📝 [VoiceLive] InputTranscription len=%d thread=%s", len(msg.ServerContent.InputTranscription.Text), threadID)
+			}
 
 			if msg.SessionResumptionUpdate != nil && msg.SessionResumptionUpdate.Resumable && msg.SessionResumptionUpdate.NewHandle != "" {
 				sessMu.Lock()
@@ -387,7 +396,7 @@ func (h *VoiceStreamHandler) runGeminiLiveSession(
 					errCh <- sendErr
 					return
 				}
-				metrics.recordAudioIn(len(raw))
+				metrics.recordAudioIn(raw)
 				continue
 			}
 
@@ -412,7 +421,7 @@ func (h *VoiceStreamHandler) runGeminiLiveSession(
 					errCh <- sendErr
 					return
 				}
-				metrics.recordAudioIn(len(pcm))
+				metrics.recordAudioIn(pcm)
 			case "AUDIO_END":
 				metrics.markInputBoundary()
 				_ = s.SendRealtimeInput(genai.LiveRealtimeInput{AudioStreamEnd: true})

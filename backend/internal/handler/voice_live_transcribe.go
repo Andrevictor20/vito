@@ -38,17 +38,22 @@ type voiceLiveMetrics struct {
 	goAwayReconnects int
 	audioChunksIn    int64
 	audioBytesIn     int64
+	maxInputRMS      float64
 	audioChunksOut   int64
 	serverMsgsIn     int64
 	lastUserText     string
 	usedDelegateTool bool
 }
 
-func (m *voiceLiveMetrics) recordAudioIn(nBytes int) {
+func (m *voiceLiveMetrics) recordAudioIn(pcm []byte) {
+	rms := CalculateRMS16Bit(pcm)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.audioChunksIn++
-	m.audioBytesIn += int64(nBytes)
+	m.audioBytesIn += int64(len(pcm))
+	if rms > m.maxInputRMS {
+		m.maxInputRMS = rms
+	}
 }
 
 func (m *voiceLiveMetrics) recordAudioOut() {
@@ -132,8 +137,8 @@ func (m *voiceLiveMetrics) logSummary(userID, threadID string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	log.Printf(
-		"📊 [VoiceLiveMetrics] user=%s thread=%s turns=%d barge_in=%d go_away_reconnects=%d chunks_in=%d bytes_in=%d msgs_in=%d audio_out=%d",
-		userID, threadID, m.turnsCount, m.bargeInCount, m.goAwayReconnects, m.audioChunksIn, m.audioBytesIn, m.serverMsgsIn, m.audioChunksOut,
+		"📊 [VoiceLiveMetrics] user=%s thread=%s turns=%d barge_in=%d go_away_reconnects=%d chunks_in=%d bytes_in=%d max_rms=%.1f msgs_in=%d audio_out=%d",
+		userID, threadID, m.turnsCount, m.bargeInCount, m.goAwayReconnects, m.audioChunksIn, m.audioBytesIn, m.maxInputRMS, m.serverMsgsIn, m.audioChunksOut,
 	)
 }
 
