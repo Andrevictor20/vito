@@ -37,6 +37,7 @@ export interface MascotVectorRigProps {
   size?: number;
   animated?: boolean;
   speed?: number;
+  repeat?: boolean;
   darkStage?: boolean;
   isNotification?: boolean;
   reaction?: MascotPart | null;
@@ -51,6 +52,7 @@ export const MascotVectorRig: React.FC<MascotVectorRigProps> = ({
   size = 60,
   animated = true,
   speed = 1,
+  repeat = true,
   darkStage,
   isNotification = false,
   reaction = null,
@@ -69,6 +71,7 @@ export const MascotVectorRig: React.FC<MascotVectorRigProps> = ({
     state: resolvedState,
     animated: animated && screenActive,
     speed,
+    repeat,
   });
 
   useEffect(() => {

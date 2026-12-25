@@ -15,6 +15,7 @@ export interface UseMascotAnimationOptions {
   state: MascotAnimationState;
   animated: boolean;
   speed?: number;
+  repeat?: boolean;
 }
 
 /**
@@ -25,6 +26,7 @@ export function useMascotAnimation({
   state,
   animated,
   speed = 1,
+  repeat = true,
 }: UseMascotAnimationOptions) {
   const safeSpeed = Math.max(0.25, speed);
 
@@ -150,11 +152,11 @@ export function useMascotAnimation({
     resetAll();
     if (!animated || reduceMotionRef.current) return;
 
-    startStateAnimations(state, values, safeSpeed);
+    startStateAnimations(state, values, safeSpeed, repeat);
     return () => {
       Object.values(values).forEach((sv) => cancelAnimation(sv));
     };
-  }, [animated, resetAll, safeSpeed, state, values]);
+  }, [animated, repeat, resetAll, safeSpeed, state, values]);
 
   const triggerPartReaction = useCallback(
     (part: MascotPart) => {

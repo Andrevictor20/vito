@@ -88,20 +88,23 @@ function startBlinkLoop(
 
 function startTrack(
   sv: SharedValue<number>,
-  steps: Array<[number, number, MascotEasing?, number?]>
+  steps: Array<[number, number, MascotEasing?, number?]>,
+  repeat = true
 ): void {
   const anims = steps.map(([to, dur, ease, delay]) => {
     const base = tm(to, dur, ease ?? stdEase);
     return delay && delay > 0 ? withDelay(delay, base) : base;
   });
-  sv.value = loop(anims.length === 1 ? anims[0] : withSequence(...anims));
+  const seq = anims.length === 1 ? anims[0] : withSequence(...anims);
+  sv.value = repeat ? loop(seq) : seq;
 }
 
 /** Inicia todas as trilhas de estado 100% na UI thread (Reanimated 4). */
 export function startStateAnimations(
   state: MascotAnimationState,
   v: MascotAnimValues,
-  speed: number
+  speed: number,
+  repeat = true
 ): void {
   const d = (ms: number) => Math.max(0, Math.round(ms / Math.max(0.25, speed)));
 
@@ -112,7 +115,7 @@ export function startStateAnimations(
   }
 
   if (state === 'idle') {
-    const half = Math.round(getProtoDuration('idle', 'whole', 3200) / 2);
+    const half = Math.round(getProtoDuration('idle', 'whole', 2600) / 2);
     startTrack(v.wholeY, [[-9, d(half), sinEase], [0, d(half), sinEase]]);
     startTrack(v.hatX, [[1, d(half + 100), sinEase], [0, d(half - 100), sinEase]]);
     startTrack(v.hatY, [[-3.5, d(half + 100), sinEase], [0, d(half - 100), sinEase]]);
@@ -120,33 +123,33 @@ export function startStateAnimations(
     startTrack(v.eyesY, [[-2, d(half), sinEase], [0, d(half), sinEase]]);
     startTrack(v.bowtieY, [[-1.5, d(half + 50), sinEase], [0, d(half - 50), sinEase]]);
     startTrack(v.bowtieScale, [[1.025, d(half + 50), sinEase], [1, d(half - 50), sinEase]]);
-    startBlinkLoop(v, 4200, d);
+    startBlinkLoop(v, 3600, d);
     return;
   }
 
   if (state === 'gentleman') {
-    const startDelay = d(540);
-    const hold = d(600);
-    const tail = d(500);
-    startTrack(v.wholeY, [[4, d(540), stdEase, startDelay], [0, d(660), stdEase, hold], [0, tail]]);
-    startTrack(v.wholeRotate, [[2.5, d(540), stdEase, startDelay], [0, d(660), stdEase, hold], [0, tail]]);
-    startTrack(v.eyesX, [[3, d(540), stdEase, startDelay], [0, d(660), stdEase, hold], [0, tail]]);
-    startTrack(v.eyesY, [[4, d(540), stdEase, startDelay], [0, d(660), stdEase, hold], [0, tail]]);
-    startTrack(v.hatX, [[16, d(600), tipEase, startDelay], [0, d(660), stdEase, hold], [0, tail]]);
-    startTrack(v.hatY, [[-25, d(600), tipEase, startDelay], [0, d(660), stdEase, hold], [0, tail]]);
-    startTrack(v.hatRotate, [[21, d(600), tipEase, startDelay], [0, d(660), stdEase, hold], [0, tail]]);
+    const startDelay = d(repeat ? 540 : 120);
+    const hold = d(repeat ? 600 : 320);
+    const tail = d(repeat ? 500 : 120);
+    startTrack(v.wholeY, [[4, d(540), stdEase, startDelay], [0, d(660), stdEase, hold], [0, tail]], repeat);
+    startTrack(v.wholeRotate, [[2.5, d(540), stdEase, startDelay], [0, d(660), stdEase, hold], [0, tail]], repeat);
+    startTrack(v.eyesX, [[3, d(540), stdEase, startDelay], [0, d(660), stdEase, hold], [0, tail]], repeat);
+    startTrack(v.eyesY, [[4, d(540), stdEase, startDelay], [0, d(660), stdEase, hold], [0, tail]], repeat);
+    startTrack(v.hatX, [[16, d(600), tipEase, startDelay], [0, d(660), stdEase, hold], [0, tail]], repeat);
+    startTrack(v.hatY, [[-25, d(600), tipEase, startDelay], [0, d(660), stdEase, hold], [0, tail]], repeat);
+    startTrack(v.hatRotate, [[21, d(600), tipEase, startDelay], [0, d(660), stdEase, hold], [0, tail]], repeat);
     startTrack(v.eyeRightScaleY, [
       [0.08, d(240), stdEase, startDelay],
-      [1, d(240), stdEase, d(900)],
-      [1, d(920)],
-    ]);
+      [1, d(240), stdEase, hold],
+      [1, tail],
+    ], repeat);
     startTrack(v.bowtieRotate, [
       [-7, d(240), stdEase, startDelay],
       [7, d(240)],
       [-4, d(240)],
       [0, d(240)],
-      [0, d(1160)],
-    ]);
+      [0, tail],
+    ], repeat);
     return;
   }
 

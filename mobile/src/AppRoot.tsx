@@ -125,7 +125,7 @@ const MainNavigator: React.FC = () => {
         </NavigationContainer>
       )}
       {(isInitialLoading || !splashDone) && (
-        <SplashScreen autoDismiss durationMs={2100} onFinish={() => setSplashDone(true)} />
+        <SplashScreen autoDismiss durationMs={1250} onFinish={() => setSplashDone(true)} />
       )}
       <PrivacyScreenShield />
     </View>

@@ -20,7 +20,17 @@ import { VitoMascot } from '../../../components/common/VitoMascot';
 import { buildContextualIdeaCards } from '../utils/chatIdeasDeckMotion';
 import { ChatIdeasDeck } from './ChatIdeasDeck';
 
-const HERO_CYCLE_STATES = ['gentleman', 'happy', 'curious', 'dance', 'idle'] as const;
+const HERO_CYCLE_STATES = [
+  'gentleman',
+  'happy',
+  'curious',
+  'dance',
+  'blink',
+  'surprised',
+  'sleeping',
+  'idle',
+] as const;
+const HERO_AUTO_CYCLE_MS = 3200;
 type HeroMascotState = (typeof HERO_CYCLE_STATES)[number];
 
 export interface ChatEmptyWelcomeProps {
@@ -111,6 +121,17 @@ export const ChatEmptyWelcome: React.FC<ChatEmptyWelcomeProps> = ({
 
   const currentHeroState: HeroMascotState = HERO_CYCLE_STATES[heroIndex];
   const mascotStateProp = loading ? 'thinking' : currentHeroState;
+
+  useEffect(() => {
+    if (loading || reduceMotion) return;
+    const timer = setInterval(() => {
+      setHeroIndex((prev) => {
+        const offset = 1 + Math.floor(Math.random() * (HERO_CYCLE_STATES.length - 1));
+        return (prev + offset) % HERO_CYCLE_STATES.length;
+      });
+    }, HERO_AUTO_CYCLE_MS);
+    return () => clearInterval(timer);
+  }, [loading, reduceMotion]);
 
   const handleCycleHero = () => {
     hapticFeedback.light();

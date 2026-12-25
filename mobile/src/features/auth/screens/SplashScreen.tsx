@@ -195,7 +195,8 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
           <MascotVectorRig
             size={SPLASH_MASCOT_SIZE}
             state="gentleman"
-            speed={1.5}
+            speed={1.45}
+            repeat={false}
             animated={!reduceMotion}
           />
         </Animated.View>
