@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Download, Palette, Settings, SunMoon } from 'lucide-react';
 import { ChatCardPayload } from '../../../types';
 import { useTheme } from '../../../context/ThemeContext';
@@ -6,18 +6,56 @@ import { useMascotSkin } from '../../../context/MascotSkinContext';
 import { parseBotSkin } from '../../mascot/mascotPalettes';
 import { api } from '../../../services/api';
 
+const autoAppliedCardIds = new Set<string>();
+
+function isFreshMessage(timestamp?: string): boolean {
+  if (!timestamp) return false;
+  const ms = new Date(timestamp).getTime();
+  if (Number.isNaN(ms)) return false;
+  return Date.now() - ms < 45_000;
+}
+
+function resolveDesktopTab(raw: string): string {
+  const s = raw.trim().toLowerCase();
+  if (s === 'chat') return 'chat';
+  if (s === 'calendar' || s === 'agenda') return 'calendar';
+  if (s === 'tasks' || s === 'tarefas') return 'tasks';
+  if (s === 'finance' || s === 'financas') return 'finance';
+  if (s === 'bots' || s === 'triggers' || s === 'rotinas') return 'triggers';
+  if (s === 'meetings' || s === 'reunioes') return 'meetings';
+  if (s === 'summaries' || s === 'resumos') return 'summaries';
+  if (s === 'notifications' || s === 'notif' || s === 'notificacoes') return 'notifications';
+  return 'settings';
+}
+
 interface AppActionInlineCardProps {
   card: ChatCardPayload & { data?: Record<string, unknown> };
+  messageTimestamp?: string;
   onNavigate?: (target: string) => void;
 }
 
-export const AppActionInlineCard: React.FC<AppActionInlineCardProps> = ({ card, onNavigate }) => {
+export const AppActionInlineCard: React.FC<AppActionInlineCardProps> = ({
+  card,
+  messageTimestamp,
+  onNavigate,
+}) => {
   const { setThemeMode } = useTheme();
   const { setSkin } = useMascotSkin();
-  const [applied, setApplied] = useState(false);
+  const cardKey = card.id || `${String(card.data?.action ?? '')}:${String(card.data?.value ?? '')}`;
+  const [applied, setApplied] = useState(() => Boolean(card.id && autoAppliedCardIds.has(card.id)));
 
   const data = (card.data ?? {}) as Record<string, unknown>;
   const action = String(data.action ?? '');
+
+  useEffect(() => {
+    if (action !== 'set_theme') return;
+    if (autoAppliedCardIds.has(cardKey)) return;
+    if (!isFreshMessage(messageTimestamp)) return;
+    const next = String(data.value ?? 'system') as 'light' | 'dark' | 'system';
+    autoAppliedCardIds.add(cardKey);
+    setThemeMode(next);
+    setApplied(true);
+  }, [action, cardKey, data.value, messageTimestamp, setThemeMode]);
 
   const handleClick = async () => {
     if (action === 'set_theme') {
@@ -54,11 +92,11 @@ export const AppActionInlineCard: React.FC<AppActionInlineCardProps> = ({ card, 
       return;
     }
     if (action === 'open_integration') {
-      onNavigate?.('integrations');
+      onNavigate?.('settings');
       return;
     }
     if (action === 'open_screen') {
-      onNavigate?.(String(data.screen ?? 'settings'));
+      onNavigate?.(resolveDesktopTab(String(data.screen ?? 'settings')));
     }
   };
 

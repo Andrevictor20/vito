@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ChatCardPayload } from '../../../../types';
 import { useTheme } from '../../../../context/ThemeContext';
@@ -12,23 +12,44 @@ import {
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { IntegrationAppIcon } from '../../../profile/components/IntegrationAppIcon';
 
+const autoAppliedCardIds = new Set<string>();
+
+function isFreshMessage(timestamp?: string): boolean {
+  if (!timestamp) return false;
+  const ms = new Date(timestamp).getTime();
+  if (Number.isNaN(ms)) return false;
+  return Date.now() - ms < 45_000;
+}
+
 interface AppActionInlineCardProps {
   card: ChatCardPayload & { data?: Record<string, unknown> };
+  messageTimestamp?: string;
 }
 
 /**
  * Card interativo para configurações internas do Vito acionadas pelo chat:
- * mudar tema, mudar aparência do mascote, abrir integração ou tela de configuração.
+ * mudar tema (auto-aplicado em mensagens recentes), abrir integração ou tela de configuração.
  */
-export const AppActionInlineCard: React.FC<AppActionInlineCardProps> = ({ card }) => {
+export const AppActionInlineCard: React.FC<AppActionInlineCardProps> = ({ card, messageTimestamp }) => {
   const { colors, setThemeMode } = useTheme();
   const { setSkin } = useMascotSkin();
-  const [applied, setApplied] = useState(false);
+  const cardKey = card.id || `${String(card.data?.action ?? '')}:${String(card.data?.value ?? '')}`;
+  const [applied, setApplied] = useState(() => Boolean(card.id && autoAppliedCardIds.has(card.id)));
 
   const data = (card.data ?? {}) as Record<string, unknown>;
   const action = String(data.action ?? '');
   const appId = typeof data.app_id === 'string' ? data.app_id : '';
   const hasAppLogo = action === 'open_integration' && Boolean(appId) && appId !== 'integrations';
+
+  useEffect(() => {
+    if (action !== 'set_theme') return;
+    if (autoAppliedCardIds.has(cardKey)) return;
+    if (!isFreshMessage(messageTimestamp)) return;
+    const next = String(data.value ?? 'system') as 'light' | 'dark' | 'system';
+    autoAppliedCardIds.add(cardKey);
+    setThemeMode(next);
+    setApplied(true);
+  }, [action, cardKey, data.value, messageTimestamp, setThemeMode]);
 
   const handlePress = async () => {
     if (action === 'set_theme') {
@@ -64,9 +85,21 @@ export const AppActionInlineCard: React.FC<AppActionInlineCardProps> = ({ card }
       return;
     }
     if (action === 'open_screen') {
-      const screen = String(data.screen ?? '');
-      if (screen === 'integrations') {
+      const screen = String(data.screen ?? '').toLowerCase();
+      if (screen === 'integrations' || screen === 'integracoes') {
         navigateToIntegrations();
+      } else if (screen === 'calendar' || screen === 'agenda') {
+        navigateToTab('calendar');
+      } else if (screen === 'tasks' || screen === 'tarefas') {
+        navigateToTab('tasks');
+      } else if (screen === 'finance' || screen === 'financas') {
+        navigateToTab('finance');
+      } else if (screen === 'bots' || screen === 'triggers' || screen === 'rotinas') {
+        navigateToTab('triggers');
+      } else if (screen === 'booking' || screen === 'reunioes' || screen === 'meetings') {
+        navigateToTab('booking');
+      } else if (screen === 'chat') {
+        navigateToTab('chat');
       } else {
         navigateToTab('profile');
       }

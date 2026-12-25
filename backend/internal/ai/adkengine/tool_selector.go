@@ -144,6 +144,7 @@ func resolveToolsetForMacro(macroName, op string) domain.ToolsetName {
 }
 
 func inferRelevantToolsets(lower string) []domain.ToolsetName {
+	lower = strings.ToLower(strings.TrimSpace(lower))
 	var out []domain.ToolsetName
 	add := func(ts ...domain.ToolsetName) {
 		for _, cand := range ts {
@@ -230,12 +231,13 @@ func inferRelevantToolsets(lower string) []domain.ToolsetName {
 		add(domain.ToolsetMemoryProfile)
 	}
 	if containsAnyCue(lower,
-		"tema", "modo escuro", "modo claro", "dark mode", "light mode",
-		"mascote", "aparência", "aparencia", "skin", "personalizar vito",
-		"gravata", "chapéu", "chapeu", "cartola", "olhos",
-		"desconectar", "conectar app", "alias", "chamamento", "configuraç", "configurac",
+		"tema", "modo escuro", "modo claro", "dark mode", "light mode", "dark", "light",
+		"escurec", "clareia", "clarear", "interface", "layout", "cor do app", "aparência", "aparencia",
+		"abre ", "abra ", "abrir ", "vai para", "ir para", "navega", "mostra a tela", "mostre a tela",
+		"desconectar", "conectar app", "alias", "chamamento", "configuraç", "configurac", "config",
 		"exportar dados", "exportação", "lgpd", "privacidade", "suporte",
 		"notificaç", "notificac", "autonomia", "emoji", "voz", "proativo", "assistido",
+		"desativa", "ativa ", "desliga", "liga ", "ajuste", "ajustar",
 	) {
 		add(domain.ToolsetAppSettings)
 	}
@@ -339,6 +341,9 @@ func scoreToolDeclaration(name string, relevant map[domain.ToolsetName]bool) int
 	if (n == "hub_discover_actions" || n == "hub_invoke_actions") && relevant[domain.ToolsetConnectedAppsHub] {
 		return 2
 	}
+	if strings.HasPrefix(n, "app_") && relevant[domain.ToolsetAppSettings] {
+		return 2
+	}
 	ts := inferToolsetFromDeclName(n)
 	if ts != "" && relevant[ts] {
 		return 1
@@ -390,6 +395,8 @@ func inferToolsetFromDeclName(n string) domain.ToolsetName {
 		return domain.ToolsetOutlook
 	case strings.HasPrefix(n, "trello_"):
 		return domain.ToolsetTrello
+	case strings.HasPrefix(n, "app_"):
+		return domain.ToolsetAppSettings
 	default:
 		return ""
 	}

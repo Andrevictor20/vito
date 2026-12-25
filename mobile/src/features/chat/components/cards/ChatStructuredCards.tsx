@@ -219,7 +219,10 @@ export const ChatStructuredCards: React.FC<ChatStructuredCardsProps> = ({
       })}
       {appActionCards.map((card, idx) => (
         <SmoothCardEntrance key={card.id || `app-action-${idx}`}>
-          <AppActionInlineCard card={card} />
+          <AppActionInlineCard
+            card={card}
+            messageTimestamp={message.timestamp ? String(message.timestamp) : undefined}
+          />
         </SmoothCardEntrance>
       ))}
       {showActionConfirm && (
