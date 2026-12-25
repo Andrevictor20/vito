@@ -1,10 +1,10 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ChatCardPayload } from '../../../../types';
 import { useTheme } from '../../../../context/ThemeContext';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
-import { VitoGlassSurface } from '../../../../components/glass';
 import { InteractiveRouteMap } from '../../../../components/maps/InteractiveRouteMap';
+import { getGoogleMapsM3Palette } from '../../../../components/maps/routeMapHtml';
 
 export interface RouteMapInlineCardProps {
   card: ChatCardPayload;
@@ -29,7 +29,8 @@ function formatLeaveAtTime(raw: string): string {
 }
 
 export const RouteMapInlineCard: React.FC<RouteMapInlineCardProps> = ({ card }) => {
-  const { colors } = useTheme();
+  const { isDark } = useTheme();
+  const m3 = useMemo(() => getGoogleMapsM3Palette(isDark), [isDark]);
   const data = card.data || {};
   const origin = asString(data.origin);
   const destination = asString(data.destination);
@@ -45,24 +46,60 @@ export const RouteMapInlineCard: React.FC<RouteMapInlineCardProps> = ({ card }) 
       : undefined;
 
   return (
-    <VitoGlassSurface variant="card" borderRadius={22} style={styles.card}>
+    <View
+      style={[
+        styles.card,
+        {
+          backgroundColor: m3.surface,
+          borderColor: m3.outline,
+        },
+      ]}
+    >
       <View style={styles.header}>
-        <View style={[styles.iconBox, { backgroundColor: colors.blueBg }]}>
-          <ProtoUiIcon name="place" size={18} color={colors.blue} />
+        <View style={[styles.iconBox, { backgroundColor: m3.primaryContainer }]}>
+          <ProtoUiIcon name="directions" size={20} color={m3.onPrimaryContainer} />
         </View>
         <View style={styles.headerText}>
-          <Text style={[styles.eyebrow, { color: colors.blue }]}>ROTA E TRÂNSITO</Text>
-          <Text style={[styles.title, { color: colors.ink }]} numberOfLines={2}>
-            {card.title || (origin && destination ? `${origin} → ${destination}` : 'Trajeto calculado')}
+          <Text style={[styles.eyebrow, { color: m3.onPrimaryContainer }]}>Google Maps · Rota</Text>
+          <Text style={[styles.title, { color: m3.onSurface }]} numberOfLines={2}>
+            {card.title || destination || origin || 'Trajeto calculado'}
           </Text>
         </View>
         {!!leaveAtFormatted && (
-          <View style={[styles.leaveBadge, { backgroundColor: colors.blueBg }]}>
-            <ProtoUiIcon name="schedule" size={12} color={colors.blue} />
-            <Text style={[styles.leaveText, { color: colors.blue }]}>Saia às {leaveAtFormatted}</Text>
+          <View style={[styles.leaveBadge, { backgroundColor: m3.primaryContainer }]}>
+            <ProtoUiIcon name="schedule" size={13} color={m3.onPrimaryContainer} />
+            <Text style={[styles.leaveText, { color: m3.onPrimaryContainer }]}>
+              Saia às {leaveAtFormatted}
+            </Text>
           </View>
         )}
       </View>
+
+      {(!!origin || !!destination) && (
+        <View style={[styles.stopsBox, { backgroundColor: m3.surfaceContainer }]}>
+          {!!origin && (
+            <View style={styles.stopRow}>
+              <View style={styles.rail}>
+                <View style={[styles.originDot, { borderColor: m3.primary }]} />
+                {!!destination && <View style={[styles.railLine, { borderColor: m3.outline }]} />}
+              </View>
+              <Text style={[styles.stopText, { color: m3.onSurfaceVariant }]} numberOfLines={1}>
+                {origin}
+              </Text>
+            </View>
+          )}
+          {!!destination && (
+            <View style={styles.stopRow}>
+              <View style={styles.rail}>
+                <ProtoUiIcon name="place" size={16} color={m3.destination} />
+              </View>
+              <Text style={[styles.stopText, styles.destText, { color: m3.onSurface }]} numberOfLines={1}>
+                {destination}
+              </Text>
+            </View>
+          )}
+        </View>
+      )}
 
       <InteractiveRouteMap
         data={{
@@ -76,25 +113,10 @@ export const RouteMapInlineCard: React.FC<RouteMapInlineCardProps> = ({ card }) 
           distanceText,
           leaveAt: leaveAtFormatted,
         }}
-        height={190}
-        borderRadius={16}
+        height={196}
+        borderRadius={18}
       />
-
-      {(!!card.subtitle || !!durationText || !!distanceText) && (
-        <View style={styles.chipsRow}>
-          {!!durationText && (
-            <VitoGlassSurface variant="chip" borderRadius={12} style={styles.metaChip}>
-              <Text style={[styles.metaChipText, { color: colors.ink }]}>Tempo: {durationText}</Text>
-            </VitoGlassSurface>
-          )}
-          {!!distanceText && (
-            <VitoGlassSurface variant="chip" borderRadius={12} style={styles.metaChip}>
-              <Text style={[styles.metaChipText, { color: colors.ink }]}>Distância: {distanceText}</Text>
-            </VitoGlassSurface>
-          )}
-        </View>
-      )}
-    </VitoGlassSurface>
+    </View>
   );
 };
 
@@ -103,6 +125,13 @@ const styles = StyleSheet.create({
     marginTop: 8,
     padding: 14,
     gap: 12,
+    borderRadius: 24,
+    borderWidth: StyleSheet.hairlineWidth,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 2,
   },
   header: {
     flexDirection: 'row',
@@ -110,48 +139,75 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   iconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerText: {
     flex: 1,
-    gap: 2,
+    gap: 1,
   },
   eyebrow: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    letterSpacing: 0.6,
+    fontSize: 11,
+    fontWeight: '600',
+    letterSpacing: 0.2,
   },
   title: {
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '600',
+    letterSpacing: -0.2,
   },
   leaveBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 9,
+    paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 999,
   },
   leaveText: {
     fontSize: 11.5,
-    fontWeight: '700',
+    fontWeight: '600',
   },
-  chipsRow: {
+  stopsBox: {
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    gap: 2,
+  },
+  stopRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 22,
   },
-  metaChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+  rail: {
+    width: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  metaChipText: {
-    fontSize: 12,
+  originDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    borderWidth: 2.5,
+    backgroundColor: '#FFFFFF',
+  },
+  railLine: {
+    position: 'absolute',
+    top: 13,
+    height: 14,
+    borderLeftWidth: 1.5,
+    borderStyle: 'dotted',
+  },
+  stopText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '400',
+  },
+  destText: {
     fontWeight: '600',
   },
 });

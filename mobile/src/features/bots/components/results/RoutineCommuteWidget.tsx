@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../../../context/ThemeContext';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { InteractiveRouteMap } from '../../../../components/maps/InteractiveRouteMap';
+import { getGoogleMapsM3Palette } from '../../../../components/maps/routeMapHtml';
 import type { BotCommuteResult } from '../../types/bots';
 
 export interface RoutineCommuteWidgetProps {
@@ -14,7 +15,8 @@ export const RoutineCommuteWidget: React.FC<RoutineCommuteWidgetProps> = ({
   commute,
   fallbackSummary,
 }) => {
-  const { colors } = useTheme();
+  const { isDark } = useTheme();
+  const m3 = useMemo(() => getGoogleMapsM3Palette(isDark), [isDark]);
   const durationText =
     commute.duration_sec && commute.duration_sec > 0
       ? `${Math.ceil(commute.duration_sec / 60)} min`
@@ -25,31 +27,63 @@ export const RoutineCommuteWidget: React.FC<RoutineCommuteWidgetProps> = ({
       : undefined;
 
   return (
-    <View style={styles.wrap}>
-      <View style={styles.topRow}>
-        {!!commute.leave_at && (
-          <View style={[styles.leaveBadge, { backgroundColor: colors.blueBg }]}>
-            <ProtoUiIcon name="schedule" size={14} color={colors.blue} />
-            <Text style={[styles.leaveText, { color: colors.blue }]}>
-              Sair às {commute.leave_at}
-            </Text>
-          </View>
-        )}
-        {!!commute.traffic_status && (
-          <View style={[styles.statusBadge, { backgroundColor: colors.surf }]}>
-            <Text style={[styles.statusText, { color: colors.ink }]}>{commute.traffic_status}</Text>
-          </View>
-        )}
-      </View>
+    <View
+      style={[
+        styles.wrap,
+        {
+          backgroundColor: m3.surface,
+          borderColor: m3.outline,
+        },
+      ]}
+    >
+      {(!!commute.leave_at || !!commute.traffic_status) && (
+        <View style={styles.topRow}>
+          {!!commute.leave_at && (
+            <View style={[styles.leaveBadge, { backgroundColor: m3.primaryContainer }]}>
+              <ProtoUiIcon name="schedule" size={14} color={m3.onPrimaryContainer} />
+              <Text style={[styles.leaveText, { color: m3.onPrimaryContainer }]}>
+                Sair às {commute.leave_at}
+              </Text>
+            </View>
+          )}
+          {!!commute.traffic_status && (
+            <View style={[styles.statusBadge, { backgroundColor: m3.surfaceContainer }]}>
+              <Text style={[styles.statusText, { color: m3.onSurfaceVariant }]}>
+                {commute.traffic_status}
+              </Text>
+            </View>
+          )}
+        </View>
+      )}
 
       {(commute.origin || commute.destination) && (
-        <View style={styles.routeLine}>
-          <ProtoUiIcon name="place" size={15} color={colors.muted} />
-          <Text style={[styles.routeText, { color: colors.ink }]} numberOfLines={2}>
-            {commute.origin && commute.destination
-              ? `${commute.origin} → ${commute.destination}`
-              : commute.destination || commute.origin}
-          </Text>
+        <View style={[styles.stopsBox, { backgroundColor: m3.surfaceContainer }]}>
+          {!!commute.origin && (
+            <View style={styles.stopRow}>
+              <View style={styles.rail}>
+                <View style={[styles.originDot, { borderColor: m3.primary }]} />
+                {!!commute.destination && (
+                  <View style={[styles.railLine, { borderColor: m3.outline }]} />
+                )}
+              </View>
+              <Text style={[styles.stopText, { color: m3.onSurfaceVariant }]} numberOfLines={1}>
+                {commute.origin}
+              </Text>
+            </View>
+          )}
+          {!!commute.destination && (
+            <View style={styles.stopRow}>
+              <View style={styles.rail}>
+                <ProtoUiIcon name="place" size={16} color={m3.destination} />
+              </View>
+              <Text
+                style={[styles.stopText, styles.destText, { color: m3.onSurface }]}
+                numberOfLines={1}
+              >
+                {commute.destination}
+              </Text>
+            </View>
+          )}
         </View>
       )}
 
@@ -66,12 +100,12 @@ export const RoutineCommuteWidget: React.FC<RoutineCommuteWidgetProps> = ({
           leaveAt: commute.leave_at,
           trafficStatus: commute.traffic_status,
         }}
-        height={190}
-        borderRadius={16}
+        height={196}
+        borderRadius={18}
       />
 
       {!!(commute.summary || fallbackSummary) && (
-        <Text style={[styles.summary, { color: colors.muted }]}>
+        <Text style={[styles.summary, { color: m3.onSurfaceVariant }]}>
           {commute.summary || fallbackSummary}
         </Text>
       )}
@@ -80,13 +114,61 @@ export const RoutineCommuteWidget: React.FC<RoutineCommuteWidgetProps> = ({
 };
 
 const styles = StyleSheet.create({
-  wrap: { gap: 10 },
+  wrap: {
+    gap: 10,
+    padding: 12,
+    borderRadius: 24,
+    borderWidth: StyleSheet.hairlineWidth,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 2,
+  },
   topRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  leaveBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
-  leaveText: { fontSize: 12.5, fontWeight: '700' },
+  leaveBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  leaveText: { fontSize: 12.5, fontWeight: '600' },
   statusBadge: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
-  statusText: { fontSize: 12, fontWeight: '600' },
-  routeLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  routeText: { flex: 1, fontSize: 13.5, fontWeight: '600' },
-  summary: { fontSize: 13, lineHeight: 19 },
+  statusText: { fontSize: 12, fontWeight: '500' },
+  stopsBox: {
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    gap: 2,
+  },
+  stopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 22,
+  },
+  rail: {
+    width: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  originDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    borderWidth: 2.5,
+    backgroundColor: '#FFFFFF',
+  },
+  railLine: {
+    position: 'absolute',
+    top: 13,
+    height: 14,
+    borderLeftWidth: 1.5,
+    borderStyle: 'dotted',
+  },
+  stopText: { flex: 1, fontSize: 13, fontWeight: '400' },
+  destText: { fontWeight: '600' },
+  summary: { fontSize: 13, lineHeight: 19, paddingHorizontal: 2 },
 });
