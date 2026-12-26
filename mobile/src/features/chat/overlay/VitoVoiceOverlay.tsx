@@ -16,6 +16,7 @@ import { undoOverlayEntitySafe, openMainAppForThread, playOverlayTtsReply, confi
 import { LiveVoiceSession, startOverlayLiveSession } from './liveVoiceSession';
 import { VoiceFullscreenView } from './VoiceFullscreenView';
 import { VoiceCompactView } from './VoiceCompactView';
+import type { UIBlockRecord } from '../components/blocks/BlockRenderer';
 import type { ChatWhatsAppMessage } from '../../../types';
 import type { ChatHistoryItem } from '../../../services/api/types';
 
@@ -51,6 +52,8 @@ export function VitoVoiceOverlay({
   const [actionCard, setActionCard] = useState<OverlayActionCardData | null>(null);
   const [whatsappCard, setWhatsappCard] = useState<ChatWhatsAppMessage | null>(null);
   const [hasSources, setHasSources] = useState<boolean>(false);
+  const [toolProgressLabel, setToolProgressLabel] = useState<string | undefined>(undefined);
+  const [voiceUIBlocks, setVoiceUIBlocks] = useState<UIBlockRecord[]>([]);
   const [isSendingWhatsApp, setIsSendingWhatsApp] = useState<boolean>(false);
   const [whatsAppSent, setWhatsAppSent] = useState<boolean>(false);
   const [preferredVoice, setPreferredVoice] = useState<string>('puck');
@@ -125,7 +128,7 @@ export function VitoVoiceOverlay({
     conversationHistoryRef.current = [];
     if (abortControllerRef.current) { abortControllerRef.current.abort(); abortControllerRef.current = null; }
     VitoDuplexAudioModule?.stopSpeaking?.();
-    setReplyText(''); setActionCard(null); setWhatsappCard(null); setHasSources(false); setUserTranscript('');
+    setReplyText(''); setActionCard(null); setWhatsappCard(null); setHasSources(false); setUserTranscript(''); setToolProgressLabel(undefined); setVoiceUIBlocks([]);
     setTranscript('Pode falar…'); setState('LISTENING');
   }, []);
 
@@ -405,7 +408,8 @@ export function VitoVoiceOverlay({
           latestRef.current.onMessageExchange?.(uText || 'Áudio enviado', bText);
           if (isGoodbyeUtterance(uText) || isGoodbyeUtterance(bText)) setTimeout(() => latestRef.current.handleClose(), 900);
         },
-        onTurnMetadata: (meta) => { setWhatsappCard(extractWhatsAppCardData(meta)); setActionCard(extractOverlayActionCard(meta)); setHasSources(Boolean(meta?.sources?.length)); },
+        onToolProgress: (label) => { setToolProgressLabel(label); },
+        onTurnMetadata: (meta) => { setWhatsappCard(extractWhatsAppCardData(meta)); setActionCard(extractOverlayActionCard(meta)); setHasSources(Boolean(meta?.sources?.length)); setToolProgressLabel(undefined); if (Array.isArray(meta?.ui_blocks)) { setVoiceUIBlocks(meta.ui_blocks); } },
         onFallback: (reason) => {
           console.warn('[VitoVoiceOverlay] Modo Live indisponível, usando cascata:', reason || 'desconhecido');
           useLiveModeRef.current = false;
@@ -529,6 +533,11 @@ export function VitoVoiceOverlay({
         onOpenInVito={handleOpenInVito} onUndoAction={handleUndoAction} onExpandFromMini={handleTapOrb}
         whatsappCard={whatsappCard} isSendingWhatsApp={isSendingWhatsApp} whatsAppSent={whatsAppSent}
         onConfirmWhatsApp={handleConfirmWhatsApp} hasSources={hasSources}
+        toolProgressLabel={toolProgressLabel} uiBlocks={voiceUIBlocks}
+        onUIBlockAction={(blockId, action) => {
+          setVoiceUIBlocks((prev) => prev.map((b) => b.id === blockId ? { ...b, status: action === 'dismiss' ? 'dismissed' : 'completed', resolved_via: 'voice' } : b));
+          void api.post(`/blocks/${encodeURIComponent(blockId)}/action`, { action, resolved_via: 'voice' }).catch(() => {});
+        }}
       />
     );
   }

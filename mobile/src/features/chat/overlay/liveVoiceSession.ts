@@ -2,6 +2,7 @@ import { DeviceEventEmitter, NativeModules, Platform } from 'react-native';
 import type { AssistantChatResponse } from '../../../types';
 import api from '../../../services/api';
 import { base64ByteLength, cleanVoiceText, computePlaybackDrainMs, ConversationState } from './voiceOverlayHelpers';
+import type { UIBlockRecord } from '../components/blocks/BlockRenderer';
 
 const { VitoDuplexAudioModule } = NativeModules;
 
@@ -15,6 +16,7 @@ export interface LiveVoiceServerEvent {
     | 'BOT_TRANSCRIPT_DELTA'
     | 'BOT_TRANSCRIPT'
     | 'TURN_METADATA'
+    | 'TOOL_PROGRESS'
     | 'INTERRUPTED'
     | 'ERROR';
   text?: string;
@@ -24,6 +26,7 @@ export interface LiveVoiceServerEvent {
   sample_rate?: number;
   interim?: boolean;
   thread_id?: string;
+  ui_blocks?: UIBlockRecord[];
 }
 
 export type LiveTurnMetadata = AssistantChatResponse & {
@@ -33,6 +36,7 @@ export type LiveTurnMetadata = AssistantChatResponse & {
   requires_confirmation?: boolean;
   pending_confirmation_id?: string;
   thread_id?: string;
+  ui_blocks?: UIBlockRecord[];
 };
 
 export interface LiveVoiceCallbacks {
@@ -42,6 +46,7 @@ export interface LiveVoiceCallbacks {
   onBotTranscriptDelta: (accumulatedText: string) => void;
   onBotTurnComplete: (userText: string, replyText: string, threadId?: string) => void;
   onTurnMetadata: (meta: LiveTurnMetadata) => void;
+  onToolProgress?: (label: string) => void;
   onFallbackToCascade: (reason: string) => void;
 }
 
@@ -242,14 +247,20 @@ export class LiveVoiceSession {
         this.lastUserText = '';
         break;
       }
+      case 'TOOL_PROGRESS':
+        if (ev.text) {
+          this.callbacks.onToolProgress?.(ev.text);
+        }
+        break;
       case 'TURN_METADATA':
-        if (ev.summary) {
+        if (ev.summary || ev.ui_blocks) {
           try {
-            const parsed = JSON.parse(ev.summary) as Partial<LiveTurnMetadata>;
+            const parsed = ev.summary ? (JSON.parse(ev.summary) as Partial<LiveTurnMetadata>) : {};
             this.callbacks.onTurnMetadata({
               intent: parsed.intent || '',
               reply: parsed.reply || '',
               ...parsed,
+              ui_blocks: ev.ui_blocks ?? parsed.ui_blocks,
             });
           } catch {}
         }
@@ -353,6 +364,7 @@ export interface LiveOverlayBindingHandlers {
   onBotDelta: (txt: string) => void;
   onBotComplete: (userText: string, botText: string) => void;
   onTurnMetadata: (meta: LiveTurnMetadata) => void;
+  onToolProgress?: (label: string) => void;
   onFallback: (reason?: string) => void;
 }
 
@@ -371,6 +383,7 @@ export function startOverlayLiveSession(h: LiveOverlayBindingHandlers): LiveVoic
       onBotTranscriptDelta: h.onBotDelta,
       onBotTurnComplete: (u, b) => h.onBotComplete(u, b),
       onTurnMetadata: h.onTurnMetadata,
+      onToolProgress: h.onToolProgress,
       onFallbackToCascade: (reason) => h.onFallback(reason),
     },
   );

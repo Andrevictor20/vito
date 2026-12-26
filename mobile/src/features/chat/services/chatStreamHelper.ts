@@ -1,4 +1,7 @@
 import { AssistantChatResponse } from '../../../types';
+import { ResumableTurnClient } from './chatStreamClient';
+
+export const activeTurnClient = new ResumableTurnClient();
 
 export interface ChatStreamDelta {
   type?: string;
@@ -138,6 +141,13 @@ export async function consumeSSEStream(
       const frames = buffer.split('\n\n');
       buffer = frames.pop() || '';
       for (const frame of frames) {
+        const idMatch = frame.match(/^id:\s*(\d+)/m);
+        if (idMatch) {
+          const seq = Number(idMatch[1]);
+          if (Number.isFinite(seq) && !activeTurnClient.recordEvent(seq)) {
+            continue;
+          }
+        }
         handleParsedFrame(parseSSEFrame(frame), onDelta, state);
       }
     }
