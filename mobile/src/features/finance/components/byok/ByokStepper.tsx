@@ -122,13 +122,12 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
             invalid={fieldInvalid}
           />
           <ActionButton
+            primary
             label="Próximo"
             onPress={() => {
               Keyboard.dismiss();
-              if (!s.clientId.trim()) return;
               setAuthSubStep(2);
             }}
-            disabled={!s.clientId.trim()}
           />
         </VitoGlassSurface>
       )}

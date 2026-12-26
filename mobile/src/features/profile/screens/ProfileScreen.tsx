@@ -365,12 +365,11 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       </VitoGlassSurface>
       </StaggerItem>
 
-      {/* Conta e assinatura -> #s-store */}
+      {/* Conta e configurações -> #s-store */}
       <StaggerItem index={6}>
-      <Text style={[styles.lbl, { color: colors.muted }]}>Conta e assinatura</Text>
+      <Text style={[styles.lbl, { color: colors.muted }]}>Conta e configurações</Text>
       <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.lst}>
         {[
-          { page: 'pro' as const, icon: 'workspace-premium' as const, title: 'Planos Pro e Ultra', sub: planLabel, right: planCta },
           { page: 'priv' as const, icon: 'verified-user' as const, title: 'Privacidade e dados', sub: 'Permissões, IA e exclusão de conta' },
           { page: 'notif' as const, icon: 'notifications-none' as const, title: 'Notificações', sub: 'Escolha o que receber' },
           { page: 'help' as const, icon: 'help-outline' as const, title: 'Ajuda e suporte', sub: 'FAQ, contato e denúncias' },
@@ -386,7 +385,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                 <Text style={[styles.liTitle, { color: colors.ink }]}>{item.title}</Text>
                 <Text style={[styles.liMeta, { color: colors.muted }]}>{item.sub}</Text>
               </View>
-              {item.right && <Text style={[styles.liMeta, { color: colors.ink, fontWeight: '600' }]}>{item.right}</Text>}
               <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
             </TouchableOpacity>
           </React.Fragment>

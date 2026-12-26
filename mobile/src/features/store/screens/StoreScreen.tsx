@@ -34,7 +34,7 @@ import {
   UserSubscriptionState,
 } from '../services/storeComplianceApi';
 import type { StorePage } from '../../../navigation/screensNav';
-import { StoreProView, StorePrivView } from '../components/StoreProPrivViews';
+import { StorePrivView } from '../components/StoreProPrivViews';
 import { StoreAboutView, StoreHelpView, StoreNotifView } from '../components/StoreInfoViews';
 import { StoreActiveSheet, StoreSheets } from '../components/StoreSheets';
 import appJson from '../../../../app.json';
@@ -53,7 +53,7 @@ export const StoreScreen: React.FC = () => {
   const { logout } = useAuth();
   const navigation = useNavigation();
   const route = useRoute<{ key: string; name: string; params?: { page?: StorePage } }>();
-  const page: StorePage = route.params?.page || 'pro';
+  const page: StorePage = route.params?.page === 'pro' ? 'priv' : route.params?.page || 'priv';
 
   const [subscription, setSubscription] = useState<UserSubscriptionState>({
     plan: 'free',
@@ -77,9 +77,7 @@ export const StoreScreen: React.FC = () => {
   };
 
   useEffect(() => {
-    if (page === 'pro') {
-      api.store.getSubscription().then((s) => setSubscription(s)).catch(() => {});
-    } else if (page === 'priv' || page === 'notif') {
+    if (page === 'priv' || page === 'notif') {
       api.store
         .getPrivacySettings()
         .then(async (s) => {
@@ -213,19 +211,6 @@ export const StoreScreen: React.FC = () => {
       />
 
       <ScrollView contentContainerStyle={[styles.content, getCenteredContentStyle(layout)]}>
-        {page === 'pro' && (
-          <StoreProView
-            subscription={subscription}
-            selectedPlan={selectedPlan}
-            billing={billing}
-            busy={busy}
-            onSelectPlan={setSelectedPlan}
-            onChangeBilling={setBilling}
-            onStartTrial={handleStartTrial}
-            onRestore={handleRestore}
-            onOpenDoc={(d) => setActiveSheet(d)}
-          />
-        )}
         {page === 'priv' && (
           <StorePrivView
             privacy={privacy}
