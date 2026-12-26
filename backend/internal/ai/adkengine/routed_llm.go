@@ -95,7 +95,7 @@ func NewRoutedLLM(entries ...ServerPoolEntry) *RoutedLLM {
 		stickyThreads:      make(map[string]string),
 		cooldownUntil:      make(map[string]time.Time),
 		fastChannelTimeout: 8 * time.Second,
-		defaultStepTimeout: 25 * time.Second,
+		defaultStepTimeout: 45 * time.Second,
 		providerCooldown:   2 * time.Minute,
 		defaultModel:       "gemini-3.5-flash-lite",
 	}

@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Linking,
   Modal,
   Platform,
+  RefreshControl,
   ScrollView,
   StatusBar,
-  StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
@@ -17,6 +18,7 @@ import { useTheme } from '../../../context/ThemeContext';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { PressableScale } from '../../../theme/vitoMotion';
 import { MyLinkSheet } from './MyLinkSheet';
+import { NetworkTabContent } from './NetworkTabContent';
 import { styles } from './CollaborationsModal.styles';
 import {
   ConnectionTier,
@@ -56,6 +58,7 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<'active' | 'network'>('active');
   const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [spaces, setSpaces] = useState<Space[]>([]);
   const [negotiations, setNegotiations] = useState<Negotiation[]>([]);
   const [connections, setConnections] = useState<ConnectionView[]>([]);
@@ -77,8 +80,12 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
     setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 2600);
   };
 
-  const loadAll = useCallback(async () => {
-    setLoading(true);
+  const loadAll = useCallback(async (isRefresh = false) => {
+    if (isRefresh) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+    }
     try {
       const [sp, neg, conn] = await Promise.all([
         fetchSpaces(),
@@ -92,6 +99,7 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
       showToast('Erro ao carregar colaborações.');
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, []);
 
@@ -223,7 +231,13 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
   const activeSpaces = spaces.filter((s) => s.kind !== 'custom_artifact');
   const privateArtifacts = spaces.filter((s) => s.kind === 'custom_artifact');
   const pendingIncoming = connections.filter((c) => c.status === 'pending' && !c.initiated_by_me);
+  const pendingOutgoing = connections.filter((c) => c.status === 'pending' && c.initiated_by_me);
   const acceptedConns = connections.filter((c) => c.status === 'accepted');
+
+  const handleOpenSpace = (slug: string) => {
+    const url = `https://vito.rasppi.cloud/s/${slug}`;
+    Linking.openURL(url).catch(() => showToast('Não foi possível abrir o link.'));
+  };
 
   const topPad = Platform.OS === 'android'
     ? Math.max((StatusBar.currentHeight || 0) + 12, insets.top + 8, 36)
@@ -276,7 +290,16 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
         {loading ? (
           <ActivityIndicator color={colors.accent} style={styles.loader} />
         ) : (
-          <ScrollView contentContainerStyle={styles.scroll}>
+          <ScrollView
+            contentContainerStyle={styles.scroll}
+            refreshControl={(
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={() => loadAll(true)}
+                tintColor={colors.accent}
+              />
+            )}
+          >
             {tab === 'active' ? (
               <>
                 <View style={styles.sectionHeader}>
@@ -341,10 +364,15 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
                     return (
                       <View key={sp.id} style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.line }]}>
                         <View style={styles.cardTopRow}>
-                          <Text style={[styles.cardTitle, { color: colors.ink }]}>{sp.title}</Text>
-                          <TouchableOpacity onPress={() => Clipboard.setStringAsync(`https://vito.app/s/${sp.slug}`).then(() => showToast('Link copiado.'))}>
-                            <Text style={[styles.linkInline, { color: colors.accent }]}>Copiar link</Text>
-                          </TouchableOpacity>
+                          <Text style={[styles.cardTitle, { color: colors.ink, flex: 1 }]} numberOfLines={1}>{sp.title}</Text>
+                          <View style={styles.inlineActions}>
+                            <TouchableOpacity onPress={() => handleOpenSpace(sp.slug)}>
+                              <Text style={[styles.linkInline, { color: colors.ink }]}>Abrir</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity onPress={() => Clipboard.setStringAsync(`https://vito.rasppi.cloud/s/${sp.slug}`).then(() => showToast('Link copiado.'))}>
+                              <Text style={[styles.linkInline, { color: colors.accent }]}>Copiar</Text>
+                            </TouchableOpacity>
+                          </View>
                         </View>
                         <Text style={[styles.cardSub, { color: colors.muted }]}>
                           v{sp.state_version} · {(sp.members?.length ?? 1)} participante(s)
@@ -380,93 +408,34 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
                 </TouchableOpacity>
                 {showPrivateArtifacts && privateArtifacts.map((art) => (
                   <View key={art.id} style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-                    <Text style={[styles.cardTitle, { color: colors.ink }]}>{art.title}</Text>
-                    <Text style={[styles.cardSub, { color: colors.muted }]}>Migrado · /s/{art.slug}</Text>
+                    <View style={styles.cardTopRow}>
+                      <View style={{ flex: 1, paddingRight: 8 }}>
+                        <Text style={[styles.cardTitle, { color: colors.ink }]} numberOfLines={1}>{art.title}</Text>
+                        <Text style={[styles.cardSub, { color: colors.muted }]}>Migrado · /s/{art.slug}</Text>
+                      </View>
+                      <TouchableOpacity onPress={() => handleOpenSpace(art.slug)}>
+                        <Text style={[styles.linkInline, { color: colors.accent }]}>Abrir</Text>
+                      </TouchableOpacity>
+                    </View>
                   </View>
                 ))}
               </>
             ) : (
-              <>
-                <Text style={[styles.sectionTitle, { color: colors.muted, marginBottom: 8 }]}>Buscar por @handle</Text>
-                <View style={styles.searchRow}>
-                  <TextInput
-                    value={searchQuery}
-                    onChangeText={setSearchQuery}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    placeholder="@usuario"
-                    placeholderTextColor={colors.muted}
-                    onSubmitEditing={handleSearch}
-                    style={[styles.searchInput, { color: colors.ink, backgroundColor: colors.surface, borderColor: colors.line }]}
-                  />
-                  <PressableScale onPress={handleSearch} style={[styles.searchBtn, { backgroundColor: colors.ink }]}>
-                    <Text style={[styles.btnPrimaryText, { color: colors.bg }]}>Buscar</Text>
-                  </PressableScale>
-                </View>
-
-                {searchEmpty && <Text style={[styles.empty, { color: colors.muted }]}>Nenhum usuário encontrado com esse @handle.</Text>}
-                {searchResult && (
-                  <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-                    <Text style={[styles.cardTitle, { color: colors.ink }]}>{searchResult.display_name}</Text>
-                    <Text style={[styles.cardSub, { color: colors.muted }]}>@{searchResult.handle}</Text>
-                    <PressableScale onPress={() => handleRequestConnect(searchResult.handle)} style={[styles.btnPrimary, { backgroundColor: colors.ink, marginTop: 8 }]}>
-                      <Text style={[styles.btnPrimaryText, { color: colors.bg }]}>Conectar</Text>
-                    </PressableScale>
-                  </View>
-                )}
-
-                {pendingIncoming.length > 0 && (
-                  <>
-                    <Text style={[styles.sectionTitle, { color: colors.muted, marginTop: 16, marginBottom: 8 }]}>Convites pendentes</Text>
-                    {pendingIncoming.map((c) => (
-                      <View key={c.id} style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-                        <Text style={[styles.cardTitle, { color: colors.ink }]}>{c.peer_name || `@${c.peer_handle}`}</Text>
-                        <Text style={[styles.cardSub, { color: colors.muted }]}>@{c.peer_handle}</Text>
-                        <View style={styles.rowBtns}>
-                          <PressableScale onPress={() => handleRespond(c.id, 'accept')} style={[styles.btnPrimary, { backgroundColor: colors.ink }]}>
-                            <Text style={[styles.btnPrimaryText, { color: colors.bg }]}>Aceitar</Text>
-                          </PressableScale>
-                          <PressableScale onPress={() => handleRespond(c.id, 'decline')} style={[styles.btnGhost, { borderColor: colors.line }]}>
-                            <Text style={[styles.btnGhostText, { color: colors.muted }]}>Recusar</Text>
-                          </PressableScale>
-                          <PressableScale onPress={() => handleRespond(c.id, 'block')} style={[styles.btnGhost, { borderColor: colors.line }]}>
-                            <Text style={[styles.btnGhostText, { color: colors.muted }]}>Bloquear</Text>
-                          </PressableScale>
-                        </View>
-                      </View>
-                    ))}
-                  </>
-                )}
-
-                <Text style={[styles.sectionTitle, { color: colors.muted, marginTop: 16, marginBottom: 8 }]}>
-                  Conexões ({acceptedConns.length})
-                </Text>
-                {acceptedConns.length === 0 ? (
-                  <Text style={[styles.empty, { color: colors.muted }]}>Você ainda não adicionou ninguém à sua Rede Vito.</Text>
-                ) : (
-                  acceptedConns.map((c) => (
-                    <View key={c.id} style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-                      <View style={styles.cardTopRow}>
-                        <View>
-                          <Text style={[styles.cardTitle, { color: colors.ink }]}>{c.peer_name || `@${c.peer_handle}`}</Text>
-                          <Text style={[styles.cardSub, { color: colors.muted }]}>@{c.peer_handle}</Text>
-                        </View>
-                        <TouchableOpacity onPress={() => handleCycleTier(c)} style={[styles.tierPill, { borderColor: colors.line, backgroundColor: colors.surface }]}>
-                          <Text style={[styles.tierText, { color: colors.ink }]}>{TIER_LABELS[c.my_tier]}</Text>
-                        </TouchableOpacity>
-                      </View>
-                      <View style={styles.rowBtns}>
-                        <TouchableOpacity onPress={() => handleStartNeg(c)} style={[styles.btnGhost, { borderColor: colors.line, flex: 1 }]}>
-                          <Text style={[styles.btnGhostText, { color: colors.ink }]}>Marcar encontro</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity onPress={() => handleRemoveConn(c.id)} style={[styles.btnGhost, { borderColor: colors.line }]}>
-                          <Text style={[styles.btnGhostText, { color: colors.muted }]}>Remover</Text>
-                        </TouchableOpacity>
-                      </View>
-                    </View>
-                  ))
-                )}
-              </>
+              <NetworkTabContent
+                searchQuery={searchQuery}
+                onChangeSearchQuery={setSearchQuery}
+                onSearch={handleSearch}
+                searchResult={searchResult}
+                searchEmpty={searchEmpty}
+                onRequestConnect={handleRequestConnect}
+                pendingIncoming={pendingIncoming}
+                pendingOutgoing={pendingOutgoing}
+                acceptedConns={acceptedConns}
+                onRespond={handleRespond}
+                onCycleTier={handleCycleTier}
+                onStartNeg={handleStartNeg}
+                onRemoveConn={handleRemoveConn}
+              />
             )}
           </ScrollView>
         )}
