@@ -22,7 +22,7 @@ import { notificationsInboxStore } from '../features/notifications/services/noti
 import { chatPromptBus, dataSync, pagerSwipeLockBus, tabNavigationBus } from '../services/dataSync';
 import { BookingScreen } from '../features/calendar/screens/BookingScreen';
 import { ChatScreenRef } from '../features/chat/screens/ChatScreen';
-import { FinanceScreen } from '../features/finance/screens/FinanceScreen';
+import { FinanceLensScreen } from '../features/finance/screens/FinanceLensScreen';
 import { NotificationsScreen } from '../features/notifications/screens/NotificationsScreen';
 import { ProfileScreen } from '../features/profile/screens/ProfileScreen';
 import { hapticFeedback } from '../theme/motion';
@@ -38,7 +38,8 @@ import {
   shouldPreventSwipe,
   type MainTabType,
 } from '../utils/navigation/pagerNavigation';
-import { AgendaTabScreen, type PlanosSubTab } from './AgendaTabScreen';
+import { PlansTabScreen } from './PlansTabScreen';
+import { type PlanosSubTab } from './AgendaTabScreen';
 import { useHomeDataContext } from './HomeDataProvider';
 import {
   BotsTabScreen,
@@ -372,16 +373,7 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
             fallbackTitle="Algo deu errado nesta aba"
             fallbackMessage="Você pode tentar recarregar apenas esta aba ou continuar usando as outras normalmente."
           >
-            <AgendaTabScreen
-              onSubViewChange={setInAgendaSubView}
-              onModalChange={setInAgendaModal}
-              showSummaries={showSummaries}
-              setShowSummaries={setShowSummaries}
-              keyboardOpen={keyboardOpen}
-              subTab={planosSubTab}
-              onChangeSubTab={setPlanosSubTab}
-              onBookingSubViewChange={setInBookingSubView}
-            />
+            <PlansTabScreen />
           </ErrorBoundary>
         </View>
 
@@ -390,7 +382,7 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
             fallbackTitle="Algo deu errado nesta aba"
             fallbackMessage="Você pode tentar recarregar apenas esta aba ou continuar usando as outras normalmente."
           >
-            <FinanceScreen />
+            <FinanceLensScreen />
           </ErrorBoundary>
         </View>
 

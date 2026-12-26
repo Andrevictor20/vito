@@ -406,6 +406,7 @@ func Run() {
 		P2PHandler:             p2pHandler,
 		ChatHandler:            chatHandler,
 		UIBlocksHandler:        uiBlocksHandler,
+		PlansOverviewHandler:   calendar.PlansOverviewHandler(db),
 		TurnsHandler:           turnsHandler,
 		WhatsAppHandler:        whatsappHandler,
 		// Gmail e Google Drive/Docs/Sheets migrados 100% para Composio (handlers nativos desligados).

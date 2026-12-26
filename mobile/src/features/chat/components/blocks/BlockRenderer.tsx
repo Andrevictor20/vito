@@ -30,6 +30,8 @@ export interface UIBlockRecord {
   data: {
     title?: string;
     subtitle?: string;
+    summary_text?: string;
+    masked_value?: string;
     primary_label?: string;
     secondary_label?: string;
     options?: Array<{ id: string; label: string }>;
@@ -39,13 +41,22 @@ export interface UIBlockRecord {
 export interface BlockRendererProps {
   block: UIBlockRecord;
   compact?: boolean;
+  isPrivacyHidden?: boolean;
   onAction: (blockId: string, action: 'approve' | 'dismiss' | 'select', optionId?: string) => void;
 }
 
-export const BlockRenderer: React.FC<BlockRendererProps> = ({ block, compact = false, onAction }) => {
+export const BlockRenderer: React.FC<BlockRendererProps> = ({
+  block,
+  compact = false,
+  isPrivacyHidden = false,
+  onAction,
+}) => {
   const isPending = block.status === 'pending';
   const title = block.data.title ?? 'Ação pendente';
-  const subtitle = block.data.subtitle;
+  const subtitle =
+    compact && block.block_type === 'finance_chart' && isPrivacyHidden
+      ? block.data.masked_value ?? 'R$ ••••,••'
+      : block.data.subtitle;
 
   const handlePress = (action: 'approve' | 'dismiss' | 'select', optionId?: string) => {
     if (!isPending) return;
@@ -73,6 +84,16 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block, compact = f
       {subtitle ? (
         <Text style={[styles.subtitle, compact && styles.subtitleCompact]} numberOfLines={compact ? 1 : 3}>
           {subtitle}
+        </Text>
+      ) : null}
+
+      {compact && block.block_type === 'finance_chart' && isPrivacyHidden ? (
+        <Text style={[styles.subtitle, styles.subtitleCompact]}>Modo privacidade · valores ocultos</Text>
+      ) : null}
+
+      {compact && block.block_type === 'schedule_summary' && block.data.summary_text ? (
+        <Text style={[styles.subtitle, styles.subtitleCompact]} numberOfLines={2}>
+          {block.data.summary_text}
         </Text>
       ) : null}
 

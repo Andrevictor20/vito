@@ -17,6 +17,7 @@ import { LiveVoiceSession, startOverlayLiveSession } from './liveVoiceSession';
 import { VoiceFullscreenView } from './VoiceFullscreenView';
 import { VoiceCompactView } from './VoiceCompactView';
 import type { UIBlockRecord } from '../components/blocks/BlockRenderer';
+import { voiceLensBus } from '../../../services/voiceLensBus';
 import type { ChatWhatsAppMessage } from '../../../types';
 import type { ChatHistoryItem } from '../../../services/api/types';
 
@@ -478,6 +479,11 @@ export function VitoVoiceOverlay({
       }
       if (stateRef.current !== 'LISTENING') setState('LISTENING');
     });
+    const lensSub = voiceLensBus.subscribe((payload) => {
+      if (!useLiveModeRef.current || !liveSessionRef.current) return;
+      const ctxStr = `${payload.scope}${payload.isPrivacyHidden ? ' privacy=hidden' : ''}`;
+      liveSessionRef.current.sendContextUpdate(ctxStr);
+    });
     const newIntentSub = DeviceEventEmitter.addListener('onVitoOverlayNewIntent', (payload: { screenContext?: string }) => {
       if (useLiveModeRef.current && liveSessionRef.current) {
         if (payload?.screenContext !== undefined) {
@@ -509,6 +515,7 @@ export function VitoVoiceOverlay({
       levelSub.remove();
       speechEndSub.remove();
       speechStartSub.remove();
+      lensSub();
       newIntentSub.remove();
       if (inactivityTimerRef.current) clearTimeout(inactivityTimerRef.current);
       if (abortControllerRef.current) abortControllerRef.current.abort();

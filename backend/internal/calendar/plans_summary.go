@@ -1,0 +1,323 @@
+package calendar
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/andrevmp/vito/backend/internal/handler/middleware"
+	"github.com/andrevmp/vito/backend/internal/platform/httpx"
+)
+
+type PlansWeekDay struct {
+	Date       string `json:"date"`
+	EventCount int    `json:"event_count"`
+	TaskCount  int    `json:"task_count"`
+	HasHoliday bool   `json:"has_holiday"`
+}
+
+type PlansItem struct {
+	ID        string `json:"id"`
+	Kind      string `json:"kind"` // "event" | "task" | "holiday"
+	Title     string `json:"title"`
+	Subtitle  string `json:"subtitle,omitempty"`
+	StartAt   string `json:"start_at,omitempty"`
+	EndAt     string `json:"end_at,omitempty"`
+	DueDate   string `json:"due_date,omitempty"`
+	Priority  string `json:"priority,omitempty"`
+	Status    string `json:"status,omitempty"`
+	AllDay    bool   `json:"all_day,omitempty"`
+	IsOverdue bool   `json:"is_overdue,omitempty"`
+	AgeDays   int    `json:"age_days,omitempty"`
+}
+
+type PlansOverview struct {
+	Date             string         `json:"date"`
+	TodayCount       int            `json:"today_count"`
+	AvailabilityHint string         `json:"availability_hint"`
+	WeekStrip        []PlansWeekDay `json:"week_strip"`
+	Today            []PlansItem    `json:"today"`
+	UpNext           []PlansItem    `json:"up_next"`
+	StaleTasks       []PlansItem    `json:"stale_tasks"`
+	BacklogAndDone   []PlansItem    `json:"backlog_and_done"`
+}
+
+// BuildPlansOverview é a fonte única de contagem para Planos (ex-Agenda & Tarefas).
+func BuildPlansOverview(ctx context.Context, db *sql.DB, userID string, targetDate time.Time, now time.Time) (PlansOverview, error) {
+	if targetDate.IsZero() {
+		targetDate = time.Now().UTC()
+	}
+	if now.IsZero() {
+		now = time.Now().UTC()
+	}
+	dayStart := time.Date(targetDate.Year(), targetDate.Month(), targetDate.Day(), 0, 0, 0, 0, time.UTC)
+	dayEnd := dayStart.AddDate(0, 0, 1)
+	tomorrowStart := dayEnd
+	weekEnd := dayStart.AddDate(0, 0, 7)
+
+	// Início da faixa semanal (domingo da semana de targetDate).
+	offsetToSun := int(dayStart.Weekday())
+	weekStripStart := dayStart.AddDate(0, 0, -offsetToSun)
+	weekStripEnd := weekStripStart.AddDate(0, 0, 7)
+
+	out := PlansOverview{
+		Date:      dayStart.Format("2006-01-02"),
+		WeekStrip: make([]PlansWeekDay, 7),
+	}
+	weekIdx := map[string]int{}
+	for i := 0; i < 7; i++ {
+		d := weekStripStart.AddDate(0, 0, i).Format("2006-01-02")
+		out.WeekStrip[i] = PlansWeekDay{Date: d}
+		weekIdx[d] = i
+	}
+
+	// Carrega eventos no envelope [weekStripStart, weekEnd].
+	evFrom := weekStripStart
+	if dayStart.Before(evFrom) {
+		evFrom = dayStart
+	}
+	evTo := weekEnd
+	if weekStripEnd.After(evTo) {
+		evTo = weekStripEnd
+	}
+	evRows, err := db.QueryContext(ctx, `
+		SELECT id, title, COALESCE(description,''), COALESCE(location,''), start_at, end_at, COALESCE(source,''), COALESCE(category,'')
+		FROM events
+		WHERE user_id = ? AND end_at > ? AND start_at < ?
+		ORDER BY start_at ASC
+	`, userID, evFrom.Format(time.RFC3339), evTo.Format(time.RFC3339))
+	if err != nil {
+		return out, err
+	}
+	defer evRows.Close()
+
+	todayEventIDs := map[string]bool{}
+	var todayTimedEvents []struct{ start, end time.Time }
+	todayHasHoliday := false
+
+	for evRows.Next() {
+		var id, title, desc, loc, startRaw, endRaw, src, cat string
+		if err := evRows.Scan(&id, &title, &desc, &loc, &startRaw, &endRaw, &src, &cat); err != nil {
+			return out, err
+		}
+		st := parsePlansTime(startRaw)
+		en := parsePlansTime(endRaw)
+		if st.IsZero() {
+			continue
+		}
+		if en.IsZero() {
+			en = st.Add(time.Hour)
+		}
+		isHoliday := strings.EqualFold(src, "holiday") || strings.EqualFold(cat, "holiday") || strings.Contains(strings.ToLower(title), "feriado")
+		allDay := isHoliday || en.Sub(st) >= 23*time.Hour
+		kind := "event"
+		if isHoliday {
+			kind = "holiday"
+		}
+		dayKey := st.UTC().Format("2006-01-02")
+		if idx, ok := weekIdx[dayKey]; ok {
+			out.WeekStrip[idx].EventCount++
+			if isHoliday {
+				out.WeekStrip[idx].HasHoliday = true
+			}
+		}
+
+		sub := loc
+		if sub == "" {
+			sub = desc
+		}
+		item := PlansItem{
+			ID:       id,
+			Kind:     kind,
+			Title:    title,
+			Subtitle: sub,
+			StartAt:  st.UTC().Format(time.RFC3339),
+			EndAt:    en.UTC().Format(time.RFC3339),
+			AllDay:   allDay,
+		}
+
+		overlapsToday := en.After(dayStart) && st.Before(dayEnd)
+		if overlapsToday {
+			todayEventIDs[id] = true
+			out.Today = append(out.Today, item)
+			if isHoliday {
+				todayHasHoliday = true
+			} else if !allDay {
+				todayTimedEvents = append(todayTimedEvents, struct{ start, end time.Time }{st, en})
+			}
+		} else if !st.Before(tomorrowStart) && st.Before(weekEnd) {
+			// "Em seguida" estritamente a partir de amanhã, nunca repetindo itens de Hoje.
+			if !todayEventIDs[id] {
+				out.UpNext = append(out.UpNext, item)
+			}
+		}
+	}
+	if err := evRows.Err(); err != nil {
+		return out, err
+	}
+
+	// Carrega tarefas (todos).
+	todoRows, err := db.QueryContext(ctx, `
+		SELECT id, title, status, priority, COALESCE(due_date,''), created_at
+		FROM todos
+		WHERE user_id = ?
+		ORDER BY created_at ASC
+	`, userID)
+	if err != nil {
+		return out, err
+	}
+	defer todoRows.Close()
+
+	for todoRows.Next() {
+		var id, title, status, priority, dueRaw, createdRaw string
+		if err := todoRows.Scan(&id, &title, &status, &priority, &dueRaw, &createdRaw); err != nil {
+			return out, err
+		}
+		stLower := strings.ToLower(strings.TrimSpace(status))
+		created := parsePlansTime(createdRaw)
+		ageDays := 0
+		if !created.IsZero() {
+			ageDays = int(now.Sub(created).Hours() / 24)
+			if ageDays < 0 {
+				ageDays = 0
+			}
+		}
+		item := PlansItem{
+			ID:       id,
+			Kind:     "task",
+			Title:    title,
+			Status:   status,
+			Priority: priority,
+			DueDate:  dueRaw,
+			AgeDays:  ageDays,
+		}
+		if stLower == "completed" || stLower == "done" || stLower == "archived" {
+			out.BacklogAndDone = append(out.BacklogAndDone, item)
+			continue
+		}
+
+		due := parsePlansTime(dueRaw)
+		if !due.IsZero() {
+			dk := due.UTC().Format("2006-01-02")
+			if idx, ok := weekIdx[dk]; ok {
+				out.WeekStrip[idx].TaskCount++
+			}
+			if due.Before(dayStart) {
+				item.IsOverdue = true
+				out.Today = append(out.Today, item)
+			} else if due.Before(dayEnd) {
+				out.Today = append(out.Today, item)
+			} else if due.Before(weekEnd) {
+				out.UpNext = append(out.UpNext, item)
+			} else {
+				out.BacklogAndDone = append(out.BacklogAndDone, item)
+			}
+		} else {
+			out.BacklogAndDone = append(out.BacklogAndDone, item)
+		}
+
+		// Pendência antiga: tarefa aberta há > 7 dias.
+		if ageDays > 7 {
+			out.StaleTasks = append(out.StaleTasks, item)
+		}
+	}
+	if err := todoRows.Err(); err != nil {
+		return out, err
+	}
+
+	sort.SliceStable(out.Today, func(i, j int) bool {
+		return plansTodayRank(out.Today[i]) < plansTodayRank(out.Today[j])
+	})
+	out.TodayCount = len(out.Today)
+	out.AvailabilityHint = computeAvailabilityHint(todayHasHoliday, todayTimedEvents, dayStart)
+	return out, nil
+}
+
+func plansTodayRank(it PlansItem) int {
+	if it.Kind == "holiday" {
+		return 0
+	}
+	if it.IsOverdue {
+		return 1
+	}
+	if it.Kind == "event" {
+		return 2
+	}
+	return 3
+}
+
+func computeAvailabilityHint(hasHoliday bool, timed []struct{ start, end time.Time }, dayStart time.Time) string {
+	if len(timed) == 0 {
+		if hasHoliday {
+			return "Feriado · agenda livre"
+		}
+		return "Dia livre para focar"
+	}
+	sort.Slice(timed, func(i, j int) bool { return timed[i].start.Before(timed[j].start) })
+	workStart := dayStart.Add(9 * time.Hour)
+	workEnd := dayStart.Add(18 * time.Hour)
+	cursor := workStart
+	for _, ev := range timed {
+		if ev.end.Before(cursor) {
+			continue
+		}
+		if ev.start.Sub(cursor) >= 2*time.Hour {
+			return fmt.Sprintf("Livre das %02dh às %02dh", cursor.Hour(), ev.start.Hour())
+		}
+		if ev.end.After(cursor) {
+			cursor = ev.end
+		}
+	}
+	if workEnd.Sub(cursor) >= time.Hour {
+		return fmt.Sprintf("Livre a partir das %02dh", cursor.Hour())
+	}
+	return fmt.Sprintf("%d compromissos hoje", len(timed))
+}
+
+func parsePlansTime(raw string) time.Time {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return time.Time{}
+	}
+	for _, layout := range []string{
+		time.RFC3339Nano,
+		time.RFC3339,
+		"2006-01-02 15:04:05",
+		"2006-01-02T15:04:05",
+		"2006-01-02",
+	} {
+		if t, err := time.Parse(layout, s); err == nil {
+			return t.UTC()
+		}
+	}
+	return time.Time{}
+}
+
+// PlansOverviewHandler expõe GET /api/v1/plans/overview?date=YYYY-MM-DD.
+func PlansOverviewHandler(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID, ok := middleware.UserIDFromContext(r.Context())
+		if !ok {
+			httpx.WriteJSONError(w, http.StatusUnauthorized, "não autorizado")
+			return
+		}
+		target := time.Now().UTC()
+		if raw := strings.TrimSpace(r.URL.Query().Get("date")); raw != "" {
+			if parsed, err := time.Parse("2006-01-02", raw); err == nil {
+				target = parsed.UTC()
+			}
+		}
+		ov, err := BuildPlansOverview(r.Context(), db, userID, target, time.Now().UTC())
+		if err != nil {
+			httpx.WriteJSONError(w, http.StatusInternalServerError, "falha ao montar resumo de planos")
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(ov)
+	}
+}

@@ -2,6 +2,7 @@ package finance
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -32,6 +33,7 @@ type FinanceToolset struct {
 	svc      FinanceServiceContract
 	repo     FinanceBudgetRepository
 	limitSvc FinanceLimitServiceContract
+	adkV2    *FinanceADKToolsV2
 }
 
 // NewFinanceToolset cria o toolset financeiro para o vito_finance_agent e bots autorizados.
@@ -46,6 +48,13 @@ func NewFinanceToolset(svc FinanceServiceContract, repo ...FinanceBudgetReposito
 // SetLimitService injeta o serviço de limites multi-escopo (Onda 2).
 func (t *FinanceToolset) SetLimitService(limitSvc FinanceLimitServiceContract) {
 	t.limitSvc = limitSvc
+}
+
+// SetADKToolsV2 injeta o DB para as 6 tools semânticas v2 sobre enriched_transactions (Plano 02).
+func (t *FinanceToolset) SetADKToolsV2(db *sql.DB) {
+	if db != nil {
+		t.adkV2 = NewFinanceADKToolsV2(db)
+	}
 }
 
 func (t *FinanceToolset) Name() domain.ToolsetName {
@@ -75,6 +84,12 @@ func (t *FinanceToolset) Operations() []string {
 		"evaluate_purchase_impact",
 		"list_upcoming_payable_bills",
 		"manage_finance_calendar",
+		"finance_get_pulse",
+		"finance_query",
+		"finance_simulate_purchase",
+		"finance_get_obligations",
+		"finance_explain_spike",
+		"finance_upsert_rule",
 	}
 }
 
@@ -92,6 +107,11 @@ func (t *FinanceToolset) readOnlyOperations() []string {
 		"get_net_worth_and_investments",
 		"evaluate_purchase_impact",
 		"list_upcoming_payable_bills",
+		"finance_get_pulse",
+		"finance_query",
+		"finance_simulate_purchase",
+		"finance_get_obligations",
+		"finance_explain_spike",
 	}
 }
 
@@ -178,6 +198,9 @@ func (t *FinanceToolset) Execute(ctx context.Context, execCtx *domain.ToolExecut
 		"get_net_worth_and_investments", "evaluate_purchase_impact",
 		"list_upcoming_payable_bills", "manage_finance_calendar":
 		return t.execProOp(ctx, execCtx.UserID, op, rawParams)
+	case "finance_get_pulse", "finance_query", "finance_simulate_purchase",
+		"finance_get_obligations", "finance_explain_spike", "finance_upsert_rule":
+		return t.execV2Op(ctx, execCtx.UserID, op, rawParams, isVoice)
 	default:
 		return nil, fmt.Errorf("operação financeira desconhecida: %s", op)
 	}

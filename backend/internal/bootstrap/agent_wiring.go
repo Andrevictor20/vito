@@ -189,6 +189,7 @@ func setupAgentSubsystem(
 	if finRepo != nil {
 		finToolset := finance.NewFinanceToolset(finSvc, finRepo)
 		finToolset.SetLimitService(finLimitSvc)
+		finToolset.SetADKToolsV2(db)
 		registry.Register(finToolset)
 	} else {
 		registry.Register(finance.NewFinanceToolset(nil))

@@ -140,6 +140,30 @@ func wireCognitiveRuntime(c CognitiveRuntimeConfig) CognitiveRuntimeResult {
 			collector.SetProContext(c.DB, finance.NewFinanceProRepository(c.DB))
 			c.FinanceSvc.SetOnSyncComplete(func(ctx context.Context, userID string) {
 				now := time.Now().UTC()
+				if _, err := finance.ReconcileUserWindow(ctx, c.DB, userID, finance.ReconcileOptions{
+					WindowDays: 90,
+					Now:        now,
+				}); err != nil {
+					log.Printf("⚠️ [FinanceReconciler] erro ao reconciliar %s: %v", userID, err)
+				} else if signals, err := finance.AnalyzeProactiveSignals(ctx, c.DB, userID, now); err == nil && c.NotifSvc != nil {
+					for _, sig := range signals {
+						cand := service.AttentionCandidate{
+							UserID:       userID,
+							SourceWorker: "finance_proactive_analyzer",
+							Category:     "finance",
+							Urgency:      sig.Severity,
+							DedupKey:     sig.Fingerprint,
+							Title:        sig.Title,
+							Body:         sig.Detail,
+							Now:          now,
+						}
+						if allowed, _ := budgetSvc.ShouldDeliver(ctx, cand); allowed {
+							_, _ = c.NotifSvc.SendPushToUser(userID, cand.Title, cand.Body, sig.Severity, map[string]interface{}{
+								"type": sig.Kind,
+							})
+						}
+					}
+				}
 				_ = collector.CollectAndNotify(ctx, userID, now)
 				if alerts, err := proactiveIntel.DetectFinancialAnomalies(ctx, userID, now); err == nil && len(alerts) > 0 && c.NotifSvc != nil {
 					top := alerts[0]

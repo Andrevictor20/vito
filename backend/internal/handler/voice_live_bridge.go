@@ -106,6 +106,16 @@ func buildLiveSystemInstruction(meta SessionInitPayload) *genai.Content {
 	}
 	if sc := strings.TrimSpace(meta.ScreenContext); sc != "" {
 		fmt.Fprintf(&b, "\n[Contexto visível da tela atual do usuário]:\n%s", sc)
+		scLower := strings.ToLower(sc)
+		if strings.Contains(scLower, "@financas") {
+			b.WriteString("\n[Lente ativa @financas]: priorize via expressa nas 6 tools financeiras (finance_get_pulse, finance_query, finance_simulate_purchase, finance_get_obligations, finance_explain_spike, finance_upsert_rule).")
+		}
+		if strings.Contains(scLower, "@planos") {
+			b.WriteString("\n[Lente ativa @planos]: priorize o agregador de Planos (compromissos de hoje, próximos dias, feriados e pendências antigas).")
+		}
+		if strings.Contains(scLower, "privacy=hidden") || strings.Contains(scLower, "isprivacyhidden=true") {
+			b.WriteString("\n[MODO PRIVACIDADE ATIVO]: NÃO dite saldos, faturas ou valores monetários exatos em voz alta. Responda de forma qualitativa (ex.: \"seu saldo livre cobre essa compra com folga\").")
+		}
 	}
 	return genai.NewContentFromText(b.String(), genai.RoleUser)
 }

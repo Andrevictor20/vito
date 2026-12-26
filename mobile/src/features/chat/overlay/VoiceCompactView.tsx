@@ -31,6 +31,7 @@ import {
 import { voiceOverlayStyles as styles } from './vitoVoiceOverlayStyles';
 import type { ChatWhatsAppMessage } from '../../../types';
 import { BlockRenderer, type UIBlockRecord } from '../components/blocks/BlockRenderer';
+import { voiceLensBus } from '../../../services/voiceLensBus';
 
 export interface VoiceCompactViewProps {
   state: ConversationState;
@@ -242,6 +243,7 @@ export const VoiceCompactView: React.FC<VoiceCompactViewProps> = ({
                 key={blk.id}
                 block={blk}
                 compact
+                isPrivacyHidden={voiceLensBus.getState().isPrivacyHidden}
                 onAction={(id, action, opt) => onUIBlockAction?.(id, action, opt)}
               />
             ))}

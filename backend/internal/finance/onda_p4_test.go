@@ -80,7 +80,7 @@ func TestOndaP4_Advisor_RaioX_And_ToolsetOps(t *testing.T) {
 	_ = anaRepo
 	ts := finance.NewFinanceToolset(finance.NewFinanceService(finRepo))
 	ops := ts.Operations()
-	if len(ops) != 17 {
-		t.Fatalf("esperava 17 operações no FinanceToolset (10 base + 7 P4), obteve %d: %v", len(ops), ops)
+	if len(ops) != 23 {
+		t.Fatalf("esperava 23 operações no FinanceToolset (10 base + 7 P4 + 6 Plano 02), obteve %d: %v", len(ops), ops)
 	}
 }
