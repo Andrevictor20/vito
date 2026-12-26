@@ -133,7 +133,7 @@ func TestBuildPlansOverview_GoTimeFormatAndRecurringReminder(t *testing.T) {
 	if len(ov.UpNext) != 1 || ov.UpNext[0].Title != "Criar app bau" {
 		t.Fatalf("esperava 'Criar app bau' em Em seguida, veio UpNext=%+v Backlog=%+v", ov.UpNext, ov.BacklogAndDone)
 	}
-	if len(ov.Today) != 1 || ov.Today[0].Kind != "reminder" || ov.Today[0].Subtitle != "A cada 30 min" {
+	if len(ov.Today) != 1 || ov.Today[0].Kind != "reminder" || ov.Today[0].Subtitle != "A cada 30 min · 08h às 22h" {
 		t.Fatalf("esperava lembrete recorrente em Hoje, veio %+v", ov.Today)
 	}
 
@@ -154,5 +154,25 @@ func TestBuildPlansOverview_GoTimeFormatAndRecurringReminder(t *testing.T) {
 	}
 	if !foundTrig {
 		t.Fatalf("esperava rotina de lembrete em Hoje, veio %+v", ov2.Today)
+	}
+
+	// Caso real do usuário: tarefa criada pelo chat sem due_date nem remind_repeat ("Beber água a cada 30 minutos")
+	// deve aparecer em Hoje como kind="reminder" com janela ativa diurna (08h às 22h).
+	_, _ = db.Exec(`
+		INSERT INTO todos (id, user_id, title, status, priority, created_at, updated_at)
+		VALUES ('td_water_chat', ?, 'Beber água a cada 30 minutos', 'pending', 'medium', ?, ?)
+	`, userID, nowStr, nowStr)
+	ov3, err := BuildPlansOverview(context.Background(), db, userID, now, now)
+	if err != nil {
+		t.Fatalf("BuildPlansOverview 3: %v", err)
+	}
+	foundInferred := false
+	for _, it := range ov3.Today {
+		if it.ID == "td_water_chat" && it.Kind == "reminder" && it.Subtitle == "A cada 30 min · 08h às 22h" {
+			foundInferred = true
+		}
+	}
+	if !foundInferred {
+		t.Fatalf("esperava 'Beber água a cada 30 minutos' inferido como lembrete diurno em Hoje, veio %+v", ov3.Today)
 	}
 }

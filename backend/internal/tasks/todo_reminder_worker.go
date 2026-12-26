@@ -7,6 +7,7 @@ import (
 	"github.com/andrevmp/vito/backend/internal/platform/worker"
 	"github.com/andrevmp/vito/backend/internal/service"
 	"log"
+	"strings"
 	"sync"
 	"time"
 
@@ -75,6 +76,11 @@ func (w *TodoReminderWorker) CheckAndDispatchReminders(now time.Time) (int, erro
 		for _, todo := range advTodos {
 			// Se a tarefa vence em menos de 2 minutos, pula antecedência para evitar notificação dupla
 			if todo.DueDate != nil && todo.DueDate.Before(now.Add(2*time.Minute)) {
+				continue
+			}
+
+			// Lembretes de hábito / intervalo curto só disparam na janela ativa diurna (08h às 22h BRT).
+			if isHabitOutsideActiveHours(todo.Title, todo.RemindRepeat, now) {
 				continue
 			}
 
@@ -201,6 +207,20 @@ func (w *TodoReminderWorker) Start() {
 		return
 	}
 	log.Printf("✓ [TodoReminderWorker] Monitoramento de tarefas iniciado (intervalo: %v, janela: %v).", w.checkInterval, w.windowAhead)
+}
+
+func isHabitOutsideActiveHours(title, remindRepeat string, now time.Time) bool {
+	tl := strings.ToLower(strings.TrimSpace(title))
+	rep := strings.ToLower(strings.TrimSpace(remindRepeat))
+	isHabit := rep == "every_15m" || rep == "15m" || rep == "every_30m" || rep == "30m" ||
+		rep == "hourly" || rep == "every_1h" || rep == "1h" ||
+		strings.Contains(tl, "água") || strings.Contains(tl, "agua") ||
+		strings.Contains(tl, "alongar") || strings.Contains(tl, "postura")
+	if !isHabit {
+		return false
+	}
+	hour := now.In(timeutil.SaoPauloLocation()).Hour()
+	return hour < 8 || hour >= 22
 }
 
 // Stop finaliza graciosamente a execução do worker.

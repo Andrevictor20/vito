@@ -190,12 +190,31 @@ func BuildPlansOverview(ctx context.Context, db *sql.DB, userID string, targetDa
 			}
 		}
 		repLower := strings.ToLower(strings.TrimSpace(remindRepeat))
+		titleLower := strings.ToLower(strings.TrimSpace(title))
 		kind := "task"
 		subtitle := ""
+		inferredRepeat := ""
+		switch {
+		case strings.Contains(titleLower, "a cada 30 min") || strings.Contains(titleLower, "30 em 30"):
+			inferredRepeat = "every_30m"
+		case strings.Contains(titleLower, "a cada 15 min") || strings.Contains(titleLower, "15 em 15"):
+			inferredRepeat = "every_15m"
+		case strings.Contains(titleLower, "a cada 1 hora") || strings.Contains(titleLower, "a cada hora") || strings.Contains(titleLower, "de hora em hora"):
+			inferredRepeat = "hourly"
+		case strings.Contains(titleLower, "todo dia") || strings.Contains(titleLower, "diariamente"):
+			inferredRepeat = "daily"
+		}
+		if repLower == "" || repLower == "none" {
+			repLower = inferredRepeat
+		}
 		if (repLower != "" && repLower != "none") || strings.TrimSpace(remindRaw) != "" {
 			kind = "reminder"
 			if repLower != "" && repLower != "none" {
 				subtitle = formatRepeatLabelPT(repLower)
+				// Lembretes de hábito/intervalo curto operam apenas em janela ativa diurna (08h às 22h).
+				if isShortIntervalHabit(repLower, titleLower) {
+					subtitle += " · 08h às 22h"
+				}
 			}
 		}
 		item := PlansItem{
@@ -349,8 +368,17 @@ func formatTriggerFrequencyPT(freq, sched string) string {
 	}
 }
 
+func isShortIntervalHabit(rep, titleLower string) bool {
+	if rep == "every_15m" || rep == "15m" || rep == "every_30m" || rep == "30m" || rep == "hourly" || rep == "every_1h" || rep == "1h" {
+		return true
+	}
+	return strings.Contains(titleLower, "água") || strings.Contains(titleLower, "agua") || strings.Contains(titleLower, "alongar") || strings.Contains(titleLower, "postura")
+}
+
 func formatRepeatLabelPT(rep string) string {
 	switch rep {
+	case "every_15m", "15m":
+		return "A cada 15 min"
 	case "every_30m", "30m":
 		return "A cada 30 min"
 	case "hourly", "every_1h", "1h":
