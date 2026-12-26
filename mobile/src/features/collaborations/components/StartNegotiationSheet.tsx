@@ -1,20 +1,21 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Modal,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { VitoSheet } from '../../../components/ui/VitoSheet';
 import { useTheme } from '../../../context/ThemeContext';
-import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { tokens, v5Radii } from '../../../theme/tokens';
 import type { ConnectionView } from '../services/collaborationsApi';
 
 interface StartNegotiationSheetProps {
   visible: boolean;
   connection: ConnectionView | null;
+  connections?: ConnectionView[];
   onClose: () => void;
   onStart: (conn: ConnectionView, topic: string, durationMin: number) => Promise<void>;
 }
@@ -30,66 +31,100 @@ const WINDOWS = ['Esta semana', 'Fim de semana', 'Próxima semana'];
 export const StartNegotiationSheet: React.FC<StartNegotiationSheetProps> = ({
   visible,
   connection,
+  connections = [],
   onClose,
   onStart,
 }) => {
   const { colors } = useTheme();
+  const [selectedConn, setSelectedConn] = useState<ConnectionView | null>(connection);
   const [topic, setTopic] = useState('');
   const [duration, setDuration] = useState(60);
   const [windowLabel, setWindowLabel] = useState(WINDOWS[0]);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (visible && connection) {
-      setTopic(`Café com ${connection.peer_name || '@' + connection.peer_handle}`);
-      setDuration(60);
-      setWindowLabel(WINDOWS[0]);
-    }
-  }, [visible, connection]);
+    if (!visible) return;
+    const initial = connection ?? connections[0] ?? null;
+    setSelectedConn(initial);
+    setTopic(initial ? `Café com ${initial.peer_name || '@' + initial.peer_handle}` : '');
+    setDuration(60);
+    setWindowLabel(WINDOWS[0]);
+  }, [visible, connection, connections]);
 
-  if (!connection) return null;
+  const activeConn = selectedConn ?? connection ?? connections[0] ?? null;
+
+  const handlePickConnection = (conn: ConnectionView) => {
+    setSelectedConn(conn);
+    setTopic(`Café com ${conn.peer_name || '@' + conn.peer_handle}`);
+  };
 
   const handleConfirm = async () => {
     const clean = topic.trim();
-    if (!clean || saving) return;
+    if (!activeConn || !clean || saving) return;
     setSaving(true);
     try {
-      await onStart(connection, `${clean} (${windowLabel})`, duration);
+      await onStart(activeConn, `${clean} (${windowLabel})`, duration);
       onClose();
     } finally {
       setSaving(false);
     }
   };
 
-  return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <View style={[styles.sheet, { backgroundColor: colors.bg, borderColor: colors.line }]}>
-          <View style={[styles.handle, { backgroundColor: colors.line }]} />
-          <View style={styles.header}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.title, { color: colors.ink }]}>Marcar encontro</Text>
-              <Text style={[styles.sub, { color: colors.muted }]}>
-                com {connection.peer_name || `@${connection.peer_handle}`} (@{connection.peer_handle})
-              </Text>
-            </View>
-            <TouchableOpacity
-              onPress={onClose}
-              style={[styles.closeBtn, { backgroundColor: colors.surf }]}
-              accessibilityLabel="Fechar"
-            >
-              <ProtoUiIcon name="close" size={18} color={colors.ink} />
-            </TouchableOpacity>
-          </View>
+  const subtitle = activeConn
+    ? `com ${activeConn.peer_name || `@${activeConn.peer_handle}`} (@${activeConn.peer_handle})`
+    : 'Selecione uma conexão';
 
-          <Text style={[styles.label, { color: colors.muted }]}>Assunto</Text>
-          <TextInput
-            value={topic}
-            onChangeText={setTopic}
-            placeholder="Ex.: Café, Almoço, Alinhamento"
-            placeholderTextColor={colors.muted}
-            style={[styles.input, { color: colors.ink, backgroundColor: colors.surf, borderColor: colors.line }]}
-          />
+  return (
+    <VitoSheet
+      visible={visible && Boolean(activeConn)}
+      onClose={onClose}
+      title="Marcar encontro"
+      subtitle={subtitle}
+    >
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollBody}
+      >
+        {connections.length > 1 && (
+          <>
+            <Text style={[styles.label, { color: colors.muted }]}>Com quem</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.connRow}>
+              {connections.map((c) => {
+                const isSelected = activeConn?.id === c.id;
+                return (
+                  <TouchableOpacity
+                    key={c.id}
+                    onPress={() => handlePickConnection(c)}
+                    style={[
+                      styles.connPill,
+                      {
+                        backgroundColor: isSelected ? colors.ink : colors.surf,
+                        borderColor: isSelected ? colors.ink : colors.line,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.pillText, { color: isSelected ? colors.bg : colors.ink }]} numberOfLines={1}>
+                      {c.peer_name || `@${c.peer_handle}`}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </>
+        )}
+
+        <Text style={[styles.label, { color: colors.muted, marginTop: connections.length > 1 ? 14 : 0 }]}>
+          Assunto
+        </Text>
+        <TextInput
+          value={topic}
+          onChangeText={setTopic}
+          placeholder="Ex.: Café, Almoço, Alinhamento"
+          placeholderTextColor={colors.muted}
+          returnKeyType="done"
+          style={[styles.input, { color: colors.ink, backgroundColor: colors.surf, borderColor: colors.line }]}
+        />
 
           <Text style={[styles.label, { color: colors.muted, marginTop: 14 }]}>Duração</Text>
           <View style={styles.pillRow}>
@@ -139,36 +174,29 @@ export const StartNegotiationSheet: React.FC<StartNegotiationSheetProps> = ({
             })}
           </View>
 
-          <TouchableOpacity
-            disabled={!topic.trim() || saving}
-            onPress={() => void handleConfirm()}
-            style={[styles.submitBtn, { backgroundColor: colors.ink }]}
-          >
-            <Text style={[styles.submitText, { color: colors.bg }]}>
-              {saving ? 'Negociando...' : 'Pedir ao Vito para negociar'}
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-    </Modal>
+        <TouchableOpacity
+          disabled={!topic.trim() || !activeConn || saving}
+          onPress={() => void handleConfirm()}
+          style={[styles.submitBtn, { backgroundColor: colors.ink }]}
+        >
+          <Text style={[styles.submitText, { color: colors.bg }]}>
+            {saving ? 'Negociando...' : 'Pedir ao Vito para negociar'}
+          </Text>
+        </TouchableOpacity>
+      </ScrollView>
+    </VitoSheet>
   );
 };
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
-  sheet: {
-    borderTopLeftRadius: v5Radii.sheet,
-    borderTopRightRadius: v5Radii.sheet,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: 26,
+  scrollBody: { paddingBottom: 8 },
+  connRow: { gap: 8, paddingBottom: 2 },
+  connPill: {
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  handle: { width: 36, height: 4, borderRadius: 999, alignSelf: 'center', marginBottom: 14 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 },
-  title: { fontFamily: tokens.typography.family.bold, fontSize: 18, letterSpacing: -0.4 },
-  sub: { fontFamily: tokens.typography.family.regular, fontSize: 13, marginTop: 2 },
-  closeBtn: { width: 32, height: 32, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   label: {
     fontFamily: tokens.typography.family.semibold,
     fontSize: 12,

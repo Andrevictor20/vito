@@ -8,7 +8,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/andrevmp/vito/backend/internal/ai/sandbox"
 	"github.com/andrevmp/vito/backend/internal/domain"
+	"github.com/andrevmp/vito/backend/internal/handler"
 	"github.com/andrevmp/vito/backend/internal/handler/middleware"
 	"github.com/andrevmp/vito/backend/internal/proactive"
 	bots "github.com/andrevmp/vito/backend/internal/routines"
@@ -23,8 +25,9 @@ type ProactiveRuntimeConfig struct {
 	BudgetSvc   *service.AttentionBudgetService
 	NotifSvc    *service.NotificationService
 	WARepo      domain.WhatsAppRepository
-	HasTelegram bool
-	HasGmail    bool
+	HasTelegram    bool
+	HasGmail       bool
+	SandboxToolset *sandbox.SandboxToolset
 }
 
 // wireProactiveRuntime conecta Grafo Leve, EventBus, LoopCloser SSE, AttentionGatekeeper,
@@ -168,9 +171,49 @@ func wireProactiveRuntime(cfg ProactiveRuntimeConfig) func(chi.Router) {
 		return connected
 	})
 
+	memOverviewSvc := service.NewMemoryOverviewService(cfg.DB)
+	autoLogSvc := service.NewAutonomousLogService(cfg.DB)
+	onboardSvc := service.NewOnboardingBootstrapService(cfg.DB)
+	plano05Handler := handler.NewPlano05Handler(memOverviewSvc, autoLogSvc, onboardSvc, userIDExtractor)
+
+	if cfg.SandboxToolset != nil {
+		cfg.SandboxToolset.SetPlano05MemoryTools(
+			func(ctx context.Context, userID string) (map[string]any, error) {
+				ov, err := memOverviewSvc.GetOverview(ctx, userID)
+				if err != nil {
+					return nil, err
+				}
+				return map[string]any{
+					"routing":     ov.Routing,
+					"finance":     ov.Finance,
+					"feed":        ov.Feed,
+					"people":      ov.People,
+					"total_count": ov.TotalCount,
+				}, nil
+			},
+			func(ctx context.Context, userID, source, id string) error {
+				return memOverviewSvc.DeleteItem(ctx, userID, source, id)
+			},
+			func(ctx context.Context, userID string) (map[string]any, error) {
+				res, err := autoLogSvc.UndoLatest(ctx, userID)
+				if err != nil {
+					return nil, err
+				}
+				return map[string]any{
+					"action_id":      res.ActionID,
+					"action_type":    res.ActionType,
+					"undone":         res.Undone,
+					"already_undone": res.AlreadyUndone,
+					"message":        res.Message,
+				}, nil
+			},
+		)
+	}
+
 	return func(r chi.Router) {
 		feedHandler.RegisterRoutes(r)
 		r.Get("/feed/stream", blockSSE.ServeStream(userIDExtractor))
 		routines2Handler.RegisterRoutes(r)
+		plano05Handler.RegisterRoutes(r)
 	}
 }

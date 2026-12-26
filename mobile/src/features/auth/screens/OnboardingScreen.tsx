@@ -48,6 +48,7 @@ import {
 } from '../utils/onboardingMotion'
 import { OnboardingSlideArt } from '../components/OnboardingSlideArt'
 import { ONBOARDING_SLIDES } from '../utils/onboardingSlides'
+import { plano05Api } from '../../../services/plano05Api'
 
 export { ONBOARDING_SLIDES, type OnboardingSlide } from '../utils/onboardingSlides'
 
@@ -211,6 +212,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
   )
 
   const finish = useCallback(() => {
+    void plano05Api.runOnboardingBootstrapScan().catch(() => {})
     if (reduceMotion) {
       outV.value = 1
       onComplete()

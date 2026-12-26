@@ -12,6 +12,7 @@ interface ActiveCollaborationsTabProps {
   onApproveNeg: (id: string) => void;
   onDeclineNeg: (id: string) => void;
   onOpenCreate: () => void;
+  onOpenStartNeg: () => void;
   onOpenSpace: (space: Space) => void;
   onShareSpace: (space: Space) => void;
   onCopySpaceLink: (space: Space) => void;
@@ -75,6 +76,7 @@ export const ActiveCollaborationsTab: React.FC<ActiveCollaborationsTabProps> = (
   onApproveNeg,
   onDeclineNeg,
   onOpenCreate,
+  onOpenStartNeg,
   onOpenSpace,
   onShareSpace,
   onCopySpaceLink,
@@ -101,18 +103,28 @@ export const ActiveCollaborationsTab: React.FC<ActiveCollaborationsTabProps> = (
     <>
       <View style={styles.sectionHeader}>
         <Text style={[styles.sectionTitle, { color: colors.muted }]}>Negociações Vito ↔ Vito</Text>
+        <TouchableOpacity
+          onPress={onOpenStartNeg}
+          style={[styles.sectionActionPill, { backgroundColor: colors.ink }]}
+        >
+          <Text style={[styles.sectionActionText, { color: colors.bg }]}>+ Marcar</Text>
+        </TouchableOpacity>
       </View>
 
       {negotiations.length === 0 ? (
-        <View style={[styles.emptyCard, { backgroundColor: colors.bg, borderColor: colors.line }]}>
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPress={onOpenStartNeg}
+          style={[styles.emptyCard, { backgroundColor: colors.bg, borderColor: colors.line }]}
+        >
           <View style={[styles.iconTile, { backgroundColor: colors.surf }]}>
             <ProtoUiIcon name="calendar-today" size={18} color={colors.ink} />
           </View>
           <Text style={[styles.emptyTitle, { color: colors.ink }]}>Nenhum encontro pendente</Text>
           <Text style={[styles.emptySub, { color: colors.muted }]}>
-            Toque em uma conexão na aba Rede para iniciar uma negociação de horário.
+            Toque aqui ou em "+ Marcar" para negociar um horário com suas conexões.
           </Text>
-        </View>
+        </TouchableOpacity>
       ) : (
         negotiations.map((neg) => {
           const isConf = neg.status === 'confirmed';

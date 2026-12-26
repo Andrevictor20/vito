@@ -22,6 +22,7 @@ import { IntegrationsScreen } from '../features/profile/screens/IntegrationsScre
 import { BehaviorScreen } from '../features/profile/screens/BehaviorScreen';
 import { VoiceSettingsScreen } from '../features/profile/screens/VoiceSettingsScreen';
 import { MemoryScreen } from '../features/profile/screens/MemoryScreen';
+import { VitoMemoryScreen } from '../features/profile/screens/VitoMemoryScreen';
 import type { RootStackParamList } from '../AppRoot';
 import type { StorePage } from './screensNav';
 
@@ -168,6 +169,7 @@ export const RootNavigator: React.FC<RootNavigatorProps> = ({ serverUrl, onToggl
           <Stack.Screen name="behavior" component={BehaviorScreen} />
           <Stack.Screen name="voiceSettings" component={VoiceSettingsScreen} />
           <Stack.Screen name="memory" component={MemoryScreen} />
+          <Stack.Screen name="vitoMemory" component={VitoMemoryScreen} />
         </Stack.Navigator>
         <CircularThemeRevealOverlay />
       </View>

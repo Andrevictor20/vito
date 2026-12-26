@@ -9,24 +9,24 @@ export const ONBOARDING_SLIDES: readonly OnboardingSlide[] = [
     id: 'intro',
     title: 'Conheça o Vito',
     description:
-      'Seu assistente pessoal com IA para organizar a rotina: agenda, tarefas e finanças em um só lugar.',
+      'Conecte 1 ou 2 fontes essenciais em segundos e deixe o resto para quando você precisar no chat.',
   },
   {
     id: 'agenda-tarefas',
-    title: 'Agenda e tarefas sem esforço',
+    title: 'Agenda & Gmail em 20s',
     description:
-      'Fale ou digite do seu jeito. O Vito marca compromissos, cria tarefas e lembra você na hora certa.',
+      'Ao entrar, fazemos uma leitura rápida e somente leitura dos últimos 7 dias — ou pule e explore livremente.',
   },
   {
     id: 'financas',
-    title: 'Suas finanças, conectadas',
+    title: '2 ações reais no seu Feed',
     description:
-      'Conecte seus bancos com Open Finance e acompanhe saldo, gastos e faturas em tempo real.',
+      'Antes do seu primeiro comando, o Vito já entrega cards úteis e acionáveis com base na sua semana.',
   },
   {
     id: 'bots',
-    title: 'Bots que trabalham por você',
+    title: 'Transparência e controle total',
     description:
-      'Bots vigiam o que importa e só agem depois da sua aprovação. Você sempre no controle.',
+      'Veja tudo o que o Vito aprendeu na Memória e desfaça ações automáticas com 1 toque ou por voz.',
   },
 ] as const

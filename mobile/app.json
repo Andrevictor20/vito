@@ -3,7 +3,7 @@
     "name": "Vito",
     "slug": "vito",
     "scheme": "vito",
-    "version": "0.1.48",
+    "version": "0.1.49",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -22,7 +22,7 @@
     },
     "android": {
       "package": "com.andrevmp.vito",
-      "versionCode": 48,
+      "versionCode": 49,
       "googleServicesFile": "./google-services.json",
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
@@ -76,7 +76,7 @@
     },
     "notification": {
       "icon": "./assets/notification-icon.png",
-      "color": "#0B7A53"
+      "color": "#121214"
     },
     "plugins": [
       "expo-asset",
@@ -93,7 +93,7 @@
         "expo-notifications",
         {
           "icon": "./assets/notification-icon.png",
-          "color": "#0B7A53"
+          "color": "#121214"
         }
       ],
       [

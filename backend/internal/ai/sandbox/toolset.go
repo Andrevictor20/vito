@@ -5,10 +5,29 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/andrevmp/vito/backend/internal/domain"
 	"github.com/andrevmp/vito/backend/internal/spaces"
 )
+
+// NegotiationStarter inicia uma negociação Vito <-> Vito direto do chat/voz (Plano 04/05).
+type NegotiationStarter func(ctx context.Context, initiatorID, peerQuery, topic string, durationMin int, winStart, winEnd time.Time) (map[string]any, error)
+
+// ConnectionsLister lista conexões aceitas da Rede Vito do usuário para convites/negociações via chat.
+type ConnectionsLister func(ctx context.Context, userID string) ([]map[string]any, error)
+
+// SpacePeerInviter convida uma conexão da Rede Vito para uma colaboração recém-criada.
+type SpacePeerInviter func(ctx context.Context, ownerID, spaceID, peerQuery string) error
+
+// MemoryOverviewReader lê a visão unificada da "Memória do Vito" (Plano 05).
+type MemoryOverviewReader func(ctx context.Context, userID string) (map[string]any, error)
+
+// MemoryItemForgetter esquece uma regra de roteamento, finanças, feed ou pessoa (Plano 05).
+type MemoryItemForgetter func(ctx context.Context, userID, source, id string) error
+
+// AutonomousUndoFunc desfaz a última ação autônoma do usuário (Plano 05).
+type AutonomousUndoFunc func(ctx context.Context, userID string) (map[string]any, error)
 
 // LinkShortener abstrato para encurtar URLs de colaborações (Cloudflare principal -> Short.io fallback).
 type LinkShortener interface {
@@ -17,11 +36,39 @@ type LinkShortener interface {
 
 // SandboxToolset expõe operações determinísticas de Code Interpreter em sandbox sem rede (MLY-16).
 type SandboxToolset struct {
-	exec          *Executor
-	store         *ArtifactStore
-	spacesStore   *spaces.Store
-	shortener     LinkShortener
-	publicBaseURL string
+	exec               *Executor
+	store              *ArtifactStore
+	spacesStore        *spaces.Store
+	shortener          LinkShortener
+	publicBaseURL      string
+	negotiationStarter NegotiationStarter
+	connectionsLister  ConnectionsLister
+	spacePeerInviter   SpacePeerInviter
+	memoryReader       MemoryOverviewReader
+	memoryForgetter    MemoryItemForgetter
+	autonomousUndo     AutonomousUndoFunc
+}
+
+// SetPlano05MemoryTools conecta leitura/esquecimento da Memória do Vito e Undo por chat/voz.
+func (t *SandboxToolset) SetPlano05MemoryTools(reader MemoryOverviewReader, forgetter MemoryItemForgetter, undo AutonomousUndoFunc) {
+	t.memoryReader = reader
+	t.memoryForgetter = forgetter
+	t.autonomousUndo = undo
+}
+
+// SetNegotiationStarter conecta negociação Vito <-> Vito direto pelo chat/voz.
+func (t *SandboxToolset) SetNegotiationStarter(fn NegotiationStarter) {
+	t.negotiationStarter = fn
+}
+
+// SetConnectionsLister conecta listagem de conexões da Rede Vito direto pelo chat/voz.
+func (t *SandboxToolset) SetConnectionsLister(fn ConnectionsLister) {
+	t.connectionsLister = fn
+}
+
+// SetSpacePeerInviter conecta convite de amigos da Rede Vito ao criar uma colaboração pelo chat.
+func (t *SandboxToolset) SetSpacePeerInviter(fn SpacePeerInviter) {
+	t.spacePeerInviter = fn
 }
 
 // SetLinkShortener conecta o encurtador em cadeia (Cloudflare -> Short.io) para links /s/<slug>.
@@ -52,7 +99,7 @@ func (t *SandboxToolset) Name() domain.ToolsetName {
 }
 
 func (t *SandboxToolset) Description() string {
-	return "Code Interpreter isolado em sandbox sem rede para cálculos matemáticos/financeiros exatos (compound, pmt), análise de CSV/extratos, formatação de tabelas/séries, artefatos interativos no chat (HTML/CSS/JS, SVG, Mermaid) e espaços colaborativos em tempo real com link compartilhável /s/<slug>. Operações: eval_expression, analyze_csv, format_table, create_artifact, update_artifact, create_collaborative_space (params: kind=booking|poll|trip|goal|custom_artifact, title, options[], artifact_code?, initial_state?)."
+	return "Code Interpreter isolado em sandbox sem rede para cálculos matemáticos/financeiros exatos (compound, pmt), análise de CSV/extratos, formatação de tabelas/séries, artefatos interativos no chat (HTML/CSS/JS, SVG, Mermaid), espaços colaborativos em tempo real com link compartilhável /s/<slug> e negociação de encontros Vito ↔ Vito entre conexões. " + CollabChatGuidance + " Operações: eval_expression, analyze_csv, format_table, create_artifact, update_artifact, list_network_connections, create_collaborative_space (params: kind=booking|poll|trip|goal|custom_artifact, title, options[], invite_peers[]?, artifact_code?, initial_state?), start_vito_negotiation (params: peer=@handle ou nome da conexão, topic, duration_min=60, window_days=7)."
 }
 
 // IsWriteOperation garante que cálculos em memória são somente leitura; futuras exportações exigem HITL.
@@ -166,6 +213,33 @@ func (t *SandboxToolset) Execute(ctx context.Context, execCtx *domain.ToolExecut
 			SummaryForLLM: summary,
 		}, nil
 
+	case "list_network_connections":
+		if t.connectionsLister == nil {
+			return &domain.ToolExecutionResult{
+				Status:        "ERROR",
+				SummaryForLLM: "Rede Vito indisponível neste ambiente.",
+			}, fmt.Errorf("connections lister não configurado")
+		}
+		if execCtx == nil || strings.TrimSpace(execCtx.UserID) == "" {
+			return nil, fmt.Errorf("usuário autenticado obrigatório")
+		}
+		conns, err := t.connectionsLister(ctx, execCtx.UserID)
+		if err != nil {
+			return nil, err
+		}
+		if len(conns) == 0 {
+			return &domain.ToolExecutionResult{
+				Status:        "COMPLETED",
+				Data:          map[string]any{"connections": []any{}},
+				SummaryForLLM: "Você ainda não tem conexões aceitas na Rede Vito. Peça ao usuário para adicionar alguém em Colaborações -> Rede.",
+			}, nil
+		}
+		return &domain.ToolExecutionResult{
+			Status:        "COMPLETED",
+			Data:          map[string]any{"connections": conns},
+			SummaryForLLM: fmt.Sprintf("Encontrei %d conexão(ões) aceita(s) na sua Rede Vito. Use o @handle para convidar para colaborações ou iniciar negociação de encontro.", len(conns)),
+		}, nil
+
 	case "create_collaborative_space":
 		if t.spacesStore == nil {
 			return &domain.ToolExecutionResult{
@@ -181,24 +255,30 @@ func (t *SandboxToolset) Execute(ctx context.Context, execCtx *domain.ToolExecut
 			Title        string         `json:"title"`
 			Visibility   string         `json:"visibility"`
 			Options      []string       `json:"options"`
+			InvitePeers  []string       `json:"invite_peers"`
 			ArtifactCode string         `json:"artifact_code"`
 			InitialState map[string]any `json:"initial_state"`
 		}
 		if err := json.Unmarshal(rawParams, &p); err != nil || strings.TrimSpace(p.Title) == "" {
 			return nil, fmt.Errorf("parâmetro 'title' obrigatório para create_collaborative_space")
 		}
-		if p.InitialState == nil {
-			p.InitialState = map[string]any{}
-		}
-		if len(p.Options) > 0 {
-			p.InitialState["options"] = p.Options
-		}
+		enrichedState, suggestions := CollaborationDefaults(p.Kind, p.Title, p.Options, p.InitialState)
 		if p.Visibility == "" {
 			p.Visibility = spaces.VisLinkGuest
 		}
-		sp, err := t.spacesStore.CreateSpace(ctx, execCtx.UserID, p.Kind, p.Title, p.Visibility, p.ArtifactCode, p.InitialState)
+		sp, err := t.spacesStore.CreateSpace(ctx, execCtx.UserID, p.Kind, p.Title, p.Visibility, p.ArtifactCode, enrichedState)
 		if err != nil {
 			return nil, err
+		}
+		invited := make([]string, 0, len(p.InvitePeers))
+		if t.spacePeerInviter != nil {
+			for _, peer := range p.InvitePeers {
+				if clean := strings.TrimSpace(peer); clean != "" {
+					if err := t.spacePeerInviter(ctx, execCtx.UserID, sp.Slug, clean); err == nil {
+						invited = append(invited, clean)
+					}
+				}
+			}
 		}
 		base := t.publicBaseURL
 		if base == "" {
@@ -211,21 +291,129 @@ func (t *SandboxToolset) Execute(ctx context.Context, execCtx *domain.ToolExecut
 				shortURL = s
 			}
 		}
+		summary := fmt.Sprintf("Colaboração '%s' (%s) criada com sucesso e já está disponível em Colaborações. Link compartilhável em tempo real: %s (exportar calendário: %s/ics). Sempre informe esse link ao usuário.", sp.Title, sp.Kind, shortURL, shareURL)
+		if len(invited) > 0 {
+			summary += fmt.Sprintf(" Convidados adicionados: %s.", strings.Join(invited, ", "))
+		}
+		if len(suggestions) > 0 {
+			summary += " Sugestões para perguntar ao usuário e completar a colaboração: " + strings.Join(suggestions, " | ")
+		}
 		return &domain.ToolExecutionResult{
 			Status: "COMPLETED",
 			Data: map[string]any{
-				"space_id":  sp.ID,
-				"slug":      sp.Slug,
-				"kind":      sp.Kind,
-				"title":     sp.Title,
-				"share_url": shortURL,
-				"raw_url":   shareURL,
-				"ics_url":   shareURL + "/ics",
+				"space_id":            sp.ID,
+				"slug":                sp.Slug,
+				"kind":                sp.Kind,
+				"title":               sp.Title,
+				"share_url":           shortURL,
+				"raw_url":             shareURL,
+				"ics_url":             shareURL + "/ics",
+				"invited_peers":       invited,
+				"suggested_questions": suggestions,
 			},
-			SummaryForLLM: fmt.Sprintf("Colaboração '%s' (%s) criada com sucesso e já está disponível em Colaborações. Link compartilhável em tempo real: %s (exportar calendário: %s/ics). Sempre informe esse link ao usuário.", sp.Title, sp.Kind, shortURL, shareURL),
+			SummaryForLLM: summary,
+		}, nil
+
+	case "start_vito_negotiation":
+		if t.negotiationStarter == nil {
+			return &domain.ToolExecutionResult{
+				Status:        "ERROR",
+				SummaryForLLM: "Negociação Vito ↔ Vito indisponível neste ambiente.",
+			}, fmt.Errorf("negotiation starter não configurado")
+		}
+		if execCtx == nil || strings.TrimSpace(execCtx.UserID) == "" {
+			return nil, fmt.Errorf("usuário autenticado obrigatório para iniciar negociação")
+		}
+		var p struct {
+			Peer        string `json:"peer"`
+			Topic       string `json:"topic"`
+			DurationMin int    `json:"duration_min"`
+			WindowDays  int    `json:"window_days"`
+		}
+		if err := json.Unmarshal(rawParams, &p); err != nil || strings.TrimSpace(p.Peer) == "" {
+			return nil, fmt.Errorf("parâmetro 'peer' (@handle ou nome da conexão) obrigatório")
+		}
+		if strings.TrimSpace(p.Topic) == "" {
+			p.Topic = "Encontro"
+		}
+		if p.DurationMin <= 0 {
+			p.DurationMin = 60
+		}
+		if p.WindowDays <= 0 || p.WindowDays > 30 {
+			p.WindowDays = 7
+		}
+		now := time.Now().UTC()
+		res, err := t.negotiationStarter(ctx, execCtx.UserID, p.Peer, p.Topic, p.DurationMin, now, now.AddDate(0, 0, p.WindowDays))
+		if err != nil {
+			return &domain.ToolExecutionResult{
+				Status:        "ERROR",
+				SummaryForLLM: fmt.Sprintf("Não foi possível iniciar negociação com '%s': %v", p.Peer, err),
+			}, nil
+		}
+		return &domain.ToolExecutionResult{
+			Status:        "COMPLETED",
+			Data:          res,
+			SummaryForLLM: fmt.Sprintf("Negociação '%s' (%d min) iniciada com %v! Status: %v. Ela já aparece em Colaborações -> Ativas.", p.Topic, p.DurationMin, res["peer"], res["status"]),
+		}, nil
+
+	case "memory_overview":
+		if t.memoryReader == nil {
+			return &domain.ToolExecutionResult{Status: "ERROR", SummaryForLLM: "Memória do Vito indisponível neste ambiente."}, nil
+		}
+		if execCtx == nil || strings.TrimSpace(execCtx.UserID) == "" {
+			return nil, fmt.Errorf("usuário autenticado obrigatório")
+		}
+		data, err := t.memoryReader(ctx, execCtx.UserID)
+		if err != nil {
+			return nil, err
+		}
+		return &domain.ToolExecutionResult{
+			Status:        "COMPLETED",
+			Data:          data,
+			SummaryForLLM: "Visão unificada da Memória do Vito carregada (roteamento, finanças, feed e pessoas). Resuma em português claro para o usuário.",
+		}, nil
+
+	case "memory_forget":
+		if t.memoryForgetter == nil {
+			return &domain.ToolExecutionResult{Status: "ERROR", SummaryForLLM: "Esquecimento de memória indisponível neste ambiente."}, nil
+		}
+		if execCtx == nil || strings.TrimSpace(execCtx.UserID) == "" {
+			return nil, fmt.Errorf("usuário autenticado obrigatório")
+		}
+		var p struct {
+			Source string `json:"source"`
+			ID     string `json:"id"`
+		}
+		if err := json.Unmarshal(rawParams, &p); err != nil || strings.TrimSpace(p.Source) == "" || strings.TrimSpace(p.ID) == "" {
+			return nil, fmt.Errorf("parâmetros 'source' (routing|finance|feed|person) e 'id' obrigatórios")
+		}
+		if err := t.memoryForgetter(ctx, execCtx.UserID, p.Source, p.ID); err != nil {
+			return &domain.ToolExecutionResult{Status: "ERROR", SummaryForLLM: fmt.Sprintf("Não consegui esquecer essa regra: %v", err)}, nil
+		}
+		return &domain.ToolExecutionResult{
+			Status:        "COMPLETED",
+			Data:          map[string]any{"deleted": true, "source": p.Source, "id": p.ID},
+			SummaryForLLM: "Regra esquecida com efeito imediato na Memória do Vito.",
+		}, nil
+
+	case "undo_last_autonomous_action":
+		if t.autonomousUndo == nil {
+			return &domain.ToolExecutionResult{Status: "ERROR", SummaryForLLM: "Desfazer automático indisponível neste ambiente."}, nil
+		}
+		if execCtx == nil || strings.TrimSpace(execCtx.UserID) == "" {
+			return nil, fmt.Errorf("usuário autenticado obrigatório")
+		}
+		res, err := t.autonomousUndo(ctx, execCtx.UserID)
+		if err != nil {
+			return &domain.ToolExecutionResult{Status: "ERROR", SummaryForLLM: fmt.Sprintf("Nenhuma ação recente para desfazer: %v", err)}, nil
+		}
+		return &domain.ToolExecutionResult{
+			Status:        "COMPLETED",
+			Data:          res,
+			SummaryForLLM: fmt.Sprintf("%v", res["message"]),
 		}, nil
 
 	default:
-		return nil, fmt.Errorf("operação '%s' não suportada pelo code_sandbox (use eval_expression, analyze_csv, format_table, create_artifact, update_artifact ou create_collaborative_space)", operation)
+		return nil, fmt.Errorf("operação '%s' não suportada pelo code_sandbox (use eval_expression, analyze_csv, format_table, create_artifact, update_artifact, list_network_connections, create_collaborative_space, start_vito_negotiation, memory_overview, memory_forget ou undo_last_autonomous_action)", operation)
 	}
 }

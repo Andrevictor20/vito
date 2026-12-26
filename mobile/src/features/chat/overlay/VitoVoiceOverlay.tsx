@@ -12,7 +12,7 @@ import {
   cleanVoiceText,
   isGoodbyeUtterance,
 } from './voiceOverlayHelpers';
-import { undoOverlayEntitySafe, openMainAppForThread, playOverlayTtsReply, confirmOverlayWhatsApp, prefetchOverlayTts } from './voiceOverlayUndo';
+import { undoOverlayEntitySafe, undoLatestVoiceAction, isUndoVoiceCommand, openMainAppForThread, playOverlayTtsReply, confirmOverlayWhatsApp, prefetchOverlayTts } from './voiceOverlayUndo';
 import { LiveVoiceSession, startOverlayLiveSession } from './liveVoiceSession';
 import { VoiceFullscreenView } from './VoiceFullscreenView';
 import { VoiceCompactView } from './VoiceCompactView';
@@ -259,7 +259,11 @@ export function VitoVoiceOverlay({
       if (isClosingRef.current || currentAbort.signal.aborted) return;
 
       const spokenUser = (res.transcript || '').trim();
-      const spokenReply = (res.reply || res.message || 'Comando executado.').trim();
+      let spokenReply = (res.reply || res.message || 'Comando executado.').trim();
+      if (isUndoVoiceCommand(spokenUser)) {
+        const undone = await undoLatestVoiceAction();
+        spokenReply = undone.message;
+      }
       await handleAssistantTurnResult(spokenUser, spokenReply, res);
     } catch (err: any) {
       if (isClosingRef.current || currentAbort.signal.aborted) return;

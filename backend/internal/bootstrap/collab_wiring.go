@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
+	"github.com/andrevmp/vito/backend/internal/ai/sandbox"
 	"github.com/andrevmp/vito/backend/internal/ai/uiblocks"
 	"github.com/andrevmp/vito/backend/internal/calendar"
 	"github.com/andrevmp/vito/backend/internal/domain"
@@ -31,6 +33,7 @@ type CollabRuntimeConfig struct {
 	SpacesStore   *spaces.Store
 	Turnstile        *service.TurnstileValidator
 	TurnstileSiteKey string
+	SandboxToolset   *sandbox.SandboxToolset
 }
 
 // wireCollabRuntime inicializa Rede Vito, Negociação Vito<->Vito e Spaces em tempo real.
@@ -81,9 +84,88 @@ func wireCollabRuntime(cfg CollabRuntimeConfig) (registerPublic func(chi.Router)
 	}
 	negHandler := negotiator.NewHandler(negStore, netStore)
 
+	if cfg.SandboxToolset != nil {
+		findAcceptedPeer := func(ctx context.Context, ownerID, peerQuery string) (*network.ConnectionView, error) {
+			q := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(peerQuery), "@"))
+			conns, err := netStore.ListConnections(ctx, ownerID)
+			if err != nil {
+				return nil, err
+			}
+			for i := range conns {
+				c := &conns[i]
+				if c.Status != "accepted" {
+					continue
+				}
+				h := strings.ToLower(strings.TrimPrefix(c.PeerHandle, "@"))
+				n := strings.ToLower(c.PeerName)
+				if h == q || (q != "" && (strings.Contains(h, q) || strings.Contains(n, q))) {
+					return c, nil
+				}
+			}
+			return nil, fmt.Errorf("nenhuma conexão aceita encontrada para '%s'. Adicione a pessoa em Colaborações -> Rede", peerQuery)
+		}
+
+		cfg.SandboxToolset.SetConnectionsLister(func(ctx context.Context, userID string) ([]map[string]any, error) {
+			conns, err := netStore.ListConnections(ctx, userID)
+			if err != nil {
+				return nil, err
+			}
+			out := make([]map[string]any, 0, len(conns))
+			for _, c := range conns {
+				if c.Status != "accepted" {
+					continue
+				}
+				out = append(out, map[string]any{
+					"handle": "@" + strings.TrimPrefix(c.PeerHandle, "@"),
+					"name":   c.PeerName,
+					"tier":   c.MyTier,
+				})
+			}
+			return out, nil
+		})
+
+		cfg.SandboxToolset.SetNegotiationStarter(func(ctx context.Context, initiatorID, peerQuery, topic string, durationMin int, winStart, winEnd time.Time) (map[string]any, error) {
+			matched, err := findAcceptedPeer(ctx, initiatorID, peerQuery)
+			if err != nil {
+				return nil, err
+			}
+			neg, err := negStore.StartNegotiation(ctx, initiatorID, matched.PeerUserID, topic, durationMin, winStart, winEnd)
+			if err != nil {
+				return nil, err
+			}
+			return map[string]any{
+				"negotiation_id": neg.ID,
+				"peer":           matched.PeerName + " (@" + matched.PeerHandle + ")",
+				"topic":          neg.Topic,
+				"status":         neg.Status,
+			}, nil
+		})
+	}
+
 	spacesStore := cfg.SpacesStore
 	if spacesStore == nil {
 		spacesStore = spaces.NewStore(cfg.ReadDB, cfg.WriteDB, spaces.NewBroker())
+	}
+	if cfg.SandboxToolset != nil {
+		cfg.SandboxToolset.SetSpacePeerInviter(func(ctx context.Context, ownerID, spaceSlug, peerQuery string) error {
+			q := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(peerQuery), "@"))
+			conns, err := netStore.ListConnections(ctx, ownerID)
+			if err != nil {
+				return err
+			}
+			for _, c := range conns {
+				if c.Status != "accepted" {
+					continue
+				}
+				h := strings.ToLower(strings.TrimPrefix(c.PeerHandle, "@"))
+				n := strings.ToLower(c.PeerName)
+				if h == q || (q != "" && (strings.Contains(h, q) || strings.Contains(n, q))) {
+					_, err = spacesStore.AddMember(ctx, spaceSlug, ownerID, c.PeerUserID, spaces.RoleEditor)
+					return err
+				}
+			}
+			return fmt.Errorf("nenhuma conexão aceita encontrada para '%s'", peerQuery)
+		})
 	}
 	spacesHandler := spaces.NewHandler(spacesStore)
 	spacesHandler.SetMemberHandleResolver(func(r *http.Request, ownerID, handle string) (string, error) {

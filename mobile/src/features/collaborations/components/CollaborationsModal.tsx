@@ -248,6 +248,15 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
     ? Math.max((StatusBar.currentHeight || 0) + 12, insets.top + 8, 36)
     : Math.max(insets.top + 8, 16);
 
+  const handleOpenStartNegFromActive = () => {
+    if (acceptedConns.length === 0) {
+      setTab('network');
+      showToast('Adicione alguém na Rede para marcar encontros.');
+      return;
+    }
+    setNegotiatingConn(acceptedConns[0]);
+  };
+
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <View style={[styles.container, { backgroundColor: colors.page }]}>
@@ -315,6 +324,7 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
                 onApproveNeg={(id) => void handleApproveNeg(id)}
                 onDeclineNeg={(id) => void handleDeclineNeg(id)}
                 onOpenCreate={() => setCreateVisible(true)}
+                onOpenStartNeg={handleOpenStartNegFromActive}
                 onOpenSpace={(sp) => setActiveSpaceId(sp.id)}
                 onShareSpace={(sp) => setSharingSpace(sp)}
                 onCopySpaceLink={(sp) => void Clipboard.setStringAsync(buildPublicSpaceUrl(sp.slug)).then(() => showToast('Link copiado.'))}
@@ -386,6 +396,7 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
       <StartNegotiationSheet
         visible={negotiatingConn !== null}
         connection={negotiatingConn}
+        connections={acceptedConns}
         onClose={() => setNegotiatingConn(null)}
         onStart={handleStartNeg}
       />

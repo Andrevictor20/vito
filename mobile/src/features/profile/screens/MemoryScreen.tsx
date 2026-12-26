@@ -203,6 +203,27 @@ export const MemoryScreen: React.FC = () => {
       />
 
       <View style={[styles.segWrap, getCenteredContentStyle(layout)]}>
+        <TouchableOpacity
+          accessibilityRole="button"
+          onPress={() => (navigation as any).navigate('vitoMemory')}
+          style={{
+            marginBottom: 10,
+            paddingHorizontal: 14,
+            paddingVertical: 10,
+            borderRadius: 14,
+            borderWidth: StyleSheet.hairlineWidth,
+            borderColor: colors.line,
+            backgroundColor: colors.surf,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+        >
+          <Text style={{ color: colors.ink, fontSize: 13, fontWeight: '600' }}>
+            Regras aprendidas & O que o Vito fez
+          </Text>
+          <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
+        </TouchableOpacity>
         <LiquidSegmentedControl
           size="sm"
           value={tab}

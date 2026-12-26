@@ -1,10 +1,30 @@
 import { Linking, NativeModules } from 'react-native';
 import { api } from '../../../services/api';
 import { dataSync } from '../../../services/dataSync';
+import { plano05Api } from '../../../services/plano05Api';
 import type { ChatWhatsAppMessage } from '../../../types';
 import type { OverlayActionCardData } from './voiceOverlayHelpers';
 
 const { VitoDuplexAudioModule } = NativeModules;
+
+import { isUndoVoiceCommand } from './voiceUndoMatcher';
+export { isUndoVoiceCommand };
+
+/**
+ * Reverte a última ação autônoma (ou actionId específico) via POST /api/v1/actions/{id}/undo.
+ * Plano 05: paridade total entre Toast de 10s e Modo Voz.
+ */
+export async function undoLatestVoiceAction(actionId?: string): Promise<{ ok: boolean; message: string }> {
+  try {
+    const res = actionId
+      ? await plano05Api.undoAction(actionId)
+      : await plano05Api.undoLatestAction();
+    dataSync.notify('refresh_all');
+    return { ok: Boolean(res?.undone), message: res?.message || 'Ação desfeita.' };
+  } catch {
+    return { ok: false, message: 'Não encontrei uma ação recente para desfazer.' };
+  }
+}
 
 /** Desfaz no backend a criação de evento ou tarefa disparada pelo overlay de voz. */
 export async function undoOverlayEntity(card: OverlayActionCardData | null): Promise<string> {

@@ -390,8 +390,9 @@ func Run() {
 		BudgetSvc:   cognitiveRes.BudgetSvc,
 		NotifSvc:    notifSvc,
 		WARepo:      waRepo,
-		HasTelegram: agentSys.TelegramSvc != nil,
-		HasGmail:    gmailSvc != nil,
+		HasTelegram:    agentSys.TelegramSvc != nil,
+		HasGmail:       gmailSvc != nil,
+		SandboxToolset: agentSys.SandboxToolset,
 	})
 
 	// 6. Servidor HTTP
@@ -413,6 +414,7 @@ func Run() {
 		SpacesStore:      agentSys.SpacesStore,
 		Turnstile:        turnstileValidator,
 		TurnstileSiteKey: cfg.TurnstileSiteKey,
+		SandboxToolset:   agentSys.SandboxToolset,
 	})
 
 	srv := server.New(server.Config{
