@@ -21,7 +21,6 @@ import { ByokStepper } from '../components/byok/ByokStepper';
 import { ByokShortcut } from '../components/byok/ByokShortcut';
 import { ByokSyncProgress } from '../components/byok/ByokSyncProgress';
 import { PluggyConnectWidgetModal } from '../components/byok/PluggyConnectWidgetModal';
-import { FinanceWebhookCard } from '../components/subscreens/FinanceWebhookCard';
 import { resolveModalBottomInset, resolveModalTopInset } from '../../../utils/device/safeArea';
 
 interface PluggyConnectModalProps {
@@ -342,11 +341,6 @@ export const PluggyConnectModal: React.FC<PluggyConnectModalProps> = ({
                     </VitoGlassSurface>
                   );
                 })
-              )}
-              {connections.length > 0 && (
-                <View style={{ marginTop: 14 }}>
-                  <FinanceWebhookCard />
-                </View>
               )}
             </View>
           )}

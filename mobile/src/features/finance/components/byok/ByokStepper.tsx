@@ -9,6 +9,7 @@ import { isStepUnlocked } from '../../utils/byokFlow';
 import { canValidate, isPluggyUuid, maskClientIdShort } from '../../utils/pluggyKeys';
 import { KeyPasteField } from './KeyPasteField';
 import { ActionButton, ErrorText, StatusBanner, VerticalStep } from './byokUi';
+import { FinanceWebhookCard } from '../subscreens/FinanceWebhookCard';
 
 type Setup = ReturnType<typeof useByokSetup>;
 
@@ -45,7 +46,8 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
   const { colors } = useTheme();
   const [showManualCode, setShowManualCode] = React.useState(false);
   const [authSubStep, setAuthSubStep] = React.useState<1 | 2>(1);
-  const stepNum = s.step === '3' ? 4 : s.step === '2' ? 3 : authSubStep;
+  const [showWebhookStep, setShowWebhookStep] = React.useState(false);
+  const stepNum = showWebhookStep ? 5 : s.step === '3' ? 4 : s.step === '2' ? 3 : authSubStep;
   const lockedStep1 = s.authStatus === 'validating' || s.validated;
   const fieldInvalid = s.authStatus === 'error' || s.authStatus === 'offline';
 
@@ -71,11 +73,11 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
     <View style={{ gap: 14 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Text style={[styles.heading, { color: colors.ink, marginBottom: 0 }]}>Conectar banco</Text>
-        <Text style={{ fontSize: 12, fontWeight: '700', color: colors.muted }}>{stepNum} de 4</Text>
+        <Text style={{ fontSize: 12, fontWeight: '700', color: colors.muted }}>{stepNum} de 5</Text>
       </View>
 
       <View style={{ flexDirection: 'row', gap: 6 }}>
-        {[1, 2, 3, 4].map((n) => (
+        {[1, 2, 3, 4, 5].map((n) => (
           <View
             key={n}
             style={{
@@ -89,7 +91,7 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
       </View>
 
       {/* PASSO 1: Client ID */}
-      {s.step === '1' && authSubStep === 1 && (
+      {!showWebhookStep && s.step === '1' && authSubStep === 1 && (
         <VitoGlassSurface variant="card" borderRadius={22} style={styles.guideBox}>
           <Text style={[styles.guideBoxHeading, { color: colors.ink, fontSize: 18 }]}>
             1. Copie o Client ID
@@ -133,7 +135,7 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
       )}
 
       {/* PASSO 2: Client Secret */}
-      {s.step === '1' && authSubStep === 2 && (
+      {!showWebhookStep && s.step === '1' && authSubStep === 2 && (
         <VitoGlassSurface variant="card" borderRadius={22} style={styles.guideBox}>
           <TouchableOpacity onPress={() => setAuthSubStep(1)} style={{ marginBottom: 6 }}>
             <Text style={{ fontSize: 13, fontWeight: '600', color: colors.muted }}>← Voltar para Client ID</Text>
@@ -188,7 +190,7 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
       )}
 
       {/* PASSO 3: Escolher seu banco */}
-      {s.step === '2' && (
+      {!showWebhookStep && s.step === '2' && (
         <VitoGlassSurface variant="card" borderRadius={22} style={styles.guideBox}>
           <Text style={[styles.guideBoxHeading, { color: colors.ink, fontSize: 18 }]}>
             3. Escolha seu banco
@@ -244,7 +246,7 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
       )}
 
       {/* PASSO 4: Finalizar */}
-      {s.step === '3' && (
+      {!showWebhookStep && s.step === '3' && (
         <VitoGlassSurface variant="card" borderRadius={22} style={styles.guideBox}>
           <Text style={[styles.guideBoxHeading, { color: colors.ink, fontSize: 18 }]}>
             4. Importar saldos
@@ -260,7 +262,34 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
             busy={s.busy}
             onPress={() => void s.completeConnectSync('')}
           />
+          <ActionButton
+            icon="bolt"
+            label="Atualização em tempo real (opcional)"
+            style={{ marginTop: 8 }}
+            onPress={() => setShowWebhookStep(true)}
+          />
         </VitoGlassSurface>
+      )}
+
+      {/* PASSO 5: Webhook (opcional) */}
+      {showWebhookStep && (
+        <View style={{ gap: 10 }}>
+          <TouchableOpacity onPress={() => setShowWebhookStep(false)}>
+            <Text style={{ fontSize: 13, fontWeight: '600', color: colors.muted }}>← Voltar</Text>
+          </TouchableOpacity>
+          <Text style={[styles.guideBoxHeading, { color: colors.ink, fontSize: 18 }]}>
+            5. Atualização em tempo real (opcional)
+          </Text>
+          <FinanceWebhookCard />
+          <ActionButton
+            primary
+            label="Concluir"
+            onPress={() => {
+              setShowWebhookStep(false);
+              void s.completeConnectSync('');
+            }}
+          />
+        </View>
       )}
 
       <TouchableOpacity onPress={s.showTutorial} style={styles.tutorialLink} accessibilityRole="button">
