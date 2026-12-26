@@ -278,15 +278,15 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
                 onClose();
                 onOpenArtifacts();
               }}
-              accessibilityLabel="Abrir Meus Artefatos"
+              accessibilityLabel="Abrir Colaborações"
               accessibilityRole="button"
             >
               <VitoGlassSurface variant="chip" borderRadius={16} style={styles.artifactsBtn}>
                 <ProtoUiIcon name="auto-awesome" size={18} color={colors.ink} />
                 <View style={styles.artifactsTextCol}>
-                  <Text style={[styles.artifactsTitle, { color: colors.ink }]}>Meus Artefatos</Text>
+                  <Text style={[styles.artifactsTitle, { color: colors.ink }]}>Colaborações</Text>
                   <Text style={[styles.artifactsSub, { color: colors.muted }]} numberOfLines={1}>
-                    Sites e páginas salvas
+                    Rede, negociações e artefatos
                   </Text>
                 </View>
                 <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />

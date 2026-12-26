@@ -119,7 +119,7 @@ describe('Chat Connector Mentions (@ and /)', () => {
 
     assert.ok(mapHtmlSrc.includes('tile.openstreetmap.org') && !mapHtmlSrc.includes('cartocdn.com'));
     assert.ok(!feedbackSrc.includes('AGENDA · ADICIONADO'));
-    assert.ok(drawerSrc.includes('onOpenArtifacts') && drawerSrc.includes('Meus Artefatos'));
+    assert.ok(drawerSrc.includes('onOpenArtifacts') && drawerSrc.includes('Colaborações'));
   });
 });
 

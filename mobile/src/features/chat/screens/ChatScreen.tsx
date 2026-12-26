@@ -17,6 +17,7 @@ import { useChatAttachmentsAndConnectors } from '../hooks/useChatAttachmentsAndC
 import { ChatEmptyWelcome } from '../components/ChatEmptyWelcome';
 import { ChatHistoryDrawer } from '../components/ChatHistoryDrawer';
 import { ArtifactsLibraryModal } from '../components/ArtifactsLibraryModal';
+import { CollaborationsModal } from '../../collaborations/components/CollaborationsModal';
 import { ChatInputDock, ChatInputDockRef } from '../components/ChatInputDock';
 import {
   ChatMascotAndActionsOverlays,
@@ -484,7 +485,7 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
           onOpenArtifacts={() => setArtifactsModalVisible(true)}
         />
 
-        <ArtifactsLibraryModal
+        <CollaborationsModal
           visible={artifactsModalVisible}
           onClose={() => setArtifactsModalVisible(false)}
         />

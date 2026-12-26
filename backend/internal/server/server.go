@@ -62,8 +62,10 @@ type Config struct {
 	ChatHandler             *handler.ChatHandler
 	UIBlocksHandler         *handler.UIBlocksHandler
 	PlansOverviewHandler    http.HandlerFunc
-	RegisterRecurringRoutes func(chi.Router)
-	RegisterProactiveRoutes func(chi.Router)
+	RegisterRecurringRoutes       func(chi.Router)
+	RegisterProactiveRoutes       func(chi.Router)
+	RegisterCollabPublicRoutes    func(chi.Router)
+	RegisterCollabProtectedRoutes func(chi.Router)
 	TurnsHandler            *handler.TurnsHandler
 	WhatsAppHandler         *whatsapp.WhatsAppHandler
 	GmailHandler            *gmail.GmailHandler
@@ -141,6 +143,7 @@ func restTimeoutExceptStreams(timeout time.Duration) func(http.Handler) http.Han
 			accept := strings.ToLower(r.Header.Get("Accept"))
 			if strings.Contains(accept, "text/event-stream") ||
 				strings.Contains(r.URL.Path, "/stream") ||
+				strings.Contains(r.URL.Path, "/events") ||
 				strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
 				next.ServeHTTP(w, r)
 				return
@@ -180,6 +183,9 @@ func (s *Server) registerRoutes() {
 	}
 	if c.ArtifactHandler != nil {
 		c.ArtifactHandler.RegisterPublicRoutes(s.router)
+	}
+	if c.RegisterCollabPublicRoutes != nil {
+		c.RegisterCollabPublicRoutes(s.router)
 	}
 
 	meetingLimiter := middleware.NewRateLimiter(60, 1*time.Minute)
@@ -274,6 +280,9 @@ func (s *Server) registerRoutes() {
 					}
 					if c.RegisterProactiveRoutes != nil {
 						c.RegisterProactiveRoutes(protected)
+					}
+					if c.RegisterCollabProtectedRoutes != nil {
+						c.RegisterCollabProtectedRoutes(protected)
 					}
 					if c.TurnsHandler != nil {
 						protected.Get("/chat/turns/{turn_id}/stream", c.TurnsHandler.Stream)

@@ -1,0 +1,270 @@
+package spaces
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strings"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/andrevmp/vito/backend/internal/handler/middleware"
+	"github.com/andrevmp/vito/backend/internal/platform/httpx"
+)
+
+const guestCookiePrefix = "vito_space_guest_"
+
+// Handler expõe as rotas públicas (/s/{slug}) e de API (/api/v1/spaces/*).
+type Handler struct {
+	store *Store
+}
+
+// NewHandler instancia o handler HTTP de Spaces.
+func NewHandler(store *Store) *Handler {
+	return &Handler{store: store}
+}
+
+// RegisterPublicRoutes registra Host web, .ics, guest-join, ops, events (SSE) e ask (suporta cookie convidado).
+func (h *Handler) RegisterPublicRoutes(r chi.Router) {
+	r.Get("/s/{slug}", h.HandleHostPage)
+	r.Get("/s/{slug}/ics", h.HandleICS)
+	r.Post("/api/v1/spaces/{slug}/guest-join", h.HandleGuestJoin)
+	r.Post("/api/v1/spaces/{slug}/ops", h.HandleApplyOp)
+	r.Get("/api/v1/spaces/{slug}/events", h.HandleSSE)
+	r.Post("/api/v1/spaces/{slug}/ask", h.HandleAskVito)
+}
+
+// RegisterProtectedRoutes registra criação e listagem de colaborações do usuário autenticado.
+func (h *Handler) RegisterProtectedRoutes(r chi.Router) {
+	r.Route("/spaces", func(sr chi.Router) {
+		sr.Get("/", h.HandleList)
+		sr.Post("/", h.HandleCreate)
+		sr.Get("/{slug}", h.HandleGet)
+		sr.Put("/{slug}/code", h.HandleUpdateCode)
+	})
+}
+
+func (h *Handler) guestCookieName(slug string) string {
+	return guestCookiePrefix + slug
+}
+
+func (h *Handler) guestTokenFromRequest(r *http.Request, slug string) string {
+	if c, err := r.Cookie(h.guestCookieName(slug)); err == nil && c.Value != "" {
+		return c.Value
+	}
+	return strings.TrimSpace(r.Header.Get("X-Vito-Guest-Token"))
+}
+
+func (h *Handler) HandleHostPage(w http.ResponseWriter, r *http.Request) {
+	slug := chi.URLParam(r, "slug")
+	sp, err := h.store.GetBySlug(r.Context(), slug)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	hasGuest := h.guestTokenFromRequest(r, slug) != ""
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'self'")
+	_, _ = w.Write([]byte(RenderHostHTML(sp, hasGuest)))
+}
+
+func (h *Handler) HandleICS(w http.ResponseWriter, r *http.Request) {
+	sp, err := h.store.GetBySlug(r.Context(), chi.URLParam(r, "slug"))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "text/calendar; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+sp.Slug+`.ics"`)
+	_, _ = w.Write([]byte(RenderICS(sp)))
+}
+
+func (h *Handler) HandleList(w http.ResponseWriter, r *http.Request) {
+	uid, ok := middleware.UserIDFromContext(r.Context())
+	if !ok || strings.TrimSpace(uid) == "" {
+		httpx.WriteJSONError(w, http.StatusUnauthorized, "não autorizado")
+		return
+	}
+	items, err := h.store.ListForUser(r.Context(), uid)
+	if err != nil {
+		httpx.WriteJSONError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"spaces": items})
+}
+
+func (h *Handler) HandleGet(w http.ResponseWriter, r *http.Request) {
+	sp, err := h.store.GetBySlug(r.Context(), chi.URLParam(r, "slug"))
+	if err != nil {
+		httpx.WriteJSONError(w, http.StatusNotFound, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, sp)
+}
+
+func (h *Handler) HandleCreate(w http.ResponseWriter, r *http.Request) {
+	uid, ok := middleware.UserIDFromContext(r.Context())
+	if !ok || strings.TrimSpace(uid) == "" {
+		httpx.WriteJSONError(w, http.StatusUnauthorized, "não autorizado")
+		return
+	}
+	var req struct {
+		Kind         string         `json:"kind"`
+		Title        string         `json:"title"`
+		Visibility   string         `json:"visibility"`
+		ArtifactCode string         `json:"artifact_code"`
+		InitialState map[string]any `json:"initial_state"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteJSONError(w, http.StatusBadRequest, "payload inválido")
+		return
+	}
+	sp, err := h.store.CreateSpace(r.Context(), uid, req.Kind, req.Title, req.Visibility, req.ArtifactCode, req.InitialState)
+	if err != nil {
+		httpx.WriteJSONError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusCreated, sp)
+}
+
+func (h *Handler) HandleGuestJoin(w http.ResponseWriter, r *http.Request) {
+	slug := chi.URLParam(r, "slug")
+	var req struct {
+		Name string `json:"name"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteJSONError(w, http.StatusBadRequest, "payload inválido")
+		return
+	}
+	member, rawToken, err := h.store.GuestJoin(r.Context(), slug, req.Name)
+	if err != nil {
+		code := http.StatusBadRequest
+		if errors.Is(err, ErrNotFound) {
+			code = http.StatusNotFound
+		} else if errors.Is(err, ErrForbidden) {
+			code = http.StatusForbidden
+		}
+		httpx.WriteJSONError(w, code, err.Error())
+		return
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name:     h.guestCookieName(slug),
+		Value:    rawToken,
+		Path:     "/s/" + slug,
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+		MaxAge:   30 * 24 * 3600,
+	})
+	writeJSON(w, http.StatusCreated, map[string]any{
+		"member":      member,
+		"guest_token": rawToken,
+	})
+}
+
+func (h *Handler) HandleApplyOp(w http.ResponseWriter, r *http.Request) {
+	slug := chi.URLParam(r, "slug")
+	sp, err := h.store.GetBySlug(r.Context(), slug)
+	if err != nil {
+		httpx.WriteJSONError(w, http.StatusNotFound, err.Error())
+		return
+	}
+	uid, _ := middleware.UserIDFromContext(r.Context())
+	actor, err := h.store.ResolveActor(r.Context(), sp, uid, h.guestTokenFromRequest(r, slug))
+	if err != nil {
+		httpx.WriteJSONError(w, http.StatusForbidden, err.Error())
+		return
+	}
+	var op SpaceOp
+	if err := json.NewDecoder(r.Body).Decode(&op); err != nil {
+		httpx.WriteJSONError(w, http.StatusBadRequest, "operação inválida")
+		return
+	}
+	updated, err := h.store.ApplyOp(r.Context(), slug, actor, op)
+	if err != nil {
+		code := http.StatusBadRequest
+		if errors.Is(err, ErrForbidden) {
+			code = http.StatusForbidden
+		} else if errors.Is(err, ErrConflict) {
+			code = http.StatusConflict
+		}
+		httpx.WriteJSONError(w, code, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, updated)
+}
+
+func (h *Handler) HandleSSE(w http.ResponseWriter, r *http.Request) {
+	sp, err := h.store.GetBySlug(r.Context(), chi.URLParam(r, "slug"))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	h.store.Broker().ServeSSE(w, r, sp)
+}
+
+func (h *Handler) HandleAskVito(w http.ResponseWriter, r *http.Request) {
+	slug := chi.URLParam(r, "slug")
+	sp, err := h.store.GetBySlug(r.Context(), slug)
+	if err != nil {
+		httpx.WriteJSONError(w, http.StatusNotFound, err.Error())
+		return
+	}
+	uid, _ := middleware.UserIDFromContext(r.Context())
+	actor, err := h.store.ResolveActor(r.Context(), sp, uid, h.guestTokenFromRequest(r, slug))
+	if err != nil {
+		httpx.WriteJSONError(w, http.StatusForbidden, err.Error())
+		return
+	}
+	var req struct {
+		Prompt string `json:"prompt"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteJSONError(w, http.StatusBadRequest, "payload inválido")
+		return
+	}
+	resp, err := h.store.AskVito(r.Context(), slug, actor, req.Prompt)
+	if err != nil {
+		code := http.StatusBadRequest
+		if errors.Is(err, ErrRateLimited) {
+			code = http.StatusTooManyRequests
+		}
+		httpx.WriteJSONError(w, code, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+func (h *Handler) HandleUpdateCode(w http.ResponseWriter, r *http.Request) {
+	slug := chi.URLParam(r, "slug")
+	sp, err := h.store.GetBySlug(r.Context(), slug)
+	if err != nil {
+		httpx.WriteJSONError(w, http.StatusNotFound, err.Error())
+		return
+	}
+	uid, _ := middleware.UserIDFromContext(r.Context())
+	actor, err := h.store.ResolveActor(r.Context(), sp, uid, "")
+	if err != nil {
+		httpx.WriteJSONError(w, http.StatusForbidden, err.Error())
+		return
+	}
+	var req struct {
+		Code string `json:"code"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteJSONError(w, http.StatusBadRequest, "payload inválido")
+		return
+	}
+	updated, err := h.store.UpdateArtifactCode(r.Context(), slug, actor, req.Code)
+	if err != nil {
+		httpx.WriteJSONError(w, http.StatusForbidden, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, updated)
+}
+
+func writeJSON(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(v)
+}

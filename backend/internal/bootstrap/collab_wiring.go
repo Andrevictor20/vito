@@ -1,0 +1,140 @@
+package bootstrap
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+
+	"github.com/andrevmp/vito/backend/internal/ai/uiblocks"
+	"github.com/andrevmp/vito/backend/internal/calendar"
+	"github.com/andrevmp/vito/backend/internal/domain"
+	"github.com/andrevmp/vito/backend/internal/handler/middleware"
+	"github.com/andrevmp/vito/backend/internal/negotiator"
+	"github.com/andrevmp/vito/backend/internal/network"
+	"github.com/andrevmp/vito/backend/internal/spaces"
+)
+
+// CollabRuntimeConfig agrupa dependências para o Plano 04 (Rede Vito, Negotiator e Spaces).
+type CollabRuntimeConfig struct {
+	ReadDB        *sql.DB
+	WriteDB       *sql.DB
+	EventRepo     *calendar.EventRepositorySQLite
+	UIBlocksStore *uiblocks.Store
+}
+
+// wireCollabRuntime inicializa Rede Vito, Negociação Vito<->Vito e Spaces em tempo real.
+func wireCollabRuntime(cfg CollabRuntimeConfig) (registerPublic func(chi.Router), registerProtected func(chi.Router)) {
+	netStore := network.NewStore(cfg.ReadDB, cfg.WriteDB)
+	netHandler := network.NewHandler(netStore)
+
+	negStore := negotiator.NewStore(cfg.ReadDB, cfg.WriteDB, netStore)
+	if cfg.UIBlocksStore != nil {
+		negStore.SetUIBlocksStore(cfg.UIBlocksStore)
+	}
+	if cfg.EventRepo != nil {
+		// Firewall de privacidade: projeta SOMENTE {Start, End} opacos — nunca títulos/locais/participantes.
+		negStore.SetBusyProvider(func(_ context.Context, userID string, start, end time.Time) ([]negotiator.BusyInterval, error) {
+			events, err := cfg.EventRepo.ListByUser(userID, start, end)
+			if err != nil {
+				return nil, err
+			}
+			busy := make([]negotiator.BusyInterval, 0, len(events))
+			for _, ev := range events {
+				if ev.EndAt.After(ev.StartAt) {
+					busy = append(busy, negotiator.BusyInterval{Start: ev.StartAt, End: ev.EndAt})
+				}
+			}
+			return busy, nil
+		})
+		// Double Opt-In: grava o evento separadamente na agenda de cada usuário após confirmação mútua.
+		negStore.SetOnConfirmed(func(_ context.Context, neg *negotiator.Negotiation) error {
+			if neg == nil || neg.SelectedSlot == nil {
+				return nil
+			}
+			now := time.Now().UTC()
+			for _, uid := range []string{neg.InitiatorUserID, neg.ResponderUserID} {
+				ev := &domain.Event{
+					ID:          uuid.NewString(),
+					UserID:      uid,
+					Title:       neg.Topic,
+					Description: "Confirmado via Negociação Vito ↔ Vito",
+					StartAt:     neg.SelectedSlot.Start,
+					EndAt:       neg.SelectedSlot.End,
+					CreatedAt:   now,
+					UpdatedAt:   now,
+				}
+				_ = cfg.EventRepo.Create(ev)
+			}
+			return nil
+		})
+	}
+	negHandler := negotiator.NewHandler(negStore, netStore)
+
+	spacesStore := spaces.NewStore(cfg.ReadDB, cfg.WriteDB, spaces.NewBroker())
+	spacesHandler := spaces.NewHandler(spacesStore)
+
+	summaryHandler := func(w http.ResponseWriter, r *http.Request) {
+		uid, ok := middleware.UserIDFromContext(r.Context())
+		if !ok || strings.TrimSpace(uid) == "" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		_, _ = netStore.EnsureProfile(r.Context(), uid, "", "", "")
+		spList, _ := spacesStore.ListForUser(r.Context(), uid)
+		negList, _ := negStore.ListForUser(r.Context(), uid)
+		connList, _ := netStore.ListConnections(r.Context(), uid)
+
+		activeSpaces := 0
+		privateArtifacts := 0
+		for _, sp := range spList {
+			if sp.Kind == spaces.KindCustomArtifact && sp.Visibility == spaces.VisPrivate {
+				privateArtifacts++
+			} else if sp.Kind == spaces.KindCustomArtifact {
+				privateArtifacts++
+			} else {
+				activeSpaces++
+			}
+		}
+		activeNegs := 0
+		for _, n := range negList {
+			if n.Status == negotiator.StatusOpen || n.Status == negotiator.StatusAwaitingApproval {
+				activeNegs++
+			}
+		}
+		acceptedConns := 0
+		pendingInvites := 0
+		for _, c := range connList {
+			if c.Status == network.StatusAccepted {
+				acceptedConns++
+			} else if c.Status == network.StatusPending && !c.InitiatedByMe {
+				pendingInvites++
+			}
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]int{
+			"active_spaces":       activeSpaces,
+			"private_artifacts":   privateArtifacts,
+			"active_negotiations": activeNegs,
+			"connections_count":   acceptedConns,
+			"pending_invites":     pendingInvites,
+		})
+	}
+
+	registerPublic = func(r chi.Router) {
+		netHandler.RegisterPublicRoutes(r)
+		spacesHandler.RegisterPublicRoutes(r)
+	}
+	registerProtected = func(r chi.Router) {
+		netHandler.RegisterProtectedRoutes(r)
+		negHandler.RegisterProtectedRoutes(r)
+		spacesHandler.RegisterProtectedRoutes(r)
+		r.Get("/collaborations/summary", summaryHandler)
+	}
+	return registerPublic, registerProtected
+}

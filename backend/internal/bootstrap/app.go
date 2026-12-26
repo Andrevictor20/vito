@@ -398,6 +398,14 @@ func Run() {
 	turnsMgr := turns.NewManager(3 * time.Minute)
 	turnsHandler := handler.NewTurnsHandler(turnsMgr)
 
+	// Plano 04 (Vito 2.0): Rede Vito (@handle), Negociação Vito <-> Vito e Spaces em tempo real
+	registerCollabPublic, registerCollabProtected := wireCollabRuntime(CollabRuntimeConfig{
+		ReadDB:        dbPair.Read,
+		WriteDB:       dbPair.Write,
+		EventRepo:     eventRepo,
+		UIBlocksStore: uiBlocksStore,
+	})
+
 	srv := server.New(server.Config{
 		AuthHandler:            authHandler,
 		GoogleAuthHandler:      googleAuthHandler,
@@ -423,7 +431,9 @@ func Run() {
 		RegisterRecurringRoutes: func(r chi.Router) {
 			finance.RegisterRecurringBillsRoutes(r, db)
 		},
-		RegisterProactiveRoutes: registerProactiveRoutes,
+		RegisterProactiveRoutes:       registerProactiveRoutes,
+		RegisterCollabPublicRoutes:    registerCollabPublic,
+		RegisterCollabProtectedRoutes: registerCollabProtected,
 		TurnsHandler:           turnsHandler,
 		WhatsAppHandler:        whatsappHandler,
 		// Gmail e Google Drive/Docs/Sheets migrados 100% para Composio (handlers nativos desligados).
