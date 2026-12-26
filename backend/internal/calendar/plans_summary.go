@@ -253,6 +253,37 @@ func BuildPlansOverview(ctx context.Context, db *sql.DB, userID string, targetDa
 		return out, err
 	}
 
+	// Inclui rotinas/gatilhos ativos de lembrete (ex.: "Me lembre de beber água a cada 30 min").
+	trigRows, err := db.QueryContext(ctx, `
+		SELECT id, title, COALESCE(category,''), COALESCE(frequency,''), COALESCE(query,''), COALESCE(scheduled_time,'')
+		FROM triggers
+		WHERE user_id = ? AND LOWER(status) = 'active'
+	`, userID)
+	if err == nil {
+		for trigRows.Next() {
+			var id, title, cat, freq, query, sched string
+			if err := trigRows.Scan(&id, &title, &cat, &freq, &query, &sched); err != nil {
+				continue
+			}
+			tl := strings.ToLower(title + " " + cat + " " + query)
+			if !strings.Contains(tl, "lembr") && !strings.Contains(tl, "água") && !strings.Contains(tl, "agua") &&
+				!strings.Contains(tl, "remédio") && !strings.Contains(tl, "remedio") && !strings.Contains(tl, "medic") &&
+				!strings.Contains(strings.ToLower(cat), "reminder") && !strings.Contains(strings.ToLower(cat), "lembrete") {
+				continue
+			}
+			sub := formatTriggerFrequencyPT(freq, sched)
+			out.Today = append(out.Today, PlansItem{
+				ID:           "trig_" + id,
+				Kind:         "reminder",
+				Title:        title,
+				Subtitle:     sub,
+				RemindRepeat: freq,
+				Status:       "active",
+			})
+		}
+		_ = trigRows.Close()
+	}
+
 	sort.SliceStable(out.Today, func(i, j int) bool {
 		return plansTodayRank(out.Today[i]) < plansTodayRank(out.Today[j])
 	})
@@ -300,6 +331,22 @@ func computeAvailabilityHint(hasHoliday bool, timed []struct{ start, end time.Ti
 		return fmt.Sprintf("Livre a partir das %02dh", cursor.Hour())
 	}
 	return fmt.Sprintf("%d compromissos hoje", len(timed))
+}
+
+func formatTriggerFrequencyPT(freq, sched string) string {
+	fl := strings.ToLower(strings.TrimSpace(freq))
+	switch {
+	case strings.Contains(fl, "30"):
+		return "A cada 30 min"
+	case strings.Contains(fl, "15"):
+		return "A cada 15 min"
+	case strings.Contains(fl, "hour") || strings.Contains(fl, "1h"):
+		return "A cada 1 hora"
+	case sched != "":
+		return "Todo dia às " + sched
+	default:
+		return formatRepeatLabelPT(fl)
+	}
 }
 
 func formatRepeatLabelPT(rep string) string {

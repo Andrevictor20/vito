@@ -136,4 +136,23 @@ func TestBuildPlansOverview_GoTimeFormatAndRecurringReminder(t *testing.T) {
 	if len(ov.Today) != 1 || ov.Today[0].Kind != "reminder" || ov.Today[0].Subtitle != "A cada 30 min" {
 		t.Fatalf("esperava lembrete recorrente em Hoje, veio %+v", ov.Today)
 	}
+
+	// Lembrete salvo como Rotina (triggers) também deve aparecer em Hoje como kind="reminder".
+	_, _ = db.Exec(`
+		INSERT INTO triggers (id, user_id, title, category, query, status, frequency, created_at, updated_at)
+		VALUES ('tr_water', ?, 'Lembrar de beber água', 'reminder', 'Me lembre de beber água a cada 30 minutos', 'active', 'every_30m', ?, ?)
+	`, userID, nowStr, nowStr)
+	ov2, err := BuildPlansOverview(context.Background(), db, userID, now, now)
+	if err != nil {
+		t.Fatalf("BuildPlansOverview 2: %v", err)
+	}
+	foundTrig := false
+	for _, it := range ov2.Today {
+		if it.ID == "trig_tr_water" && it.Kind == "reminder" {
+			foundTrig = true
+		}
+	}
+	if !foundTrig {
+		t.Fatalf("esperava rotina de lembrete em Hoje, veio %+v", ov2.Today)
+	}
 }
