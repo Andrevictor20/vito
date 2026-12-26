@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log"
 	"math"
 	"net/http"
 	"sort"
@@ -52,11 +53,33 @@ var brRecurringCatalog = []brCatalogEntry{
 	{"disney", "Disney+", "subscription", false},
 	{"globoplay", "Globoplay", "subscription", false},
 	{"icloud", "iCloud", "subscription", false},
+	{"smartfit", "Smart Fit", "subscription", false},
+	{"smart fit", "Smart Fit", "subscription", false},
+	{"wellhub", "Wellhub", "subscription", false},
+	{"gympass", "Gympass", "subscription", false},
+	{"totalpass", "TotalPass", "subscription", false},
 	{"claro", "Claro", "telecom", true},
 	{"nio", "Nio", "telecom", true},
 	{"vivo", "Vivo", "telecom", true},
-	{"tim", "TIM", "telecom", true},
+	{"tim ", "TIM", "telecom", true},
 	{"oi fibra", "Oi Fibra", "telecom", true},
+	{"brisanet", "Brisanet", "telecom", true},
+	{"desktop", "Desktop Internet", "telecom", true},
+	{"algar", "Algar", "telecom", true},
+	{"unifique", "Unifique", "telecom", true},
+	{"cpfl", "Energia (CPFL)", "utility", true},
+	{"energisa", "Energia (Energisa)", "utility", true},
+	{"celesc", "Energia (Celesc)", "utility", true},
+	{"coelba", "Energia (Coelba)", "utility", true},
+	{"celpe", "Energia (Celpe)", "utility", true},
+	{"edp", "Energia (EDP)", "utility", true},
+	{"cedae", "Água (Cedae)", "utility", true},
+	{"compesa", "Água (Compesa)", "utility", true},
+	{"casan", "Água (Casan)", "utility", true},
+	{"corsan", "Água (Corsan)", "utility", true},
+	{"saae", "Conta de água (SAAE)", "utility", true},
+	{"comgas", "Gás (Comgás)", "utility", true},
+	{"unimed", "Plano de saúde (Unimed)", "utility", false},
 	{"enel", "Energia (Enel)", "utility", true},
 	{"cemig", "Energia (Cemig)", "utility", true},
 	{"copel", "Energia (Copel)", "utility", true},
@@ -90,13 +113,14 @@ func matchBRCatalog(text string) (brCatalogEntry, bool) {
 	return brCatalogEntry{}, false
 }
 
-// SyncRecurringBills detecta e atualiza contas recorrentes (catálogo BR + cadência 25–35 dias + faturas).
-// Nunca sobrescreve registros que o usuário já confirmou, pausou ou dispensou.
+// SyncRecurringBills detecta e atualiza contas recorrentes (catálogo BR + cadência 24–37 dias + faturas).
+// Fecha todos os sql.Rows ANTES de escrever (obrigatório para SQLite MaxOpenConns=1).
 func SyncRecurringBills(ctx context.Context, db *sql.DB, userID string, now time.Time) error {
 	if now.IsZero() {
 		now = time.Now().UTC()
 	}
 	nowStr := now.Format(time.RFC3339)
+	var toUpsert []RecurringBill
 
 	// 1. Faturas de cartão abertas/cadastradas.
 	cardRows, err := db.QueryContext(ctx, `
@@ -105,7 +129,6 @@ func SyncRecurringBills(ctx context.Context, db *sql.DB, userID string, now time
 		WHERE user_id = ? AND UPPER(account_type) = 'CREDIT'
 	`, userID)
 	if err == nil {
-		defer cardRows.Close()
 		for cardRows.Next() {
 			var accID, inst, name string
 			var dueDay int
@@ -121,26 +144,25 @@ func SyncRecurringBills(ctx context.Context, db *sql.DB, userID string, now time
 			if display == "" {
 				display = "Fatura de cartão"
 			}
-			key := "card:" + accID
-			cents := int64(math.Round(bal * 100))
-			_ = upsertAutoRecurring(ctx, db, RecurringBill{
+			toUpsert = append(toUpsert, RecurringBill{
 				UserID:              userID,
 				Name:                display,
-				MerchantKey:         key,
+				MerchantKey:         "card:" + accID,
 				Kind:                "card_bill",
-				ExpectedAmountCents: cents,
+				ExpectedAmountCents: int64(math.Round(bal * 100)),
 				DueDay:              dueDay,
 				AccountID:           accID,
 				IsVariable:          true,
 				Source:              "auto_detected",
 				Status:              "active",
 				Confidence:          1.0,
-			}, nowStr)
+			})
 		}
+		_ = cardRows.Close()
 	}
 
-	// 2. Varre últimos 120 dias de finance_transactions (funciona mesmo sem is_recurring do Pluggy).
-	cutoff := now.AddDate(0, 0, -120).Format(time.RFC3339)
+	// 2. Varre últimos 180 dias de finance_transactions (funciona mesmo sem is_recurring do Pluggy).
+	cutoff := now.AddDate(0, 0, -180).Format(time.RFC3339)
 	txRows, err := db.QueryContext(ctx, `
 		SELECT COALESCE(NULLIF(clean_merchant_name,''), description), COALESCE(category,''),
 		       ABS(amount), occurred_at, COALESCE(is_recurring, 0), COALESCE(account_id,'')
@@ -151,7 +173,6 @@ func SyncRecurringBills(ctx context.Context, db *sql.DB, userID string, now time
 	if err != nil {
 		return err
 	}
-	defer txRows.Close()
 
 	type seenTx struct {
 		name      string
@@ -188,8 +209,10 @@ func SyncRecurringBills(ctx context.Context, db *sql.DB, userID string, now time
 		})
 	}
 	if err := txRows.Err(); err != nil {
+		_ = txRows.Close()
 		return err
 	}
+	_ = txRows.Close()
 
 	for key, list := range grouped {
 		sort.Slice(list, func(i, j int) bool { return list[i].at.After(list[j].at) })
@@ -226,7 +249,7 @@ func SyncRecurringBills(ctx context.Context, db *sql.DB, userID string, now time
 		if !latest.at.IsZero() {
 			dueDay = latest.at.Day()
 		}
-		_ = upsertAutoRecurring(ctx, db, RecurringBill{
+		toUpsert = append(toUpsert, RecurringBill{
 			UserID:              userID,
 			Name:                display,
 			MerchantKey:         key,
@@ -239,7 +262,12 @@ func SyncRecurringBills(ctx context.Context, db *sql.DB, userID string, now time
 			Status:              status,
 			LastPaidAt:          latest.at.Format("2006-01-02"),
 			Confidence:          conf,
-		}, nowStr)
+		})
+	}
+	for _, b := range toUpsert {
+		if err := upsertAutoRecurring(ctx, db, b, nowStr); err != nil {
+			log.Printf("⚠️ [RecurringBills] falha ao salvar %s: %v", b.Name, err)
+		}
 	}
 	return nil
 }
@@ -369,7 +397,9 @@ func RegisterRecurringBillsRoutes(r chi.Router, db *sql.DB) {
 				httpx.WriteJSONError(w, http.StatusUnauthorized, "não autorizado")
 				return
 			}
-			_ = SyncRecurringBills(req.Context(), db, userID, time.Now().UTC())
+			if err := SyncRecurringBills(req.Context(), db, userID, time.Now().UTC()); err != nil {
+				log.Printf("⚠️ [RecurringBills] SyncRecurringBills(%s): %v", userID, err)
+			}
 			bills, err := ListRecurringBills(req.Context(), db, userID)
 			if err != nil {
 				httpx.WriteJSONError(w, http.StatusInternalServerError, "falha ao listar contas recorrentes")

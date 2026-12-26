@@ -8,6 +8,7 @@ import (
 
 func TestSyncRecurringBills_DetectsBRCatalogWithoutIsRecurringFlag(t *testing.T) {
 	db, userID := openFinanceTestDB(t)
+	db.SetMaxOpenConns(1) // Simula exatamente o pool SQLite de produção.
 	ctx := context.Background()
 	now := time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
 
