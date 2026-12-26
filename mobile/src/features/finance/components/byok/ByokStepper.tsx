@@ -144,6 +144,12 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
           <Text style={[styles.vp, { color: colors.muted, marginBottom: 10 }]}>
             Na mesma tela do Dashboard da Pluggy (Aplicações), copie o campo Client Secret. Se estiver oculto, toque em Gerar novo secret.
           </Text>
+          <ActionButton
+            icon="open-in-new"
+            label="Abrir Dashboard da Pluggy"
+            disabled={s.authStatus === 'validating'}
+            onPress={s.openDashboardExternal}
+          />
           <KeyPasteField
             label="Client Secret"
             secret
