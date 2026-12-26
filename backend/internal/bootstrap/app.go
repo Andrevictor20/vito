@@ -30,10 +30,8 @@ import (
 	"github.com/andrevmp/vito/backend/internal/ai/uiblocks"
 	"github.com/andrevmp/vito/backend/internal/domain"
 	"github.com/andrevmp/vito/backend/internal/handler"
-	"github.com/andrevmp/vito/backend/internal/handler/middleware"
 	"github.com/andrevmp/vito/backend/internal/platform/config"
 	"github.com/andrevmp/vito/backend/internal/platform/logging"
-	"github.com/andrevmp/vito/backend/internal/proactive"
 	"github.com/andrevmp/vito/backend/internal/repository"
 	"github.com/andrevmp/vito/backend/internal/server"
 	"github.com/andrevmp/vito/backend/internal/service"
@@ -384,137 +382,14 @@ func Run() {
 	}
 
 	// Plano 03 (Vito 2.0): Grafo Leve, EventBus, LoopCloser SSE, AttentionGatekeeper, Feed do Vito e Rotinas 2.0
-	graphRepo := proactive.NewGraphRepo(db)
-	blockSSE := proactive.NewBlockEventBroadcaster()
-	eventBus := proactive.NewEventBus()
-	loopCloser := proactive.NewLoopCloser(graphRepo, blockSSE.Emit)
-	eventBus.Subscribe(loopCloser.HandleEvent)
-	feedSvc := proactive.NewFeedService(db)
-	gatekeeper := proactive.NewAttentionGatekeeper(60 * time.Second)
-	gatekeeper.SetFlushCallback(func(uid string, batch []proactive.CandidateAlert, digest string) {
-		if notifSvc != nil && digest != "" {
-			_, _ = notifSvc.SendPushToUser(uid, "Resumo do Vito", digest, "high", map[string]interface{}{"route": "feed"})
-		}
-	})
-	if cognitiveRes.BudgetSvc != nil {
-		cognitiveRes.BudgetSvc.SetGatekeeperFunc(func(cand service.AttentionCandidate) (string, int, bool, bool) {
-			now := cand.Now
-			if now.IsZero() {
-				now = time.Now().UTC()
-			}
-			kind := proactive.KindInformative
-			switch cand.Urgency {
-			case "critical":
-				kind = proactive.KindRoutineCritical
-			case "high":
-				kind = proactive.KindApprovalDue
-			case "normal":
-				kind = proactive.KindReplyNeeded
-			}
-			inMeeting := false
-			if eventRepo != nil && cand.UserID != "" {
-				if evs, err := eventRepo.ListByUser(cand.UserID, now.Add(-1*time.Hour), now.Add(1*time.Hour)); err == nil {
-					for _, ev := range evs {
-						if !now.Before(ev.StartAt.UTC()) && now.Before(ev.EndAt.UTC()) {
-							inMeeting = true
-							break
-						}
-					}
-				}
-			}
-			hr := now.In(time.FixedZone("BRT", -3*3600)).Hour()
-			inQuiet := hr >= 22 || hr < 7
-			var prefWeight float64
-			var prefMuted bool
-			if p, err := feedSvc.GetPreference(context.Background(), cand.UserID, cand.Category); err == nil && p != nil {
-				prefWeight = p.Weight
-				prefMuted = p.Muted
-			}
-			d := gatekeeper.Evaluate(proactive.CandidateAlert{
-				UserID:            cand.UserID,
-				Kind:              kind,
-				Topic:             cand.Category,
-				Title:             cand.Title,
-				Body:              cand.Body,
-				InMeetingNow:      inMeeting,
-				InQuietHours:      inQuiet,
-				PrefWeight:        prefWeight,
-				PrefMuted:         prefMuted,
-				CriticalAlarmFlag: cand.Category == "critical_alarm" || cand.Urgency == "critical",
-				Now:               now,
-			})
-			if d.Route == proactive.RouteFeed && cand.UserID != "" {
-				_, _ = feedSvc.CreateItem(context.Background(), proactive.FeedItem{
-					UserID:       cand.UserID,
-					Kind:         proactive.FeedKindRadar,
-					Topic:        cand.Category,
-					Title:        cand.Title,
-					BodyMarkdown: cand.Body,
-					Score:        d.Score,
-					Provenance:   map[string]any{"source": cand.SourceWorker, "reason": d.Reason},
-				})
-			}
-			return d.Route, d.Score, d.OverrideQuiet, d.CriticalAlarm
-		})
-	}
-	whatsapp.SetOutboundEventHook(func(evtCtx context.Context, instanceName, remoteJID, messageID, text string) {
-		uid := instanceName
-		if waRepo != nil {
-			if integ, err := waRepo.GetByInstanceName(evtCtx, instanceName); err == nil && integ != nil && integ.UserID != "" {
-				uid = integ.UserID
-			}
-		}
-		_ = eventBus.Publish(evtCtx, proactive.InboundEvent{
-			ID:          messageID,
-			UserID:      uid,
-			Toolkit:     "whatsapp",
-			Direction:   proactive.DirectionOutbound,
-			ExternalRef: remoteJID,
-			Fingerprint: proactive.WhatsAppReplyFingerprint(remoteJID),
-			Text:        text,
-		})
-	})
-	routines2Repo := bots.NewRoutines2Repo(db)
-	feedSvc.SetRoutinePromoter(func(pCtx context.Context, uid string, item proactive.FeedItem) (string, error) {
-		rt, err := routines2Repo.UpsertRoutine(pCtx, bots.Routine2{
-			UserID:          uid,
-			Title:           item.Title,
-			Category:        item.Topic,
-			Enabled:         true,
-			GoalText:        item.BodyMarkdown,
-			ScheduleLabel:   "08:30",
-			DeliveryChannel: "feed",
-			OnlyOnChange:    true,
-		})
-		if err != nil {
-			return "", err
-		}
-		return rt.ID, nil
-	})
-	userIDExtractor := func(r *http.Request) string {
-		uid, _ := middleware.UserIDFromContext(r.Context())
-		return uid
-	}
-	feedHandler := proactive.NewFeedHandler(feedSvc, userIDExtractor)
-	routines2Handler := bots.NewRoutines2Handler(routines2Repo, userIDExtractor)
-	routines2Handler.SetConnectedToolkitsResolver(func(ctx context.Context, uid string) map[string]bool {
-		connected := map[string]bool{
-			"app":       true,
-			"calendar":  true,
-			"reminders": true,
-		}
-		if waRepo != nil {
-			if integ, err := waRepo.GetByUserID(ctx, uid); err == nil && integ != nil && integ.Status == domain.WhatsAppStatusConnected {
-				connected["whatsapp"] = true
-			}
-		}
-		if agentSys.TelegramSvc != nil {
-			connected["telegram"] = true
-		}
-		if gmailSvc != nil {
-			connected["gmail"] = true
-		}
-		return connected
+	registerProactiveRoutes := wireProactiveRuntime(ProactiveRuntimeConfig{
+		DB:          db,
+		EventRepo:   eventRepo,
+		BudgetSvc:   cognitiveRes.BudgetSvc,
+		NotifSvc:    notifSvc,
+		WARepo:      waRepo,
+		HasTelegram: agentSys.TelegramSvc != nil,
+		HasGmail:    gmailSvc != nil,
 	})
 
 	// 6. Servidor HTTP
@@ -548,11 +423,7 @@ func Run() {
 		RegisterRecurringRoutes: func(r chi.Router) {
 			finance.RegisterRecurringBillsRoutes(r, db)
 		},
-		RegisterProactiveRoutes: func(r chi.Router) {
-			feedHandler.RegisterRoutes(r)
-			r.Get("/feed/stream", blockSSE.ServeStream(userIDExtractor))
-			routines2Handler.RegisterRoutes(r)
-		},
+		RegisterProactiveRoutes: registerProactiveRoutes,
 		TurnsHandler:           turnsHandler,
 		WhatsAppHandler:        whatsappHandler,
 		// Gmail e Google Drive/Docs/Sheets migrados 100% para Composio (handlers nativos desligados).
