@@ -10,7 +10,8 @@ import { getCenteredContentStyle, useResponsiveLayout } from '../../../utils/dev
 import { hapticFeedback } from '../../../theme/motion';
 import { api } from '../../../services/api';
 import { dataSync } from '../../../services/dataSync';
-import type { FinanceConnection } from '../types/finance';
+import type { FinanceAccount, FinanceConnection } from '../types/finance';
+import { cleanMerchantName } from '../utils/transactionHygiene';
 import { useByokSetup } from '../hooks/useByokSetup';
 import { authenticate } from '../services/pluggyService';
 import { syncPluggyItem } from '../services/pluggySync';
@@ -43,20 +44,58 @@ export const PluggyConnectModal: React.FC<PluggyConnectModalProps> = ({
   const layout = useResponsiveLayout();
   const insets = useSafeAreaInsets();
   const [connections, setConnections] = useState<FinanceConnection[]>([]);
+  const [accounts, setAccounts] = useState<FinanceAccount[]>([]);
   const [loading, setLoading] = useState(false);
   const [syncingId, setSyncingId] = useState<string | null>(null);
 
   const loadConnections = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await api.finance.getConnections();
-      setConnections(Array.isArray(data) ? data : []);
+      const [connRes, accRes] = await Promise.allSettled([
+        api.finance.getConnections(),
+        api.finance.getAccounts(),
+      ]);
+      setConnections(connRes.status === 'fulfilled' && Array.isArray(connRes.value) ? connRes.value : []);
+      setAccounts(accRes.status === 'fulfilled' && Array.isArray(accRes.value) ? accRes.value : []);
     } catch {
       setConnections([]);
+      setAccounts([]);
     } finally {
       setLoading(false);
     }
   }, []);
+
+  const resolveDisplayBankName = useCallback(
+    (item: FinanceConnection): string => {
+      const simplify = (raw?: string | null): string => {
+        const s = (raw ?? '').trim();
+        if (!s || /^meu\s*pluggy$/i.test(s) || /^pluggy$/i.test(s)) return '';
+        if (/nu\s+pagamentos|nubank/i.test(s)) return 'Nubank';
+        if (/banco\s+inter|\binter\b/i.test(s)) return 'Inter';
+        if (/ita[uú]/i.test(s)) return 'Itaú';
+        if (/bradesco/i.test(s)) return 'Bradesco';
+        if (/santander/i.test(s)) return 'Santander';
+        if (/banco\s+do\s+brasil/i.test(s)) return 'Banco do Brasil';
+        if (/caixa/i.test(s)) return 'Caixa';
+        if (/c6\s*bank|\bc6\b/i.test(s)) return 'C6 Bank';
+        return cleanMerchantName(s);
+      };
+      const direct = simplify(item.institution_name);
+      if (direct) return direct;
+      // Fallback: busca o nome real da instituição nas contas vinculadas à conexão MeuPluggy.
+      const linkedNames = Array.from(
+        new Set(
+          accounts
+            .filter((a) => a.connection_id === item.id)
+            .map((a) => simplify(a.institution_name || a.name))
+            .filter(Boolean)
+        )
+      );
+      if (linkedNames.length > 0) return linkedNames.join(' · ');
+      return 'Conta conectada';
+    },
+    [accounts]
+  );
 
   useEffect(() => {
     if (visible) void loadConnections();
@@ -251,18 +290,21 @@ export const PluggyConnectModal: React.FC<PluggyConnectModalProps> = ({
               ) : (
                 connections.map((item) => {
                   const ok = item.status === 'UPDATED';
+                  const displayName = resolveDisplayBankName(item);
+                  const knownBanks = ['Nubank', 'Itaú', 'Inter', 'Banco do Brasil', 'Bradesco', 'Santander', 'C6 Bank', 'Caixa'];
+                  const logoName = knownBanks.find((b) => displayName.includes(b));
                   return (
                     <VitoGlassSurface key={item.id} variant="card" borderRadius={20} style={styles.connCard}>
                       <View style={{ marginRight: 12 }}>
-                        {['Nubank', 'Itaú', 'Inter', 'Banco do Brasil', 'Bradesco', 'Santander', 'C6 Bank', 'Caixa'].includes(item.institution_name || '') ? (
-                          <BrandLogo group="bank" id={item.institution_name!} size={22} color={colors.ink} />
+                        {logoName ? (
+                          <BrandLogo group="bank" id={logoName} size={22} color={colors.ink} />
                         ) : (
                           <ProtoUiIcon name="account-balance" size={20} color={colors.ink} />
                         )}
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text style={[styles.connName, { color: colors.ink }]}>
-                          {item.institution_name || 'Meu Pluggy'}
+                          {displayName}
                         </Text>
                         <Text style={[styles.connStatus, { color: ok ? colors.acc : colors.red }]}>
                           {ok ? 'Sincronizado' : 'Atenção necessária'}
