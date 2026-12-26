@@ -22,18 +22,20 @@ type PlansWeekDay struct {
 }
 
 type PlansItem struct {
-	ID        string `json:"id"`
-	Kind      string `json:"kind"` // "event" | "task" | "holiday"
-	Title     string `json:"title"`
-	Subtitle  string `json:"subtitle,omitempty"`
-	StartAt   string `json:"start_at,omitempty"`
-	EndAt     string `json:"end_at,omitempty"`
-	DueDate   string `json:"due_date,omitempty"`
-	Priority  string `json:"priority,omitempty"`
-	Status    string `json:"status,omitempty"`
-	AllDay    bool   `json:"all_day,omitempty"`
-	IsOverdue bool   `json:"is_overdue,omitempty"`
-	AgeDays   int    `json:"age_days,omitempty"`
+	ID           string `json:"id"`
+	Kind         string `json:"kind"` // "event" | "task" | "holiday" | "reminder"
+	Title        string `json:"title"`
+	Subtitle     string `json:"subtitle,omitempty"`
+	StartAt      string `json:"start_at,omitempty"`
+	EndAt        string `json:"end_at,omitempty"`
+	DueDate      string `json:"due_date,omitempty"`
+	RemindAt     string `json:"remind_at,omitempty"`
+	RemindRepeat string `json:"remind_repeat,omitempty"`
+	Priority     string `json:"priority,omitempty"`
+	Status       string `json:"status,omitempty"`
+	AllDay       bool   `json:"all_day,omitempty"`
+	IsOverdue    bool   `json:"is_overdue,omitempty"`
+	AgeDays      int    `json:"age_days,omitempty"`
 }
 
 type PlansOverview struct {
@@ -161,9 +163,9 @@ func BuildPlansOverview(ctx context.Context, db *sql.DB, userID string, targetDa
 		return out, err
 	}
 
-	// Carrega tarefas (todos).
+	// Carrega tarefas e lembretes (todos).
 	todoRows, err := db.QueryContext(ctx, `
-		SELECT id, title, status, priority, COALESCE(due_date,''), created_at
+		SELECT id, title, status, priority, COALESCE(due_date,''), COALESCE(remind_at,''), COALESCE(remind_repeat,'none'), created_at
 		FROM todos
 		WHERE user_id = ?
 		ORDER BY created_at ASC
@@ -174,8 +176,8 @@ func BuildPlansOverview(ctx context.Context, db *sql.DB, userID string, targetDa
 	defer todoRows.Close()
 
 	for todoRows.Next() {
-		var id, title, status, priority, dueRaw, createdRaw string
-		if err := todoRows.Scan(&id, &title, &status, &priority, &dueRaw, &createdRaw); err != nil {
+		var id, title, status, priority, dueRaw, remindRaw, remindRepeat, createdRaw string
+		if err := todoRows.Scan(&id, &title, &status, &priority, &dueRaw, &remindRaw, &remindRepeat, &createdRaw); err != nil {
 			return out, err
 		}
 		stLower := strings.ToLower(strings.TrimSpace(status))
@@ -187,21 +189,42 @@ func BuildPlansOverview(ctx context.Context, db *sql.DB, userID string, targetDa
 				ageDays = 0
 			}
 		}
+		repLower := strings.ToLower(strings.TrimSpace(remindRepeat))
+		kind := "task"
+		subtitle := ""
+		if (repLower != "" && repLower != "none") || strings.TrimSpace(remindRaw) != "" {
+			kind = "reminder"
+			if repLower != "" && repLower != "none" {
+				subtitle = formatRepeatLabelPT(repLower)
+			}
+		}
 		item := PlansItem{
-			ID:       id,
-			Kind:     "task",
-			Title:    title,
-			Status:   status,
-			Priority: priority,
-			DueDate:  dueRaw,
-			AgeDays:  ageDays,
+			ID:           id,
+			Kind:         kind,
+			Title:        title,
+			Subtitle:     subtitle,
+			Status:       status,
+			Priority:     priority,
+			DueDate:      dueRaw,
+			RemindAt:     remindRaw,
+			RemindRepeat: remindRepeat,
+			AgeDays:      ageDays,
 		}
 		if stLower == "completed" || stLower == "done" || stLower == "archived" {
 			out.BacklogAndDone = append(out.BacklogAndDone, item)
 			continue
 		}
 
+		// Lembretes recorrentes aparecem sempre em Hoje.
+		if kind == "reminder" && repLower != "" && repLower != "none" {
+			out.Today = append(out.Today, item)
+			continue
+		}
+
 		due := parsePlansTime(dueRaw)
+		if due.IsZero() {
+			due = parsePlansTime(remindRaw)
+		}
 		if !due.IsZero() {
 			dk := due.UTC().Format("2006-01-02")
 			if idx, ok := weekIdx[dk]; ok {
@@ -222,7 +245,7 @@ func BuildPlansOverview(ctx context.Context, db *sql.DB, userID string, targetDa
 		}
 
 		// Pendência antiga: tarefa aberta há > 7 dias.
-		if ageDays > 7 {
+		if ageDays > 7 && kind == "task" {
 			out.StaleTasks = append(out.StaleTasks, item)
 		}
 	}
@@ -279,6 +302,21 @@ func computeAvailabilityHint(hasHoliday bool, timed []struct{ start, end time.Ti
 	return fmt.Sprintf("%d compromissos hoje", len(timed))
 }
 
+func formatRepeatLabelPT(rep string) string {
+	switch rep {
+	case "every_30m", "30m":
+		return "A cada 30 min"
+	case "hourly", "every_1h", "1h":
+		return "A cada 1 hora"
+	case "daily":
+		return "Todo dia"
+	case "weekly":
+		return "Toda semana"
+	default:
+		return "Lembrete recorrente"
+	}
+}
+
 func parsePlansTime(raw string) time.Time {
 	s := strings.TrimSpace(raw)
 	if s == "" {
@@ -287,11 +325,20 @@ func parsePlansTime(raw string) time.Time {
 	for _, layout := range []string{
 		time.RFC3339Nano,
 		time.RFC3339,
+		"2006-01-02 15:04:05 -0700 MST",
+		"2006-01-02 15:04:05.999999999 -0700 MST",
+		"2006-01-02 15:04:05 +0000 UTC",
+		"2006-01-02 15:04:05Z07:00",
 		"2006-01-02 15:04:05",
 		"2006-01-02T15:04:05",
 		"2006-01-02",
 	} {
 		if t, err := time.Parse(layout, s); err == nil {
+			return t.UTC()
+		}
+	}
+	if len(s) >= 10 {
+		if t, err := time.Parse("2006-01-02", s[:10]); err == nil {
 			return t.UTC()
 		}
 	}

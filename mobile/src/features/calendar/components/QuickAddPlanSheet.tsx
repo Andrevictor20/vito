@@ -16,7 +16,13 @@ interface QuickAddPlanSheetProps {
   visible: boolean;
   defaultDate: Date;
   onClose: () => void;
-  onCreateTask: (payload: { title: string; priority: string; due_date: string }) => Promise<void>;
+  onCreateTask: (payload: {
+    title: string;
+    priority: string;
+    due_date?: string;
+    remind_at?: string;
+    remind_repeat?: string;
+  }) => Promise<void>;
   onCreateEvent: (payload: { title: string; location?: string; start_at: string; end_at: string }) => Promise<void>;
 }
 
@@ -24,6 +30,13 @@ const PRIORITY_OPTIONS = [
   { id: 'low', label: 'Baixa' },
   { id: 'medium', label: 'Normal' },
   { id: 'high', label: 'Alta' },
+] as const;
+
+const REPEAT_OPTIONS = [
+  { id: 'none', label: 'Uma vez' },
+  { id: 'every_30m', label: 'A cada 30 min' },
+  { id: 'hourly', label: 'A cada 1 hora' },
+  { id: 'daily', label: 'Todo dia' },
 ] as const;
 
 export const QuickAddPlanSheet: React.FC<QuickAddPlanSheetProps> = ({
@@ -34,11 +47,12 @@ export const QuickAddPlanSheet: React.FC<QuickAddPlanSheetProps> = ({
   onCreateEvent,
 }) => {
   const { colors } = useTheme();
-  const [mode, setMode] = useState<'task' | 'event'>('task');
+  const [mode, setMode] = useState<'task' | 'event' | 'reminder'>('task');
   const [title, setTitle] = useState('');
   const [location, setLocation] = useState('');
   const [hourText, setHourText] = useState('14:00');
   const [priority, setPriority] = useState<'low' | 'medium' | 'high'>('medium');
+  const [repeat, setRepeat] = useState<string>('every_30m');
   const [saving, setSaving] = useState(false);
 
   const reset = () => {
@@ -60,6 +74,14 @@ export const QuickAddPlanSheet: React.FC<QuickAddPlanSheetProps> = ({
       const start = new Date(defaultDate.getFullYear(), defaultDate.getMonth(), defaultDate.getDate(), hh, mm, 0);
       if (mode === 'task') {
         await onCreateTask({ title: clean, priority, due_date: start.toISOString() });
+      } else if (mode === 'reminder') {
+        await onCreateTask({
+          title: clean,
+          priority: 'low',
+          due_date: start.toISOString(),
+          remind_at: new Date().toISOString(),
+          remind_repeat: repeat,
+        });
       } else {
         const end = new Date(start.getTime() + 60 * 60 * 1000);
         await onCreateEvent({
@@ -99,10 +121,16 @@ export const QuickAddPlanSheet: React.FC<QuickAddPlanSheetProps> = ({
               <Text style={[styles.switchText, { color: mode === 'task' ? colors.bg : colors.ink }]}>Tarefa</Text>
             </TouchableOpacity>
             <TouchableOpacity
+              style={[styles.switchBtn, mode === 'reminder' && { backgroundColor: colors.ink }]}
+              onPress={() => setMode('reminder')}
+            >
+              <Text style={[styles.switchText, { color: mode === 'reminder' ? colors.bg : colors.ink }]}>Lembrete</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
               style={[styles.switchBtn, mode === 'event' && { backgroundColor: colors.ink }]}
               onPress={() => setMode('event')}
             >
-              <Text style={[styles.switchText, { color: mode === 'event' ? colors.bg : colors.ink }]}>Compromisso</Text>
+              <Text style={[styles.switchText, { color: mode === 'event' ? colors.bg : colors.ink }]}>Evento</Text>
             </TouchableOpacity>
           </View>
 
@@ -120,7 +148,31 @@ export const QuickAddPlanSheet: React.FC<QuickAddPlanSheetProps> = ({
             />
           </View>
 
-          {mode === 'task' ? (
+          {mode === 'reminder' ? (
+            <View style={{ gap: 6 }}>
+              <Text style={[styles.label, { color: colors.muted }]}>Repetir</Text>
+              <View style={[styles.chipsRow, { flexWrap: 'wrap' }]}>
+                {REPEAT_OPTIONS.map((opt) => {
+                  const active = opt.id === repeat;
+                  return (
+                    <TouchableOpacity
+                      key={opt.id}
+                      style={[
+                        styles.chip,
+                        {
+                          backgroundColor: active ? colors.ink : colors.btn,
+                          borderColor: active ? colors.ink : colors.line,
+                        },
+                      ]}
+                      onPress={() => setRepeat(opt.id)}
+                    >
+                      <Text style={[styles.chipText, { color: active ? colors.bg : colors.ink }]}>{opt.label}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+          ) : mode === 'task' ? (
             <View style={{ gap: 6 }}>
               <Text style={[styles.label, { color: colors.muted }]}>Prioridade</Text>
               <View style={styles.chipsRow}>
@@ -175,7 +227,7 @@ export const QuickAddPlanSheet: React.FC<QuickAddPlanSheetProps> = ({
             disabled={!title.trim() || saving}
           >
             <Text style={[styles.saveText, { color: colors.bg }]}>
-              {saving ? 'Salvando...' : mode === 'task' ? 'Adicionar tarefa' : 'Adicionar compromisso'}
+              {saving ? 'Salvando...' : mode === 'task' ? 'Adicionar tarefa' : mode === 'reminder' ? 'Salvar lembrete' : 'Adicionar evento'}
             </Text>
           </TouchableOpacity>
         </View>

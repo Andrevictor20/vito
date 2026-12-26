@@ -101,3 +101,39 @@ func TestBuildPlansOverview_HolidayOverdueStaleAndNoDuplicates(t *testing.T) {
 		t.Fatalf("esperava ev_tmr em Em seguida, veio %+v", ov.UpNext)
 	}
 }
+
+func TestBuildPlansOverview_GoTimeFormatAndRecurringReminder(t *testing.T) {
+	db, err := database.Open(filepath.Join(t.TempDir(), "plans_tz.db"))
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	defer db.Close()
+
+	userID := "usr_plans_tz"
+	now := time.Date(2026, 12, 25, 23, 40, 0, 0, time.UTC)
+	nowStr := now.Format(time.RFC3339)
+	_, _ = db.Exec(`INSERT INTO users (id, email, name, password_hash, created_at, updated_at) VALUES (?, 't@v.com', 'Andre', 'h', ?, ?)`, userID, nowStr, nowStr)
+
+	// Tarefa criada com formato Go "2026-12-26 00:00:00 +0000 UTC" (nunca deve cair em Sem data e concluídas).
+	_, _ = db.Exec(`
+		INSERT INTO todos (id, user_id, title, status, priority, due_date, created_at, updated_at)
+		VALUES ('td_tmr', ?, 'Criar app bau', 'pending', 'medium', '2026-12-26 00:00:00 +0000 UTC', ?, ?)
+	`, userID, nowStr, nowStr)
+
+	// Lembrete recorrente (beber água a cada 30 min).
+	_, _ = db.Exec(`
+		INSERT INTO todos (id, user_id, title, status, priority, remind_repeat, created_at, updated_at)
+		VALUES ('rem_water', ?, 'Beber água', 'pending', 'low', 'every_30m', ?, ?)
+	`, userID, nowStr, nowStr)
+
+	ov, err := BuildPlansOverview(context.Background(), db, userID, now, now)
+	if err != nil {
+		t.Fatalf("BuildPlansOverview: %v", err)
+	}
+	if len(ov.UpNext) != 1 || ov.UpNext[0].Title != "Criar app bau" {
+		t.Fatalf("esperava 'Criar app bau' em Em seguida, veio UpNext=%+v Backlog=%+v", ov.UpNext, ov.BacklogAndDone)
+	}
+	if len(ov.Today) != 1 || ov.Today[0].Kind != "reminder" || ov.Today[0].Subtitle != "A cada 30 min" {
+		t.Fatalf("esperava lembrete recorrente em Hoje, veio %+v", ov.Today)
+	}
+}

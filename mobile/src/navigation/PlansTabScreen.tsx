@@ -143,6 +143,9 @@ export const PlansTabScreen: React.FC = () => {
       if (it.kind === 'holiday') {
         return { accent: colors.orange, tag: 'Feriado' };
       }
+      if (it.kind === 'reminder') {
+        return { accent: colors.teal, tag: 'Lembrete' };
+      }
       if (it.kind === 'task') {
         return it.is_overdue
           ? { accent: colors.red, tag: 'Atrasada' }
@@ -160,7 +163,7 @@ export const PlansTabScreen: React.FC = () => {
       }
       return { accent: colors.blue, tag: 'Evento' };
     },
-    [colors.acc, colors.blue, colors.orange, colors.purple, colors.red]
+    [colors.acc, colors.blue, colors.orange, colors.purple, colors.red, colors.teal]
   );
 
   const selectedDayNum = selectedDateObj.getDate();
@@ -446,7 +449,7 @@ export const PlansTabScreen: React.FC = () => {
               })
             )}
 
-            {/* Accordion discreto: Backlog e concluídas */}
+            {/* Accordion discreto: Sem data e concluídas */}
             <TouchableOpacity
               style={[styles.accordionHeader, { borderTopColor: colors.line }]}
               onPress={() => {
@@ -455,7 +458,7 @@ export const PlansTabScreen: React.FC = () => {
               }}
             >
               <Text style={[styles.accordionTitle, { color: colors.muted }]}>
-                Backlog e concluídas ({backlogItems.length})
+                Sem data e concluídas ({backlogItems.length})
               </Text>
               <ProtoUiIcon name={backlogOpen ? 'expand-less' : 'expand-more'} size={20} color={colors.muted} />
             </TouchableOpacity>

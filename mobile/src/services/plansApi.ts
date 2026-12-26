@@ -9,12 +9,14 @@ export interface PlansWeekDay {
 
 export interface PlansItem {
   id: string;
-  kind: 'event' | 'task' | 'holiday';
+  kind: 'event' | 'task' | 'holiday' | 'reminder';
   title: string;
   subtitle?: string;
   start_at?: string;
   end_at?: string;
   due_date?: string;
+  remind_at?: string;
+  remind_repeat?: string;
   priority?: string;
   status?: string;
   all_day?: boolean;
