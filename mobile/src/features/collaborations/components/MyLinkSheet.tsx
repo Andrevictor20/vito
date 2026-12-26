@@ -83,7 +83,7 @@ export const MyLinkSheet: React.FC<MyLinkSheetProps> = ({ visible, onClose, onUp
   const handleCopy = async () => {
     const h = (profile?.handle_normalized || handle).replace(/^@/, '');
     if (!h) return;
-    await Clipboard.setStringAsync(`https://vito.app/@${h}`);
+    await Clipboard.setStringAsync(`https://vito.rasppi.cloud/@${h}`);
     setFeedback('Link copiado.');
   };
 
@@ -129,7 +129,7 @@ export const MyLinkSheet: React.FC<MyLinkSheetProps> = ({ visible, onClose, onUp
                 <View style={styles.switchText}>
                   <Text style={[styles.switchTitle, { color: colors.ink }]}>Agendamento público</Text>
                   <Text style={[styles.switchSub, { color: colors.muted }]}>
-                    Permite que externos marquem via vito.app/@{handle || 'voce'}
+                    Permite que externos marquem via vito.rasppi.cloud/@{handle || 'voce'}
                   </Text>
                 </View>
                 <Switch value={publicBooking} onValueChange={setPublicBooking} />

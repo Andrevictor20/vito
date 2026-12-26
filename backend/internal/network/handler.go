@@ -341,7 +341,17 @@ func (h *Handler) HandlePublicPage(w http.ResponseWriter, r *http.Request) {
 	}
 	escName := html.EscapeString(p.DisplayName)
 	escHandle := html.EscapeString(p.HandleNormalized)
-	_, _ = w.Write([]byte(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>@` + escHandle + ` · Vito</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:-apple-system,system-ui,sans-serif;background:#0e0f12;color:#f5f6f8}.card{max-width:360px;width:90%;padding:28px;border-radius:20px;background:#17191f;border:1px solid #262a34;text-align:center}.h{font-size:20px;font-weight:700;margin:0 0 6px}.u{color:#9ca3af;font-size:14px;margin:0 0 18px}.p{display:inline-block;padding:6px 12px;border-radius:999px;background:#1f2937;color:#a5b4fc;font-size:12px;margin-bottom:20px}.btn{display:block;padding:12px;border-radius:12px;background:#6366f1;color:#fff;text-decoration:none;font-weight:600}</style></head><body><main class="card"><h1 class="h">` + escName + `</h1><p class="u">@` + escHandle + `</p><div class="p">` + bookingText + `</div><a class="btn" href="vito://network/connect/` + escHandle + `">Conectar no Vito</a></main></body></html>`))
+	initial := "V"
+	if r := []rune(strings.TrimSpace(p.DisplayName)); len(r) > 0 {
+		initial = html.EscapeString(strings.ToUpper(string(r[0])))
+	}
+	pillBg := "#e8f1ff"
+	pillFg := "#0a84ff"
+	if !p.PublicBookingEnabled {
+		pillBg = "rgba(17,24,39,0.06)"
+		pillFg = "#4b5563"
+	}
+	_, _ = w.Write([]byte(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>@` + escHandle + ` · Vito</title><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,sans-serif;background:radial-gradient(circle at 12% 10%,rgba(10,132,255,0.14),transparent 42%),radial-gradient(circle at 88% 88%,rgba(16,185,129,0.12),transparent 42%),#f4f6fa;color:#111827}.card{max-width:380px;width:100%;padding:32px 26px;border-radius:28px;background:rgba(255,255,255,0.74);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,0.92);box-shadow:0 16px 40px rgba(15,23,42,0.08);text-align:center}.av{width:64px;height:64px;border-radius:999px;background:#111827;color:#fff;font-size:24px;font-weight:700;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;box-shadow:0 8px 20px rgba(17,24,39,0.18)}.h{font-size:22px;font-weight:700;letter-spacing:-0.02em;margin:0 0 4px}.u{color:#6b7280;font-size:14px;margin:0 0 18px}.p{display:inline-flex;align-items:center;padding:7px 14px;border-radius:999px;background:` + pillBg + `;color:` + pillFg + `;font-size:12px;font-weight:600;margin-bottom:24px}.btn{display:block;padding:14px 18px;border-radius:999px;background:#111827;color:#fff;text-decoration:none;font-size:15px;font-weight:600;box-shadow:0 8px 20px rgba(17,24,39,0.16)}.foot{margin-top:16px;font-size:12px;color:#6b7280}</style></head><body><main class="card"><div class="av">` + initial + `</div><h1 class="h">` + escName + `</h1><p class="u">@` + escHandle + `</p><div class="p">` + bookingText + `</div><a class="btn" href="vito://network/connect/` + escHandle + `">Conectar no Vito</a></main><div class="foot">vito.rasppi.cloud</div></body></html>`))
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {

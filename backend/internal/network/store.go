@@ -375,17 +375,30 @@ func (s *Store) ListConnections(ctx context.Context, userID string) ([]Connectio
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 
-	out := make([]ConnectionView, 0)
+	type rawConn struct {
+		id, uA, uB, initBy, status, blockedBy, tA, tB, pA, pB, created, updated string
+	}
+	raws := make([]rawConn, 0)
 	for rows.Next() {
-		var id, uA, uB, initBy, status, blockedBy, tA, tB, pA, pB, created, updated string
-		if err := rows.Scan(&id, &uA, &uB, &initBy, &status, &blockedBy, &tA, &tB, &pA, &pB, &created, &updated); err != nil {
+		var rc rawConn
+		if err := rows.Scan(&rc.id, &rc.uA, &rc.uB, &rc.initBy, &rc.status, &rc.blockedBy, &rc.tA, &rc.tB, &rc.pA, &rc.pB, &rc.created, &rc.updated); err != nil {
 			continue
 		}
-		peerID, myTier, myPolStr := uB, tA, pA
-		if userID == uB {
-			peerID, myTier, myPolStr = uA, tB, pB
+		raws = append(raws, rc)
+	}
+	rowsErr := rows.Err()
+	_ = rows.Close()
+	if rowsErr != nil {
+		return nil, rowsErr
+	}
+
+	// Fecha rows antes de consultar perfis para evitar deadlock em pool readDB limitado (DB_READ_CONNS).
+	out := make([]ConnectionView, 0, len(raws))
+	for _, rc := range raws {
+		peerID, myTier, myPolStr := rc.uB, rc.tA, rc.pA
+		if userID == rc.uB {
+			peerID, myTier, myPolStr = rc.uA, rc.tB, rc.pB
 		}
 		var pol ConnectionPolicy
 		if err := json.Unmarshal([]byte(myPolStr), &pol); err != nil || myPolStr == "{}" {
@@ -393,14 +406,14 @@ func (s *Store) ListConnections(ctx context.Context, userID string) ([]Connectio
 		}
 		peer, _ := s.GetProfile(ctx, peerID)
 		view := ConnectionView{
-			ID:            id,
+			ID:            rc.id,
 			PeerUserID:    peerID,
-			InitiatedByMe: initBy == userID,
-			Status:        status,
+			InitiatedByMe: rc.initBy == userID,
+			Status:        rc.status,
 			MyTier:        myTier,
 			MyPolicy:      pol,
-			CreatedAt:     created,
-			UpdatedAt:     updated,
+			CreatedAt:     rc.created,
+			UpdatedAt:     rc.updated,
 		}
 		if peer != nil {
 			view.PeerHandle = peer.HandleNormalized
@@ -409,7 +422,7 @@ func (s *Store) ListConnections(ctx context.Context, userID string) ([]Connectio
 		}
 		out = append(out, view)
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 func (s *Store) getConnectionView(ctx context.Context, userID, connID string) (*ConnectionView, error) {

@@ -77,11 +77,11 @@ export function FeedCard({
 
       <View style={styles.actionsRow}>
         <TouchableOpacity
-          style={[styles.primaryBtn, { backgroundColor: icon.fg }]}
+          style={[styles.primaryBtn, { backgroundColor: colors.ink }]}
           onPress={() => onPrimaryAction(item)}
           accessibilityRole="button"
         >
-          <Text style={styles.primaryBtnText}>{primaryLabel}</Text>
+          <Text style={[styles.primaryBtnText, { color: colors.bg }]}>{primaryLabel}</Text>
         </TouchableOpacity>
 
         <TouchableOpacity

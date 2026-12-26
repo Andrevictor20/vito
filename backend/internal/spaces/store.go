@@ -140,7 +140,6 @@ func (s *Store) ListForUser(ctx context.Context, userID string) ([]Space, error)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 
 	out := make([]Space, 0)
 	for rows.Next() {
@@ -148,10 +147,19 @@ func (s *Store) ListForUser(ctx context.Context, userID string) ([]Space, error)
 		if err := rows.Scan(&sp.ID, &sp.Slug, &sp.OwnerID, &sp.Kind, &sp.Title, &sp.Visibility, &sp.StateJSON, &sp.StateVersion, &sp.UpdatedAt); err != nil {
 			continue
 		}
-		sp.Members, _ = s.listMembers(ctx, sp.ID)
 		out = append(out, sp)
 	}
-	return out, rows.Err()
+	rowsErr := rows.Err()
+	_ = rows.Close()
+	if rowsErr != nil {
+		return nil, rowsErr
+	}
+
+	// Fecha rows antes de consultar membros para evitar deadlock em pool readDB limitado (DB_READ_CONNS).
+	for i := range out {
+		out[i].Members, _ = s.listMembers(ctx, out[i].ID)
+	}
+	return out, nil
 }
 
 func (s *Store) listMembers(ctx context.Context, spaceID string) ([]SpaceMember, error) {

@@ -11,7 +11,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../../../context/ThemeContext';
-import { AmbientGlassWash, VitoGlassSurface } from '../../../components/glass';
+import {
+  AmbientGlassWash,
+  LiquidSegmentedControl,
+  VitoGlassSurface,
+} from '../../../components/glass';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { ApiClient } from '../../../services/api/client';
 import { FeedCard } from '../components/FeedCard';
@@ -118,22 +122,12 @@ export function FeedScreen({ client, onBack, onOpenChat }: FeedScreenProps) {
         />
       </VitoGlassSurface>
 
-      <View style={styles.chipsRow}>
-        {FEED_FILTERS.map((f) => {
-          const active = f.key === filter;
-          return (
-            <TouchableOpacity
-              key={f.key}
-              style={[
-                styles.chip,
-                { backgroundColor: active ? colors.blue : colors.bg },
-              ]}
-              onPress={() => setFilter(f.key)}
-            >
-              <Text style={[styles.chipText, { color: active ? '#FFFFFF' : colors.ink }]}>{f.label}</Text>
-            </TouchableOpacity>
-          );
-        })}
+      <View style={styles.segmentWrap}>
+        <LiquidSegmentedControl
+          value={filter}
+          onChange={(id) => setFilter(id as typeof filter)}
+          options={FEED_FILTERS.map((f) => ({ id: f.key, label: f.label }))}
+        />
       </View>
 
       {banner && (
@@ -161,7 +155,7 @@ export function FeedScreen({ client, onBack, onOpenChat }: FeedScreenProps) {
           loading ? (
             <ActivityIndicator style={styles.emptyState} color={colors.blue} />
           ) : (
-            <VitoGlassSurface variant="card" borderRadius={22} style={[styles.emptyCard, { backgroundColor: colors.bg }]}>
+            <VitoGlassSurface variant="card" borderRadius={22} style={styles.emptyCard}>
               <View style={[styles.emptyIcon, { backgroundColor: colors.blueBg }]}>
                 <ProtoUiIcon name="auto-awesome" size={20} color={colors.blue} />
               </View>
@@ -189,8 +183,9 @@ const styles = StyleSheet.create({
   topRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4, gap: 12 },
   backBtn: { width: 38, height: 38, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   titleCol: { flex: 1 },
-  heading: { fontSize: 24, fontWeight: '700', letterSpacing: -0.3 },
-  subheading: { fontSize: 12, marginTop: 1 },
+  heading: { fontSize: 28, fontWeight: '700', letterSpacing: -0.5 },
+  subheading: { fontSize: 13, marginTop: 1 },
+  segmentWrap: { paddingHorizontal: 16, marginTop: 12, marginBottom: 8 },
   calibrateRow: {
     flexDirection: 'row',
     alignItems: 'center',
