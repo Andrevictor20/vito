@@ -15,8 +15,8 @@ import {
 import * as Clipboard from 'expo-clipboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../context/ThemeContext';
+import { VitoGlassSurface } from '../../../components/glass';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
-import { PressableScale } from '../../../theme/vitoMotion';
 import { MyLinkSheet } from './MyLinkSheet';
 import { NetworkTabContent } from './NetworkTabContent';
 import { styles } from './CollaborationsModal.styles';
@@ -243,33 +243,64 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
     ? Math.max((StatusBar.currentHeight || 0) + 12, insets.top + 8, 36)
     : Math.max(insets.top + 8, 16);
 
+  const spaceAccent = (kind: Space['kind']) => {
+    if (kind === 'trip') return { bg: colors.tealBg, fg: colors.teal };
+    if (kind === 'goal') return { bg: colors.purpleBg, fg: colors.purple };
+    if (kind === 'booking') return { bg: colors.greenBg, fg: colors.acc };
+    return { bg: colors.blueBg, fg: colors.blue };
+  };
+
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <View style={[styles.container, { backgroundColor: colors.bg }]}>
-        <View style={[styles.header, { borderBottomColor: colors.line, paddingTop: topPad }]}>
-          <Text style={[styles.title, { color: colors.ink }]}>Colaborações</Text>
+      <View style={[styles.container, { backgroundColor: colors.page }]}>
+        <View style={[styles.header, { paddingTop: topPad }]}>
+          <View style={styles.headerLeft}>
+            <Text style={[styles.title, { color: colors.ink }]}>Colaborações</Text>
+            <Text style={[styles.subtitle, { color: colors.muted }]}>Rede Vito, encontros e artefatos</Text>
+          </View>
           <View style={styles.headerActions}>
-            <PressableScale
+            <TouchableOpacity
               onPress={() => setMyLinkVisible(true)}
-              style={[styles.linkBtn, { borderColor: colors.line, backgroundColor: colors.surface }]}
+              activeOpacity={0.85}
+              style={[styles.linkBtn, { backgroundColor: colors.blueBg }]}
               accessibilityLabel="Configurar Meu link"
             >
-              <Text style={[styles.linkBtnText, { color: colors.ink }]}>Meu link</Text>
-            </PressableScale>
-            <TouchableOpacity onPress={onClose} accessibilityLabel="Fechar Colaborações" style={styles.closeBtn}>
-              <ProtoUiIcon name="close" size={22} color={colors.muted} />
+              <ProtoUiIcon name="link" size={14} color={colors.blue} />
+              <Text style={[styles.linkBtnText, { color: colors.blue }]}>Meu link</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={onClose}
+              accessibilityLabel="Fechar Colaborações"
+              style={[styles.closeBtn, { backgroundColor: colors.bg }]}
+            >
+              <ProtoUiIcon name="close" size={20} color={colors.ink} />
             </TouchableOpacity>
           </View>
         </View>
 
-        <View style={[styles.segment, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+        <View style={styles.statsRow}>
+          <View style={[styles.statPill, { backgroundColor: colors.blueBg }]}>
+            <Text style={[styles.statValue, { color: colors.blue }]}>{activeSpaces.length}</Text>
+            <Text style={[styles.statLabel, { color: colors.blue }]}>Ativas</Text>
+          </View>
+          <View style={[styles.statPill, { backgroundColor: colors.orangeBg }]}>
+            <Text style={[styles.statValue, { color: colors.orange }]}>{negotiations.length}</Text>
+            <Text style={[styles.statLabel, { color: colors.orange }]}>Encontros</Text>
+          </View>
+          <View style={[styles.statPill, { backgroundColor: colors.greenBg }]}>
+            <Text style={[styles.statValue, { color: colors.acc }]}>{acceptedConns.length}</Text>
+            <Text style={[styles.statLabel, { color: colors.acc }]}>Conexões</Text>
+          </View>
+        </View>
+
+        <View style={[styles.segment, { backgroundColor: colors.btn }]}>
           {(['active', 'network'] as const).map((t) => {
             const active = tab === t;
             return (
               <TouchableOpacity
                 key={t}
                 onPress={() => setTab(t)}
-                style={[styles.segBtn, active && { backgroundColor: colors.surface }]}
+                style={[styles.segBtn, active && { backgroundColor: colors.bg }]}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: active }}
               >
@@ -282,13 +313,13 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
         </View>
 
         {toast && (
-          <View style={[styles.toast, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-            <Text style={[styles.toastText, { color: colors.ink }]}>{toast}</Text>
+          <View style={[styles.toast, { backgroundColor: colors.ink }]}>
+            <Text style={[styles.toastText, { color: colors.bg }]}>{toast}</Text>
           </View>
         )}
 
         {loading ? (
-          <ActivityIndicator color={colors.accent} style={styles.loader} />
+          <ActivityIndicator color={colors.blue} style={styles.loader} />
         ) : (
           <ScrollView
             contentContainerStyle={styles.scroll}
@@ -296,7 +327,7 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
               <RefreshControl
                 refreshing={refreshing}
                 onRefresh={() => loadAll(true)}
-                tintColor={colors.accent}
+                tintColor={colors.blue}
               />
             )}
           >
@@ -306,118 +337,174 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
                   <Text style={[styles.sectionTitle, { color: colors.muted }]}>Negociações Vito ↔ Vito</Text>
                 </View>
                 {negotiations.length === 0 ? (
-                  <Text style={[styles.empty, { color: colors.muted }]}>Nenhuma negociação em andamento.</Text>
-                ) : (
-                  negotiations.map((neg) => (
-                    <View key={neg.id} style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-                      <Text style={[styles.cardTitle, { color: colors.ink }]}>{neg.topic}</Text>
-                      <Text style={[styles.cardSub, { color: colors.muted }]}>
-                        Status: {neg.status === 'confirmed' ? 'Confirmada' : neg.status === 'awaiting_approval' ? 'Aguardando aprovação' : neg.status === 'declined' ? 'Recusada' : 'Em aberto'} · Rodada {neg.round_count}/4
-                      </Text>
-                      {neg.selected_slot && (
-                        <Text style={[styles.cardSub, { color: colors.accent }]}>
-                          Horário: {new Date(neg.selected_slot.start).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}
-                        </Text>
-                      )}
-                      {neg.status === 'awaiting_approval' && (
-                        <View style={styles.rowBtns}>
-                          <PressableScale onPress={() => handleApproveNeg(neg.id)} style={[styles.btnPrimary, { backgroundColor: colors.ink }]}>
-                            <Text style={[styles.btnPrimaryText, { color: colors.bg }]}>Confirmar</Text>
-                          </PressableScale>
-                          <PressableScale onPress={() => handleDeclineNeg(neg.id)} style={[styles.btnGhost, { borderColor: colors.line }]}>
-                            <Text style={[styles.btnGhostText, { color: colors.muted }]}>Recusar</Text>
-                          </PressableScale>
-                        </View>
-                      )}
+                  <VitoGlassSurface variant="card" borderRadius={22} style={[styles.emptyCard, { backgroundColor: colors.bg }]}>
+                    <View style={[styles.iconTile, { backgroundColor: colors.orangeBg }]}>
+                      <ProtoUiIcon name="calendar-today" size={18} color={colors.orange} />
                     </View>
-                  ))
+                    <Text style={[styles.emptyTitle, { color: colors.ink }]}>Nenhum encontro pendente</Text>
+                    <Text style={[styles.emptySub, { color: colors.muted }]}>
+                      Toque em Marcar encontro em uma conexão na aba Rede.
+                    </Text>
+                  </VitoGlassSurface>
+                ) : (
+                  negotiations.map((neg) => {
+                    const isConf = neg.status === 'confirmed';
+                    const isWait = neg.status === 'awaiting_approval';
+                    const pill = isConf
+                      ? { bg: colors.greenBg, fg: colors.acc, label: 'Confirmada' }
+                      : isWait
+                        ? { bg: colors.orangeBg, fg: colors.orange, label: 'Aguardando aprovação' }
+                        : { bg: colors.redBg, fg: colors.red, label: 'Recusada' };
+                    return (
+                      <VitoGlassSurface key={neg.id} variant="card" borderRadius={22} style={[styles.card, { backgroundColor: colors.bg }]}>
+                        <View style={styles.cardRow}>
+                          <View style={[styles.iconTile, { backgroundColor: pill.bg }]}>
+                            <ProtoUiIcon name="calendar-today" size={18} color={pill.fg} />
+                          </View>
+                          <View style={styles.cardInfo}>
+                            <Text style={[styles.cardTitle, { color: colors.ink }]}>{neg.topic}</Text>
+                            <Text style={[styles.cardSub, { color: colors.muted }]}>Rodada {neg.round_count}/4 · Double Opt-In</Text>
+                          </View>
+                        </View>
+                        <View style={[styles.statusPill, { backgroundColor: pill.bg }]}>
+                          <Text style={[styles.statusPillText, { color: pill.fg }]}>{pill.label}</Text>
+                        </View>
+                        {neg.selected_slot && (
+                          <View style={[styles.slotRow, { backgroundColor: colors.blueBg }]}>
+                            <ProtoUiIcon name="schedule" size={15} color={colors.blue} />
+                            <Text style={[styles.slotText, { color: colors.blue }]}>
+                              {new Date(neg.selected_slot.start).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}
+                            </Text>
+                          </View>
+                        )}
+                        {isWait && (
+                          <View style={styles.rowBtns}>
+                            <TouchableOpacity onPress={() => handleApproveNeg(neg.id)} style={[styles.btnPrimary, { backgroundColor: colors.acc }]}>
+                              <Text style={[styles.btnPrimaryText, { color: '#FFFFFF' }]}>Confirmar</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity onPress={() => handleDeclineNeg(neg.id)} style={[styles.btnGhost, { backgroundColor: colors.redBg }]}>
+                              <Text style={[styles.btnGhostText, { color: colors.red }]}>Recusar</Text>
+                            </TouchableOpacity>
+                          </View>
+                        )}
+                      </VitoGlassSurface>
+                    );
+                  })
                 )}
 
-                <View style={[styles.sectionHeader, { marginTop: 18 }]}>
+                <View style={[styles.sectionHeader, { marginTop: 10 }]}>
                   <Text style={[styles.sectionTitle, { color: colors.muted }]}>Colaborações ativas</Text>
-                  <TouchableOpacity onPress={() => setCreatingPoll((v) => !v)}>
-                    <Text style={[styles.linkInline, { color: colors.accent }]}>{creatingPoll ? 'Cancelar' : 'Nova votação'}</Text>
+                  <TouchableOpacity
+                    onPress={() => setCreatingPoll((v) => !v)}
+                    style={[styles.sectionActionPill, { backgroundColor: colors.blueBg }]}
+                  >
+                    <Text style={[styles.sectionActionText, { color: colors.blue }]}>{creatingPoll ? 'Cancelar' : '+ Nova votação'}</Text>
                   </TouchableOpacity>
                 </View>
 
                 {creatingPoll && (
-                  <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+                  <VitoGlassSurface variant="card" borderRadius={22} style={[styles.card, { backgroundColor: colors.bg }]}>
                     <TextInput
                       value={pollTitle}
                       onChangeText={setPollTitle}
                       placeholder="Ex.: Jantar de sexta"
                       placeholderTextColor={colors.muted}
-                      style={[styles.input, { color: colors.ink, borderColor: colors.line, backgroundColor: colors.surface }]}
+                      style={[styles.input, { color: colors.ink, backgroundColor: colors.surf }]}
                     />
-                    <PressableScale onPress={handleCreatePoll} style={[styles.btnPrimary, { backgroundColor: colors.ink, marginTop: 8 }]}>
-                      <Text style={[styles.btnPrimaryText, { color: colors.bg }]}>Criar colaboração</Text>
-                    </PressableScale>
-                  </View>
+                    <TouchableOpacity onPress={handleCreatePoll} style={[styles.btnPrimary, { backgroundColor: colors.blue, marginTop: 10 }]}>
+                      <Text style={[styles.btnPrimaryText, { color: '#FFFFFF' }]}>Criar colaboração</Text>
+                    </TouchableOpacity>
+                  </VitoGlassSurface>
                 )}
 
                 {activeSpaces.length === 0 ? (
-                  <Text style={[styles.empty, { color: colors.muted }]}>Nenhuma colaboração ativa ainda.</Text>
+                  <VitoGlassSurface variant="card" borderRadius={22} style={[styles.emptyCard, { backgroundColor: colors.bg }]}>
+                    <View style={[styles.iconTile, { backgroundColor: colors.blueBg }]}>
+                      <ProtoUiIcon name="groups" size={18} color={colors.blue} />
+                    </View>
+                    <Text style={[styles.emptyTitle, { color: colors.ink }]}>Nenhuma colaboração ativa</Text>
+                    <Text style={[styles.emptySub, { color: colors.muted }]}>
+                      Crie uma votação acima ou peça no chat um roteiro de viagem ou página interativa.
+                    </Text>
+                  </VitoGlassSurface>
                 ) : (
                   activeSpaces.map((sp) => {
+                    const ac = spaceAccent(sp.kind);
                     let parsed: { options?: string[]; votes?: Record<string, string[]> } = {};
                     try { parsed = JSON.parse(sp.state_json || '{}'); } catch { parsed = {}; }
                     return (
-                      <View key={sp.id} style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-                        <View style={styles.cardTopRow}>
-                          <Text style={[styles.cardTitle, { color: colors.ink, flex: 1 }]} numberOfLines={1}>{sp.title}</Text>
+                      <VitoGlassSurface key={sp.id} variant="card" borderRadius={22} style={[styles.card, { backgroundColor: colors.bg }]}>
+                        <View style={styles.cardRow}>
+                          <View style={[styles.iconTile, { backgroundColor: ac.bg }]}>
+                            <ProtoUiIcon name="auto-awesome" size={18} color={ac.fg} />
+                          </View>
+                          <View style={styles.cardInfo}>
+                            <Text style={[styles.cardTitle, { color: colors.ink }]} numberOfLines={1}>{sp.title}</Text>
+                            <Text style={[styles.cardSub, { color: colors.muted }]}>
+                              v{sp.state_version} · {(sp.members?.length ?? 1)} participante(s)
+                            </Text>
+                          </View>
                           <View style={styles.inlineActions}>
-                            <TouchableOpacity onPress={() => handleOpenSpace(sp.slug)}>
-                              <Text style={[styles.linkInline, { color: colors.ink }]}>Abrir</Text>
+                            <TouchableOpacity onPress={() => handleOpenSpace(sp.slug)} style={[styles.actionChip, { backgroundColor: ac.bg }]}>
+                              <Text style={[styles.actionChipText, { color: ac.fg }]}>Abrir</Text>
                             </TouchableOpacity>
-                            <TouchableOpacity onPress={() => Clipboard.setStringAsync(`https://vito.rasppi.cloud/s/${sp.slug}`).then(() => showToast('Link copiado.'))}>
-                              <Text style={[styles.linkInline, { color: colors.accent }]}>Copiar</Text>
+                            <TouchableOpacity
+                              onPress={() => Clipboard.setStringAsync(`https://vito.rasppi.cloud/s/${sp.slug}`).then(() => showToast('Link copiado.'))}
+                              style={[styles.actionChip, { backgroundColor: colors.surf }]}
+                            >
+                              <Text style={[styles.actionChipText, { color: colors.ink }]}>Copiar</Text>
                             </TouchableOpacity>
                           </View>
                         </View>
-                        <Text style={[styles.cardSub, { color: colors.muted }]}>
-                          v{sp.state_version} · {(sp.members?.length ?? 1)} participante(s)
-                        </Text>
                         {parsed.options && parsed.options.length > 0 && (
                           <View style={styles.voteRow}>
-                            {parsed.options.map((opt) => (
-                              <TouchableOpacity
-                                key={opt}
-                                onPress={() => handleVote(sp.slug, opt)}
-                                style={[styles.voteChip, { borderColor: colors.line, backgroundColor: colors.surface }]}
-                              >
-                                <Text style={[styles.voteChipText, { color: colors.ink }]}>
-                                  {opt} ({parsed.votes?.[opt]?.length ?? 0})
-                                </Text>
-                              </TouchableOpacity>
-                            ))}
+                            {parsed.options.map((opt) => {
+                              const count = parsed.votes?.[opt]?.length ?? 0;
+                              return (
+                                <TouchableOpacity
+                                  key={opt}
+                                  onPress={() => handleVote(sp.slug, opt)}
+                                  style={[styles.voteChip, { backgroundColor: count > 0 ? ac.bg : colors.surf }]}
+                                >
+                                  <Text style={[styles.voteChipText, { color: count > 0 ? ac.fg : colors.ink }]}>
+                                    {opt} ({count})
+                                  </Text>
+                                </TouchableOpacity>
+                              );
+                            })}
                           </View>
                         )}
-                      </View>
+                      </VitoGlassSurface>
                     );
                   })
                 )}
 
                 <TouchableOpacity
                   onPress={() => setShowPrivateArtifacts((v) => !v)}
-                  style={[styles.accordionHeader, { borderColor: colors.line }]}
+                  style={[styles.accordionHeader, { backgroundColor: colors.bg }]}
                 >
-                  <Text style={[styles.sectionTitle, { color: colors.muted }]}>
-                    Meus artefatos privados ({privateArtifacts.length})
-                  </Text>
+                  <View style={styles.accordionLeft}>
+                    <View style={[styles.iconTile, { backgroundColor: colors.purpleBg, width: 32, height: 32, borderRadius: 10 }]}>
+                      <ProtoUiIcon name="auto-awesome" size={16} color={colors.purple} />
+                    </View>
+                    <Text style={[styles.cardTitle, { color: colors.ink, fontSize: 14 }]}>
+                      Meus artefatos privados ({privateArtifacts.length})
+                    </Text>
+                  </View>
                   <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
                 </TouchableOpacity>
                 {showPrivateArtifacts && privateArtifacts.map((art) => (
-                  <View key={art.id} style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+                  <VitoGlassSurface key={art.id} variant="card" borderRadius={20} style={[styles.card, { backgroundColor: colors.bg }]}>
                     <View style={styles.cardTopRow}>
-                      <View style={{ flex: 1, paddingRight: 8 }}>
+                      <View style={styles.cardInfo}>
                         <Text style={[styles.cardTitle, { color: colors.ink }]} numberOfLines={1}>{art.title}</Text>
-                        <Text style={[styles.cardSub, { color: colors.muted }]}>Migrado · /s/{art.slug}</Text>
+                        <Text style={[styles.cardSub, { color: colors.muted }]}>/s/{art.slug}</Text>
                       </View>
-                      <TouchableOpacity onPress={() => handleOpenSpace(art.slug)}>
-                        <Text style={[styles.linkInline, { color: colors.accent }]}>Abrir</Text>
+                      <TouchableOpacity onPress={() => handleOpenSpace(art.slug)} style={[styles.actionChip, { backgroundColor: colors.purpleBg }]}>
+                        <Text style={[styles.actionChipText, { color: colors.purple }]}>Abrir</Text>
                       </TouchableOpacity>
                     </View>
-                  </View>
+                  </VitoGlassSurface>
                 ))}
               </>
             ) : (

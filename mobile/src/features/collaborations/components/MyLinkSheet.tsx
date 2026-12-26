@@ -90,7 +90,7 @@ export const MyLinkSheet: React.FC<MyLinkSheetProps> = ({ visible, onClose, onUp
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.backdrop}>
-        <View style={[styles.sheet, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+        <View style={[styles.sheet, { backgroundColor: colors.page }]}>
           <View style={styles.header}>
             <Text style={[styles.title, { color: colors.ink }]}>Meu link</Text>
             <TouchableOpacity onPress={onClose} accessibilityLabel="Fechar Meu link">
@@ -163,16 +163,16 @@ export const MyLinkSheet: React.FC<MyLinkSheetProps> = ({ visible, onClose, onUp
                 <TouchableOpacity
                   onPress={handleCopy}
                   activeOpacity={0.8}
-                  style={[styles.secondaryBtn, { borderColor: colors.line }]}
+                  style={[styles.secondaryBtn, { backgroundColor: colors.blueBg }]}
                 >
-                  <Text style={[styles.secondaryBtnText, { color: colors.ink }]}>Copiar link</Text>
+                  <Text style={[styles.secondaryBtnText, { color: colors.blue }]}>Copiar link</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={handleSave}
                   activeOpacity={0.8}
-                  style={[styles.primaryBtn, { backgroundColor: colors.ink }]}
+                  style={[styles.primaryBtn, { backgroundColor: colors.blue }]}
                 >
-                  <Text style={[styles.primaryBtnText, { color: colors.bg }]}>
+                  <Text style={[styles.primaryBtnText, { color: '#FFFFFF' }]}>
                     {saving ? 'Salvando...' : 'Salvar'}
                   </Text>
                 </TouchableOpacity>

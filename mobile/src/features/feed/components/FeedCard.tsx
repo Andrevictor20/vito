@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useTheme } from '../../../context/ThemeContext';
+import { VitoGlassSurface } from '../../../components/glass';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
+import { v5Radii } from '../../../theme/tokens';
 import { FeedItem } from '../types/feed';
 
 export interface FeedCardProps {
@@ -10,21 +13,6 @@ export interface FeedCardProps {
   onLike: (id: string) => void;
   onMute: (id: string) => void;
   onSnooze: (id: string, duration: '24h' | 'until_monday') => void;
-}
-
-function resolveIcon(iconKey: string): { name: string; bg: string; fg: string } {
-  switch (iconKey) {
-    case 'scissors_receipt':
-      return { name: 'receipt', bg: '#FDF3DC', fg: '#A36B00' };
-    case 'target_price':
-      return { name: 'target', bg: '#E3F5EC', fg: '#177245' };
-    case 'code_bracket':
-      return { name: 'code', bg: '#EAF0FD', fg: '#1F4FBF' };
-    case 'calendar_conflict':
-      return { name: 'calendar', bg: '#FBEAEA', fg: '#A62B2B' };
-    default:
-      return { name: 'sparkles', bg: '#EFEFF1', fg: '#18181B' };
-  }
 }
 
 function formatRelativeTime(iso: string): string {
@@ -44,38 +32,52 @@ export function FeedCard({
   onMute,
   onSnooze,
 }: FeedCardProps) {
+  const { colors } = useTheme();
   const [showMenu, setShowMenu] = useState(false);
   const [showProv, setShowProv] = useState(false);
-  const icon = resolveIcon(item.icon_key);
+  const icon = (() => {
+    switch (item.icon_key) {
+      case 'scissors_receipt':
+        return { name: 'receipt', bg: colors.orangeBg, fg: colors.orange };
+      case 'target_price':
+        return { name: 'target', bg: colors.greenBg, fg: colors.acc };
+      case 'code_bracket':
+        return { name: 'code', bg: colors.blueBg, fg: colors.blue };
+      case 'calendar_conflict':
+        return { name: 'calendar', bg: colors.redBg, fg: colors.red };
+      default:
+        return { name: 'auto-awesome', bg: colors.purpleBg, fg: colors.purple };
+    }
+  })();
   const primaryLabel =
     item.action_label || (item.kind === 'proactive_idea' ? 'Criar rotina' : 'Revisar');
 
   return (
-    <View style={styles.card}>
+    <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={[styles.card, { backgroundColor: colors.bg }]}>
       <View style={styles.header}>
         <View style={[styles.iconBox, { backgroundColor: icon.bg }]}>
           <ProtoUiIcon name={icon.name} size={18} color={icon.fg} />
         </View>
-        <Text style={styles.title} numberOfLines={2}>
+        <Text style={[styles.title, { color: colors.ink }]} numberOfLines={2}>
           {item.title}
         </Text>
       </View>
 
-      <Text style={styles.body}>{item.body_markdown}</Text>
+      <Text style={[styles.body, { color: colors.muted }]}>{item.body_markdown}</Text>
 
       {item.source_links.length > 0 && (
         <View style={styles.linksRow}>
           {item.source_links.slice(0, 2).map((lnk, idx) => (
-            <Text key={`${lnk.label}-${idx}`} style={styles.sourceLink}>
-              {lnk.label}
-            </Text>
+            <View key={`${lnk.label}-${idx}`} style={[styles.linkPill, { backgroundColor: colors.blueBg }]}>
+              <Text style={[styles.sourceLink, { color: colors.blue }]}>{lnk.label}</Text>
+            </View>
           ))}
         </View>
       )}
 
       <View style={styles.actionsRow}>
         <TouchableOpacity
-          style={styles.primaryBtn}
+          style={[styles.primaryBtn, { backgroundColor: icon.fg }]}
           onPress={() => onPrimaryAction(item)}
           accessibilityRole="button"
         >
@@ -83,113 +85,110 @@ export function FeedCard({
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={styles.secondaryBtn}
+          style={[styles.secondaryBtn, { backgroundColor: colors.surf }]}
           onPress={() => onDiscuss(item)}
           accessibilityRole="button"
         >
-          <Text style={styles.secondaryBtnText}>Discutir</Text>
+          <Text style={[styles.secondaryBtnText, { color: colors.ink }]}>Discutir</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={styles.iconAction}
+          style={[styles.iconAction, { backgroundColor: item.feedback_state === 'liked' ? colors.greenBg : colors.surf }]}
           onPress={() => onLike(item.id)}
           accessibilityLabel="Curtir"
         >
           <ProtoUiIcon
             name={item.feedback_state === 'liked' ? 'check' : 'plus'}
-            size={16}
-            color="#18181B"
+            size={15}
+            color={item.feedback_state === 'liked' ? colors.acc : colors.ink}
           />
         </TouchableOpacity>
 
         <View style={styles.spacer} />
 
         <TouchableOpacity onPress={() => setShowMenu((v) => !v)}>
-          <Text style={styles.lessText}>Menos disso</Text>
+          <Text style={[styles.lessText, { color: colors.muted }]}>Menos disso</Text>
         </TouchableOpacity>
       </View>
 
       {showMenu && (
         <View style={styles.snoozeBar}>
           <TouchableOpacity
-            style={styles.snoozePill}
+            style={[styles.snoozePill, { backgroundColor: colors.surf }]}
             onPress={() => {
               setShowMenu(false);
               onSnooze(item.id, '24h');
             }}
           >
-            <Text style={styles.snoozeText}>Pausar 24h</Text>
+            <Text style={[styles.snoozeText, { color: colors.ink }]}>Pausar 24h</Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={styles.snoozePill}
+            style={[styles.snoozePill, { backgroundColor: colors.surf }]}
             onPress={() => {
               setShowMenu(false);
               onSnooze(item.id, 'until_monday');
             }}
           >
-            <Text style={styles.snoozeText}>Até segunda</Text>
+            <Text style={[styles.snoozeText, { color: colors.ink }]}>Até segunda</Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.snoozePill, styles.mutePill]}
+            style={[styles.snoozePill, { backgroundColor: colors.redBg }]}
             onPress={() => {
               setShowMenu(false);
               onMute(item.id);
             }}
           >
-            <Text style={styles.muteText}>Silenciar tópico</Text>
+            <Text style={[styles.muteText, { color: colors.red }]}>Silenciar tópico</Text>
           </TouchableOpacity>
         </View>
       )}
 
       <View style={styles.metaRow}>
-        <Text style={styles.metaTime}>{formatRelativeTime(item.created_at)}</Text>
+        <Text style={[styles.metaTime, { color: colors.muted }]}>{formatRelativeTime(item.created_at)}</Text>
         <TouchableOpacity onPress={() => setShowProv((v) => !v)} accessibilityLabel="Proveniência">
-          <ProtoUiIcon name="info-outline" size={16} color="#71717A" />
+          <ProtoUiIcon name="info-outline" size={16} color={colors.muted} />
         </TouchableOpacity>
       </View>
 
       {showProv && (
-        <View style={styles.provBox}>
-          <Text style={styles.provText}>
+        <View style={[styles.provBox, { backgroundColor: colors.surf }]}>
+          <Text style={[styles.provText, { color: colors.muted }]}>
             Tópico: {item.topic} · Score: {item.score} · Origem:{' '}
             {String(item.provenance?.source || item.kind)}
           </Text>
         </View>
       )}
-    </View>
+    </VitoGlassSurface>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
+    borderRadius: v5Radii.card,
     padding: 16,
     marginBottom: 12,
-    borderWidth: 1,
-    borderColor: '#E4E4E7',
   },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 8 },
-  iconBox: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  title: { flex: 1, fontSize: 15, fontWeight: '600', color: '#18181B', lineHeight: 20 },
-  body: { fontSize: 14, color: '#3F3F46', lineHeight: 20, marginBottom: 8 },
-  linksRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 },
-  sourceLink: { fontSize: 13, color: '#2563EB', fontWeight: '500' },
+  iconBox: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  title: { flex: 1, fontSize: 15, fontWeight: '700', lineHeight: 20 },
+  body: { fontSize: 14, lineHeight: 20, marginBottom: 10 },
+  linksRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
+  linkPill: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
+  sourceLink: { fontSize: 12, fontWeight: '700' },
   actionsRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  primaryBtn: { backgroundColor: '#18181B', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 },
-  primaryBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
-  secondaryBtn: { backgroundColor: '#F4F4F5', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
-  secondaryBtnText: { color: '#18181B', fontSize: 13, fontWeight: '500' },
-  iconAction: { padding: 6 },
+  primaryBtn: { borderRadius: 999, paddingHorizontal: 15, paddingVertical: 8 },
+  primaryBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
+  secondaryBtn: { borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8 },
+  secondaryBtnText: { fontSize: 13, fontWeight: '600' },
+  iconAction: { width: 34, height: 34, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   spacer: { flex: 1 },
-  lessText: { fontSize: 12, color: '#71717A', fontWeight: '500' },
+  lessText: { fontSize: 12, fontWeight: '600' },
   snoozeBar: { flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap' },
-  snoozePill: { backgroundColor: '#F4F4F5', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
-  snoozeText: { fontSize: 12, color: '#18181B' },
-  mutePill: { backgroundColor: '#FEE2E2' },
-  muteText: { fontSize: 12, color: '#B91C1C', fontWeight: '500' },
+  snoozePill: { borderRadius: 999, paddingHorizontal: 11, paddingVertical: 6 },
+  snoozeText: { fontSize: 12, fontWeight: '600' },
+  muteText: { fontSize: 12, fontWeight: '700' },
   metaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 },
-  metaTime: { fontSize: 12, color: '#A1A1AA' },
-  provBox: { marginTop: 8, padding: 8, borderRadius: 10, backgroundColor: '#F4F4F5' },
-  provText: { fontSize: 12, color: '#52525B' },
+  metaTime: { fontSize: 12 },
+  provBox: { marginTop: 8, padding: 10, borderRadius: 12 },
+  provText: { fontSize: 12 },
 });
