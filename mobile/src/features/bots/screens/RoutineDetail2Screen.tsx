@@ -62,7 +62,7 @@ export function RoutineDetail2Screen({
       <View style={styles.header}>
         {onBack && (
           <TouchableOpacity onPress={onBack} style={styles.backBtn} accessibilityLabel="Voltar">
-            <ProtoUiIcon name="chevronLeft" size={22} color="#18181B" />
+            <ProtoUiIcon name="chevron-left" size={22} color="#18181B" />
           </TouchableOpacity>
         )}
       </View>

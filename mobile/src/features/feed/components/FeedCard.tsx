@@ -144,7 +144,7 @@ export function FeedCard({
       <View style={styles.metaRow}>
         <Text style={styles.metaTime}>{formatRelativeTime(item.created_at)}</Text>
         <TouchableOpacity onPress={() => setShowProv((v) => !v)} accessibilityLabel="Proveniência">
-          <ProtoUiIcon name="info" size={16} color="#71717A" />
+          <ProtoUiIcon name="info-outline" size={16} color="#71717A" />
         </TouchableOpacity>
       </View>
 

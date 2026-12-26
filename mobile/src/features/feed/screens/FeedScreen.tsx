@@ -77,7 +77,7 @@ export function FeedScreen({ client, onBack, onOpenChat }: FeedScreenProps) {
       <View style={styles.topRow}>
         {onBack && (
           <TouchableOpacity onPress={onBack} style={styles.backBtn} accessibilityLabel="Voltar">
-            <ProtoUiIcon name="chevronLeft" size={22} color="#18181B" />
+            <ProtoUiIcon name="chevron-left" size={22} color="#18181B" />
           </TouchableOpacity>
         )}
         <Text style={styles.heading}>Feed do Vito</Text>
@@ -98,7 +98,7 @@ export function FeedScreen({ client, onBack, onOpenChat }: FeedScreenProps) {
           onPress={() => void openPrefs()}
           accessibilityLabel="Preferências do feed"
         >
-          <ProtoUiIcon name="settings" size={18} color="#18181B" />
+          <ProtoUiIcon name="tune" size={18} color="#18181B" />
         </TouchableOpacity>
       </View>
 

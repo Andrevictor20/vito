@@ -47,9 +47,23 @@ export const BotActivityTab: React.FC<BotActivityTabProps> = ({
   const [expandedRunId, setExpandedRunId] = useState<string | null>(null);
   const runs = bot.runs ?? [];
   const hasAnyResult = runs.length > 0 || !!bot.last_structured || !!bot.last_run_at;
+  const lastAtMs = bot.last_run_at ? new Date(bot.last_run_at).getTime() : 0;
+  const staleHours =
+    bot.status === 'active' && lastAtMs > 0
+      ? Math.floor((Date.now() - lastAtMs) / (1000 * 60 * 60))
+      : 0;
+  const isStale = staleHours >= 48;
 
   return (
     <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      {isStale && (
+        <View style={styles.staleBanner}>
+          <ProtoUiIcon name="info-outline" size={16} color="#92400E" />
+          <Text style={styles.staleBannerText}>
+            Sem dados novos há {Math.floor(staleHours / 24)}d. Toque em "Executar agora" para atualizar.
+          </Text>
+        </View>
+      )}
       {/* Camada 1: Manchete visual do último resultado */}
       <RoutineLastResultCard bot={bot} runningNow={runningNow} onRunNow={onRunNow} />
 
@@ -166,6 +180,16 @@ export const BotActivityTab: React.FC<BotActivityTabProps> = ({
 
 const styles = StyleSheet.create({
   scrollContent: { padding: 16, paddingBottom: 110, gap: 12 },
+  staleBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#FEF3C7',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  staleBannerText: { flex: 1, fontFamily: 'Geist', fontSize: 12.5, color: '#92400E', lineHeight: 17 },
   heroActions: { flexDirection: 'row', gap: 8 },
   heroBtnFlex: { flex: 1 },
   primaryBtn: {
