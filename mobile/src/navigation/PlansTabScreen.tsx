@@ -24,6 +24,7 @@ import { useHomeDataContext } from './HomeDataProvider';
 import { AgendaWeekStrip } from '../features/calendar/components/AgendaWeekStrip';
 import { FullMonthCalendarView } from '../features/calendar/components/FullMonthCalendarView';
 import { QuickAddPlanSheet } from '../features/calendar/components/QuickAddPlanSheet';
+import { withHexAlpha } from '../features/finance/utils/financeHelpers';
 
 const WEEKDAY_LABELS = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
 
@@ -55,7 +56,7 @@ function formatDayBadge(iso?: string): { day: string; mon: string } {
 }
 
 export const PlansTabScreen: React.FC = () => {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const layout = useResponsiveLayout();
   const home = useHomeDataContext();
   const [selectedDateObj, setSelectedDateObj] = useState<Date>(() => new Date());
@@ -136,6 +137,31 @@ export const PlansTabScreen: React.FC = () => {
   const upNextItems = useMemo(() => filterItems(overview?.up_next), [filterItems, overview?.up_next]);
   const backlogItems = useMemo(() => filterItems(overview?.backlog_and_done), [filterItems, overview?.backlog_and_done]);
   const staleTop = overview?.stale_tasks?.[0] ?? null;
+
+  const getItemVisual = useCallback(
+    (it: PlansItem): { accent: string; tag: string } => {
+      if (it.kind === 'holiday') {
+        return { accent: colors.orange, tag: 'Feriado' };
+      }
+      if (it.kind === 'task') {
+        return it.is_overdue
+          ? { accent: colors.red, tag: 'Atrasada' }
+          : { accent: colors.acc, tag: 'Tarefa' };
+      }
+      const tl = it.title.toLowerCase();
+      if (tl.includes('aula') || tl.includes('estudo') || tl.includes('inglês') || tl.includes('ingles') || tl.includes('curso')) {
+        return { accent: colors.purple, tag: 'Estudo' };
+      }
+      if (tl.includes('foco') || tl.includes('reunião') || tl.includes('reuniao') || tl.includes('trabalho')) {
+        return { accent: colors.blue, tag: 'Foco' };
+      }
+      if (tl.includes('feriado') || tl.includes('ano novo') || tl.includes('natal')) {
+        return { accent: colors.orange, tag: 'Feriado' };
+      }
+      return { accent: colors.blue, tag: 'Evento' };
+    },
+    [colors.acc, colors.blue, colors.orange, colors.purple, colors.red]
+  );
 
   const selectedDayNum = selectedDateObj.getDate();
 
@@ -282,14 +308,23 @@ export const PlansTabScreen: React.FC = () => {
               </VitoGlassSurface>
             ) : (
               todayItems.map((it) => {
+                const vis = getItemVisual(it);
+                const tintBg = withHexAlpha(vis.accent, isDark ? 0.14 : 0.08);
+                const tagBg = withHexAlpha(vis.accent, isDark ? 0.24 : 0.14);
                 if (it.kind === 'holiday') {
                   return (
                     <View
                       key={it.id}
-                      style={[styles.holidayBar, { backgroundColor: colors.btn, borderColor: colors.orange }]}
+                      style={[
+                        styles.holidayBar,
+                        { backgroundColor: tintBg, borderColor: withHexAlpha(vis.accent, 0.35), borderLeftWidth: 3.5, borderLeftColor: vis.accent },
+                      ]}
                     >
-                      <ProtoUiIcon name="event" size={16} color={colors.orange} />
-                      <Text style={[styles.holidayText, { color: colors.ink }]}>{it.title}</Text>
+                      <ProtoUiIcon name="event" size={16} color={vis.accent} />
+                      <Text style={[styles.holidayText, { color: colors.ink, flex: 1 }]}>{it.title}</Text>
+                      <View style={[styles.tagPill, { backgroundColor: tagBg }]}>
+                        <Text style={[styles.tagPillText, { color: vis.accent }]}>{vis.tag}</Text>
+                      </View>
                     </View>
                   );
                 }
@@ -299,16 +334,33 @@ export const PlansTabScreen: React.FC = () => {
                       <Text style={[styles.eventTime, { color: colors.muted }]}>
                         {formatHourRange(it.start_at, it.end_at)}
                       </Text>
-                      <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.eventCard}>
-                        <Text style={[styles.itemTitle, { color: colors.ink }]} numberOfLines={1}>
-                          {it.title}
-                        </Text>
+                      <View
+                        style={[
+                          styles.eventCard,
+                          {
+                            backgroundColor: tintBg,
+                            borderColor: withHexAlpha(vis.accent, 0.28),
+                            borderWidth: StyleSheet.hairlineWidth,
+                            borderLeftWidth: 3.5,
+                            borderLeftColor: vis.accent,
+                            borderRadius: v5Radii.card,
+                          },
+                        ]}
+                      >
+                        <View style={styles.titleTagRow}>
+                          <Text style={[styles.itemTitle, { color: colors.ink, flex: 1 }]} numberOfLines={1}>
+                            {it.title}
+                          </Text>
+                          <View style={[styles.tagPill, { backgroundColor: tagBg }]}>
+                            <Text style={[styles.tagPillText, { color: vis.accent }]}>{vis.tag}</Text>
+                          </View>
+                        </View>
                         {!!it.subtitle && (
                           <Text style={[styles.itemSub, { color: colors.muted }]} numberOfLines={1}>
                             {it.subtitle}
                           </Text>
                         )}
-                      </VitoGlassSurface>
+                      </View>
                     </View>
                   );
                 }
@@ -317,15 +369,27 @@ export const PlansTabScreen: React.FC = () => {
                     key={it.id}
                     onPress={() => void handleTaskAction(it, 'complete')}
                   >
-                    <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.taskCard}>
-                      <ProtoUiIcon name="radio-button-unchecked" size={20} color={it.is_overdue ? colors.red : colors.muted} />
+                    <View
+                      style={[
+                        styles.taskCard,
+                        {
+                          backgroundColor: colors.surf,
+                          borderColor: withHexAlpha(vis.accent, 0.3),
+                          borderWidth: StyleSheet.hairlineWidth,
+                          borderLeftWidth: 3.5,
+                          borderLeftColor: vis.accent,
+                          borderRadius: v5Radii.card,
+                        },
+                      ]}
+                    >
+                      <ProtoUiIcon name="radio-button-unchecked" size={20} color={vis.accent} />
                       <Text style={[styles.itemTitle, { color: colors.ink, flex: 1 }]} numberOfLines={1}>
                         {it.title}
                       </Text>
-                      {it.is_overdue && (
-                        <Text style={[styles.overdueTag, { color: colors.red }]}>Atrasada</Text>
-                      )}
-                    </VitoGlassSurface>
+                      <View style={[styles.tagPill, { backgroundColor: tagBg }]}>
+                        <Text style={[styles.tagPillText, { color: vis.accent }]}>{vis.tag}</Text>
+                      </View>
+                    </View>
                   </TouchableOpacity>
                 );
               })
@@ -340,16 +404,36 @@ export const PlansTabScreen: React.FC = () => {
             ) : (
               upNextItems.map((it) => {
                 const badge = formatDayBadge(it.start_at || it.due_date);
+                const vis = getItemVisual(it);
+                const tagBg = withHexAlpha(vis.accent, isDark ? 0.24 : 0.14);
                 return (
-                  <VitoGlassSurface key={it.id} variant="card" borderRadius={v5Radii.card} style={styles.nextCard}>
-                    <View style={[styles.dayBadge, { backgroundColor: colors.btn }]}>
-                      <Text style={[styles.badgeDay, { color: colors.ink }]}>{badge.day}</Text>
-                      <Text style={[styles.badgeMon, { color: colors.muted }]}>{badge.mon}</Text>
+                  <View
+                    key={it.id}
+                    style={[
+                      styles.nextCard,
+                      {
+                        backgroundColor: colors.surf,
+                        borderColor: withHexAlpha(vis.accent, 0.26),
+                        borderWidth: StyleSheet.hairlineWidth,
+                        borderLeftWidth: 3.5,
+                        borderLeftColor: vis.accent,
+                        borderRadius: v5Radii.card,
+                      },
+                    ]}
+                  >
+                    <View style={[styles.dayBadge, { backgroundColor: tagBg }]}>
+                      <Text style={[styles.badgeDay, { color: vis.accent }]}>{badge.day}</Text>
+                      <Text style={[styles.badgeMon, { color: vis.accent }]}>{badge.mon}</Text>
                     </View>
                     <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text style={[styles.itemTitle, { color: colors.ink }]} numberOfLines={1}>
-                        {it.title}
-                      </Text>
+                      <View style={styles.titleTagRow}>
+                        <Text style={[styles.itemTitle, { color: colors.ink, flex: 1 }]} numberOfLines={1}>
+                          {it.title}
+                        </Text>
+                        <View style={[styles.tagPill, { backgroundColor: tagBg }]}>
+                          <Text style={[styles.tagPillText, { color: vis.accent }]}>{vis.tag}</Text>
+                        </View>
+                      </View>
                       {!!it.subtitle && (
                         <Text style={[styles.itemSub, { color: colors.muted }]} numberOfLines={1}>
                           {it.subtitle}
@@ -357,7 +441,7 @@ export const PlansTabScreen: React.FC = () => {
                       )}
                     </View>
                     <ProtoUiIcon name="chevron-right" size={20} color={colors.muted} />
-                  </VitoGlassSurface>
+                  </View>
                 );
               })
             )}
@@ -472,6 +556,13 @@ const styles = StyleSheet.create({
   itemTitle: { fontSize: 14, fontWeight: '600' },
   itemSub: { fontSize: 12, marginTop: 2 },
   overdueTag: { fontSize: 11, fontWeight: '700' },
+  titleTagRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  tagPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: v5Radii.pill,
+  },
+  tagPillText: { fontSize: 10, fontWeight: '700', letterSpacing: 0.2 },
   nextCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
   dayBadge: { width: 40, paddingVertical: 4, borderRadius: 10, alignItems: 'center' },
   badgeDay: { fontSize: 14, fontWeight: '700' },
