@@ -23,6 +23,7 @@ import { BehaviorScreen } from '../features/profile/screens/BehaviorScreen';
 import { VoiceSettingsScreen } from '../features/profile/screens/VoiceSettingsScreen';
 import { MemoryScreen } from '../features/profile/screens/MemoryScreen';
 import { VitoMemoryScreen } from '../features/profile/screens/VitoMemoryScreen';
+import { Plano05GlobalHosts } from '../components/ui/Plano05GlobalHosts';
 import type { RootStackParamList } from '../AppRoot';
 import type { StorePage } from './screensNav';
 
@@ -35,6 +36,7 @@ export type ScreensStackParamList = RootStackParamList & {
   behavior: undefined;
   voiceSettings: undefined;
   memory: { from?: 'profile' | 'behavior' } | undefined;
+  vitoMemory: undefined;
 };
 
 const Stack = createStackNavigator<ScreensStackParamList>();
@@ -122,6 +124,7 @@ export const RootNavigator: React.FC<RootNavigatorProps> = ({ serverUrl, onToggl
           </Stack.Screen>
         </Stack.Navigator>
         <CircularThemeRevealOverlay />
+        <Plano05GlobalHosts />
       </View>
     );
   }
@@ -172,6 +175,7 @@ export const RootNavigator: React.FC<RootNavigatorProps> = ({ serverUrl, onToggl
           <Stack.Screen name="vitoMemory" component={VitoMemoryScreen} />
         </Stack.Navigator>
         <CircularThemeRevealOverlay />
+        <Plano05GlobalHosts />
       </View>
     </HomeDataProvider>
   );

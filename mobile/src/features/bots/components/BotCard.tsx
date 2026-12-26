@@ -201,7 +201,7 @@ export const BotCard: React.FC<BotCardProps> = React.memo(({
               );
             })}
           <Text style={[styles.timeAgo, { color: colors.muted }]}>
-            {formatTimeAgoPt(bot.last_run_at)}
+            {bot.last_run_at ? `Checado ${formatTimeAgoPt(bot.last_run_at).toLowerCase()}` : 'Aguardando 1ª checagem'}
           </Text>
           {bot.quiet && (
             <View style={[styles.channelBadge, { backgroundColor: colors.surf }]}>

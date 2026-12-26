@@ -192,7 +192,7 @@ export function normalizeBot(raw: unknown): Bot {
     apps: Array.from(appSet),
     last_line: asString(r.last_line) || asString(lastObj?.summary) || undefined,
     last_run_at:
-      asString(r.last_run_at) || asString(lastObj?.at) || asString(r.last_checked_at) || undefined,
+      asString(r.last_checked_at) || asString(r.last_run_at) || asString(lastObj?.at) || undefined,
     last_structured:
       (lastObj?.structured && typeof lastObj.structured === 'object'
         ? (lastObj.structured as Bot['last_structured'])

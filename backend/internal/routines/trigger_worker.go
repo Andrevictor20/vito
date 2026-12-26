@@ -39,7 +39,19 @@ func isScheduledReminderOrBrief(t *domain.Trigger) bool {
 		return false
 	}
 	ct := strings.ToLower(strings.TrimSpace(string(t.ConditionType)))
-	return ct == "reminder" || ct == "scheduled"
+	if ct == "reminder" || ct == "scheduled" {
+		return true
+	}
+	freq := strings.ToLower(strings.TrimSpace(string(t.Frequency)))
+	if strings.Contains(freq, "min") || freq == "hourly" || freq == "daily" {
+		title := strings.ToLower(t.Title)
+		if strings.Contains(title, "água") || strings.Contains(title, "agua") ||
+			strings.Contains(title, "hidrata") || strings.Contains(title, "lembrete") ||
+			strings.Contains(title, "resumo") || strings.Contains(title, "controle de gastos") {
+			return true
+		}
+	}
+	return false
 }
 
 // PushDispatcher desacopla o envio de push do worker (testabilidade).
@@ -330,9 +342,9 @@ func (w *TriggerWorker) CheckAndEvaluateTriggers(now time.Time) (int, error) {
 			}
 			continue
 		}
-		// Portão de deduplicação pré-IA: sem fatos novos, só atualiza a
-		// próxima checagem — economiza a chamada de IA (§9.3).
-		if w.deltaFetcher != nil {
+		// Portão de deduplicação pré-IA: apenas para radares de mudança externa (web/RSS).
+		// Lembretes e rotinas agendadas (ex.: beber água, resumo diário) NUNCA são pulados por deltaFetcher.
+		if w.deltaFetcher != nil && !isScheduledReminderOrBrief(&t) {
 			fetchCtx, fetchCancel := context.WithTimeout(context.Background(), 15*time.Second)
 			fresh, all, fetchErr := w.deltaFetcher(fetchCtx, &t)
 			fetchCancel()
@@ -370,11 +382,12 @@ func (w *TriggerWorker) CheckAndEvaluateTriggers(now time.Time) (int, error) {
 		}
 
 		// Portão anti-spam (Fase 0): condição falsa ou confiança baixa não
-		// geram log visível nem push — só avançam a próxima checagem.
+		// geram push para radares condicionais — mas avançam next_check_at e atualizam last_checked_at.
+		// Lembretes e rotinas agendadas sempre notificam no horário.
 		sig := parseEvalSignal(payload)
-		if evalErr == nil && !sig.allowsNotify() {
+		if evalErr == nil && !isScheduledReminderOrBrief(&t) && !sig.allowsNotify() {
 			nextCheck := CalculateNextCheck(t.ScheduledTime, t.Frequency, now, loc)
-			_ = w.triggerRepo.UpdateRunResult(t.ID, t.CurrentValue, t.Status, "skipped", now.UTC(), &nextCheck)
+			_ = w.triggerRepo.UpdateRunResult(t.ID, t.CurrentValue, t.Status, "no_change", now.UTC(), &nextCheck)
 			continue
 		}
 
@@ -423,11 +436,18 @@ func (w *TriggerWorker) CheckAndEvaluateTriggers(now time.Time) (int, error) {
 				}
 				if _, pushErr := w.notifSvc.SendPushToUser(t.UserID, pushTitle, summary, priority, pushData); pushErr != nil {
 					log.Printf("[TriggerWorker] Erro ao enviar push do disparador %s: %v", t.ID, pushErr)
+					runStatus = "push_error"
+				} else {
+					runStatus = "push_sent"
 				}
 				_ = w.triggerRepo.UpdateLastNotifiedAt(t.ID, now.UTC())
 				if w.proactiveNotifier != nil {
 					_ = w.proactiveNotifier(context.Background(), t.UserID, t.ID, pushTitle, summary)
 				}
+			} else if cooldown {
+				runStatus = "suppressed_cooldown"
+			} else {
+				runStatus = "suppressed_gatekeeper"
 			}
 		} else if evalErr == nil && w.proactiveNotifier != nil && t.UserID != "" {
 			_ = w.proactiveNotifier(context.Background(), t.UserID, t.ID, fmt.Sprintf("Rotina: %s", t.Title), summary)

@@ -37,3 +37,21 @@ export function buildHomeWidgetSnapshot(items: WidgetCandidateItem[]): HomeWidge
     deepLinkVoice: 'vito://chat?mode=voice',
   };
 }
+
+/**
+ * Sincroniza o snapshot do Widget 4x2 nativo no Android (SharedPreferences + AppWidgetManager).
+ * No-op seguro em Web, Node e builds sem módulo nativo.
+ */
+export function syncHomeWidgetSnapshot(items: WidgetCandidateItem[]): HomeWidgetSnapshot {
+  const snap = buildHomeWidgetSnapshot(items);
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const rn = require('react-native') as {
+      NativeModules?: { VitoWidgetModule?: { updateSnapshot?: (h: string, s: string) => void } };
+    };
+    rn.NativeModules?.VitoWidgetModule?.updateSnapshot?.(snap.headline, snap.subtitle);
+  } catch {
+    // Ambiente sem React Native (testes Node / Web)
+  }
+  return snap;
+}
