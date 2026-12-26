@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { fetchRecurringBills, type RecurringBillItem } from '../../../../services/recurringBillsApi';
 import { tokens, tabularNumbers } from '../../../../theme/tokens';
 import { useTheme } from '../../../../context/ThemeContext';
 import { AnimatedProgressBar, CountUpText, StaggerItem } from '../../../../theme/vitoMotion';
@@ -37,7 +38,31 @@ export const SubscriptionsSubView: React.FC<SubscriptionsSubViewProps> = ({
   onOpenBills,
 }) => {
   const { colors, isDark } = useTheme();
-  const subs = summary.subscriptions;
+  const [recurring, setRecurring] = useState<RecurringBillItem[]>([]);
+
+  useEffect(() => {
+    void fetchRecurringBills()
+      .then((res) => setRecurring(Array.isArray(res?.items) ? res.items : []))
+      .catch(() => {});
+  }, []);
+
+  const subs = useMemo(() => {
+    const merged = [...summary.subscriptions];
+    const seen = new Set(merged.map((s) => getSubscriptionName(s).trim().toLowerCase()));
+    for (const r of recurring) {
+      if (r.status === 'dismissed' || r.status === 'paused') continue;
+      const key = r.name.trim().toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      merged.push({
+        id: r.id,
+        merchant_name: r.name,
+        amount: r.expected_amount_cents / 100,
+        frequency: 'monthly',
+      });
+    }
+    return merged;
+  }, [summary.subscriptions, recurring]);
   const total = subs.reduce((acc, s) => acc + (s.amount || 0), 0);
   const priceIncreases = subs.filter(hasSubscriptionIncrease).length;
 
@@ -82,7 +107,7 @@ export const SubscriptionsSubView: React.FC<SubscriptionsSubViewProps> = ({
 
       <StaggerItem index={1}>
         <View style={styles.secHeader}>
-          <Text style={[styles.secTitle, { color: colors.ink }]}>Serviços</Text>
+          <Text style={[styles.secTitle, { color: colors.ink }]}>Assinaturas e contas recorrentes</Text>
         </View>
 
       {subs.length === 0 ? (
