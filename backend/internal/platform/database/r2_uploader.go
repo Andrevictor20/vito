@@ -25,7 +25,7 @@ type R2UploaderConfig struct {
 	Endpoint        string // opcional (usado em testes)
 }
 
-// R2Uploader envia snapshots `.db.enc` criptografados para o bucket R2 (ex.: vito-backups).
+// R2Uploader envia snapshots `.db.enc` criptografados para o bucket Cloudflare R2 (ex.: vito-backups, retenção 30d).
 type R2Uploader struct {
 	cfg    R2UploaderConfig
 	client *http.Client
