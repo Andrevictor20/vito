@@ -284,6 +284,56 @@ func (r *Routines2Repo) GetRoutine(ctx context.Context, userID, id string) (*Rou
 	return &rt, nil
 }
 
+// SeedFromLegacyTrigger migra sob demanda uma rotina legada da tabela `triggers` para `routines`,
+// garantindo que o Bottom Sheet de ajuste (Rotinas 2.0) funcione em qualquer rotina existente.
+func (r *Routines2Repo) SeedFromLegacyTrigger(ctx context.Context, userID, id string) (*Routine2, error) {
+	if r == nil || r.db == nil {
+		return nil, nil
+	}
+	var title, category, query, goal, status, schedTime, daysOfWeek sql.NullString
+	err := r.db.QueryRowContext(ctx, `
+		SELECT title, category, query, goal, status, scheduled_time, days_of_week
+		FROM triggers WHERE id = ? AND user_id = ? LIMIT 1
+	`, id, userID).Scan(&title, &category, &query, &goal, &status, &schedTime, &daysOfWeek)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	goalText := goal.String
+	if goalText == "" {
+		goalText = query.String
+	}
+	cat := category.String
+	if cat == "" {
+		cat = "geral"
+	}
+	sched := schedTime.String
+	if sched == "" {
+		sched = "08:30"
+	}
+	days := "daily"
+	if daysOfWeek.String == "WEEKDAYS" {
+		days = "weekdays"
+	} else if daysOfWeek.String == "WEEKENDS" {
+		days = "weekends"
+	}
+	return r.UpsertRoutine(ctx, Routine2{
+		ID:              id,
+		UserID:          userID,
+		Title:           title.String,
+		Category:        cat,
+		Enabled:         status.String == "active",
+		GoalText:        goalText,
+		ScheduleLabel:   sched,
+		DeliveryChannel: "app",
+		OnlyOnChange:    true,
+		ActiveDays:      days,
+		CompiledSpec:    map[string]any{"seeded_from_trigger": id},
+	})
+}
+
 // RecordRun salva um registro de execução em routine_runs.
 func (r *Routines2Repo) RecordRun(ctx context.Context, run RoutineRun) (*RoutineRun, error) {
 	if run.ID == "" {

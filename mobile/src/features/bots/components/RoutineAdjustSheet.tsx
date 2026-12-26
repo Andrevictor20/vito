@@ -32,18 +32,23 @@ export function RoutineAdjustSheet({
   const [text, setText] = useState('');
   const [loading, setLoading] = useState(false);
   const [reply, setReply] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const send = async (msg: string) => {
     const clean = msg.trim();
     if (!clean || loading) return;
     setLoading(true);
     setReply(null);
+    setErrorMsg(null);
     try {
       const api = new Routines2Api(client);
       const res = await api.sendAdjustment(routineId, clean);
       setReply(res.reply);
       setText('');
       onApplied(res);
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : 'Não foi possível aplicar o ajuste agora.';
+      setErrorMsg(detail);
     } finally {
       setLoading(false);
     }
@@ -75,6 +80,12 @@ export function RoutineAdjustSheet({
           {reply ? (
             <View style={styles.replyBox}>
               <Text style={styles.replyText}>{reply}</Text>
+            </View>
+          ) : null}
+
+          {errorMsg ? (
+            <View style={styles.errorBox}>
+              <Text style={styles.errorText}>{errorMsg}</Text>
             </View>
           ) : null}
 
@@ -115,6 +126,8 @@ const styles = StyleSheet.create({
   chipText: { fontSize: 13, color: '#18181B' },
   replyBox: { backgroundColor: '#ECFDF5', borderRadius: 12, padding: 12 },
   replyText: { fontSize: 13, color: '#065F46' },
+  errorBox: { backgroundColor: '#FEF2F2', borderRadius: 12, padding: 12 },
+  errorText: { fontSize: 13, color: '#991B1B' },
   inputRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   input: {
     flex: 1,

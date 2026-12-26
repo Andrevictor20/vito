@@ -12,7 +12,6 @@ import { LoginScreen } from '../features/auth/screens/LoginScreen';
 import { MainTabs } from './MainTabs';
 import { HomeDataProvider } from './HomeDataProvider';
 import { AiProvidersScreen } from '../features/profile/screens/AiProvidersScreen';
-import { NotificationsScreen } from '../features/notifications/screens/NotificationsScreen';
 import { FeedScreen } from '../features/feed/screens/FeedScreen';
 import { RoutineDetail2Screen } from '../features/bots/screens/RoutineDetail2Screen';
 import { api } from '../services/api';
@@ -131,7 +130,15 @@ export const RootNavigator: React.FC<RootNavigatorProps> = ({ serverUrl, onToggl
       <View style={{ flex: 1 }}>
         <Stack.Navigator screenOptions={screenOptions}>
           <Stack.Screen name="main" component={MainTabs} />
-          <Stack.Screen name="notifications" component={NotificationsScreen} />
+          <Stack.Screen name="notifications">
+            {({ navigation }) => (
+              <FeedScreen
+                client={api}
+                onBack={() => navigation.goBack()}
+                onOpenChat={() => navigation.navigate('main')}
+              />
+            )}
+          </Stack.Screen>
           <Stack.Screen name="feed">
             {({ navigation }) => (
               <FeedScreen

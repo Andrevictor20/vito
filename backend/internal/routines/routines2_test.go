@@ -114,3 +114,29 @@ func TestRoutines2_RoutesCoexistWithBotHandler(t *testing.T) {
 	h2.RegisterRoutes(r)
 	bh.RegisterRoutes(r)
 }
+
+func TestRoutines2_SeedFromLegacyTriggerAndAdjust(t *testing.T) {
+	repo := openR2TestRepo(t)
+	ctx := context.Background()
+	_, err := repo.db.ExecContext(ctx, `
+		INSERT INTO users (id, email, name, password_hash, created_at, updated_at)
+		VALUES ('u1', 'u1@test.local', 'User 1', 'hash', datetime('now'), datetime('now'))
+	`)
+	if err != nil {
+		t.Fatalf("insert user: %v", err)
+	}
+	_, err = repo.db.ExecContext(ctx, `
+		INSERT INTO triggers (id, user_id, title, category, query, goal, status, scheduled_time, days_of_week, created_at, updated_at)
+		VALUES ('legacy-1', 'u1', 'Monitor de Preços', 'compras', 'Poco X8', 'Avisar abaixo de 2900', 'active', '09:00', 'DAILY', datetime('now'), datetime('now'))
+	`)
+	if err != nil {
+		t.Fatalf("insert legacy trigger: %v", err)
+	}
+	res, err := ApplyRoutineMetaTool(ctx, repo, "u1", "legacy-1", "Só dias úteis", time.Now().UTC())
+	if err != nil || res == nil {
+		t.Fatalf("ApplyRoutineMetaTool falhou em trigger legado: %+v / %v", res, err)
+	}
+	if res.Routine.ActiveDays != "weekdays" {
+		t.Fatalf("esperado weekdays, obteve %s", res.Routine.ActiveDays)
+	}
+}

@@ -26,8 +26,15 @@ func ApplyRoutineMetaTool(ctx context.Context, repo *Routines2Repo, userID, rout
 		now = time.Now().UTC()
 	}
 	rt, err := repo.GetRoutine(ctx, userID, routineID)
-	if err != nil || rt == nil {
+	if err != nil {
 		return nil, err
+	}
+	if rt == nil {
+		// Ponte transparente para rotinas legadas armazenadas na tabela `triggers`
+		rt, err = repo.SeedFromLegacyTrigger(ctx, userID, routineID)
+		if err != nil || rt == nil {
+			return nil, err
+		}
 	}
 	low := strings.ToLower(strings.TrimSpace(message))
 	var mutations []string

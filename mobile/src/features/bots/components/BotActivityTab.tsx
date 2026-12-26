@@ -79,7 +79,7 @@ export const BotActivityTab: React.FC<BotActivityTabProps> = ({
           accessibilityLabel="Ajustar rotina"
         >
           <VitoGlassSurface variant="chip" borderRadius={999} style={styles.secondaryBtn}>
-            <ProtoUiIcon name="sparkles" size={16} color={colors.ink} />
+            <ProtoUiIcon name="edit" size={16} color={colors.ink} />
             <Text style={[styles.secondaryBtnText, { color: colors.ink }]}>
               Ajustar rotina
             </Text>
