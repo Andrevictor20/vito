@@ -94,7 +94,7 @@ export const NetworkTabContent: React.FC<NetworkTabContentProps> = ({
       </View>
 
       {searchEmpty && (
-        <VitoGlassSurface variant="card" borderRadius={20} style={[styles.emptyCard, { backgroundColor: colors.bg }]}>
+        <VitoGlassSurface variant="card" borderRadius={20} style={styles.emptyCard}>
           <View style={[styles.iconTile, { backgroundColor: colors.surf }]}>
             <ProtoUiIcon name="search" size={18} color={colors.muted} />
           </View>
@@ -107,7 +107,7 @@ export const NetworkTabContent: React.FC<NetworkTabContentProps> = ({
       {searchResult && (() => {
         const av = pickAvatar(searchResult.handle);
         return (
-          <VitoGlassSurface variant="card" borderRadius={22} style={[styles.card, { backgroundColor: colors.bg }]}>
+          <VitoGlassSurface variant="card" borderRadius={22} style={styles.card}>
             <View style={styles.cardRow}>
               <View style={[styles.avatarCircle, { backgroundColor: av.bg }]}>
                 <Text style={[styles.avatarText, { color: av.fg }]}>
@@ -142,7 +142,7 @@ export const NetworkTabContent: React.FC<NetworkTabContentProps> = ({
           {pendingIncoming.map((c) => {
             const av = pickAvatar(c.peer_handle || c.peer_name);
             return (
-              <VitoGlassSurface key={c.id} variant="card" borderRadius={22} style={[styles.card, { backgroundColor: colors.bg }]}>
+              <VitoGlassSurface key={c.id} variant="card" borderRadius={22} style={styles.card}>
                 <View style={styles.cardRow}>
                   <View style={[styles.avatarCircle, { backgroundColor: av.bg }]}>
                     <Text style={[styles.avatarText, { color: av.fg }]}>
@@ -184,7 +184,7 @@ export const NetworkTabContent: React.FC<NetworkTabContentProps> = ({
           {pendingOutgoing.map((c) => {
             const av = pickAvatar(c.peer_handle || c.peer_name);
             return (
-              <VitoGlassSurface key={c.id} variant="card" borderRadius={22} style={[styles.card, { backgroundColor: colors.bg }]}>
+              <VitoGlassSurface key={c.id} variant="card" borderRadius={22} style={styles.card}>
                 <View style={styles.cardRow}>
                   <View style={[styles.avatarCircle, { backgroundColor: av.bg }]}>
                     <Text style={[styles.avatarText, { color: av.fg }]}>
@@ -211,7 +211,7 @@ export const NetworkTabContent: React.FC<NetworkTabContentProps> = ({
         </Text>
       </View>
       {acceptedConns.length === 0 ? (
-        <VitoGlassSurface variant="card" borderRadius={22} style={[styles.emptyCard, { backgroundColor: colors.bg }]}>
+        <VitoGlassSurface variant="card" borderRadius={22} style={styles.emptyCard}>
           <View style={[styles.iconTile, { backgroundColor: colors.greenBg }]}>
             <ProtoUiIcon name="groups" size={20} color={colors.acc} />
           </View>

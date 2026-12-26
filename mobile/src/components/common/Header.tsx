@@ -217,49 +217,14 @@ export const Header: React.FC<HeaderProps> = ({
         )}
 
         <View style={styles.acts}>
-          {shouldRenderSearchButton && isCalendar ? (
-            <GlassActionGroup>
-              <HeaderRoundButton
-                grouped
-                icon="search"
-                onPress={handleToggleSearch}
-                accessibilityLabel={isSearching ? 'Fechar busca' : 'Buscar'}
-                variant={isSearching ? 'primary' : 'default'}
-                size={20}
-              />
-              <HeaderRoundButton
-                grouped
-                icon="link"
-                onPress={onPressBooking ?? (() => tabNavigationBus.notify('booking'))}
-                accessibilityLabel="Links de agendamento"
-                variant="default"
-                size={20}
-                testID="open-book"
-              />
-            </GlassActionGroup>
-          ) : (
-            <>
-              {shouldRenderSearchButton && (
-                <HeaderRoundButton
-                  icon="search"
-                  onPress={handleToggleSearch}
-                  accessibilityLabel={isSearching ? 'Fechar busca' : 'Buscar'}
-                  variant={isSearching ? 'primary' : 'default'}
-                  size={20}
-                />
-              )}
-
-              {isCalendar && (
-                <HeaderRoundButton
-                  icon="link"
-                  onPress={onPressBooking ?? (() => tabNavigationBus.notify('booking'))}
-                  accessibilityLabel="Links de agendamento"
-                  variant="default"
-                  size={20}
-                  testID="open-book"
-                />
-              )}
-            </>
+          {shouldRenderSearchButton && (
+            <HeaderRoundButton
+              icon="search"
+              onPress={handleToggleSearch}
+              accessibilityLabel={isSearching ? 'Fechar busca' : 'Buscar'}
+              variant={isSearching ? 'primary' : 'default'}
+              size={20}
+            />
           )}
 
           {isChat && onPressNotifications && (onPressCollaborations || onPressNewChat) ? (
@@ -277,7 +242,7 @@ export const Header: React.FC<HeaderProps> = ({
               <HeaderRoundButton
                 grouped
                 icon="groups"
-                onPress={onPressCollaborations || onPressNewChat}
+                onPress={onPressCollaborations ?? onPressNewChat ?? (() => undefined)}
                 accessibilityLabel="Colaborações"
                 variant="default"
                 size={20}

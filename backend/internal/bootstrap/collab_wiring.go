@@ -86,6 +86,24 @@ func wireCollabRuntime(cfg CollabRuntimeConfig) (registerPublic func(chi.Router)
 		spacesStore = spaces.NewStore(cfg.ReadDB, cfg.WriteDB, spaces.NewBroker())
 	}
 	spacesHandler := spaces.NewHandler(spacesStore)
+	spacesHandler.SetMemberHandleResolver(func(r *http.Request, ownerID, handle string) (string, error) {
+		prof, err := netStore.GetProfileByHandle(r.Context(), handle)
+		if err != nil || prof == nil {
+			return "", err
+		}
+		if prof.DiscoverableBy != "link_only" {
+			return prof.UserID, nil
+		}
+		conns, err := netStore.ListConnections(r.Context(), ownerID)
+		if err == nil {
+			for _, c := range conns {
+				if c.Status == network.StatusAccepted && c.PeerUserID == prof.UserID {
+					return prof.UserID, nil
+				}
+			}
+		}
+		return "", spaces.ErrNotFound
+	})
 	if cfg.TurnstileSiteKey != "" {
 		spacesHandler.SetTurnstileSiteKey(cfg.TurnstileSiteKey)
 	}

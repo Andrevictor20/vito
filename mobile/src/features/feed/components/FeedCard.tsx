@@ -53,7 +53,7 @@ export function FeedCard({
     item.action_label || (item.kind === 'proactive_idea' ? 'Criar rotina' : 'Revisar');
 
   return (
-    <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={[styles.card, { backgroundColor: colors.bg }]}>
+    <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.card}>
       <View style={styles.header}>
         <View style={[styles.iconBox, { backgroundColor: icon.bg }]}>
           <ProtoUiIcon name={icon.name} size={18} color={icon.fg} />

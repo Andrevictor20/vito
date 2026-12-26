@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../../../context/ThemeContext';
-import { VitoGlassSurface } from '../../../components/glass';
+import { AmbientGlassWash, VitoGlassSurface } from '../../../components/glass';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { ApiClient } from '../../../services/api/client';
 import { FeedCard } from '../components/FeedCard';
@@ -77,30 +77,35 @@ export function FeedScreen({ client, onBack, onOpenChat }: FeedScreenProps) {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.page }]} edges={['top']}>
+      <AmbientGlassWash />
       <View style={styles.topRow}>
         {onBack && (
-          <TouchableOpacity
-            onPress={onBack}
-            style={[styles.backBtn, { backgroundColor: colors.bg }]}
-            accessibilityLabel="Voltar"
-          >
-            <ProtoUiIcon name="chevron-left" size={20} color={colors.ink} />
-          </TouchableOpacity>
+          <VitoGlassSurface variant="chip" borderRadius={999}>
+            <TouchableOpacity
+              onPress={onBack}
+              style={styles.backBtn}
+              accessibilityLabel="Voltar"
+            >
+              <ProtoUiIcon name="chevron-left" size={20} color={colors.ink} />
+            </TouchableOpacity>
+          </VitoGlassSurface>
         )}
         <View style={styles.titleCol}>
           <Text style={[styles.heading, { color: colors.ink }]}>Feed do Vito</Text>
           <Text style={[styles.subheading, { color: colors.muted }]}>Curadoria, sinais e ideias</Text>
         </View>
-        <TouchableOpacity
-          style={[styles.prefsBtn, { backgroundColor: colors.blueBg }]}
-          onPress={() => void openPrefs()}
-          accessibilityLabel="Preferências do feed"
-        >
-          <ProtoUiIcon name="tune" size={18} color={colors.blue} />
-        </TouchableOpacity>
+        <VitoGlassSurface variant="chip" borderRadius={999}>
+          <TouchableOpacity
+            style={styles.prefsBtn}
+            onPress={() => void openPrefs()}
+            accessibilityLabel="Preferências do feed"
+          >
+            <ProtoUiIcon name="tune" size={18} color={colors.ink} />
+          </TouchableOpacity>
+        </VitoGlassSurface>
       </View>
 
-      <VitoGlassSurface variant="chip" borderRadius={999} style={[styles.calibrateRow, { backgroundColor: colors.bg }]}>
+      <VitoGlassSurface variant="chip" borderRadius={999} style={styles.calibrateRow}>
         <ProtoUiIcon name="auto-awesome" size={16} color={colors.blue} />
         <TextInput
           style={[styles.calibrateInput, { color: colors.ink }]}

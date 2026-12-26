@@ -16,10 +16,16 @@ const guestCookiePrefix = "vito_space_guest_"
 
 // Handler expõe as rotas públicas (/s/{slug}) e de API (/api/v1/spaces/*).
 type Handler struct {
-	store             *Store
-	resolveUserID     func(r *http.Request) string
-	turnstileValidate func(r *http.Request, token string) (bool, error)
-	turnstileSiteKey  string
+	store               *Store
+	resolveUserID       func(r *http.Request) string
+	resolveMemberHandle func(r *http.Request, ownerID, handle string) (string, error)
+	turnstileValidate   func(r *http.Request, token string) (bool, error)
+	turnstileSiteKey    string
+}
+
+// SetMemberHandleResolver conecta a resolução @handle -> user_id (ex.: via network.Store).
+func (h *Handler) SetMemberHandleResolver(fn func(r *http.Request, ownerID, handle string) (string, error)) {
+	h.resolveMemberHandle = fn
 }
 
 // SetTurnstileSiteKey define a sitekey pública do widget Cloudflare Turnstile no host /s/{slug}.
@@ -69,6 +75,8 @@ func (h *Handler) RegisterProtectedRoutes(r chi.Router) {
 		sr.Post("/", h.HandleCreate)
 		sr.Get("/{slug}", h.HandleGet)
 		sr.Put("/{slug}/code", h.HandleUpdateCode)
+		sr.Post("/{slug}/members", h.HandleAddMember)
+		sr.Delete("/{slug}/members/{memberID}", h.HandleRemoveMember)
 	})
 }
 
@@ -301,6 +309,70 @@ func (h *Handler) HandleUpdateCode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, updated)
+}
+
+func (h *Handler) HandleAddMember(w http.ResponseWriter, r *http.Request) {
+	uid, ok := middleware.UserIDFromContext(r.Context())
+	if !ok || strings.TrimSpace(uid) == "" {
+		httpx.WriteJSONError(w, http.StatusUnauthorized, "não autorizado")
+		return
+	}
+	slug := chi.URLParam(r, "slug")
+	var req struct {
+		UserID string `json:"user_id"`
+		Handle string `json:"handle"`
+		Role   string `json:"role"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteJSONError(w, http.StatusBadRequest, "payload inválido")
+		return
+	}
+	targetID := strings.TrimSpace(req.UserID)
+	if targetID == "" && strings.TrimSpace(req.Handle) != "" {
+		if h.resolveMemberHandle == nil {
+			httpx.WriteJSONError(w, http.StatusBadRequest, "resolução por @handle indisponível")
+			return
+		}
+		resolved, err := h.resolveMemberHandle(r, uid, strings.TrimSpace(req.Handle))
+		if err != nil || strings.TrimSpace(resolved) == "" {
+			httpx.WriteJSONError(w, http.StatusNotFound, "usuário não encontrado ou indisponível")
+			return
+		}
+		targetID = resolved
+	}
+	member, err := h.store.AddMember(r.Context(), slug, uid, targetID, req.Role)
+	if err != nil {
+		code := http.StatusBadRequest
+		if errors.Is(err, ErrForbidden) {
+			code = http.StatusForbidden
+		} else if errors.Is(err, ErrNotFound) {
+			code = http.StatusNotFound
+		}
+		httpx.WriteJSONError(w, code, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusCreated, member)
+}
+
+func (h *Handler) HandleRemoveMember(w http.ResponseWriter, r *http.Request) {
+	uid, ok := middleware.UserIDFromContext(r.Context())
+	if !ok || strings.TrimSpace(uid) == "" {
+		httpx.WriteJSONError(w, http.StatusUnauthorized, "não autorizado")
+		return
+	}
+	slug := chi.URLParam(r, "slug")
+	memberID := chi.URLParam(r, "memberID")
+	if err := h.store.RemoveMember(r.Context(), slug, uid, memberID); err != nil {
+		code := http.StatusBadRequest
+		if errors.Is(err, ErrForbidden) {
+			code = http.StatusForbidden
+		} else if errors.Is(err, ErrNotFound) {
+			code = http.StatusNotFound
+		}
+		httpx.WriteJSONError(w, code, err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {

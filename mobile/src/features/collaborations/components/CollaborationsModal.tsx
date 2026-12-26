@@ -15,10 +15,15 @@ import {
 import * as Clipboard from 'expo-clipboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../context/ThemeContext';
-import { VitoGlassSurface } from '../../../components/glass';
+import {
+  AmbientGlassWash,
+  LiquidSegmentedControl,
+  VitoGlassSurface,
+} from '../../../components/glass';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { MyLinkSheet } from './MyLinkSheet';
 import { NetworkTabContent } from './NetworkTabContent';
+import { ShareSpaceSheet } from './ShareSpaceSheet';
 import { styles } from './CollaborationsModal.styles';
 import {
   ConnectionTier,
@@ -64,6 +69,7 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
   const [connections, setConnections] = useState<ConnectionView[]>([]);
   const [showPrivateArtifacts, setShowPrivateArtifacts] = useState(false);
   const [myLinkVisible, setMyLinkVisible] = useState(false);
+  const [sharingSpace, setSharingSpace] = useState<Space | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   // Rede search
@@ -95,8 +101,9 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
       setSpaces(sp);
       setNegotiations(neg);
       setConnections(conn);
-    } catch {
-      showToast('Erro ao carregar colaborações.');
+    } catch (err: unknown) {
+      const detail = err instanceof Error && err.message ? err.message : 'erro desconhecido';
+      showToast(`Erro ao carregar colaborações: ${detail}`);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -253,63 +260,59 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <View style={[styles.container, { backgroundColor: colors.page }]}>
+        <AmbientGlassWash />
         <View style={[styles.header, { paddingTop: topPad }]}>
           <View style={styles.headerLeft}>
             <Text style={[styles.title, { color: colors.ink }]}>Colaborações</Text>
             <Text style={[styles.subtitle, { color: colors.muted }]}>Rede Vito, encontros e artefatos</Text>
           </View>
           <View style={styles.headerActions}>
-            <TouchableOpacity
-              onPress={() => setMyLinkVisible(true)}
-              activeOpacity={0.85}
-              style={[styles.linkBtn, { backgroundColor: colors.blueBg }]}
-              accessibilityLabel="Configurar Meu link"
-            >
-              <ProtoUiIcon name="link" size={14} color={colors.blue} />
-              <Text style={[styles.linkBtnText, { color: colors.blue }]}>Meu link</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={onClose}
-              accessibilityLabel="Fechar Colaborações"
-              style={[styles.closeBtn, { backgroundColor: colors.bg }]}
-            >
-              <ProtoUiIcon name="close" size={20} color={colors.ink} />
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        <View style={styles.statsRow}>
-          <View style={[styles.statPill, { backgroundColor: colors.blueBg }]}>
-            <Text style={[styles.statValue, { color: colors.blue }]}>{activeSpaces.length}</Text>
-            <Text style={[styles.statLabel, { color: colors.blue }]}>Ativas</Text>
-          </View>
-          <View style={[styles.statPill, { backgroundColor: colors.orangeBg }]}>
-            <Text style={[styles.statValue, { color: colors.orange }]}>{negotiations.length}</Text>
-            <Text style={[styles.statLabel, { color: colors.orange }]}>Encontros</Text>
-          </View>
-          <View style={[styles.statPill, { backgroundColor: colors.greenBg }]}>
-            <Text style={[styles.statValue, { color: colors.acc }]}>{acceptedConns.length}</Text>
-            <Text style={[styles.statLabel, { color: colors.acc }]}>Conexões</Text>
-          </View>
-        </View>
-
-        <View style={[styles.segment, { backgroundColor: colors.btn }]}>
-          {(['active', 'network'] as const).map((t) => {
-            const active = tab === t;
-            return (
+            <VitoGlassSurface variant="chip" borderRadius={999}>
               <TouchableOpacity
-                key={t}
-                onPress={() => setTab(t)}
-                style={[styles.segBtn, active && { backgroundColor: colors.bg }]}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: active }}
+                onPress={() => setMyLinkVisible(true)}
+                activeOpacity={0.85}
+                style={styles.linkBtn}
+                accessibilityLabel="Configurar Meu link"
               >
-                <Text style={[styles.segText, { color: active ? colors.ink : colors.muted }]}>
-                  {t === 'active' ? 'Ativas' : `Rede${pendingIncoming.length ? ` (${pendingIncoming.length})` : ''}`}
-                </Text>
+                <ProtoUiIcon name="link" size={14} color={colors.blue} />
+                <Text style={[styles.linkBtnText, { color: colors.ink }]}>Meu link</Text>
               </TouchableOpacity>
-            );
-          })}
+            </VitoGlassSurface>
+            <VitoGlassSurface variant="chip" borderRadius={999}>
+              <TouchableOpacity
+                onPress={onClose}
+                accessibilityLabel="Fechar Colaborações"
+                style={styles.closeBtn}
+              >
+                <ProtoUiIcon name="close" size={20} color={colors.ink} />
+              </TouchableOpacity>
+            </VitoGlassSurface>
+          </View>
+        </View>
+
+        <View style={{ paddingHorizontal: 16, marginBottom: 10 }}>
+          <LiquidSegmentedControl
+            value={tab}
+            onChange={(id) => setTab(id as 'active' | 'network')}
+            options={[
+              {
+                id: 'active',
+                label: 'Ativas',
+                badge: activeSpaces.length + negotiations.length > 0
+                  ? activeSpaces.length + negotiations.length
+                  : undefined,
+              },
+              {
+                id: 'network',
+                label: 'Rede',
+                badge: pendingIncoming.length > 0
+                  ? pendingIncoming.length
+                  : acceptedConns.length > 0
+                    ? acceptedConns.length
+                    : undefined,
+              },
+            ]}
+          />
         </View>
 
         {toast && (
@@ -337,7 +340,7 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
                   <Text style={[styles.sectionTitle, { color: colors.muted }]}>Negociações Vito ↔ Vito</Text>
                 </View>
                 {negotiations.length === 0 ? (
-                  <VitoGlassSurface variant="card" borderRadius={22} style={[styles.emptyCard, { backgroundColor: colors.bg }]}>
+                  <VitoGlassSurface variant="card" borderRadius={22} style={styles.emptyCard}>
                     <View style={[styles.iconTile, { backgroundColor: colors.orangeBg }]}>
                       <ProtoUiIcon name="calendar-today" size={18} color={colors.orange} />
                     </View>
@@ -356,7 +359,7 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
                         ? { bg: colors.orangeBg, fg: colors.orange, label: 'Aguardando aprovação' }
                         : { bg: colors.redBg, fg: colors.red, label: 'Recusada' };
                     return (
-                      <VitoGlassSurface key={neg.id} variant="card" borderRadius={22} style={[styles.card, { backgroundColor: colors.bg }]}>
+                      <VitoGlassSurface key={neg.id} variant="card" borderRadius={22} style={styles.card}>
                         <View style={styles.cardRow}>
                           <View style={[styles.iconTile, { backgroundColor: pill.bg }]}>
                             <ProtoUiIcon name="calendar-today" size={18} color={pill.fg} />
@@ -403,7 +406,7 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
                 </View>
 
                 {creatingPoll && (
-                  <VitoGlassSurface variant="card" borderRadius={22} style={[styles.card, { backgroundColor: colors.bg }]}>
+                  <VitoGlassSurface variant="card" borderRadius={22} style={styles.card}>
                     <TextInput
                       value={pollTitle}
                       onChangeText={setPollTitle}
@@ -418,7 +421,7 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
                 )}
 
                 {activeSpaces.length === 0 ? (
-                  <VitoGlassSurface variant="card" borderRadius={22} style={[styles.emptyCard, { backgroundColor: colors.bg }]}>
+                  <VitoGlassSurface variant="card" borderRadius={22} style={styles.emptyCard}>
                     <View style={[styles.iconTile, { backgroundColor: colors.blueBg }]}>
                       <ProtoUiIcon name="groups" size={18} color={colors.blue} />
                     </View>
@@ -433,7 +436,7 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
                     let parsed: { options?: string[]; votes?: Record<string, string[]> } = {};
                     try { parsed = JSON.parse(sp.state_json || '{}'); } catch { parsed = {}; }
                     return (
-                      <VitoGlassSurface key={sp.id} variant="card" borderRadius={22} style={[styles.card, { backgroundColor: colors.bg }]}>
+                      <VitoGlassSurface key={sp.id} variant="card" borderRadius={22} style={styles.card}>
                         <View style={styles.cardRow}>
                           <View style={[styles.iconTile, { backgroundColor: ac.bg }]}>
                             <ProtoUiIcon name="auto-awesome" size={18} color={ac.fg} />
@@ -445,6 +448,9 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
                             </Text>
                           </View>
                           <View style={styles.inlineActions}>
+                            <TouchableOpacity onPress={() => setSharingSpace(sp)} style={[styles.actionChip, { backgroundColor: colors.greenBg }]}>
+                              <Text style={[styles.actionChipText, { color: colors.acc }]}>Enviar</Text>
+                            </TouchableOpacity>
                             <TouchableOpacity onPress={() => handleOpenSpace(sp.slug)} style={[styles.actionChip, { backgroundColor: ac.bg }]}>
                               <Text style={[styles.actionChipText, { color: ac.fg }]}>Abrir</Text>
                             </TouchableOpacity>
@@ -529,6 +535,16 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
       </View>
 
       <MyLinkSheet visible={myLinkVisible} onClose={() => setMyLinkVisible(false)} />
+      <ShareSpaceSheet
+        visible={sharingSpace !== null}
+        space={sharingSpace ? (spaces.find((s) => s.id === sharingSpace.id) ?? sharingSpace) : null}
+        connections={acceptedConns}
+        onClose={() => setSharingSpace(null)}
+        onUpdated={(msg) => {
+          showToast(msg);
+          loadAll(true);
+        }}
+      />
     </Modal>
   );
 };

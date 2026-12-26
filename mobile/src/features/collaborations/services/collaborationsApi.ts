@@ -128,3 +128,11 @@ export const applySpaceOp = (slug: string, op: { type: 'set' | 'push' | 'remove'
 
 export const askSpaceVito = (slug: string, prompt: string) =>
   api.post<{ reply: string; can_edit_artifact: boolean }>(`/api/v1/spaces/${slug}/ask`, { prompt });
+
+export type SpaceMemberRole = 'editor' | 'voter' | 'viewer';
+
+export const addSpaceMember = (slug: string, payload: { user_id?: string; handle?: string; role?: SpaceMemberRole }) =>
+  api.post<SpaceMember>(`/api/v1/spaces/${slug}/members`, payload);
+
+export const removeSpaceMember = (slug: string, memberId: string) =>
+  api.delete<void>(`/api/v1/spaces/${slug}/members/${memberId}`);
