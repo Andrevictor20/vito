@@ -19,6 +19,12 @@ type Handler struct {
 	store             *Store
 	resolveUserID     func(r *http.Request) string
 	turnstileValidate func(r *http.Request, token string) (bool, error)
+	turnstileSiteKey  string
+}
+
+// SetTurnstileSiteKey define a sitekey pública do widget Cloudflare Turnstile no host /s/{slug}.
+func (h *Handler) SetTurnstileSiteKey(siteKey string) {
+	h.turnstileSiteKey = strings.TrimSpace(siteKey)
 }
 
 // SetTurnstileValidator conecta verificação anti-bot Cloudflare Turnstile em guest-join.
@@ -87,8 +93,12 @@ func (h *Handler) HandleHostPage(w http.ResponseWriter, r *http.Request) {
 	hasGuest := h.guestTokenFromRequest(r, slug) != ""
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'self'")
-	_, _ = w.Write([]byte(RenderHostHTML(sp, hasGuest)))
+	csp := "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'self'"
+	if h.turnstileSiteKey != "" {
+		csp = "default-src 'self'; script-src 'unsafe-inline' https://challenges.cloudflare.com; style-src 'unsafe-inline'; frame-src https://challenges.cloudflare.com; connect-src 'self'; frame-ancestors 'self'"
+	}
+	w.Header().Set("Content-Security-Policy", csp)
+	_, _ = w.Write([]byte(RenderHostHTML(sp, hasGuest, h.turnstileSiteKey)))
 }
 
 func (h *Handler) HandleICS(w http.ResponseWriter, r *http.Request) {

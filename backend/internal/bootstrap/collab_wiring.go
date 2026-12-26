@@ -29,7 +29,8 @@ type CollabRuntimeConfig struct {
 	UIBlocksStore *uiblocks.Store
 	AuthSvc       *service.AuthService
 	SpacesStore   *spaces.Store
-	Turnstile     *service.TurnstileValidator
+	Turnstile        *service.TurnstileValidator
+	TurnstileSiteKey string
 }
 
 // wireCollabRuntime inicializa Rede Vito, Negociação Vito<->Vito e Spaces em tempo real.
@@ -85,6 +86,9 @@ func wireCollabRuntime(cfg CollabRuntimeConfig) (registerPublic func(chi.Router)
 		spacesStore = spaces.NewStore(cfg.ReadDB, cfg.WriteDB, spaces.NewBroker())
 	}
 	spacesHandler := spaces.NewHandler(spacesStore)
+	if cfg.TurnstileSiteKey != "" {
+		spacesHandler.SetTurnstileSiteKey(cfg.TurnstileSiteKey)
+	}
 	if cfg.Turnstile != nil {
 		spacesHandler.SetTurnstileValidator(func(r *http.Request, token string) (bool, error) {
 			return cfg.Turnstile.Validate(r.Context(), token, r.RemoteAddr)

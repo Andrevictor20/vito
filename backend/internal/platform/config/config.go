@@ -41,6 +41,7 @@ type Config struct {
 	ShortIoAPIKey                string
 	ShortIoDomain                string
 	TurnstileSecretKey           string
+	TurnstileSiteKey             string
 	PublicBaseURL                string
 	CorsAllowedOrigins           string
 	SMTPHost                     string
@@ -201,6 +202,7 @@ func Load() *Config {
 		ShortIoAPIKey:                shortIoKey,
 		ShortIoDomain:                shortIoDomain,
 		TurnstileSecretKey:           os.Getenv("CLOUDFLARE_TURNSTILE_SECRET_KEY"),
+		TurnstileSiteKey:             strings.TrimSpace(os.Getenv("CLOUDFLARE_TURNSTILE_SITE_KEY")),
 		PublicBaseURL:                getEnvOrDefault("PUBLIC_BASE_URL", "https://vito.rasppi.cloud"),
 		CorsAllowedOrigins:           os.Getenv("CORS_ALLOWED_ORIGINS"),
 		SMTPHost:                     os.Getenv("SMTP_HOST"),

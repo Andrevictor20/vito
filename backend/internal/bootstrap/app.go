@@ -410,8 +410,9 @@ func Run() {
 		EventRepo:     eventRepo,
 		UIBlocksStore: uiBlocksStore,
 		AuthSvc:       authSvc,
-		SpacesStore:   agentSys.SpacesStore,
-		Turnstile:     turnstileValidator,
+		SpacesStore:      agentSys.SpacesStore,
+		Turnstile:        turnstileValidator,
+		TurnstileSiteKey: cfg.TurnstileSiteKey,
 	})
 
 	srv := server.New(server.Config{
