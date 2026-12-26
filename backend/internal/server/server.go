@@ -60,6 +60,7 @@ type Config struct {
 	MeetingHandler          *meeting.MeetingHandler
 	P2PHandler              *p2p.P2PMeetingHandler
 	ChatHandler             *handler.ChatHandler
+	UIBlocksHandler         *handler.UIBlocksHandler
 	WhatsAppHandler         *whatsapp.WhatsAppHandler
 	GmailHandler            *gmail.GmailHandler
 	WorkspaceHandler        *gworkspace.WorkspaceHandler
@@ -257,6 +258,10 @@ func (s *Server) registerRoutes() {
 					c.WhatsAppAuthHandler.RegisterProtectedRoutes(protected)
 					c.P2PHandler.RegisterRoutes(protected)
 					c.ChatHandler.RegisterRoutes(protected)
+					if c.UIBlocksHandler != nil {
+						protected.Get("/home/attention", c.UIBlocksHandler.HomeAttention)
+						protected.Post("/blocks/{block_id}/action", c.UIBlocksHandler.Action)
+					}
 					finance.RegisterRoutes(protected, c.FinanceHandler, c.FinanceLimitHandler, c.FinanceAnalyticsHandler)
 					if c.PluggyWebhookHandler != nil {
 						protected.Get("/finance/webhook-config", c.PluggyWebhookHandler.GetWebhookConfig)

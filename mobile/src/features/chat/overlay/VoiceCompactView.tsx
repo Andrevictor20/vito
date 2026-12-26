@@ -30,6 +30,7 @@ import {
 } from './VoiceCompactIcons';
 import { voiceOverlayStyles as styles } from './vitoVoiceOverlayStyles';
 import type { ChatWhatsAppMessage } from '../../../types';
+import { BlockRenderer, type UIBlockRecord } from '../components/blocks/BlockRenderer';
 
 export interface VoiceCompactViewProps {
   state: ConversationState;
@@ -58,6 +59,9 @@ export interface VoiceCompactViewProps {
   whatsAppSent?: boolean;
   onConfirmWhatsApp?: () => void;
   hasSources?: boolean;
+  toolProgressLabel?: string;
+  uiBlocks?: UIBlockRecord[];
+  onUIBlockAction?: (blockId: string, action: 'approve' | 'dismiss' | 'select', optionId?: string) => void;
 }
 
 const DEFAULT_SUGGESTIONS = [
@@ -93,6 +97,9 @@ export const VoiceCompactView: React.FC<VoiceCompactViewProps> = ({
   whatsAppSent = false,
   onConfirmWhatsApp,
   hasSources = false,
+  toolProgressLabel,
+  uiBlocks = [],
+  onUIBlockAction,
 }) => {
   const systemScheme = useColorScheme();
   let isDarkTheme = systemScheme === 'dark';
@@ -215,6 +222,28 @@ export const VoiceCompactView: React.FC<VoiceCompactViewProps> = ({
               >
                 <Text style={[styles.suggestionChipText, { color: theme.ink }]}>{promptText}</Text>
               </TouchableOpacity>
+            ))}
+          </View>
+        )}
+
+        {toolProgressLabel ? (
+          <View style={[styles.contextBadge, { backgroundColor: theme.ov, borderColor: theme.line }]} testID="voice-tool-progress">
+            <ActivityIndicator size="small" color={accentColor} />
+            <Text style={[styles.contextBadgeText, { color: theme.ink }]} numberOfLines={1}>
+              {toolProgressLabel}
+            </Text>
+          </View>
+        ) : null}
+
+        {uiBlocks.length > 0 && (
+          <View style={{ gap: 8, width: '100%' }} testID="voice-uiblocks-list">
+            {uiBlocks.slice(0, 2).map((blk) => (
+              <BlockRenderer
+                key={blk.id}
+                block={blk}
+                compact
+                onAction={(id, action, opt) => onUIBlockAction?.(id, action, opt)}
+              />
             ))}
           </View>
         )}

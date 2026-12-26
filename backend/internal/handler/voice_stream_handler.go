@@ -38,15 +38,19 @@ type SessionInitPayload struct {
 	SampleRate    int    `json:"sample_rate,omitempty"`
 }
 
+// VoiceEventToolProgress identifica eventos de progresso vivo de ferramentas no WebSocket de voz.
+const VoiceEventToolProgress = "TOOL_PROGRESS"
+
 type VoiceServerEvent struct {
-	Type       string `json:"type"`
-	Text       string `json:"text,omitempty"`
-	Summary    string `json:"summary,omitempty"`
-	AudioB64   string `json:"audio_b64,omitempty"`
-	Mime       string `json:"mime,omitempty"`
-	SampleRate int    `json:"sample_rate,omitempty"`
-	Interim    bool   `json:"interim,omitempty"`
-	ThreadID   string `json:"thread_id,omitempty"`
+	Type       string            `json:"type"`
+	Text       string            `json:"text,omitempty"`
+	Summary    string            `json:"summary,omitempty"`
+	AudioB64   string            `json:"audio_b64,omitempty"`
+	Mime       string            `json:"mime,omitempty"`
+	SampleRate int               `json:"sample_rate,omitempty"`
+	Interim    bool              `json:"interim,omitempty"`
+	ThreadID   string            `json:"thread_id,omitempty"`
+	UIBlocks   []json.RawMessage `json:"ui_blocks,omitempty"`
 }
 
 // VoiceStreamHandler gerencia streaming de voz bidirecional WebSocket conectando ao Gemini 4 Live ou ao motor ADK + TTS.

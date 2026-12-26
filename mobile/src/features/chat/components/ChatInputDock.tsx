@@ -315,59 +315,63 @@ export const ChatInputDock = forwardRef<ChatInputDockRef, ChatInputDockProps>(
                 style={[
                   styles.modelPill,
                   {
-                    backgroundColor: colors.glassTintChip,
-                    borderWidth: StyleSheet.hairlineWidth,
-                    borderColor: colors.glassStroke,
-                  },
-                ]}
-                onPress={onPressModel}
-                activeOpacity={0.75}
-                hitSlop={tokens.hitSlop.sm}
-                accessibilityLabel="Modelo de IA"
-                testID="c-model"
-              >
-                <View
-                  style={[
-                    styles.modelDot,
-                    { backgroundColor: modelDotColor || colors.ink },
-                  ]}
-                />
-                <Text style={[styles.modelText, { color: colors.ink }]} numberOfLines={1}>
-                  {modelLabel}
-                </Text>
-                <ChevronDownSvgIcon size={13} color={colors.muted} />
-              </TouchableOpacity>
-            )}
-
-            {onToggleThinkMore && (
-              <TouchableOpacity
-                style={[
-                  styles.thinkMorePill,
-                  {
                     backgroundColor: thinkMore ? colors.ink : colors.glassTintChip,
                     borderWidth: StyleSheet.hairlineWidth,
                     borderColor: thinkMore ? colors.ink : colors.glassStroke,
                   },
                 ]}
-                onPress={() => {
-                  hapticFeedback.light();
-                  onToggleThinkMore();
+                onPress={onPressModel}
+                onLongPress={() => {
+                  if (onToggleThinkMore) {
+                    hapticFeedback.light();
+                    onToggleThinkMore();
+                  }
                 }}
                 activeOpacity={0.75}
                 hitSlop={tokens.hitSlop.sm}
-                accessibilityLabel="Pensar mais"
-                accessibilityState={{ selected: thinkMore }}
-                testID="c-think-more"
+                accessibilityLabel="Modelo e esforço de IA"
+                testID="c-model"
               >
-                <ProtoUiIcon name="auto-awesome" size={13} color={thinkMore ? colors.bg : colors.ink} />
+                <View
+                  style={[
+                    styles.modelDot,
+                    { backgroundColor: thinkMore ? colors.bg : (modelDotColor || colors.ink) },
+                  ]}
+                />
                 <Text
                   style={[styles.modelText, { color: thinkMore ? colors.bg : colors.ink }]}
                   numberOfLines={1}
                 >
-                  Pensar mais
+                  {thinkMore ? `${modelLabel} · Alto` : modelLabel}
                 </Text>
+                <ChevronDownSvgIcon size={13} color={thinkMore ? colors.bg : colors.muted} />
               </TouchableOpacity>
             )}
+
+            <TouchableOpacity
+              style={[
+                styles.thinkMorePill,
+                {
+                  backgroundColor: colors.glassTintChip,
+                  borderWidth: StyleSheet.hairlineWidth,
+                  borderColor: colors.glassStroke,
+                },
+              ]}
+              onPress={() => {
+                hapticFeedback.light();
+                const next = inputText.endsWith('@') || inputText.length === 0 ? `${inputText}@` : `${inputText} @`;
+                updateInputText(next);
+                textInputRef.current?.focus();
+              }}
+              activeOpacity={0.75}
+              hitSlop={tokens.hitSlop.sm}
+              accessibilityLabel="Mencionar pessoa, rotina ou integração"
+              testID="c-mention-at"
+            >
+              <Text style={[styles.modelText, { color: colors.ink }]} numberOfLines={1}>
+                @ Mencionar
+              </Text>
+            </TouchableOpacity>
           </View>
 
           {/* Linha 2: Input + #c-mic + slot dinâmico .wv <-> .send */}

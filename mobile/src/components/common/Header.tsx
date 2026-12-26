@@ -274,9 +274,9 @@ export const Header: React.FC<HeaderProps> = ({
               />
               <HeaderRoundButton
                 grouped
-                icon="add"
+                icon="groups"
                 onPress={onPressNewChat}
-                accessibilityLabel="Nova conversa"
+                accessibilityLabel="Colaborações"
                 variant="default"
                 size={20}
                 testID="c-new"
@@ -298,9 +298,9 @@ export const Header: React.FC<HeaderProps> = ({
 
               {isChat && onPressNewChat ? (
                 <HeaderRoundButton
-                  icon="add"
+                  icon="groups"
                   onPress={onPressNewChat}
-                  accessibilityLabel="Nova conversa"
+                  accessibilityLabel="Colaborações"
                   variant="default"
                   size={20}
                   testID="c-new"

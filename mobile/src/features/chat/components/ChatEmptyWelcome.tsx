@@ -19,6 +19,8 @@ import { PressableScale, useReduceMotion } from '../../../theme/vitoMotion';
 import { VitoMascot } from '../../../components/common/VitoMascot';
 import { buildContextualIdeaCards } from '../utils/chatIdeasDeckMotion';
 import { ChatIdeasDeck } from './ChatIdeasDeck';
+import { AttentionStrip } from './blocks/AttentionStrip';
+import type { UIBlockRecord } from './blocks/BlockRenderer';
 
 const HERO_CYCLE_STATES = [
   'gentleman',
@@ -41,6 +43,10 @@ export interface ChatEmptyWelcomeProps {
   onOpenMascotStudio?: () => void;
   pendingActionsCount?: number;
   onOpenPendingActions?: () => void;
+  attentionPulseText?: string;
+  attentionBlocks?: UIBlockRecord[];
+  attentionUpdatedAgo?: string;
+  onAttentionBlockAction?: (blockId: string, action: 'approve' | 'dismiss' | 'select', optionId?: string) => void;
 }
 
 export const ChatEmptyWelcome: React.FC<ChatEmptyWelcomeProps> = ({
@@ -50,6 +56,10 @@ export const ChatEmptyWelcome: React.FC<ChatEmptyWelcomeProps> = ({
   onOpenMascotStudio,
   pendingActionsCount = 0,
   onOpenPendingActions,
+  attentionPulseText,
+  attentionBlocks,
+  attentionUpdatedAgo,
+  onAttentionBlockAction,
 }) => {
   const { colors } = useTheme();
   const { skin } = useMascotSkin();
@@ -197,6 +207,13 @@ export const ChatEmptyWelcome: React.FC<ChatEmptyWelcomeProps> = ({
         <Text style={[styles.heroTitle, { color: colors.ink }]}>
           {titleText}
         </Text>
+
+        <AttentionStrip
+          pulseText={attentionPulseText}
+          cards={attentionBlocks}
+          updatedAgoLabel={attentionUpdatedAgo}
+          onBlockAction={onAttentionBlockAction}
+        />
       </Animated.View>
 
       {onSelectIdea && (

@@ -92,7 +92,8 @@ func buildLiveSystemInstruction(meta SessionInitPayload) *genai.Content {
 	b.WriteString("Quando o usuário pedir ações pessoais, consultas nos dados dele ou qualquer integração — ")
 	b.WriteString("incluindo Gmail (ler, rascunhar ou enviar e-mails), WhatsApp (ler ou enviar mensagens), Finanças (saldo, gastos, cartões, faturas), ")
 	b.WriteString("GitHub (repositórios, PRs, issues, commits), Google Maps (rotas, trânsito, tempo de trajeto), pesquisa na web, ")
-	b.WriteString("agenda, tarefas, bots, Google Drive/Docs/Sheets/Slides, Notion, Linear, Slack, Outlook, reservas ou memórias salvas — ")
+	b.WriteString("agenda, tarefas, Rotinas 2.0, Feed do Vito, Colaborações/Rede (@handle), Google Drive/Docs/Sheets/Slides, Notion, Linear, Slack, Outlook, ")
+	b.WriteString("45+ integrações via Composio (incluindo Conexão Just-in-Time se desconectada), reservas ou memórias salvas — ")
 	b.WriteString("chame SEMPRE a ferramenta `delegate_to_vito` passando o pedido completo. ")
 	b.WriteString("NUNCA diga que não tem acesso a uma integração sem antes chamar `delegate_to_vito`. ")
 	b.WriteString("Se `delegate_to_vito` indicar que uma ação precisa de confirmação (como envio de WhatsApp, envio de e-mail ou movimentação financeira), ")
@@ -114,7 +115,7 @@ func buildVitoDelegateTool() *genai.Tool {
 		FunctionDeclarations: []*genai.FunctionDeclaration{
 			{
 				Name:        "delegate_to_vito",
-				Description: "Executa ações e consultas pessoais do usuário no motor Vito e em todas as integrações conectadas: Google Calendar, tarefas, pendências, finanças, WhatsApp, Gmail (ler/enviar e-mail), GitHub (repositórios, issues, PRs), Google Maps (rotas e trânsito), pesquisa na web, Google Workspace, Notion, Linear, Slack, Outlook e memória pessoal.",
+				Description: "Executa ações e consultas pessoais do usuário no motor Vito e em todas as integrações conectadas: Google Calendar, tarefas, pendências, finanças, WhatsApp, Gmail (ler/enviar e-mail), GitHub (repositórios, issues, PRs), Google Maps (rotas e trânsito), pesquisa na web, Google Workspace, Notion, Linear, Slack, Outlook, Composio (45+ integrações + Conexão Just-in-Time), Rotinas 2.0, Feed do Vito, Colaborações/Rede (@handle) e memória pessoal.",
 				Parameters: &genai.Schema{
 					Type: genai.TypeObject,
 					Properties: map[string]*genai.Schema{

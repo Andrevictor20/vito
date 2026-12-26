@@ -31,6 +31,7 @@ import { useChat } from '../hooks/useChat';
 import { useChatAudioPlayback } from '../hooks/useChatAudioPlayback';
 import { useChatImagePicker } from '../hooks/useChatImagePicker';
 import { useChatModelSelection } from '../hooks/useChatModelSelection';
+import { useHomeAttention } from '../hooks/useHomeAttention';
 import { navigateToAiProviders, navigateToIntegrations } from '../../../navigation/navigationRef';
 import { VitoVoiceOverlay } from '../overlay/VitoVoiceOverlay';
 import { LiveVoiceSession, startChatDictationSession } from '../overlay/liveVoiceSession';
@@ -117,6 +118,7 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
     const [actionsSheetVisible, setActionsSheetVisible] = useState(false);
     const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
     const pendingActionsState = useChatPendingActionsState(user?.id);
+    const homeAttention = useHomeAttention(user?.id);
     const [isRecording, setIsRecording] = useState(false);
     const [isVoiceModeActive, setIsVoiceModeActive] = useState(false);
     const [keyboardHeight, setKeyboardHeight] = useState(0);
@@ -388,6 +390,12 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
               onOpenMascotStudio={() => setMascotStudioVisible(true)}
               pendingActionsCount={pendingActionsState.totalPendingCount}
               onOpenPendingActions={() => setActionsSheetVisible(true)}
+              attentionPulseText={homeAttention.pulseText}
+              attentionBlocks={homeAttention.cards}
+              attentionUpdatedAgo={homeAttention.updatedAgoLabel}
+              onAttentionBlockAction={(id, action) => {
+                void homeAttention.handleBlockAction(id, action);
+              }}
             />
           }
           ListFooterComponent={

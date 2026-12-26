@@ -1,0 +1,194 @@
+import React from 'react';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
+
+export type UIBlockType =
+  | 'action_proposal'
+  | 'routine_alert'
+  | 'routine_contract'
+  | 'integration_connect'
+  | 'choice_prompt'
+  | 'finance_chart'
+  | 'schedule_summary'
+  | 'connection_invite'
+  | 'feed_card'
+  | 'space_update';
+
+export type UIBlockStatus =
+  | 'pending'
+  | 'executing'
+  | 'completed'
+  | 'dismissed'
+  | 'expired'
+  | 'failed';
+
+export interface UIBlockRecord {
+  id: string;
+  block_type: UIBlockType;
+  status: UIBlockStatus;
+  resolved_via?: string;
+  data: {
+    title?: string;
+    subtitle?: string;
+    primary_label?: string;
+    secondary_label?: string;
+    options?: Array<{ id: string; label: string }>;
+  };
+}
+
+export interface BlockRendererProps {
+  block: UIBlockRecord;
+  compact?: boolean;
+  onAction: (blockId: string, action: 'approve' | 'dismiss' | 'select', optionId?: string) => void;
+}
+
+export const BlockRenderer: React.FC<BlockRendererProps> = ({ block, compact = false, onAction }) => {
+  const isPending = block.status === 'pending';
+  const title = block.data.title ?? 'Ação pendente';
+  const subtitle = block.data.subtitle;
+
+  const handlePress = (action: 'approve' | 'dismiss' | 'select', optionId?: string) => {
+    if (!isPending) return;
+    if (action === 'approve' || action === 'select') {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    } else {
+      void Haptics.selectionAsync();
+    }
+    onAction(block.id, action, optionId);
+  };
+
+  return (
+    <View style={[styles.card, compact && styles.cardCompact]} testID={`uiblock-${block.id}`}>
+      <View style={styles.headerRow}>
+        <Text style={[styles.title, compact && styles.titleCompact]} numberOfLines={compact ? 1 : 2}>
+          {title}
+        </Text>
+        {!isPending && (
+          <Text style={styles.statusTag}>
+            {block.status === 'completed' ? 'Concluído' : block.status === 'dismissed' ? 'Dispensado' : block.status}
+          </Text>
+        )}
+      </View>
+
+      {subtitle ? (
+        <Text style={[styles.subtitle, compact && styles.subtitleCompact]} numberOfLines={compact ? 1 : 3}>
+          {subtitle}
+        </Text>
+      ) : null}
+
+      {isPending && block.block_type === 'choice_prompt' && block.data.options?.length ? (
+        <View style={styles.actionsRow}>
+          {block.data.options.map((opt) => (
+            <TouchableOpacity
+              key={opt.id}
+              style={styles.secondaryPill}
+              onPress={() => handlePress('select', opt.id)}
+              accessibilityRole="button"
+            >
+              <Text style={styles.secondaryPillText}>{opt.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      ) : null}
+
+      {isPending && block.block_type !== 'choice_prompt' ? (
+        <View style={styles.actionsRow}>
+          <TouchableOpacity
+            style={styles.primaryPill}
+            onPress={() => handlePress('approve')}
+            accessibilityRole="button"
+          >
+            <Text style={styles.primaryPillText}>{block.data.primary_label ?? 'Aprovar'}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.secondaryPill}
+            onPress={() => handlePress('dismiss')}
+            accessibilityRole="button"
+          >
+            <Text style={styles.secondaryPillText}>{block.data.secondary_label ?? 'Cancelar'}</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  card: {
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#EBEBEB',
+    backgroundColor: '#FFFFFF',
+    padding: 14,
+    gap: 8,
+  },
+  cardCompact: {
+    padding: 10,
+    borderRadius: 12,
+    gap: 6,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  title: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#0A0A0A',
+  },
+  titleCompact: {
+    fontSize: 13,
+  },
+  subtitle: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: '#525252',
+  },
+  subtitleCompact: {
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  statusTag: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#525252',
+    borderWidth: 1,
+    borderColor: '#EBEBEB',
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  actionsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 2,
+  },
+  primaryPill: {
+    backgroundColor: '#0A0A0A',
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  primaryPillText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  secondaryPill: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#EBEBEB',
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  secondaryPillText: {
+    color: '#0A0A0A',
+    fontSize: 12,
+    fontWeight: '500',
+  },
+});
