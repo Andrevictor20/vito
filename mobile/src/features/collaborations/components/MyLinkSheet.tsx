@@ -12,7 +12,6 @@ import {
 import * as Clipboard from 'expo-clipboard';
 import { useTheme } from '../../../context/ThemeContext';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
-import { PressableScale } from '../../../theme/vitoMotion';
 import {
   NetworkProfile,
   fetchNetworkProfile,
@@ -144,20 +143,22 @@ export const MyLinkSheet: React.FC<MyLinkSheetProps> = ({ visible, onClose, onUp
               )}
 
               <View style={styles.actions}>
-                <PressableScale
+                <TouchableOpacity
                   onPress={handleCopy}
+                  activeOpacity={0.8}
                   style={[styles.secondaryBtn, { borderColor: colors.line }]}
                 >
                   <Text style={[styles.secondaryBtnText, { color: colors.ink }]}>Copiar link</Text>
-                </PressableScale>
-                <PressableScale
+                </TouchableOpacity>
+                <TouchableOpacity
                   onPress={handleSave}
+                  activeOpacity={0.8}
                   style={[styles.primaryBtn, { backgroundColor: colors.ink }]}
                 >
                   <Text style={[styles.primaryBtnText, { color: colors.bg }]}>
                     {saving ? 'Salvando...' : 'Salvar'}
                   </Text>
-                </PressableScale>
+                </TouchableOpacity>
               </View>
             </View>
           )}
@@ -185,8 +186,8 @@ const styles = StyleSheet.create({
   switchSub: { fontSize: 12, marginTop: 2 },
   feedback: { fontSize: 13, fontWeight: '500', textAlign: 'center' },
   actions: { flexDirection: 'row', gap: 10, marginTop: 8 },
-  secondaryBtn: { flex: 1, borderWidth: 1, borderRadius: 12, paddingVertical: 12, alignItems: 'center' },
+  secondaryBtn: { flex: 1, minHeight: 46, borderWidth: 1, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
   secondaryBtnText: { fontSize: 14, fontWeight: '600' },
-  primaryBtn: { flex: 1, borderRadius: 12, paddingVertical: 12, alignItems: 'center' },
+  primaryBtn: { flex: 1, minHeight: 46, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
   primaryBtnText: { fontSize: 14, fontWeight: '700' },
 });
