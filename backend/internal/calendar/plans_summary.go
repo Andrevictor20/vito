@@ -331,12 +331,20 @@ func computeAvailabilityHint(hasHoliday bool, timed []struct{ start, end time.Ti
 		}
 		return "Dia livre para focar"
 	}
-	sort.Slice(timed, func(i, j int) bool { return timed[i].start.Before(timed[j].start) })
+	loc := dayStart.Location()
+	normalized := make([]struct{ start, end time.Time }, len(timed))
+	for i, ev := range timed {
+		normalized[i] = struct{ start, end time.Time }{
+			start: ev.start.In(loc),
+			end:   ev.end.In(loc),
+		}
+	}
+	sort.Slice(normalized, func(i, j int) bool { return normalized[i].start.Before(normalized[j].start) })
 	workStart := dayStart.Add(9 * time.Hour)
 	workEnd := dayStart.Add(18 * time.Hour)
 	cursor := workStart
-	for _, ev := range timed {
-		if ev.end.Before(cursor) {
+	for _, ev := range normalized {
+		if !ev.end.After(cursor) {
 			continue
 		}
 		if ev.start.Sub(cursor) >= 2*time.Hour {
@@ -349,7 +357,7 @@ func computeAvailabilityHint(hasHoliday bool, timed []struct{ start, end time.Ti
 	if workEnd.Sub(cursor) >= time.Hour {
 		return fmt.Sprintf("Livre a partir das %02dh", cursor.Hour())
 	}
-	return fmt.Sprintf("%d compromissos hoje", len(timed))
+	return fmt.Sprintf("%d compromissos hoje", len(normalized))
 }
 
 func formatTriggerFrequencyPT(freq, sched string) string {

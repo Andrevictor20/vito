@@ -76,12 +76,12 @@ export const BotActivityTab: React.FC<BotActivityTabProps> = ({
         <PressableScale
           containerStyle={styles.heroBtnFlex}
           onPress={onOpenChat}
-          accessibilityLabel="Abrir chat da rotina"
+          accessibilityLabel="Ajustar rotina"
         >
           <VitoGlassSurface variant="chip" borderRadius={999} style={styles.secondaryBtn}>
-            <ProtoUiIcon name="chat-bubble-outline" size={16} color={colors.ink} />
+            <ProtoUiIcon name="sparkles" size={16} color={colors.ink} />
             <Text style={[styles.secondaryBtnText, { color: colors.ink }]}>
-              Chat da rotina
+              Ajustar rotina
             </Text>
           </VitoGlassSurface>
         </PressableScale>

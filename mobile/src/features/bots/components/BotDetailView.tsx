@@ -26,11 +26,11 @@ import { ConfirmDeleteModal } from '../../../components/ui/ConfirmDeleteModal';
 import { VitoSwitch } from '../../../components/ui/VitoSwitch';
 import { AddActionSheet, AddSkillSheet } from './BotCatalogSheets';
 import { BotActivityTab } from './BotActivityTab';
-import { BotChatTab } from './BotChatTab';
 import { BotConfigTab } from './BotConfigTab';
+import { RoutineAdjustSheet } from './RoutineAdjustSheet';
 import { RoutineIconBadge } from './RoutineIconBadge';
 
-type DetailTab = 'activity' | 'chat' | 'config';
+type DetailTab = 'activity' | 'config';
 
 export interface BotDetailViewProps {
   bot: Bot;
@@ -79,7 +79,7 @@ export const BotDetailView: React.FC<BotDetailViewProps> = ({
 }) => {
   const { colors } = useTheme();
   const [activeTab, setActiveTab] = useState<DetailTab>('activity');
-  const [chatDraft, setChatDraft] = useState<string>('');
+  const [showAdjustSheet, setShowAdjustSheet] = useState(false);
   const [runningNow, setRunningNow] = useState(false);
   const [showAddSkill, setShowAddSkill] = useState(false);
   const [showAddAction, setShowAddAction] = useState(false);
@@ -150,8 +150,7 @@ export const BotDetailView: React.FC<BotDetailViewProps> = ({
           value={activeTab}
           onChange={(id) => setActiveTab(id as DetailTab)}
           options={[
-            { id: 'activity', label: 'Atividade' },
-            { id: 'chat', label: 'Chat' },
+            { id: 'activity', label: 'Visão geral' },
             { id: 'config', label: 'Configurar' },
           ]}
         />
@@ -162,13 +161,7 @@ export const BotDetailView: React.FC<BotDetailViewProps> = ({
           bot={bot}
           runningNow={runningNow}
           onRunNow={handleRunNow}
-          onOpenChat={() => setActiveTab('chat')}
-        />
-      ) : activeTab === 'chat' ? (
-        <BotChatTab
-          bot={bot}
-          initialDraft={chatDraft}
-          onDraftConsumed={() => setChatDraft('')}
+          onOpenChat={() => setShowAdjustSheet(true)}
         />
       ) : (
         <BotConfigTab
@@ -183,12 +176,34 @@ export const BotDetailView: React.FC<BotDetailViewProps> = ({
           onRemoveSkill={(skillKey) => onRemoveSkill(bot.id, skillKey)}
           onUpgradeSkill={(skillKey) => onUpgradeSkill(bot.id, skillKey)}
           onDeleteBot={() => setShowDeleteConfirm(true)}
-          onTeachMemoryInChat={(prompt) => {
-            setChatDraft(prompt);
-            setActiveTab('chat');
-          }}
+          onTeachMemoryInChat={() => setShowAdjustSheet(true)}
         />
       )}
+
+      <PressableScale
+        onPress={() => setShowAdjustSheet(true)}
+        accessibilityRole="button"
+      >
+        <VitoGlassSurface variant="card" borderRadius={999} style={styles.adjustBar}>
+          <Text style={[styles.adjustPlaceholder, { color: colors.muted }]}>
+            Pedir ajuste nesta rotina...
+          </Text>
+          <View style={[styles.adjustMicBadge, { backgroundColor: colors.ink }]}>
+            <ProtoUiIcon name="mic" size={16} color={colors.bg} />
+          </View>
+        </VitoGlassSurface>
+      </PressableScale>
+
+      <RoutineAdjustSheet
+        client={api}
+        visible={showAdjustSheet}
+        routineId={bot.id}
+        chips={['Só dias úteis', 'Das 8h às 22h', 'Adiar em reunião', 'Pausar até segunda', 'Alarme crítico']}
+        onClose={() => setShowAdjustSheet(false)}
+        onApplied={() => {
+          void onRefreshBot?.(bot.id);
+        }}
+      />
 
       <AddSkillSheet
         visible={showAddSkill}
@@ -296,4 +311,18 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
   },
   segText: { fontFamily: 'Geist_500Medium', fontSize: 13.5, fontWeight: '500' },
+  adjustBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginHorizontal: 16,
+    marginBottom: 12,
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingLeft: 16,
+    paddingRight: 6,
+    paddingVertical: 6,
+  },
+  adjustPlaceholder: { fontFamily: 'Geist', fontSize: 14 },
+  adjustMicBadge: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
 });

@@ -23,7 +23,7 @@ import { chatPromptBus, dataSync, pagerSwipeLockBus, tabNavigationBus } from '..
 import { BookingScreen } from '../features/calendar/screens/BookingScreen';
 import { ChatScreenRef } from '../features/chat/screens/ChatScreen';
 import { FinanceLensScreen } from '../features/finance/screens/FinanceLensScreen';
-import { NotificationsScreen } from '../features/notifications/screens/NotificationsScreen';
+import { FeedScreen } from '../features/feed/screens/FeedScreen';
 import { ProfileScreen } from '../features/profile/screens/ProfileScreen';
 import { hapticFeedback } from '../theme/motion';
 import { SectionTransition } from '../components/common/SectionTransition';
@@ -447,7 +447,14 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
         reduceMotion={reduceMotion}
         style={[styles.overlaySubScreen, { backgroundColor: colors.bg }]}
       >
-        <NotificationsScreen onBack={() => setOverlaySubScreen(null)} />
+        <FeedScreen
+          client={api}
+          onBack={() => setOverlaySubScreen(null)}
+          onOpenChat={() => {
+            setOverlaySubScreen(null);
+            handleSelectTab('chat');
+          }}
+        />
       </SectionTransition>
 
       <FloatingTabBar
