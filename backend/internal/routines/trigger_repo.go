@@ -190,8 +190,8 @@ func (r *TriggerRepositorySQLite) ListActive() ([]domain.Trigger, error) {
 }
 
 func (r *TriggerRepositorySQLite) ListDueTriggers(now time.Time) ([]domain.Trigger, error) {
-	query := "SELECT " + triggerSelectColumns + " FROM triggers WHERE status = 'active' AND (next_check_at IS NULL OR next_check_at <= ?) ORDER BY next_check_at ASC"
-	rows, err := r.db.Query(query, now.UTC())
+	query := "SELECT " + triggerSelectColumns + " FROM triggers WHERE status = 'active' AND (next_check_at IS NULL OR substr(replace(next_check_at, 'T', ' '), 1, 19) <= ?) ORDER BY substr(replace(next_check_at, 'T', ' '), 1, 19) ASC"
+	rows, err := r.db.Query(query, now.UTC().Format("2006-01-02 15:04:05"))
 	if err != nil {
 		return nil, err
 	}
@@ -287,6 +287,13 @@ func (r *TriggerRepositorySQLite) UpdateStatus(id, userID string, status domain.
 	return nil
 }
 
+func formatNullableRFC3339(t *time.Time) any {
+	if t == nil {
+		return nil
+	}
+	return t.UTC().Format(time.RFC3339)
+}
+
 func (r *TriggerRepositorySQLite) UpdateEvaluation(id string, currentValue string, status domain.TriggerStatus, lastChecked time.Time, nextCheck *time.Time) error {
 	query := `
 		UPDATE triggers
@@ -294,7 +301,7 @@ func (r *TriggerRepositorySQLite) UpdateEvaluation(id string, currentValue strin
 		WHERE id = ?
 	`
 	return database.ExecuteQueuedWrite(context.Background(), func() error {
-		_, err := r.db.Exec(query, currentValue, string(status), lastChecked, nextCheck, time.Now().UTC(), id)
+		_, err := r.db.Exec(query, currentValue, string(status), lastChecked.UTC().Format(time.RFC3339), formatNullableRFC3339(nextCheck), time.Now().UTC().Format(time.RFC3339), id)
 		return err
 	})
 }
@@ -306,7 +313,7 @@ func (r *TriggerRepositorySQLite) UpdateRunResult(id string, currentValue string
 		WHERE id = ?
 	`
 	return database.ExecuteQueuedWrite(context.Background(), func() error {
-		_, err := r.db.Exec(query, currentValue, string(status), lastRunStatus, lastChecked, nextCheck, time.Now().UTC(), id)
+		_, err := r.db.Exec(query, currentValue, string(status), lastRunStatus, lastChecked.UTC().Format(time.RFC3339), formatNullableRFC3339(nextCheck), time.Now().UTC().Format(time.RFC3339), id)
 		return err
 	})
 }

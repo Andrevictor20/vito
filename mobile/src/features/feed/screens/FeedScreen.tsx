@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  FlatList,
   RefreshControl,
+  ScrollView,
+  SectionList,
   StyleSheet,
   Text,
   TextInput,
@@ -11,31 +12,40 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../../../context/ThemeContext';
-import {
-  AmbientGlassWash,
-  LiquidSegmentedControl,
-  VitoGlassSurface,
-} from '../../../components/glass';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { ApiClient } from '../../../services/api/client';
+import { tokens, v5Radii } from '../../../theme/tokens';
 import { FeedCard } from '../components/FeedCard';
 import { FeedPreferencesSheet } from '../components/FeedPreferencesSheet';
 import { useFeed } from '../hooks/useFeed';
-import { FEED_FILTERS, FeedItem } from '../types/feed';
+import { FEED_CALIBRATION_EXAMPLES, FEED_FILTERS, FeedItem } from '../types/feed';
 
 export interface FeedScreenProps {
   client: ApiClient;
   onBack?: () => void;
   onOpenChat?: (conversationId: string, injectedPrompt: string) => void;
+  onOpenSpace?: (slug: string) => void;
 }
 
-export function FeedScreen({ client, onBack, onOpenChat }: FeedScreenProps) {
+function isSameLocalDay(iso: string): boolean {
+  const d = new Date(iso);
+  const now = new Date();
+  return (
+    d.getFullYear() === now.getFullYear() &&
+    d.getMonth() === now.getMonth() &&
+    d.getDate() === now.getDate()
+  );
+}
+
+export function FeedScreen({ client, onBack, onOpenChat, onOpenSpace }: FeedScreenProps) {
   const { colors } = useTheme();
   const {
     filter,
     setFilter,
     items,
+    snoozedItems,
     preferences,
+    unreadCount,
     loading,
     banner,
     clearBanner,
@@ -43,19 +53,38 @@ export function FeedScreen({ client, onBack, onOpenChat }: FeedScreenProps) {
     loadPreferences,
     handleCalibrate,
     handleFeedback,
+    handleDismiss,
+    handleMarkAllRead,
     handleSnooze,
+    handleUnsnooze,
     handlePromote,
+    handleExecuteBlockAction,
     handleDiscuss,
     handleToggleTopicMute,
   } = useFeed(client, 'para_voce');
 
   const [instruction, setInstruction] = useState('');
+  const [inputFocused, setInputFocused] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
 
-  const submitCalibration = async () => {
-    const val = instruction.trim();
+  const sections = useMemo(() => {
+    const today: FeedItem[] = [];
+    const earlier: FeedItem[] = [];
+    for (const it of items) {
+      if (isSameLocalDay(it.created_at)) today.push(it);
+      else earlier.push(it);
+    }
+    const out: Array<{ title: string; data: FeedItem[] }> = [];
+    if (today.length > 0) out.push({ title: 'Hoje', data: today });
+    if (earlier.length > 0) out.push({ title: 'Anteriores', data: earlier });
+    return out;
+  }, [items]);
+
+  const submitCalibration = async (value?: string) => {
+    const val = (value ?? instruction).trim();
     if (!val) return;
     setInstruction('');
+    setInputFocused(false);
     await handleCalibrate(val);
   };
 
@@ -76,94 +105,166 @@ export function FeedScreen({ client, onBack, onOpenChat }: FeedScreenProps) {
       await handlePromote(item.id);
       return;
     }
+    if (item.kind === 'collaboration_network' && onOpenSpace) {
+      const slug = String(item.provenance?.space_slug || item.media?.space_slug || '');
+      if (slug) {
+        onOpenSpace(slug);
+        return;
+      }
+    }
+    if (item.action_block_id) {
+      const handled = await handleExecuteBlockAction(item);
+      if (handled) return;
+    }
     await onDiscuss(item);
   };
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.page }]} edges={['top']}>
-      <AmbientGlassWash />
       <View style={styles.topRow}>
         {onBack && (
-          <VitoGlassSurface variant="chip" borderRadius={999}>
-            <TouchableOpacity
-              onPress={onBack}
-              style={styles.backBtn}
-              accessibilityLabel="Voltar"
-            >
-              <ProtoUiIcon name="chevron-left" size={20} color={colors.ink} />
-            </TouchableOpacity>
-          </VitoGlassSurface>
+          <TouchableOpacity
+            onPress={onBack}
+            style={[styles.roundBtn, { backgroundColor: colors.bg, borderColor: colors.line }]}
+            accessibilityLabel="Voltar"
+          >
+            <ProtoUiIcon name="chevron-left" size={20} color={colors.ink} />
+          </TouchableOpacity>
         )}
         <View style={styles.titleCol}>
           <Text style={[styles.heading, { color: colors.ink }]}>Feed do Vito</Text>
-          <Text style={[styles.subheading, { color: colors.muted }]}>Curadoria, sinais e ideias</Text>
         </View>
-        <VitoGlassSurface variant="chip" borderRadius={999}>
+        {unreadCount > 0 && (
           <TouchableOpacity
-            style={styles.prefsBtn}
-            onPress={() => void openPrefs()}
-            accessibilityLabel="Preferências do feed"
+            style={[styles.roundBtn, { backgroundColor: colors.bg, borderColor: colors.line }]}
+            onPress={() => void handleMarkAllRead()}
+            accessibilityLabel="Marcar tudo como lido"
           >
-            <ProtoUiIcon name="tune" size={18} color={colors.ink} />
+            <ProtoUiIcon name="done-all" size={18} color={colors.ink} />
           </TouchableOpacity>
-        </VitoGlassSurface>
+        )}
+        <TouchableOpacity
+          style={[styles.roundBtn, { backgroundColor: colors.bg, borderColor: colors.line }]}
+          onPress={() => void openPrefs()}
+          accessibilityLabel="Preferências do feed"
+        >
+          <ProtoUiIcon name="tune" size={18} color={colors.ink} />
+        </TouchableOpacity>
       </View>
 
-      <VitoGlassSurface variant="chip" borderRadius={999} style={styles.calibrateRow}>
-        <ProtoUiIcon name="auto-awesome" size={16} color={colors.blue} />
+      <View style={[styles.calibrateRow, { backgroundColor: colors.bg, borderColor: colors.line }]}>
         <TextInput
           style={[styles.calibrateInput, { color: colors.ink }]}
           placeholder="Ajuste seu feed ou diga o que acompanhar..."
           placeholderTextColor={colors.muted}
           value={instruction}
           onChangeText={setInstruction}
+          onFocus={() => setInputFocused(true)}
+          onBlur={() => setInputFocused(false)}
           onSubmitEditing={() => void submitCalibration()}
           returnKeyType="send"
         />
-      </VitoGlassSurface>
-
-      <View style={styles.segmentWrap}>
-        <LiquidSegmentedControl
-          value={filter}
-          onChange={(id) => setFilter(id as typeof filter)}
-          options={FEED_FILTERS.map((f) => ({ id: f.key, label: f.label }))}
-        />
+        {instruction.trim().length > 0 ? (
+          <TouchableOpacity
+            style={[styles.sendPill, { backgroundColor: colors.ink }]}
+            onPress={() => void submitCalibration()}
+            accessibilityLabel="Enviar ajuste"
+          >
+            <ProtoUiIcon name="arrow-upward" size={15} color={colors.bg} />
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity onPress={() => void openPrefs()} accessibilityLabel="Ajustes">
+            <ProtoUiIcon name="tune" size={18} color={colors.muted} />
+          </TouchableOpacity>
+        )}
       </View>
 
+      {inputFocused && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.examplesRow}>
+          {FEED_CALIBRATION_EXAMPLES.map((ex) => (
+            <TouchableOpacity
+              key={ex}
+              style={[styles.exampleChip, { backgroundColor: colors.bg, borderColor: colors.line }]}
+              onPress={() => void submitCalibration(ex)}
+            >
+              <Text style={[styles.exampleText, { color: colors.ink }]}>{ex}</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      )}
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.chipsScroll}
+        contentContainerStyle={styles.chipsRow}
+      >
+        {FEED_FILTERS.map((f) => {
+          const active = filter === f.key;
+          return (
+            <TouchableOpacity
+              key={f.key}
+              style={[
+                styles.chip,
+                {
+                  backgroundColor: active ? colors.ink : colors.bg,
+                  borderColor: active ? colors.ink : colors.line,
+                },
+              ]}
+              onPress={() => setFilter(f.key)}
+            >
+              <Text style={[styles.chipText, { color: active ? colors.bg : colors.ink }]}>
+                {f.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+
       {banner && (
-        <TouchableOpacity style={[styles.banner, { backgroundColor: colors.blue }]} onPress={clearBanner}>
-          <Text style={styles.bannerText}>{banner}</Text>
+        <TouchableOpacity
+          style={[styles.banner, { backgroundColor: colors.surf, borderColor: colors.line }]}
+          onPress={clearBanner}
+        >
+          <Text style={[styles.bannerText, { color: colors.ink }]}>{banner}</Text>
+          <ProtoUiIcon name="close" size={14} color={colors.muted} />
         </TouchableOpacity>
       )}
 
-      <FlatList
-        data={items}
+      <SectionList
+        sections={sections}
         keyExtractor={(it) => it.id}
+        stickySectionHeadersEnabled={false}
         contentContainerStyle={styles.listContent}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void reload()} />}
+        renderSectionHeader={({ section }) => (
+          <Text style={[styles.sectionHeader, { color: colors.muted }]}>{section.title}</Text>
+        )}
         renderItem={({ item }) => (
           <FeedCard
             item={item}
             onPrimaryAction={(it) => void onPrimary(it)}
             onDiscuss={(it) => void onDiscuss(it)}
+            onDismiss={(id) => void handleDismiss(id)}
             onLike={(id) => void handleFeedback(id, 'liked')}
+            onLessFrequent={(id) => void handleFeedback(id, 'less_frequent')}
             onMute={(id) => void handleFeedback(id, 'muted')}
             onSnooze={(id, dur) => void handleSnooze(id, dur)}
           />
         )}
         ListEmptyComponent={
           loading ? (
-            <ActivityIndicator style={styles.emptyState} color={colors.blue} />
+            <ActivityIndicator style={styles.emptyState} color={colors.ink} />
           ) : (
-            <VitoGlassSurface variant="card" borderRadius={22} style={styles.emptyCard}>
-              <View style={[styles.emptyIcon, { backgroundColor: colors.blueBg }]}>
-                <ProtoUiIcon name="auto-awesome" size={20} color={colors.blue} />
+            <View style={[styles.emptyCard, { backgroundColor: colors.bg, borderColor: colors.line }]}>
+              <View style={[styles.emptyIcon, { backgroundColor: colors.surf }]}>
+                <ProtoUiIcon name="auto-awesome" size={20} color={colors.ink} />
               </View>
               <Text style={[styles.emptyTitle, { color: colors.ink }]}>Seu feed está em dia</Text>
               <Text style={[styles.emptyText, { color: colors.muted }]}>
                 Nada pendente por aqui. Diga acima o que quer acompanhar para calibrar.
               </Text>
-            </VitoGlassSurface>
+            </View>
           )
         }
       />
@@ -171,8 +272,10 @@ export function FeedScreen({ client, onBack, onOpenChat }: FeedScreenProps) {
       <FeedPreferencesSheet
         visible={prefsOpen}
         preferences={preferences}
+        snoozedItems={snoozedItems}
         onClose={() => setPrefsOpen(false)}
         onToggleMute={(topic, muted) => void handleToggleTopicMute(topic, muted)}
+        onUnsnooze={(id) => void handleUnsnooze(id)}
       />
     </SafeAreaView>
   );
@@ -180,39 +283,74 @@ export function FeedScreen({ client, onBack, onOpenChat }: FeedScreenProps) {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  topRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4, gap: 12 },
-  backBtn: { width: 38, height: 38, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  topRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 10, paddingBottom: 6, gap: 10 },
+  roundBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   titleCol: { flex: 1 },
-  heading: { fontSize: 28, fontWeight: '700', letterSpacing: -0.5 },
-  subheading: { fontSize: 13, marginTop: 1 },
-  segmentWrap: { paddingHorizontal: 16, marginTop: 12, marginBottom: 8 },
+  heading: { fontFamily: tokens.typography.family.bold, fontSize: 28, letterSpacing: -0.8 },
   calibrateRow: {
     flexDirection: 'row',
     alignItems: 'center',
     marginHorizontal: 16,
-    marginTop: 12,
+    marginTop: 8,
     borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 9,
     gap: 10,
   },
-  calibrateInput: { flex: 1, fontSize: 14, paddingVertical: 2 },
-  prefsBtn: { width: 38, height: 38, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  calibrateInput: { flex: 1, fontFamily: tokens.typography.family.regular, fontSize: 14, paddingVertical: 2 },
+  sendPill: { width: 28, height: 28, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  examplesRow: { paddingHorizontal: 16, paddingTop: 8, gap: 8 },
+  exampleChip: {
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  exampleText: { fontFamily: tokens.typography.family.medium, fontSize: 12 },
+  chipsScroll: { flexGrow: 0 },
   chipsRow: { flexDirection: 'row', paddingHorizontal: 16, paddingVertical: 12, gap: 8 },
-  chip: { borderRadius: 999, paddingHorizontal: 15, paddingVertical: 8 },
-  chipText: { fontSize: 13, fontWeight: '600' },
+  chip: { borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 15, paddingVertical: 8 },
+  chipText: { fontFamily: tokens.typography.family.semibold, fontSize: 13 },
   banner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     marginHorizontal: 16,
     marginBottom: 10,
-    borderRadius: 14,
+    borderRadius: v5Radii.md,
+    borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 14,
     paddingVertical: 10,
+    gap: 8,
   },
-  bannerText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
+  bannerText: { fontFamily: tokens.typography.family.medium, fontSize: 13, flex: 1 },
+  sectionHeader: {
+    fontFamily: tokens.typography.family.semibold,
+    fontSize: 12,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+    marginTop: 4,
+    marginBottom: 8,
+  },
   listContent: { paddingHorizontal: 16, paddingBottom: 32 },
   emptyState: { marginTop: 40 },
-  emptyCard: { marginTop: 24, padding: 24, alignItems: 'center', gap: 8 },
+  emptyCard: {
+    marginTop: 24,
+    padding: 24,
+    borderRadius: v5Radii.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    gap: 8,
+  },
   emptyIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
-  emptyTitle: { fontSize: 15, fontWeight: '700' },
-  emptyText: { textAlign: 'center', fontSize: 13, lineHeight: 19 },
+  emptyTitle: { fontFamily: tokens.typography.family.bold, fontSize: 15 },
+  emptyText: { fontFamily: tokens.typography.family.regular, textAlign: 'center', fontSize: 13, lineHeight: 19 },
 });

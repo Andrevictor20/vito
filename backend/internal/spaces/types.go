@@ -51,12 +51,13 @@ type Space struct {
 
 // SpaceMember representa um participante (usuário Vito ou convidado web sem conta).
 type SpaceMember struct {
-	ID        string `json:"id"`
-	SpaceID   string `json:"space_id"`
-	UserID    string `json:"user_id,omitempty"`
-	GuestName string `json:"guest_name,omitempty"`
-	Role      string `json:"role"`
-	JoinedAt  string `json:"joined_at"`
+	ID         string `json:"id"`
+	SpaceID    string `json:"space_id"`
+	UserID     string `json:"user_id,omitempty"`
+	GuestName  string `json:"guest_name,omitempty"`
+	GuestEmail string `json:"guest_email,omitempty"`
+	Role       string `json:"role"`
+	JoinedAt   string `json:"joined_at"`
 }
 
 // SpaceOp descreve uma mutação atômica enviada via window.VitoSpace.dispatch(op).

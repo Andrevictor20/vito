@@ -30,11 +30,16 @@ func (h *FeedHandler) RegisterRoutes(r chi.Router) {
 	}
 	r.Route("/feed", func(fr chi.Router) {
 		fr.Get("/", h.List)
+		fr.Get("/snoozed", h.ListSnoozed)
+		fr.Post("/read-all", h.MarkAllRead)
 		fr.Post("/calibrate", h.Calibrate)
 		fr.Get("/preferences", h.ListPreferences)
 		fr.Put("/preferences", h.UpdatePreference)
 		fr.Post("/{id}/feedback", h.Feedback)
+		fr.Post("/{id}/dismiss", h.Dismiss)
+		fr.Post("/{id}/read", h.MarkRead)
 		fr.Post("/{id}/snooze", h.Snooze)
+		fr.Post("/{id}/unsnooze", h.Unsnooze)
 		fr.Post("/{id}/discuss", h.Discuss)
 		fr.Post("/{id}/promote", h.Promote)
 	})
@@ -130,6 +135,77 @@ func (h *FeedHandler) Snooze(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"id": id, "snoozed_until": until})
+}
+
+func (h *FeedHandler) Dismiss(w http.ResponseWriter, r *http.Request) {
+	uid := h.userID(r)
+	if uid == "" {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+		return
+	}
+	id := chi.URLParam(r, "id")
+	if err := h.svc.Dismiss(r.Context(), uid, id); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"id": id, "dismissed": true})
+}
+
+func (h *FeedHandler) MarkRead(w http.ResponseWriter, r *http.Request) {
+	uid := h.userID(r)
+	if uid == "" {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+		return
+	}
+	id := chi.URLParam(r, "id")
+	if err := h.svc.MarkRead(r.Context(), uid, id); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"id": id, "read": true})
+}
+
+func (h *FeedHandler) MarkAllRead(w http.ResponseWriter, r *http.Request) {
+	uid := h.userID(r)
+	if uid == "" {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+		return
+	}
+	count, err := h.svc.MarkAllRead(r.Context(), uid)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"marked_read": count})
+}
+
+func (h *FeedHandler) ListSnoozed(w http.ResponseWriter, r *http.Request) {
+	uid := h.userID(r)
+	if uid == "" {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+		return
+	}
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	items, err := h.svc.ListSnoozed(r.Context(), uid, limit)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+func (h *FeedHandler) Unsnooze(w http.ResponseWriter, r *http.Request) {
+	uid := h.userID(r)
+	if uid == "" {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+		return
+	}
+	id := chi.URLParam(r, "id")
+	if err := h.svc.Unsnooze(r.Context(), uid, id); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"id": id, "unsnoozed": true})
 }
 
 func (h *FeedHandler) Discuss(w http.ResponseWriter, r *http.Request) {

@@ -59,6 +59,7 @@ export interface SpaceMember {
   id: string;
   user_id?: string;
   guest_name?: string;
+  guest_email?: string;
   role: 'owner' | 'editor' | 'voter' | 'viewer';
 }
 
@@ -136,6 +137,12 @@ export const addSpaceMember = (slug: string, payload: { user_id?: string; handle
 
 export const removeSpaceMember = (slug: string, memberId: string) =>
   api.delete<void>(`/api/v1/spaces/${slug}/members/${memberId}`);
+
+export const inviteSpaceByEmail = (slug: string, payload: { email: string; name?: string; role?: SpaceMemberRole }) =>
+  api.post<{ sent: boolean; member?: SpaceMember }>(`/api/v1/spaces/${slug}/invite-email`, payload);
+
+export const remindSpaceParticipants = (slug: string, message?: string) =>
+  api.post<{ reminded: number }>(`/api/v1/spaces/${slug}/remind`, { message: message ?? '' });
 
 export const deleteSpace = (slug: string) =>
   api.delete<void>(`/api/v1/spaces/${slug}`);

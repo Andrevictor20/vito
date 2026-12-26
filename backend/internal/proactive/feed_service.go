@@ -37,9 +37,12 @@ type FeedItem struct {
 	ActionBlockID   string         `json:"action_block_id,omitempty"`
 	Provenance      map[string]any `json:"provenance"`
 	Score           int            `json:"score"`
-	FeedbackState   string         `json:"feedback_state"` // none | liked | muted
+	FeedbackState   string         `json:"feedback_state"` // none | liked | muted | less_frequent
 	SnoozedUntil    string         `json:"snoozed_until,omitempty"`
 	DiscussedChatID string         `json:"discussed_chat_id,omitempty"`
+	ReadAt          string         `json:"read_at,omitempty"`
+	DismissedAt     string         `json:"dismissed_at,omitempty"`
+	GroupKey        string         `json:"group_key,omitempty"`
 	CreatedAt       string         `json:"created_at"`
 	ExpiresAt       string         `json:"expires_at,omitempty"`
 }
@@ -134,13 +137,14 @@ func (s *FeedService) CreateItem(ctx context.Context, item FeedItem) (*FeedItem,
 				id, user_id, kind, icon_key, topic, title, body_markdown,
 				source_links_json, media_json, action_label, action_block_id,
 				provenance_json, score, feedback_state, snoozed_until,
-				discussed_chat_id, created_at, expires_at
-			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				discussed_chat_id, read_at, dismissed_at, group_key, created_at, expires_at
+			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		`, item.ID, item.UserID, item.Kind, item.IconKey, strings.ToLower(item.Topic),
 			item.Title, item.BodyMarkdown, string(linksJSON), string(mediaJSON),
 			item.ActionLabel, nullIfEmpty(item.ActionBlockID), string(provJSON),
 			item.Score, item.FeedbackState, nullIfEmpty(item.SnoozedUntil),
-			nullIfEmpty(item.DiscussedChatID), item.CreatedAt, nullIfEmpty(item.ExpiresAt))
+			nullIfEmpty(item.DiscussedChatID), nullIfEmpty(item.ReadAt),
+			nullIfEmpty(item.DismissedAt), item.GroupKey, item.CreatedAt, nullIfEmpty(item.ExpiresAt))
 		return e
 	})
 	if err != nil {
@@ -172,10 +176,11 @@ func (s *FeedService) List(ctx context.Context, userID, filter string, limit int
 		SELECT id, user_id, kind, icon_key, topic, title, body_markdown,
 		       source_links_json, media_json, action_label, action_block_id,
 		       provenance_json, score, feedback_state, snoozed_until,
-		       discussed_chat_id, created_at, expires_at
+		       discussed_chat_id, read_at, dismissed_at, group_key, created_at, expires_at
 		FROM feed_items
 		WHERE user_id = ?
 		  AND feedback_state != 'muted'
+		  AND dismissed_at IS NULL
 		  AND (snoozed_until IS NULL OR snoozed_until <= ?)
 		  AND (expires_at IS NULL OR expires_at > ?)
 	` + whereKind + `
@@ -204,7 +209,7 @@ func (s *FeedService) GetByID(ctx context.Context, userID, itemID string) (*Feed
 		SELECT id, user_id, kind, icon_key, topic, title, body_markdown,
 		       source_links_json, media_json, action_label, action_block_id,
 		       provenance_json, score, feedback_state, snoozed_until,
-		       discussed_chat_id, created_at, expires_at
+		       discussed_chat_id, read_at, dismissed_at, group_key, created_at, expires_at
 		FROM feed_items
 		WHERE id = ? AND user_id = ?
 		LIMIT 1
@@ -216,10 +221,10 @@ func (s *FeedService) GetByID(ctx context.Context, userID, itemID string) (*Feed
 	return it, err
 }
 
-// RecordFeedback grava liked/muted e calibra feed_preferences para o tópico do card.
+// RecordFeedback grava liked/muted/less_frequent e calibra feed_preferences para o tópico do card.
 func (s *FeedService) RecordFeedback(ctx context.Context, userID, itemID, state string) (*FeedItem, *FeedPreference, error) {
 	state = strings.ToLower(strings.TrimSpace(state))
-	if state != "liked" && state != "muted" && state != "none" {
+	if state != "liked" && state != "muted" && state != "none" && state != "less_frequent" {
 		return nil, nil, fmt.Errorf("estado de feedback inválido: %s", state)
 	}
 	item, err := s.GetByID(ctx, userID, itemID)
@@ -239,14 +244,108 @@ func (s *FeedService) RecordFeedback(ctx context.Context, userID, itemID, state 
 
 	delta := 0.0
 	muted := false
-	if state == "liked" {
+	switch state {
+	case "liked":
 		delta = 0.25
-	} else if state == "muted" {
+	case "less_frequent":
+		delta = -0.25
+	case "muted":
 		delta = -0.35
 		muted = true
 	}
 	pref, err := s.AdjustPreference(ctx, userID, item.Topic, delta, muted)
 	return item, pref, err
+}
+
+// Dismiss marca um card como feito/dispensado sem silenciar o tópico.
+func (s *FeedService) Dismiss(ctx context.Context, userID, itemID string) error {
+	nowISO := time.Now().UTC().Format(time.RFC3339)
+	return s.execWrite(ctx, func() error {
+		_, e := s.db.ExecContext(ctx, `
+			UPDATE feed_items
+			SET dismissed_at = ?, read_at = COALESCE(read_at, ?)
+			WHERE id = ? AND user_id = ?
+		`, nowISO, nowISO, itemID, userID)
+		return e
+	})
+}
+
+// MarkRead marca um card específico como lido.
+func (s *FeedService) MarkRead(ctx context.Context, userID, itemID string) error {
+	nowISO := time.Now().UTC().Format(time.RFC3339)
+	return s.execWrite(ctx, func() error {
+		_, e := s.db.ExecContext(ctx, `
+			UPDATE feed_items SET read_at = COALESCE(read_at, ?) WHERE id = ? AND user_id = ?
+		`, nowISO, itemID, userID)
+		return e
+	})
+}
+
+// MarkAllRead marca todos os itens ativos do usuário como lidos.
+func (s *FeedService) MarkAllRead(ctx context.Context, userID string) (int64, error) {
+	nowISO := time.Now().UTC().Format(time.RFC3339)
+	var affected int64
+	err := s.execWrite(ctx, func() error {
+		res, e := s.db.ExecContext(ctx, `
+			UPDATE feed_items
+			SET read_at = ?
+			WHERE user_id = ? AND read_at IS NULL AND dismissed_at IS NULL AND feedback_state != 'muted'
+		`, nowISO, userID)
+		if e != nil {
+			return e
+		}
+		affected, _ = res.RowsAffected()
+		return nil
+	})
+	return affected, err
+}
+
+// ListSnoozed lista os itens atualmente pausados para o usuário poder reativá-los.
+func (s *FeedService) ListSnoozed(ctx context.Context, userID string, limit int) ([]FeedItem, error) {
+	if s == nil || s.db == nil {
+		return []FeedItem{}, nil
+	}
+	if limit <= 0 || limit > 50 {
+		limit = 20
+	}
+	nowISO := time.Now().UTC().Format(time.RFC3339)
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT id, user_id, kind, icon_key, topic, title, body_markdown,
+		       source_links_json, media_json, action_label, action_block_id,
+		       provenance_json, score, feedback_state, snoozed_until,
+		       discussed_chat_id, read_at, dismissed_at, group_key, created_at, expires_at
+		FROM feed_items
+		WHERE user_id = ?
+		  AND dismissed_at IS NULL
+		  AND feedback_state != 'muted'
+		  AND snoozed_until IS NOT NULL
+		  AND snoozed_until > ?
+		ORDER BY snoozed_until ASC
+		LIMIT ?
+	`, userID, nowISO, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []FeedItem{}
+	for rows.Next() {
+		it, err := scanFeedItem(rows)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, *it)
+	}
+	return items, rows.Err()
+}
+
+// Unsnooze remove a pausa de um card do Feed.
+func (s *FeedService) Unsnooze(ctx context.Context, userID, itemID string) error {
+	return s.execWrite(ctx, func() error {
+		_, e := s.db.ExecContext(ctx, `
+			UPDATE feed_items SET snoozed_until = NULL WHERE id = ? AND user_id = ?
+		`, itemID, userID)
+		return e
+	})
 }
 
 // Snooze adia temporariamente um card ("24h", "until_monday" ou RFC3339).
@@ -399,18 +498,22 @@ type scannable interface {
 func scanFeedItem(row scannable) (*FeedItem, error) {
 	var it FeedItem
 	var linksJSON, mediaJSON, provJSON string
-	var actionBlock, snoozed, chatID, expires sql.NullString
+	var actionBlock, snoozed, chatID, readAt, dismissedAt, expires sql.NullString
+	var groupKey sql.NullString
 	if err := row.Scan(
 		&it.ID, &it.UserID, &it.Kind, &it.IconKey, &it.Topic, &it.Title, &it.BodyMarkdown,
 		&linksJSON, &mediaJSON, &it.ActionLabel, &actionBlock,
 		&provJSON, &it.Score, &it.FeedbackState, &snoozed,
-		&chatID, &it.CreatedAt, &expires,
+		&chatID, &readAt, &dismissedAt, &groupKey, &it.CreatedAt, &expires,
 	); err != nil {
 		return nil, err
 	}
 	it.ActionBlockID = actionBlock.String
 	it.SnoozedUntil = snoozed.String
 	it.DiscussedChatID = chatID.String
+	it.ReadAt = readAt.String
+	it.DismissedAt = dismissedAt.String
+	it.GroupKey = groupKey.String
 	it.ExpiresAt = expires.String
 	_ = json.Unmarshal([]byte(linksJSON), &it.SourceLinks)
 	_ = json.Unmarshal([]byte(mediaJSON), &it.Media)

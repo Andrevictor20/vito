@@ -14,6 +14,9 @@ import (
 
 const guestCookiePrefix = "vito_space_guest_"
 
+// SpaceMailer envia e-mails transacionais de convite/lembrete para convidados sem app.
+type SpaceMailer func(toEmail, subject, htmlBody, textBody string) error
+
 // Handler expõe as rotas públicas (/s/{slug}) e de API (/api/v1/spaces/*).
 type Handler struct {
 	store               *Store
@@ -21,6 +24,12 @@ type Handler struct {
 	resolveMemberHandle func(r *http.Request, ownerID, handle string) (string, error)
 	turnstileValidate   func(r *http.Request, token string) (bool, error)
 	turnstileSiteKey    string
+	sendEmail           SpaceMailer
+}
+
+// SetSpaceMailer conecta o EmailService para convites e lembretes por e-mail.
+func (h *Handler) SetSpaceMailer(fn SpaceMailer) {
+	h.sendEmail = fn
 }
 
 // SetMemberHandleResolver conecta a resolução @handle -> user_id (ex.: via network.Store).
@@ -78,6 +87,8 @@ func (h *Handler) RegisterProtectedRoutes(r chi.Router) {
 		sr.Put("/{slug}/code", h.HandleUpdateCode)
 		sr.Post("/{slug}/members", h.HandleAddMember)
 		sr.Delete("/{slug}/members/{memberID}", h.HandleRemoveMember)
+		sr.Post("/{slug}/invite-email", h.HandleInviteByEmail)
+		sr.Post("/{slug}/remind", h.HandleRemindParticipants)
 	})
 }
 

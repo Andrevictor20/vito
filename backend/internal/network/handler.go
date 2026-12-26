@@ -334,10 +334,12 @@ func (h *Handler) HandlePublicPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src https: data:; base-uri 'none'; frame-ancestors 'none'")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src https: data:; base-uri 'none'; frame-ancestors 'none'")
 	bookingText := "Conexão direta via Vito"
+	bookingAction := ""
 	if p.PublicBookingEnabled {
-		bookingText = "Agendamento público ativado"
+		bookingText = "Agendamento público disponível"
+		bookingAction = `<a class="btn sec" href="/book/` + html.EscapeString(p.HandleNormalized) + `">Agendar horário pela web</a>`
 	}
 	escName := html.EscapeString(p.DisplayName)
 	escHandle := html.EscapeString(p.HandleNormalized)
@@ -345,13 +347,18 @@ func (h *Handler) HandlePublicPage(w http.ResponseWriter, r *http.Request) {
 	if r := []rune(strings.TrimSpace(p.DisplayName)); len(r) > 0 {
 		initial = html.EscapeString(strings.ToUpper(string(r[0])))
 	}
-	pillBg := "#e8f1ff"
-	pillFg := "#0a84ff"
-	if !p.PublicBookingEnabled {
-		pillBg = "rgba(17,24,39,0.06)"
-		pillFg = "#4b5563"
-	}
-	_, _ = w.Write([]byte(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>@` + escHandle + ` · Vito</title><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,sans-serif;background:radial-gradient(circle at 12% 10%,rgba(10,132,255,0.14),transparent 42%),radial-gradient(circle at 88% 88%,rgba(16,185,129,0.12),transparent 42%),#f4f6fa;color:#111827}.card{max-width:380px;width:100%;padding:32px 26px;border-radius:28px;background:rgba(255,255,255,0.74);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,0.92);box-shadow:0 16px 40px rgba(15,23,42,0.08);text-align:center}.av{width:64px;height:64px;border-radius:999px;background:#111827;color:#fff;font-size:24px;font-weight:700;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;box-shadow:0 8px 20px rgba(17,24,39,0.18)}.h{font-size:22px;font-weight:700;letter-spacing:-0.02em;margin:0 0 4px}.u{color:#6b7280;font-size:14px;margin:0 0 18px}.p{display:inline-flex;align-items:center;padding:7px 14px;border-radius:999px;background:` + pillBg + `;color:` + pillFg + `;font-size:12px;font-weight:600;margin-bottom:24px}.btn{display:block;padding:14px 18px;border-radius:999px;background:#111827;color:#fff;text-decoration:none;font-size:15px;font-weight:600;box-shadow:0 8px 20px rgba(17,24,39,0.16)}.foot{margin-top:16px;font-size:12px;color:#6b7280}</style></head><body><main class="card"><div class="av">` + initial + `</div><h1 class="h">` + escName + `</h1><p class="u">@` + escHandle + `</p><div class="p">` + bookingText + `</div><a class="btn" href="vito://network/connect/` + escHandle + `">Conectar no Vito</a></main><div class="foot">vito.rasppi.cloud</div></body></html>`))
+	_, _ = w.Write([]byte(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
+		`<title>@` + escHandle + ` · Vito</title>` +
+		`<meta property="og:title" content="` + escName + ` (@` + escHandle + `) · Vito">` +
+		`<meta property="og:description" content="` + bookingText + `">` +
+		`<meta property="og:type" content="profile">` +
+		`<style>:root{--page:#efefef;--card:#ffffff;--surf:#f4f4f4;--ink:#0a0a0a;--muted:#595959;--line:#e6e6e6}@media(prefers-color-scheme:dark){:root{--page:#000000;--card:#0a0a0a;--surf:#171717;--ink:#f5f5f5;--muted:#8c8c8c;--line:#262626}}*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;font-family:"Geist",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--page);color:var(--ink)}.card{max-width:400px;width:100%;padding:32px 26px;border-radius:26px;background:var(--card);border:1px solid var(--line);text-align:center}.brand{font-size:14px;font-weight:700;letter-spacing:-0.04em;color:var(--muted);margin-bottom:20px}.av{width:64px;height:64px;border-radius:999px;background:var(--ink);color:var(--card);font-size:24px;font-weight:700;display:flex;align-items:center;justify-content:center;margin:0 auto 14px}.h{font-size:22px;font-weight:700;letter-spacing:-0.03em;margin:0 0 4px}.u{color:var(--muted);font-size:14px;margin:0 0 16px}.p{display:inline-flex;align-items:center;padding:6px 13px;border-radius:999px;background:var(--surf);color:var(--ink);border:1px solid var(--line);font-size:12px;font-weight:500;margin-bottom:22px}.actions{display:flex;flex-direction:column;gap:10px}.btn{display:block;width:100%;padding:13px 18px;border-radius:999px;border:1px solid var(--ink);background:var(--ink);color:var(--card);text-decoration:none;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit}.btn.sec{background:var(--surf);color:var(--ink);border-color:var(--line)}.foot{margin-top:16px;font-size:12px;color:var(--muted)}</style></head><body>` +
+		`<main class="card"><div class="brand">vito</div><div class="av">` + initial + `</div><h1 class="h">` + escName + `</h1><p class="u">@` + escHandle + `</p><div class="p">` + bookingText + `</div><div class="actions">` +
+		bookingAction +
+		`<a class="btn" href="vito://network/connect/` + escHandle + `">Abrir no app Vito</a>` +
+		`<button class="btn sec" type="button" id="copyBtn">Copiar @` + escHandle + `</button>` +
+		`</div></main><div class="foot">Organizado com Vito</div>` +
+		`<script>document.getElementById('copyBtn').onclick=function(){if(navigator.clipboard){navigator.clipboard.writeText('@` + escHandle + `').then(()=>{this.textContent='Handle copiado!';});}};</script></body></html>`))
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {

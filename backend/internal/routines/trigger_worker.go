@@ -23,12 +23,24 @@ type TriggerEvaluator interface {
 }
 
 const (
-	// TriggerNotifyCooldown limita pushes repetidos do mesmo radar (anti-rajada).
+	// TriggerNotifyCooldown limita pushes repetidos do mesmo radar condicional (anti-rajada).
 	TriggerNotifyCooldown = 30 * time.Minute
+	// ScheduledReminderCooldown evita disparo duplo no mesmo tick sem bloquear lembretes de 30m.
+	ScheduledReminderCooldown = 2 * time.Minute
+	// TriggerEvalTimeout comporta BotRunner (45s) + margem segura.
+	TriggerEvalTimeout = 55 * time.Second
 	// DeltaRetryBackoff agenda um retry curto quando a fonte de dados falha,
 	// sem executar IA nem notificar.
 	DeltaRetryBackoff = 15 * time.Minute
 )
+
+func isScheduledReminderOrBrief(t *domain.Trigger) bool {
+	if t == nil {
+		return false
+	}
+	ct := strings.ToLower(strings.TrimSpace(string(t.ConditionType)))
+	return ct == "reminder" || ct == "scheduled"
+}
 
 // PushDispatcher desacopla o envio de push do worker (testabilidade).
 // PushDispatcher é alias para o contrato service.PushDispatcher.
@@ -309,7 +321,7 @@ func (w *TriggerWorker) CheckAndEvaluateTriggers(now time.Time) (int, error) {
 	loc := time.FixedZone("BRT", -3*3600)
 
 	for _, t := range dueTriggers {
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), TriggerEvalTimeout)
 		// Fast-path determinístico de preço-alvo (Fase 1): sem custo de IA.
 		if handled, notified := w.checkPriceFastPath(ctx, now, &t, loc); handled {
 			cancel()
@@ -394,9 +406,13 @@ func (w *TriggerWorker) CheckAndEvaluateTriggers(now time.Time) (int, error) {
 			if errLast != nil {
 				log.Printf("[TriggerWorker] Aviso ao ler cooldown do disparador %s: %v", t.ID, errLast)
 			}
-			// Cooldown por radar: crítico/urgente sempre fura; o histórico
-			// (trigger_logs) permanece mesmo quando o push é suprimido.
-			cooldown := !sig.urgent && PriceNotifyCooldownActive(last, now, TriggerNotifyCooldown)
+			// Cooldown por radar: crítico/urgente sempre fura; lembretes/resumos agendados
+			// usam cooldown curto (2m) para nunca bloquear lembretes recorrentes de 30m.
+			effectiveCooldown := TriggerNotifyCooldown
+			if isScheduledReminderOrBrief(&t) {
+				effectiveCooldown = ScheduledReminderCooldown
+			}
+			cooldown := !sig.urgent && PriceNotifyCooldownActive(last, now, effectiveCooldown)
 			if !cooldown && w.shouldDeliverTriggerPush(context.Background(), &t, pushTitle, summary, urgency, sig.critical, now) {
 				pushData := map[string]interface{}{
 					"type":         "RADAR_TRIGGERED",
@@ -405,7 +421,9 @@ func (w *TriggerWorker) CheckAndEvaluateTriggers(now time.Time) (int, error) {
 					"logId":        logEntry.ID,
 					"currentValue": summary,
 				}
-				_, _ = w.notifSvc.SendPushToUser(t.UserID, pushTitle, summary, priority, pushData)
+				if _, pushErr := w.notifSvc.SendPushToUser(t.UserID, pushTitle, summary, priority, pushData); pushErr != nil {
+					log.Printf("[TriggerWorker] Erro ao enviar push do disparador %s: %v", t.ID, pushErr)
+				}
 				_ = w.triggerRepo.UpdateLastNotifiedAt(t.ID, now.UTC())
 				if w.proactiveNotifier != nil {
 					_ = w.proactiveNotifier(context.Background(), t.UserID, t.ID, pushTitle, summary)
