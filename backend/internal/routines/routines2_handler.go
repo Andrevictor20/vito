@@ -136,20 +136,17 @@ func (h *Routines2Handler) SetConnectedToolkitsResolver(fn func(ctx context.Cont
 }
 
 // RegisterRoutes registra os endpoints de Rotinas 2.0 no router protegido.
+// Usa rotas diretas (sem r.Route("/routines", ...)) e /{id}/adjust para coexistir com BotHandler sem panic no chi.
 func (h *Routines2Handler) RegisterRoutes(r chi.Router) {
 	if h == nil || h.repo == nil {
 		return
 	}
-	r.Route("/routines", func(rr chi.Router) {
-		rr.Post("/compile", h.Compile)
-		rr.Post("/promote-reminder", h.PromoteReminder)
-		rr.Get("/{id}/overview", h.Overview)
-		rr.Post("/{id}/chat", h.Chat)
-	})
-	r.Route("/routine-skills", func(sr chi.Router) {
-		sr.Get("/", h.ListSkills)
-		sr.Post("/", h.CreateSkill)
-	})
+	r.Post("/routines/compile", h.Compile)
+	r.Post("/routines/promote-reminder", h.PromoteReminder)
+	r.Get("/routines/{id}/overview", h.Overview)
+	r.Post("/routines/{id}/adjust", h.Chat)
+	r.Get("/routine-skills", h.ListSkills)
+	r.Post("/routine-skills", h.CreateSkill)
 }
 
 func (h *Routines2Handler) uid(r *http.Request) string {

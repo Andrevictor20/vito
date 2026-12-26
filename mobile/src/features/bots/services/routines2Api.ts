@@ -85,7 +85,7 @@ export class Routines2Api {
 
   async sendAdjustment(routineId: string, message: string): Promise<RoutineChatResponse> {
     return this.client.post<RoutineChatResponse>(
-      `/api/v1/routines/${encodeURIComponent(routineId)}/chat`,
+      `/api/v1/routines/${encodeURIComponent(routineId)}/adjust`,
       { message },
     );
   }

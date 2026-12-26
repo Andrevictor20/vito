@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-chi/chi/v5"
+
 	"github.com/andrevmp/vito/backend/internal/platform/database"
 )
 
@@ -102,4 +104,13 @@ func TestRoutines2_CompileDryRunAndMetaTools(t *testing.T) {
 	if len(res.InvalidateQueries) == 0 {
 		t.Fatal("esperado invalidate_queries não vazio")
 	}
+}
+
+func TestRoutines2_RoutesCoexistWithBotHandler(t *testing.T) {
+	repo := openR2TestRepo(t)
+	r := chi.NewRouter()
+	h2 := NewRoutines2Handler(repo, nil)
+	bh := &BotHandler{}
+	h2.RegisterRoutes(r)
+	bh.RegisterRoutes(r)
 }
