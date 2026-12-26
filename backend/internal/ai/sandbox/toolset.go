@@ -10,12 +10,23 @@ import (
 	"github.com/andrevmp/vito/backend/internal/spaces"
 )
 
+// LinkShortener abstrato para encurtar URLs de colaborações (Cloudflare principal -> Short.io fallback).
+type LinkShortener interface {
+	ShortenLink(ctx context.Context, targetURL, key string) (string, error)
+}
+
 // SandboxToolset expõe operações determinísticas de Code Interpreter em sandbox sem rede (MLY-16).
 type SandboxToolset struct {
 	exec          *Executor
 	store         *ArtifactStore
 	spacesStore   *spaces.Store
+	shortener     LinkShortener
 	publicBaseURL string
+}
+
+// SetLinkShortener conecta o encurtador em cadeia (Cloudflare -> Short.io) para links /s/<slug>.
+func (t *SandboxToolset) SetLinkShortener(s LinkShortener) {
+	t.shortener = s
 }
 
 // SetSpacesStore conecta criação de espaços colaborativos (Plano 04) direto pelo chat/voz.
@@ -194,6 +205,12 @@ func (t *SandboxToolset) Execute(ctx context.Context, execCtx *domain.ToolExecut
 			base = "https://vito.rasppi.cloud"
 		}
 		shareURL := fmt.Sprintf("%s/s/%s", base, sp.Slug)
+		shortURL := shareURL
+		if t.shortener != nil {
+			if s, err := t.shortener.ShortenLink(ctx, shareURL, sp.Slug); err == nil && strings.TrimSpace(s) != "" {
+				shortURL = s
+			}
+		}
 		return &domain.ToolExecutionResult{
 			Status: "COMPLETED",
 			Data: map[string]any{
@@ -201,10 +218,11 @@ func (t *SandboxToolset) Execute(ctx context.Context, execCtx *domain.ToolExecut
 				"slug":      sp.Slug,
 				"kind":      sp.Kind,
 				"title":     sp.Title,
-				"share_url": shareURL,
+				"share_url": shortURL,
+				"raw_url":   shareURL,
 				"ics_url":   shareURL + "/ics",
 			},
-			SummaryForLLM: fmt.Sprintf("Colaboração '%s' (%s) criada com sucesso e já está disponível em Colaborações. Link compartilhável em tempo real: %s (exportar calendário: %s/ics). Sempre informe esse link ao usuário.", sp.Title, sp.Kind, shareURL, shareURL),
+			SummaryForLLM: fmt.Sprintf("Colaboração '%s' (%s) criada com sucesso e já está disponível em Colaborações. Link compartilhável em tempo real: %s (exportar calendário: %s/ics). Sempre informe esse link ao usuário.", sp.Title, sp.Kind, shortURL, shareURL),
 		}, nil
 
 	default:

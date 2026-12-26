@@ -73,6 +73,7 @@ type AgentSubsystem struct {
 	ArtifactStore       *sandbox.ArtifactStore
 	ArtifactHandler     *sandbox.ArtifactHandler
 	SpacesStore         *spaces.Store
+	SandboxToolset      *sandbox.SandboxToolset
 }
 
 // setupAgentSubsystem instancia e orquestra o cérebro único do assistente, ferramentas e memória.
@@ -373,6 +374,7 @@ func setupAgentSubsystem(
 		ArtifactStore:       artifactStore,
 		ArtifactHandler:     artifactHandler,
 		SpacesStore:         spacesStore,
+		SandboxToolset:      sandboxTS,
 	}
 }
 

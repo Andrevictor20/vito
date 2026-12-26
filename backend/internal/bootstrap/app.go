@@ -170,7 +170,9 @@ func Run() {
 	aiSettingsHandler := handler.NewAISettingsHandler(aiSettingsRepo)
 	pendingHandler := tasks.NewPendingHandler(pendingSvc)
 
-	linkShortener := service.NewShortIoShortenerService(cfg.ShortIoAPIKey, cfg.ShortIoDomain, cfg.PublicBaseURL)
+	cfShortener := service.NewCloudflareShortenerService(cfg.CloudflareShortenerURL, cfg.CloudflareShortenerToken)
+	shortIoShortener := service.NewShortIoShortenerService(cfg.ShortIoAPIKey, cfg.ShortIoDomain, cfg.PublicBaseURL)
+	linkShortener := service.NewChainedLinkShortener(cfShortener, shortIoShortener)
 	turnstileValidator := service.NewTurnstileValidator(cfg.TurnstileSecretKey)
 	bookingSvc := booking.NewBookingService(bookingRepo, eventRepo, userRepo, notifSvc, linkShortener, turnstileValidator, cfg.PublicBaseURL)
 	bookingSvc.SetSyncPusher(syncSvc)
@@ -399,6 +401,9 @@ func Run() {
 	turnsHandler := handler.NewTurnsHandler(turnsMgr)
 
 	// Plano 04 (Vito 2.0): Rede Vito (@handle), Negociação Vito <-> Vito e Spaces em tempo real
+	if agentSys.SandboxToolset != nil {
+		agentSys.SandboxToolset.SetLinkShortener(linkShortener)
+	}
 	registerCollabPublic, registerCollabProtected := wireCollabRuntime(CollabRuntimeConfig{
 		ReadDB:        dbPair.Read,
 		WriteDB:       dbPair.Write,

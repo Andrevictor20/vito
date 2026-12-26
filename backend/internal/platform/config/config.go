@@ -31,6 +31,8 @@ type Config struct {
 	GoogleRedirectURL            string
 	MicrosoftClientID            string
 	MicrosoftClientSecret        string
+	CloudflareShortenerURL       string
+	CloudflareShortenerToken     string
 	ShortIoAPIKey                string
 	ShortIoDomain                string
 	TurnstileSecretKey           string
@@ -184,6 +186,8 @@ func Load() *Config {
 		GoogleRedirectURL:            googleRedirectURL,
 		MicrosoftClientID:            os.Getenv("MICROSOFT_CLIENT_ID"),
 		MicrosoftClientSecret:        os.Getenv("MICROSOFT_CLIENT_SECRET"),
+		CloudflareShortenerURL:       strings.TrimSpace(os.Getenv("CLOUDFLARE_SHORTENER_URL")),
+		CloudflareShortenerToken:     strings.TrimSpace(os.Getenv("CLOUDFLARE_SHORTENER_TOKEN")),
 		ShortIoAPIKey:                shortIoKey,
 		ShortIoDomain:                shortIoDomain,
 		TurnstileSecretKey:           os.Getenv("CLOUDFLARE_TURNSTILE_SECRET_KEY"),
