@@ -64,6 +64,17 @@ func initDatabaseWithMaintenance(cfg *config.Config) (*database.DBPair, *databas
 			Interval:   6 * time.Hour,
 		})
 		if bkpErr == nil {
+			r2Up := database.NewR2Uploader(database.R2UploaderConfig{
+				AccountID:       cfg.R2AccountID,
+				Bucket:          cfg.R2Bucket,
+				AccessKeyID:     cfg.R2AccessKeyID,
+				SecretAccessKey: cfg.R2SecretAccessKey,
+				Prefix:          "sqlite-backups",
+			})
+			if r2Up.Configured() {
+				bkpMgr.SetUploader(r2Up.UploadFile)
+				log.Printf("☁️ [BackupWorker] Upload automático para Cloudflare R2 ativo (bucket=%s).", cfg.R2Bucket)
+			}
 			bkpMgr.Start()
 			log.Printf("🔒 [BackupWorker] Rotina de backup criptografado AES-256-GCM ativa (%s).", backupDir)
 		} else {

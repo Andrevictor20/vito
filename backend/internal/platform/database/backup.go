@@ -45,6 +45,7 @@ type BackupManager struct {
 	derivedKey []byte
 	maxBackups int
 	interval   time.Duration
+	uploader   func(ctx context.Context, localPath string) error
 	stopCh     chan struct{}
 	wg         sync.WaitGroup
 	mu         sync.Mutex
@@ -102,6 +103,13 @@ func NewBackupManager(cfg BackupConfig) (*BackupManager, error) {
 		interval:   interval,
 		stopCh:     make(chan struct{}),
 	}, nil
+}
+
+// SetUploader conecta um destino remoto opcional (ex.: Cloudflare R2) chamado após cada snapshot criptografado.
+func (m *BackupManager) SetUploader(fn func(ctx context.Context, localPath string) error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.uploader = fn
 }
 
 // CreateEncryptedSnapshot gera um snapshot consistente do SQLite via VACUUM INTO,
@@ -162,6 +170,17 @@ func (m *BackupManager) CreateEncryptedSnapshot(ctx context.Context) (string, er
 
 	if err := m.pruneOldBackups(); err != nil {
 		log.Printf("⚠️ [BackupManager] Aviso ao rotacionar backups antigos: %v", err)
+	}
+	if m.uploader != nil {
+		go func(p string) {
+			upCtx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+			defer cancel()
+			if err := m.uploader(upCtx, p); err != nil {
+				log.Printf("⚠️ [BackupManager] Falha ao enviar snapshot para destino remoto: %v", err)
+			} else {
+				log.Printf("☁️ [BackupManager] Snapshot enviado ao R2: %s", filepath.Base(p))
+			}
+		}(encPath)
 	}
 
 	return encPath, nil
