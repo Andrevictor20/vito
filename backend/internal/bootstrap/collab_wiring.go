@@ -28,6 +28,7 @@ type CollabRuntimeConfig struct {
 	EventRepo     *calendar.EventRepositorySQLite
 	UIBlocksStore *uiblocks.Store
 	AuthSvc       *service.AuthService
+	SpacesStore   *spaces.Store
 }
 
 // wireCollabRuntime inicializa Rede Vito, Negociação Vito<->Vito e Spaces em tempo real.
@@ -78,7 +79,10 @@ func wireCollabRuntime(cfg CollabRuntimeConfig) (registerPublic func(chi.Router)
 	}
 	negHandler := negotiator.NewHandler(negStore, netStore)
 
-	spacesStore := spaces.NewStore(cfg.ReadDB, cfg.WriteDB, spaces.NewBroker())
+	spacesStore := cfg.SpacesStore
+	if spacesStore == nil {
+		spacesStore = spaces.NewStore(cfg.ReadDB, cfg.WriteDB, spaces.NewBroker())
+	}
 	spacesHandler := spaces.NewHandler(spacesStore)
 	if cfg.AuthSvc != nil {
 		spacesHandler.SetOptionalUserResolver(func(r *http.Request) string {

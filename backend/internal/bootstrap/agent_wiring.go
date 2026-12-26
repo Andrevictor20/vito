@@ -34,6 +34,7 @@ import (
 	"github.com/andrevmp/vito/backend/internal/routines/catalog"
 	"github.com/andrevmp/vito/backend/internal/service"
 	"github.com/andrevmp/vito/backend/internal/service/toolsets"
+	"github.com/andrevmp/vito/backend/internal/spaces"
 )
 
 // AgentSubsystem encapsula os componentes da Inteligência Conversacional v2.
@@ -71,6 +72,7 @@ type AgentSubsystem struct {
 	ComposioHandler     *composio.Handler
 	ArtifactStore       *sandbox.ArtifactStore
 	ArtifactHandler     *sandbox.ArtifactHandler
+	SpacesStore         *spaces.Store
 }
 
 // setupAgentSubsystem instancia e orquestra o cérebro único do assistente, ferramentas e memória.
@@ -275,10 +277,12 @@ func setupAgentSubsystem(
 		todoSvc,
 		utilities.NewImageGenerator(aiProviderRT.Registry, nil),
 	))
+	spacesStore := spaces.NewStore(db, db, spaces.NewBroker())
 	artifactStore := sandbox.NewArtifactStore(db, cfg.PublicBaseURL)
 	artifactHandler := sandbox.NewArtifactHandler(artifactStore)
 	sandboxTS := sandbox.NewSandboxToolset(sandbox.DefaultConfigFromEnv())
 	sandboxTS.SetArtifactStore(artifactStore)
+	sandboxTS.SetSpacesStore(spacesStore, cfg.PublicBaseURL)
 	registry.Register(sandboxTS)
 
 	proactiveBridge := service.NewProactiveConversationBridge(convRepo)
@@ -368,6 +372,7 @@ func setupAgentSubsystem(
 		ComposioHandler:     intRT.ComposioHandler,
 		ArtifactStore:       artifactStore,
 		ArtifactHandler:     artifactHandler,
+		SpacesStore:         spacesStore,
 	}
 }
 

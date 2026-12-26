@@ -7,12 +7,21 @@ import (
 	"strings"
 
 	"github.com/andrevmp/vito/backend/internal/domain"
+	"github.com/andrevmp/vito/backend/internal/spaces"
 )
 
 // SandboxToolset expõe operações determinísticas de Code Interpreter em sandbox sem rede (MLY-16).
 type SandboxToolset struct {
-	exec  *Executor
-	store *ArtifactStore
+	exec          *Executor
+	store         *ArtifactStore
+	spacesStore   *spaces.Store
+	publicBaseURL string
+}
+
+// SetSpacesStore conecta criação de espaços colaborativos (Plano 04) direto pelo chat/voz.
+func (t *SandboxToolset) SetSpacesStore(s *spaces.Store, publicBaseURL string) {
+	t.spacesStore = s
+	t.publicBaseURL = strings.TrimRight(strings.TrimSpace(publicBaseURL), "/")
 }
 
 // NewSandboxToolset instancia o toolset de sandbox com a configuração informada.
@@ -32,7 +41,7 @@ func (t *SandboxToolset) Name() domain.ToolsetName {
 }
 
 func (t *SandboxToolset) Description() string {
-	return "Code Interpreter isolado em sandbox sem rede para cálculos matemáticos/financeiros exatos (compound, pmt), análise de CSV/extratos, formatação de tabelas/séries e criação de artefatos interativos no chat (HTML/CSS/JS, SVG, Mermaid). Operações: eval_expression, analyze_csv, format_table, create_artifact, update_artifact."
+	return "Code Interpreter isolado em sandbox sem rede para cálculos matemáticos/financeiros exatos (compound, pmt), análise de CSV/extratos, formatação de tabelas/séries, artefatos interativos no chat (HTML/CSS/JS, SVG, Mermaid) e espaços colaborativos em tempo real com link compartilhável /s/<slug>. Operações: eval_expression, analyze_csv, format_table, create_artifact, update_artifact, create_collaborative_space (params: kind=booking|poll|trip|goal|custom_artifact, title, options[], artifact_code?, initial_state?)."
 }
 
 // IsWriteOperation garante que cálculos em memória são somente leitura; futuras exportações exigem HITL.
@@ -126,6 +135,13 @@ func (t *SandboxToolset) Execute(ctx context.Context, execCtx *domain.ToolExecut
 				card.Data["share_token"] = stored.ShareToken
 				card.Data["public_url"] = stored.PublicURL
 				card.Data["version"] = stored.Version
+				if t.spacesStore != nil {
+					_, _ = t.spacesStore.CreateSpace(ctx, execCtx.UserID, spaces.KindCustomArtifact, p.Title, spaces.VisLinkGuest, p.Code, map[string]any{
+						"legacy_artifact_id": stored.ID,
+						"artifact_kind":      p.Kind,
+						"description":        p.Description,
+					})
+				}
 			}
 		}
 		summary := fmt.Sprintf("Artefato '%s' (%v, v%v) criado e renderizado no chat.", card.Title, card.Data["kind"], card.Data["version"])
@@ -139,7 +155,59 @@ func (t *SandboxToolset) Execute(ctx context.Context, execCtx *domain.ToolExecut
 			SummaryForLLM: summary,
 		}, nil
 
+	case "create_collaborative_space":
+		if t.spacesStore == nil {
+			return &domain.ToolExecutionResult{
+				Status:        "ERROR",
+				SummaryForLLM: "Colaborações indisponíveis neste ambiente.",
+			}, fmt.Errorf("spaces store não configurado")
+		}
+		if execCtx == nil || strings.TrimSpace(execCtx.UserID) == "" {
+			return nil, fmt.Errorf("usuário autenticado obrigatório para criar colaboração")
+		}
+		var p struct {
+			Kind         string         `json:"kind"`
+			Title        string         `json:"title"`
+			Visibility   string         `json:"visibility"`
+			Options      []string       `json:"options"`
+			ArtifactCode string         `json:"artifact_code"`
+			InitialState map[string]any `json:"initial_state"`
+		}
+		if err := json.Unmarshal(rawParams, &p); err != nil || strings.TrimSpace(p.Title) == "" {
+			return nil, fmt.Errorf("parâmetro 'title' obrigatório para create_collaborative_space")
+		}
+		if p.InitialState == nil {
+			p.InitialState = map[string]any{}
+		}
+		if len(p.Options) > 0 {
+			p.InitialState["options"] = p.Options
+		}
+		if p.Visibility == "" {
+			p.Visibility = spaces.VisLinkGuest
+		}
+		sp, err := t.spacesStore.CreateSpace(ctx, execCtx.UserID, p.Kind, p.Title, p.Visibility, p.ArtifactCode, p.InitialState)
+		if err != nil {
+			return nil, err
+		}
+		base := t.publicBaseURL
+		if base == "" {
+			base = "https://vito.rasppi.cloud"
+		}
+		shareURL := fmt.Sprintf("%s/s/%s", base, sp.Slug)
+		return &domain.ToolExecutionResult{
+			Status: "COMPLETED",
+			Data: map[string]any{
+				"space_id":  sp.ID,
+				"slug":      sp.Slug,
+				"kind":      sp.Kind,
+				"title":     sp.Title,
+				"share_url": shareURL,
+				"ics_url":   shareURL + "/ics",
+			},
+			SummaryForLLM: fmt.Sprintf("Colaboração '%s' (%s) criada com sucesso e já está disponível em Colaborações. Link compartilhável em tempo real: %s (exportar calendário: %s/ics). Sempre informe esse link ao usuário.", sp.Title, sp.Kind, shareURL, shareURL),
+		}, nil
+
 	default:
-		return nil, fmt.Errorf("operação '%s' não suportada pelo code_sandbox (use eval_expression, analyze_csv, format_table, create_artifact ou update_artifact)", operation)
+		return nil, fmt.Errorf("operação '%s' não suportada pelo code_sandbox (use eval_expression, analyze_csv, format_table, create_artifact, update_artifact ou create_collaborative_space)", operation)
 	}
 }

@@ -405,6 +405,7 @@ func Run() {
 		EventRepo:     eventRepo,
 		UIBlocksStore: uiBlocksStore,
 		AuthSvc:       authSvc,
+		SpacesStore:   agentSys.SpacesStore,
 	})
 
 	srv := server.New(server.Config{
