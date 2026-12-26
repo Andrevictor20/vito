@@ -95,6 +95,9 @@ export const respondConnection = (id: string, action: 'accept' | 'decline' | 'bl
 export const updateConnectionTier = (id: string, tier: ConnectionTier) =>
   api.patch<ConnectionView>(`/api/v1/network/connections/${id}/tier`, { tier });
 
+export const removeConnection = (id: string) =>
+  api.delete<void>(`/api/v1/network/connections/${id}`);
+
 export const createFriendInvite = (default_tier: ConnectionTier = 'friend') =>
   api.post<{ token: string; expires_at: string }>('/api/v1/network/invites', { default_tier, max_uses: 5 });
 

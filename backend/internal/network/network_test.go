@@ -106,4 +106,16 @@ func TestCanonicalAutoAcceptCooldownAndBridge(t *testing.T) {
 	if err != nil || len(matches) != 1 || matches[0].Handle != "andrevictor8" {
 		t.Fatalf("MatchContactHashes inesperado: %+v err=%v", matches, err)
 	}
+
+	// Visibilidade global OFF (link_only) e remoção de amizade.
+	if _, err := store.UpdateProfile(ctx, "u2", "", "", DiscoverLinkOnly, &pub); err != nil {
+		t.Fatalf("UpdateProfile link_only: %v", err)
+	}
+	if err := store.RemoveConnection(ctx, "u1", c2.ID); err != nil {
+		t.Fatalf("RemoveConnection falhou: %v", err)
+	}
+	afterList, err := store.ListConnections(ctx, "u1")
+	if err != nil || len(afterList) != 0 {
+		t.Fatalf("esperava 0 conexões após remover amizade, veio %+v err=%v", afterList, err)
+	}
 }

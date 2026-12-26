@@ -17,6 +17,7 @@ import { useTheme } from '../../../context/ThemeContext';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { PressableScale } from '../../../theme/vitoMotion';
 import { MyLinkSheet } from './MyLinkSheet';
+import { styles } from './CollaborationsModal.styles';
 import {
   ConnectionTier,
   ConnectionView,
@@ -31,6 +32,7 @@ import {
   fetchConnections,
   fetchNegotiations,
   fetchSpaces,
+  removeConnection,
   requestConnection,
   respondConnection,
   searchHandle,
@@ -144,6 +146,16 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
       loadAll();
     } catch {
       showToast('Erro ao atualizar nível.');
+    }
+  };
+
+  const handleRemoveConn = async (id: string) => {
+    try {
+      await removeConnection(id);
+      showToast('Amizade removida.');
+      loadAll();
+    } catch {
+      showToast('Falha ao remover amizade.');
     }
   };
 
@@ -443,9 +455,14 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
                           <Text style={[styles.tierText, { color: colors.ink }]}>{TIER_LABELS[c.my_tier]}</Text>
                         </TouchableOpacity>
                       </View>
-                      <PressableScale onPress={() => handleStartNeg(c)} style={[styles.btnGhost, { borderColor: colors.line, marginTop: 8 }]}>
-                        <Text style={[styles.btnGhostText, { color: colors.ink }]}>Marcar encontro</Text>
-                      </PressableScale>
+                      <View style={styles.rowBtns}>
+                        <TouchableOpacity onPress={() => handleStartNeg(c)} style={[styles.btnGhost, { borderColor: colors.line, flex: 1 }]}>
+                          <Text style={[styles.btnGhostText, { color: colors.ink }]}>Marcar encontro</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity onPress={() => handleRemoveConn(c.id)} style={[styles.btnGhost, { borderColor: colors.line }]}>
+                          <Text style={[styles.btnGhostText, { color: colors.muted }]}>Remover</Text>
+                        </TouchableOpacity>
+                      </View>
                     </View>
                   ))
                 )}
@@ -459,43 +476,3 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
     </Modal>
   );
 };
-
-const styles = StyleSheet.create({
-  container: { flex: 1 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12, borderBottomWidth: 1 },
-  title: { fontSize: 20, fontWeight: '700' },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  linkBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1 },
-  linkBtnText: { fontSize: 13, fontWeight: '600' },
-  closeBtn: { padding: 4 },
-  segment: { flexDirection: 'row', margin: 16, marginBottom: 8, padding: 4, borderRadius: 14, borderWidth: 1 },
-  segBtn: { flex: 1, paddingVertical: 8, borderRadius: 10, alignItems: 'center' },
-  segText: { fontSize: 14, fontWeight: '600' },
-  toast: { marginHorizontal: 16, marginBottom: 8, padding: 10, borderRadius: 12, borderWidth: 1 },
-  toastText: { fontSize: 13, textAlign: 'center', fontWeight: '500' },
-  loader: { flex: 1 },
-  scroll: { padding: 16, paddingBottom: 40, gap: 10 },
-  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
-  sectionTitle: { fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
-  empty: { fontSize: 13, paddingVertical: 8 },
-  card: { borderRadius: 16, borderWidth: 1, padding: 14, marginBottom: 8 },
-  cardTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  cardTitle: { fontSize: 15, fontWeight: '700' },
-  cardSub: { fontSize: 12, marginTop: 2 },
-  rowBtns: { flexDirection: 'row', gap: 8, marginTop: 10 },
-  btnPrimary: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 10, alignItems: 'center' },
-  btnPrimaryText: { fontSize: 13, fontWeight: '700' },
-  btnGhost: { paddingHorizontal: 12, paddingVertical: 9, borderRadius: 10, borderWidth: 1, alignItems: 'center' },
-  btnGhostText: { fontSize: 13, fontWeight: '600' },
-  linkInline: { fontSize: 13, fontWeight: '600' },
-  voteRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
-  voteChip: { paddingHorizontal: 10, paddingVertical: 7, borderRadius: 999, borderWidth: 1 },
-  voteChipText: { fontSize: 12, fontWeight: '600' },
-  accordionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12, marginTop: 10, borderTopWidth: 1 },
-  searchRow: { flexDirection: 'row', gap: 8, marginBottom: 10, alignItems: 'stretch' },
-  searchInput: { flex: 1, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 11, fontSize: 14 },
-  searchBtn: { paddingHorizontal: 16, paddingVertical: 11, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
-  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 14 },
-  tierPill: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, borderWidth: 1 },
-  tierText: { fontSize: 12, fontWeight: '600' },
-});

@@ -339,6 +339,29 @@ func (s *Store) UpdateConnectionTier(ctx context.Context, userID, connID, tier s
 	return s.getConnectionView(ctx, userID, connID)
 }
 
+// RemoveConnection remove a amizade e limpa o vínculo person_identities (channel='vito') de ambos.
+func (s *Store) RemoveConnection(ctx context.Context, userID, connID string) error {
+	var userA, userB string
+	err := s.readDB.QueryRowContext(ctx, `
+		SELECT user_a, user_b FROM vito_connections WHERE id = ?
+	`, connID).Scan(&userA, &userB)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if userID != userA && userID != userB {
+		return ErrForbidden
+	}
+	if err := s.execWrite(ctx, `DELETE FROM vito_connections WHERE id = ?`, connID); err != nil {
+		return err
+	}
+	_ = s.execWrite(ctx, `DELETE FROM person_identities WHERE user_id = ? AND channel = 'vito' AND external_id = ?`, userA, userB)
+	_ = s.execWrite(ctx, `DELETE FROM person_identities WHERE user_id = ? AND channel = 'vito' AND external_id = ?`, userB, userA)
+	return nil
+}
+
 // ListConnections retorna todas as conexões aceitas e pendentes (bloqueios invisíveis para o bloqueado).
 func (s *Store) ListConnections(ctx context.Context, userID string) ([]ConnectionView, error) {
 	rows, err := s.readDB.QueryContext(ctx, `

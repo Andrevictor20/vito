@@ -30,6 +30,7 @@ export const MyLinkSheet: React.FC<MyLinkSheetProps> = ({ visible, onClose, onUp
   const [handle, setHandle] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [publicBooking, setPublicBooking] = useState(false);
+  const [globalSearchVisible, setGlobalSearchVisible] = useState(true);
   const [contactsHash, setContactsHash] = useState(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -45,6 +46,7 @@ export const MyLinkSheet: React.FC<MyLinkSheetProps> = ({ visible, onClose, onUp
         setHandle(p.handle_normalized);
         setDisplayName(p.display_name);
         setPublicBooking(p.public_booking_enabled);
+        setGlobalSearchVisible(p.discoverable_by !== 'link_only');
         setContactsHash(p.discoverable_by === 'contacts_hash');
       })
       .catch(() => setFeedback('Não foi possível carregar seu perfil.'))
@@ -55,11 +57,16 @@ export const MyLinkSheet: React.FC<MyLinkSheetProps> = ({ visible, onClose, onUp
     setSaving(true);
     setFeedback(null);
     try {
+      const discoverableBy: NetworkProfile['discoverable_by'] = !globalSearchVisible
+        ? 'link_only'
+        : contactsHash
+          ? 'contacts_hash'
+          : 'handle_only';
       const updated = await updateNetworkProfile({
         handle: handle.trim().replace(/^@/, '').toLowerCase(),
         display_name: displayName.trim(),
         public_booking_enabled: publicBooking,
-        discoverable_by: contactsHash ? 'contacts_hash' : 'handle_only',
+        discoverable_by: discoverableBy,
       });
       setProfile(updated);
       setHandle(updated.handle_normalized);
@@ -126,6 +133,16 @@ export const MyLinkSheet: React.FC<MyLinkSheetProps> = ({ visible, onClose, onUp
                   </Text>
                 </View>
                 <Switch value={publicBooking} onValueChange={setPublicBooking} />
+              </View>
+
+              <View style={styles.switchRow}>
+                <View style={styles.switchText}>
+                  <Text style={[styles.switchTitle, { color: colors.ink }]}>Aparecer na busca global</Text>
+                  <Text style={[styles.switchSub, { color: colors.muted }]}>
+                    Desative para impedir que outros pesquisem seu @handle
+                  </Text>
+                </View>
+                <Switch value={globalSearchVisible} onValueChange={setGlobalSearchVisible} />
               </View>
 
               <View style={styles.switchRow}>

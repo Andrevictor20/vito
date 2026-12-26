@@ -41,6 +41,7 @@ func (h *Handler) RegisterProtectedRoutes(r chi.Router) {
 		nr.Post("/connections/request", h.HandleRequestConnection)
 		nr.Post("/connections/{id}/respond", h.HandleRespondConnection)
 		nr.Patch("/connections/{id}/tier", h.HandleUpdateTier)
+		nr.Delete("/connections/{id}", h.HandleRemoveConnection)
 		nr.Post("/invites", h.HandleCreateInvite)
 		nr.Post("/invites/accept", h.HandleAcceptInvite)
 		nr.Post("/contacts/match", h.HandleMatchContacts)
@@ -113,7 +114,7 @@ func (h *Handler) HandleSearch(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	if p == nil || p.UserID == uid {
+	if p == nil || p.UserID == uid || p.DiscoverableBy == DiscoverLinkOnly {
 		writeJSON(w, http.StatusOK, map[string]any{"found": false})
 		return
 	}
@@ -160,7 +161,7 @@ func (h *Handler) HandleRequestConnection(w http.ResponseWriter, r *http.Request
 	targetID := strings.TrimSpace(req.UserID)
 	if targetID == "" && strings.TrimSpace(req.Handle) != "" {
 		p, err := h.store.GetProfileByHandle(r.Context(), req.Handle)
-		if err != nil || p == nil {
+		if err != nil || p == nil || p.DiscoverableBy == DiscoverLinkOnly {
 			httpx.WriteJSONError(w, http.StatusNotFound, "usuário @handle não encontrado")
 			return
 		}
@@ -233,6 +234,25 @@ func (h *Handler) HandleUpdateTier(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, view)
+}
+
+func (h *Handler) HandleRemoveConnection(w http.ResponseWriter, r *http.Request) {
+	uid, ok := h.requireUser(w, r)
+	if !ok {
+		return
+	}
+	connID := strings.TrimSpace(chi.URLParam(r, "id"))
+	if err := h.store.RemoveConnection(r.Context(), uid, connID); err != nil {
+		code := http.StatusBadRequest
+		if errors.Is(err, ErrNotFound) {
+			code = http.StatusNotFound
+		} else if errors.Is(err, ErrForbidden) {
+			code = http.StatusForbidden
+		}
+		httpx.WriteJSONError(w, code, err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *Handler) HandleCreateInvite(w http.ResponseWriter, r *http.Request) {
