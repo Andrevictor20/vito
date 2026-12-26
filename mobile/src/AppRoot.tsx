@@ -35,6 +35,8 @@ export type RootStackParamList = {
   main: NavigatorScreenParams<MainTabParamList>;
   aiProviders: undefined;
   integrations: undefined;
+  feed: undefined;
+  routineDetail2: { routineId?: string };
 };
 
 const linking: LinkingOptions<RootStackParamList> = {

@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { RoutineContractCard } from '../../../bots/components/RoutineContractCard';
 
 export type UIBlockType =
   | 'action_proposal'
@@ -67,6 +68,27 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({
     }
     onAction(block.id, action, optionId);
   };
+
+  if (block.block_type === 'routine_contract' && !compact) {
+    return (
+      <View testID={`uiblock-${block.id}`}>
+        <RoutineContractCard
+          contract={{
+            block_type: 'routine_contract',
+            title: title,
+            flow_label: block.data.primary_label ?? 'Rotina inteligente',
+            schedule_label: block.data.secondary_label ?? '08:30',
+            only_on_change: true,
+            dry_run_summary: block.data.summary_text ?? subtitle ?? 'Simulação pronta para ativação.',
+            compiled_spec: {},
+            baseline_snapshot: {},
+          }}
+          onActivate={() => handlePress('approve')}
+          onAdjust={() => handlePress('dismiss')}
+        />
+      </View>
+    );
+  }
 
   return (
     <View style={[styles.card, compact && styles.cardCompact]} testID={`uiblock-${block.id}`}>

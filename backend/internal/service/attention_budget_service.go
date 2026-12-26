@@ -62,6 +62,14 @@ type AttentionBudgetService struct {
 	categoryEnabled map[string]map[string]bool // userID -> category -> enabled
 	inboxRecorder   InboxNotificationRecorder
 	urgencyScorer   func(text, channel string) (score float32, confidence float32)
+	gatekeeperFn    func(cand AttentionCandidate) (route string, score int, overrideQuiet bool, criticalAlarm bool)
+}
+
+// SetGatekeeperFunc unifica o AttentionBudgetService com o AttentionGatekeeper determinístico (Plano 03).
+func (s *AttentionBudgetService) SetGatekeeperFunc(fn func(cand AttentionCandidate) (route string, score int, overrideQuiet bool, criticalAlarm bool)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.gatekeeperFn = fn
 }
 
 // SetUrgencyScorer conecta um scorer semântico (ex.: Mini-Laya Score("urgency")) para urgência automática.
@@ -150,6 +158,25 @@ func (s *AttentionBudgetService) Evaluate(ctx context.Context, cand AttentionCan
 		s.persistDecisionLogged(ctx, cand, decision, dedupKey, now)
 		s.notifyInboxRecorder(ctx, cand)
 		return decision, nil
+	}
+
+	// 1b. Consulta opcional ao AttentionGatekeeper unificado (Plano 03)
+	s.mu.RLock()
+	gk := s.gatekeeperFn
+	s.mu.RUnlock()
+	if gk != nil {
+		route, _, overrideQuiet, escalate := gk(cand)
+		if escalate || overrideQuiet {
+			s.persistDecisionLogged(ctx, cand, decision, dedupKey, now)
+			s.notifyInboxRecorder(ctx, cand)
+			return decision, nil
+		}
+		if route == "silent" {
+			decision.Status = AttentionStatusSuppressed
+			decision.Reason = "gatekeeper_silent"
+			s.persistDecisionLogged(ctx, cand, decision, dedupKey, now)
+			return decision, nil
+		}
 	}
 
 	// 2. Verificação de preferência granular de categoria (#s-store › Notificações)

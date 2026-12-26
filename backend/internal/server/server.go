@@ -63,6 +63,7 @@ type Config struct {
 	UIBlocksHandler         *handler.UIBlocksHandler
 	PlansOverviewHandler    http.HandlerFunc
 	RegisterRecurringRoutes func(chi.Router)
+	RegisterProactiveRoutes func(chi.Router)
 	TurnsHandler            *handler.TurnsHandler
 	WhatsAppHandler         *whatsapp.WhatsAppHandler
 	GmailHandler            *gmail.GmailHandler
@@ -270,6 +271,9 @@ func (s *Server) registerRoutes() {
 					}
 					if c.RegisterRecurringRoutes != nil {
 						c.RegisterRecurringRoutes(protected)
+					}
+					if c.RegisterProactiveRoutes != nil {
+						c.RegisterProactiveRoutes(protected)
 					}
 					if c.TurnsHandler != nil {
 						protected.Get("/chat/turns/{turn_id}/stream", c.TurnsHandler.Stream)

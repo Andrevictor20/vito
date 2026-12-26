@@ -80,6 +80,9 @@ func BindMeowManager(waSvc *WhatsAppService, mgr *meow.Manager) *meow.EventBridg
 		_ = waSvc.HandleConnectionState(context.Background(), instanceName, state, ownerJID)
 	})
 	bridge := meow.NewEventBridge(mgr, func(ctx context.Context, instanceName string, m meow.InboundEventMessage) {
+		if m.FromMe && outboundEventHook != nil {
+			outboundEventHook(ctx, instanceName, m.RemoteJID, m.MessageID, m.Text)
+		}
 		waSvc.HandleDirectMessage(ctx, instanceName, DirectInboundMessage{
 			MessageID:      m.MessageID,
 			RemoteJID:      m.RemoteJID,
@@ -106,4 +109,14 @@ func BindMeowManager(waSvc *WhatsAppService, mgr *meow.Manager) *meow.EventBridg
 	})
 	mgr.SetEventCallback(bridge.HandleEvent)
 	return bridge
+}
+
+// OutboundEventHook é acionado em ~1ms (0 tokens) quando o usuário envia mensagem direta no WhatsApp (IsFromMe == true).
+type OutboundEventHook func(ctx context.Context, instanceName, remoteJID, messageID, text string)
+
+var outboundEventHook OutboundEventHook
+
+// SetOutboundEventHook registra o hook para alimentar o LoopCloser do Vito 2.0.
+func SetOutboundEventHook(fn OutboundEventHook) {
+	outboundEventHook = fn
 }
