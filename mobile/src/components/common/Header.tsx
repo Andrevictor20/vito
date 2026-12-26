@@ -64,6 +64,7 @@ export interface HeaderProps {
   onPressTitle?: () => void;
   activeTab?: MainTabType;
   onPressNewChat?: () => void;
+  onPressCollaborations?: () => void;
   onPressMenu?: () => void;
   onPressNotifications?: () => void;
   unreadNotificationsCount?: number;
@@ -98,6 +99,7 @@ export const Header: React.FC<HeaderProps> = ({
   hideTitle = false,
   align = 'left',
   onPressNewChat,
+  onPressCollaborations,
   showSearchButton,
   searchOpen,
   onToggleSearch,
@@ -260,7 +262,7 @@ export const Header: React.FC<HeaderProps> = ({
             </>
           )}
 
-          {isChat && onPressNotifications && onPressNewChat ? (
+          {isChat && onPressNotifications && (onPressCollaborations || onPressNewChat) ? (
             <GlassActionGroup>
               <HeaderRoundButton
                 grouped
@@ -275,11 +277,11 @@ export const Header: React.FC<HeaderProps> = ({
               <HeaderRoundButton
                 grouped
                 icon="groups"
-                onPress={onPressNewChat}
+                onPress={onPressCollaborations || onPressNewChat}
                 accessibilityLabel="Colaborações"
                 variant="default"
                 size={20}
-                testID="c-new"
+                testID="c-collab"
               />
             </GlassActionGroup>
           ) : (

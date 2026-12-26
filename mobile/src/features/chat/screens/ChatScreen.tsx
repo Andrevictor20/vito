@@ -63,6 +63,7 @@ export interface ChatScreenRef {
   startNewChat: () => void;
   submitExternalPrompt: (text: string, botId?: string) => void;
   askAssistantQuestion: (question: string, focusMode?: string, botId?: string) => void;
+  openCollaborations: () => void;
 }
 
 export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
@@ -148,6 +149,7 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
       ref,
       () => ({
         openHistory: () => setHistoryVisible(true),
+        openCollaborations: () => setArtifactsModalVisible(true),
         startNewChat: () => {
           inputRef.current?.clear();
           clearAttachments();

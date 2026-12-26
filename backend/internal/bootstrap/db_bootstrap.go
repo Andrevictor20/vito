@@ -55,13 +55,17 @@ func initDatabaseWithMaintenance(cfg *config.Config) (*database.DBPair, *databas
 	var bkpMgr *database.BackupManager
 	if cfg.DBPath != ":memory:" && len(cfg.DataEncryptionKey) >= 16 {
 		backupDir := resolveBackupDir(cfg)
+		backupInterval := 6 * time.Hour
+		if cfg.R2AccountID != "" && cfg.R2AccessKeyID != "" && cfg.R2SecretAccessKey != "" {
+			backupInterval = 24 * time.Hour
+		}
 		var bkpErr error
 		bkpMgr, bkpErr = database.NewBackupManager(database.BackupConfig{
 			DB:         dbPair.Write,
 			BackupDir:  backupDir,
 			MasterKey:  cfg.DataEncryptionKey,
 			MaxBackups: 7,
-			Interval:   6 * time.Hour,
+			Interval:   backupInterval,
 		})
 		if bkpErr == nil {
 			r2Up := database.NewR2Uploader(database.R2UploaderConfig{
