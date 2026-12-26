@@ -13,7 +13,7 @@ Provedor principal de encurtamento de links do Vito (`service.ChainedLinkShorten
 
 ## Variáveis no backend do Pi
 ```env
-CLOUDFLARE_SHORTENER_URL=https://go.rasppi.cloud
+CLOUDFLARE_SHORTENER_URL=https://v.rasppi.cloud
 CLOUDFLARE_SHORTENER_TOKEN=<mesmo-token-do-worker>
 # Fallback opcional:
 SHORTIO_API_KEY=...
