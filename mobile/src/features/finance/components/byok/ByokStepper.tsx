@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Keyboard, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { VitoGlassSurface } from '../../../../components/glass';
 import { useTheme } from '../../../../context/ThemeContext';
@@ -88,19 +88,19 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
         ))}
       </View>
 
-      {/* PASSO 1: Primeiro código */}
+      {/* PASSO 1: Client ID */}
       {s.step === '1' && authSubStep === 1 && (
         <VitoGlassSurface variant="card" borderRadius={22} style={styles.guideBox}>
           <Text style={[styles.guideBoxHeading, { color: colors.ink, fontSize: 18 }]}>
-            1. Copie o primeiro código
+            1. Copie o Client ID
           </Text>
           <Text style={[styles.vp, { color: colors.muted, marginBottom: 12 }]}>
-            Abra o painel, entre em Aplicações e copie o primeiro código.
+            Abra o Dashboard da Pluggy, entre em Aplicações no menu lateral e copie o campo Client ID.
           </Text>
           <ActionButton
             primary
             icon="open-in-new"
-            label="Abrir painel"
+            label="Abrir Dashboard da Pluggy"
             disabled={s.authStatus === 'validating'}
             onPress={s.openDashboardExternal}
           />
@@ -114,7 +114,7 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
             </TouchableOpacity>
           )}
           <KeyPasteField
-            label="Primeiro código"
+            label="Client ID"
             value={s.clientId}
             onChangeText={(v) => s.updateField('id', v)}
             onPaste={() => s.paste('id')}
@@ -123,26 +123,30 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
           />
           <ActionButton
             label="Próximo"
+            onPress={() => {
+              Keyboard.dismiss();
+              if (!s.clientId.trim()) return;
+              setAuthSubStep(2);
+            }}
             disabled={!s.clientId.trim()}
-            onPress={() => setAuthSubStep(2)}
           />
         </VitoGlassSurface>
       )}
 
-      {/* PASSO 2: Segundo código */}
+      {/* PASSO 2: Client Secret */}
       {s.step === '1' && authSubStep === 2 && (
         <VitoGlassSurface variant="card" borderRadius={22} style={styles.guideBox}>
           <TouchableOpacity onPress={() => setAuthSubStep(1)} style={{ marginBottom: 6 }}>
-            <Text style={{ fontSize: 13, fontWeight: '600', color: colors.muted }}>← Voltar</Text>
+            <Text style={{ fontSize: 13, fontWeight: '600', color: colors.muted }}>← Voltar para Client ID</Text>
           </TouchableOpacity>
           <Text style={[styles.guideBoxHeading, { color: colors.ink, fontSize: 18 }]}>
-            2. Copie o segundo código
+            2. Copie o Client Secret
           </Text>
           <Text style={[styles.vp, { color: colors.muted, marginBottom: 10 }]}>
-            Agora cole a chave secreta gerada na mesma tela.
+            Na mesma tela do Dashboard da Pluggy (Aplicações), copie o campo Client Secret. Se estiver oculto, toque em Gerar novo secret.
           </Text>
           <KeyPasteField
-            label="Segundo código"
+            label="Client Secret"
             secret
             value={s.clientSecret}
             onChangeText={(v) => s.updateField('secret', v)}
@@ -151,15 +155,15 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
             invalid={fieldInvalid}
           />
           {s.authStatus === 'validating' && (
-            <StatusBanner kind="loading" title="Confirmando..." subtitle="Aguarde um instante." />
+            <StatusBanner kind="loading" title="Validando na Pluggy..." subtitle="Aguarde um instante." />
           )}
           {s.authStatus === 'validated' && (
-            <StatusBanner kind="ok" title="Acesso liberado!" subtitle="Pronto para escolher seu banco." />
+            <StatusBanner kind="ok" title="Chaves confirmadas!" subtitle="Pronto para escolher seu banco." />
           )}
           {(s.authStatus === 'error' || s.authStatus === 'offline') && (
             <StatusBanner
               kind="bad"
-              title={s.authStatus === 'offline' ? 'Sem internet' : 'Não foi possível confirmar'}
+              title={s.authStatus === 'offline' ? 'Sem internet' : 'Não foi possível validar'}
               subtitle={s.error}
             />
           )}
@@ -169,7 +173,10 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
               label="Validar e continuar"
               busy={s.busy}
               disabled={!canValidate(s.clientId, s.clientSecret)}
-              onPress={() => void s.validateKeys()}
+              onPress={() => {
+                Keyboard.dismiss();
+                void s.validateKeys();
+              }}
             />
           )}
         </VitoGlassSurface>
