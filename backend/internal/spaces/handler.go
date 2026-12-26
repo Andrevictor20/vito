@@ -16,8 +16,14 @@ const guestCookiePrefix = "vito_space_guest_"
 
 // Handler expõe as rotas públicas (/s/{slug}) e de API (/api/v1/spaces/*).
 type Handler struct {
-	store          *Store
-	resolveUserID  func(r *http.Request) string
+	store             *Store
+	resolveUserID     func(r *http.Request) string
+	turnstileValidate func(r *http.Request, token string) (bool, error)
+}
+
+// SetTurnstileValidator conecta verificação anti-bot Cloudflare Turnstile em guest-join.
+func (h *Handler) SetTurnstileValidator(fn func(r *http.Request, token string) (bool, error)) {
+	h.turnstileValidate = fn
 }
 
 // NewHandler instancia o handler HTTP de Spaces.
@@ -147,11 +153,19 @@ func (h *Handler) HandleCreate(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) HandleGuestJoin(w http.ResponseWriter, r *http.Request) {
 	slug := chi.URLParam(r, "slug")
 	var req struct {
-		Name string `json:"name"`
+		Name           string `json:"name"`
+		TurnstileToken string `json:"turnstile_token"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		httpx.WriteJSONError(w, http.StatusBadRequest, "payload inválido")
 		return
+	}
+	if h.turnstileValidate != nil {
+		ok, err := h.turnstileValidate(r, req.TurnstileToken)
+		if err != nil || !ok {
+			httpx.WriteJSONError(w, http.StatusForbidden, "verificação anti-bot falhou")
+			return
+		}
 	}
 	member, rawToken, err := h.store.GuestJoin(r.Context(), slug, req.Name)
 	if err != nil {

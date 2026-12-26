@@ -411,6 +411,7 @@ func Run() {
 		UIBlocksStore: uiBlocksStore,
 		AuthSvc:       authSvc,
 		SpacesStore:   agentSys.SpacesStore,
+		Turnstile:     turnstileValidator,
 	})
 
 	srv := server.New(server.Config{
