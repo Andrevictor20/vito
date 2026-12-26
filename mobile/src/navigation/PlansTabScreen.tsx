@@ -20,6 +20,10 @@ import { chatPromptBus, dataSync } from '../services/dataSync';
 import { api } from '../services/api';
 import { fetchPlansOverview, type PlansItem, type PlansOverviewResponse } from '../services/plansApi';
 import { voiceLensBus } from '../services/voiceLensBus';
+import { useHomeDataContext } from './HomeDataProvider';
+import { AgendaWeekStrip } from '../features/calendar/components/AgendaWeekStrip';
+import { FullMonthCalendarView } from '../features/calendar/components/FullMonthCalendarView';
+import { QuickAddPlanSheet } from '../features/calendar/components/QuickAddPlanSheet';
 
 const WEEKDAY_LABELS = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
 
@@ -53,13 +57,16 @@ function formatDayBadge(iso?: string): { day: string; mon: string } {
 export const PlansTabScreen: React.FC = () => {
   const { colors } = useTheme();
   const layout = useResponsiveLayout();
-  const [selectedDate, setSelectedDate] = useState<string>(() => toDateKey(new Date()));
+  const home = useHomeDataContext();
+  const [selectedDateObj, setSelectedDateObj] = useState<Date>(() => new Date());
+  const selectedDate = useMemo(() => toDateKey(selectedDateObj), [selectedDateObj]);
   const [overview, setOverview] = useState<PlansOverviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [monthExpanded, setMonthExpanded] = useState(false);
+  const [showFullCalendar, setShowFullCalendar] = useState(false);
+  const [quickAddVisible, setQuickAddVisible] = useState(false);
   const [backlogOpen, setBacklogOpen] = useState(false);
 
   const loadOverview = useCallback(async (dateKey: string) => {
@@ -130,7 +137,29 @@ export const PlansTabScreen: React.FC = () => {
   const backlogItems = useMemo(() => filterItems(overview?.backlog_and_done), [filterItems, overview?.backlog_and_done]);
   const staleTop = overview?.stale_tasks?.[0] ?? null;
 
-  const selectedDayNum = Number(selectedDate.split('-')[2] || new Date().getDate());
+  const selectedDayNum = selectedDateObj.getDate();
+
+  if (showFullCalendar) {
+    return (
+      <FullMonthCalendarView
+        selectedDate={selectedDateObj}
+        onSelectDate={(d) => {
+          setSelectedDateObj(d);
+          setShowFullCalendar(false);
+        }}
+        onBack={() => setShowFullCalendar(false)}
+        events={home.events}
+        dayEvents={home.dayEvents}
+        eventDates={home.eventDates}
+        totalTodos={home.todos.length}
+        completedTodos={home.todos.filter((t) => t.status === 'completed').length}
+        onCreateEvent={() => {
+          setShowFullCalendar(false);
+          setQuickAddVisible(true);
+        }}
+      />
+    );
+  }
 
   return (
     <View style={[styles.container, { backgroundColor: 'transparent' }]}>
@@ -152,16 +181,16 @@ export const PlansTabScreen: React.FC = () => {
               variant="default"
               size={20}
             />
-            <TouchableOpacity
-              style={[styles.monthPill, { backgroundColor: colors.surf, borderColor: colors.line }]}
+            <HeaderRoundButton
+              icon="add"
               onPress={() => {
                 hapticFeedback.selection();
-                setMonthExpanded((p) => !p);
+                setQuickAddVisible(true);
               }}
-              accessibilityLabel="Expandir calendário mensal"
-            >
-              <Text style={[styles.monthPillText, { color: colors.ink }]}>{monthExpanded ? 'Semana' : 'Mês'}</Text>
-            </TouchableOpacity>
+              accessibilityLabel="Adicionar tarefa ou compromisso"
+              variant="default"
+              size={22}
+            />
             <HeaderRoundButton
               icon="auto-awesome"
               onPress={() => {
@@ -178,7 +207,7 @@ export const PlansTabScreen: React.FC = () => {
       />
 
       <ScrollView
-        contentContainerStyle={[styles.scroll, getCenteredContentStyle(layout), { paddingBottom: 112 }]}
+        contentContainerStyle={[styles.scroll, getCenteredContentStyle(layout), { paddingBottom: 132 }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.ink} />}
         showsVerticalScrollIndicator={false}
       >
@@ -196,48 +225,13 @@ export const PlansTabScreen: React.FC = () => {
           </View>
         )}
 
-        {/* Faixa semanal limpa */}
-        <View style={styles.weekRow}>
-          {(overview?.week_strip ?? []).map((day, idx) => {
-            const isSelected = day.date === selectedDate;
-            const dayNum = day.date.split('-')[2] || '';
-            return (
-              <TouchableOpacity
-                key={day.date}
-                style={styles.weekDayCol}
-                onPress={() => {
-                  hapticFeedback.selection();
-                  setSelectedDate(day.date);
-                }}
-              >
-                <Text style={[styles.weekLabel, { color: colors.muted }]}>{WEEKDAY_LABELS[idx] || ''}</Text>
-                <View
-                  style={[
-                    styles.weekCircle,
-                    isSelected && { backgroundColor: colors.ink },
-                  ]}
-                >
-                  <Text style={[styles.weekNum, { color: isSelected ? colors.bg : colors.ink }]}>
-                    {dayNum}
-                  </Text>
-                </View>
-                <View style={styles.dotRow}>
-                  {day.event_count > 0 && <View style={[styles.dot, { backgroundColor: colors.blue }]} />}
-                  {day.task_count > 0 && <View style={[styles.dot, { backgroundColor: colors.orange }]} />}
-                  {day.has_holiday && <View style={[styles.dot, { backgroundColor: colors.acc }]} />}
-                </View>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        {monthExpanded && (
-          <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.monthBanner}>
-            <Text style={[styles.mutedText, { color: colors.muted }]}>
-              Visualização mensal rápida ativa. Toque em um dia da semana acima ou navegue pelo Vito.
-            </Text>
-          </VitoGlassSurface>
-        )}
+        <AgendaWeekStrip
+          selectedDate={selectedDateObj}
+          onSelectDate={(d) => setSelectedDateObj(d)}
+          onExpandCalendar={() => setShowFullCalendar(true)}
+          eventDates={home.eventDates}
+          events={home.events}
+        />
 
         {loading && !overview ? (
           <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.loadingCard}>
@@ -397,6 +391,22 @@ export const PlansTabScreen: React.FC = () => {
           </>
         )}
       </ScrollView>
+
+      <QuickAddPlanSheet
+        visible={quickAddVisible}
+        defaultDate={selectedDateObj}
+        onClose={() => setQuickAddVisible(false)}
+        onCreateTask={async (payload) => {
+          await api.createTodo(payload);
+          dataSync.notify('refresh_todos');
+          await loadOverview(selectedDate);
+        }}
+        onCreateEvent={async (payload) => {
+          await api.createEvent(payload);
+          dataSync.notify('refresh_events');
+          await loadOverview(selectedDate);
+        }}
+      />
     </View>
   );
 };
