@@ -171,29 +171,35 @@ export const BotCard: React.FC<BotCardProps> = React.memo(({
 
       <View style={[styles.footer, { borderTopColor: colors.hairline }]}>
         <View style={styles.appStack}>
-          {appKeys.map((appKey, idx) => {
-            const meta = APP_CATALOG_META[appKey] ?? {
-              name: appKey,
-              color: colors.muted,
-              short: appKey.slice(0, 2).toUpperCase(),
-              icon: 'extension',
-            };
-            return (
-              <View
-                key={`${appKey}-${idx}`}
-                style={[
-                  styles.appBadge,
-                  {
-                    backgroundColor: meta.color,
-                    borderColor: colors.bg,
-                    marginLeft: idx === 0 ? 0 : -6,
-                  },
-                ]}
-              >
-                <Text style={styles.appBadgeText}>{meta.short}</Text>
-              </View>
-            );
-          })}
+          {appKeys
+            .filter((k) => k !== 'vito')
+            .slice(0, 3)
+            .map((appKey, idx) => {
+              const meta = APP_CATALOG_META[appKey] ?? {
+                name: appKey,
+                color: colors.muted,
+                short: appKey.slice(0, 2).toUpperCase(),
+                icon: 'extension',
+              };
+              return (
+                <View
+                  key={`${appKey}-${idx}`}
+                  style={[
+                    styles.channelBadge,
+                    {
+                      backgroundColor: colors.surf,
+                      borderColor: colors.hairline,
+                      borderWidth: StyleSheet.hairlineWidth,
+                    },
+                  ]}
+                >
+                  <ProtoUiIcon name={meta.icon} size={11} color={meta.color} />
+                  <Text style={[styles.channelBadgeText, { color: colors.ink }]} numberOfLines={1}>
+                    {meta.name}
+                  </Text>
+                </View>
+              );
+            })}
           <Text style={[styles.timeAgo, { color: colors.muted }]}>
             {formatTimeAgoPt(bot.last_run_at)}
           </Text>
