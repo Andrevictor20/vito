@@ -13,6 +13,7 @@ import (
 	"google.golang.org/genai"
 
 	"github.com/andrevmp/vito/backend/internal/ai"
+	"github.com/andrevmp/vito/backend/internal/ai/routing"
 	"github.com/andrevmp/vito/backend/internal/domain"
 )
 
@@ -69,6 +70,27 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 	staticPrompt := ai.BuildStaticPersonaSystemPrompt(personaStyle, userName, req.Channel)
 	volatileContext := f.buildVolatileTurnContext(ctx, req, userID, threadID, activeBotID, startTime, autonomyMode, autoFocusBlocks)
 
+	// 3b. Roteamento multi-canal 0-tokens (ChannelRouter) + Via Expressa SkillToolset L2
+	routeDec := routing.Route(routing.RouteRequest{
+		UserID:  userID,
+		Channel: req.Channel,
+		Text:    req.Message,
+	})
+	var expressL2 string
+	if routeDec.ExpressLane && routeDec.ForcedToolkit != "" {
+		if doc, err := NewSkillToolset(nil).LoadSkill(routeDec.ForcedToolkit); err == nil {
+			expressL2 = doc
+		}
+	}
+	if inj := BuildTurnInjectionBlock(TurnDynamicContext{
+		Channel:       req.Channel,
+		ChannelStyle:  routeDec.ChannelStyle,
+		ForcedToolkit: routeDec.ForcedToolkit,
+		ExpressL2Doc:  expressL2,
+	}); inj != "" {
+		volatileContext = strings.TrimSpace(volatileContext + "\n\n" + inj)
+	}
+
 	// 4. Sincronização de histórico enviado pelo cliente (ou reset explícito ao editar/reenviar)
 	f.seedClientHistoryIfPresent(ctx, userID, threadID, req.History, req.ResetHistory)
 
@@ -120,6 +142,8 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 		"tainted_by_untrusted_input": false,
 		"static_system_prompt":       staticPrompt,
 		"volatile_turn_context":      volatileContext,
+		"temp:forced_toolkit":        routeDec.ForcedToolkit,
+		"channel_style":              routeDec.ChannelStyle,
 	}
 
 	// 6. Execução do grafo de agentes via adk/v2/runner.Runner

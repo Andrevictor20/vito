@@ -9,6 +9,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/andrevmp/vito/backend/internal/ai/uiblocks"
+	"github.com/andrevmp/vito/backend/internal/handler/middleware"
 )
 
 // UIBlocksHandler expõe GET /api/v1/home/attention e POST /api/v1/blocks/{block_id}/action.
@@ -27,11 +28,8 @@ func (h *UIBlocksHandler) HomeAttention(w http.ResponseWriter, r *http.Request) 
 		writeJSONError(w, http.StatusServiceUnavailable, "uiblocks store indisponível")
 		return
 	}
-	userID := strings.TrimSpace(r.Header.Get("X-User-ID"))
-	if uid, ok := r.Context().Value("user_id").(string); ok && strings.TrimSpace(uid) != "" {
-		userID = strings.TrimSpace(uid)
-	}
-	if userID == "" {
+	userID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok || strings.TrimSpace(userID) == "" {
 		writeJSONError(w, http.StatusUnauthorized, "usuário não autenticado")
 		return
 	}
@@ -55,11 +53,8 @@ func (h *UIBlocksHandler) Action(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusServiceUnavailable, "uiblocks store indisponível")
 		return
 	}
-	userID := strings.TrimSpace(r.Header.Get("X-User-ID"))
-	if uid, ok := r.Context().Value("user_id").(string); ok && strings.TrimSpace(uid) != "" {
-		userID = strings.TrimSpace(uid)
-	}
-	if userID == "" {
+	userID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok || strings.TrimSpace(userID) == "" {
 		writeJSONError(w, http.StatusUnauthorized, "usuário não autenticado")
 		return
 	}

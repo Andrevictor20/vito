@@ -24,6 +24,8 @@ import (
 
 	"github.com/andrevmp/vito/backend/internal/ai"
 	"github.com/andrevmp/vito/backend/internal/ai/adkengine"
+	"github.com/andrevmp/vito/backend/internal/ai/turns"
+	"github.com/andrevmp/vito/backend/internal/ai/uiblocks"
 	"github.com/andrevmp/vito/backend/internal/domain"
 	"github.com/andrevmp/vito/backend/internal/handler"
 	"github.com/andrevmp/vito/backend/internal/platform/config"
@@ -378,6 +380,11 @@ func Run() {
 	}
 
 	// 6. Servidor HTTP
+	uiBlocksStore := uiblocks.NewStore(dbPair.Read, dbPair.Write)
+	uiBlocksHandler := handler.NewUIBlocksHandler(uiBlocksStore)
+	turnsMgr := turns.NewManager(3 * time.Minute)
+	turnsHandler := handler.NewTurnsHandler(turnsMgr)
+
 	srv := server.New(server.Config{
 		AuthHandler:            authHandler,
 		GoogleAuthHandler:      googleAuthHandler,
@@ -398,6 +405,8 @@ func Run() {
 		MeetingHandler:         meetingHandler,
 		P2PHandler:             p2pHandler,
 		ChatHandler:            chatHandler,
+		UIBlocksHandler:        uiBlocksHandler,
+		TurnsHandler:           turnsHandler,
 		WhatsAppHandler:        whatsappHandler,
 		// Gmail e Google Drive/Docs/Sheets migrados 100% para Composio (handlers nativos desligados).
 		VaultHandler:            agentSys.VaultHandler,
