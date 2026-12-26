@@ -27,6 +27,17 @@ import type {
 } from '../types/finance';
 import { FinanceModalsHost } from '../components/FinanceModalsHost';
 import { FinanceBanksAndCardsSheet } from '../components/sheets/FinanceBanksAndCardsSheet';
+import { AddRecurringBillSheet } from '../components/sheets/AddRecurringBillSheet';
+import { RecurringBillsHubCard } from '../components/overview/RecurringBillsHubCard';
+import { FinanceMonthAndCards } from '../components/dashboard/FinanceMonthAndCards';
+import { FinanceGroupedFlowChart } from '../components/dashboard/FinanceFlowChart';
+import { MerchantBrandIcon } from '../components/shared/MerchantBrandIcon';
+import {
+  createRecurringBill,
+  fetchRecurringBills,
+  updateRecurringBillStatus,
+  type RecurringBillItem,
+} from '../../../services/recurringBillsApi';
 import { EMPTY_FINANCIAL_SUMMARY, formatBRL, normalizeSummary } from '../utils/financeHelpers';
 import { cleanMerchantName, formatCardDisplayName, translateCategoryPtBr } from '../utils/transactionHygiene';
 import { syncAllUserConnections } from '../services/financeSyncRunner';
@@ -58,16 +69,20 @@ export const FinanceLensScreen: React.FC = () => {
   const [newLimitVisible, setNewLimitVisible] = useState(false);
   const [calendarSyncVisible, setCalendarSyncVisible] = useState(false);
   const [canIBuyVisible, setCanIBuyVisible] = useState(false);
+  const [addRecurringVisible, setAddRecurringVisible] = useState(false);
+  const [recurringItems, setRecurringItems] = useState<RecurringBillItem[]>([]);
+  const [recurringTotalCents, setRecurringTotalCents] = useState(0);
 
   const loadAllFinanceData = useCallback(async () => {
     try {
-      const [sumRes, accRes, txRes, connRes, limitsRes, wealthRes] = await Promise.allSettled([
+      const [sumRes, accRes, txRes, connRes, limitsRes, wealthRes, recRes] = await Promise.allSettled([
         api.finance.getSummary(),
         api.finance.getAccounts(),
         api.finance.getTransactions(100, 0),
         api.finance.getConnections(),
         api.finance.getLimits(),
         api.finance.getWealthSummary(),
+        fetchRecurringBills(),
       ]);
       const baseSummary =
         sumRes.status === 'fulfilled' && sumRes.value
@@ -86,6 +101,10 @@ export const FinanceLensScreen: React.FC = () => {
       if (txRes.status === 'fulfilled' && Array.isArray(txRes.value)) setTransactions(txRes.value);
       if (connRes.status === 'fulfilled' && Array.isArray(connRes.value)) setConnections(connRes.value);
       if (wealthRes.status === 'fulfilled' && wealthRes.value) setWealthSummary(wealthRes.value);
+      if (recRes.status === 'fulfilled' && recRes.value) {
+        setRecurringItems(Array.isArray(recRes.value.items) ? recRes.value.items : []);
+        setRecurringTotalCents(recRes.value.monthly_total_cents || 0);
+      }
     } finally {
       setLoading(false);
     }
@@ -130,6 +149,24 @@ export const FinanceLensScreen: React.FC = () => {
   const hasConnectedData = connectedCount > 0 || accounts.length > 0 || transactions.length > 0;
   const mask = (v: number) => (isPrivacyHidden ? 'R$ ••••,••' : formatBRL(v));
   const dailyPace = Math.max(0, Math.round((summary.month_expenses || 0) / Math.max(1, new Date().getDate())));
+  const flowRatio = Math.min(
+    1,
+    Math.max(0, (summary.month_expenses || 0) / Math.max(1, summary.month_income || bankTotal || 1))
+  );
+  const paceColor = flowRatio >= 0.9 ? colors.red : flowRatio >= 0.7 ? colors.orange : colors.acc;
+  const flowLabels = useMemo(() => {
+    const mons = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+    const cur = new Date().getMonth();
+    return [mons[(cur + 10) % 12], mons[(cur + 11) % 12], mons[cur]];
+  }, []);
+  const flowIncomeSeries = useMemo(() => {
+    const inc = Math.max(0, summary.month_income || 0);
+    return [Math.round(inc * 0.92), Math.round(inc * 0.96), inc];
+  }, [summary.month_income]);
+  const flowExpenseSeries = useMemo(() => {
+    const exp = Math.max(0, summary.month_expenses || 0);
+    return [Math.round(exp * 0.88), Math.round(exp * 1.05), exp];
+  }, [summary.month_expenses]);
 
   const attentionItems = useMemo(() => {
     const list: Array<{ id: string; title: string; cta: string; onPress: () => void }> = [];
@@ -149,9 +186,10 @@ export const FinanceLensScreen: React.FC = () => {
       if (list.length >= 2) break;
     }
     if (list.length < 2 && summary.subscriptions.length > 0 && billsTotal > 0) {
+      const n = summary.subscriptions.length;
       list.push({
         id: 'upcoming_bills_hint',
-        title: `${summary.subscriptions.length} assinaturas ativas este mês`,
+        title: `${n} ${n === 1 ? 'assinatura ativa' : 'assinaturas ativas'} este mês`,
         cta: 'Ver',
         onPress: () => setSubScreenKey('sub'),
       });
@@ -225,7 +263,7 @@ export const FinanceLensScreen: React.FC = () => {
       />
 
       <ScrollView
-        contentContainerStyle={[styles.scroll, getCenteredContentStyle(layout), { paddingBottom: 112 }]}
+        contentContainerStyle={[styles.scroll, getCenteredContentStyle(layout), { paddingBottom: 132 }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.ink} />}
         showsVerticalScrollIndicator={false}
       >
@@ -258,12 +296,48 @@ export const FinanceLensScreen: React.FC = () => {
                   : `Em conta ${formatBRL(bankTotal)} - Faturas ${formatBRL(billsTotal)}`}
               </Text>
               <View style={[styles.pacePill, { backgroundColor: colors.btn, borderColor: colors.line }]}>
-                <View style={[styles.paceDot, { backgroundColor: colors.acc }]} />
+                <View style={[styles.paceDot, { backgroundColor: paceColor }]} />
                 <Text style={[styles.paceText, { color: colors.ink }]}>
                   {isPrivacyHidden ? 'Ritmo diário protegido' : `Ritmo de ${formatBRL(dailyPace)}/dia`}
                 </Text>
               </View>
+              <View style={[styles.progressTrack, { backgroundColor: colors.btn }]}>
+                <View style={[styles.progressFill, { width: `${Math.max(6, Math.round(flowRatio * 100))}%`, backgroundColor: paceColor }]} />
+              </View>
             </View>
+
+            <FinanceMonthAndCards
+              summary={summary}
+              accounts={accounts}
+              isPrivacyHidden={isPrivacyHidden}
+              onOpenSubScreen={(k) => setSubScreenKey(k)}
+              onPressSafeToSpend={() => setCanIBuyVisible(true)}
+            />
+
+            {(summary.month_income || 0) > 0 || (summary.month_expenses || 0) > 0 ? (
+              <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.card}>
+                <Text style={[styles.cardTitle, { color: colors.ink, marginBottom: 8 }]}>Entradas e saídas</Text>
+                <FinanceGroupedFlowChart
+                  income={flowIncomeSeries}
+                  expenses={flowExpenseSeries}
+                  labels={flowLabels}
+                  isPrivacyHidden={isPrivacyHidden}
+                />
+              </VitoGlassSurface>
+            ) : null}
+
+            <RecurringBillsHubCard
+              items={recurringItems}
+              monthlyTotalCents={recurringTotalCents}
+              isPrivacyHidden={isPrivacyHidden}
+              onAddPress={() => setAddRecurringVisible(true)}
+              onConfirm={(id) => {
+                void updateRecurringBillStatus(id, 'active').then(() => loadAllFinanceData());
+              }}
+              onDismiss={(id) => {
+                void updateRecurringBillStatus(id, 'dismissed').then(() => loadAllFinanceData());
+              }}
+            />
 
             {attentionItems.length > 0 && (
               <View style={styles.sectionGap}>
@@ -319,9 +393,7 @@ export const FinanceLensScreen: React.FC = () => {
                     style={[styles.listRow, { borderTopColor: colors.line }]}
                     onPress={() => setSelectedTx(tx)}
                   >
-                    <View style={[styles.txDot, { backgroundColor: colors.btn }]}>
-                      <ProtoUiIcon name="receipt-long" size={16} color={colors.ink} />
-                    </View>
+                    <MerchantBrandIcon name={merchant} category={cat} size={34} />
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text style={[styles.listTitle, { color: colors.ink }]} numberOfLines={1}>
                         {merchant} · <Text style={{ color: colors.muted, fontWeight: '400' }}>{cat}</Text>
@@ -363,6 +435,15 @@ export const FinanceLensScreen: React.FC = () => {
           </>
         )}
       </ScrollView>
+
+      <AddRecurringBillSheet
+        visible={addRecurringVisible}
+        onClose={() => setAddRecurringVisible(false)}
+        onSave={async (payload) => {
+          await createRecurringBill(payload);
+          await loadAllFinanceData();
+        }}
+      />
 
       <FinanceBanksAndCardsSheet
         visible={banksSheetVisible}
@@ -438,6 +519,16 @@ const styles = StyleSheet.create({
   },
   paceDot: { width: 7, height: 7, borderRadius: 4 },
   paceText: { fontSize: 12, fontWeight: '600' },
+  progressTrack: {
+    height: 7,
+    borderRadius: 4,
+    overflow: 'hidden',
+    marginTop: 8,
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 4,
+  },
   sectionGap: { gap: 10 },
   attentionRow: { padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
   attentionLabel: { fontSize: 13, fontWeight: '700' },

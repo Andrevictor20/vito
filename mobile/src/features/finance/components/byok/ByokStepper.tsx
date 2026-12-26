@@ -43,17 +43,19 @@ const GuideStepRow: React.FC<{
 /** Stepper vertical didático e visual para o fluxo BYOK com navegador externo. */
 export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
   const { colors } = useTheme();
+  const [showManualCode, setShowManualCode] = React.useState(false);
   const s1State = stateOf('1', s);
   const s2State = stateOf('2', s);
   const s3State = stateOf('3', s);
+  const activeStepNum = s.step === '3' ? 3 : s.step === '2' ? 2 : 1;
   const lockedStep1 = s.authStatus === 'validating' || s.validated;
   const fieldInvalid = s.authStatus === 'error' || s.authStatus === 'offline';
 
   const chipLabel =
     s.clipboardUuids.length > 1
-      ? 'Colar Client ID e Secret detectados'
+      ? 'Colar os dois códigos copiados'
       : s.clipboardUuids.length === 1
-        ? `Colar ${s.clientId || !isPluggyUuid(s.clipboardUuids[0]) ? 'Client Secret' : 'Client ID'} detectado (${maskClientIdShort(s.clipboardUuids[0])})`
+        ? `Colar ${s.clientId || !isPluggyUuid(s.clipboardUuids[0]) ? 'segundo código' : 'primeiro código'} copiado (${maskClientIdShort(s.clipboardUuids[0])})`
         : '';
 
   const step2Candidate =
@@ -64,44 +66,53 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
         u.toLowerCase() !== s.clientSecret.toLowerCase(),
     ) || '';
   const step2ChipLabel = step2Candidate
-    ? `Colar ID da Conexão detectado (${maskClientIdShort(step2Candidate)})`
+    ? `Colar código copiado (${maskClientIdShort(step2Candidate)})`
     : '';
 
   return (
     <View>
       <Text style={[styles.heading, { color: colors.ink }]}>Conecte seus bancos</Text>
       <Text style={[styles.sub, { color: colors.muted }]}>
-        Três etapas simples e seguras com suas credenciais privadas da Pluggy.
+        Etapa {activeStepNum} de 3 · Rápido, seguro e apenas leitura.
       </Text>
 
-      {/* ETAPA 1: Autorizar acesso seguro */}
+      <View style={{ flexDirection: 'row', gap: 6, marginBottom: 18 }}>
+        {[1, 2, 3].map((n) => (
+          <View
+            key={n}
+            style={{
+              flex: 1,
+              height: 5,
+              borderRadius: 3,
+              backgroundColor: n <= activeStepNum ? colors.ink : colors.line,
+            }}
+          />
+        ))}
+      </View>
+
+      {/* ETAPA 1: Liberar acesso seguro */}
       <VerticalStep
         index={1}
-        title="Autorizar acesso seguro"
+        title="Liberar acesso seguro"
         state={s1State}
         showDoneBody={s.authStatus === 'validated'}
       >
         <VitoGlassSurface variant="card" borderRadius={20} style={styles.guideBox}>
-          <Text style={[styles.guideBoxHeading, { color: colors.ink }]}>Passo a passo rápido (menos de 1 min):</Text>
+          <Text style={[styles.guideBoxHeading, { color: colors.ink }]}>Em menos de 1 minuto:</Text>
           <GuideStepRow
             num={1}
-            title="Abra o painel da Pluggy"
-            desc="Toque no botão abaixo para abrir a Pluggy no navegador e entre com sua conta (Google ou e-mail)."
+            title="Entre na sua conta parceira"
+            desc="Toque abaixo para abrir no navegador e entrar com seu e-mail."
           />
           <GuideStepRow
             num={2}
-            title="Entre em Aplicações"
-            desc="No menu lateral da Pluggy, abra Aplicações (ou use os cartões da tela inicial)."
+            title="Copie os dois códigos"
+            desc="Abra a área de aplicações e copie o primeiro e o segundo código."
           />
           <GuideStepRow
             num={3}
-            title="Copie os dois códigos"
-            desc="Copie o Client ID e o Client Secret. Se o código secreto estiver oculto, clique em 'Gerar novo secret'."
-          />
-          <GuideStepRow
-            num={4}
-            title="Cole e valide aqui"
-            desc="Volte para o Vito, use o botão Colar nos campos abaixo e toque em Validar chaves."
+            title="Cole aqui e confirme"
+            desc="Volte para o Vito, toque em Colar em cada campo e avance."
             isLast
           />
         </VitoGlassSurface>
@@ -109,7 +120,7 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
         <ActionButton
           primary
           icon="open-in-new"
-          label="Abrir painel da Pluggy"
+          label="Abrir painel de acesso"
           disabled={s.authStatus === 'validating'}
           onPress={s.openDashboardExternal}
         />
@@ -129,7 +140,7 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
         )}
 
         <KeyPasteField
-          label="Código de acesso (Client ID)"
+          label="Primeiro código de acesso"
           value={s.clientId}
           onChangeText={(v) => s.updateField('id', v)}
           onPaste={() => s.paste('id')}
@@ -137,7 +148,7 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
           invalid={fieldInvalid}
         />
         <KeyPasteField
-          label="Chave privada (Client Secret)"
+          label="Segundo código (chave secreta)"
           secret
           value={s.clientSecret}
           onChangeText={(v) => s.updateField('secret', v)}
@@ -149,28 +160,28 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
         {s.authStatus === 'validating' && (
           <StatusBanner
             kind="loading"
-            title="Validando com a Pluggy…"
-            subtitle="POST api.pluggy.ai/auth · direto do celular"
+            title="Conferindo seus códigos..."
+            subtitle="Aguarde um instante."
           />
         )}
         {s.authStatus === 'validated' && (
           <StatusBanner
             kind="ok"
-            title="Chaves validadas!"
-            subtitle={`${s.validationNote}Guardadas com segurança no cofre do aparelho. Backup cifrado no seu servidor.`}
+            title="Tudo certo!"
+            subtitle="Acesso confirmado e protegido no seu aparelho."
           />
         )}
         {(s.authStatus === 'error' || s.authStatus === 'offline') && (
           <StatusBanner
             kind="bad"
-            title={s.authStatus === 'offline' ? 'Sem conexão' : 'Chaves inválidas'}
+            title={s.authStatus === 'offline' ? 'Sem internet' : 'Códigos não confirmados'}
             subtitle={s.error}
           />
         )}
 
         {!s.validated && s.authStatus !== 'validating' && (
           <ActionButton
-            label="Validar chaves"
+            label="Confirmar códigos"
             busy={s.busy}
             disabled={!canValidate(s.clientId, s.clientSecret)}
             onPress={() => void s.validateKeys()}
@@ -178,39 +189,23 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
         )}
       </VerticalStep>
 
-      {/* ETAPA 2: Escolher seus bancos */}
-      <VerticalStep index={2} title="Escolher seus bancos" state={s2State}>
-        <VitoGlassSurface variant="card" borderRadius={20} style={styles.guideBox}>
-          <Text style={[styles.guideBoxHeading, { color: colors.ink }]}>Como vincular seu banco:</Text>
-          <GuideStepRow
-            num={1}
-            title="Abra o seletor seguro"
-            desc="Toque abaixo para escolher seu banco sem sair do Vito."
-          />
-          <GuideStepRow
-            num={2}
-            title="Escolha o MeuPluggy ou seu banco"
-            desc="Em conta gratuita, selecione 'MeuPluggy' (com os bancos vinculados lá) ou seu banco direto. A confirmação abre no app do seu banco."
-          />
-          <GuideStepRow
-            num={3}
-            title="Importação automática"
-            desc="Ao concluir no app do banco, o Vito importa seu saldo e extrato automaticamente."
-            isLast
-          />
-        </VitoGlassSurface>
+      {/* ETAPA 2: Escolher seu banco */}
+      <VerticalStep index={2} title="Escolher seu banco" state={s2State}>
+        <Text style={[styles.vp, { color: colors.muted, marginBottom: 12 }]}>
+          Escolha o banco que quer acompanhar. A confirmação acontece direto no aplicativo do seu banco.
+        </Text>
 
         <ActionButton
           primary
           icon="account-balance"
-          label="Conectar banco no Vito"
+          label="Escolher meu banco"
           busy={s.busy}
           onPress={() => void s.openConnectWidget()}
         />
 
         <ActionButton
           icon="open-in-new"
-          label="Abrir no navegador externo (alternativa)"
+          label="Abrir no navegador"
           busy={s.busy}
           style={{ marginTop: 8 }}
           onPress={s.openConnectExternal}
@@ -230,16 +225,27 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
           </TouchableOpacity>
         )}
 
-        <KeyPasteField
-          label="ID da Conexão (Item ID) · opcional / fallback manual"
-          value={s.connectionItemId}
-          onChangeText={(v) => s.updateConnectionItemId(v)}
-          onPaste={s.pasteConnectionItemId}
-        />
+        <TouchableOpacity
+          onPress={() => setShowManualCode((p) => !p)}
+          style={{ marginTop: 12, marginBottom: 4 }}
+        >
+          <Text style={{ fontSize: 12, fontWeight: '600', color: colors.muted, textAlign: 'center' }}>
+            {showManualCode ? 'Ocultar código manual' : 'Precisa colar um código manualmente?'}
+          </Text>
+        </TouchableOpacity>
+
+        {showManualCode && (
+          <KeyPasteField
+            label="Código da conexão (opcional)"
+            value={s.connectionItemId}
+            onChangeText={(v) => s.updateConnectionItemId(v)}
+            onPaste={s.pasteConnectionItemId}
+          />
+        )}
 
         <ActionButton
           icon="sync"
-          label={s.connectionItemId ? 'Sincronizar com este ID de Conexão' : 'Já conectei · Sincronizar contas'}
+          label="Já autorizei · Atualizar contas"
           busy={s.busy}
           style={{ marginTop: 10 }}
           onPress={() => void s.completeConnectSync(s.connectionItemId)}
@@ -248,13 +254,13 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
         {s.error ? <ErrorText message={s.error} /> : null}
       </VerticalStep>
 
-      {/* ETAPA 3: Importar saldos e extrato */}
-      <VerticalStep index={3} title="Importar saldos e extrato" state={s3State} isLast>
+      {/* ETAPA 3: Importar saldos e lançamentos */}
+      <VerticalStep index={3} title="Importar saldos e lançamentos" state={s3State} isLast>
         <Text style={[styles.vp, { color: colors.muted }]}>
-          O Vito lê suas contas e lançamentos direto do seu celular, em modo somente leitura e sem armazenar senhas bancárias.
+          O Vito lê suas contas em modo apenas leitura e nunca guarda a senha do seu banco.
         </Text>
         {s.step === '3' && <ErrorText message={s.error} />}
-        <ActionButton primary icon="sync" label="Sincronizar contas agora" busy={s.busy} onPress={() => void s.completeConnectSync('')} />
+        <ActionButton primary icon="sync" label="Importar minhas contas" busy={s.busy} onPress={() => void s.completeConnectSync('')} />
       </VerticalStep>
 
       <TouchableOpacity onPress={s.showTutorial} style={styles.tutorialLink} accessibilityRole="button">

@@ -145,7 +145,9 @@ func wireCognitiveRuntime(c CognitiveRuntimeConfig) CognitiveRuntimeResult {
 					Now:        now,
 				}); err != nil {
 					log.Printf("⚠️ [FinanceReconciler] erro ao reconciliar %s: %v", userID, err)
-				} else if signals, err := finance.AnalyzeProactiveSignals(ctx, c.DB, userID, now); err == nil && c.NotifSvc != nil {
+				} else {
+					_ = finance.SyncRecurringBills(ctx, c.DB, userID, now)
+					if signals, err := finance.AnalyzeProactiveSignals(ctx, c.DB, userID, now); err == nil && c.NotifSvc != nil {
 					for _, sig := range signals {
 						cand := service.AttentionCandidate{
 							UserID:       userID,
@@ -162,6 +164,7 @@ func wireCognitiveRuntime(c CognitiveRuntimeConfig) CognitiveRuntimeResult {
 								"type": sig.Kind,
 							})
 						}
+					}
 					}
 				}
 				_ = collector.CollectAndNotify(ctx, userID, now)

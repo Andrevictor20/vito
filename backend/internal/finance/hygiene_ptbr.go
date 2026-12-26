@@ -124,6 +124,8 @@ var categoryExactMap = map[string]string{
 	"assinaturas":           "Assinaturas",
 	"digital":               "Assinaturas",
 	"streaming":             "Assinaturas",
+	"video streaming":       "Assinaturas",
+	"music streaming":       "Assinaturas",
 	"telecommunications":    "Moradia",
 	"internet":              "Moradia",
 	"telecom":               "Moradia",
@@ -131,6 +133,9 @@ var categoryExactMap = map[string]string{
 	"utilities":             "Moradia",
 	"moradia":               "Moradia",
 	"rent":                  "Moradia",
+	"energia":               "Moradia",
+	"agua":                  "Moradia",
+	"água":                  "Moradia",
 	"entertainment":         "Lazer",
 	"lazer":                 "Lazer",
 	"leisure":               "Lazer",
@@ -170,7 +175,10 @@ func MapCategoryClosedPTBR(rawCategory, merchantClean string) string {
 		return "Assinaturas"
 	case strings.Contains(ml, "drogaria") || strings.Contains(ml, "farmacia") || strings.Contains(ml, "farmácia"):
 		return "Saúde"
-	case strings.Contains(ml, "claro") || strings.Contains(ml, "vivo") || strings.Contains(ml, "enel"):
+	case strings.Contains(ml, "claro") || strings.Contains(ml, "nio") || strings.Contains(ml, "vivo") ||
+		strings.Contains(ml, "tim") || strings.Contains(ml, "enel") || strings.Contains(ml, "sabesp") ||
+		strings.Contains(ml, "cemig") || strings.Contains(ml, "copasa") || strings.Contains(ml, "energia") ||
+		strings.Contains(ml, "água") || strings.Contains(ml, "agua") || strings.Contains(ml, "condom"):
 		return "Moradia"
 	case strings.Contains(ml, "mercado") || strings.Contains(ml, "carrefour") || strings.Contains(ml, "pao de acucar"):
 		return "Mercado"

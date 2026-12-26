@@ -22,6 +22,8 @@ import (
 	"os"
 	"time"
 
+	"github.com/go-chi/chi/v5"
+
 	"github.com/andrevmp/vito/backend/internal/ai"
 	"github.com/andrevmp/vito/backend/internal/ai/adkengine"
 	"github.com/andrevmp/vito/backend/internal/ai/turns"
@@ -406,7 +408,10 @@ func Run() {
 		P2PHandler:             p2pHandler,
 		ChatHandler:            chatHandler,
 		UIBlocksHandler:        uiBlocksHandler,
-		PlansOverviewHandler:   calendar.PlansOverviewHandler(db),
+		PlansOverviewHandler: calendar.PlansOverviewHandler(db),
+		RegisterRecurringRoutes: func(r chi.Router) {
+			finance.RegisterRecurringBillsRoutes(r, db)
+		},
 		TurnsHandler:           turnsHandler,
 		WhatsAppHandler:        whatsappHandler,
 		// Gmail e Google Drive/Docs/Sheets migrados 100% para Composio (handlers nativos desligados).
