@@ -141,4 +141,15 @@ func TestSpaceMemberSharingAcrossTwoVitoUsers(t *testing.T) {
 	if recOp := doReq(http.MethodPost, "/api/v1/spaces/"+sp.Slug+"/ops", "u2", SpaceOp{Type: OpToggleVote, Path: "votes", ItemID: "Sexta"}); recOp.Code != http.StatusForbidden {
 		t.Fatalf("u2 deveria receber 403 após remoção, veio %d", recOp.Code)
 	}
+
+	// 7. Não-owner não pode apagar o space (403); owner apaga (204) e some da listagem
+	if recDelForb := doReq(http.MethodDelete, "/spaces/"+sp.Slug, "u2", nil); recDelForb.Code != http.StatusForbidden {
+		t.Fatalf("não-owner deveria receber 403 ao apagar space, veio %d", recDelForb.Code)
+	}
+	if recDelOK := doReq(http.MethodDelete, "/spaces/"+sp.Slug, "u1", nil); recDelOK.Code != http.StatusNoContent {
+		t.Fatalf("owner deveria apagar space com 204, veio %d %s", recDelOK.Code, recDelOK.Body.String())
+	}
+	if recList := doReq(http.MethodGet, "/spaces/", "u1", nil); strings.Contains(recList.Body.String(), sp.Slug) {
+		t.Fatalf("space apagado não deveria aparecer em HandleList")
+	}
 }

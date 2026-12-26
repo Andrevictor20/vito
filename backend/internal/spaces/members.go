@@ -131,3 +131,38 @@ func (s *Store) RemoveMember(ctx context.Context, slug, ownerUserID, memberID st
 		return e
 	})
 }
+
+// DeleteSpace apaga permanentemente uma colaboração/artefato e seus registros vinculados.
+// Somente o owner pode executar a exclusão.
+func (s *Store) DeleteSpace(ctx context.Context, slug, ownerUserID string) error {
+	ownerUserID = strings.TrimSpace(ownerUserID)
+	if ownerUserID == "" {
+		return ErrInvalidInput
+	}
+	sp, err := s.GetBySlug(ctx, slug)
+	if err != nil {
+		return err
+	}
+	if sp.OwnerID != ownerUserID {
+		return ErrForbidden
+	}
+	return s.execWrite(ctx, func() error {
+		tx, err := s.writeDB.BeginTx(ctx, nil)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM space_ops_log WHERE space_id = ?`, sp.ID); err != nil {
+			_ = tx.Rollback()
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM space_members WHERE space_id = ?`, sp.ID); err != nil {
+			_ = tx.Rollback()
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM spaces WHERE id = ?`, sp.ID); err != nil {
+			_ = tx.Rollback()
+			return err
+		}
+		return tx.Commit()
+	})
+}

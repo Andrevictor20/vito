@@ -74,6 +74,7 @@ func (h *Handler) RegisterProtectedRoutes(r chi.Router) {
 		sr.Get("/", h.HandleList)
 		sr.Post("/", h.HandleCreate)
 		sr.Get("/{slug}", h.HandleGet)
+		sr.Delete("/{slug}", h.HandleDeleteSpace)
 		sr.Put("/{slug}/code", h.HandleUpdateCode)
 		sr.Post("/{slug}/members", h.HandleAddMember)
 		sr.Delete("/{slug}/members/{memberID}", h.HandleRemoveMember)
@@ -363,6 +364,26 @@ func (h *Handler) HandleRemoveMember(w http.ResponseWriter, r *http.Request) {
 	slug := chi.URLParam(r, "slug")
 	memberID := chi.URLParam(r, "memberID")
 	if err := h.store.RemoveMember(r.Context(), slug, uid, memberID); err != nil {
+		code := http.StatusBadRequest
+		if errors.Is(err, ErrForbidden) {
+			code = http.StatusForbidden
+		} else if errors.Is(err, ErrNotFound) {
+			code = http.StatusNotFound
+		}
+		httpx.WriteJSONError(w, code, err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) HandleDeleteSpace(w http.ResponseWriter, r *http.Request) {
+	uid, ok := middleware.UserIDFromContext(r.Context())
+	if !ok || strings.TrimSpace(uid) == "" {
+		httpx.WriteJSONError(w, http.StatusUnauthorized, "não autorizado")
+		return
+	}
+	slug := chi.URLParam(r, "slug")
+	if err := h.store.DeleteSpace(r.Context(), slug, uid); err != nil {
 		code := http.StatusBadRequest
 		if errors.Is(err, ErrForbidden) {
 			code = http.StatusForbidden

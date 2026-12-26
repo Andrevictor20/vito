@@ -136,3 +136,6 @@ export const addSpaceMember = (slug: string, payload: { user_id?: string; handle
 
 export const removeSpaceMember = (slug: string, memberId: string) =>
   api.delete<void>(`/api/v1/spaces/${slug}/members/${memberId}`);
+
+export const deleteSpace = (slug: string) =>
+  api.delete<void>(`/api/v1/spaces/${slug}`);

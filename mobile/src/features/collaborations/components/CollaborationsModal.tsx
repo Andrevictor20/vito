@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Linking,
   Modal,
   Platform,
@@ -36,6 +37,7 @@ import {
   approveNegotiation,
   createSpace,
   declineNegotiation,
+  deleteSpace,
   fetchConnections,
   fetchNegotiations,
   fetchSpaces,
@@ -233,6 +235,29 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
     } catch {
       showToast('Erro ao registrar voto.');
     }
+  };
+
+  const handleDeleteSpace = (sp: Space) => {
+    Alert.alert(
+      'Apagar item',
+      `Deseja apagar "${sp.title}" permanentemente?`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Apagar',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await deleteSpace(sp.slug);
+              showToast('Item apagado.');
+              loadAll(true);
+            } catch (err: unknown) {
+              showToast(err instanceof Error ? err.message : 'Erro ao apagar item.');
+            }
+          },
+        },
+      ],
+    );
   };
 
   const activeSpaces = spaces.filter((s) => s.kind !== 'custom_artifact');
@@ -460,6 +485,13 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
                             >
                               <Text style={[styles.actionChipText, { color: colors.ink }]}>Copiar</Text>
                             </TouchableOpacity>
+                            <TouchableOpacity
+                              onPress={() => handleDeleteSpace(sp)}
+                              style={[styles.actionChip, { backgroundColor: colors.redBg }]}
+                              accessibilityLabel={`Apagar ${sp.title}`}
+                            >
+                              <ProtoUiIcon name="delete-outline" size={16} color={colors.red} />
+                            </TouchableOpacity>
                           </View>
                         </View>
                         {parsed.options && parsed.options.length > 0 && (
@@ -500,15 +532,24 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
                   <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
                 </TouchableOpacity>
                 {showPrivateArtifacts && privateArtifacts.map((art) => (
-                  <VitoGlassSurface key={art.id} variant="card" borderRadius={20} style={[styles.card, { backgroundColor: colors.bg }]}>
+                  <VitoGlassSurface key={art.id} variant="card" borderRadius={20} style={styles.card}>
                     <View style={styles.cardTopRow}>
                       <View style={styles.cardInfo}>
                         <Text style={[styles.cardTitle, { color: colors.ink }]} numberOfLines={1}>{art.title}</Text>
                         <Text style={[styles.cardSub, { color: colors.muted }]}>/s/{art.slug}</Text>
                       </View>
-                      <TouchableOpacity onPress={() => handleOpenSpace(art.slug)} style={[styles.actionChip, { backgroundColor: colors.purpleBg }]}>
-                        <Text style={[styles.actionChipText, { color: colors.purple }]}>Abrir</Text>
-                      </TouchableOpacity>
+                      <View style={styles.inlineActions}>
+                        <TouchableOpacity onPress={() => handleOpenSpace(art.slug)} style={[styles.actionChip, { backgroundColor: colors.purpleBg }]}>
+                          <Text style={[styles.actionChipText, { color: colors.purple }]}>Abrir</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          onPress={() => handleDeleteSpace(art)}
+                          style={[styles.actionChip, { backgroundColor: colors.redBg }]}
+                          accessibilityLabel={`Apagar ${art.title}`}
+                        >
+                          <ProtoUiIcon name="delete-outline" size={16} color={colors.red} />
+                        </TouchableOpacity>
+                      </View>
                     </View>
                   </VitoGlassSurface>
                 ))}
