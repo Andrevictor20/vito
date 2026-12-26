@@ -290,19 +290,38 @@ func (m *BackupManager) Start() {
 	m.wg.Add(1)
 	go func() {
 		defer m.wg.Done()
+		runOnce := func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+			defer cancel()
+			if path, err := m.CreateEncryptedSnapshot(ctx); err != nil {
+				log.Printf("⚠️ [BackupWorker] Falha no backup periódico: %v", err)
+			} else {
+				log.Printf("🔒 [BackupWorker] Snapshot AES-256-GCM gravado: %s", filepath.Base(path))
+			}
+		}
+
+		// Se houver destino remoto (ex.: Cloudflare R2), dispara 1º snapshot 30s após o boot.
+		m.mu.Lock()
+		hasUploader := m.uploader != nil
+		m.mu.Unlock()
+		if hasUploader {
+			timer := time.NewTimer(30 * time.Second)
+			select {
+			case <-timer.C:
+				runOnce()
+			case <-m.stopCh:
+				timer.Stop()
+				return
+			}
+		}
+
 		ticker := time.NewTicker(m.interval)
 		defer ticker.Stop()
 
 		for {
 			select {
 			case <-ticker.C:
-				ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-				if path, err := m.CreateEncryptedSnapshot(ctx); err != nil {
-					log.Printf("⚠️ [BackupWorker] Falha no backup periódico: %v", err)
-				} else {
-					log.Printf("🔒 [BackupWorker] Snapshot AES-256-GCM gravado: %s", filepath.Base(path))
-				}
-				cancel()
+				runOnce()
 			case <-m.stopCh:
 				return
 			}
