@@ -30,7 +30,6 @@ import { FinanceBanksAndCardsSheet } from '../components/sheets/FinanceBanksAndC
 import { AddRecurringBillSheet } from '../components/sheets/AddRecurringBillSheet';
 import { RecurringBillsHubCard } from '../components/overview/RecurringBillsHubCard';
 import { FinanceMonthAndCards } from '../components/dashboard/FinanceMonthAndCards';
-import { FinanceGroupedFlowChart } from '../components/dashboard/FinanceFlowChart';
 import { MerchantBrandIcon } from '../components/shared/MerchantBrandIcon';
 import {
   createRecurringBill,
@@ -217,7 +216,7 @@ export const FinanceLensScreen: React.FC = () => {
     return [...cards, ...subs].slice(0, 4);
   }, [accounts, summary.subscriptions]);
 
-  const latestFive = useMemo(() => transactions.slice(0, 5), [transactions]);
+  const latestFive = useMemo(() => transactions.slice(0, 3), [transactions]);
 
   return (
     <View style={[styles.container, { backgroundColor: 'transparent' }]}>
@@ -314,18 +313,6 @@ export const FinanceLensScreen: React.FC = () => {
               onPressSafeToSpend={() => setCanIBuyVisible(true)}
             />
 
-            {(summary.month_income || 0) > 0 || (summary.month_expenses || 0) > 0 ? (
-              <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.card}>
-                <Text style={[styles.cardTitle, { color: colors.ink, marginBottom: 8 }]}>Entradas e saídas</Text>
-                <FinanceGroupedFlowChart
-                  income={flowIncomeSeries}
-                  expenses={flowExpenseSeries}
-                  labels={flowLabels}
-                  isPrivacyHidden={isPrivacyHidden}
-                />
-              </VitoGlassSurface>
-            ) : null}
-
             <RecurringBillsHubCard
               items={recurringItems}
               monthlyTotalCents={recurringTotalCents}
@@ -359,21 +346,6 @@ export const FinanceLensScreen: React.FC = () => {
                   </VitoGlassSurface>
                 ))}
               </View>
-            )}
-
-            {upcomingItems.length > 0 && (
-              <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.card}>
-                <Text style={[styles.cardTitle, { color: colors.ink, marginBottom: 8 }]}>Próximos vencimentos</Text>
-                {upcomingItems.map((it) => (
-                  <View key={it.id} style={[styles.listRow, { borderTopColor: colors.line }]}>
-                    <ProtoUiIcon name={it.icon} size={18} color={colors.muted} />
-                    <Text style={[styles.listTitle, { color: colors.ink }]} numberOfLines={1}>
-                      {it.title} · <Text style={{ color: colors.muted, fontWeight: '400' }}>{it.meta}</Text>
-                    </Text>
-                    <Text style={[styles.listAmount, { color: colors.ink }]}>{mask(it.amount)}</Text>
-                  </View>
-                ))}
-              </VitoGlassSurface>
             )}
 
             <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.card}>

@@ -41,3 +41,18 @@ func TestSyncRecurringBills_DetectsBRCatalogWithoutIsRecurringFlag(t *testing.T)
 		t.Fatalf("agrupamento inesperado: %+v", kinds)
 	}
 }
+
+func TestDedupeRecurringBills_GenericDebitVsSpecificPurchase(t *testing.T) {
+	items := []RecurringBill{
+		{ID: "1", Name: "Pagto Debito Automatico", Kind: "subscription", ExpectedAmountCents: 22241, DueDay: 15, Status: "suggested"},
+		{ID: "2", Name: "cp parc shopping inter", Kind: "subscription", ExpectedAmountCents: 22241, DueDay: 17, Status: "suggested"},
+		{ID: "3", Name: "Spotify", Kind: "subscription", ExpectedAmountCents: 2190, DueDay: 5, Status: "active"},
+	}
+	got := dedupeRecurringBills(items)
+	if len(got) != 2 {
+		t.Fatalf("esperava 2 itens após deduplicação, veio %d: %+v", len(got), got)
+	}
+	if got[0].Name != "cp parc shopping inter" {
+		t.Fatalf("esperava manter o nome mais específico 'cp parc shopping inter', veio %q", got[0].Name)
+	}
+}

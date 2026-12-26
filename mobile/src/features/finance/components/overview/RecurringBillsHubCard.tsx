@@ -1,7 +1,8 @@
-import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { VitoGlassSurface } from '../../../../components/glass';
 import { useTheme } from '../../../../context/ThemeContext';
+import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { tabularNumbers, v5Radii } from '../../../../theme/tokens';
 import { formatBRL, withHexAlpha } from '../../utils/financeHelpers';
 import type { RecurringBillItem, RecurringBillKind } from '../../../../services/recurringBillsApi';
@@ -32,8 +33,10 @@ export const RecurringBillsHubCard: React.FC<RecurringBillsHubCardProps> = ({
   onDismiss,
 }) => {
   const { colors, isDark } = useTheme();
+  const [detailOpen, setDetailOpen] = useState(false);
   const activeItems = items.filter((it) => it.status === 'active');
   const suggestedItems = items.filter((it) => it.status === 'suggested');
+  const previewItems = activeItems.slice(0, 3);
   const mask = (cents: number) => (isPrivacyHidden ? 'R$ ••••' : formatBRL(cents / 100));
 
   const grouped = GROUP_META.map((g) => ({
@@ -80,38 +83,94 @@ export const RecurringBillsHubCard: React.FC<RecurringBillsHubCardProps> = ({
         </View>
       ))}
 
-      {grouped.length === 0 ? (
+      {activeItems.length === 0 ? (
         <Text style={[styles.empty, { color: colors.muted }]}>
           Salve suas contas de Spotify, Claro, Nio, água, luz e faturas para acompanhar o valor fixo do mês.
         </Text>
       ) : (
-        <View style={{ gap: 10 }}>
-          {grouped.map((g) => (
-            <View key={g.kind} style={{ gap: 4 }}>
-              <View style={styles.groupHd}>
-                <View style={[styles.groupDot, { backgroundColor: g.color }]} />
-                <Text style={[styles.groupLabel, { color: g.color }]}>{g.label}</Text>
-              </View>
-              {g.rows.map((row) => (
-                <View key={row.id} style={[styles.row, { borderTopColor: colors.line }]}>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={[styles.rowName, { color: colors.ink }]} numberOfLines={1}>
-                      {row.name}
-                    </Text>
-                    <Text style={[styles.rowMeta, { color: colors.muted }]}>
-                      {row.due_day > 0 ? `Todo dia ${row.due_day}` : 'Mensal'}
-                      {row.is_variable ? ' · valor varia' : ''}
-                    </Text>
-                  </View>
-                  <Text style={[styles.rowVal, tabularNumbers, { color: colors.ink }]}>
-                    {mask(row.expected_amount_cents)}
+        <View style={{ gap: 2 }}>
+          {previewItems.map((row) => {
+            const meta = GROUP_META.find((g) => g.kind === row.kind);
+            const dotColor = colors[meta?.colorKey ?? 'muted'];
+            return (
+              <View key={row.id} style={[styles.row, { borderTopColor: colors.line }]}>
+                <View style={[styles.groupDot, { backgroundColor: dotColor }]} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={[styles.rowName, { color: colors.ink }]} numberOfLines={1}>
+                    {row.name}
+                  </Text>
+                  <Text style={[styles.rowMeta, { color: colors.muted }]}>
+                    {row.due_day > 0 ? `Todo dia ${row.due_day}` : 'Mensal'}
                   </Text>
                 </View>
-              ))}
-            </View>
-          ))}
+                <Text style={[styles.rowVal, tabularNumbers, { color: colors.ink }]}>
+                  {mask(row.expected_amount_cents)}
+                </Text>
+              </View>
+            );
+          })}
+          {activeItems.length > 3 && (
+            <TouchableOpacity
+              style={{ paddingTop: 6, alignItems: 'center' }}
+              onPress={() => setDetailOpen(true)}
+            >
+              <Text style={{ fontSize: 12, fontWeight: '700', color: colors.muted }}>
+                Ver todas ({activeItems.length}) ›
+              </Text>
+            </TouchableOpacity>
+          )}
         </View>
       )}
+
+      <Modal visible={detailOpen} transparent animationType="slide" onRequestClose={() => setDetailOpen(false)}>
+        <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' }}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setDetailOpen(false)} />
+          <View
+            style={{
+              backgroundColor: colors.surf,
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              paddingHorizontal: 20,
+              paddingTop: 14,
+              paddingBottom: 28,
+              maxHeight: '78%',
+            }}
+          >
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <Text style={[styles.title, { color: colors.ink }]}>Contas fixas ({activeItems.length})</Text>
+              <TouchableOpacity onPress={() => setDetailOpen(false)}>
+                <ProtoUiIcon name="close" size={22} color={colors.muted} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+              {grouped.map((g) => (
+                <View key={g.kind} style={{ gap: 4 }}>
+                  <View style={styles.groupHd}>
+                    <View style={[styles.groupDot, { backgroundColor: g.color }]} />
+                    <Text style={[styles.groupLabel, { color: g.color }]}>{g.label}</Text>
+                  </View>
+                  {g.rows.map((row) => (
+                    <View key={row.id} style={[styles.row, { borderTopColor: colors.line }]}>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={[styles.rowName, { color: colors.ink }]} numberOfLines={1}>
+                          {row.name}
+                        </Text>
+                        <Text style={[styles.rowMeta, { color: colors.muted }]}>
+                          {row.due_day > 0 ? `Todo dia ${row.due_day}` : 'Mensal'}
+                          {row.is_variable ? ' · valor varia' : ''}
+                        </Text>
+                      </View>
+                      <Text style={[styles.rowVal, tabularNumbers, { color: colors.ink }]}>
+                        {mask(row.expected_amount_cents)}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </VitoGlassSurface>
   );
 };

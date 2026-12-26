@@ -264,7 +264,7 @@ func SyncRecurringBills(ctx context.Context, db *sql.DB, userID string, now time
 			Confidence:          conf,
 		})
 	}
-	for _, b := range toUpsert {
+	for _, b := range dedupeRecurringBills(toUpsert) {
 		if err := upsertAutoRecurring(ctx, db, b, nowStr); err != nil {
 			log.Printf("⚠️ [RecurringBills] falha ao salvar %s: %v", b.Name, err)
 		}
@@ -328,7 +328,7 @@ func ListRecurringBills(ctx context.Context, db *sql.DB, userID string) ([]Recur
 		return nil, err
 	}
 	defer rows.Close()
-	out := []RecurringBill{}
+	raw := []RecurringBill{}
 	for rows.Next() {
 		var b RecurringBill
 		var isVar int
@@ -337,9 +337,63 @@ func ListRecurringBills(ctx context.Context, db *sql.DB, userID string) ([]Recur
 			return nil, err
 		}
 		b.IsVariable = isVar != 0
-		out = append(out, b)
+		raw = append(raw, b)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return dedupeRecurringBills(raw), nil
+}
+
+func isGenericPaymentLabel(name string) bool {
+	nl := strings.ToLower(strings.TrimSpace(name))
+	return strings.Contains(nl, "pagto debito automatico") ||
+		strings.Contains(nl, "debito automatico") ||
+		strings.Contains(nl, "débito automático") ||
+		strings.Contains(nl, "pgto debito") ||
+		strings.Contains(nl, "pagamento efetuado")
+}
+
+func dueDaysClose(a, b int) bool {
+	if a <= 0 || b <= 0 {
+		return false
+	}
+	d := a - b
+	if d < 0 {
+		d = -d
+	}
+	return d <= 5 || d >= 26
+}
+
+// dedupeRecurringBills remove duplicados com mesmo valor exato (±1 centavo) e vencimento próximo (≤ 5 dias),
+// sempre preferindo o lançamento mais descritivo (ex.: "cp parc shopping inter" sobre "Pagto Debito Automatico").
+func dedupeRecurringBills(items []RecurringBill) []RecurringBill {
+	out := make([]RecurringBill, 0, len(items))
+	for _, cand := range items {
+		if cand.Kind == "card_bill" {
+			out = append(out, cand)
+			continue
+		}
+		merged := false
+		for i := range out {
+			ex := out[i]
+			if ex.Kind == "card_bill" {
+				continue
+			}
+			sameAmt := absDiff(ex.ExpectedAmountCents, cand.ExpectedAmountCents) <= 1 && cand.ExpectedAmountCents > 0
+			if sameAmt && dueDaysClose(ex.DueDay, cand.DueDay) {
+				if isGenericPaymentLabel(ex.Name) && !isGenericPaymentLabel(cand.Name) {
+					out[i] = cand
+				}
+				merged = true
+				break
+			}
+		}
+		if !merged {
+			out = append(out, cand)
+		}
+	}
+	return out
 }
 
 // UpsertManualRecurringBill salva/atualiza uma conta fixa pelo usuário ou chat IA.
