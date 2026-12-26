@@ -24,6 +24,7 @@ import { useHomeDataContext } from './HomeDataProvider';
 import { AgendaWeekStrip } from '../features/calendar/components/AgendaWeekStrip';
 import { FullMonthCalendarView } from '../features/calendar/components/FullMonthCalendarView';
 import { QuickAddPlanSheet } from '../features/calendar/components/QuickAddPlanSheet';
+import { PlanItemDetailSheet } from '../features/calendar/components/PlanItemDetailSheet';
 import { withHexAlpha } from '../features/finance/utils/financeHelpers';
 
 const WEEKDAY_LABELS = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
@@ -68,6 +69,7 @@ export const PlansTabScreen: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [showFullCalendar, setShowFullCalendar] = useState(false);
   const [quickAddVisible, setQuickAddVisible] = useState(false);
+  const [selectedItem, setSelectedItem] = useState<PlansItem | null>(null);
   const [backlogOpen, setBacklogOpen] = useState(false);
 
   const loadOverview = useCallback(async (dateKey: string) => {
@@ -333,7 +335,12 @@ export const PlansTabScreen: React.FC = () => {
                 }
                 if (it.kind === 'event') {
                   return (
-                    <View key={it.id} style={styles.eventRow}>
+                    <TouchableOpacity
+                      key={it.id}
+                      style={styles.eventRow}
+                      activeOpacity={0.78}
+                      onPress={() => setSelectedItem(it)}
+                    >
                       <Text style={[styles.eventTime, { color: colors.muted }]}>
                         {formatHourRange(it.start_at, it.end_at)}
                       </Text>
@@ -364,13 +371,14 @@ export const PlansTabScreen: React.FC = () => {
                           </Text>
                         )}
                       </View>
-                    </View>
+                    </TouchableOpacity>
                   );
                 }
                 return (
                   <TouchableOpacity
                     key={it.id}
-                    onPress={() => void handleTaskAction(it, 'complete')}
+                    activeOpacity={0.78}
+                    onPress={() => setSelectedItem(it)}
                   >
                     <View
                       style={[
@@ -385,10 +393,22 @@ export const PlansTabScreen: React.FC = () => {
                         },
                       ]}
                     >
-                      <ProtoUiIcon name="radio-button-unchecked" size={20} color={vis.accent} />
-                      <Text style={[styles.itemTitle, { color: colors.ink, flex: 1 }]} numberOfLines={1}>
-                        {it.title}
-                      </Text>
+                      <TouchableOpacity
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        onPress={() => void handleTaskAction(it, 'complete')}
+                      >
+                        <ProtoUiIcon name="radio-button-unchecked" size={20} color={vis.accent} />
+                      </TouchableOpacity>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={[styles.itemTitle, { color: colors.ink }]} numberOfLines={1}>
+                          {it.title}
+                        </Text>
+                        {!!it.subtitle && (
+                          <Text style={[styles.itemSub, { color: colors.muted }]} numberOfLines={1}>
+                            {it.subtitle}
+                          </Text>
+                        )}
+                      </View>
                       <View style={[styles.tagPill, { backgroundColor: tagBg }]}>
                         <Text style={[styles.tagPillText, { color: vis.accent }]}>{vis.tag}</Text>
                       </View>
@@ -410,8 +430,10 @@ export const PlansTabScreen: React.FC = () => {
                 const vis = getItemVisual(it);
                 const tagBg = withHexAlpha(vis.accent, isDark ? 0.24 : 0.14);
                 return (
-                  <View
+                  <TouchableOpacity
                     key={it.id}
+                    activeOpacity={0.78}
+                    onPress={() => setSelectedItem(it)}
                     style={[
                       styles.nextCard,
                       {
@@ -444,7 +466,7 @@ export const PlansTabScreen: React.FC = () => {
                       )}
                     </View>
                     <ProtoUiIcon name="chevron-right" size={20} color={colors.muted} />
-                  </View>
+                  </TouchableOpacity>
                 );
               })
             )}
@@ -457,27 +479,110 @@ export const PlansTabScreen: React.FC = () => {
                 setBacklogOpen((p) => !p);
               }}
             >
-              <Text style={[styles.accordionTitle, { color: colors.muted }]}>
+              <Text style={[styles.accordionTitle, { color: colors.ink }]}>
                 Sem data e concluídas ({backlogItems.length})
               </Text>
-              <ProtoUiIcon name={backlogOpen ? 'expand-less' : 'expand-more'} size={20} color={colors.muted} />
+              <ProtoUiIcon name={backlogOpen ? 'expand-less' : 'expand-more'} size={20} color={colors.ink} />
             </TouchableOpacity>
-            {backlogOpen &&
-              backlogItems.map((it) => (
-                <View key={it.id} style={[styles.backlogRow, { borderBottomColor: colors.line }]}>
-                  <ProtoUiIcon
-                    name={it.status === 'completed' || it.status === 'done' ? 'check-circle' : 'circle'}
-                    size={16}
-                    color={colors.muted}
-                  />
-                  <Text style={[styles.backlogText, { color: colors.muted }]} numberOfLines={1}>
-                    {it.title}
-                  </Text>
-                </View>
-              ))}
+            {backlogOpen && (
+              <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={{ paddingHorizontal: 12, paddingVertical: 4 }}>
+                {backlogItems.map((it, idx) => {
+                  const isDone = it.status === 'completed' || it.status === 'done';
+                  return (
+                    <TouchableOpacity
+                      key={it.id}
+                      onPress={() => setSelectedItem(it)}
+                      style={[
+                        styles.backlogRow,
+                        idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+                        { borderBottomWidth: 0, paddingVertical: 10 },
+                      ]}
+                    >
+                      <TouchableOpacity
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        onPress={async () => {
+                          if (isDone) {
+                            await api.reopenTodo(it.id);
+                          } else {
+                            await api.completeTodo(it.id);
+                          }
+                          dataSync.notify('refresh_todos');
+                          await loadOverview(selectedDate);
+                        }}
+                      >
+                        <ProtoUiIcon
+                          name={isDone ? 'check-circle' : 'radio-button-unchecked'}
+                          size={19}
+                          color={colors.acc}
+                        />
+                      </TouchableOpacity>
+                      <Text
+                        style={[
+                          styles.backlogText,
+                          {
+                            color: colors.ink,
+                            fontWeight: isDone ? '500' : '600',
+                            textDecorationLine: isDone ? 'line-through' : 'none',
+                            opacity: isDone ? 0.72 : 1,
+                          },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {it.title}
+                      </Text>
+                      <Text style={{ fontSize: 11, fontWeight: '600', color: isDone ? colors.acc : colors.muted }}>
+                        {isDone ? 'Reabrir' : 'Editar'}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </VitoGlassSurface>
+            )}
           </>
         )}
       </ScrollView>
+
+      <PlanItemDetailSheet
+        item={selectedItem}
+        onClose={() => setSelectedItem(null)}
+        onSaveTitle={async (it, newTitle) => {
+          if (it.kind === 'event' || it.kind === 'holiday') {
+            await api.updateEvent(it.id, { title: newTitle });
+            dataSync.notify('refresh_events');
+          } else {
+            await api.updateTodo(it.id, { title: newTitle });
+            dataSync.notify('refresh_todos');
+          }
+          await loadOverview(selectedDate);
+        }}
+        onToggleDone={async (it) => {
+          const isDone = it.status === 'completed' || it.status === 'done';
+          if (isDone) {
+            await api.reopenTodo(it.id);
+          } else {
+            await api.completeTodo(it.id);
+          }
+          dataSync.notify('refresh_todos');
+          await loadOverview(selectedDate);
+        }}
+        onRescheduleTomorrow={async (it) => {
+          const tmr = new Date();
+          tmr.setDate(tmr.getDate() + 1);
+          await api.updateTodo(it.id, { due_date: tmr.toISOString() });
+          dataSync.notify('refresh_todos');
+          await loadOverview(selectedDate);
+        }}
+        onDelete={async (it) => {
+          if (it.kind === 'event' || it.kind === 'holiday') {
+            await api.deleteEvent(it.id);
+            dataSync.notify('refresh_events');
+          } else {
+            await api.deleteTodo(it.id);
+            dataSync.notify('refresh_todos');
+          }
+          await loadOverview(selectedDate);
+        }}
+      />
 
       <QuickAddPlanSheet
         visible={quickAddVisible}
