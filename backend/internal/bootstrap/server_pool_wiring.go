@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"log"
+	"strings"
 
 	"github.com/andrevmp/vito/backend/internal/ai/adkengine"
 	"github.com/andrevmp/vito/backend/internal/platform/config"
@@ -11,6 +12,10 @@ import (
 
 // buildADKServerPool monta o pool de modelos ADK v2 do servidor (fast + reasoning + Groq + OpenRouter + FreeAI).
 func buildADKServerPool(cfg *config.Config) []adkengine.ServerPoolEntry {
+	gw := strings.TrimRight(strings.TrimSpace(cfg.CloudflareAIGatewayURL), "/")
+	if gw != "" {
+		log.Printf("🌐 [ADK Server Pool] Cloudflare AI Gateway ativo (%s)", gw)
+	}
 	var serverPool []adkengine.ServerPoolEntry
 	if cfg.GeminiAPIKey != "" {
 		fastModel := cfg.GeminiFastModel
@@ -57,10 +62,14 @@ func buildADKServerPool(cfg *config.Config) []adkengine.ServerPoolEntry {
 		if groqModel == "" {
 			groqModel = "llama-3.3-70b-versatile"
 		}
+		groqURL := "https://api.groq.com/openai/v1/chat/completions"
+		if gw != "" {
+			groqURL = gw + "/groq/openai/v1/chat/completions"
+		}
 		groqLLM := adkengine.NewOpenAICompatLLM(
 			"groq",
 			groqModel,
-			"https://api.groq.com/openai/v1/chat/completions",
+			groqURL,
 			cfg.GroqAPIKey,
 			adkengine.WithOpenAISupportsReasoning(false),
 			adkengine.WithOpenAISupportsTools(true),
@@ -81,10 +90,14 @@ func buildADKServerPool(cfg *config.Config) []adkengine.ServerPoolEntry {
 		if openRouterModel == "" {
 			openRouterModel = "nvidia/nemotron-3.5-lightning:free"
 		}
+		orURL := "https://openrouter.ai/api/v1/chat/completions"
+		if gw != "" {
+			orURL = gw + "/openrouter/api/v1/chat/completions"
+		}
 		orLLM := adkengine.NewOpenAICompatLLM(
 			"openrouter",
 			openRouterModel,
-			"https://openrouter.ai/api/v1/chat/completions",
+			orURL,
 			cfg.OpenRouterAPIKey,
 			adkengine.WithOpenAISupportsReasoning(true),
 			adkengine.WithOpenAISupportsTools(true),

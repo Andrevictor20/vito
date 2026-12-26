@@ -33,6 +33,7 @@ type Config struct {
 	MicrosoftClientSecret        string
 	CloudflareShortenerURL       string
 	CloudflareShortenerToken     string
+	CloudflareAIGatewayURL       string
 	ShortIoAPIKey                string
 	ShortIoDomain                string
 	TurnstileSecretKey           string
@@ -188,6 +189,7 @@ func Load() *Config {
 		MicrosoftClientSecret:        os.Getenv("MICROSOFT_CLIENT_SECRET"),
 		CloudflareShortenerURL:       strings.TrimSpace(os.Getenv("CLOUDFLARE_SHORTENER_URL")),
 		CloudflareShortenerToken:     strings.TrimSpace(os.Getenv("CLOUDFLARE_SHORTENER_TOKEN")),
+		CloudflareAIGatewayURL:       strings.TrimRight(strings.TrimSpace(os.Getenv("CLOUDFLARE_AI_GATEWAY_URL")), "/"),
 		ShortIoAPIKey:                shortIoKey,
 		ShortIoDomain:                shortIoDomain,
 		TurnstileSecretKey:           os.Getenv("CLOUDFLARE_TURNSTILE_SECRET_KEY"),
