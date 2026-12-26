@@ -404,6 +404,7 @@ func Run() {
 		WriteDB:       dbPair.Write,
 		EventRepo:     eventRepo,
 		UIBlocksStore: uiBlocksStore,
+		AuthSvc:       authSvc,
 	})
 
 	srv := server.New(server.Config{

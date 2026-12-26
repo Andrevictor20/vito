@@ -2,7 +2,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
+  Platform,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   TextInput,
@@ -10,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../context/ThemeContext';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { PressableScale } from '../../../theme/vitoMotion';
@@ -48,6 +51,7 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
   onClose,
 }) => {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<'active' | 'network'>('active');
   const [loading, setLoading] = useState(false);
   const [spaces, setSpaces] = useState<Space[]>([]);
@@ -209,10 +213,14 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
   const pendingIncoming = connections.filter((c) => c.status === 'pending' && !c.initiated_by_me);
   const acceptedConns = connections.filter((c) => c.status === 'accepted');
 
+  const topPad = Platform.OS === 'android'
+    ? Math.max((StatusBar.currentHeight || 0) + 12, insets.top + 8, 36)
+    : Math.max(insets.top + 8, 16);
+
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <View style={[styles.container, { backgroundColor: colors.bg }]}>
-        <View style={[styles.header, { borderBottomColor: colors.line }]}>
+        <View style={[styles.header, { borderBottomColor: colors.line, paddingTop: topPad }]}>
           <Text style={[styles.title, { color: colors.ink }]}>Colaborações</Text>
           <View style={styles.headerActions}>
             <PressableScale
@@ -484,9 +492,9 @@ const styles = StyleSheet.create({
   voteChip: { paddingHorizontal: 10, paddingVertical: 7, borderRadius: 999, borderWidth: 1 },
   voteChipText: { fontSize: 12, fontWeight: '600' },
   accordionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12, marginTop: 10, borderTopWidth: 1 },
-  searchRow: { flexDirection: 'row', gap: 8, marginBottom: 10 },
-  searchInput: { flex: 1, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14 },
-  searchBtn: { paddingHorizontal: 16, borderRadius: 12, justifyContent: 'center' },
+  searchRow: { flexDirection: 'row', gap: 8, marginBottom: 10, alignItems: 'stretch' },
+  searchInput: { flex: 1, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 11, fontSize: 14 },
+  searchBtn: { paddingHorizontal: 16, paddingVertical: 11, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
   input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 14 },
   tierPill: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, borderWidth: 1 },
   tierText: { fontSize: 12, fontWeight: '600' },

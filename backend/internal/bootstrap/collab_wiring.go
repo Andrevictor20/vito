@@ -17,6 +17,7 @@ import (
 	"github.com/andrevmp/vito/backend/internal/handler/middleware"
 	"github.com/andrevmp/vito/backend/internal/negotiator"
 	"github.com/andrevmp/vito/backend/internal/network"
+	"github.com/andrevmp/vito/backend/internal/service"
 	"github.com/andrevmp/vito/backend/internal/spaces"
 )
 
@@ -26,6 +27,7 @@ type CollabRuntimeConfig struct {
 	WriteDB       *sql.DB
 	EventRepo     *calendar.EventRepositorySQLite
 	UIBlocksStore *uiblocks.Store
+	AuthSvc       *service.AuthService
 }
 
 // wireCollabRuntime inicializa Rede Vito, Negociação Vito<->Vito e Spaces em tempo real.
@@ -78,6 +80,20 @@ func wireCollabRuntime(cfg CollabRuntimeConfig) (registerPublic func(chi.Router)
 
 	spacesStore := spaces.NewStore(cfg.ReadDB, cfg.WriteDB, spaces.NewBroker())
 	spacesHandler := spaces.NewHandler(spacesStore)
+	if cfg.AuthSvc != nil {
+		spacesHandler.SetOptionalUserResolver(func(r *http.Request) string {
+			auth := strings.TrimSpace(r.Header.Get("Authorization"))
+			if !strings.HasPrefix(strings.ToLower(auth), "bearer ") {
+				return ""
+			}
+			token := strings.TrimSpace(auth[7:])
+			claims, err := cfg.AuthSvc.ValidateToken(token)
+			if err != nil || claims == nil {
+				return ""
+			}
+			return claims.UserID
+		})
+	}
 
 	summaryHandler := func(w http.ResponseWriter, r *http.Request) {
 		uid, ok := middleware.UserIDFromContext(r.Context())

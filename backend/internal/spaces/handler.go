@@ -16,12 +16,28 @@ const guestCookiePrefix = "vito_space_guest_"
 
 // Handler expõe as rotas públicas (/s/{slug}) e de API (/api/v1/spaces/*).
 type Handler struct {
-	store *Store
+	store          *Store
+	resolveUserID  func(r *http.Request) string
 }
 
 // NewHandler instancia o handler HTTP de Spaces.
 func NewHandler(store *Store) *Handler {
 	return &Handler{store: store}
+}
+
+// SetOptionalUserResolver permite extrair userID de Bearer JWT em rotas híbridas (owner + convidado cookie).
+func (h *Handler) SetOptionalUserResolver(fn func(r *http.Request) string) {
+	h.resolveUserID = fn
+}
+
+func (h *Handler) optionalUserID(r *http.Request) string {
+	if uid, ok := middleware.UserIDFromContext(r.Context()); ok && strings.TrimSpace(uid) != "" {
+		return uid
+	}
+	if h.resolveUserID != nil {
+		return strings.TrimSpace(h.resolveUserID(r))
+	}
+	return ""
 }
 
 // RegisterPublicRoutes registra Host web, .ics, guest-join, ops, events (SSE) e ask (suporta cookie convidado).
@@ -169,7 +185,7 @@ func (h *Handler) HandleApplyOp(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSONError(w, http.StatusNotFound, err.Error())
 		return
 	}
-	uid, _ := middleware.UserIDFromContext(r.Context())
+	uid := h.optionalUserID(r)
 	actor, err := h.store.ResolveActor(r.Context(), sp, uid, h.guestTokenFromRequest(r, slug))
 	if err != nil {
 		httpx.WriteJSONError(w, http.StatusForbidden, err.Error())
@@ -210,7 +226,7 @@ func (h *Handler) HandleAskVito(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSONError(w, http.StatusNotFound, err.Error())
 		return
 	}
-	uid, _ := middleware.UserIDFromContext(r.Context())
+	uid := h.optionalUserID(r)
 	actor, err := h.store.ResolveActor(r.Context(), sp, uid, h.guestTokenFromRequest(r, slug))
 	if err != nil {
 		httpx.WriteJSONError(w, http.StatusForbidden, err.Error())
