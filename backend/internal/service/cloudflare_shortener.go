@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// CloudflareShortenerService encurta URLs via Cloudflare Worker + Workers KV (provedor principal).
+// CloudflareShortenerService encurta URLs via Cloudflare Worker + Workers KV (provedor principal, ex.: https://v.rasppi.cloud).
 type CloudflareShortenerService struct {
 	workerURL string
 	apiToken  string
