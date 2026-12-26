@@ -164,7 +164,7 @@ export function FeedScreen({ client, onBack, onOpenChat, onOpenSpace }: FeedScre
           onSubmitEditing={() => void submitCalibration()}
           returnKeyType="send"
         />
-        {instruction.trim().length > 0 ? (
+        {instruction.trim().length > 0 && (
           <TouchableOpacity
             style={[styles.sendPill, { backgroundColor: colors.ink }]}
             onPress={() => void submitCalibration()}
@@ -172,54 +172,56 @@ export function FeedScreen({ client, onBack, onOpenChat, onOpenSpace }: FeedScre
           >
             <ProtoUiIcon name="arrow-upward" size={15} color={colors.bg} />
           </TouchableOpacity>
-        ) : (
-          <TouchableOpacity onPress={() => void openPrefs()} accessibilityLabel="Ajustes">
-            <ProtoUiIcon name="tune" size={18} color={colors.muted} />
-          </TouchableOpacity>
         )}
       </View>
 
       {inputFocused && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.examplesRow}>
-          {FEED_CALIBRATION_EXAMPLES.map((ex) => (
-            <TouchableOpacity
-              key={ex}
-              style={[styles.exampleChip, { backgroundColor: colors.bg, borderColor: colors.line }]}
-              onPress={() => void submitCalibration(ex)}
-            >
-              <Text style={[styles.exampleText, { color: colors.ink }]}>{ex}</Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
+        <View style={styles.examplesWrap}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.examplesRow}>
+            {FEED_CALIBRATION_EXAMPLES.map((ex) => (
+              <TouchableOpacity
+                key={ex}
+                style={[styles.exampleChip, { backgroundColor: colors.bg, borderColor: colors.line }]}
+                onPress={() => void submitCalibration(ex)}
+              >
+                <Text style={[styles.exampleText, { color: colors.ink }]}>{ex}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
       )}
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.chipsScroll}
-        contentContainerStyle={styles.chipsRow}
-      >
-        {FEED_FILTERS.map((f) => {
-          const active = filter === f.key;
-          return (
-            <TouchableOpacity
-              key={f.key}
-              style={[
-                styles.chip,
-                {
-                  backgroundColor: active ? colors.ink : colors.bg,
-                  borderColor: active ? colors.ink : colors.line,
-                },
-              ]}
-              onPress={() => setFilter(f.key)}
-            >
-              <Text style={[styles.chipText, { color: active ? colors.bg : colors.ink }]}>
-                {f.label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
+      <View style={styles.chipsWrap}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chipsRow}
+        >
+          {FEED_FILTERS.map((f) => {
+            const active = filter === f.key;
+            return (
+              <TouchableOpacity
+                key={f.key}
+                style={[
+                  styles.chip,
+                  {
+                    backgroundColor: active ? colors.ink : colors.bg,
+                    borderColor: active ? colors.ink : colors.line,
+                  },
+                ]}
+                onPress={() => setFilter(f.key)}
+              >
+                <Text
+                  style={[styles.chipText, { color: active ? colors.bg : colors.ink }]}
+                  numberOfLines={1}
+                >
+                  {f.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      </View>
 
       {banner && (
         <TouchableOpacity
@@ -283,7 +285,7 @@ export function FeedScreen({ client, onBack, onOpenChat, onOpenSpace }: FeedScre
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  topRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 10, paddingBottom: 6, gap: 10 },
+  topRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 4, paddingBottom: 6, gap: 10 },
   roundBtn: {
     width: 38,
     height: 38,
@@ -298,7 +300,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     marginHorizontal: 16,
-    marginTop: 8,
+    marginTop: 6,
     borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 14,
@@ -307,18 +309,34 @@ const styles = StyleSheet.create({
   },
   calibrateInput: { flex: 1, fontFamily: tokens.typography.family.regular, fontSize: 14, paddingVertical: 2 },
   sendPill: { width: 28, height: 28, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  examplesRow: { paddingHorizontal: 16, paddingTop: 8, gap: 8 },
+  examplesWrap: { flexShrink: 0, marginTop: 8 },
+  examplesRow: { paddingHorizontal: 16, gap: 8, alignItems: 'center' },
   exampleChip: {
     borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 7,
+    justifyContent: 'center',
   },
-  exampleText: { fontFamily: tokens.typography.family.medium, fontSize: 12 },
-  chipsScroll: { flexGrow: 0 },
-  chipsRow: { flexDirection: 'row', paddingHorizontal: 16, paddingVertical: 12, gap: 8 },
-  chip: { borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 15, paddingVertical: 8 },
-  chipText: { fontFamily: tokens.typography.family.semibold, fontSize: 13 },
+  exampleText: { fontFamily: tokens.typography.family.medium, fontSize: 12, lineHeight: 16 },
+  chipsWrap: { flexShrink: 0, minHeight: 56, justifyContent: 'center' },
+  chipsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    gap: 8,
+  },
+  chip: {
+    minHeight: 36,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chipText: { fontFamily: tokens.typography.family.semibold, fontSize: 13, lineHeight: 18 },
   banner: {
     flexDirection: 'row',
     alignItems: 'center',
