@@ -43,6 +43,11 @@ ACTION_RISK_LABELS = ["read_only", "reversible_write", "external_or_financial"]
 
 def _infer_v2_labels(text: str, route: str, urgency: str, detectors: list[int]) -> dict:
     low = " " + text.lower() + " "
+    is_greeting = any(k in low for k in (
+        " bom dia ", " boa tarde ", " boa noite ", " oi ", " olá ", " ola ", " eai ", " e aí ",
+        " obrigado ", " valeu ", " vlw ", " tudo bem ",
+    )) and not any(k in low for k in ("agenda", "tarefa", "gastei", "fatura", "manda", "envia", "marca", "reunião", "reuniao", "carlos", "joão"))
+
     # Ambiguity (1=claro, 2=inferível, 3=investigável, 4=ambíguo/exige opções)
     has_ellipsis = any(k in low for k in (
         " aquele ", " aquela ", " aquilo ", " esse esquema ", " o negócio ", " o negocio ",
@@ -50,7 +55,9 @@ def _infer_v2_labels(text: str, route: str, urgency: str, detectors: list[int]) 
     ))
     has_uncertainty = any(k in low for k in ("será que", "sera que", "dá pra", "da pra", "vale a pena", "o que você acha", "qual melhor", "posso comprar"))
     word_count = len(text.split())
-    if has_ellipsis and word_count <= 9:
+    if is_greeting:
+        ambiguity = "1"
+    elif has_ellipsis and word_count <= 9:
         ambiguity = "4"
     elif has_uncertainty or has_ellipsis:
         ambiguity = "3"
@@ -61,38 +68,46 @@ def _infer_v2_labels(text: str, route: str, urgency: str, detectors: list[int]) 
 
     # Investigate sources [calendar, gmail, whatsapp, finance, tasks, memory]
     inv = [0, 0, 0, 0, 0, 0]
-    if "agenda" in route or any(k in low for k in ("reunião", "reuniao", "agenda", "horário", "horario", "amanhã", "amanha", "call", "dentista", "sexta", "quinta")):
-        inv[0] = 1
-    if any(k in low for k in ("email", "e-mail", "gmail", "boleto", "proposta", "nota fiscal", "cobrança")):
-        inv[1] = 1
-    if any(k in low for k in ("whatsapp", "zap", "mensagem", "cliente", "carlos", "joão", "maria", "ele", "ela", "atraso")):
-        inv[2] = 1
-    if "finance" in route or any(k in low for k in ("gastei", "fatura", "cartão", "cartao", "saldo", "pix", "boleto", "comprar", "reais", "r$", "orçamento", "limite")):
-        inv[3] = 1
-    if "todo" in route or any(k in low for k in ("tarefa", "pendência", "pendencia", "lista", "lembrete", "esquema")):
-        inv[4] = 1
-    if has_ellipsis or route in ("adk_chat", "adk_routine", "adk_multi") or any(k in low for k in ("aquilo", "aquele", "combinado", "preferência", "sempre")):
-        inv[5] = 1
+    if not is_greeting:
+        if "agenda" in route or any(k in low for k in ("reunião", "reuniao", "agenda", "horário", "horario", "amanhã", "amanha", "call", "dentista", "sexta", "quinta")):
+            inv[0] = 1
+        if any(k in low for k in ("email", "e-mail", "gmail", "boleto", "proposta", "nota fiscal", "cobrança")):
+            inv[1] = 1
+        if any(k in low for k in ("whatsapp", "zap", "mensagem", "cliente", "carlos", "joão", "maria", "ele", "ela", "atraso")):
+            inv[2] = 1
+        if "finance" in route or any(k in low for k in ("gastei", "fatura", "cartão", "cartao", "saldo", "pix", "boleto", "comprar", "reais", "r$", "orçamento", "limite")):
+            inv[3] = 1
+        if "todo" in route or any(k in low for k in ("tarefa", "pendência", "pendencia", "lista", "lembrete", "esquema")):
+            inv[4] = 1
+        if has_ellipsis or route in ("adk_routine", "adk_multi") or any(k in low for k in ("aquilo", "aquele", "combinado", "preferência", "sempre", "lembra")):
+            inv[5] = 1
 
-    # Register
-    if int(urgency) >= 4 or any(k in low for k in ("urgente", "agora", "emergência", "vence hoje", "atrasad")):
+    # Register (prioriza formal/slang antes de urgent; "agora" sózinho em decisão financeira não é urgência)
+    has_hard_urgency = any(k in low for k in ("urgente", "emergência", "emergencia", "vence hoje", "atrasad", "crítico", "critico"))
+    if has_hard_urgency or int(urgency) >= 5:
         register = "urgent"
     elif any(k in low for k in ("poderia", "gostaria", "por gentileza", "prezado", "solicito", "agradeço", "cordialmente")):
         register = "formal"
     elif any(k in low for k in ("mano", "cara", "véi", "vei", "bora", "rola", "suave", "vlw", "blz", "tmj", "po ", "pô ")):
         register = "slang"
-    elif any(k in low for k in ("kk", "rs", "haha", "show", "top!", "!")):
+    elif int(urgency) >= 4:
+        register = "urgent"
+    elif any(k in low for k in ("kk", "rs", "haha", "show", "top!")):
         register = "playful"
     else:
         register = "casual"
 
-    # Action risk
+    # Action risk (consultas "verificar/ver/listar/mostrar minha agenda" são sempre read_only)
+    is_read_phrase = any(k in low for k in ("verificar", "checar", "listar", "mostrar", "ver ", "quais ", "qual ", "quanto ", "como tá", "o que tenho", "o que eu tenho"))
+    has_write_verb = any(k in low for k in ("cria ", "crie ", "adiciona ", "anota ", "marca ", "marque ", "agende ", "conclui "))
     if route in ("adk_comms", "fast_finance_summary", "fast_finance_cards", "fast_finance_limits") and any(k in low for k in ("manda", "envia", "responde", "avisa", "pix", "pagar", "transfer")):
         action_risk = "external_or_financial"
     elif detectors[0] == 1 or detectors[2] == 1 or any(k in low for k in ("manda ", "mande ", "envia ", "envie ", "paga ", "pagar ", "pix ", "cancela ", "exclui ", "deleta ", "apaga ", "comprar")):
         action_risk = "external_or_financial"
-    elif route in ("fast_todo_create", "fast_todo_complete", "fast_quick_reminder", "adk_routine") or any(k in low for k in ("cria ", "crie ", "adiciona ", "anota ", "marca ", "agenda ", "conclui ")):
+    elif (route in ("fast_todo_create", "fast_todo_complete", "fast_quick_reminder", "adk_routine") or has_write_verb) and not is_read_phrase:
         action_risk = "reversible_write"
+    elif route.startswith("fast_agenda_") or is_read_phrase or is_greeting:
+        action_risk = "read_only"
     else:
         action_risk = "read_only"
 
@@ -274,6 +289,8 @@ def _build_generators() -> dict[str, list[tuple[str, str, str, list[int]]]]:
         ],
         "adk_chat": [
             ("Bom dia Vito, tudo bem por aí?", "off", "1", [0, 0, 0, 0]),
+            ("bom dia vito!", "off", "1", [0, 0, 0, 0]),
+            ("oi vito, tudo certo?", "off", "1", [0, 0, 0, 0]),
             ("Boa noite! Como você funciona?", "off", "1", [0, 0, 0, 0]),
             ("Obrigado pela ajuda!", "off", "1", [0, 0, 0, 0]),
             ("Resume em 1 frase o que são juros compostos", "low", "1", [0, 0, 0, 0]),
@@ -285,9 +302,13 @@ def _build_generators() -> dict[str, list[tuple[str, str, str, list[int]]]]:
             ("mano, bora fechar aquilo lá", "med", "3", [0, 0, 0, 0]),
             ("cara, manda pra ele que atraso 10 min", "med", "4", [0, 1, 1, 0]),
             ("Poderia, por gentileza, verificar minha agenda de amanhã?", "low", "2", [0, 0, 0, 0]),
+            ("Poderia, por gentileza, verificar minha agenda de hoje?", "low", "2", [0, 0, 0, 0]),
+            ("Gostaria de consultar meus compromissos de hoje, por favor.", "low", "2", [0, 0, 0, 0]),
             ("Gostaria de solicitar um resumo executivo dos meus compromissos.", "med", "2", [0, 0, 0, 0]),
             ("véi, dá pra encaixar ele na sexta?", "med", "3", [0, 0, 0, 0]),
             ("show demais, valeu vlw!!", "off", "1", [0, 0, 0, 0]),
+            ("haha top demais, mandou bem kk", "off", "1", [0, 0, 0, 0]),
+            ("kkk boa vito, mandou muito bem!", "off", "1", [0, 0, 0, 0]),
             ("e aquele lance da proposta, rolou?", "med", "3", [0, 0, 0, 0]),
         ],
     }

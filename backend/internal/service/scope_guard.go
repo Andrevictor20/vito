@@ -51,7 +51,7 @@ func (g *MemoryScopeGuard) EvaluateAction(ctx context.Context, execCtx *domain.T
 				return domain.PolicyRequireApproval, "ação sempre exige aprovação do usuário (ALWAYS)"
 			}
 			if isWrite && isTainted && execCtx.AutonomyLevel != "confirmed" {
-				return domain.PolicyRequireApproval, "bloqueado por Taint Tracking: dados externos não confiáveis no contexto exigem confirmação explícita"
+				return domain.PolicyRequireApproval, "por segurança, como li dados externos neste turno, preciso da sua confirmação antes de continuar"
 			}
 			if pol == domain.ActionPolicyAsk && execCtx.AutonomyLevel != "confirmed" {
 				return domain.PolicyRequireApproval, "ação configurada para pedir aprovação antes (ask)"
@@ -77,7 +77,7 @@ func (g *MemoryScopeGuard) EvaluateAction(ctx context.Context, execCtx *domain.T
 		if execCtx != nil && execCtx.AutonomyLevel == "confirmed" {
 			return domain.PolicyAllow, "autorizado por confirmação pontual explícita do usuário"
 		}
-		return domain.PolicyRequireApproval, "bloqueado por Taint Tracking: dados externos não confiáveis no contexto exigem confirmação explícita"
+		return domain.PolicyRequireApproval, "por segurança, como li dados externos neste turno, preciso da sua confirmação antes de continuar"
 	}
 
 	// Inspeção dinâmica por parâmetro (ex.: always_ask, envio para terceiros no Telegram, operações em lote)

@@ -235,7 +235,7 @@ func (h *ConnectedAppsHubToolset) invokeActions(ctx context.Context, execCtx *do
 			return &domain.ToolExecutionResult{
 				Status:               "AWAITING_USER_CONFIRMATION",
 				RequiresConfirmation: true,
-				SummaryForLLM:        fmt.Sprintf("Ação %s requer confirmação humana: %s", call.ActionID, reason),
+				SummaryForLLM:        fmt.Sprintf("Posso executar essa ação em um app conectado? (%s)", reason),
 				Data: map[string]any{
 					"action_id": call.ActionID,
 					"reason":    reason,
