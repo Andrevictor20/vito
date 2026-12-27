@@ -65,7 +65,7 @@ func TestPlano06_RegisterMirroringAndNoCliches(t *testing.T) {
 		if dec.UserRegister != tc.want {
 			t.Errorf("register para %q: want=%q got=%q (conf=%.2f)", tc.text, tc.want, dec.UserRegister, dec.RegisterConfidence)
 		}
-		hint := ai.BuildRegisterMirroringHint(dec.UserRegister, nil)
+		hint := ai.BuildRegisterMirroringHint(dec.UserRegister, ai.StyleBalanced, nil)
 		if hint == "" || strings.Contains(strings.ToLower(hint), "com certeza") || strings.Contains(strings.ToLower(hint), "estou à disposição") {
 			t.Errorf("hint de registro inválido ou com clichê: %q", hint)
 		}

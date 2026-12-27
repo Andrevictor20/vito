@@ -34,7 +34,7 @@ func (t *FinanceToolset) execGetSummary(ctx context.Context, userID string, isVo
 		return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: text, SummaryForUser: text, Data: summary}, nil
 	}
 	text := fmt.Sprintf(
-		"Safe-to-Spend diário: R$ %.2f | Saldo consolidado: R$ %.2f | Gastos do mês: R$ %.2f | Faturas abertas: R$ %.2f | Instituições conectadas: %d.",
+		"Disponível por dia: R$ %.2f | Saldo consolidado: R$ %.2f | Gastos do mês: R$ %.2f | Faturas abertas: R$ %.2f | Instituições conectadas: %d.",
 		summary.SafeToSpendDaily, summary.ConsolidatedBalance, summary.MonthExpenses, summary.OpenInvoicesTotal, summary.ConnectedInstitutionsCount,
 	)
 	var userSb strings.Builder
@@ -316,7 +316,7 @@ func (t *FinanceToolset) execSimulateSavings(ctx context.Context, userID string,
 	if summary != nil {
 		newSafe = summary.SafeToSpendDaily - dailyImpact
 	}
-	msg := fmt.Sprintf("Para juntar R$ %.2f em %d meses, reserve R$ %.2f/mês (R$ %.2f/dia). Seu Safe-to-Spend diário ajustado ficaria em R$ %.2f.", params.TargetAmount, months, monthlySave, dailyImpact, newSafe)
+	msg := fmt.Sprintf("Para juntar R$ %.2f em %d meses, reserve R$ %.2f/mês (R$ %.2f/dia). Seu disponível por dia ajustado ficaria em R$ %.2f.", params.TargetAmount, months, monthlySave, dailyImpact, newSafe)
 	userMsg := fmt.Sprintf("Para juntar **%s** em **%d meses**, reserve **%s/mês** (%s/dia). Seu saldo livre diário ajustado ficaria em **%s**.", formatBRL(params.TargetAmount), months, formatBRL(monthlySave), formatBRL(dailyImpact), formatBRL(newSafe))
 	return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: msg, SummaryForUser: userMsg, Data: map[string]any{"monthly_save": monthlySave, "daily_impact": dailyImpact, "adjusted_safe_to_spend": newSafe}}, nil
 }

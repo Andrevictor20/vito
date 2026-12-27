@@ -262,7 +262,7 @@ func (s *FinanceService) GetFinancialSummary(ctx context.Context, userID string)
 			ID:           "alert-safe-to-spend-low",
 			Kind:         "SAFE_TO_SPEND_LOW",
 			Title:        "Ritmo de Gastos Apertado",
-			Message:      fmt.Sprintf("Seu Safe-to-Spend diário é de apenas R$ %.2f até o fim do mês.", summary.SafeToSpendDaily),
+			Message:      fmt.Sprintf("Seu disponível por dia é de apenas R$ %.2f até o fim do mês.", summary.SafeToSpendDaily),
 			Severity:     "warning",
 			ActionLabel:  "Ajustar Gastos",
 			ActionPrompt: "Como posso economizar até o fim do mês?",

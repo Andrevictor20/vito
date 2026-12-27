@@ -14,7 +14,7 @@ import (
 	"github.com/andrevmp/vito/backend/internal/service/toolsets"
 )
 
-const investigativeProbeTimeout = 1200 * time.Millisecond
+const investigativeProbeTimeout = 750 * time.Millisecond
 const maxProbeSnippetChars = 320
 
 // InvestigativeProbeResult reúne os sinais pré-coletados em leitura segura antes da resposta do LLM.

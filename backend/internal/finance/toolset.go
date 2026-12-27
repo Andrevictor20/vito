@@ -62,7 +62,7 @@ func (t *FinanceToolset) Name() domain.ToolsetName {
 }
 
 func (t *FinanceToolset) Description() string {
-	return "Consulta resumo financeiro Safe-to-Spend, categorias, transações, assinaturas, cartões, simulação de metas e limites de gasto."
+	return "Consulta resumo financeiro (disponível por dia), categorias, transações, assinaturas, cartões, simulação de metas e limites de gasto."
 }
 
 func (t *FinanceToolset) Operations() []string {
@@ -120,7 +120,7 @@ func (t *FinanceToolset) BotActions() []domain.BotActionSpec {
 		{
 			AppKey:      "fin",
 			ActionKey:   "fin:spend",
-			Label:       "Consultar Finanças (Safe-to-Spend)",
+			Label:       "Consultar Finanças (Disponível por dia)",
 			Description: "Permite ao bot consultar saldo livre, gastos, faturas, assinaturas e limites (somente leitura).",
 			IsWrite:     false,
 			AlwaysAsk:   false,

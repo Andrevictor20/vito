@@ -39,7 +39,7 @@ func (p *SQLiteFinanceSnapshotProvider) GetCompactFinanceContext(ctx context.Con
 
 	parts := []string{
 		fmt.Sprintf("Saldo consolidado: R$ %.2f", summary.ConsolidatedBalance),
-		fmt.Sprintf("Safe-to-Spend: R$ %.2f/dia (%d dias restantes)", summary.SafeToSpendDaily, summary.SafeToSpendDaysRemaining),
+		fmt.Sprintf("Disponível por dia: R$ %.2f/dia (%d dias restantes)", summary.SafeToSpendDaily, summary.SafeToSpendDaysRemaining),
 		fmt.Sprintf("Faturas abertas: R$ %.2f", summary.OpenInvoicesTotal),
 		fmt.Sprintf("Gastos no mês: R$ %.2f", summary.MonthExpenses),
 	}

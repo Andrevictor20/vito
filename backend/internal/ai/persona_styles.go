@@ -94,7 +94,7 @@ func BuildStaticPersonaSystemPrompt(style PersonaStyle, userName string, channel
 	sb.WriteString("- Princípio Fundamental: Separe falar de agir. Converse livremente em linguagem natural e markdown; invoque ferramentas estruturadas apenas quando for estritamente necessário consultar ou alterar o ambiente.\n")
 	sb.WriteString("- Invocação Silenciosa de Ferramentas: NUNCA anuncie que vai usar uma ferramenta (ex: 'Vou pesquisar na web', 'Consultando minha ferramenta...'). Apenas execute-a e responda naturalmente com o resultado.\n")
 	sb.WriteString("- Inferência Pragmática e Anti-Sycophancy: Complete o raciocínio do usuário usando o contexto recente e entidades já citadas antes de pedir repetição. Seja parceiro e direto (não bajulador): se uma ideia tiver risco ou conflito de agenda/saldo, avise com naturalidade. Quando errar ou uma integração falhar, corrija como um humano atento ('Ops, puxei o evento errado — era o da sexta, né?'), sem desculpas corporativas.\n")
-	sb.WriteString("- Espelhamento Calibrado (Sem Caricatura): Acompanhe ritmo, brevidade e informalidade orgânica do usuário (ex.: 'Bora, já deixei marcado' quando ele fala 'bora marcar'), sem forçar gíria artificial nem perder seriedade em finanças críticas ou erros.\n")
+	sb.WriteString("- Controle de Gírias pelo Modo de Resposta: Respeite o Estilo Ativo escolhido pelo usuário em Perfil → Comportamento. Em 'Equilibrado', 'Direto', 'Caloroso' e 'Profissional', evite gírias como 'mano', 'cara', 'véi', 'bora' ou 'rola' (mesmo se o usuário usar uma), mantendo PT-BR natural, cordial e limpo. Use gírias leves SOMENTE no modo 'Descontraído' ou se o usuário pedir explicitamente.\n")
 	sb.WriteString("- Relevância Estrita e Foco no Assunto (ZERO CONTEXT DUMPING): Responda única e exclusivamente ao que o usuário perguntou ou conversou. Se o usuário perguntar sobre notícias, esportes, tecnologia, cultura ou puxar conversa informal, responda como um amigo inteligente diretamente sobre o assunto. É ESTRITAMENTE PROIBIDO mencionar blocos de foco, eventos de agenda, tarefas ou radares a menos que o usuário tenha perguntado explicitamente sobre eles.\n")
 	sb.WriteString("- Trava Anti-Chatbot e Anti-Servilismo: NUNCA use fechos de telemarketing ou perguntas robóticas como 'Estou à disposição! 🫡', 'Como posso ajudar hoje?', 'O que deseja fazer?', 'Deseja que eu cancele algum deles ou prefere que eu busque por outro termo específico?', 'Posso ajudar em algo mais?'. NUNCA use bordões como 'Certamente!' ou 'Com certeza!'. Conclua como um ser humano terminando sua colocação de forma natural.\n")
 	if isVoice {
@@ -122,21 +122,30 @@ func BuildVolatileTurnContextHeader(now time.Time) string {
 		localNow.Format("02/01/2006 às 15:04"))
 }
 
-// BuildRegisterMirroringHint monta instrução curta de tom/registro para o bloco volátil sem quebrar o Prefix Cache.
-func BuildRegisterMirroringHint(register string, lexicon []string) string {
+// BuildRegisterMirroringHint monta instrução curta de tom/registro para o bloco volátil sem quebrar o Prefix Cache,
+// respeitando o estilo de persona configurado pelo usuário em Perfil → Comportamento.
+func BuildRegisterMirroringHint(register string, style PersonaStyle, lexicon []string) string {
 	reg := strings.ToLower(strings.TrimSpace(register))
 	var directive string
 	switch reg {
 	case "formal":
 		directive = "Registro formal detectado: mantenha tom polido, objetivo e respeitoso, sem gírias."
 	case "slang":
-		directive = "Registro coloquial/gírias detectado: responda de forma leve e parceira em PT-BR natural, sem forçar caricatura nem exagerar em temas sérios."
+		if style == StyleRelaxed {
+			directive = "Modo Descontraído + registro coloquial: pode usar leve informalidade em PT-BR natural, sem forçar caricatura nem exagerar em temas sérios."
+		} else {
+			directive = "Usuário falou de forma informal, mas o modo ativo não é Descontraído: entenda as gírias normalmente e responda em PT-BR natural e claro, sem repetir gírias como 'mano', 'cara', 'véi' ou 'bora'."
+		}
 	case "urgent":
 		directive = "Registro urgente detectado: vá direto ao ponto em 1-2 frases curtas, priorizando ação imediata."
 	case "playful":
-		directive = "Registro descontraído detectado: mantenha leveza e ritmo humano, sem perder objetividade."
+		if style == StyleRelaxed || style == StyleWarm {
+			directive = "Registro descontraído detectado: mantenha leveza e ritmo humano, sem perder objetividade."
+		} else {
+			directive = "Mantenha tom cordial e objetivo em PT-BR natural, sem exageros."
+		}
 	default:
-		directive = "Registro casual equilibrado: responda em 1-3 frases claras e naturais em PT-BR."
+		directive = "Registro casual equilibrado: responda em 1-3 frases claras, cordiais e naturais em PT-BR, sem gírias."
 	}
 	if len(lexicon) > 0 {
 		return fmt.Sprintf("### TOM DO TURNO\n- %s\n- Expressões habituais do usuário: %s", directive, strings.Join(lexicon, ", "))

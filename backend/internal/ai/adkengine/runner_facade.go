@@ -116,7 +116,7 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 		FocusMode: req.FocusMode,
 	}, req.Message, req.Channel, onDelta)
 	if probeRes.Decision.Ready {
-		volatileContext = strings.TrimSpace(volatileContext + "\n\n" + ai.BuildRegisterMirroringHint(probeRes.Decision.UserRegister, nil))
+		volatileContext = strings.TrimSpace(volatileContext + "\n\n" + ai.BuildRegisterMirroringHint(probeRes.Decision.UserRegister, personaStyle, nil))
 		if probeCtx := probeRes.FormatForContext(); probeCtx != "" {
 			volatileContext = strings.TrimSpace(volatileContext + "\n\n" + probeCtx)
 		}
