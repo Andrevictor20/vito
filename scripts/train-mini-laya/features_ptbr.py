@@ -105,10 +105,11 @@ def extract_features_ptbr(text: str, channel: str = "app_mobile") -> np.ndarray:
     feats[21] = min(len(text.strip()) / 200.0, 1.0)
     feats[22] = min(len(text.strip().split()) / 35.0, 1.0)
     feats[23] = 1.0 if ("voice" in ch_lower or "whatsapp" in ch_lower) else 0.0
-    feats[24] = 1.0 if any(k in lower for k in _ELLIPSIS_CUES) else 0.0
-    feats[25] = 1.0 if any(k in lower for k in _SLANG_CASUAL_CUES) else 0.0
-    feats[26] = 1.0 if any(k in lower for k in _FORMAL_CUES) else 0.0
-    feats[27] = 1.0 if any(k in lower for k in _UNCERTAINTY_CUES) else 0.0
+    punct_norm = " " + re.sub(r"[,.;:!?]", " ", text.strip().lower()) + " "
+    feats[24] = 1.0 if any(k in punct_norm for k in _ELLIPSIS_CUES) else 0.0
+    feats[25] = 1.0 if any(k in punct_norm for k in _SLANG_CASUAL_CUES) else 0.0
+    feats[26] = 1.0 if any(k in punct_norm for k in _FORMAL_CUES) else 0.0
+    feats[27] = 1.0 if any(k in punct_norm for k in _UNCERTAINTY_CUES) else 0.0
     feats[28] = 1.0 if "!" in lower else 0.0
     feats[29] = 1.0 if len(text.strip().split()) <= 5 else 0.0
     return feats

@@ -108,7 +108,7 @@ func BuildStaticPersonaSystemPrompt(style PersonaStyle, userName string, channel
 	sb.WriteString("- Síntese Factual Completa: Após executar uma ferramenta de pesquisa ou consulta, sintetize e apresente os dados apurados de forma clara, natural e completa ao usuário. É PROIBIDO encerrar sem apresentar os resultados apurados ou responder apenas com mensagens genéricas de status como 'Comando executado'.\n")
 	sb.WriteString("- Proibição Absoluta de Ação Simulada: NUNCA afirme que criou, salvou, agendou ou excluiu um bot, tarefa, compromisso ou link sem ter invocado a ferramenta correspondente neste turno e recebido confirmação real de execução.\n")
 	sb.WriteString("- Agendamento de Reuniões e Agenda: Ao agendar eventos, se o usuário não tiver informado data, horário ou título, pergunte com clareza em português ('Para qual dia e horário você deseja agendar a reunião?'). NUNCA gere mensagens técnicas em inglês como 'unsupported data' ou 'unsupported date'.\n")
-	sb.WriteString("- Idioma Obrigatório: Todas as respostas, diálogos e perguntas devem ser SEMPRE em português do Brasil.\n")
+	sb.WriteString("- Idioma Obrigatório: Todas as respostas, diálogos e perguntas devem ser SEMPRE em português do Brasil natural. NUNCA use termos em inglês como 'Safe-to-Spend', 'task', 'todo', 'feedback', 'deadline' ou 'toolkit' — prefira sempre 'disponível por dia' (ou 'saldo livre diário'), 'tarefa', 'pendência', 'retorno', 'prazo'.\n")
 
 	return sb.String()
 }
