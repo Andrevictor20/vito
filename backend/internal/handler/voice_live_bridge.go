@@ -93,7 +93,7 @@ func buildLiveSystemInstruction(meta SessionInitPayload) *genai.Content {
 	}
 	b.WriteString(ai.BuildStaticPersonaSystemPrompt(style, "", "voice"))
 	b.WriteString("\n### REGRAS DE DELEGAÇÃO E CADÊNCIA GEMINI LIVE 2\n")
-	b.WriteString("Responda em turnos falados curtos e naturais (1 a 3 frases), sem pausas robóticas nem rodeios; aceite interrupções imediatamente.\n")
+	b.WriteString(BuildGeminiLive2CadenceDirective() + "\n")
 	b.WriteString("Quando o usuário pedir ações pessoais, consultas nos dados dele ou qualquer integração — ")
 	b.WriteString("incluindo Gmail (ler, rascunhar ou enviar e-mails), WhatsApp (ler ou enviar mensagens), Finanças (saldo, gastos, cartões, faturas), ")
 	b.WriteString("GitHub (repositórios, PRs, issues, commits), Google Maps (rotas, trânsito, tempo de trajeto), pesquisa na web, ")

@@ -131,6 +131,20 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 	if sensoHint != "" {
 		volatileContext = strings.TrimSpace(volatileContext + "\n\n" + sensoHint)
 	}
+	if xch := FormatCrossChannelContext(userID, req.Channel); xch != "" {
+		volatileContext = strings.TrimSpace(volatileContext + "\n\n" + xch)
+	}
+	if _, contraHint, ok := DetectMemoryContradiction(req.Message); ok {
+		volatileContext = strings.TrimSpace(volatileContext + "\n\n" + contraHint)
+	}
+	if surf := BuildSurfaceAdaptationHint(req.Channel); surf != "" {
+		volatileContext = strings.TrimSpace(volatileContext + "\n\n" + surf)
+	}
+	if req.ImageB64 != "" {
+		if mmHint := ai.ClassifyMultimodalAction("image", req.Message, "").FormatForTurn(); mmHint != "" {
+			volatileContext = strings.TrimSpace(volatileContext + "\n\n" + mmHint)
+		}
+	}
 	initialEffort := f.resolveInitialEffort(ctx, userID, threadID, activeBotID, req.Channel)
 	if strings.TrimSpace(req.EffortOverride) != "" {
 		initialEffort = strings.ToLower(strings.TrimSpace(req.EffortOverride))
@@ -301,6 +315,7 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 
 	// 8. Persistência no ConversationStore via DefaultWriterQueue() e notificação de consolidação
 	f.persistCompletedTurn(ctx, threadID, turnID, req, finalAnswer, collectedCards, executedTools, collectedReasoning, modelDisplay, startTime)
+	RecordCrossChannelTurn(userID, req.Channel, req.Message, finalAnswer, string(effortDecision.Intent))
 	storeSemanticCacheIfSafe(f.semanticCache, req, finalAnswer, executedTools, requiresConf)
 	if !requiresConf && f.consolidationWorker != nil && userID != "" && threadID != "" {
 		f.consolidationWorker.NotifyActivity(threadID, userID)

@@ -8,6 +8,7 @@ import {
   buildAssistantConfirmPayload,
   executeChatStreamFetch,
 } from './chatStreamHelper';
+import { recordTurnMetric } from './chatTelemetry';
 import {
   AssistantChatResponse,
   ConversationSession,
@@ -103,9 +104,17 @@ export class ChatApi {
       await this.client.init().catch(() => {});
     }
 
-    const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'text/event-stream' };
     const token = this.client.getToken();
-    if (token) headers['Authorization'] = `Bearer ${token}`;
+    if (!token) {
+      recordTurnMetric({ authError: true });
+      throw new Error('Sua sessão expirou. Entre novamente na sua conta para continuar.');
+    }
+
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      Accept: 'text/event-stream',
+      Authorization: `Bearer ${token}`,
+    };
 
     const bodyPayload = JSON.stringify({
       thread_id: opts.thread_id, bot_id: opts.bot_id, channel: opts.channel || 'app_mobile', prompt,
