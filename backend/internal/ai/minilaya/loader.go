@@ -23,6 +23,10 @@ func (NoopEngine) Score(_ string, _ string, _ MetaFeatures) (float32, float32) {
 
 func (NoopEngine) Decide(_ string, _ string, _ MetaFeatures) (bool, float32) { return false, 0 }
 
+func (NoopEngine) DecideIn(_ string, _ string, _ string, _ MetaFeatures) (bool, float32) {
+	return false, 0
+}
+
 // LoadOrNoop tenta carregar o modelo Mini-Laya e degrada para NoopEngine sem interromper o boot.
 func LoadOrNoop(path string) (DecisionEngine, error) {
 	eng, err := LoadFromFile(path)

@@ -22,11 +22,21 @@ from features_ptbr import (
     build_input_vector,
     write_minilaya_bin,
 )
-from generate_dataset import DETECTOR_LABELS, EFFORT_LABELS, ROUTE_LABELS, URGENCY_LABELS
+from generate_dataset import (
+    ACTION_RISK_LABELS,
+    AMBIGUITY_LABELS,
+    DETECTOR_LABELS,
+    EFFORT_LABELS,
+    INVESTIGATE_LABELS,
+    REGISTER_LABELS,
+    ROUTE_LABELS,
+    URGENCY_LABELS,
+)
 
 DATASETS_DIR = BASE_DIR / "datasets"
 OUT_DIR = BASE_DIR / "out"
 ARTIFACT_PATH = ROOT_DIR / "backend" / "data" / "models" / "vito_minilaya.bin"
+CONFIGS_ARTIFACT_PATH = ROOT_DIR / "backend" / "configs" / "models" / "vito_minilaya.bin"
 
 
 def _load_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -138,6 +148,9 @@ def main() -> None:
         ("route", HEAD_TYPE_CHOICE, ROUTE_LABELS, "route"),
         ("effort", HEAD_TYPE_CHOICE, EFFORT_LABELS, "effort"),
         ("urgency", HEAD_TYPE_SCORE, URGENCY_LABELS, "urgency"),
+        ("ambiguity", HEAD_TYPE_SCORE, AMBIGUITY_LABELS, "ambiguity"),
+        ("register", HEAD_TYPE_CHOICE, REGISTER_LABELS, "register"),
+        ("action_risk", HEAD_TYPE_CHOICE, ACTION_RISK_LABELS, "action_risk"),
     ]:
         lbl_map = {lbl: idx for idx, lbl in enumerate(labels)}
         y_tr = np.array([lbl_map[r[key]] for r in train_rows], dtype=np.int64)
@@ -158,9 +171,21 @@ def main() -> None:
     heads.append({"name": "detectors", "head_type": HEAD_TYPE_NOUL, "labels": DETECTOR_LABELS, "weights": w_det, "bias": b_det, "temperature": temp_det})
     print(f"Cabeçote detectors: K={len(DETECTOR_LABELS)}, temp={temp_det:.4f}")
 
+    # Cabeçote 5 (v2): fontes investigáveis multi-label (Noul)
+    y_inv_tr = np.array([r["investigate"] for r in train_rows], dtype=np.float32)
+    y_inv_ca = np.array([r["investigate"] for r in calib_rows], dtype=np.float32)
+    w_inv = np.zeros((len(INVESTIGATE_LABELS), INPUT_DIM), dtype=np.float32)
+    b_inv = np.zeros(len(INVESTIGATE_LABELS), dtype=np.float32)
+    for k in range(len(INVESTIGATE_LABELS)):
+        w_inv[k], b_inv[k] = _fit_binary_l2(x_train, y_inv_tr[:, k], l2_reg=5e-4)
+    temp_inv = _calibrate_temperature_binary(x_calib, y_inv_ca, w_inv, b_inv)
+    heads.append({"name": "investigate", "head_type": HEAD_TYPE_NOUL, "labels": INVESTIGATE_LABELS, "weights": w_inv, "bias": b_inv, "temperature": temp_inv})
+    print(f"Cabeçote investigate: K={len(INVESTIGATE_LABELS)}, temp={temp_inv:.4f}")
+
     size_bytes = write_minilaya_bin(ARTIFACT_PATH, vocab, emb_int8, emb_scales, heads)
+    write_minilaya_bin(CONFIGS_ARTIFACT_PATH, vocab, emb_int8, emb_scales, heads)
     size_mb = size_bytes / (1024.0 * 1024.0)
-    print(f"Artefato gravado em {ARTIFACT_PATH} ({size_bytes} bytes / {size_mb:.2f} MB)")
+    print(f"Artefato gravado em {ARTIFACT_PATH} e {CONFIGS_ARTIFACT_PATH} ({size_bytes} bytes / {size_mb:.2f} MB)")
 
 
 if __name__ == "__main__":

@@ -13,7 +13,7 @@ import numpy as np
 MAGIC = b"MLYA"
 FORMAT_VERSION = 1
 EMBED_DIM = 256
-NUM_FEATURES = 24
+NUM_FEATURES = 30
 INPUT_DIM = EMBED_DIM + NUM_FEATURES
 
 HEAD_TYPE_CHOICE = 1
@@ -40,6 +40,24 @@ _URGENCY_CUES = ("urgente", "agora", "imediato", "vencendo", "vence hoje", "atra
 _CLOCK_RE = re.compile(r"\b\d{1,2}\s?(?:h|:\d{2})\b")
 _LONG_DIGITS_RE = re.compile(r"\d{10,}")
 _NUMBER_RE = re.compile(r"\d+")
+_ELLIPSIS_CUES = (
+    " ele ", " ela ", " aquilo ", " lá ", " la ", " esse esquema ", " aquele esquema ",
+    " o negócio ", " o negocio ", " aquele lance ", " esse lance ", " isso aí ", " isso ai ",
+    " fecha isso ", " manda pra ele ", " manda pra ela ", " aquele ", " aquela ", " disso ", " nisso ",
+)
+_SLANG_CASUAL_CUES = (
+    " mano ", " cara ", " véi ", " vei ", " bora ", " rola ", " suave ", " valeu ", " vlw ",
+    " tá ", " ta ", " pra ", " blz ", " beleza ", " pfv ", " pls ", " kk", " rs",
+    " fala ", " salve ", " e aí ", " eai ", " po ", " pô ", " tmj ", " show ", " top ",
+)
+_FORMAL_CUES = (
+    " poderia ", " gostaria ", " por favor ", " por gentileza ", " prezado ", " solicito ",
+    " gentileza ", " agradeço ", " agradeco ", " cordialmente ", " favor informar ",
+)
+_UNCERTAINTY_CUES = (
+    " será que ", " sera que ", " o que você acha ", " o que vc acha ", " dá pra ", " da pra ",
+    " vale a pena ", " qual melhor ", " tô na dúvida ", " to na duvida ", " acho que ", " será q ", " sera q ",
+)
 
 
 def tokenize_ptbr(text: str) -> list[str]:
@@ -87,6 +105,12 @@ def extract_features_ptbr(text: str, channel: str = "app_mobile") -> np.ndarray:
     feats[21] = min(len(text.strip()) / 200.0, 1.0)
     feats[22] = min(len(text.strip().split()) / 35.0, 1.0)
     feats[23] = 1.0 if ("voice" in ch_lower or "whatsapp" in ch_lower) else 0.0
+    feats[24] = 1.0 if any(k in lower for k in _ELLIPSIS_CUES) else 0.0
+    feats[25] = 1.0 if any(k in lower for k in _SLANG_CASUAL_CUES) else 0.0
+    feats[26] = 1.0 if any(k in lower for k in _FORMAL_CUES) else 0.0
+    feats[27] = 1.0 if any(k in lower for k in _UNCERTAINTY_CUES) else 0.0
+    feats[28] = 1.0 if "!" in lower else 0.0
+    feats[29] = 1.0 if len(text.strip().split()) <= 5 else 0.0
     return feats
 
 

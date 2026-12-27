@@ -25,6 +25,9 @@ func (readyStubMiniLaya) Score(task, text string, meta minilaya.MetaFeatures) (f
 func (readyStubMiniLaya) Decide(task, text string, meta minilaya.MetaFeatures) (bool, float32) {
 	return false, 0
 }
+func (readyStubMiniLaya) DecideIn(headName, task, text string, meta minilaya.MetaFeatures) (bool, float32) {
+	return false, 0
+}
 
 func TestSemanticCacheHook_LookupAndActionBypass(t *testing.T) {
 	cache := buildMiniLayaSemanticCache(readyStubMiniLaya{})

@@ -30,6 +30,7 @@ import (
 	"github.com/andrevmp/vito/backend/internal/ai/uiblocks"
 	"github.com/andrevmp/vito/backend/internal/domain"
 	"github.com/andrevmp/vito/backend/internal/handler"
+	"github.com/andrevmp/vito/backend/internal/mcpserver"
 	"github.com/andrevmp/vito/backend/internal/platform/config"
 	"github.com/andrevmp/vito/backend/internal/platform/logging"
 	"github.com/andrevmp/vito/backend/internal/repository"
@@ -417,6 +418,15 @@ func Run() {
 		SandboxToolset:   agentSys.SandboxToolset,
 	})
 
+	// Plano 6.5 (Vito 2.0): Servidor MCP Streamable HTTP com OAuth 2.1 + PKCE (S256)
+	mcpSrv := mcpserver.NewServer(mcpserver.Config{
+		ReadDB:   dbPair.Read,
+		WriteDB:  dbPair.Write,
+		AuthSvc:  authSvc,
+		Engine:   agentSys.AssistantEngine,
+		MiniLaya: agentSys.MiniLaya,
+	})
+
 	srv := server.New(server.Config{
 		AuthHandler:            authHandler,
 		GoogleAuthHandler:      googleAuthHandler,
@@ -445,6 +455,8 @@ func Run() {
 		RegisterProactiveRoutes:       registerProactiveRoutes,
 		RegisterCollabPublicRoutes:    registerCollabPublic,
 		RegisterCollabProtectedRoutes: registerCollabProtected,
+		RegisterMCPPublicRoutes:       mcpSrv.RegisterPublicRoutes,
+		RegisterMCPProtectedRoutes:    mcpSrv.RegisterProtectedRoutes,
 		TurnsHandler:           turnsHandler,
 		WhatsAppHandler:        whatsappHandler,
 		// Gmail e Google Drive/Docs/Sheets migrados 100% para Composio (handlers nativos desligados).

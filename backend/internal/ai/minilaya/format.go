@@ -4,7 +4,7 @@ const (
 	Magic         = "MLYA"
 	FormatVersion = uint32(1)
 	EmbedDim      = 256
-	NumFeatures   = 24
+	NumFeatures   = 30
 	InputDim      = EmbedDim + NumFeatures
 
 	HeadTypeChoice = uint8(1)
@@ -31,6 +31,7 @@ type DecisionEngine interface {
 	Choose(task string, text string, meta MetaFeatures) ChoiceResult
 	Score(task string, text string, meta MetaFeatures) (score float32, confidence float32)
 	Decide(task string, text string, meta MetaFeatures) (yes bool, prob float32)
+	DecideIn(headName string, task string, text string, meta MetaFeatures) (yes bool, prob float32)
 }
 
 type headModel struct {

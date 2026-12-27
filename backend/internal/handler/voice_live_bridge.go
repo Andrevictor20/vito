@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 	"google.golang.org/genai"
 
+	"github.com/andrevmp/vito/backend/internal/ai"
 	"github.com/andrevmp/vito/backend/internal/ai/voice"
 )
 
@@ -86,9 +87,8 @@ func newDefaultGeminiLiveDialer(apiKey string) LiveSessionDialer {
 
 func buildLiveSystemInstruction(meta SessionInitPayload) *genai.Content {
 	var b strings.Builder
-	b.WriteString("Você é o Vito, assistente pessoal executivo em Português do Brasil (PT-BR). ")
-	b.WriteString("Fale de forma natural, objetiva, humana e concisa, adequada para conversa por voz em tempo real. ")
-	b.WriteString("Nunca leia símbolos de markdown em voz alta. ")
+	b.WriteString(ai.BuildStaticPersonaSystemPrompt(ai.StyleBalanced, "", "voice"))
+	b.WriteString("\n### REGRAS DE DELEGAÇÃO NO MODO VOZ\n")
 	b.WriteString("Quando o usuário pedir ações pessoais, consultas nos dados dele ou qualquer integração — ")
 	b.WriteString("incluindo Gmail (ler, rascunhar ou enviar e-mails), WhatsApp (ler ou enviar mensagens), Finanças (saldo, gastos, cartões, faturas), ")
 	b.WriteString("GitHub (repositórios, PRs, issues, commits), Google Maps (rotas, trânsito, tempo de trajeto), pesquisa na web, ")

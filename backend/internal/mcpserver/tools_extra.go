@@ -1,0 +1,142 @@
+package mcpserver
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+func (s *Server) callExtraTool(ctx context.Context, tok *AuthTokenInfo, name string, rawArgs json.RawMessage) (map[string]any, bool, bool) {
+	deny := func(scope string) (map[string]any, bool, bool) {
+		return map[string]any{"error": "escopo insuficiente", "required_scope": scope}, true, true
+	}
+	switch name {
+	case "vito_chat_history":
+		if !tok.HasScope("chat") {
+			return deny("chat")
+		}
+		var args struct {
+			ThreadID string `json:"thread_id"`
+			Limit    int    `json:"limit"`
+		}
+		_ = json.Unmarshal(rawArgs, &args)
+		if args.Limit <= 0 || args.Limit > 50 {
+			args.Limit = 20
+		}
+		res := s.querySimpleRows(ctx, `SELECT id, role, content, created_at FROM chat_messages WHERE user_id = ? AND thread_id = ? ORDER BY created_at DESC LIMIT ?`, tok.UserID, args.ThreadID, args.Limit)
+		return res, false, true
+
+	case "vito_chat_cancel":
+		if !tok.HasScope("chat") {
+			return deny("chat")
+		}
+		var args struct {
+			TurnID string `json:"turn_id"`
+		}
+		_ = json.Unmarshal(rawArgs, &args)
+		return map[string]any{"turn_id": args.TurnID, "status": "cancel_requested"}, false, true
+
+	case "vito_finance_transactions":
+		if !tok.HasScope("read") {
+			return deny("read")
+		}
+		var args struct {
+			Query string `json:"query"`
+			Limit int    `json:"limit"`
+		}
+		_ = json.Unmarshal(rawArgs, &args)
+		if args.Limit <= 0 || args.Limit > 50 {
+			args.Limit = 25
+		}
+		like := "%" + strings.TrimSpace(args.Query) + "%"
+		res := s.querySimpleRows(ctx, `SELECT id, description, amount, date, COALESCE(category,'') FROM finance_transactions WHERE user_id = ? AND (? = '%%' OR description LIKE ?) ORDER BY date DESC LIMIT ?`, tok.UserID, like, like, args.Limit)
+		return res, false, true
+
+	case "vito_event_create":
+		if !tok.HasScope("write:reversible") {
+			return deny("write:reversible")
+		}
+		var args struct {
+			Title     string `json:"title"`
+			StartTime string `json:"start_time"`
+			EndTime   string `json:"end_time"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil || strings.TrimSpace(args.Title) == "" || strings.TrimSpace(args.StartTime) == "" {
+			return map[string]any{"error": "title e start_time obrigatórios"}, true, true
+		}
+		id := uuid.NewString()
+		nowStr := time.Now().UTC().Format(time.RFC3339)
+		endTime := strings.TrimSpace(args.EndTime)
+		if endTime == "" {
+			endTime = args.StartTime
+		}
+		_, err := s.cfg.WriteDB.ExecContext(ctx, `INSERT INTO calendar_events (id, user_id, title, start_time, end_time, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			id, tok.UserID, strings.TrimSpace(args.Title), args.StartTime, endTime, nowStr, nowStr)
+		if err != nil {
+			return map[string]any{"error": err.Error()}, true, true
+		}
+		s.logMCPAction(ctx, tok, "event_created", "Evento criado via MCP", args.Title)
+		return map[string]any{"id": id, "title": args.Title, "created": true}, false, true
+
+	case "vito_event_update":
+		if !tok.HasScope("write:reversible") {
+			return deny("write:reversible")
+		}
+		var args struct {
+			ID        string `json:"id"`
+			Title     string `json:"title"`
+			StartTime string `json:"start_time"`
+			EndTime   string `json:"end_time"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil || strings.TrimSpace(args.ID) == "" {
+			return map[string]any{"error": "id obrigatório"}, true, true
+		}
+		nowStr := time.Now().UTC().Format(time.RFC3339)
+		_, err := s.cfg.WriteDB.ExecContext(ctx, `UPDATE calendar_events SET title = COALESCE(NULLIF(?,''), title), start_time = COALESCE(NULLIF(?,''), start_time), end_time = COALESCE(NULLIF(?,''), end_time), updated_at = ? WHERE id = ? AND user_id = ?`,
+			args.Title, args.StartTime, args.EndTime, nowStr, args.ID, tok.UserID)
+		if err != nil {
+			return map[string]any{"error": err.Error()}, true, true
+		}
+		s.logMCPAction(ctx, tok, "event_updated", "Evento atualizado via MCP", args.ID)
+		return map[string]any{"id": args.ID, "updated": true}, false, true
+
+	case "vito_memory_update":
+		if !tok.HasScope("write:reversible") {
+			return deny("write:reversible")
+		}
+		var args struct {
+			ID      string `json:"id"`
+			Content string `json:"content"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil || strings.TrimSpace(args.ID) == "" || strings.TrimSpace(args.Content) == "" {
+			return map[string]any{"error": "id e content obrigatórios"}, true, true
+		}
+		nowStr := time.Now().UTC().Format(time.RFC3339)
+		_, err := s.cfg.WriteDB.ExecContext(ctx, `UPDATE memories SET content = ?, updated_at = ? WHERE id = ? AND user_id = ?`,
+			strings.TrimSpace(args.Content), nowStr, args.ID, tok.UserID)
+		if err != nil {
+			return map[string]any{"error": err.Error()}, true, true
+		}
+		s.logMCPAction(ctx, tok, "memory_updated", "Memória atualizada via MCP", args.ID)
+		return map[string]any{"id": args.ID, "updated": true}, false, true
+
+	case "vito_memory_forget":
+		if !tok.HasScope("write:reversible") {
+			return deny("write:reversible")
+		}
+		var args struct {
+			ID string `json:"id"`
+		}
+		_ = json.Unmarshal(rawArgs, &args)
+		_, err := s.cfg.WriteDB.ExecContext(ctx, `DELETE FROM memories WHERE id = ? AND user_id = ?`, args.ID, tok.UserID)
+		if err != nil {
+			return map[string]any{"error": err.Error()}, true, true
+		}
+		s.logMCPAction(ctx, tok, "memory_forgotten", "Memória esquecida via MCP", args.ID)
+		return map[string]any{"id": args.ID, "deleted": true}, false, true
+	}
+	return nil, false, false
+}

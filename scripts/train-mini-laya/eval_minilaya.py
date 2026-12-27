@@ -15,6 +15,7 @@ sys.path.insert(0, str(BASE_DIR))
 
 from features_ptbr import (
     HEAD_TYPE_NOUL,
+    INPUT_DIM,
     embed_text_int8,
     extract_features_ptbr,
     read_minilaya_bin,
@@ -86,7 +87,7 @@ def main() -> None:
     with TEST_PATH.open("r", encoding="utf-8") as f:
         test_rows = [json.loads(line) for line in f]
 
-    x_test = np.zeros((len(test_rows), 280), dtype=np.float32)
+    x_test = np.zeros((len(test_rows), INPUT_DIM), dtype=np.float32)
     for i, r in enumerate(test_rows):
         emb = embed_text_int8(r["text"], token_to_id, emb_int8, emb_scales)
         feats = extract_features_ptbr(r["text"], r.get("channel", "app_mobile"))
@@ -128,22 +129,54 @@ def main() -> None:
     for k, lbl in enumerate(det_h["labels"]):
         det_f1s[lbl] = round(_macro_f1(y_det[:, k], (det_probs[:, k] >= 0.5).astype(np.int64), 2), 4)
 
+    amb_h = heads_by_name["ambiguity"]
+    amb_probs = _predict_head(x_test, amb_h)
+    y_amb = np.array([int(r["ambiguity"]) for r in test_rows], dtype=np.float32)
+    amb_scores_vec = np.array([float(l) for l in amb_h["labels"]], dtype=np.float32)
+    amb_mae = float(np.mean(np.abs((amb_probs @ amb_scores_vec) - y_amb)))
+
+    reg_h = heads_by_name["register"]
+    reg_probs = _predict_head(x_test, reg_h)
+    reg_map = {lbl: idx for idx, lbl in enumerate(reg_h["labels"])}
+    y_reg = np.array([reg_map[r["register"]] for r in test_rows], dtype=np.int64)
+    reg_f1 = _macro_f1(y_reg, np.argmax(reg_probs, axis=1), len(reg_h["labels"]))
+
+    risk_h = heads_by_name["action_risk"]
+    risk_probs = _predict_head(x_test, risk_h)
+    risk_map = {lbl: idx for idx, lbl in enumerate(risk_h["labels"])}
+    y_risk = np.array([risk_map[r["action_risk"]] for r in test_rows], dtype=np.int64)
+    risk_f1 = _macro_f1(y_risk, np.argmax(risk_probs, axis=1), len(risk_h["labels"]))
+
+    inv_h = heads_by_name["investigate"]
+    inv_probs = _predict_head(x_test, inv_h)
+    y_inv = np.array([r["investigate"] for r in test_rows], dtype=np.int64)
+    inv_f1s: dict[str, float] = {}
+    for k, lbl in enumerate(inv_h["labels"]):
+        inv_f1s[lbl] = round(_macro_f1(y_inv[:, k], (inv_probs[:, k] >= 0.5).astype(np.int64), 2), 4)
+
     report = {
         "artifact_bytes": size_bytes,
         "artifact_mb": round(size_bytes / (1024.0 * 1024.0), 4),
         "test_samples": len(test_rows),
+        "heads_count": len(heads_by_name),
         "route_macro_f1": round(route_f1, 4),
         "effort_macro_f1": round(effort_f1, 4),
         "fastpath_fp_rate_at_088": round(fp_rate, 5),
         "route_ece": round(route_ece, 5),
         "urgency_mae": round(urgency_mae, 4),
         "detectors_macro_f1": det_f1s,
+        "ambiguity_mae": round(amb_mae, 4),
+        "register_macro_f1": round(reg_f1, 4),
+        "action_risk_macro_f1": round(risk_f1, 4),
+        "investigate_macro_f1": inv_f1s,
         "gate_passed": (
             size_bytes <= MAX_SIZE_BYTES
             and route_f1 >= MIN_MACRO_F1
             and effort_f1 >= MIN_MACRO_F1
             and fp_rate < MAX_FASTPATH_FP
             and route_ece < MAX_ECE
+            and reg_f1 >= 0.85
+            and risk_f1 >= 0.85
         ),
     }
 
@@ -171,6 +204,10 @@ def main() -> None:
         ep = _predict_head(x_one, effort_h)[0]
         up = _predict_head(x_one, urgency_h)[0]
         dp = _predict_head(x_one, det_h)[0]
+        ap = _predict_head(x_one, amb_h)[0]
+        regp = _predict_head(x_one, reg_h)[0]
+        rskp = _predict_head(x_one, risk_h)[0]
+        invp = _predict_head(x_one, inv_h)[0]
         parity_rows.append({
             "text": r["text"],
             "channel": r.get("channel", "app_mobile"),
@@ -183,6 +220,10 @@ def main() -> None:
             "effort_confidence": round(float(np.max(ep)), 6),
             "urgency_score": round(float(up @ scores_vec), 6),
             "detectors": {lbl: round(float(dp[k]), 6) for k, lbl in enumerate(det_h["labels"])},
+            "ambiguity_score": round(float(ap @ amb_scores_vec), 6),
+            "register_label": reg_h["labels"][int(np.argmax(regp))],
+            "action_risk_label": risk_h["labels"][int(np.argmax(rskp))],
+            "investigate": {lbl: round(float(invp[k]), 6) for k, lbl in enumerate(inv_h["labels"])},
         })
 
     PARITY_FIXTURE_PATH.parent.mkdir(parents=True, exist_ok=True)

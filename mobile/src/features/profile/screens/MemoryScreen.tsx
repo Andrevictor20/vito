@@ -224,6 +224,27 @@ export const MemoryScreen: React.FC = () => {
           </Text>
           <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
         </TouchableOpacity>
+        <TouchableOpacity
+          accessibilityRole="button"
+          onPress={() => (navigation as unknown as { navigate: (r: string) => void }).navigate('mcpAccess')}
+          style={{
+            marginBottom: 10,
+            paddingHorizontal: 14,
+            paddingVertical: 10,
+            borderRadius: 14,
+            borderWidth: StyleSheet.hairlineWidth,
+            borderColor: colors.line,
+            backgroundColor: colors.surf,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+        >
+          <Text style={{ color: colors.ink, fontSize: 13, fontWeight: '600' }}>
+            Conexões de Agentes (MCP)
+          </Text>
+          <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
+        </TouchableOpacity>
         <LiquidSegmentedControl
           size="sm"
           value={tab}

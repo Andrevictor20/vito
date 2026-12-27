@@ -126,6 +126,8 @@ func inferRuleBasedIntent(lower string) TurnIntent {
 		"posso comprar", "vale a pena", "melhor cart", "melhor op",
 		"prioriz", "por que", "por quê", "sugira", "sugest", "diagnost",
 		"economiz", "se cortasse", "vale mais a pena",
+		"aquele esquema", "esse esquema", "o negócio", "o negocio", "aquele lance",
+		"será que", "sera que", "dá pra", "da pra", "fecha isso", "aquilo lá", "aquilo la",
 	}
 	for _, kw := range implicitOrAnalytical {
 		if strings.Contains(lower, kw) {

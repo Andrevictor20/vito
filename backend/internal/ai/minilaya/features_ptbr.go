@@ -26,9 +26,13 @@ var (
 	todoCues      = []string{"tarefa", "pendência", "pendencia", "lista", "lembrete", "todo", "fazer", "comprar ", "pagar "}
 	commsCues     = []string{"whatsapp", "zap", "e-mail", "email", "gmail", "mensagem", "recado", "avisa", "responde"}
 	urgencyCues   = []string{"urgente", "agora", "imediato", "vencendo", "vence hoje", "atrasad", "atraso", "emergência", "emergencia", "crítico", "critico", "hoje", "daqui "}
+	ellipsisCues  = []string{" ele ", " ela ", " aquilo ", " lá ", " la ", " esse esquema ", " aquele esquema ", " o negócio ", " o negocio ", " aquele lance ", " esse lance ", " isso aí ", " isso ai ", " fecha isso ", " manda pra ele ", " manda pra ela ", " aquele ", " aquela ", " disso ", " nisso "}
+	slangCues     = []string{" mano ", " cara ", " véi ", " vei ", " bora ", " rola ", " suave ", " valeu ", " vlw ", " tá ", " ta ", " pra ", " blz ", " beleza ", " pfv ", " pls ", " kk", " rs", " fala ", " salve ", " e aí ", " eai ", " po ", " pô ", " tmj ", " show ", " top "}
+	formalCues    = []string{" poderia ", " gostaria ", " por favor ", " por gentileza ", " prezado ", " solicito ", " gentileza ", " agradeço ", " agradeco ", " cordialmente ", " favor informar "}
+	uncertainCues = []string{" será que ", " sera que ", " o que você acha ", " o que vc acha ", " dá pra ", " da pra ", " vale a pena ", " qual melhor ", " tô na dúvida ", " to na duvida ", " acho que ", " será q ", " sera q "}
 )
 
-// ExtractFeaturesPTBR extrai o vetor determinístico de 24 micro-features sintáticas PT-BR.
+// ExtractFeaturesPTBR extrai o vetor determinístico de 30 micro-features sintáticas e pragmáticas PT-BR.
 func ExtractFeaturesPTBR(text, channel string) [NumFeatures]float32 {
 	var feats [NumFeatures]float32
 	trimmed := strings.TrimSpace(text)
@@ -113,6 +117,24 @@ func ExtractFeaturesPTBR(text, channel string) [NumFeatures]float32 {
 
 	if strings.Contains(chLower, "voice") || strings.Contains(chLower, "whatsapp") {
 		feats[23] = 1
+	}
+	if containsAnySubstr(lower, ellipsisCues) {
+		feats[24] = 1
+	}
+	if containsAnySubstr(lower, slangCues) {
+		feats[25] = 1
+	}
+	if containsAnySubstr(lower, formalCues) {
+		feats[26] = 1
+	}
+	if containsAnySubstr(lower, uncertainCues) {
+		feats[27] = 1
+	}
+	if strings.Contains(lower, "!") {
+		feats[28] = 1
+	}
+	if len(strings.Fields(trimmed)) <= 5 {
+		feats[29] = 1
 	}
 
 	return feats

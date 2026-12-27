@@ -66,6 +66,8 @@ type Config struct {
 	RegisterProactiveRoutes       func(chi.Router)
 	RegisterCollabPublicRoutes    func(chi.Router)
 	RegisterCollabProtectedRoutes func(chi.Router)
+	RegisterMCPPublicRoutes       func(chi.Router)
+	RegisterMCPProtectedRoutes    func(chi.Router)
 	TurnsHandler            *handler.TurnsHandler
 	WhatsAppHandler         *whatsapp.WhatsAppHandler
 	GmailHandler            *gmail.GmailHandler
@@ -187,6 +189,9 @@ func (s *Server) registerRoutes() {
 	if c.RegisterCollabPublicRoutes != nil {
 		c.RegisterCollabPublicRoutes(s.router)
 	}
+	if c.RegisterMCPPublicRoutes != nil {
+		c.RegisterMCPPublicRoutes(s.router)
+	}
 
 	meetingLimiter := middleware.NewRateLimiter(60, 1*time.Minute)
 	if c.MeetingHandler != nil || c.P2PHandler != nil {
@@ -283,6 +288,9 @@ func (s *Server) registerRoutes() {
 					}
 					if c.RegisterCollabProtectedRoutes != nil {
 						c.RegisterCollabProtectedRoutes(protected)
+					}
+					if c.RegisterMCPProtectedRoutes != nil {
+						c.RegisterMCPProtectedRoutes(protected)
 					}
 					if c.TurnsHandler != nil {
 						protected.Get("/chat/turns/{turn_id}/stream", c.TurnsHandler.Stream)

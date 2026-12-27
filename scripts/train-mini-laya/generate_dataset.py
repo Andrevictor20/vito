@@ -35,6 +35,74 @@ EFFORT_LABELS = ["off", "low", "med", "high"]
 URGENCY_LABELS = ["1", "2", "3", "4", "5"]
 DETECTOR_LABELS = ["boleto", "promessa", "risco", "rotina"]
 
+AMBIGUITY_LABELS = ["1", "2", "3", "4"]
+INVESTIGATE_LABELS = ["calendar", "gmail", "whatsapp", "finance", "tasks", "memory"]
+REGISTER_LABELS = ["formal", "casual", "slang", "urgent", "playful"]
+ACTION_RISK_LABELS = ["read_only", "reversible_write", "external_or_financial"]
+
+
+def _infer_v2_labels(text: str, route: str, urgency: str, detectors: list[int]) -> dict:
+    low = " " + text.lower() + " "
+    # Ambiguity (1=claro, 2=inferível, 3=investigável, 4=ambíguo/exige opções)
+    has_ellipsis = any(k in low for k in (
+        " aquele ", " aquela ", " aquilo ", " esse esquema ", " o negócio ", " o negocio ",
+        " ele ", " ela ", " lá ", " isso aí ", " isso ai ", " aquele lance ", " fecha isso ",
+    ))
+    has_uncertainty = any(k in low for k in ("será que", "sera que", "dá pra", "da pra", "vale a pena", "o que você acha", "qual melhor", "posso comprar"))
+    word_count = len(text.split())
+    if has_ellipsis and word_count <= 9:
+        ambiguity = "4"
+    elif has_uncertainty or has_ellipsis:
+        ambiguity = "3"
+    elif route in ("adk_chat", "adk_multi", "adk_research") and word_count <= 5:
+        ambiguity = "2"
+    else:
+        ambiguity = "1"
+
+    # Investigate sources [calendar, gmail, whatsapp, finance, tasks, memory]
+    inv = [0, 0, 0, 0, 0, 0]
+    if "agenda" in route or any(k in low for k in ("reunião", "reuniao", "agenda", "horário", "horario", "amanhã", "amanha", "call", "dentista", "sexta", "quinta")):
+        inv[0] = 1
+    if any(k in low for k in ("email", "e-mail", "gmail", "boleto", "proposta", "nota fiscal", "cobrança")):
+        inv[1] = 1
+    if any(k in low for k in ("whatsapp", "zap", "mensagem", "cliente", "carlos", "joão", "maria", "ele", "ela", "atraso")):
+        inv[2] = 1
+    if "finance" in route or any(k in low for k in ("gastei", "fatura", "cartão", "cartao", "saldo", "pix", "boleto", "comprar", "reais", "r$", "orçamento", "limite")):
+        inv[3] = 1
+    if "todo" in route or any(k in low for k in ("tarefa", "pendência", "pendencia", "lista", "lembrete", "esquema")):
+        inv[4] = 1
+    if has_ellipsis or route in ("adk_chat", "adk_routine", "adk_multi") or any(k in low for k in ("aquilo", "aquele", "combinado", "preferência", "sempre")):
+        inv[5] = 1
+
+    # Register
+    if int(urgency) >= 4 or any(k in low for k in ("urgente", "agora", "emergência", "vence hoje", "atrasad")):
+        register = "urgent"
+    elif any(k in low for k in ("poderia", "gostaria", "por gentileza", "prezado", "solicito", "agradeço", "cordialmente")):
+        register = "formal"
+    elif any(k in low for k in ("mano", "cara", "véi", "vei", "bora", "rola", "suave", "vlw", "blz", "tmj", "po ", "pô ")):
+        register = "slang"
+    elif any(k in low for k in ("kk", "rs", "haha", "show", "top!", "!")):
+        register = "playful"
+    else:
+        register = "casual"
+
+    # Action risk
+    if route in ("adk_comms", "fast_finance_summary", "fast_finance_cards", "fast_finance_limits") and any(k in low for k in ("manda", "envia", "responde", "avisa", "pix", "pagar", "transfer")):
+        action_risk = "external_or_financial"
+    elif detectors[0] == 1 or detectors[2] == 1 or any(k in low for k in ("manda ", "mande ", "envia ", "envie ", "paga ", "pagar ", "pix ", "cancela ", "exclui ", "deleta ", "apaga ", "comprar")):
+        action_risk = "external_or_financial"
+    elif route in ("fast_todo_create", "fast_todo_complete", "fast_quick_reminder", "adk_routine") or any(k in low for k in ("cria ", "crie ", "adiciona ", "anota ", "marca ", "agenda ", "conclui ")):
+        action_risk = "reversible_write"
+    else:
+        action_risk = "read_only"
+
+    return {
+        "ambiguity": ambiguity,
+        "investigate": inv,
+        "register": register,
+        "action_risk": action_risk,
+    }
+
 
 def _whisper_noise(rng: random.Random, text: str) -> str:
     cleaned = text.replace("?", "").replace(",", "").replace("!", "").replace(".", "")
@@ -212,6 +280,15 @@ def _build_generators() -> dict[str, list[tuple[str, str, str, list[int]]]]:
             ("Tive um dia bem corrido hoje, alguma dica pra descansar melhor?", "low", "1", [0, 0, 0, 0]),
             ("Me explica a diferença entre CDB e Tesouro Selic", "med", "1", [0, 0, 0, 0]),
             ("Quais dicas para organizar melhor minha semana?", "med", "2", [0, 0, 0, 0]),
+            ("vê aquele esquema com o Carlos", "med", "3", [0, 0, 0, 0]),
+            ("será que rola comprar isso agora?", "med", "3", [0, 0, 1, 0]),
+            ("mano, bora fechar aquilo lá", "med", "3", [0, 0, 0, 0]),
+            ("cara, manda pra ele que atraso 10 min", "med", "4", [0, 1, 1, 0]),
+            ("Poderia, por gentileza, verificar minha agenda de amanhã?", "low", "2", [0, 0, 0, 0]),
+            ("Gostaria de solicitar um resumo executivo dos meus compromissos.", "med", "2", [0, 0, 0, 0]),
+            ("véi, dá pra encaixar ele na sexta?", "med", "3", [0, 0, 0, 0]),
+            ("show demais, valeu vlw!!", "off", "1", [0, 0, 0, 0]),
+            ("e aquele lance da proposta, rolou?", "med", "3", [0, 0, 0, 0]),
         ],
     }
     return specs
@@ -239,13 +316,16 @@ def generate_all(target_per_route: int = 480) -> list[dict]:
                 text = _whisper_noise(rng, text)
             elif rng.random() < 0.20:
                 text = text.lower()
+            clean_text = " ".join(text.split())
+            v2 = _infer_v2_labels(clean_text, route, urgency, detectors)
             rows.append({
-                "text": " ".join(text.split()),
+                "text": clean_text,
                 "channel": channel,
                 "route": route,
                 "effort": effort,
                 "urgency": urgency,
                 "detectors": detectors,
+                **v2,
             })
     return rows
 

@@ -18,19 +18,35 @@ func NewMiniLayaEffortClassifier(eng minilaya.DecisionEngine) *MiniLayaEffortCla
 	return &MiniLayaEffortClassifier{engine: eng}
 }
 
-// Classify infere o orçamento de raciocínio e se deve usar modelo forte; cai nas regras se confiança < 0.70.
+// Classify infere o orçamento de raciocínio e se deve usar modelo forte; nunca derruba pedidos ambíguos/investigáveis em budget 0.
 func (c *MiniLayaEffortClassifier) Classify(text, channel string) (EffortDecision, bool) {
 	if c == nil || c.engine == nil || !c.engine.Ready() || strings.TrimSpace(text) == "" {
 		return EffortDecision{}, false
 	}
 
+	lowerChannel := strings.ToLower(strings.TrimSpace(channel))
+	isFastChannel := strings.Contains(lowerChannel, "voice") || lowerChannel == "whatsapp"
+
 	res := c.engine.Choose("effort", text, minilaya.MetaFeatures{Channel: channel})
+	turnDec := minilaya.EvaluateTurn(c.engine, minilaya.TurnSignal{Text: text, Channel: channel})
+	if res.Label != "high" && turnDec.Ready &&
+		(turnDec.AmbiguityScore >= 2.5 || (res.Label != "off" && turnDec.NeedsInvestigation(minilaya.DefaultInvestigateThreshold))) {
+		budget := int32(1024)
+		if isFastChannel {
+			budget = 512
+		}
+		return EffortDecision{
+			Intent:               IntentAnalysis,
+			ThinkingBudget:       budget,
+			PreferReasoningModel: !isFastChannel && turnDec.AmbiguityScore >= 3.0,
+			Source:               "minilaya_v2_investigate",
+		}, true
+	}
+
 	if res.Label == "" || res.Confidence < minMiniLayaEffortConfidence {
 		return EffortDecision{}, false
 	}
 
-	lowerChannel := strings.ToLower(strings.TrimSpace(channel))
-	isFastChannel := strings.Contains(lowerChannel, "voice") || lowerChannel == "whatsapp"
 	switch res.Label {
 	case "off":
 		return EffortDecision{

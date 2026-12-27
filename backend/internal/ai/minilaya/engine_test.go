@@ -22,6 +22,10 @@ type goldenParityCase struct {
 	EffortConfidence float32            `json:"effort_confidence"`
 	UrgencyScore     float32            `json:"urgency_score"`
 	Detectors        map[string]float32 `json:"detectors"`
+	AmbiguityScore   float32            `json:"ambiguity_score"`
+	RegisterLabel    string             `json:"register_label"`
+	ActionRiskLabel  string             `json:"action_risk_label"`
+	Investigate      map[string]float32 `json:"investigate"`
 }
 
 func loadArtifactForTest(t *testing.T) *Engine {
@@ -101,6 +105,28 @@ func TestMLY03_GoldenParityAgainstPython(t *testing.T) {
 			_, gotProb := eng.Decide(detName, c.Text, meta)
 			if diff := math.Abs(float64(gotProb - wantProb)); diff >= 1e-3 {
 				t.Fatalf("caso %d (%q): detector %s diff=%f >= 1e-3 (want=%f got=%f)", i, c.Text, detName, diff, wantProb, gotProb)
+			}
+		}
+
+		if c.RegisterLabel != "" {
+			dec := EvaluateTurn(eng, TurnSignal{Text: c.Text, Channel: c.Channel})
+			if !dec.Ready {
+				t.Fatalf("caso %d: EvaluateTurn retornou Ready=false", i)
+			}
+			if diff := math.Abs(float64(dec.AmbiguityScore - c.AmbiguityScore)); diff >= 1e-3 {
+				t.Fatalf("caso %d (%q): ambiguity score diff=%f >= 1e-3 (want=%f got=%f)", i, c.Text, diff, c.AmbiguityScore, dec.AmbiguityScore)
+			}
+			if dec.UserRegister != c.RegisterLabel {
+				t.Fatalf("caso %d (%q): register want=%q got=%q", i, c.Text, c.RegisterLabel, dec.UserRegister)
+			}
+			if dec.ActionRisk != c.ActionRiskLabel {
+				t.Fatalf("caso %d (%q): action_risk want=%q got=%q", i, c.Text, c.ActionRiskLabel, dec.ActionRisk)
+			}
+			for src, wantProb := range c.Investigate {
+				gotProb := dec.InvestigateSources[src]
+				if diff := math.Abs(float64(gotProb - wantProb)); diff >= 1e-3 {
+					t.Fatalf("caso %d (%q): investigate %s diff=%f >= 1e-3 (want=%f got=%f)", i, c.Text, src, diff, wantProb, gotProb)
+				}
 			}
 		}
 	}

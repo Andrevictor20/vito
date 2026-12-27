@@ -58,17 +58,21 @@ func (e *Engine) Embed(text string) []float32 {
 	return out
 }
 
-// Choose executa inferência calibrada sobre um cabeçote multiclasse ("route" ou "effort").
+// Choose executa inferência calibrada sobre um cabeçote multiclasse ("route", "effort", "register", "action_risk").
 func (e *Engine) Choose(task string, text string, meta MetaFeatures) ChoiceResult {
 	if !e.Ready() {
 		return ChoiceResult{Probs: map[string]float32{}}
 	}
+	vec := e.buildInput280(text, meta.Channel)
+	return e.chooseVec(task, &vec)
+}
+
+func (e *Engine) chooseVec(task string, vec *[InputDim]float32) ChoiceResult {
 	head := e.heads[task]
 	if head == nil {
 		return ChoiceResult{Probs: map[string]float32{}}
 	}
-	vec := e.buildInput280(text, meta.Channel)
-	probs := evalSoftmaxHead(head, &vec)
+	probs := evalSoftmaxHead(head, vec)
 	bestIdx := 0
 	bestProb := float32(-1)
 	probMap := make(map[string]float32, len(head.Labels))
@@ -87,17 +91,21 @@ func (e *Engine) Choose(task string, text string, meta MetaFeatures) ChoiceResul
 	}
 }
 
-// Score retorna o valor esperado contínuo (1..5) e a confiança máxima do cabeçote de pontuação.
+// Score retorna o valor esperado contínuo (1..N) e a confiança máxima do cabeçote de pontuação.
 func (e *Engine) Score(task string, text string, meta MetaFeatures) (score float32, confidence float32) {
 	if !e.Ready() {
 		return 0, 0
 	}
+	vec := e.buildInput280(text, meta.Channel)
+	return e.scoreVec(task, &vec)
+}
+
+func (e *Engine) scoreVec(task string, vec *[InputDim]float32) (score float32, confidence float32) {
 	head := e.heads[task]
 	if head == nil {
 		return 0, 0
 	}
-	vec := e.buildInput280(text, meta.Channel)
-	probs := evalSoftmaxHead(head, &vec)
+	probs := evalSoftmaxHead(head, vec)
 	var expected float32
 	var maxP float32
 	for i, p := range probs {
@@ -109,12 +117,22 @@ func (e *Engine) Score(task string, text string, meta MetaFeatures) (score float
 	return expected, maxP
 }
 
-// Decide retorna o veredito booleano e a probabilidade calibrada de um detector (Noul).
+// Decide retorna o veredito booleano e a probabilidade calibrada de um detector (Noul) no cabeçote "detectors".
 func (e *Engine) Decide(task string, text string, meta MetaFeatures) (yes bool, prob float32) {
+	return e.DecideIn("detectors", task, text, meta)
+}
+
+// DecideIn retorna o veredito booleano e a probabilidade calibrada de um label em qualquer cabeçote Noul (ex.: "investigate").
+func (e *Engine) DecideIn(headName string, task string, text string, meta MetaFeatures) (yes bool, prob float32) {
 	if !e.Ready() {
 		return false, 0
 	}
-	head := e.heads["detectors"]
+	vec := e.buildInput280(text, meta.Channel)
+	return e.decideVec(headName, task, &vec)
+}
+
+func (e *Engine) decideVec(headName string, task string, vec *[InputDim]float32) (yes bool, prob float32) {
+	head := e.heads[headName]
 	if head == nil {
 		return false, 0
 	}
@@ -128,8 +146,7 @@ func (e *Engine) Decide(task string, text string, meta MetaFeatures) (yes bool, 
 	if targetIdx < 0 {
 		return false, 0
 	}
-	vec := e.buildInput280(text, meta.Channel)
-	logit := dotRow(head.Weights[targetIdx*InputDim:(targetIdx+1)*InputDim], &vec) + head.Bias[targetIdx]
+	logit := dotRow(head.Weights[targetIdx*InputDim:(targetIdx+1)*InputDim], vec) + head.Bias[targetIdx]
 	scaled := logit / head.Temperature
 	if scaled > 30 {
 		scaled = 30

@@ -94,8 +94,33 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 	// 4. Sincronização de histórico enviado pelo cliente (ou reset explícito ao editar/reenviar)
 	f.seedClientHistoryIfPresent(ctx, userID, threadID, req.History, req.ResetHistory)
 
-	// 5. Preparação do contexto, plano multi-etapa (Planner) e collector do turno
+	// 5. Preparação do contexto, investigação prévia (Mini-Laya v2), plano multi-etapa (Planner) e collector do turno
 	collector := &TurnCollector{}
+	if routeDec.NeedsClarify && len(routeDec.ClarifyOptions) >= 2 {
+		opts := make([]ClarifyOption, 0, len(routeDec.ClarifyOptions))
+		for i, opt := range routeDec.ClarifyOptions {
+			opts = append(opts, ClarifyOption{ID: opt, Label: opt, Recommended: i == 0})
+		}
+		collector.Cards = append(collector.Cards, BuildChoicePromptCard(
+			fmt.Sprintf("Onde você prefere fazer isso em %s?", routeDec.ClarifyCategory),
+			opts,
+			true,
+		))
+	}
+	probeRes := RunInvestigativeProbe(ctx, f.cfg.MiniLaya, f.cfg.Registry, &domain.ToolExecutionContext{
+		UserID:    userID,
+		ThreadID:  threadID,
+		TurnID:    turnID,
+		BotID:     activeBotID,
+		Channel:   req.Channel,
+		FocusMode: req.FocusMode,
+	}, req.Message, req.Channel, onDelta)
+	if probeRes.Decision.Ready {
+		volatileContext = strings.TrimSpace(volatileContext + "\n\n" + ai.BuildRegisterMirroringHint(probeRes.Decision.UserRegister, nil))
+		if probeCtx := probeRes.FormatForContext(); probeCtx != "" {
+			volatileContext = strings.TrimSpace(volatileContext + "\n\n" + probeCtx)
+		}
+	}
 	initialEffort := f.resolveInitialEffort(ctx, userID, threadID, activeBotID, req.Channel)
 	if strings.TrimSpace(req.EffortOverride) != "" {
 		initialEffort = strings.ToLower(strings.TrimSpace(req.EffortOverride))
