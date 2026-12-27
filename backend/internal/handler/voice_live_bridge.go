@@ -87,8 +87,13 @@ func newDefaultGeminiLiveDialer(apiKey string) LiveSessionDialer {
 
 func buildLiveSystemInstruction(meta SessionInitPayload) *genai.Content {
 	var b strings.Builder
-	b.WriteString(ai.BuildStaticPersonaSystemPrompt(ai.StyleBalanced, "", "voice"))
-	b.WriteString("\n### REGRAS DE DELEGAÇÃO NO MODO VOZ\n")
+	style := ai.PersonaStyle(strings.TrimSpace(meta.PersonaStyle))
+	if style == "" {
+		style = ai.StyleBalanced
+	}
+	b.WriteString(ai.BuildStaticPersonaSystemPrompt(style, "", "voice"))
+	b.WriteString("\n### REGRAS DE DELEGAÇÃO E CADÊNCIA GEMINI LIVE 2\n")
+	b.WriteString("Responda em turnos falados curtos e naturais (1 a 3 frases), sem pausas robóticas nem rodeios; aceite interrupções imediatamente.\n")
 	b.WriteString("Quando o usuário pedir ações pessoais, consultas nos dados dele ou qualquer integração — ")
 	b.WriteString("incluindo Gmail (ler, rascunhar ou enviar e-mails), WhatsApp (ler ou enviar mensagens), Finanças (saldo, gastos, cartões, faturas), ")
 	b.WriteString("GitHub (repositórios, PRs, issues, commits), Google Maps (rotas, trânsito, tempo de trajeto), pesquisa na web, ")
@@ -184,6 +189,11 @@ func (h *VoiceStreamHandler) runGeminiLiveSession(
 	readClientMsg func() (isBinary bool, data []byte, err error),
 	sendEvent func(VoiceServerEvent),
 ) error {
+	if h.aiSettingsRepo != nil && strings.TrimSpace(userID) != "" && strings.TrimSpace(meta.PersonaStyle) == "" {
+		if settings, err := h.aiSettingsRepo.GetSettings(userID); err == nil && settings != nil && strings.TrimSpace(settings.PersonaStyle) != "" {
+			meta.PersonaStyle = strings.TrimSpace(settings.PersonaStyle)
+		}
+	}
 	if h.liveDialer == nil {
 		return errors.New("live dialer não configurado")
 	}

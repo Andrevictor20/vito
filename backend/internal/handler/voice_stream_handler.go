@@ -35,6 +35,7 @@ type SessionInitPayload struct {
 	Mode          string `json:"mode,omitempty"`
 	ThreadID      string `json:"thread_id,omitempty"`
 	Voice         string `json:"voice,omitempty"`
+	PersonaStyle  string `json:"persona_style,omitempty"`
 	SampleRate    int    `json:"sample_rate,omitempty"`
 }
 
