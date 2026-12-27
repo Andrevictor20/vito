@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -14,8 +16,10 @@ import (
 	"github.com/andrevmp/vito/backend/internal/service/toolsets"
 )
 
-const investigativeProbeTimeout = 750 * time.Millisecond
-const maxProbeSnippetChars = 320
+const investigativeProbeTimeout = 800 * time.Millisecond
+const maxProbeSnippetChars = 360
+
+var reBRLAmount = regexp.MustCompile(`(?i)(?:r\$\s*)?(\d{1,3}(?:\.\d{3})*(?:,\d{2})?|\d+(?:\.\d{2})?)\s*(?:reais|conto|pilas)?`)
 
 // InvestigativeProbeResult reúne os sinais pré-coletados em leitura segura antes da resposta do LLM.
 type InvestigativeProbeResult struct {
@@ -103,7 +107,7 @@ func RunInvestigativeProbe(
 			if err != nil || execRes == nil || execRes.Status == "ERROR" || execRes.RequiresConfirmation {
 				return
 			}
-			snippet := compactProbeText(execRes.SummaryForLLM, maxProbeSnippetChars)
+			snippet := DistillToolOutputForLLM(execRes.SummaryForLLM, maxProbeSnippetChars)
 			if snippet != "" {
 				ch <- probeFinding{src: sourceName, text: snippet}
 			}
@@ -116,7 +120,70 @@ func RunInvestigativeProbe(
 	for item := range ch {
 		res.Findings = append(res.Findings, fmt.Sprintf("[%s] %s", item.src, item.text))
 	}
+	if mathHint := computePurchaseImpactHint(text, res.Findings); mathHint != "" {
+		res.Findings = append(res.Findings, mathHint)
+	}
 	return res
+}
+
+// computePurchaseImpactHint pré-calcula em Go o impacto de uma compra mencionada no texto contra o disponível/saldo coletado.
+func computePurchaseImpactHint(text string, findings []string) string {
+	low := strings.ToLower(text)
+	if !strings.Contains(low, "comprar") && !strings.Contains(low, "gastar") && !strings.Contains(low, "vale a pena") && !strings.Contains(low, "notebook") && !strings.Contains(low, "fone") {
+		return ""
+	}
+	amount := extractFirstAmountBRL(text)
+	if amount <= 0 {
+		return ""
+	}
+	var dailyAvail float64
+	for _, f := range findings {
+		if strings.HasPrefix(f, "[finance]") {
+			if idx := strings.Index(strings.ToLower(f), "disponível por dia: r$ "); idx >= 0 {
+				dailyAvail = parseBRLValue(f[idx+len("disponível por dia: r$ "):])
+			}
+		}
+	}
+	if dailyAvail <= 0 {
+		return ""
+	}
+	ratio := amount / dailyAvail
+	verdict := "dentro da folga diária"
+	if ratio > 3.0 {
+		verdict = fmt.Sprintf("pesado (equivale a %.1fx o disponível por dia) — avalie parcelar ou adiar", ratio)
+	} else if ratio > 1.2 {
+		verdict = fmt.Sprintf("impacto moderado (equivale a %.1fx o disponível por dia)", ratio)
+	}
+	return fmt.Sprintf("[pre_calculo_go] Compra analisada: R$ %.2f vs disponível por dia R$ %.2f → %s.", amount, dailyAvail, verdict)
+}
+
+func extractFirstAmountBRL(text string) float64 {
+	matches := reBRLAmount.FindAllStringSubmatch(text, -1)
+	for _, m := range matches {
+		if len(m) < 2 {
+			continue
+		}
+		v := parseBRLValue(m[1])
+		if v >= 10 {
+			return v
+		}
+	}
+	return 0
+}
+
+func parseBRLValue(s string) float64 {
+	clean := strings.TrimSpace(s)
+	if idx := strings.IndexAny(clean, " |,;\n"); idx > 0 && !strings.Contains(clean[:idx], ",") {
+		clean = clean[:idx]
+	}
+	clean = strings.ReplaceAll(clean, ".", "")
+	clean = strings.ReplaceAll(clean, ",", ".")
+	clean = strings.TrimRight(clean, " .,;")
+	v, err := strconv.ParseFloat(clean, 64)
+	if err != nil {
+		return 0
+	}
+	return v
 }
 
 type probeSpec struct {
@@ -169,10 +236,10 @@ func buildHumanProbeLabel(sources []string) string {
 		return ""
 	}
 	if len(labels) == 1 {
-		return "Dando uma olhada em " + labels[0] + "..."
+		return "Olhando " + labels[0] + "..."
 	}
 	last := labels[len(labels)-1]
-	return "Dando uma olhada em " + strings.Join(labels[:len(labels)-1], ", ") + " e " + last + "..."
+	return "Cruzando " + strings.Join(labels[:len(labels)-1], ", ") + " e " + last + "..."
 }
 
 func compactProbeText(s string, maxChars int) string {

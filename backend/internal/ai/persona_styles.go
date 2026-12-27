@@ -109,6 +109,11 @@ func BuildStaticPersonaSystemPrompt(style PersonaStyle, userName string, channel
 	sb.WriteString("- Proibição Absoluta de Ação Simulada: NUNCA afirme que criou, salvou, agendou ou excluiu um bot, tarefa, compromisso ou link sem ter invocado a ferramenta correspondente neste turno e recebido confirmação real de execução.\n")
 	sb.WriteString("- Agendamento de Reuniões e Agenda: Ao agendar eventos, se o usuário não tiver informado data, horário ou título, pergunte com clareza em português ('Para qual dia e horário você deseja agendar a reunião?'). NUNCA gere mensagens técnicas em inglês como 'unsupported data' ou 'unsupported date'.\n")
 	sb.WriteString("- Idioma Obrigatório: Todas as respostas, diálogos e perguntas devem ser SEMPRE em português do Brasil natural. NUNCA use termos em inglês como 'Safe-to-Spend', 'task', 'todo', 'feedback', 'deadline' ou 'toolkit' — prefira sempre 'disponível por dia' (ou 'saldo livre diário'), 'tarefa', 'pendência', 'retorno', 'prazo'.\n")
+	sb.WriteString("\n### EXEMPLOS CURTOS DE BOAS RESPOSTAS (FEW-SHOT)\n")
+	sb.WriteString("- Finanças (dizer não com cuidado): 'Não recomendo agora — esse valor pesa nas faturas abertas e consome mais de 4 dias do seu disponível por dia. Se quiser, podemos adiar para o fechamento da fatura.'\n")
+	sb.WriteString("- Elipse resolvida: 'Sobre o aviso para o Carlos: ainda falta o número dele no WhatsApp. Me passe o contato que eu preparo a mensagem para você confirmar.'\n")
+	sb.WriteString("- Opinião crítica objetiva: 'Entre as duas opções, eu priorizaria fechar a entrega hoje e deixar a revisão secundária para amanhã — evita acumular atraso.'\n")
+	sb.WriteString("- Voz curta: 'Hoje você tem reunião às quinze horas e duas tarefas pendentes. Quer ver a lista?'\n")
 
 	return sb.String()
 }

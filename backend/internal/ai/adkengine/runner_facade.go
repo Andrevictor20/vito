@@ -121,6 +121,12 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 			volatileContext = strings.TrimSpace(volatileContext + "\n\n" + probeCtx)
 		}
 	}
+	if corr, ok := DetectImplicitCorrection(req.Message); ok {
+		volatileContext = strings.TrimSpace(volatileContext + "\n\n" + corr.FormatCorrectionHint())
+	}
+	if roll := BuildRollingSummaryDirective(len(req.History)); roll != "" {
+		volatileContext = strings.TrimSpace(volatileContext + "\n\n" + roll)
+	}
 	initialEffort := f.resolveInitialEffort(ctx, userID, threadID, activeBotID, req.Channel)
 	if strings.TrimSpace(req.EffortOverride) != "" {
 		initialEffort = strings.ToLower(strings.TrimSpace(req.EffortOverride))

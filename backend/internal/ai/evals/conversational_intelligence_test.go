@@ -114,3 +114,20 @@ func TestPlano06_MiniLayaV2LatencyUnder1ms(t *testing.T) {
 	}
 	t.Logf("Mini-Laya v2 EvaluateTurn latência média: %.4f ms/op", avgMs)
 }
+
+func TestPlano06_DistillerImplicitCorrectionAndRollingSummary(t *testing.T) {
+	cleaned := adkengine.DistillToolOutputForLLM("Safe-to-Spend: R$ 304,29 id 123e4567-e89b-12d3-a456-426614174000 task pendente", 200)
+	if strings.Contains(cleaned, "Safe-to-Spend") || strings.Contains(cleaned, "123e4567") || strings.Contains(cleaned, " task ") {
+		t.Fatalf("destilador deixou ruído ou jargão: %q", cleaned)
+	}
+	if !strings.Contains(cleaned, "disponível por dia") || !strings.Contains(cleaned, "tarefa") {
+		t.Fatalf("destilador não traduziu termos corretamente: %q", cleaned)
+	}
+
+	if corr, ok := adkengine.DetectImplicitCorrection("fala mais curto por favor"); !ok || corr.Category != "estilo" {
+		t.Fatalf("esperava correção implícita de estilo, obteve ok=%v corr=%+v", ok, corr)
+	}
+	if roll := adkengine.BuildRollingSummaryDirective(10); roll == "" {
+		t.Fatalf("esperava diretriz de memória compactada para conversa com 10 turnos")
+	}
+}

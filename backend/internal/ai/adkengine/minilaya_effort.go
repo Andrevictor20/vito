@@ -38,7 +38,7 @@ func (c *MiniLayaEffortClassifier) Classify(text, channel string) (EffortDecisio
 		return EffortDecision{
 			Intent:               IntentAnalysis,
 			ThinkingBudget:       budget,
-			PreferReasoningModel: !isFastChannel && turnDec.AmbiguityScore >= 3.0,
+			PreferReasoningModel: !isFastChannel && (turnDec.AmbiguityScore >= 3.0 || turnDec.EffortTier == "deep_reasoning" || turnDec.ActionRisk == "external_or_financial"),
 			Source:               "minilaya_v2_investigate",
 		}, true
 	}
