@@ -260,6 +260,13 @@ func setupAgentSubsystem(
 		adkengine.SetEffortClassifier(adkengine.NewMiniLayaEffortClassifier(miniLayaEng))
 		log.Printf("⚡ [Mini-Laya Go] Motor System 1 carregado (%s)", miniLayaPath)
 	}
+	for _, sensoPath := range []string{"./data/models/vito_senso.bin", "./configs/models/vito_senso.bin", "/app/models/vito_senso.bin"} {
+		if sensoEng, sErr := minilaya.LoadSensoV3File(sensoPath); sErr == nil && sensoEng.Ready() {
+			adkengine.SetSensoEngine(sensoEng)
+			log.Printf("🧠 [Vito Senso v3] Motor neural MLP (0-CGO) carregado (%s)", sensoPath)
+			break
+		}
+	}
 
 	embedder := aimemory.BuildGenaiEmbedder(cfg.GeminiAPIKey)
 	sqliteMemorySvc := aimemory.NewSQLiteMemoryService(memoryRepo, memRepo, embedder)

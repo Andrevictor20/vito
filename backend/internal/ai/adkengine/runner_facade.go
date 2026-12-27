@@ -127,6 +127,10 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 	if roll := BuildRollingSummaryDirective(len(req.History)); roll != "" {
 		volatileContext = strings.TrimSpace(volatileContext + "\n\n" + roll)
 	}
+	sensoDec, sensoHint := EvaluateAndFormatSensoV3(req)
+	if sensoHint != "" {
+		volatileContext = strings.TrimSpace(volatileContext + "\n\n" + sensoHint)
+	}
 	initialEffort := f.resolveInitialEffort(ctx, userID, threadID, activeBotID, req.Channel)
 	if strings.TrimSpace(req.EffortOverride) != "" {
 		initialEffort = strings.ToLower(strings.TrimSpace(req.EffortOverride))
@@ -150,7 +154,7 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 		FocusMode:       req.FocusMode,
 		UserLocation:    req.UserLocation,
 		Effort:          initialEffort,
-		PreferReasoning: effortDecision.PreferReasoningModel || strings.EqualFold(initialEffort, "high"),
+		PreferReasoning: effortDecision.PreferReasoningModel || strings.EqualFold(initialEffort, "high") || sensoDec.FrustrationRepair || sensoDec.ModelTier == "reasoning",
 		OnDelta:         onDelta,
 	}
 	runCtx := WithTurnExecutionMeta(ctx, meta)

@@ -1,0 +1,258 @@
+[
+  {
+    "text": "tudo certo por aí?",
+    "channel": "app_mobile",
+    "ctx": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "heads": {
+      "needs_web_search": {
+        "label": "no",
+        "conf": 0.999525
+      },
+      "memory_worthiness": {
+        "label": "no",
+        "conf": 0.99611
+      },
+      "frustration_repair": {
+        "label": "no",
+        "conf": 0.999849
+      },
+      "model_tier": {
+        "label": "fast",
+        "conf": 0.997804
+      }
+    }
+  },
+  {
+    "text": "não era isso que eu pedi",
+    "channel": "whatsapp",
+    "ctx": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.5
+    ],
+    "heads": {
+      "needs_web_search": {
+        "label": "no",
+        "conf": 0.999615
+      },
+      "memory_worthiness": {
+        "label": "no",
+        "conf": 0.996475
+      },
+      "frustration_repair": {
+        "label": "yes",
+        "conf": 0.997169
+      },
+      "model_tier": {
+        "label": "reasoning",
+        "conf": 0.997837
+      }
+    }
+  },
+  {
+    "text": "quanto sobra?",
+    "channel": "whatsapp",
+    "ctx": [
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "heads": {
+      "needs_web_search": {
+        "label": "no",
+        "conf": 0.996394
+      },
+      "memory_worthiness": {
+        "label": "no",
+        "conf": 0.999995
+      },
+      "frustration_repair": {
+        "label": "no",
+        "conf": 0.999967
+      },
+      "model_tier": {
+        "label": "balanced",
+        "conf": 0.999924
+      }
+    }
+  },
+  {
+    "text": "que horas são?",
+    "channel": "app_desktop",
+    "ctx": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "heads": {
+      "needs_web_search": {
+        "label": "no",
+        "conf": 0.992889
+      },
+      "memory_worthiness": {
+        "label": "no",
+        "conf": 0.999439
+      },
+      "frustration_repair": {
+        "label": "no",
+        "conf": 0.99972
+      },
+      "model_tier": {
+        "label": "fast",
+        "conf": 0.98049
+      }
+    }
+  },
+  {
+    "text": "novidade do gemini hoje",
+    "channel": "app_desktop",
+    "ctx": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "heads": {
+      "needs_web_search": {
+        "label": "yes",
+        "conf": 0.998401
+      },
+      "memory_worthiness": {
+        "label": "no",
+        "conf": 0.99987
+      },
+      "frustration_repair": {
+        "label": "no",
+        "conf": 0.99982
+      },
+      "model_tier": {
+        "label": "balanced",
+        "conf": 0.998579
+      }
+    }
+  },
+  {
+    "text": "oi, tudo bem?",
+    "channel": "app_mobile",
+    "ctx": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "heads": {
+      "needs_web_search": {
+        "label": "no",
+        "conf": 0.998878
+      },
+      "memory_worthiness": {
+        "label": "no",
+        "conf": 0.999569
+      },
+      "frustration_repair": {
+        "label": "no",
+        "conf": 0.999771
+      },
+      "model_tier": {
+        "label": "fast",
+        "conf": 0.995957
+      }
+    }
+  },
+  {
+    "text": "para de falar isso",
+    "channel": "app_desktop",
+    "ctx": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.5
+    ],
+    "heads": {
+      "needs_web_search": {
+        "label": "no",
+        "conf": 0.999326
+      },
+      "memory_worthiness": {
+        "label": "no",
+        "conf": 0.992992
+      },
+      "frustration_repair": {
+        "label": "yes",
+        "conf": 0.993722
+      },
+      "model_tier": {
+        "label": "reasoning",
+        "conf": 0.994274
+      }
+    }
+  },
+  {
+    "text": "como tá o trânsito agora na paulista",
+    "channel": "app_mobile",
+    "ctx": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "heads": {
+      "needs_web_search": {
+        "label": "yes",
+        "conf": 0.997663
+      },
+      "memory_worthiness": {
+        "label": "no",
+        "conf": 1.0
+      },
+      "frustration_repair": {
+        "label": "no",
+        "conf": 0.999995
+      },
+      "model_tier": {
+        "label": "balanced",
+        "conf": 0.999485
+      }
+    }
+  }
+]
