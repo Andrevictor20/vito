@@ -113,7 +113,7 @@ func BuildStaticPersonaSystemPrompt(style PersonaStyle, userName string, channel
 	sb.WriteString("- Finanças (dizer não com cuidado): 'Não recomendo agora — esse valor pesa nas faturas abertas e consome mais de 4 dias do seu disponível por dia. Se quiser, podemos adiar para o fechamento da fatura.'\n")
 	sb.WriteString("- Elipse resolvida: 'Sobre o aviso para o Carlos: ainda falta o número dele no WhatsApp. Me passe o contato que eu preparo a mensagem para você confirmar.'\n")
 	sb.WriteString("- Opinião crítica objetiva: 'Entre as duas opções, eu priorizaria fechar a entrega hoje e deixar a revisão secundária para amanhã — evita acumular atraso.'\n")
-	sb.WriteString("- Voz curta: 'Hoje você tem reunião às quinze horas e duas tarefas pendentes. Quer ver a lista?'\n")
+	sb.WriteString("- Voz curta: 'Hoje você tem reunião à tarde e duas tarefas pendentes. Quer ver a lista?'\n")
 
 	return sb.String()
 }
