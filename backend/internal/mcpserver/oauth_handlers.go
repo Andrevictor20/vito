@@ -125,7 +125,7 @@ func (s *Server) handleOAuthAuthorizeGET(w http.ResponseWriter, r *http.Request)
 		httpx.WriteJSONError(w, http.StatusBadRequest, "parâmetros OAuth/PKCE inválidos")
 		return
 	}
-	renderConsentHTML(w, client.ClientName, clientID, redirectURI, state, challenge, method, "")
+	renderConsentHTML(w, s.baseURL(r), client.ClientName, clientID, redirectURI, state, challenge, method, q.Get("token"), q.Get("access_token"), s.cfg.AuthSvc, "")
 }
 
 func (s *Server) handleOAuthAuthorizePOST(w http.ResponseWriter, r *http.Request) {
@@ -138,6 +138,7 @@ func (s *Server) handleOAuthAuthorizePOST(w http.ResponseWriter, r *http.Request
 	state := r.FormValue("state")
 	challenge := r.FormValue("code_challenge")
 	method := r.FormValue("code_challenge_method")
+	vitoToken := strings.TrimSpace(r.FormValue("vito_token"))
 	email := strings.TrimSpace(r.FormValue("email"))
 	password := r.FormValue("password")
 	scopes := r.Form["scope"]
@@ -151,14 +152,25 @@ func (s *Server) handleOAuthAuthorizePOST(w http.ResponseWriter, r *http.Request
 		httpx.WriteJSONError(w, http.StatusServiceUnavailable, "serviço de autenticação indisponível")
 		return
 	}
-	loginUser, _, loginErr := s.cfg.AuthSvc.Login(email, password)
-	if loginErr != nil || loginUser == nil {
-		renderConsentHTML(w, client.ClientName, clientID, redirectURI, state, challenge, method, "E-mail ou senha inválidos.")
-		return
+	var userID string
+	if vitoToken != "" {
+		claims, vErr := s.cfg.AuthSvc.ValidateToken(vitoToken)
+		if vErr != nil || claims == nil || claims.UserID == "" {
+			renderConsentHTML(w, s.baseURL(r), client.ClientName, clientID, redirectURI, state, challenge, method, "", "", s.cfg.AuthSvc, "Sessão Google expirada. Entre novamente.")
+			return
+		}
+		userID = claims.UserID
+	} else {
+		loginUser, _, loginErr := s.cfg.AuthSvc.Login(email, password)
+		if loginErr != nil || loginUser == nil {
+			renderConsentHTML(w, s.baseURL(r), client.ClientName, clientID, redirectURI, state, challenge, method, "", "", s.cfg.AuthSvc, "E-mail ou senha inválidos.")
+			return
+		}
+		userID = loginUser.ID
 	}
-	code, err := s.oauth.CreateAuthCode(clientID, loginUser.ID, redirectURI, scopes, challenge, method)
+	code, err := s.oauth.CreateAuthCode(clientID, userID, redirectURI, scopes, challenge, method)
 	if err != nil {
-		renderConsentHTML(w, client.ClientName, clientID, redirectURI, state, challenge, method, "Falha ao gerar código de autorização.")
+		renderConsentHTML(w, s.baseURL(r), client.ClientName, clientID, redirectURI, state, challenge, method, vitoToken, "", s.cfg.AuthSvc, "Falha ao gerar código de autorização.")
 		return
 	}
 	sep := "?"
@@ -245,25 +257,61 @@ func (s *Server) handleRevokeConnection(w http.ResponseWriter, r *http.Request) 
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"revoked": true, "id": id})
 }
 
-func renderConsentHTML(w http.ResponseWriter, clientName, clientID, redirectURI, state, challenge, method, errMsg string) {
+func renderConsentHTML(w http.ResponseWriter, baseURL, clientName, clientID, redirectURI, state, challenge, method, tokenParam, accessTokenParam string, authSvc *service.AuthService, errMsg string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	vitoToken := strings.TrimSpace(tokenParam)
+	if vitoToken == "" {
+		vitoToken = strings.TrimSpace(accessTokenParam)
+	}
+	signedInEmail := ""
+	if vitoToken != "" && authSvc != nil {
+		if claims, err := authSvc.ValidateToken(vitoToken); err == nil && claims != nil {
+			signedInEmail = claims.Email
+			if signedInEmail == "" {
+				signedInEmail = "Conta Google conectada"
+			}
+		} else {
+			vitoToken = ""
+		}
+	}
+
+	selfParams := url.Values{
+		"client_id":             {clientID},
+		"redirect_uri":          {redirectURI},
+		"state":                 {state},
+		"code_challenge":        {challenge},
+		"code_challenge_method": {method},
+	}
+	returnTo := baseURL + "/oauth/authorize?" + selfParams.Encode()
+	googleStartURL := baseURL + "/api/v1/auth/google/start?mode=login&device_name=Vito+MCP&redirect_scheme=" + url.QueryEscape(returnTo)
+
 	errBlock := ""
 	if errMsg != "" {
 		errBlock = fmt.Sprintf(`<p style="color:#ef4444;font-size:14px;margin:0 0 12px">%s</p>`, html.EscapeString(errMsg))
 	}
+
+	authBlock := ""
+	if signedInEmail != "" {
+		authBlock = fmt.Sprintf(`<input type="hidden" name="vito_token" value="%s"><div style="padding:10px 12px;border-radius:10px;background:#09090b;border:1px solid #27272a;font-size:13px;margin-bottom:12px;color:#4ade80">Logado como %s</div>`,
+			html.EscapeString(vitoToken), html.EscapeString(signedInEmail))
+	} else {
+		authBlock = fmt.Sprintf(`<a href="%s" style="display:flex;align-items:center;justify-content:center;gap:8px;width:100%%;box-sizing:border-box;padding:11px;border-radius:10px;background:#fff;color:#000;font-weight:600;text-decoration:none;font-size:14px;margin-bottom:12px">Entrar com Google</a>
+<div style="text-align:center;font-size:11px;color:#71717a;margin:6px 0 10px">ou entre com e-mail e senha</div>
+<input type="email" name="email" placeholder="E-mail da conta Vito" required>
+<input type="password" name="password" placeholder="Senha" required>`, html.EscapeString(googleStartURL))
+	}
+
 	htmlBody := fmt.Sprintf(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Autorizar %s — Vito MCP</title>
 <style>body{font-family:system-ui,-apple-system,sans-serif;background:#0a0a0a;color:#f4f4f5;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:16px}
 .card{background:#18181b;border:1px solid #27272a;border-radius:16px;padding:24px;max-width:400px;width:100%%}
 input[type=email],input[type=password]{width:100%%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid #3f3f46;background:#09090b;color:#fff;margin-bottom:10px}
 label.sc{display:flex;align-items:center;gap:8px;font-size:13px;margin:6px 0;color:#d4d4d8}
-button{width:100%%;padding:12px;border:0;border-radius:10px;background:#fff;color:#000;font-weight:600;cursor:pointer;margin-top:12px}</style></head>
+button{width:100%%;padding:12px;border:0;border-radius:10px;background:#22c55e;color:#052e16;font-weight:700;cursor:pointer;margin-top:12px}</style></head>
 <body><form class="card" method="POST" action="/oauth/authorize">
 <h2 style="margin:0 0 6px;font-size:20px">Autorizar %s</h2>
-<p style="margin:0 0 16px;font-size:13px;color:#a1a1aa">Entre com sua conta Vito e escolha as permissões do agente.</p>%s
+<p style="margin:0 0 16px;font-size:13px;color:#a1a1aa">Conecte sua conta Vito e escolha as permissões do agente.</p>%s
 <input type="hidden" name="client_id" value="%s"><input type="hidden" name="redirect_uri" value="%s">
-<input type="hidden" name="state" value="%s"><input type="hidden" name="code_challenge" value="%s"><input type="hidden" name="code_challenge_method" value="%s">
-<input type="email" name="email" placeholder="E-mail da conta Vito" required>
-<input type="password" name="password" placeholder="Senha" required>
+<input type="hidden" name="state" value="%s"><input type="hidden" name="code_challenge" value="%s"><input type="hidden" name="code_challenge_method" value="%s">%s
 <div style="margin:10px 0"><strong style="font-size:12px;color:#a1a1aa">ESCOPOS</strong>
 <label class="sc"><input type="checkbox" name="scope" value="chat" checked> Conversar (chat)</label>
 <label class="sc"><input type="checkbox" name="scope" value="inspect:ai" checked> Inspecionar IA (inspect:ai)</label>
@@ -273,7 +321,7 @@ button{width:100%%;padding:12px;border:0;border-radius:10px;background:#fff;colo
 </div><button type="submit">Autorizar conexão</button></form></body></html>`,
 		html.EscapeString(clientName), html.EscapeString(clientName), errBlock,
 		html.EscapeString(clientID), html.EscapeString(redirectURI), html.EscapeString(state),
-		html.EscapeString(challenge), html.EscapeString(method))
+		html.EscapeString(challenge), html.EscapeString(method), authBlock)
 	_, _ = w.Write([]byte(htmlBody))
 }
 
