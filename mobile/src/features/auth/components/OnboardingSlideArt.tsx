@@ -11,7 +11,7 @@ import { LinearGradient } from 'expo-linear-gradient'
 import type { LoginPalette } from '../utils/loginPalette'
 import { VitoGlassSurface } from '../../../components/glass'
 import { MascotVectorRig } from '../../../components/mascot/MascotVectorRig'
-import { Bar, EnterItem, Floaty, TaskRow, usePulse } from './onboardingArtParts'
+import { EnterItem, Floaty, usePulse } from './onboardingArtParts'
 import {
   ONBOARDING_FLOAT_MS,
   ONBOARDING_GLOW_FLOAT_MS,
@@ -24,8 +24,6 @@ export interface OnboardingSlideArtProps {
   reduceMotion: boolean
   palette: LoginPalette
 }
-
-const FIN_BARS = [40, 62, 48, 78, 55, 92, 70]
 
 /**
  * Artes animadas dos 4 slides do Onboarding (#vonb) em paridade com Vito-telas-atualizadas.html.
@@ -68,8 +66,8 @@ export const OnboardingSlideArt: React.FC<OnboardingSlideArtProps> = ({
         </Floaty>
         <MascotVectorRig size={210} state="gentleman" animated={!reduceMotion && active} />
         {pill('Agenda', styles.pillLeft, 0)}
-        {pill('Tarefas', styles.pillRight, 1.3 / 4)}
-        {pill('Finanças', styles.pillBottom, 2.4 / 4)}
+        {pill('Gmail', styles.pillRight, 1.3 / 4)}
+        {pill('Chat', styles.pillBottom, 2.4 / 4)}
       </View>
     )
   }
@@ -79,24 +77,32 @@ export const OnboardingSlideArt: React.FC<OnboardingSlideArtProps> = ({
       <View style={styles.stack}>
         <EnterItem {...E(0)}>
           <View style={[styles.eventCard, { backgroundColor: palette.blueBg, borderLeftColor: palette.blue }]}>
-            <Text style={[styles.evTime, { color: palette.muted }]}>08:00</Text>
-            <Text style={[styles.evTitle, { color: palette.ink }]}>Visita técnica à Vale</Text>
-            <Text style={[styles.evMeta, { color: palette.muted }]}>5 participantes confirmaram</Text>
+            <Text style={[styles.evTime, { color: palette.muted }]}>FONTE 1 · SOMENTE LEITURA</Text>
+            <Text style={[styles.evTitle, { color: palette.ink }]}>Google Agenda</Text>
+            <Text style={[styles.evMeta, { color: palette.muted }]}>Últimos 7 dias sincronizados</Text>
           </View>
         </EnterItem>
         <EnterItem {...E(1)}>
           <View style={[styles.eventCard, { backgroundColor: palette.purpleBg, borderLeftColor: palette.purple }]}>
-            <Text style={[styles.evTime, { color: palette.muted }]}>14:30</Text>
-            <Text style={[styles.evTitle, { color: palette.ink }]}>Reunião de sprint</Text>
-            <Text style={[styles.evMeta, { color: palette.muted }]}>Horário sugerido pelo Vito</Text>
+            <Text style={[styles.evTime, { color: palette.muted }]}>FONTE 2 · PRIORITÁRIOS</Text>
+            <Text style={[styles.evTitle, { color: palette.ink }]}>Gmail</Text>
+            <Text style={[styles.evMeta, { color: palette.muted }]}>Apenas e-mails importantes</Text>
           </View>
         </EnterItem>
         <EnterItem {...E(2)}>
-          <TaskRow active={active} reduceMotion={reduceMotion} palette={palette} />
+          <VitoGlassSurface variant="card" borderRadius={16} style={styles.botRow}>
+            <View style={[styles.botIconBox, { backgroundColor: palette.greenBg }]}>
+              <Animated.View style={[styles.botDot, { backgroundColor: palette.acc }, pulse]} />
+            </View>
+            <View style={styles.botBody}>
+              <Text style={[styles.botTitle, { color: palette.ink }]} numberOfLines={1}>+45 integrações no chat</Text>
+              <Text style={[styles.botSub, { color: palette.muted }]} numberOfLines={1}>Conecte só quando precisar</Text>
+            </View>
+          </VitoGlassSurface>
         </EnterItem>
         <EnterItem {...E(3)} style={styles.sayWrap}>
           <View style={[styles.sayBubble, { backgroundColor: palette.ink }]}>
-            <Text style={[styles.sayText, { color: palette.bg }]}>“Agende a visita na sexta às 8h”</Text>
+            <Text style={[styles.sayText, { color: palette.bg }]}>Pronto em 20s — ou pule e explore</Text>
           </View>
         </EnterItem>
       </View>
@@ -104,43 +110,60 @@ export const OnboardingSlideArt: React.FC<OnboardingSlideArtProps> = ({
   }
 
   if (slideIndex === 2) {
+    const feedCards = [
+      {
+        tag: 'AGENDA',
+        title: 'Preparei seu próximo compromisso',
+        meta: 'Resumo dos últimos 7 dias pronto',
+        cta: 'Ver resumo',
+        accent: palette.blue,
+        bg: palette.blueBg,
+      },
+      {
+        tag: 'AÇÃO RÁPIDA',
+        title: 'Pendência prioritária detectada',
+        meta: 'Resolva em 1 toque direto no Feed',
+        cta: 'Resolver',
+        accent: palette.acc,
+        bg: palette.greenBg,
+      },
+    ]
     return (
-      <EnterItem active={active} reduceMotion={reduceMotion} style={styles.finWrap}>
-        <VitoGlassSurface variant="card" borderRadius={22} style={styles.finCard}>
-          <Text style={[styles.finLabel, { color: palette.muted }]}>Saldo conectado</Text>
-          <Text style={[styles.finBal, { color: palette.ink }]}>
-            R$ 4.280<Text style={{ fontSize: 20, color: palette.muted }}>,50</Text>
-          </Text>
-          <View style={styles.barsRow}>
-            {FIN_BARS.map((pct, idx) => (
-              <Bar
-                key={idx}
-                active={active}
-                reduceMotion={reduceMotion}
-                idx={idx}
-                pct={pct}
-                color={idx === 5 ? palette.blue : palette.finBarBg}
-              />
-            ))}
-          </View>
-          <View style={styles.bankRow}>
+      <View style={styles.stack}>
+        {feedCards.map((c, idx) => (
+          <EnterItem key={c.tag} {...E(idx)}>
+            <VitoGlassSurface variant="card" borderRadius={20} style={styles.finCard}>
+              <View style={styles.bankRow}>
+                <Animated.View style={[styles.bankDot, { backgroundColor: c.accent }, pulse]} />
+                <Text style={[styles.evTime, { color: palette.muted }]}>{c.tag}</Text>
+              </View>
+              <Text style={[styles.evTitle, { color: palette.ink, marginTop: 6 }]}>{c.title}</Text>
+              <Text style={[styles.evMeta, { color: palette.muted, marginBottom: 10 }]}>{c.meta}</Text>
+              <View style={[styles.botCta, { backgroundColor: idx === 0 ? palette.ink : c.bg, alignSelf: 'flex-start' }]}>
+                <Text style={[styles.botCtaText, { color: idx === 0 ? palette.bg : palette.ink }]}>{c.cta}</Text>
+              </View>
+            </VitoGlassSurface>
+          </EnterItem>
+        ))}
+        <EnterItem {...E(2)}>
+          <View style={[styles.bankRow, { justifyContent: 'center', marginTop: 2 }]}>
             <Animated.View style={[styles.bankDot, { backgroundColor: palette.acc }, pulse]} />
-            <Text style={[styles.bankText, { color: palette.ink }]}>Open Finance · 3 contas conectadas</Text>
+            <Text style={[styles.bankText, { color: palette.ink }]}>2 cards reais prontos antes do 1º comando</Text>
           </View>
-        </VitoGlassSurface>
-      </EnterItem>
+        </EnterItem>
+      </View>
     )
   }
 
-  const bots = [
-    { title: 'Fatura do cartão', sub: 'Vence em 3 dias', color: palette.orange, bg: palette.orangeBg, cta: 'Aprovar', primary: true },
-    { title: 'Radar de e-mails', sub: '2 mensagens importantes', color: palette.blue, bg: palette.blueBg, cta: 'Ver', primary: false },
-    { title: 'Visita técnica', sub: 'Votação confirmada', color: palette.acc, bg: palette.greenBg, cta: 'Ver', primary: false },
+  const memories = [
+    { title: 'Tarefas padrão: Linear', sub: 'Roteamento aprendido', color: palette.blue, bg: palette.blueBg, cta: 'Editar', primary: false },
+    { title: 'Pix Alvimar: Família', sub: 'Regra financeira ativa', color: palette.acc, bg: palette.greenBg, cta: 'Esquecer', primary: false },
+    { title: 'Evento criado · Desfazer (10s)', sub: 'Ou fale “desfaz isso” na voz', color: palette.orange, bg: palette.orangeBg, cta: 'Desfazer', primary: true },
   ]
 
   return (
     <View style={styles.stack}>
-      {bots.map((b, i) => (
+      {memories.map((b, i) => (
         <EnterItem key={b.title} {...E(i)}>
           <VitoGlassSurface variant="card" borderRadius={18} style={styles.botRow}>
             <View style={[styles.botIconBox, { backgroundColor: b.bg }]}>
