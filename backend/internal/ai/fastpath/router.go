@@ -59,9 +59,9 @@ func (r *Router) TryHandle(
 		return nil, false
 	}
 
-	// Trava dura anti-falso-positivo (ML-01 / MLY-06): negação, análise, multi-etapa ou anáfora contextual sempre vão para o ADK.
+	// Trava dura anti-falso-positivo (ML-01 / MLY-06): negação, análise, multi-etapa, anáfora ou integração externa sempre vão para o ADK.
 	feats := minilaya.ExtractFeaturesPTBR(msg, req.Channel)
-	if feats[0] > 0 || feats[14] > 0 || feats[15] > 0 || HasContextualReference(msg) {
+	if feats[0] > 0 || feats[14] > 0 || feats[15] > 0 || HasContextualReference(msg) || HasExternalIntegrationMention(msg) {
 		return nil, false
 	}
 	if !matchesRouteDomainGuard(choice.Label, msg, feats) {
@@ -174,6 +174,30 @@ func HasContextualReference(msg string) bool {
 	padded := " " + strings.Join(strings.Fields(cleaned), " ") + " "
 	for _, cue := range contextualRefCues {
 		if strings.Contains(padded, cue) {
+			return true
+		}
+	}
+	return false
+}
+
+var externalIntegrationCues = []string{
+	"github", "gitlab", "notion", "linear", "trello", "slack", "gmail", "outlook",
+	"google meet", "circleback", "fathom", "jira", "figma", "miro", "canva",
+	"google drive", "google docs", "google sheets", "google slides",
+	"linkedin", "reddit", "youtube", "repositório", "repositorio", "pull request", "prs",
+}
+
+// HasExternalIntegrationMention evita que o Fast-Path local sequestre pedidos para integrações externas (Composio/Hub).
+func HasExternalIntegrationMention(msg string) bool {
+	cleaned := strings.ToLower(strings.TrimSpace(msg))
+	cleaned = strings.NewReplacer("?", " ", "!", " ", ".", " ", ",", " ", "/", " ").Replace(cleaned)
+	padded := " " + strings.Join(strings.Fields(cleaned), " ") + " "
+	for _, cue := range externalIntegrationCues {
+		if strings.Contains(cue, " ") {
+			if strings.Contains(padded, cue) {
+				return true
+			}
+		} else if strings.Contains(padded, " "+cue+" ") {
 			return true
 		}
 	}

@@ -129,6 +129,8 @@ func TestMLY06_HardNegativesAndAmbiguousFallBackToADK(t *testing.T) {
 		{UserID: "u1", Channel: "app_mobile", Message: "Compara esses dois"},
 		{UserID: "u1", Channel: "app_mobile", Message: "Quais os principais pontos da reunião?"},
 		{UserID: "u1", Channel: "app_mobile", Message: "E os itens de ação dela?"},
+		{UserID: "u1", Channel: "app_mobile", Message: "lista meus últimos repositórios ou PRs no GitHub"},
+		{UserID: "u1", Channel: "app_mobile", Message: "tenho alguma nota recente no Notion ou tarefa pendente no Linear/Trello?"},
 	}
 
 	if !fastpath.HasContextualReference("Quais os principais pontos da reunião?") {
