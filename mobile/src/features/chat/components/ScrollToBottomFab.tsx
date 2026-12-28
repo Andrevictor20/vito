@@ -1,10 +1,8 @@
 import React from 'react';
-import { StyleSheet, TouchableOpacity } from 'react-native';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../../../context/ThemeContext';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
-import { getFloatingSurfaceShadow } from '../../../theme/surfaces';
 import { hapticFeedback } from '../../../theme/motion';
-import { VitoGlassSurface } from '../../../components/glass';
 
 export interface ScrollToBottomFabProps {
   visible: boolean;
@@ -17,14 +15,15 @@ export const ScrollToBottomFab: React.FC<ScrollToBottomFabProps> = ({
   bottomOffset,
   onPress,
 }) => {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   if (!visible) return null;
 
   return (
-    <VitoGlassSurface
-      variant="chip"
-      borderRadius={18}
-      style={[styles.btn, getFloatingSurfaceShadow(isDark), { bottom: bottomOffset }]}
+    <View
+      style={[
+        styles.btn,
+        { backgroundColor: colors.bg, borderColor: colors.line, bottom: bottomOffset },
+      ]}
     >
       <TouchableOpacity
         onPress={() => {
@@ -37,7 +36,7 @@ export const ScrollToBottomFab: React.FC<ScrollToBottomFabProps> = ({
       >
         <ProtoUiIcon name="arrow-downward" size={18} color={colors.ink} />
       </TouchableOpacity>
-    </VitoGlassSurface>
+    </View>
   );
 };
 
@@ -47,6 +46,8 @@ const styles = StyleSheet.create({
     right: 16,
     width: 36,
     height: 36,
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
     zIndex: 10,
   },
   hit: {

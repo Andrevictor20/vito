@@ -3,7 +3,6 @@ import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Scroll
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { BrandLogo } from '../../../icons/IconRegistry';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AmbientGlassWash, VitoGlassSurface } from '../../../components/glass';
 import { PressableScale } from '../../../theme/vitoMotion';
 import { useTheme } from '../../../context/ThemeContext';
 import { getCenteredContentStyle, useResponsiveLayout } from '../../../utils/device/responsiveLayout';
@@ -253,16 +252,25 @@ export const PluggyConnectModal: React.FC<PluggyConnectModalProps> = ({
           },
         ]}
       >
-        <AmbientGlassWash />
         <View style={[styles.ftop, getCenteredContentStyle(layout)]}>
           <PressableScale
             onPress={onClose}
             accessibilityRole="button"
             accessibilityLabel="Fechar"
           >
-            <VitoGlassSurface variant="chip" borderRadius={21} style={styles.closeCircle}>
+            <View
+              style={[
+                styles.closeCircle,
+                {
+                  borderRadius: 21,
+                  borderWidth: StyleSheet.hairlineWidth,
+                  borderColor: colors.hairline,
+                  backgroundColor: colors.bg,
+                },
+              ]}
+            >
               <ProtoUiIcon name="close" size={20} color={colors.ink} />
-            </VitoGlassSurface>
+            </View>
           </PressableScale>
           <Text style={[styles.contextLabel, { color: colors.muted }]}>{contextLabel}</Text>
         </View>
@@ -294,7 +302,18 @@ export const PluggyConnectModal: React.FC<PluggyConnectModalProps> = ({
                   const knownBanks = ['Nubank', 'Itaú', 'Inter', 'Banco do Brasil', 'Bradesco', 'Santander', 'C6 Bank', 'Caixa'];
                   const logoName = knownBanks.find((b) => displayName.includes(b));
                   return (
-                    <VitoGlassSurface key={item.id} variant="card" borderRadius={20} style={styles.connCard}>
+                    <View
+                      key={item.id}
+                      style={[
+                        styles.connCard,
+                        {
+                          borderRadius: 20,
+                          borderWidth: StyleSheet.hairlineWidth,
+                          borderColor: colors.hairline,
+                          backgroundColor: colors.bg,
+                        },
+                      ]}
+                    >
                       <View style={{ marginRight: 12 }}>
                         {logoName ? (
                           <BrandLogo group="bank" id={logoName} size={22} color={colors.ink} />
@@ -338,7 +357,7 @@ export const PluggyConnectModal: React.FC<PluggyConnectModalProps> = ({
                       >
                         <ProtoUiIcon name="delete-outline" size={22} color={colors.red} />
                       </PressableScale>
-                    </VitoGlassSurface>
+                    </View>
                   );
                 })
               )}
@@ -376,7 +395,7 @@ const styles = StyleSheet.create({
   connCard: { flexDirection: 'row', alignItems: 'center', padding: 14, marginBottom: 8 },
   connName: { fontSize: 14.5, fontWeight: '600' },
   connStatus: { fontSize: 12, fontWeight: '600', marginTop: 2 },
-  reconnectBtn: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1, marginRight: 4 },
+  reconnectBtn: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, marginRight: 4 },
   reconnectText: { fontSize: 12, fontWeight: '700' },
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 });

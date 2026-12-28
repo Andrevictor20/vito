@@ -9,11 +9,7 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { SubScreenHeader } from '../../../components/common/Header';
-import {
-  AmbientGlassWash,
-  LiquidSegmentedControl,
-  VitoGlassSurface,
-} from '../../../components/glass';
+import { VitoOrgControl } from '../../../components/ui/VitoOrgControl';
 import { VitoSwitch } from '../../../components/ui/VitoSwitch';
 import { useTheme } from '../../../context/ThemeContext';
 import { getCenteredContentStyle, useResponsiveLayout } from '../../../utils/device/responsiveLayout';
@@ -21,9 +17,9 @@ import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { navigateToScreen } from '../../../navigation/screensNav';
 import { api } from '../../../services/api';
 import { hapticFeedback } from '../../../theme/motion';
+import { v6Radii } from '../../../theme/tokens';
 import { PressableScale } from '../../../theme/vitoMotion';
 import type { AutonomyMode } from '../../../types';
-import { withHexAlpha } from '../../finance/utils/financeHelpers';
 
 const PERSONAS = [
   { id: 'balanced', label: 'Equilibrado', sub: 'Claro, cordial e objetivo (padrão)' },
@@ -37,7 +33,7 @@ export const BehaviorScreen: React.FC = () => {
   const { colors } = useTheme();
   const layout = useResponsiveLayout();
   const navigation = useNavigation();
-  const [autMode, setAutMode] = useState<'assisted' | 'proactive'>('assisted');
+  const [autMode, setAutMode] = useState<'assisted' | 'balanced' | 'autonomous'>('assisted');
   const [focusBlocks, setFocusBlocks] = useState(true);
   const [personaStyle, setPersonaStyle] = useState('balanced');
   const [voiceLabel, setVoiceLabel] = useState('Feminina');
@@ -52,7 +48,8 @@ export const BehaviorScreen: React.FC = () => {
     api
       .getAISettings()
       .then((s) => {
-        if (s?.autonomy_mode === 'proactive' || s?.autonomy_mode === 'autonomous') setAutMode('proactive');
+        if (s?.autonomy_mode === 'autonomous') setAutMode('autonomous');
+        else if (s?.autonomy_mode === 'proactive') setAutMode('balanced');
         else if (s?.autonomy_mode) setAutMode('assisted');
         if (typeof s?.auto_focus_blocks === 'boolean') setFocusBlocks(s.auto_focus_blocks);
         if (s?.persona_style) setPersonaStyle(s.persona_style);
@@ -65,14 +62,20 @@ export const BehaviorScreen: React.FC = () => {
       });
   }, []);
 
-  const handleAutonomy = async (next: 'assisted' | 'proactive') => {
+  const handleAutonomy = async (next: 'assisted' | 'balanced' | 'autonomous') => {
     const prev = autMode;
     hapticFeedback.selection();
     setAutMode(next);
-    const mode: AutonomyMode = next === 'proactive' ? 'proactive' : 'assisted';
+    const mode: AutonomyMode =
+      next === 'autonomous' ? 'autonomous' : next === 'balanced' ? 'proactive' : 'assisted';
     try {
       await api.updateAISettings({ autonomy_mode: mode });
-      showToast(next === 'proactive' ? 'Modo Proativo ativado' : 'Modo Assistido ativado');
+      const labels = {
+        assisted: 'Modo Assistido ativado',
+        balanced: 'Modo Equilibrado ativado',
+        autonomous: 'Modo Autônomo ativado',
+      };
+      showToast(labels[next]);
     } catch {
       setAutMode(prev);
       showToast('Falha ao salvar modo de autonomia');
@@ -110,7 +113,6 @@ export const BehaviorScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
-      <AmbientGlassWash />
       <SubScreenHeader
         title="Autonomia do Vito"
         subtitle="Controle a iniciativa e o comportamento"
@@ -118,24 +120,28 @@ export const BehaviorScreen: React.FC = () => {
       />
 
       <ScrollView contentContainerStyle={[styles.content, getCenteredContentStyle(layout)]}>
-        <LiquidSegmentedControl
-          value={autMode}
-          onChange={(id) => handleAutonomy(id as 'assisted' | 'proactive')}
+        <VitoOrgControl<'assisted' | 'balanced' | 'autonomous'>
+          variant="segmented"
           options={[
-            { id: 'assisted', label: 'Assistido' },
-            { id: 'proactive', label: 'Proativo' },
+            { key: 'assisted', label: 'Assistido' },
+            { key: 'balanced', label: 'Equilibrado' },
+            { key: 'autonomous', label: 'Autônomo' },
           ]}
+          value={autMode}
+          onChange={handleAutonomy}
         />
         <Text style={[styles.desc, { color: colors.muted }]}>
           {autMode === 'assisted'
             ? 'O Vito sugere e espera seu OK antes de agir.'
-            : 'O Vito resolve conflitos e reorganiza a agenda sozinho.'}
+            : autMode === 'balanced'
+              ? 'O Vito resolve rotinas simples e confirma ações importantes.'
+              : 'O Vito resolve conflitos e reorganiza a agenda sozinho.'}
         </Text>
 
-        <VitoGlassSurface variant="card" borderRadius={22}>
+        <View style={styles.listCard}>
           <View style={styles.row}>
-            <View style={[styles.iconBox, { backgroundColor: withHexAlpha(colors.ink, 0.06) }]}>
-              <ProtoUiIcon name="timer" size={19} color={colors.ink} />
+            <View style={styles.iconSlot}>
+              <ProtoUiIcon name="timer" size={19} color={colors.muted} />
             </View>
             <View style={styles.rowText}>
               <Text style={[styles.rowTitle, { color: colors.ink }]}>Blocos de foco</Text>
@@ -148,9 +154,9 @@ export const BehaviorScreen: React.FC = () => {
               onValueChange={handleFocusToggle}
             />
           </View>
-        </VitoGlassSurface>
+        </View>
 
-        <Text style={[styles.sectionLabel, { color: colors.ink }]}>Tom das respostas</Text>
+        <Text style={[styles.sectionLabel, { color: colors.muted }]}>Tom das respostas</Text>
         <View style={styles.chipsWrap}>
           {PERSONAS.map((p) => {
             const active = p.id === currentPersona.id;
@@ -159,39 +165,45 @@ export const BehaviorScreen: React.FC = () => {
                 key={p.id}
                 onPress={() => handlePersona(p.id)}
                 accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={`Estilo ${p.label}`}
               >
-                {active ? (
-                  <View style={[styles.chip, { backgroundColor: colors.ink, borderWidth: 1, borderColor: colors.ink }]}>
-                    <Text style={[styles.chipText, { color: colors.bg }]}>
-                      {p.label}
-                    </Text>
-                  </View>
-                ) : (
-                  <VitoGlassSurface variant="chip" borderRadius={999} style={styles.chip}>
-                    <Text style={[styles.chipText, { color: colors.ink }]}>
-                      {p.label}
-                    </Text>
-                  </VitoGlassSurface>
-                )}
+                <View
+                  style={[
+                    styles.chip,
+                    {
+                      backgroundColor: active ? colors.ink : 'transparent',
+                      borderColor: active ? colors.ink : colors.hairline,
+                      borderWidth: StyleSheet.hairlineWidth,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.chipText, { color: active ? colors.bg : colors.ink }]}>
+                    {p.label}
+                  </Text>
+                </View>
               </PressableScale>
             );
           })}
         </View>
         <Text style={[styles.desc, { color: colors.muted }]}>{currentPersona.sub}</Text>
 
-        <VitoGlassSurface variant="card" borderRadius={22} style={{ marginTop: 18 }}>
+        <View style={[styles.listCard, { marginTop: 12 }]}>
           <TouchableOpacity
             style={styles.row}
             onPress={() => navigateToScreen('voiceSettings')}
+            accessibilityRole="button"
+            accessibilityLabel={`Voz: ${voiceLabel}`}
+            activeOpacity={0.7}
           >
-            <View style={[styles.iconBox, { backgroundColor: withHexAlpha(colors.ink, 0.06) }]}>
-              <ProtoUiIcon name="record-voice-over" size={19} color={colors.ink} />
+            <View style={styles.iconSlot}>
+              <ProtoUiIcon name="record-voice-over" size={19} color={colors.muted} />
             </View>
             <View style={styles.rowText}>
               <Text style={[styles.rowTitle, { color: colors.ink }]}>Voz</Text>
               <Text style={[styles.rowSub, { color: colors.muted }]}>{voiceLabel}</Text>
             </View>
-            <ProtoUiIcon name="chevron-right" size={20} color={colors.muted} />
+            <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
           </TouchableOpacity>
 
           <View style={[styles.divider, { backgroundColor: colors.hairline }]} />
@@ -199,17 +211,20 @@ export const BehaviorScreen: React.FC = () => {
           <TouchableOpacity
             style={styles.row}
             onPress={() => navigateToScreen('memory', { from: 'behavior' })}
+            accessibilityRole="button"
+            accessibilityLabel="Memória: O que o Vito sabe sobre mim"
+            activeOpacity={0.7}
           >
-            <View style={[styles.iconBox, { backgroundColor: withHexAlpha(colors.ink, 0.06) }]}>
-              <ProtoUiIcon name="psychology" size={19} color={colors.ink} />
+            <View style={styles.iconSlot}>
+              <ProtoUiIcon name="psychology" size={19} color={colors.muted} />
             </View>
             <View style={styles.rowText}>
               <Text style={[styles.rowTitle, { color: colors.ink }]}>Memória</Text>
               <Text style={[styles.rowSub, { color: colors.muted }]}>O que o Vito sabe sobre mim</Text>
             </View>
-            <ProtoUiIcon name="chevron-right" size={20} color={colors.muted} />
+            <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
           </TouchableOpacity>
-        </VitoGlassSurface>
+        </View>
       </ScrollView>
 
       {!!toast && (
@@ -223,18 +238,19 @@ export const BehaviorScreen: React.FC = () => {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, position: 'relative' },
-  content: { padding: 20, paddingBottom: 60 },
-  desc: { fontFamily: 'Geist', fontSize: 13, marginTop: 10, marginBottom: 16, lineHeight: 19 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
-  iconBox: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  content: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 60 },
+  desc: { fontFamily: 'Geist', fontSize: 13, marginTop: 10, marginBottom: 16, lineHeight: 19, paddingHorizontal: 4 },
+  listCard: {},
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 0, paddingVertical: 14, minHeight: 60 },
+  iconSlot: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
   rowText: { flex: 1 },
-  rowTitle: { fontFamily: 'Geist_600SemiBold', fontSize: 14.5 },
-  rowSub: { fontFamily: 'Geist', fontSize: 12.5, marginTop: 2 },
-  divider: { height: StyleSheet.hairlineWidth, marginLeft: 62 },
-  sectionLabel: { fontFamily: 'Geist_600SemiBold', fontSize: 15, marginTop: 20, marginBottom: 10 },
+  rowTitle: { fontFamily: 'Geist_500Medium', fontSize: 15, fontWeight: '500' },
+  rowSub: { fontFamily: 'Geist', fontSize: 13, marginTop: 1 },
+  divider: { height: StyleSheet.hairlineWidth, marginLeft: 38 },
+  sectionLabel: { fontFamily: 'Geist_500Medium', fontSize: 12.5, fontWeight: '500', letterSpacing: 0.1, marginTop: 26, marginBottom: 8, marginHorizontal: 4 },
   chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { height: 36, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center' },
-  chipText: { fontFamily: 'Geist_600SemiBold', fontSize: 13 },
-  toast: { position: 'absolute', bottom: 24, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 999 },
-  toastText: { fontFamily: 'Geist_600SemiBold', fontSize: 13 },
+  chip: { height: 36, paddingHorizontal: 14, borderRadius: v6Radii.pill, justifyContent: 'center' },
+  chipText: { fontFamily: 'Geist_500Medium', fontSize: 13, fontWeight: '500' },
+  toast: { position: 'absolute', bottom: 24, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 10, borderRadius: v6Radii.pill },
+  toastText: { fontFamily: 'Geist_500Medium', fontSize: 13 },
 });

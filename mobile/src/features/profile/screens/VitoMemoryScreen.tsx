@@ -11,11 +11,12 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { HeaderRoundButton, SubScreenHeader } from '../../../components/common/Header';
-import { AmbientGlassWash, LiquidSegmentedControl, VitoGlassSurface } from '../../../components/glass';
+import { VitoOrgControl } from '../../../components/ui/VitoOrgControl';
 import { VitoSheet } from '../../../components/ui/VitoSheet';
 import { useTheme } from '../../../context/ThemeContext';
 import { getCenteredContentStyle, useResponsiveLayout } from '../../../utils/device/responsiveLayout';
 import { hapticFeedback } from '../../../theme/motion';
+import { v6Radii } from '../../../theme/tokens';
 import {
   AutonomousActionItem,
   MemoryOverviewItem,
@@ -147,13 +148,13 @@ export const VitoMemoryScreen: React.FC = () => {
     return (
       <View style={styles.section}>
         <Text style={[styles.sectionTitle, { color: colors.muted }]}>{title}</Text>
-        <VitoGlassSurface variant="card" borderRadius={18} style={styles.card}>
+        <View style={styles.card}>
           {items.map((item, idx) => (
             <View
               key={`${item.source}-${item.id}`}
               style={[
                 styles.row,
-                idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+                idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
               ]}
             >
               <View style={styles.rowBody}>
@@ -169,7 +170,8 @@ export const VitoMemoryScreen: React.FC = () => {
                 {item.can_reactivate ? (
                   <TouchableOpacity
                     accessibilityRole="button"
-                    style={[styles.chipBtn, { borderColor: colors.line }]}
+                    accessibilityLabel={`Reativar ${item.label}`}
+                    style={[styles.chipBtn, { borderColor: colors.hairline }]}
                     onPress={() => handleReactivate(item)}
                   >
                     <Text style={[styles.chipText, { color: colors.ink }]}>Reativar</Text>
@@ -178,7 +180,8 @@ export const VitoMemoryScreen: React.FC = () => {
                   <>
                     <TouchableOpacity
                       accessibilityRole="button"
-                      style={[styles.chipBtn, { borderColor: colors.line }]}
+                      accessibilityLabel={`Editar ${item.label}`}
+                      style={[styles.chipBtn, { borderColor: colors.hairline }]}
                       onPress={() => {
                         setEditing(item);
                         setEditValue(item.value);
@@ -188,7 +191,8 @@ export const VitoMemoryScreen: React.FC = () => {
                     </TouchableOpacity>
                     <TouchableOpacity
                       accessibilityRole="button"
-                      style={[styles.chipBtn, { borderColor: colors.line }]}
+                      accessibilityLabel={`Esquecer ${item.label}`}
+                      style={[styles.chipBtn, { borderColor: colors.hairline }]}
                       onPress={() => handleForget(item)}
                     >
                       <Text style={[styles.chipText, { color: colors.muted }]}>Esquecer</Text>
@@ -198,16 +202,15 @@ export const VitoMemoryScreen: React.FC = () => {
               </View>
             </View>
           ))}
-        </VitoGlassSurface>
+        </View>
       </View>
     );
   };
 
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: colors.bg }]}>
-      <AmbientGlassWash />
       <SubScreenHeader
-        title="Memória do Vito"
+        title="Regras e histórico"
         onPressBack={() => navigation.goBack()}
         rightAction={
           <HeaderRoundButton
@@ -223,14 +226,14 @@ export const VitoMemoryScreen: React.FC = () => {
         contentContainerStyle={[styles.scroll, getCenteredContentStyle(layout)]}
         showsVerticalScrollIndicator={false}
       >
-        <LiquidSegmentedControl
-          size="sm"
+        <VitoOrgControl<ViewTab>
+          variant="underline"
           options={[
-            { id: 'learned', label: `Aprendizados (${overview.total_count})` },
-            { id: 'actions', label: `Feito por você (${actions.length})` },
+            { key: 'learned', label: 'Aprendizados' },
+            { key: 'actions', label: 'Feito por você' },
           ]}
           value={tab}
-          onChange={(id) => setTab(id as ViewTab)}
+          onChange={setTab}
         />
 
         {loading ? (
@@ -239,14 +242,14 @@ export const VitoMemoryScreen: React.FC = () => {
           </View>
         ) : tab === 'learned' ? (
           overview.total_count === 0 ? (
-            <VitoGlassSurface variant="card" borderRadius={18} style={styles.emptyCard}>
+            <View style={styles.emptyCard}>
               <Text style={[styles.emptyTitle, { color: colors.ink }]}>
                 Nada salvo por aqui ainda
               </Text>
               <Text style={[styles.emptySub, { color: colors.muted }]}>
                 Conforme você usa o Vito, regras de tarefas, finanças, feed e pessoas aparecem aqui para editar ou esquecer a qualquer momento.
               </Text>
-            </VitoGlassSurface>
+            </View>
           ) : (
             <>
               {renderSection('Roteamento & Tarefas', overview.routing)}
@@ -256,26 +259,26 @@ export const VitoMemoryScreen: React.FC = () => {
             </>
           )
         ) : actions.length === 0 ? (
-          <VitoGlassSurface variant="card" borderRadius={18} style={styles.emptyCard}>
+          <View style={styles.emptyCard}>
             <Text style={[styles.emptyTitle, { color: colors.ink }]}>
               Nenhuma ação automática registrada
             </Text>
             <Text style={[styles.emptySub, { color: colors.muted }]}>
               Tudo o que o Vito executar automaticamente aparecerá aqui com opção de desfazer.
             </Text>
-          </VitoGlassSurface>
+          </View>
         ) : (
           <View style={styles.section}>
             <Text style={[styles.sectionTitle, { color: colors.muted }]}>
               O que o Vito fez por você
             </Text>
-            <VitoGlassSurface variant="card" borderRadius={18} style={styles.card}>
+            <View style={styles.card}>
               {actions.map((act, idx) => (
                 <View
                   key={act.id}
                   style={[
                     styles.row,
-                    idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+                    idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
                   ]}
                 >
                   <View style={styles.rowBody}>
@@ -291,7 +294,8 @@ export const VitoMemoryScreen: React.FC = () => {
                   ) : act.undo_supported ? (
                     <TouchableOpacity
                       accessibilityRole="button"
-                      style={[styles.chipBtn, { borderColor: colors.line }]}
+                      accessibilityLabel={`Desfazer ${act.title}`}
+                      style={[styles.chipBtn, { borderColor: colors.hairline }]}
                       onPress={() => handleUndoAction(act)}
                     >
                       <Text style={[styles.chipText, { color: colors.ink }]}>Desfazer</Text>
@@ -299,7 +303,7 @@ export const VitoMemoryScreen: React.FC = () => {
                   ) : null}
                 </View>
               ))}
-            </VitoGlassSurface>
+            </View>
           </View>
         )}
       </ScrollView>
@@ -325,7 +329,7 @@ export const VitoMemoryScreen: React.FC = () => {
           placeholderTextColor={colors.muted}
           style={[
             styles.input,
-            { color: colors.ink, borderColor: colors.line },
+            { color: colors.ink, borderColor: colors.hairline },
           ]}
         />
         <TouchableOpacity
@@ -344,26 +348,26 @@ export const VitoMemoryScreen: React.FC = () => {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  scroll: { padding: 16, gap: 16, paddingBottom: 96 },
+  scroll: { paddingHorizontal: 20, paddingTop: 12, gap: 16, paddingBottom: 96 },
   centerBox: { paddingVertical: 48, alignItems: 'center' },
   section: { gap: 8 },
-  sectionTitle: { fontSize: 12, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.6, paddingHorizontal: 4 },
-  card: { borderRadius: 18, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 14, gap: 12 },
+  sectionTitle: { fontFamily: 'Geist_500Medium', fontSize: 12.5, fontWeight: '500', letterSpacing: 0.1, paddingHorizontal: 4 },
+  card: { backgroundColor: 'transparent' },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 0, paddingVertical: 14, gap: 12 },
   rowBody: { flex: 1, gap: 2 },
-  rowTitle: { fontSize: 14, fontWeight: '600' },
-  rowValue: { fontSize: 12 },
+  rowTitle: { fontFamily: 'Geist_500Medium', fontSize: 14.5, fontWeight: '500' },
+  rowValue: { fontFamily: 'Geist', fontSize: 12.5 },
   rowActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  chipBtn: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth },
-  chipText: { fontSize: 12, fontWeight: '600' },
-  undoneBadge: { fontSize: 12, fontWeight: '500' },
-  emptyCard: { borderRadius: 18, padding: 20, gap: 6 },
-  emptyTitle: { fontSize: 15, fontWeight: '600' },
-  emptySub: { fontSize: 13, lineHeight: 19 },
-  toast: { position: 'absolute', bottom: 28, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 999 },
-  toastText: { fontSize: 13, fontWeight: '600' },
-  sheetLabel: { fontSize: 13, marginBottom: 8 },
-  input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, marginBottom: 14 },
-  saveBtn: { borderRadius: 999, paddingVertical: 12, alignItems: 'center' },
-  saveBtnText: { fontSize: 14, fontWeight: '700' },
+  chipBtn: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: v6Radii.pill, borderWidth: StyleSheet.hairlineWidth },
+  chipText: { fontFamily: 'Geist_500Medium', fontSize: 12, fontWeight: '500' },
+  undoneBadge: { fontFamily: 'Geist', fontSize: 12, fontWeight: '500' },
+  emptyCard: { paddingHorizontal: 0, paddingVertical: 16, gap: 6 },
+  emptyTitle: { fontFamily: 'Geist_500Medium', fontSize: 15, fontWeight: '500' },
+  emptySub: { fontFamily: 'Geist', fontSize: 13, lineHeight: 19 },
+  toast: { position: 'absolute', bottom: 28, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 10, borderRadius: v6Radii.pill },
+  toastText: { fontFamily: 'Geist_500Medium', fontSize: 13 },
+  sheetLabel: { fontFamily: 'Geist', fontSize: 13, marginBottom: 8 },
+  input: { borderWidth: StyleSheet.hairlineWidth, borderRadius: v6Radii.md, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, marginBottom: 14 },
+  saveBtn: { borderRadius: v6Radii.pill, paddingVertical: 12, alignItems: 'center' },
+  saveBtnText: { fontFamily: 'Geist_500Medium', fontSize: 14, fontWeight: '500' },
 });

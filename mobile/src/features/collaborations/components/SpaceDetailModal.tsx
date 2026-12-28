@@ -12,6 +12,7 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { styles } from './SpaceDetailModal.styles';
 import * as Clipboard from 'expo-clipboard';
@@ -19,6 +20,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { buildPublicSpaceUrl } from '../../../config/publicUrl';
 import { useTheme } from '../../../context/ThemeContext';
+import { VitoArea } from '../../../components/ui/VitoArea';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import {
   Space,
@@ -54,6 +56,8 @@ export const SpaceDetailModal: React.FC<SpaceDetailModalProps> = ({
 }) => {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const { width: winWidth } = useWindowDimensions();
+  const webOverlayWidth = Math.min(winWidth, 520);
   const [newEntry, setNewEntry] = useState('');
   const [vitoPrompt, setVitoPrompt] = useState('');
   const [vitoReply, setVitoReply] = useState<string | null>(null);
@@ -189,16 +193,16 @@ export const SpaceDetailModal: React.FC<SpaceDetailModalProps> = ({
     ]);
   };
 
-  return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <View style={[styles.root, { backgroundColor: colors.page }]}>
-        <View style={[styles.header, { paddingTop: topPad, borderBottomColor: colors.line }]}>
+  const content = (
+      <VitoArea visible={visible} onBack={onClose} style={{ backgroundColor: colors.bg, width: Platform.OS === 'web' ? webOverlayWidth : '100%', alignSelf: 'center', flex: 1 }}>
+      <View style={[styles.root, { backgroundColor: colors.bg }]}>
+        <View style={[styles.header, { paddingTop: topPad, borderBottomColor: colors.hairline }]}>
           <TouchableOpacity
             onPress={onClose}
-            style={[styles.roundBtn, { backgroundColor: colors.bg, borderColor: colors.line }]}
+            style={styles.roundBtn}
             accessibilityLabel="Voltar"
           >
-            <ProtoUiIcon name="chevron-left" size={20} color={colors.ink} />
+            <ProtoUiIcon name="chevron-left" size={22} color={colors.ink} />
           </TouchableOpacity>
           <View style={styles.headerCenter}>
             <Text style={[styles.headerTitle, { color: colors.ink }]} numberOfLines={1}>
@@ -213,14 +217,14 @@ export const SpaceDetailModal: React.FC<SpaceDetailModalProps> = ({
           </View>
           <TouchableOpacity
             onPress={() => onShare(space)}
-            style={[styles.roundBtn, { backgroundColor: colors.bg, borderColor: colors.line }]}
+            style={styles.roundBtn}
             accessibilityLabel="Compartilhar"
           >
-            <ProtoUiIcon name="share" size={17} color={colors.ink} />
+            <ProtoUiIcon name="share" size={18} color={colors.ink} />
           </TouchableOpacity>
           <TouchableOpacity
             onPress={handleMoreMenu}
-            style={[styles.roundBtn, { backgroundColor: colors.bg, borderColor: colors.line }]}
+            style={styles.roundBtn}
             accessibilityLabel="Mais opções"
           >
             <ProtoUiIcon name="more-horiz" size={18} color={colors.ink} />
@@ -237,7 +241,7 @@ export const SpaceDetailModal: React.FC<SpaceDetailModalProps> = ({
         ) : (
           <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
             {isCompleted && state.winner ? (
-              <View style={[styles.winnerBanner, { backgroundColor: colors.greenBg, borderColor: colors.acc }]}>
+              <View style={[styles.winnerBanner, { borderBottomColor: colors.hairline }]}>
                 <ProtoUiIcon name="check-circle" size={18} color={colors.acc} />
                 <Text style={[styles.winnerText, { color: colors.ink }]}>
                   Decisão final: {state.winner}
@@ -257,10 +261,7 @@ export const SpaceDetailModal: React.FC<SpaceDetailModalProps> = ({
                       onPress={() => void handleVote(opt)}
                       style={[
                         styles.pollCard,
-                        {
-                          backgroundColor: colors.bg,
-                          borderColor: isLeader ? colors.ink : colors.line,
-                        },
+                        { borderBottomColor: colors.hairline },
                       ]}
                     >
                       <View style={styles.pollTop}>
@@ -300,7 +301,7 @@ export const SpaceDetailModal: React.FC<SpaceDetailModalProps> = ({
             {(space.kind === 'trip' || space.kind === 'goal' || space.kind === 'booking') && (
               <View style={styles.section}>
                 {(state.items ?? []).length === 0 ? (
-                  <View style={[styles.emptyBox, { backgroundColor: colors.bg, borderColor: colors.line }]}>
+                  <View style={styles.emptyBox}>
                     <Text style={[styles.emptyText, { color: colors.muted }]}>
                       Nenhum item ainda. Adicione o primeiro abaixo.
                     </Text>
@@ -310,7 +311,7 @@ export const SpaceDetailModal: React.FC<SpaceDetailModalProps> = ({
                     <TouchableOpacity
                       key={item.id}
                       onPress={() => void handleToggleItem(item)}
-                      style={[styles.checkCard, { backgroundColor: colors.bg, borderColor: colors.line }]}
+                      style={[styles.checkCard, { borderBottomColor: colors.hairline }]}
                     >
                       <ProtoUiIcon
                         name={item.done ? 'check-circle' : 'radio-button-unchecked'}
@@ -333,7 +334,7 @@ export const SpaceDetailModal: React.FC<SpaceDetailModalProps> = ({
             )}
 
             {!isCompleted && (
-              <View style={[styles.addRow, { backgroundColor: colors.bg, borderColor: colors.line }]}>
+              <View style={[styles.addRow, { borderBottomColor: colors.hairline }]}>
                 <TextInput
                   value={newEntry}
                   onChangeText={setNewEntry}
@@ -354,14 +355,14 @@ export const SpaceDetailModal: React.FC<SpaceDetailModalProps> = ({
             <View style={styles.quickRow}>
               <TouchableOpacity
                 onPress={() => void handleRemind()}
-                style={[styles.secondaryBtn, { backgroundColor: colors.bg, borderColor: colors.line }]}
+                style={[styles.secondaryBtn, { borderColor: colors.hairline }]}
               >
                 <ProtoUiIcon name="notifications-none" size={16} color={colors.ink} />
                 <Text style={[styles.secondaryBtnText, { color: colors.ink }]}>Lembrar</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => void handleAskVito()}
-                style={[styles.secondaryBtn, { backgroundColor: colors.bg, borderColor: colors.line }]}
+                style={[styles.secondaryBtn, { borderColor: colors.hairline }]}
               >
                 <ProtoUiIcon name="auto-awesome" size={16} color={colors.ink} />
                 <Text style={[styles.secondaryBtnText, { color: colors.ink }]}>
@@ -371,7 +372,7 @@ export const SpaceDetailModal: React.FC<SpaceDetailModalProps> = ({
             </View>
 
             {vitoReply && (
-              <View style={[styles.vitoBox, { backgroundColor: colors.bg, borderColor: colors.line }]}>
+              <View style={[styles.vitoBox, { borderBottomColor: colors.hairline }]}>
                 <Text style={[styles.vitoLabel, { color: colors.muted }]}>Vito</Text>
                 <Text style={[styles.vitoText, { color: colors.ink }]}>{vitoReply}</Text>
               </View>
@@ -379,6 +380,21 @@ export const SpaceDetailModal: React.FC<SpaceDetailModalProps> = ({
           </ScrollView>
         )}
       </View>
+      </VitoArea>
+  );
+
+  if (Platform.OS === 'web') {
+    if (!visible) return null;
+    return (
+      <View style={styles.webOverlay}>
+        {content}
+      </View>
+    );
+  }
+
+  return (
+    <Modal visible={visible} transparent animationType="none" statusBarTranslucent onRequestClose={onClose}>
+      {content}
     </Modal>
   );
 };

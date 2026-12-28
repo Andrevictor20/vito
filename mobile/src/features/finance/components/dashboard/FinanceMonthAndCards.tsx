@@ -2,7 +2,6 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { ProtoRingChart } from '../../../../charts/ProtoRingChart';
-import { VitoGlassSurface } from '../../../../components/glass';
 import { tabularNumbers, v5Radii } from '../../../../theme/tokens';
 import { useTheme } from '../../../../context/ThemeContext';
 import { hapticFeedback } from '../../../../theme/motion';
@@ -74,7 +73,7 @@ export const FinanceMonthAndCards: React.FC<FinanceMonthAndCardsProps> = ({
   return (
     <View>
       {/* Bloco 4: .fx-card do Mês (Entradas/Saídas + barra segmentada + top 3 categorias + Sobra no mês) */}
-      <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.fxCard}>
+      <View style={[styles.fxCard, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
         <TouchableOpacity
           style={styles.fxHd}
           onPress={() => {
@@ -134,7 +133,7 @@ export const FinanceMonthAndCards: React.FC<FinanceMonthAndCardsProps> = ({
                   flex: Math.max(1, getCategoryAmount(cat)),
                   color: resolveCategoryVisual(cat.category, isDark, idx).color,
                 }))
-              : [{ key: 'empty', flex: 1, color: colors.line }]
+              : [{ key: 'empty', flex: 1, color: colors.hairline }]
           }
         />
 
@@ -182,11 +181,11 @@ export const FinanceMonthAndCards: React.FC<FinanceMonthAndCardsProps> = ({
           />
           <ProtoUiIcon name="chevron-right" size={16} color={colors.muted} />
         </TouchableOpacity>
-      </VitoGlassSurface>
+      </View>
 
       {/* Bloco 5: .fx-two (Pode gastar hoje | Assinaturas) */}
       <View style={styles.fxTwo}>
-        <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.fxTWrap}>
+        <View style={[styles.fxTWrap, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
         <TouchableOpacity
           style={styles.fxT}
           onPress={onPressSafeToSpend}
@@ -207,9 +206,9 @@ export const FinanceMonthAndCards: React.FC<FinanceMonthAndCardsProps> = ({
             por dia até {lastDayOfMonth}/{monthNum}
           </Text>
         </TouchableOpacity>
-        </VitoGlassSurface>
+        </View>
 
-        <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.fxTWrap}>
+        <View style={[styles.fxTWrap, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
         <TouchableOpacity
           style={styles.fxT}
           onPress={() => {
@@ -239,12 +238,12 @@ export const FinanceMonthAndCards: React.FC<FinanceMonthAndCardsProps> = ({
             ) : null}
           </Text>
         </TouchableOpacity>
-        </VitoGlassSurface>
+        </View>
       </View>
 
       {/* Bloco 6: .fx-card Cartões (exibido apenas quando não delegado à aba Contas) */}
       {!hideCreditCardSection && (
-      <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.fxCardWrap}>
+      <View style={[styles.fxCardWrap, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
       <TouchableOpacity
         style={styles.fxCardInner}
         onPress={() => {
@@ -343,15 +342,15 @@ export const FinanceMonthAndCards: React.FC<FinanceMonthAndCardsProps> = ({
           </View>
         )}
       </TouchableOpacity>
-      </VitoGlassSurface>
+      </View>
       )}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  fxCard: { marginTop: 14, padding: 16, borderRadius: 24 },
-  fxCardWrap: { marginTop: 14 },
+  fxCard: { marginTop: 14, padding: 16, borderRadius: v5Radii.card, borderWidth: StyleSheet.hairlineWidth },
+  fxCardWrap: { marginTop: 14, borderRadius: v5Radii.card, borderWidth: StyleSheet.hairlineWidth },
   fxCardInner: { padding: 16 },
   fxHd: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 32 },
   fxTtl: { flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -374,7 +373,7 @@ const styles = StyleSheet.create({
   fxFtLabel: { flex: 1, fontFamily: 'Geist_500Medium', fontSize: 14 },
   fxFtVal: { fontFamily: 'Geist_500Medium', fontSize: 14 },
   fxTwo: { flexDirection: 'row', gap: 12, marginTop: 14 },
-  fxTWrap: { flex: 1, minWidth: 0 },
+  fxTWrap: { flex: 1, minWidth: 0, borderRadius: v5Radii.card, borderWidth: StyleSheet.hairlineWidth },
   fxT: { padding: 14, alignItems: 'flex-start' },
   fxTi: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
   fxTLabel: { fontFamily: 'Geist', fontSize: 13 },

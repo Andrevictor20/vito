@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../../../context/ThemeContext';
-import { VitoGlassSurface } from '../../../../components/glass';
-import { tabularNumbers, v5Radii } from '../../../../theme/tokens';
+import { tabularNumbers } from '../../../../theme/tokens';
 import { CountUpText, StaggerItem } from '../../../../theme/vitoMotion';
 import { api } from '../../../../services/api';
 import { formatBRL, maskBRL, withHexAlpha } from '../../utils/financeHelpers';
@@ -40,9 +39,9 @@ export const FinanceWealthSubView: React.FC<FinanceWealthSubViewProps> = ({
 
   if (loading && !wealth) {
     return (
-      <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.card2}>
+      <View style={[styles.card2, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
         <ActivityIndicator size="small" color={colors.ink} />
-      </VitoGlassSurface>
+      </View>
     );
   }
 
@@ -62,7 +61,7 @@ export const FinanceWealthSubView: React.FC<FinanceWealthSubViewProps> = ({
   return (
     <View style={localStyles.root}>
       <StaggerItem index={0}>
-        <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.card2}>
+        <View style={[styles.card2, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
           <Text style={[styles.eyebrow, { color: colors.muted }]}>Seu saldo real</Text>
           <CountUpText
             value={netWorth}
@@ -97,11 +96,11 @@ export const FinanceWealthSubView: React.FC<FinanceWealthSubViewProps> = ({
               </Text>
             </View>
           </View>
-        </VitoGlassSurface>
+        </View>
       </StaggerItem>
 
       <StaggerItem index={1}>
-        <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.card2}>
+        <View style={[styles.card2, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
           <View style={localStyles.reserveHead}>
             <Text style={[styles.rowTitle, { color: colors.ink }]}>Reserva de segurança</Text>
             <Text style={[styles.rowAmount, { color: colors.acc }]}>
@@ -114,7 +113,7 @@ export const FinanceWealthSubView: React.FC<FinanceWealthSubViewProps> = ({
           <Text style={[styles.rowMeta, { color: colors.muted, lineHeight: 18 }]}>
             {isPrivacyHidden ? 'Valor ocultado no modo privado.' : reserveText} O ideal recomendado é manter cerca de 6 meses de despesas guardados.
           </Text>
-        </VitoGlassSurface>
+        </View>
       </StaggerItem>
 
       {allocation.length > 0 && (
@@ -122,9 +121,9 @@ export const FinanceWealthSubView: React.FC<FinanceWealthSubViewProps> = ({
           <View style={styles.secHeader}>
             <Text style={[styles.secTitle, { color: colors.ink }]}>Onde seu dinheiro está</Text>
           </View>
-          <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.card2Flush}>
+          <View style={[styles.card2Flush, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
             {allocation.map((al, idx) => (
-              <View key={al.asset_type} style={[styles.txRow, idx > 0 && { borderTopWidth: 1, borderTopColor: colors.hairline }]}>
+              <View key={al.asset_type} style={[styles.txRow, idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline }]}>
                 <View style={styles.rowBody}>
                   <Text style={[styles.rowTitle, { color: colors.ink }]}>{al.asset_type}</Text>
                   <Text style={[styles.rowMeta, { color: colors.muted }]}>{al.percentage.toFixed(1)}% do total guardado</Text>
@@ -134,7 +133,7 @@ export const FinanceWealthSubView: React.FC<FinanceWealthSubViewProps> = ({
                 </Text>
               </View>
             ))}
-          </VitoGlassSurface>
+          </View>
         </StaggerItem>
       )}
 
@@ -143,9 +142,9 @@ export const FinanceWealthSubView: React.FC<FinanceWealthSubViewProps> = ({
           <View style={styles.secHeader}>
             <Text style={[styles.secTitle, { color: colors.ink }]}>Investimentos ({investments.length})</Text>
           </View>
-          <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.card2Flush}>
+          <View style={[styles.card2Flush, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
             {investments.map((inv, idx) => (
-              <View key={inv.pluggy_investment_id} style={[styles.txRow, idx > 0 && { borderTopWidth: 1, borderTopColor: colors.hairline }]}>
+              <View key={inv.pluggy_investment_id} style={[styles.txRow, idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline }]}>
                 <View style={styles.rowBody}>
                   <Text style={[styles.rowTitle, { color: colors.ink }]} numberOfLines={1}>{inv.name}</Text>
                   <Text style={[styles.rowMeta, { color: colors.muted }]}>{inv.institution_name} · {inv.subtype || inv.asset_type}</Text>
@@ -155,7 +154,7 @@ export const FinanceWealthSubView: React.FC<FinanceWealthSubViewProps> = ({
                 </Text>
               </View>
             ))}
-          </VitoGlassSurface>
+          </View>
         </StaggerItem>
       )}
 
@@ -164,9 +163,9 @@ export const FinanceWealthSubView: React.FC<FinanceWealthSubViewProps> = ({
           <View style={styles.secHeader}>
             <Text style={[styles.secTitle, { color: colors.ink }]}>Empréstimos ({loans.length})</Text>
           </View>
-          <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.card2Flush}>
+          <View style={[styles.card2Flush, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
             {loans.map((l, idx) => (
-              <View key={l.pluggy_loan_id} style={[styles.txRow, idx > 0 && { borderTopWidth: 1, borderTopColor: colors.hairline }]}>
+              <View key={l.pluggy_loan_id} style={[styles.txRow, idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline }]}>
                 <View style={styles.rowBody}>
                   <Text style={[styles.rowTitle, { color: colors.ink }]} numberOfLines={1}>{l.product_name}</Text>
                   <Text style={[styles.rowMeta, { color: colors.muted }]}>{l.institution_name}</Text>
@@ -176,7 +175,7 @@ export const FinanceWealthSubView: React.FC<FinanceWealthSubViewProps> = ({
                 </Text>
               </View>
             ))}
-          </VitoGlassSurface>
+          </View>
         </StaggerItem>
       )}
 
@@ -185,16 +184,16 @@ export const FinanceWealthSubView: React.FC<FinanceWealthSubViewProps> = ({
           <View style={styles.secHeader}>
             <Text style={[styles.secTitle, { color: colors.ink }]}>Evolução mensal</Text>
           </View>
-          <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.card2Flush}>
+          <View style={[styles.card2Flush, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
             {history.slice(-6).map((snap, idx) => (
-              <View key={snap.snapshot_month} style={[styles.txRow, idx > 0 && { borderTopWidth: 1, borderTopColor: colors.hairline }]}>
+              <View key={snap.snapshot_month} style={[styles.txRow, idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline }]}>
                 <Text style={[styles.rowTitle, { color: colors.ink, flex: 1 }]}>{snap.snapshot_month}</Text>
                 <Text style={[styles.rowAmount, tabularNumbers, { color: colors.ink }]}>
                   {maskBRL(isPrivacyHidden, formatBRL(snap.net_worth, 0))}
                 </Text>
               </View>
             ))}
-          </VitoGlassSurface>
+          </View>
         </StaggerItem>
       )}
     </View>

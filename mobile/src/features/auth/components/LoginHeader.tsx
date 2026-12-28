@@ -11,7 +11,6 @@ import {
 import { MascotVectorRig } from '../../../components/mascot/MascotVectorRig'
 import { HeadlineReel } from './HeadlineReel'
 import { SunIcon } from '../../../icons/AppGlyphs'
-import { VitoGlassSurface } from '../../../components/glass'
 import { hapticFeedback } from '../../../theme/motion'
 import { PressableScale } from '../../../theme/vitoMotion'
 import { loginPalette } from '../utils/loginPalette'
@@ -80,13 +79,17 @@ export const LoginHeader: React.FC<LoginHeaderProps> = ({
           accessibilityRole="button"
           accessibilityLabel="Alternar tema claro ou escuro"
         >
-          <VitoGlassSurface
-            variant="chip"
-            borderRadius={THEME_BTN_SIZE / 2}
-            style={styles.themeButton}
+          <View
+            style={[
+              styles.themeButton,
+              {
+                backgroundColor: palette.bg,
+                borderColor: palette.line,
+              },
+            ]}
           >
             <SunIcon color={palette.ink} size={18} />
-          </VitoGlassSurface>
+          </View>
         </PressableScale>
       </View>
 
@@ -134,6 +137,8 @@ const styles = StyleSheet.create({
   themeButton: {
     width: THEME_BTN_SIZE,
     height: THEME_BTN_SIZE,
+    borderRadius: THEME_BTN_SIZE / 2,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   } as ViewStyle,

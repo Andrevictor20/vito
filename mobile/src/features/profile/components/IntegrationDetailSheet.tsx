@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { Alert, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { VitoSheet } from '../../../components/ui/VitoSheet';
-import { VitoGlassSurface } from '../../../components/glass';
 import { ProtoUiIcon, type ProtoUiIconName } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
 import { api } from '../../../services/api';
@@ -130,10 +129,10 @@ export const IntegrationDetailSheet: React.FC<IntegrationDetailSheetProps> = ({
           <Text style={[ds.sectionLabel, { color: colors.muted }]}>O que o Vito pode fazer</Text>
           <View style={ds.capsWrap}>
             {activeApp.actions.map((a) => (
-              <VitoGlassSurface key={a} variant="chip" borderRadius={999} style={ds.capChip}>
+              <View key={a} style={[ds.capChip, { backgroundColor: colors.surfaceContainerHigh }]}>
                 <ProtoUiIcon name="check" size={13} color={colors.acc} />
                 <Text style={[ds.capText, { color: colors.ink }]}>{a}</Text>
-              </VitoGlassSurface>
+              </View>
             ))}
           </View>
 
@@ -161,18 +160,11 @@ export const IntegrationDetailSheet: React.FC<IntegrationDetailSheetProps> = ({
                         ? `${identity} · Ativa`
                         : 'Ativa · OAuth';
                     return (
-                      <VitoGlassSurface
+                      <View
                         key={acc.id}
-                        variant="card"
-                        borderRadius={16}
                         style={ds.accountCard}
                       >
-                        <View
-                          style={[
-                            ds.accountAvatar,
-                            { backgroundColor: withHexAlpha(colors.ink, 0.08) },
-                          ]}
-                        >
+                        <View style={ds.accountAvatar}>
                           <ProtoUiIcon name="person-outline" size={17} color={colors.ink} />
                         </View>
                         <View style={ds.accountInfo}>
@@ -193,6 +185,8 @@ export const IntegrationDetailSheet: React.FC<IntegrationDetailSheetProps> = ({
                         </View>
                         <TouchableOpacity
                           style={[ds.removePill, { backgroundColor: colors.redBg }]}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Remover conta ${label}`}
                           onPress={() => {
                             Alert.alert(
                               'Remover conta',
@@ -214,7 +208,7 @@ export const IntegrationDetailSheet: React.FC<IntegrationDetailSheetProps> = ({
                         >
                           <Text style={[ds.removePillText, { color: colors.red }]}>Remover</Text>
                         </TouchableOpacity>
-                      </VitoGlassSurface>
+                      </View>
                     );
                   })}
                 </View>

@@ -1,11 +1,10 @@
 import React from 'react';
 import { StyleSheet, View, Text, TouchableOpacity } from 'react-native';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
-import { VitoGlassSurface } from '../../../components/glass';
-import { tokens, v5Radii } from '../../../theme/tokens';
+import { tokens } from '../../../theme/tokens';
 import { useTheme } from '../../../context/ThemeContext';
 import { hapticFeedback } from '../../../theme/motion';
-import { RoutineIconBadge } from '../../bots/components/RoutineIconBadge';
+import { RoutineIconBadge } from '../../routines/components/RoutineIconBadge';
 import type {
   InboxNotification,
   InboxNotificationAction,
@@ -33,7 +32,7 @@ export const NotificationItemCard: React.FC<NotificationItemCardProps> = React.m
   const isBot = Boolean(item.bot_id || item.source_domain === 'bots');
 
   return (
-    <VitoGlassSurface variant="card" borderRadius={v5Radii.lg} style={styles.card}>
+    <View style={[styles.row, { borderBottomColor: colors.hairline }]}>
       {item.is_unread && (
         <View
           style={[styles.unreadDot, { backgroundColor: colors.ink }]}
@@ -43,21 +42,13 @@ export const NotificationItemCard: React.FC<NotificationItemCardProps> = React.m
 
       <View style={styles.topRow}>
         {isBot ? (
-          <RoutineIconBadge size={40} color={item.bot_color || 'orange'} icon="auto-awesome" />
+          <RoutineIconBadge size={30} color={item.bot_color || 'orange'} icon="auto-awesome" />
         ) : (
-          <View
-            style={[
-              styles.iconBox,
-              {
-                backgroundColor: colors.bg,
-                borderColor: colors.line,
-              },
-            ]}
-          >
+          <View style={styles.iconLoose}>
             <ProtoUiIcon
               name={getDomainIcon(item.source_domain)}
-              size={19}
-              color={colors.ink}
+              size={20}
+              color={colors.muted}
             />
           </View>
         )}
@@ -100,8 +91,8 @@ export const NotificationItemCard: React.FC<NotificationItemCardProps> = React.m
               style={[
                 styles.actBtn,
                 {
-                  backgroundColor: act.primary ? colors.ink : colors.bg,
-                  borderColor: act.primary ? colors.ink : colors.line,
+                  backgroundColor: act.primary ? colors.ink : 'transparent',
+                  borderColor: act.primary ? colors.ink : colors.hairline,
                 },
               ]}
               onPress={() => {
@@ -128,21 +119,22 @@ export const NotificationItemCard: React.FC<NotificationItemCardProps> = React.m
           ))}
         </View>
       )}
-    </VitoGlassSurface>
+    </View>
   );
 });
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: 20,
-    padding: 14,
-    marginBottom: 10,
+  row: {
+    backgroundColor: 'transparent',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 0,
+    paddingVertical: 14,
     position: 'relative',
   },
   unreadDot: {
     position: 'absolute',
-    top: 16,
-    right: 14,
+    top: 18,
+    right: 0,
     width: 7,
     height: 7,
     borderRadius: 3.5,
@@ -152,16 +144,11 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: 12,
   },
-  iconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 13,
-    borderWidth: 1,
+  iconLoose: {
+    width: 26,
+    height: 26,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  botBox: {
-    padding: 2,
   },
   bodyCol: {
     flex: 1,
@@ -187,14 +174,14 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 8,
     marginTop: 12,
-    paddingLeft: 52,
+    paddingLeft: 38,
   },
   actBtn: {
-    height: 38,
-    minHeight: 38,
+    height: 36,
+    minHeight: 36,
     paddingHorizontal: 14,
     borderRadius: 999,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },

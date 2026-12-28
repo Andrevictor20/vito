@@ -125,7 +125,7 @@ export const styles = StyleSheet.create({
   codeDisplayCard: {
     padding: tokens.spacing.lg,
     borderRadius: tokens.radii.lg,
-    borderWidth: 1.5,
+    borderWidth: StyleSheet.hairlineWidth,
     borderStyle: 'dashed',
     gap: tokens.spacing.md,
     alignItems: 'center',

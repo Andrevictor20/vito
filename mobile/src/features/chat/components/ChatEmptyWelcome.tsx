@@ -1,25 +1,17 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Animated, {
-  Extrapolation,
-  cancelAnimation,
-  interpolate,
-  useAnimatedStyle,
-  useSharedValue,
-  withDelay,
-  withSpring,
-} from 'react-native-reanimated';
 import { useTheme } from '../../../context/ThemeContext';
 import { useMascotSkin } from '../../../context/MascotSkinContext';
-import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
-import { VitoGlassSurface } from '../../../components/glass';
+import { useAuth } from '../../../context/AuthContext';
+import { ProtoUiIcon, type ProtoUiIconName } from '../../../icons/ProtoUiIcons';
 import { useOptionalHomeDataContext } from '../../../navigation/HomeDataProvider';
-import { hapticFeedback, springs } from '../../../theme/motion';
-import { PressableScale, useReduceMotion } from '../../../theme/vitoMotion';
+import { navigateToTab } from '../../../navigation/navigationRef';
+import { hapticFeedback } from '../../../theme/motion';
+import { PressableScale } from '../../../theme/vitoMotion';
+import type { ThemeColors } from '../../../theme/tokens/palette';
 import { VitoMascot } from '../../../components/common/VitoMascot';
 import { buildContextualIdeaCards } from '../utils/chatIdeasDeckMotion';
-import { ChatIdeasDeck } from './ChatIdeasDeck';
-import { AttentionStrip } from './blocks/AttentionStrip';
+import { useWelcomeStatus } from '../hooks/useWelcomeStatus';
 import type { UIBlockRecord } from './blocks/BlockRenderer';
 
 const HERO_CYCLE_STATES = [
@@ -32,8 +24,16 @@ const HERO_CYCLE_STATES = [
   'sleeping',
   'idle',
 ] as const;
-const HERO_AUTO_CYCLE_MS = 3200;
 type HeroMascotState = (typeof HERO_CYCLE_STATES)[number];
+
+interface TodayRow {
+  id: string;
+  icon: ProtoUiIconName;
+  color: string;
+  title: string;
+  subtitle: string;
+  prompt: string;
+}
 
 export interface ChatEmptyWelcomeProps {
   welcomeGreeting?: string;
@@ -41,6 +41,7 @@ export interface ChatEmptyWelcomeProps {
   loading?: boolean;
   onSelectIdea?: (prompt: string) => void;
   onOpenMascotStudio?: () => void;
+  onOpenPlans?: () => void;
   pendingActionsCount?: number;
   onOpenPendingActions?: () => void;
   attentionPulseText?: string;
@@ -49,43 +50,101 @@ export interface ChatEmptyWelcomeProps {
   onAttentionBlockAction?: (blockId: string, action: 'approve' | 'dismiss' | 'select', optionId?: string) => void;
 }
 
+function resolveCardMeta(id: string, colors: ThemeColors): { icon: ProtoUiIconName; color: string } {
+  switch (id) {
+    case 'agenda':
+      return { icon: 'calendar-today', color: colors.blue };
+    case 'tasks':
+      return { icon: 'check-circle-outline', color: colors.acc };
+    case 'finance':
+      return { icon: 'credit-card', color: colors.fin };
+    case 'routines':
+      return { icon: 'repeat', color: colors.teal };
+    case 'emails':
+      return { icon: 'mail', color: colors.blue };
+    case 'whatsapp':
+      return { icon: 'notifications', color: colors.purple };
+    case 'briefing':
+      return { icon: 'auto-awesome', color: colors.orange };
+    default:
+      return { icon: 'auto-awesome', color: colors.muted };
+  }
+}
+
+function formatEventTime(iso: string): string {
+  const ms = new Date(iso).getTime();
+  if (Number.isNaN(ms)) return '';
+  return new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+}
+
+function parseDueMs(dueDate?: string): number | null {
+  if (!dueDate) return null;
+  const raw = dueDate.length === 10 ? `${dueDate}T23:59:59` : dueDate;
+  const ms = new Date(raw).getTime();
+  return Number.isNaN(ms) ? null : ms;
+}
+
 export const ChatEmptyWelcome: React.FC<ChatEmptyWelcomeProps> = ({
   welcomeGreeting,
+  userName,
   loading = false,
   onSelectIdea,
   onOpenMascotStudio,
+  onOpenPlans,
   pendingActionsCount = 0,
   onOpenPendingActions,
-  attentionPulseText,
   attentionBlocks,
-  attentionUpdatedAgo,
-  onAttentionBlockAction,
 }) => {
   const { colors } = useTheme();
   const { skin } = useMascotSkin();
+  const { user } = useAuth();
   const home = useOptionalHomeDataContext();
-  const reduceMotion = useReduceMotion();
+  const welcomeStatus = useWelcomeStatus(user?.id);
   const [heroIndex, setHeroIndex] = useState(0);
-  const heroAnim = useSharedValue(reduceMotion ? 1 : 0);
-  const deckAnim = useSharedValue(reduceMotion ? 1 : 0);
+  const [reactActive, setReactActive] = useState(false);
 
   useEffect(() => {
-    cancelAnimation(heroAnim);
-    cancelAnimation(deckAnim);
-    if (reduceMotion) {
-      heroAnim.value = 1;
-      deckAnim.value = 1;
-      return;
-    }
-    heroAnim.value = 0;
-    deckAnim.value = 0;
-    heroAnim.value = withSpring(1, springs.entrance);
-    deckAnim.value = withDelay(70, withSpring(1, springs.entrance));
-    return () => {
-      cancelAnimation(heroAnim);
-      cancelAnimation(deckAnim);
-    };
-  }, [reduceMotion, heroAnim, deckAnim]);
+    if (!reactActive) return;
+    const t = setTimeout(() => setReactActive(false), 1800);
+    return () => clearTimeout(t);
+  }, [reactActive]);
+
+  const greeting = useMemo(() => {
+    const rawFirstName = (userName || '').trim().split(/\s+/)[0];
+    if (!rawFirstName) return welcomeGreeting || 'Oi.';
+    return `Oi, ${rawFirstName.toLowerCase()}.`;
+  }, [userName, welcomeGreeting]);
+
+  const pendingBlocksCount = useMemo(
+    () => (attentionBlocks ?? []).filter((block) => block.status === 'pending').length,
+    [attentionBlocks]
+  );
+  const waitingCount = Math.max(pendingActionsCount, pendingBlocksCount);
+
+  const overdueTodosCount = useMemo(() => {
+    const dayStart = new Date();
+    dayStart.setHours(0, 0, 0, 0);
+    return (home?.todos ?? []).filter((t) => {
+      if (t.status === 'completed') return false;
+      const ms = parseDueMs(t.due_date);
+      return ms !== null && ms < dayStart.getTime();
+    }).length;
+  }, [home?.todos]);
+
+  const hasUrgent = overdueTodosCount > 0 || waitingCount > 0;
+  const statusParts: string[] = [];
+  if (overdueTodosCount > 0) {
+    statusParts.push(overdueTodosCount === 1 ? '1 atrasada' : `${overdueTodosCount} atrasadas`);
+  }
+  if (waitingCount > 0) {
+    statusParts.push(`${waitingCount} esperando`);
+  }
+  if (welcomeStatus.collaborationsActive > 0 && hasUrgent) {
+    statusParts.push(`${welcomeStatus.collaborationsActive} colabs`);
+  }
+  const statusText = hasUrgent
+    ? statusParts.join(' · ')
+    : `Tudo em dia · ${welcomeStatus.routinesActive} rotinas ativas`;
 
   const contextualCards = useMemo(() => {
     const dayEvents = home?.dayEvents ?? [];
@@ -94,9 +153,8 @@ export const ChatEmptyWelcome: React.FC<ChatEmptyWelcomeProps> = ({
     const dayStart = new Date();
     dayStart.setHours(0, 0, 0, 0);
     const overdueTodos = pendingTodos.filter((t) => {
-      if (!t.due_date) return false;
-      const ms = new Date(t.due_date.length === 10 ? `${t.due_date}T23:59:59` : t.due_date).getTime();
-      return !Number.isNaN(ms) && ms < dayStart.getTime();
+      const ms = parseDueMs(t.due_date);
+      return ms !== null && ms < dayStart.getTime();
     });
     const nowMs = Date.now();
     const upcomingToday = dayEvents
@@ -105,9 +163,7 @@ export const ChatEmptyWelcome: React.FC<ChatEmptyWelcomeProps> = ({
         return !Number.isNaN(ms) && ms >= nowMs - 15 * 60_000;
       })
       .sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime())[0] ?? dayEvents[0];
-    const nextEventTime = upcomingToday?.start_at
-      ? new Date(upcomingToday.start_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
-      : undefined;
+    const nextEventTime = upcomingToday?.start_at ? formatEventTime(upcomingToday.start_at) : undefined;
 
     return buildContextualIdeaCards({
       dayEventsCount: dayEvents.length,
@@ -115,72 +171,110 @@ export const ChatEmptyWelcome: React.FC<ChatEmptyWelcomeProps> = ({
       nextEventTime,
       pendingTodosCount: pendingTodos.length,
       overdueTodosCount: overdueTodos.length,
-      pendingActionsCount,
+      pendingActionsCount: waitingCount,
     });
-  }, [home?.dayEvents, home?.todos, pendingActionsCount]);
+  }, [home?.dayEvents, home?.todos, waitingCount]);
 
-  const heroAnimStyle = useAnimatedStyle(() => ({
-    opacity: heroAnim.value,
-    transform: [{ translateY: interpolate(heroAnim.value, [0, 1], [10, 0], Extrapolation.CLAMP) }],
-  }));
+  const todayRows = useMemo<TodayRow[]>(() => {
+    const rows: TodayRow[] = [];
 
-  const deckAnimStyle = useAnimatedStyle(() => ({
-    opacity: deckAnim.value,
-    transform: [{ translateY: interpolate(deckAnim.value, [0, 1], [10, 0], Extrapolation.CLAMP) }],
-  }));
-
-  const currentHeroState: HeroMascotState = HERO_CYCLE_STATES[heroIndex];
-  const mascotStateProp = loading ? 'thinking' : currentHeroState;
-
-  useEffect(() => {
-    if (loading || reduceMotion) return;
-    const timer = setInterval(() => {
-      setHeroIndex((prev) => {
-        const offset = 1 + Math.floor(Math.random() * (HERO_CYCLE_STATES.length - 1));
-        return (prev + offset) % HERO_CYCLE_STATES.length;
+    const sortedEvents = [...(home?.dayEvents ?? [])].sort(
+      (a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime()
+    );
+    const nextEvent = sortedEvents[0];
+    if (nextEvent) {
+      const timeLabel = formatEventTime(nextEvent.start_at);
+      rows.push({
+        id: `event-${nextEvent.id}`,
+        icon: 'calendar-today',
+        color: colors.blue,
+        title: nextEvent.title,
+        subtitle: `${timeLabel ? `Hoje às ${timeLabel}` : 'Hoje'}${nextEvent.location ? ` · ${nextEvent.location}` : ''}`,
+        prompt: `Me ajuda a me preparar para ${nextEvent.title}`,
       });
-    }, HERO_AUTO_CYCLE_MS);
-    return () => clearInterval(timer);
-  }, [loading, reduceMotion]);
+    }
+
+    const dayStart = new Date();
+    dayStart.setHours(0, 0, 0, 0);
+    const pendingTodos = (home?.todos ?? []).filter((t) => t.status !== 'completed');
+    const overdueTodo = pendingTodos.find((t) => {
+      const ms = parseDueMs(t.due_date);
+      return ms !== null && ms < dayStart.getTime();
+    });
+    const dueTodayTodo = pendingTodos.find((t) => {
+      const ms = parseDueMs(t.due_date);
+      return ms !== null && ms >= dayStart.getTime() && ms < dayStart.getTime() + 86_400_000;
+    });
+    const focusTodo = overdueTodo ?? dueTodayTodo;
+    if (focusTodo) {
+      rows.push({
+        id: `todo-${focusTodo.id}`,
+        icon: 'check-circle-outline',
+        color: overdueTodo ? colors.orange : colors.acc,
+        title: focusTodo.title,
+        subtitle: overdueTodo ? 'Atrasada' : 'Para hoje',
+        prompt: `Me ajuda com a tarefa: ${focusTodo.title}`,
+      });
+    }
+
+    for (const card of contextualCards) {
+      if (rows.length >= 5) break;
+      if (card.id === 'agenda' && nextEvent) continue;
+      if (card.id === 'tasks' && focusTodo) continue;
+      if (rows.some((row) => row.id === card.id)) continue;
+      const meta = resolveCardMeta(card.id, colors);
+      const routinesSubtitle = card.id === 'routines' && welcomeStatus.routinesActive > 0
+        ? `${welcomeStatus.routinesActive} ${welcomeStatus.routinesActive === 1 ? 'rotina ativa' : 'rotinas ativas'} · acompanhando por você`
+        : card.subtitle;
+      rows.push({
+        id: card.id,
+        icon: meta.icon,
+        color: meta.color,
+        title: card.title,
+        subtitle: routinesSubtitle,
+        prompt: card.prompt,
+      });
+    }
+
+    return rows;
+  }, [home?.dayEvents, home?.todos, contextualCards, welcomeStatus.routinesActive, colors]);
 
   const handleCycleHero = () => {
     hapticFeedback.light();
     setHeroIndex((prev) => (prev + 1) % HERO_CYCLE_STATES.length);
+    setReactActive(true);
   };
 
-  const titleText = welcomeGreeting || 'Como posso ajudar hoje?';
+  const handleOpenPlans = () => {
+    if (onOpenPlans) {
+      onOpenPlans();
+      return;
+    }
+    navigateToTab('calendar');
+  };
+
+  const currentHeroState: HeroMascotState = reactActive
+    ? HERO_CYCLE_STATES[heroIndex]
+    : hasUrgent
+      ? 'idle'
+      : 'sleeping';
+  const mascotStateProp = loading ? 'thinking' : currentHeroState;
+  const canOpenPending = waitingCount > 0 && !!onOpenPendingActions;
 
   return (
-    <View style={styles.cheroContainer}>
-      <Animated.View style={[styles.heroBlock, heroAnimStyle]}>
-        {pendingActionsCount > 0 && onOpenPendingActions && (
-          <PressableScale
-            onPress={onOpenPendingActions}
-            accessibilityRole="button"
-            accessibilityLabel={`${pendingActionsCount} ações aguardando você`}
-            style={styles.pendingPillWrap}
-          >
-            <VitoGlassSurface variant="chip" borderRadius={999} style={styles.pendingPill}>
-              <ProtoUiIcon name="auto-awesome" size={14} color={colors.blue} />
-              <Text style={[styles.pendingPillText, { color: colors.blue }]}>
-                {pendingActionsCount === 1
-                  ? '1 ação aguardando você →'
-                  : `${pendingActionsCount} ações aguardando você →`}
-              </Text>
-            </VitoGlassSurface>
-          </PressableScale>
-        )}
-
+    <View style={styles.container}>
+      <View style={styles.heroRow}>
         <PressableScale
-          style={styles.mascotWrapper}
+          style={styles.mascotBtn}
           onPress={handleCycleHero}
           onLongPress={onOpenMascotStudio}
           accessibilityRole="button"
           accessibilityLabel="Interagir com o mascote Vito"
+          accessibilityHint="Segure para Personalizar meu Vito"
           testID="chero-rig"
         >
           <VitoMascot
-            size={76}
+            size={56}
             animated
             skin={skin}
             state={mascotStateProp}
@@ -188,107 +282,96 @@ export const ChatEmptyWelcome: React.FC<ChatEmptyWelcomeProps> = ({
           />
         </PressableScale>
 
-        {onOpenMascotStudio && (
-          <PressableScale
-            onPress={onOpenMascotStudio}
-            accessibilityRole="button"
-            accessibilityLabel="Personalizar meu Vito"
-            style={styles.studioPillWrap}
+        <View style={styles.heroText}>
+          <Text
+            style={[styles.greeting, { color: colors.ink }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.78}
           >
-            <VitoGlassSurface variant="chip" borderRadius={999} style={styles.studioPill}>
-              <ProtoUiIcon name="palette" size={12} color={colors.muted} />
-              <Text style={[styles.studioPillText, { color: colors.muted }]}>
-                Personalizar meu Vito
-              </Text>
-            </VitoGlassSurface>
+            {greeting}
+          </Text>
+          <PressableScale
+            style={styles.statusPill}
+            onPress={canOpenPending ? onOpenPendingActions : undefined}
+            disabled={!canOpenPending}
+            accessibilityRole={canOpenPending ? 'button' : undefined}
+            accessibilityLabel={
+              waitingCount > 0
+                ? `${waitingCount} ${waitingCount === 1 ? 'ação' : 'ações'} aguardando você`
+                : statusText
+            }
+          >
+            <View style={[styles.statusDot, { backgroundColor: hasUrgent ? colors.orange : colors.statusOnline }]} />
+            <Text
+              style={[styles.statusText, { color: colors.muted }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.82}
+            >
+              {statusText}
+            </Text>
           </PressableScale>
-        )}
+        </View>
+      </View>
 
-        <Text style={[styles.heroTitle, { color: colors.ink }]}>
-          {titleText}
-        </Text>
+      <View style={styles.sectionRow}>
+        <Text style={[styles.sectionTitle, { color: colors.muted }]}>Para hoje</Text>
+        <PressableScale
+          onPress={handleOpenPlans}
+          accessibilityRole="button"
+          accessibilityLabel="Ver tudo em Planos"
+          hitSlop={8}
+          style={styles.viewAllBtn}
+        >
+          <Text style={[styles.sectionTitle, { color: colors.muted }]}>Ver tudo</Text>
+        </PressableScale>
+      </View>
 
-        <AttentionStrip
-          pulseText={attentionPulseText}
-          cards={attentionBlocks}
-          updatedAgoLabel={attentionUpdatedAgo}
-          onBlockAction={onAttentionBlockAction}
-        />
-      </Animated.View>
-
-      {onSelectIdea && (
-        <Animated.View style={[styles.deckWrap, deckAnimStyle]}>
-          <ChatIdeasDeck
-            cards={contextualCards}
-            onUseIdea={onSelectIdea}
-            disabled={loading}
-          />
-        </Animated.View>
-      )}
+      <View>
+        {todayRows.map((row, index) => (
+          <PressableScale
+            key={row.id}
+            disabled={loading || !onSelectIdea}
+            onPress={() => onSelectIdea?.(row.prompt)}
+            style={[
+              styles.todayRow,
+              index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={`${row.title}. ${row.subtitle}`}
+          >
+            <ProtoUiIcon name={row.icon} size={22} color={row.color} />
+            <View style={styles.todayRowText}>
+              <Text style={[styles.todayRowTitle, { color: colors.ink }]} numberOfLines={1}>
+                {row.title}
+              </Text>
+              <Text style={[styles.todayRowSub, { color: colors.muted }]} numberOfLines={1}>
+                {row.subtitle}
+              </Text>
+            </View>
+            <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
+          </PressableScale>
+        ))}
+      </View>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  cheroContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 8,
-    paddingTop: 12,
-    paddingBottom: 4,
-    width: '100%',
-  },
-  heroBlock: {
-    alignItems: 'center',
-    width: '100%',
-  },
-  mascotWrapper: {
-    marginBottom: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  heroTitle: {
-    fontFamily: 'Geist',
-    fontSize: 23,
-    fontWeight: '500',
-    letterSpacing: -0.58,
-    textAlign: 'center',
-    marginHorizontal: 12,
-    marginTop: 6,
-    lineHeight: 28,
-  },
-  deckWrap: {
-    width: '100%',
-    alignItems: 'center',
-  },
-  pendingPillWrap: {
-    marginBottom: 12,
-  },
-  pendingPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-  },
-  pendingPillText: {
-    fontFamily: 'Geist_500Medium',
-    fontSize: 12.5,
-    fontWeight: '500',
-  },
-  studioPillWrap: {
-    marginBottom: 8,
-  },
-  studioPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 11,
-    paddingVertical: 5,
-  },
-  studioPillText: {
-    fontFamily: 'Geist_500Medium',
-    fontSize: 11.5,
-    fontWeight: '500',
-  },
+  container: { width: '100%', paddingHorizontal: 2, paddingTop: 4 },
+  heroRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 4 },
+  mascotBtn: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  heroText: { flex: 1, minWidth: 0 },
+  greeting: { fontFamily: 'Geist_700Bold', fontSize: 28, lineHeight: 32, letterSpacing: -0.7 },
+  statusPill: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2, minHeight: 22, alignSelf: 'flex-start', maxWidth: '100%' },
+  statusDot: { width: 8, height: 8, borderRadius: 4, flexShrink: 0 },
+  statusText: { fontFamily: 'Geist_500Medium', fontSize: 14, flexShrink: 1 },
+  sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, marginTop: 8 },
+  sectionTitle: { fontFamily: 'Geist_600SemiBold', fontSize: 13, letterSpacing: 0.2 },
+  viewAllBtn: { paddingLeft: 12, minHeight: 32, justifyContent: 'center' },
+  todayRow: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingVertical: 12, minHeight: 56 },
+  todayRowText: { flex: 1, minWidth: 0 },
+  todayRowTitle: { fontFamily: 'Geist_600SemiBold', fontSize: 15.5, lineHeight: 20 },
+  todayRowSub: { fontFamily: 'Geist', fontSize: 13, lineHeight: 18, marginTop: 2 },
 });

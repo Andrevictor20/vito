@@ -7,10 +7,10 @@ import {
   ActivityIndicator,
   Alert,
 } from 'react-native';
-import { VitoGlassSurface } from '../../../components/glass';
 import { ProtoUiIcon, type ProtoUiIconName } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
 import { api } from '../../../services/api';
+import { v6Radii } from '../../../theme/tokens';
 import { PressableScale } from '../../../theme/vitoMotion';
 import { UserSession } from '../../../types';
 import { VitoSheet } from '../../../components/ui/VitoSheet';
@@ -147,8 +147,8 @@ export const ConnectedDevicesModal: React.FC<ConnectedDevicesModalProps> = ({
       ) : (
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
           {sessions.length === 0 ? (
-            <VitoGlassSurface variant="card" borderRadius={22} style={styles.emptyCard}>
-              <View style={[styles.emptyIconBox, { backgroundColor: withHexAlpha(colors.ink, 0.06) }]}>
+            <View style={styles.emptyCard}>
+              <View style={styles.emptyIconBox}>
                 <ProtoUiIcon name="devices" size={24} color={colors.muted} />
               </View>
               <Text style={[styles.emptyTitle, { color: colors.ink }]}>
@@ -157,77 +157,72 @@ export const ConnectedDevicesModal: React.FC<ConnectedDevicesModalProps> = ({
               <Text style={[styles.emptyText, { color: colors.muted }]}>
                 Quando você acessar o Vito em outros aparelhos, eles aparecerão listados aqui.
               </Text>
-            </VitoGlassSurface>
+            </View>
           ) : (
-            sessions.map((session) => (
-              <VitoGlassSurface
-                key={session.id}
-                variant="card"
-                borderRadius={20}
-                style={[
-                  styles.sessionCard,
-                  session.is_current && { borderColor: colors.acc, borderWidth: 1.5 },
-                ]}
-              >
-                <View style={styles.sessionLeft}>
-                  <View
-                    style={[
-                      styles.iconBox,
-                      {
-                        backgroundColor: session.is_current
-                          ? colors.greenBg
-                          : withHexAlpha(colors.ink, 0.06),
-                      },
-                    ]}
-                  >
-                    <ProtoUiIcon
-                      name={getDeviceIcon(session.device_name, session.device_name)}
-                      size={20}
-                      color={session.is_current ? colors.acc : colors.muted}
-                    />
-                  </View>
-                  <View style={styles.sessionMeta}>
-                    <View style={styles.titleRow}>
-                      <Text style={[styles.deviceName, { color: colors.ink }]} numberOfLines={1}>
-                        {session.device_name || 'Dispositivo Vito'}
-                      </Text>
-                      {session.is_current && (
-                        <View style={[styles.currentBadge, { backgroundColor: colors.greenBg }]}>
-                          <Text style={[styles.currentBadgeText, { color: colors.acc }]}>
-                            Este aparelho
-                          </Text>
-                        </View>
-                      )}
+            <View style={styles.group}>
+              {sessions.map((session, idx) => (
+                <View
+                  key={session.id}
+                  style={[
+                    styles.sessionCard,
+                    idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
+                  ]}
+                >
+                  <View style={styles.sessionLeft}>
+                    <View style={styles.iconBox}>
+                      <ProtoUiIcon
+                        name={getDeviceIcon(session.device_name, session.device_name)}
+                        size={20}
+                        color={session.is_current ? colors.acc : colors.muted}
+                      />
                     </View>
-                    <Text style={[styles.subInfo, { color: colors.muted }]}>
-                      {session.ip_address ? `IP ${session.ip_address}` : 'Sessão autenticada'}
-                    </Text>
-                    <Text style={[styles.lastUsedText, { color: colors.muted }]}>
-                      Último acesso: {formatLastUsed(session.last_used_at)}
-                    </Text>
-                  </View>
-                </View>
-
-                {!session.is_current && (
-                  <PressableScale
-                    onPress={() => handleRevokeSession(session)}
-                    disabled={revokingId === session.id}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Desconectar ${session.device_name}`}
-                  >
-                    <VitoGlassSurface variant="chip" borderRadius={14} style={styles.revokeButton}>
-                      {revokingId === session.id ? (
-                        <ActivityIndicator size="small" color={colors.red} />
-                      ) : (
-                        <Text style={[styles.revokeButtonText, { color: colors.red }]}>
-                          Desconectar
+                    <View style={styles.sessionMeta}>
+                      <View style={styles.titleRow}>
+                        <Text style={[styles.deviceName, { color: colors.ink }]} numberOfLines={1}>
+                          {session.device_name || 'Dispositivo Vito'}
                         </Text>
-                      )}
-                    </VitoGlassSurface>
-                  </PressableScale>
-                )}
-              </VitoGlassSurface>
-            ))
+                        {session.is_current && (
+                          <View style={[styles.currentBadge, { backgroundColor: colors.greenBg }]}>
+                            <Text style={[styles.currentBadgeText, { color: colors.acc }]}>
+                              Atual
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+                      <Text
+                        style={[styles.subInfo, { color: colors.muted }]}
+                        numberOfLines={1}
+                        ellipsizeMode="middle"
+                      >
+                        {session.ip_address ? `IP ${session.ip_address}` : 'Sessão autenticada'}
+                      </Text>
+                      <Text style={[styles.lastUsedText, { color: colors.muted }]}>
+                        Último acesso: {formatLastUsed(session.last_used_at)}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {!session.is_current && (
+                    <PressableScale
+                      onPress={() => handleRevokeSession(session)}
+                      disabled={revokingId === session.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Desconectar ${session.device_name}`}
+                    >
+                      <View style={[styles.revokeButton, { borderColor: colors.hairline }]}>
+                        {revokingId === session.id ? (
+                          <ActivityIndicator size="small" color={colors.red} />
+                        ) : (
+                          <Text style={[styles.revokeButtonText, { color: colors.red }]}>
+                            Desconectar
+                          </Text>
+                        )}
+                      </View>
+                    </PressableScale>
+                  )}
+                </View>
+              ))}
+            </View>
           )}
 
           {otherSessionsCount > 0 && (
@@ -262,32 +257,36 @@ export const ConnectedDevicesModal: React.FC<ConnectedDevicesModalProps> = ({
 const styles = StyleSheet.create({
   loadingContainer: { padding: 40, alignItems: 'center', justifyContent: 'center', gap: 12 },
   loadingText: { fontFamily: 'Geist', fontSize: 13 },
-  scrollContent: { paddingVertical: 4, gap: 10, paddingBottom: 12 },
-  emptyCard: { padding: 22, alignItems: 'center', gap: 8 },
-  emptyIconBox: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
-  emptyTitle: { fontFamily: 'Geist_600SemiBold', fontSize: 14.5, textAlign: 'center' },
+  scrollContent: { paddingVertical: 4, gap: 12, paddingBottom: 12 },
+  group: { backgroundColor: 'transparent' },
+  emptyCard: { paddingVertical: 22, alignItems: 'center', gap: 8 },
+  emptyIconBox: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  emptyTitle: { fontFamily: 'Geist_500Medium', fontSize: 14.5, fontWeight: '500', textAlign: 'center' },
   emptyText: { fontFamily: 'Geist', fontSize: 12.5, lineHeight: 18, textAlign: 'center' },
   sessionCard: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 14,
+    paddingHorizontal: 0,
+    paddingVertical: 14,
     gap: 10,
   },
-  sessionLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
-  iconBox: { width: 42, height: 42, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
-  sessionMeta: { flex: 1, gap: 2 },
+  sessionLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 },
+  iconBox: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
+  sessionMeta: { flex: 1, minWidth: 0, gap: 2 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  deviceName: { fontFamily: 'Geist_600SemiBold', fontSize: 14 },
-  currentBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10 },
-  currentBadgeText: { fontFamily: 'Geist_600SemiBold', fontSize: 10.5 },
-  subInfo: { fontFamily: 'Geist', fontSize: 12 },
+  deviceName: { fontFamily: 'Geist_500Medium', fontSize: 14.5, fontWeight: '500' },
+  currentBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: v6Radii.pill },
+  currentBadgeText: { fontFamily: 'Geist_500Medium', fontSize: 10.5 },
+  subInfo: { fontFamily: 'Geist', fontSize: 12, flexShrink: 1 },
   lastUsedText: { fontFamily: 'Geist', fontSize: 11.5 },
   revokeButton: {
     paddingHorizontal: 10,
     paddingVertical: 6,
+    borderRadius: v6Radii.pill,
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  revokeButtonText: { fontFamily: 'Geist_600SemiBold', fontSize: 12 },
+  revokeButtonText: { fontFamily: 'Geist_500Medium', fontSize: 12 },
   revokeAllButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -295,9 +294,9 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingVertical: 13,
     paddingHorizontal: 16,
-    borderRadius: 999,
-    borderWidth: 1,
-    marginTop: 6,
+    borderRadius: v6Radii.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginTop: 4,
   },
-  revokeAllText: { fontFamily: 'Geist_600SemiBold', fontSize: 13 },
+  revokeAllText: { fontFamily: 'Geist_500Medium', fontSize: 13 },
 });

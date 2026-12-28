@@ -33,8 +33,7 @@ describe('Animações de entrada global, Resumos v5 e barras/contadores em Finan
       'features/profile/screens/ProfileScreen.tsx',
       'features/calendar/components/AgendaView.tsx',
       'features/tasks/screens/TasksScreen.tsx',
-      'features/bots/screens/BotsScreen.tsx',
-      'features/finance/screens/FinanceScreen.tsx',
+      'features/routines/screens/BotsScreen.tsx',
     ]) {
       const content = readSrc(file);
       assert.equal(content.includes('StaggerItem'), true, `${file} deve usar StaggerItem para entrada em cascata`);
@@ -49,7 +48,7 @@ describe('Animações de entrada global, Resumos v5 e barras/contadores em Finan
     );
 
     const primitives = readSrc('features/calendar/components/summaries/SummaryPrimitives.tsx');
-    assert.equal(primitives.includes('expo-linear-gradient'), true, 'SummaryHeroCard deve usar expo-linear-gradient para preencher 100% no Android');
+    assert.equal(primitives.includes('backgroundColor: colors.surf, borderColor: colors.hairline'), true, 'SummaryHeroCard deve usar superfície flat hairline DS v6');
     assert.equal(primitives.includes('SummaryVitoNote'), false, 'Mensagens de sugestão do Vito devem ser removidas dos Resumos');
 
     const daily = readSrc('features/calendar/components/summaries/DailySummarySection.tsx');

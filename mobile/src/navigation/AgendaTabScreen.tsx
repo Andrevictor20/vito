@@ -10,7 +10,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { Header, HeaderRoundButton } from '../components/common/Header';
-import { LiquidSegmentedControl } from '../components/glass';
+import { VitoOrgControl } from '../components/ui/VitoOrgControl';
 import { MOTION_CURVES } from '../theme/motion';
 import { ExecutiveSummariesHubView } from '../features/calendar/screens/ExecutiveSummariesHubView';
 import { FullMonthCalendarView } from '../features/calendar/components/FullMonthCalendarView';
@@ -37,10 +37,10 @@ import type { Event } from '../types';
 
 export type PlanosSubTab = 'day' | 'tasks' | 'booking';
 
-const PLANOS_SUBTABS: readonly { id: PlanosSubTab; label: string }[] = [
-  { id: 'day', label: 'Dia' },
-  { id: 'tasks', label: 'Tarefas' },
-  { id: 'booking', label: 'Booking' },
+const PLANOS_SUBTABS: readonly { key: PlanosSubTab; label: string }[] = [
+  { key: 'day', label: 'Dia' },
+  { key: 'tasks', label: 'Tarefas' },
+  { key: 'booking', label: 'Booking' },
 ];
 
 export interface AgendaTabScreenProps {
@@ -233,13 +233,13 @@ export const AgendaTabScreen: React.FC<AgendaTabScreenProps> = ({
         }
       />
 
-      {/* Switcher Dia · Tarefas · Booking (LiquidSegmentedControl unificado com Rotinas) */}
+      {/* Switcher Dia · Tarefas · Booking (VitoOrgControl DS v6) */}
       <View style={[styles.switcherWrap, getCenteredContentStyle(layout)]}>
-        <LiquidSegmentedControl
+        <VitoOrgControl
+          variant="segmented"
           options={PLANOS_SUBTABS}
           value={activeSubTab}
-          onChange={(id) => setSubTab(id as PlanosSubTab)}
-          testID="planos-segmented"
+          onChange={(key) => setSubTab(key as PlanosSubTab)}
         />
       </View>
 

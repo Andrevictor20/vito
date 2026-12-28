@@ -28,12 +28,18 @@ export const ProfileAccountSection: React.FC<ProfileAccountSectionProps> = ({
   return (
     <>
       <StaggerItem index={6}>
-        <Text style={[styles.lbl, { color: colors.muted }]}>Conta e configurações</Text>
-        <View style={[styles.lst, { backgroundColor: colors.surfaceContainerLow }]}>
+        <Text style={[styles.lbl, { color: colors.muted }]}>Privacidade e ajuda</Text>
+        <View style={styles.lst}>
           {items.map((item, idx) => (
             <React.Fragment key={item.page}>
-              {idx > 0 && <View style={[styles.divider, { backgroundColor: colors.line }]} />}
-              <TouchableOpacity style={styles.li} onPress={() => navigateToStore(item.page)} activeOpacity={0.7}>
+              {idx > 0 && <View style={[styles.divider, { backgroundColor: colors.hairline }]} />}
+              <TouchableOpacity
+                style={styles.li}
+                onPress={() => navigateToStore(item.page)}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={item.title}
+              >
                 <View style={styles.liIconSlot}>
                   <ProtoUiIcon name={item.icon} size={19} color={colors.muted} />
                 </View>
@@ -50,12 +56,19 @@ export const ProfileAccountSection: React.FC<ProfileAccountSectionProps> = ({
 
       <StaggerItem index={7}>
         <View style={styles.out}>
-          <TouchableOpacity style={[styles.outBtn, { borderColor: colors.line }]} onPress={onLogout}>
+          <TouchableOpacity
+            style={[styles.outBtn, { borderColor: colors.line }]}
+            onPress={onLogout}
+            accessibilityRole="button"
+            accessibilityLabel="Trocar de conta"
+          >
             <Text style={[styles.outBtnText, { color: colors.ink }]}>Trocar de conta</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.outBtn, styles.outBtnDanger, { borderColor: colors.red }]}
             onPress={onOpenLogoutSheet}
+            accessibilityRole="button"
+            accessibilityLabel="Encerrar sessão"
           >
             <Text style={[styles.outBtnText, { color: colors.red }]}>Encerrar sessão</Text>
           </TouchableOpacity>

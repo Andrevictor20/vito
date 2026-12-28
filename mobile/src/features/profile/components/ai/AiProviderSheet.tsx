@@ -146,7 +146,7 @@ export const AiProviderSheet: React.FC<AiProviderSheetProps> = ({
           </View>
         </View>
 
-        <View style={[styles.pricingCard, { backgroundColor: colors.surf, borderColor: colors.line }]}>
+        <View style={[styles.pricingCard, { borderBottomColor: colors.hairline }]}>
           <View style={styles.pricingHeader}>
             <View
               style={[
@@ -181,7 +181,7 @@ export const AiProviderSheet: React.FC<AiProviderSheetProps> = ({
           <Text style={[styles.pricingDesc, { color: colors.muted }]}>{entry.pricingDescription}</Text>
           {!!entry.keyUrl && (
             <TouchableOpacity
-              style={[styles.keyLinkBtn, { borderColor: colors.line, backgroundColor: colors.bg }]}
+              style={[styles.keyLinkBtn, { borderColor: colors.hairline, backgroundColor: 'transparent' }]}
               onPress={() => Linking.openURL(entry.keyUrl!)}
               activeOpacity={0.75}
             >
@@ -194,14 +194,14 @@ export const AiProviderSheet: React.FC<AiProviderSheetProps> = ({
         </View>
 
         {mode === 'srv' && (
-          <View style={[styles.card, { backgroundColor: colors.surf, borderColor: colors.line }]}>
+          <View style={[styles.card, { borderBottomColor: colors.hairline }]}>
             <Text style={[styles.bodyText, { color: colors.ink }]}>{entry.helpText}</Text>
           </View>
         )}
 
         {mode === 'connected' && (
           <>
-            <View style={[styles.card, { backgroundColor: colors.surf, borderColor: colors.line }]}>
+            <View style={[styles.card, { borderBottomColor: colors.hairline }]}>
               <View style={styles.infoRow}>
                 <ProtoUiIcon name="vpn-key" size={18} color={colors.ink} />
                 <View style={styles.infoCol}>
@@ -216,13 +216,13 @@ export const AiProviderSheet: React.FC<AiProviderSheetProps> = ({
             </View>
 
             <Text style={[styles.sectionLabel, { color: colors.muted }]}>MODELOS DISPONÍVEIS</Text>
-            <View style={[styles.card, { backgroundColor: colors.surf, borderColor: colors.line }]}>
+            <View style={[styles.card, { borderBottomColor: colors.hairline }]}>
               {models.map((m, idx) => (
                 <View
                   key={m.id}
                   style={[
                     styles.modelRow,
-                    idx > 0 && { borderTopWidth: 1, borderTopColor: colors.line },
+                    idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
                   ]}
                 >
                   <ProtoUiIcon name="memory" size={17} color={colors.muted} />
@@ -244,7 +244,7 @@ export const AiProviderSheet: React.FC<AiProviderSheetProps> = ({
 
             <View style={styles.btnRow}>
               <TouchableOpacity
-                style={[styles.btn, { backgroundColor: colors.surf, borderColor: colors.line }]}
+                style={[styles.btn, { backgroundColor: 'transparent', borderColor: colors.hairline }]}
                 onPress={handleTest}
                 disabled={testing || removing}
                 activeOpacity={0.75}
@@ -274,7 +274,7 @@ export const AiProviderSheet: React.FC<AiProviderSheetProps> = ({
               <TextInput
                 style={[
                   styles.input,
-                  { backgroundColor: colors.surf, borderColor: colors.line, color: colors.ink },
+                  { backgroundColor: 'transparent', borderColor: colors.hairline, color: colors.ink },
                 ]}
                 placeholder="https://seu-endpoint.com/v1"
                 placeholderTextColor={colors.muted}
@@ -290,7 +290,7 @@ export const AiProviderSheet: React.FC<AiProviderSheetProps> = ({
             <TextInput
               style={[
                 styles.input,
-                { backgroundColor: colors.surf, borderColor: colors.line, color: colors.ink },
+                { backgroundColor: 'transparent', borderColor: colors.hairline, color: colors.ink },
               ]}
               placeholder={entry.placeholder}
               placeholderTextColor={colors.muted}
@@ -340,7 +340,7 @@ const styles = StyleSheet.create({
   heroTextWrap: { flex: 1 },
   heroTitle: { fontSize: 17, fontWeight: '600', fontFamily: tokens.typography.family.semibold },
   heroSub: { fontSize: 13, marginTop: 2 },
-  pricingCard: { borderRadius: 14, borderWidth: 1, padding: 12, marginBottom: 12, gap: 8 },
+  pricingCard: { borderBottomWidth: StyleSheet.hairlineWidth, paddingHorizontal: 0, paddingVertical: 12, marginBottom: 12, gap: 8 },
   pricingHeader: { flexDirection: 'row', alignItems: 'center' },
   pricingBadge: { borderRadius: 999, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 3 },
   pricingBadgeText: { fontSize: 11.5, fontWeight: '700' },
@@ -357,7 +357,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   keyLinkText: { fontSize: 13, fontWeight: '600' },
-  card: { borderRadius: 16, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 10 },
+  card: { borderBottomWidth: StyleSheet.hairlineWidth, paddingHorizontal: 0, paddingVertical: 10 },
   bodyText: { fontSize: 14, lineHeight: 20 },
   infoRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 },
   modelRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },

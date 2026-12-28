@@ -55,13 +55,13 @@ function read(rel: string): string {
 
 describe('Onda 2 — Splash fiel a #vsplash', () => {
   it('timings exatos de splPop, splIn, splBar e splOut', () => {
-    assert.equal(SPLASH_POP_MS, 700)
-    assert.equal(SPLASH_IN_MS, 800)
+    assert.equal(SPLASH_POP_MS, 450)
+    assert.equal(SPLASH_IN_MS, 500)
     assert.equal(SPLASH_WORD_DELAY_MS, 0)
-    assert.equal(SPLASH_BAR_IN_DELAY_MS, 100)
-    assert.equal(SPLASH_BAR_LOOP_MS, 900)
-    assert.equal(SPLASH_OUT_DELAY_MS, 2000)
-    assert.equal(SPLASH_OUT_MS, 550)
+    assert.equal(SPLASH_BAR_IN_DELAY_MS, 80)
+    assert.equal(SPLASH_BAR_LOOP_MS, 800)
+    assert.equal(SPLASH_OUT_DELAY_MS, 1250)
+    assert.equal(SPLASH_OUT_MS, 350)
     assert.equal(SPLASH_OUT_SCALE, 1.05)
   })
 
@@ -105,12 +105,30 @@ describe('Onda 2 — Onboarding fiel a #vonb', () => {
     assert.equal(ONBOARDING_GLOW_FLOAT_MS, 6000)
   })
 
-  it('OnboardingScreen anima o track (sem ScrollView) e aplica a saida', () => {
+  it('OnboardingScreen anima o track (sem ScrollView) e aplica a saida DS v6', () => {
     const src = read('features/auth/screens/OnboardingScreen.tsx')
     assert.ok(src.includes('ONBOARDING_TRACK_MS'))
     assert.ok(src.includes('ONBOARDING_OUT_MS'))
     assert.ok(src.includes('ONBOARDING_LIVE_DELAY_MS'))
     assert.ok(!src.includes('ScrollView'))
+    assert.ok(src.includes('segRow'), 'deve exibir barra segmentada de 5 faixas')
+    assert.ok(src.includes("'Entrar' : 'Pular'"))
+    assert.ok(src.includes("'Começar agora →' : 'Continuar →'"))
+    assert.ok(src.includes('Arraste para o lado ou toque em Continuar'))
+    assert.ok(src.includes('mascotParallaxStyle'))
+    assert.ok(!src.includes("from 'react-native';") && !src.includes('Animated.timing('), 'zero Animated legado')
+
+    const art = read('features/auth/components/OnboardingSlideArt.tsx')
+    assert.ok(art.includes('Pronto, organizado'))
+    assert.ok(art.includes('2/4'))
+    assert.ok(art.includes('Rotinas de hoje'))
+    assert.ok(art.includes('CountUpText'))
+    assert.ok(art.includes('68%'))
+    assert.ok(art.includes('32%'))
+    assert.ok(art.includes('MC'))
+    assert.ok(art.includes('DR'))
+    assert.ok(art.includes('PN'))
+    assert.ok(art.includes('3 online agora'))
   })
 })
 
@@ -141,9 +159,9 @@ describe('Onda 2 — Login demo fiel a lgPlay', () => {
     assert.equal(items[items.length - 1], 'cuidar do WhatsApp')
   })
 
-  it('feed do login tem min-height 310 e o glow 320', () => {
+  it('feed do login tem min-height 190 e o glow 320', () => {
     const stage = read('features/auth/demo/DemoStage.tsx')
-    assert.ok(stage.includes('minHeight: 310'))
+    assert.ok(stage.includes('minHeight: 190'))
     const screen = read('features/auth/screens/LoginScreen.tsx')
     assert.ok(screen.includes('GLOW_SIZE'))
     assert.ok(screen.includes('GLOW_OPACITY_LIGHT'))

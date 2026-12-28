@@ -185,7 +185,7 @@ describe('AC-04: Cards HITL (ActionConfirmationCard) e Cards Inline no Mobile', 
     assert.equal(fs.existsSync(gmailInboxPath), true, 'GmailInboxInlineCard.tsx deve existir');
     const gmailInboxSrc = fs.readFileSync(gmailInboxPath, 'utf8');
     assert.ok(gmailInboxSrc.includes('GMAIL · CAIXA DE ENTRADA'));
-    assert.ok(gmailInboxSrc.includes('MailIcon'));
+    assert.ok(gmailInboxSrc.includes('IntegrationAppIcon'));
     assert.equal(gmailInboxSrc.includes('@expo/vector-icons'), false);
 
     const structuredSrc = fs.readFileSync(path.join(MOBILE_SRC, 'features/chat/components/cards/ChatStructuredCards.tsx'), 'utf8');

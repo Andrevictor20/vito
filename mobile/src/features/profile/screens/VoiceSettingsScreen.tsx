@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   SafeAreaView,
   ScrollView,
   StyleSheet,
@@ -9,15 +10,14 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { HeaderRoundButton, SubScreenHeader } from '../../../components/common/Header';
-import { AmbientGlassWash, VitoGlassSurface } from '../../../components/glass';
 import { useTheme } from '../../../context/ThemeContext';
 import { getCenteredContentStyle, useResponsiveLayout } from '../../../utils/device/responsiveLayout';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { navigateToTab } from '../../../navigation/screensNav';
 import { api } from '../../../services/api';
 import { hapticFeedback } from '../../../theme/motion';
+import { v6Radii } from '../../../theme/tokens';
 import { PressableScale } from '../../../theme/vitoMotion';
-import { withHexAlpha } from '../../finance/utils/financeHelpers';
 import { VoiceSelector } from '../components/VoiceSelector';
 import { voiceActivationService } from '../services/voice/voiceActivationService';
 import {
@@ -114,7 +114,6 @@ export const VoiceSettingsScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
-      <AmbientGlassWash />
       <SubScreenHeader
         title="Voz e Ativação"
         subtitle="Voz do assistente e atalho no aparelho"
@@ -144,7 +143,7 @@ export const VoiceSettingsScreen: React.FC = () => {
             </Text>
           </PressableScale>
         </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.presetRow}>
+        <View style={styles.presetRow}>
           {GEMINI_PRESET_VOICES.map((preset) => {
             const active = selectedVoice.toLowerCase() === preset.id.toLowerCase();
             return (
@@ -152,95 +151,92 @@ export const VoiceSettingsScreen: React.FC = () => {
                 key={preset.id}
                 onPress={() => handleVoiceChange(preset.id)}
                 accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={`Timbre ${preset.label}, ${preset.tone}`}
               >
-                <VitoGlassSurface
-                  variant="chip"
-                  borderRadius={16}
+                <View
                   style={[
                     styles.presetChip,
-                    active && { borderColor: colors.ink, borderWidth: 1.5 },
+                    {
+                      backgroundColor: active ? colors.ink : 'transparent',
+                      borderColor: active ? colors.ink : colors.line,
+                      borderWidth: StyleSheet.hairlineWidth,
+                    },
                   ]}
                 >
-                  <Text style={[styles.presetLabel, { color: colors.ink }]}>{preset.label}</Text>
-                  <Text style={[styles.presetTone, { color: colors.muted }]}>{preset.tone}</Text>
-                </VitoGlassSurface>
+                  <Text style={[styles.presetLabel, { color: active ? colors.bg : colors.ink }]}>{preset.label}</Text>
+                  <Text style={[styles.presetTone, { color: active ? colors.bg : colors.muted }]}>{preset.tone}</Text>
+                </View>
               </PressableScale>
             );
           })}
-        </ScrollView>
+        </View>
 
-        <Text style={[styles.sectionLabel, { color: colors.muted }]}>Atalho no aparelho</Text>
-        <VitoGlassSurface
-          variant="card"
-          borderRadius={20}
-          style={[
-            styles.statusCard,
-            isDefault && { borderColor: colors.acc, borderWidth: 1.5 },
-          ]}
-        >
-          <View style={styles.statusRow}>
-            <View
-              style={[
-                styles.statusIcon,
-                {
-                  backgroundColor: isDefault
-                    ? colors.greenBg
-                    : withHexAlpha(colors.ink, 0.06),
-                },
-              ]}
-            >
-              <ProtoUiIcon
-                name={isDefault ? 'check-circle' : 'mic'}
-                size={20}
-                color={isDefault ? colors.acc : colors.muted}
-              />
-            </View>
-            <View style={styles.statusInfo}>
-              <View style={styles.titleRow}>
-                <Text style={[styles.statusTitle, { color: colors.ink }]}>
-                  {isDefault ? 'Assistente padrão' : 'Assistente não configurado'}
-                </Text>
-                {isDefault && (
-                  <View style={[styles.okBadge, { backgroundColor: colors.greenBg }]}>
-                    <Text style={[styles.okBadgeText, { color: colors.acc }]}>Ativo</Text>
+        {Platform.OS !== 'web' && (
+          <>
+            <Text style={[styles.sectionLabel, { color: colors.muted }]}>Atalho no aparelho</Text>
+            <View style={[styles.statusCard, { borderBottomColor: colors.hairline }]}>
+              <View style={styles.statusRow}>
+                <View
+                  style={[
+                    styles.statusIcon,
+                    { backgroundColor: 'transparent' },
+                  ]}
+                >
+                  <ProtoUiIcon
+                    name={isDefault ? 'check-circle' : 'mic'}
+                    size={20}
+                    color={isDefault ? colors.acc : colors.muted}
+                  />
+                </View>
+                <View style={styles.statusInfo}>
+                  <View style={styles.titleRow}>
+                    <Text style={[styles.statusTitle, { color: colors.ink }]}>
+                      {isDefault ? 'Assistente padrão' : 'Assistente não configurado'}
+                    </Text>
+                    {isDefault && (
+                      <View style={[styles.okBadge, { backgroundColor: colors.greenBg }]}>
+                        <Text style={[styles.okBadgeText, { color: colors.acc }]}>Ativo</Text>
+                      </View>
+                    )}
                   </View>
-                )}
+                  <Text style={[styles.statusDesc, { color: colors.muted }]}>
+                    {isDefault
+                      ? 'Segure o botão Liga/Desliga de qualquer tela para falar com o Vito. Sem microfone em segundo plano.'
+                      : 'Ative o Vito nas configurações do aparelho para chamá-lo de qualquer tela.'}
+                  </Text>
+                </View>
               </View>
-              <Text style={[styles.statusDesc, { color: colors.muted }]}>
-                {isDefault
-                  ? 'Segure o botão Liga/Desliga de qualquer tela para falar com o Vito. Sem microfone em segundo plano.'
-                  : 'Ative o Vito nas configurações do aparelho para chamá-lo de qualquer tela.'}
-              </Text>
             </View>
-          </View>
-        </VitoGlassSurface>
 
-        {loading && <ActivityIndicator style={{ marginVertical: 12 }} color={colors.ink} />}
+            {loading && <ActivityIndicator style={{ marginVertical: 12 }} color={colors.ink} />}
 
-        {!isDefault && (
-          <PressableScale
-            style={[styles.priBtn, { backgroundColor: colors.ink }]}
-            onPress={handleRequestRole}
-            disabled={loading}
-            accessibilityRole="button"
-          >
-            <ProtoUiIcon name="sync" size={18} color={colors.bg} />
-            <Text style={[styles.priBtnText, { color: colors.bg }]}>
-              Ativar como assistente padrão
-            </Text>
-          </PressableScale>
+            {!isDefault && (
+              <PressableScale
+                style={[styles.priBtn, { backgroundColor: colors.ink }]}
+                onPress={handleRequestRole}
+                disabled={loading}
+                accessibilityRole="button"
+              >
+                <ProtoUiIcon name="sync" size={18} color={colors.bg} />
+                <Text style={[styles.priBtnText, { color: colors.bg }]}>
+                  Ativar como assistente padrão
+                </Text>
+              </PressableScale>
+            )}
+
+            <PressableScale
+              style={styles.secBtnWrap}
+              onPress={handleOpenSettings}
+              disabled={loading}
+              accessibilityRole="button"
+            >
+              <View style={[styles.secBtn, { borderColor: colors.hairline }]}>
+                <Text style={[styles.secBtnText, { color: colors.ink }]}>Configurações do aparelho</Text>
+              </View>
+            </PressableScale>
+          </>
         )}
-
-        <PressableScale
-          style={styles.secBtnWrap}
-          onPress={handleOpenSettings}
-          disabled={loading}
-          accessibilityRole="button"
-        >
-          <VitoGlassSurface variant="pill" borderRadius={23} style={styles.secBtn}>
-            <Text style={[styles.secBtnText, { color: colors.ink }]}>Configurações do aparelho</Text>
-          </VitoGlassSurface>
-        </PressableScale>
       </ScrollView>
 
       {!!toast && (
@@ -254,41 +250,44 @@ export const VoiceSettingsScreen: React.FC = () => {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, position: 'relative' },
-  content: { padding: 20, paddingBottom: 60 },
-  sectionLabel: { fontFamily: 'Geist_500Medium', fontSize: 13, marginTop: 22, marginBottom: 8, paddingHorizontal: 4 },
-  statusCard: { padding: 16 },
+  content: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 60 },
+  sectionLabel: { fontFamily: 'Geist_500Medium', fontSize: 12.5, fontWeight: '500', letterSpacing: 0.1, marginTop: 26, marginBottom: 8, paddingHorizontal: 4 },
+  statusCard: { paddingHorizontal: 0, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth },
   statusRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  statusIcon: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  statusIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   statusInfo: { flex: 1 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  statusTitle: { fontFamily: 'Geist_600SemiBold', fontSize: 15 },
-  okBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
-  okBadgeText: { fontFamily: 'Geist_600SemiBold', fontSize: 11 },
+  statusTitle: { fontFamily: 'Geist_500Medium', fontSize: 15, fontWeight: '500' },
+  okBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: v6Radii.pill },
+  okBadgeText: { fontFamily: 'Geist_500Medium', fontSize: 11 },
   statusDesc: { fontFamily: 'Geist', fontSize: 13, marginTop: 4, lineHeight: 19 },
   priBtn: {
-    height: 48,
-    borderRadius: 999,
+    height: 46,
+    borderRadius: v6Radii.pill,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
     marginTop: 16,
   },
-  priBtnText: { fontFamily: 'Geist_600SemiBold', fontSize: 14.5 },
+  priBtnText: { fontFamily: 'Geist_500Medium', fontSize: 14.5 },
   secBtnWrap: { marginTop: 10, width: '100%' },
   secBtn: {
     height: 46,
     width: '100%',
+    borderRadius: v6Radii.pill,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
+    borderColor: 'transparent',
   },
-  secBtnText: { fontFamily: 'Geist_600SemiBold', fontSize: 14 },
-  toast: { position: 'absolute', bottom: 24, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 999 },
-  toastText: { fontFamily: 'Geist_600SemiBold', fontSize: 13 },
+  secBtnText: { fontFamily: 'Geist_500Medium', fontSize: 14 },
+  toast: { position: 'absolute', bottom: 24, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 10, borderRadius: v6Radii.pill },
+  toastText: { fontFamily: 'Geist_500Medium', fontSize: 13 },
   presetHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingRight: 4 },
-  previewLink: { fontFamily: 'Geist_600SemiBold', fontSize: 13, marginTop: 6 },
-  presetRow: { gap: 8, paddingVertical: 4 },
-  presetChip: { paddingHorizontal: 14, paddingVertical: 9, alignItems: 'flex-start' },
-  presetLabel: { fontFamily: 'Geist_600SemiBold', fontSize: 13 },
+  previewLink: { fontFamily: 'Geist_500Medium', fontSize: 13, marginTop: 14 },
+  presetRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingVertical: 4 },
+  presetChip: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: v6Radii.md, alignItems: 'flex-start' },
+  presetLabel: { fontFamily: 'Geist_500Medium', fontSize: 13 },
   presetTone: { fontFamily: 'Geist', fontSize: 11 },
 });

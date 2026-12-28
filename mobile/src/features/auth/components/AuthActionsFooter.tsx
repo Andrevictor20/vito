@@ -1,7 +1,6 @@
 import React from 'react'
 import {
   ActivityIndicator,
-  Platform,
   StyleSheet,
   Text,
   View,
@@ -10,7 +9,6 @@ import {
 } from 'react-native'
 import { GoogleIcon } from '../../../icons/GoogleBrandLogos'
 import { MailIcon, WhatsAppGlyph } from '../../../icons/AppGlyphs'
-import { VitoGlassSurface } from '../../../components/glass'
 import { hapticFeedback } from '../../../theme/motion'
 import { PressableScale } from '../../../theme/vitoMotion'
 import { useTheme } from '../../../context/ThemeContext'
@@ -23,6 +21,7 @@ export interface AuthActionsFooterProps {
   onEmail: () => void
   onOpenLegal: (doc: LegalDocKind) => void
   loading?: boolean
+  errorMessage?: string | null
 }
 
 /**
@@ -37,12 +36,32 @@ export const AuthActionsFooter: React.FC<AuthActionsFooterProps> = ({
   onEmail,
   onOpenLegal,
   loading = false,
+  errorMessage = null,
 }) => {
   const { isDark } = useTheme()
   const palette = loginPalette(isDark)
 
   return (
     <View style={styles.authFooter}>
+      {errorMessage ? (
+        <View
+          testID="lg-auth-error"
+          style={[
+            styles.errorBanner,
+            {
+              backgroundColor: isDark ? 'rgba(248, 113, 113, 0.14)' : 'rgba(220, 38, 38, 0.08)',
+              borderColor: isDark ? 'rgba(248, 113, 113, 0.36)' : 'rgba(220, 38, 38, 0.24)',
+            },
+          ]}
+        >
+          <Text
+            style={[styles.errorText, { color: isDark ? '#FCA5A5' : '#B91C1C' }]}
+            accessibilityLiveRegion="polite"
+          >
+            {errorMessage}
+          </Text>
+        </View>
+      ) : null}
       <PressableScale
         testID="lg-google"
         onPress={() => {
@@ -85,12 +104,17 @@ export const AuthActionsFooter: React.FC<AuthActionsFooterProps> = ({
           containerStyle={styles.secBtnWrap}
           style={styles.secBtnInner}
         >
-          <VitoGlassSurface variant="pill" borderRadius={999} style={styles.secBtn}>
+          <View
+            style={[
+              styles.secBtn,
+              { backgroundColor: palette.bg, borderColor: palette.line },
+            ]}
+          >
             <WhatsAppGlyph color={palette.wa} size={18} />
             <Text style={[styles.secBtnText, { color: palette.ink }]} numberOfLines={1}>
               WhatsApp
             </Text>
-          </VitoGlassSurface>
+          </View>
         </PressableScale>
 
         <PressableScale
@@ -105,12 +129,17 @@ export const AuthActionsFooter: React.FC<AuthActionsFooterProps> = ({
           containerStyle={styles.secBtnWrap}
           style={styles.secBtnInner}
         >
-          <VitoGlassSurface variant="pill" borderRadius={999} style={styles.secBtn}>
+          <View
+            style={[
+              styles.secBtn,
+              { backgroundColor: palette.bg, borderColor: palette.line },
+            ]}
+          >
             <MailIcon color={palette.ink} size={18} />
             <Text style={[styles.secBtnText, { color: palette.ink }]} numberOfLines={1}>
               E-mail
             </Text>
-          </VitoGlassSurface>
+          </View>
         </PressableScale>
       </View>
 
@@ -144,6 +173,18 @@ const styles = StyleSheet.create({
     paddingBottom: 6,
     gap: 10,
   } as ViewStyle,
+  errorBanner: {
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  } as ViewStyle,
+  errorText: {
+    fontFamily: 'Geist_500Medium',
+    fontSize: 12.5,
+    lineHeight: 17,
+    textAlign: 'center',
+  } as TextStyle,
   primaryBtn: {
     width: '100%',
     height: 52,
@@ -152,15 +193,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000000',
-        shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.14,
-        shadowRadius: 20,
-      },
-      default: {},
-    }),
   } as ViewStyle,
   googleBadge: {
     width: 24,
@@ -189,6 +221,8 @@ const styles = StyleSheet.create({
   secBtn: {
     width: '100%',
     height: 48,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',

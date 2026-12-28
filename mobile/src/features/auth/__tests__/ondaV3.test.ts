@@ -17,15 +17,26 @@ const __dirname = path.dirname(__filename)
 const mobileSrc = path.resolve(__dirname, '../../..')
 
 describe('Plano 09 Onda V3 — Splash, Onboarding, Login v5 e Permissões (Mobile)', () => {
-  it('Onboarding possui exatamente 4 slides na ordem canônica', () => {
-    assert.equal(ONBOARDING_SLIDES.length, 4)
+  it('Onboarding possui exatamente 5 slides na ordem canônica com balões contextuais', () => {
+    assert.equal(ONBOARDING_SLIDES.length, 5)
     assert.deepEqual(
       ONBOARDING_SLIDES.map((s) => s.title),
       [
-        'Conheça o Vito',
-        'Agenda e tarefas sem esforço',
-        'Suas finanças, conectadas',
-        'Bots que trabalham por você',
+        'Oi, eu sou o Vito.',
+        'Seu dia se organiza sozinho.',
+        'Eu acompanho por você.',
+        'Seu dinheiro, sem susto.',
+        'Planos que andam em grupo.',
+      ],
+    )
+    assert.deepEqual(
+      ONBOARDING_SLIDES.map((s) => s.bubble),
+      [
+        'Oi! Eu sou o Vito',
+        'Deixa comigo',
+        'Eu vigio pra você',
+        'Sem susto',
+        'Chama a galera',
       ],
     )
   })
@@ -72,7 +83,7 @@ describe('Plano 09 Onda V3 — Splash, Onboarding, Login v5 e Permissões (Mobil
     const splashSrc = fs.readFileSync(path.join(mobileSrc, 'features/auth/screens/SplashScreen.tsx'), 'utf8')
     assert.ok(splashSrc.includes('state="gentleman"'))
     assert.ok(splashSrc.includes('size={SPLASH_MASCOT_SIZE}'))
-    assert.ok(splashSrc.includes('speed={1.5}'))
+    assert.ok(splashSrc.includes('speed={1.45}'))
     assert.ok(splashSrc.includes('fontSize: SPLASH_WORD_SIZE'))
 
     const loginFooterSrc = fs.readFileSync(

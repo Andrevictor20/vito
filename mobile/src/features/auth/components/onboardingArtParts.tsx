@@ -279,6 +279,78 @@ export const Bar: React.FC<{ active: boolean; reduceMotion: boolean; idx: number
   )
 }
 
+export function formatBrlCurrency(value: number): string {
+  const fixed = value.toFixed(2)
+  const [intPart, decPart] = fixed.split('.')
+  const withDots = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+  return `R$ ${withDots},${decPart}`
+}
+
+/** CountUp animado em Reanimated para o saldo do slide 4 (R$ 2.847,30). */
+export const CountUpText: React.FC<{
+  active: boolean
+  reduceMotion: boolean
+  target: number
+  durationMs: number
+  style?: StyleProp<TextStyle>
+}> = ({ active, reduceMotion, target, durationMs, style }) => {
+  const progress = useSharedValue(reduceMotion ? 1 : 0)
+  const [display, setDisplay] = useState(formatBrlCurrency(reduceMotion ? target : target))
+
+  useAnimatedReaction(
+    () => Math.round(progress.value * target * 100) / 100,
+    (curr, prev) => {
+      if (curr !== prev) {
+        scheduleOnRN(setDisplay, formatBrlCurrency(curr))
+      }
+    },
+    [target],
+  )
+
+  useEffect(() => {
+    cancelAnimation(progress)
+    if (!active) {
+      progress.value = 0
+      setDisplay(formatBrlCurrency(target))
+      return
+    }
+    if (reduceMotion) {
+      progress.value = 1
+      setDisplay(formatBrlCurrency(target))
+      return
+    }
+    progress.value = 0
+    progress.value = withDelay(
+      180,
+      withTiming(1, { duration: durationMs, easing: EASE_Q }),
+    )
+    return () => cancelAnimation(progress)
+  }, [active, reduceMotion, target, durationMs, progress])
+
+  return <Text style={style}>{display}</Text>
+}
+
+/** Switch visual compacto para o slide 3 (rotinas). */
+export const MiniSwitch: React.FC<{ on: boolean; onColor: string; offColor: string }> = ({
+  on,
+  onColor,
+  offColor,
+}) => (
+  <View
+    style={[
+      styles.switchTrack,
+      { backgroundColor: on ? onColor : offColor },
+    ]}
+  >
+    <View
+      style={[
+        styles.switchThumb,
+        { transform: [{ translateX: on ? 14 : 2 }] },
+      ]}
+    />
+  </View>
+)
+
 const styles = StyleSheet.create({
   taskRow: {
     flexDirection: 'row',
@@ -303,5 +375,17 @@ const styles = StyleSheet.create({
   barItem: {
     flex: 1,
     borderRadius: 6,
+  } as ViewStyle,
+  switchTrack: {
+    width: 34,
+    height: 20,
+    borderRadius: 10,
+    justifyContent: 'center',
+  } as ViewStyle,
+  switchThumb: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: '#FFFFFF',
   } as ViewStyle,
 })

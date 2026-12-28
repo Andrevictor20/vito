@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { VitoGlassSurface } from '../../../components/glass';
 import { useTheme } from '../../../context/ThemeContext';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { hapticFeedback } from '../../../theme/motion';
+import { v6Radii } from '../../../theme/tokens';
 import { withHexAlpha } from '../../finance/utils/financeHelpers';
 import { IntegrationAppIcon } from './IntegrationAppIcon';
 
@@ -96,7 +96,7 @@ export function IntegrationsDirectorySections<T extends DirectoryItem>({
           <Text style={[st.secTitle, { color: colors.ink }]}>Resultados</Text>
           <Text style={[st.secCount, { color: colors.muted }]}>{filtered.length}</Text>
         </View>
-        <VitoGlassSurface variant="card" borderRadius={22} style={st.card}>
+        <View style={st.card}>
           {filtered.map((it, idx) => (
             <TouchableOpacity
               key={it.id}
@@ -105,6 +105,8 @@ export function IntegrationsDirectorySections<T extends DirectoryItem>({
                 idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
               ]}
               onPress={() => onSelectApp(it)}
+              accessibilityRole="button"
+              accessibilityLabel={`${it.name}: ${it.connected ? 'Conectado' : 'Conectar'}`}
             >
               <View style={[st.appIcon, { backgroundColor: withHexAlpha(colors.ink, 0.05) }]}>
                 <IntegrationAppIcon id={it.id} name={it.name} logo={it.logo} color={it.color} size={22} />
@@ -118,7 +120,7 @@ export function IntegrationsDirectorySections<T extends DirectoryItem>({
               <View
                 style={[
                   st.statusPill,
-                  { backgroundColor: it.connected ? colors.greenBg : withHexAlpha(colors.ink, 0.06) },
+                  { backgroundColor: it.connected ? colors.greenBg : colors.surfaceContainerHigh },
                 ]}
               >
                 <Text style={[st.statusPillText, { color: it.connected ? colors.acc : colors.ink }]}>
@@ -127,7 +129,7 @@ export function IntegrationsDirectorySections<T extends DirectoryItem>({
               </View>
             </TouchableOpacity>
           ))}
-        </VitoGlassSurface>
+        </View>
       </View>
     );
   }
@@ -142,14 +144,19 @@ export function IntegrationsDirectorySections<T extends DirectoryItem>({
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.hRow}>
             {connectedItems.map((it) => (
-              <TouchableOpacity key={it.id} onPress={() => onSelectApp(it)}>
-                <VitoGlassSurface variant="chip" borderRadius={16} style={st.connChip}>
+              <TouchableOpacity
+                key={it.id}
+                onPress={() => onSelectApp(it)}
+                accessibilityRole="button"
+                accessibilityLabel={`${it.name} conectado`}
+              >
+                <View style={[st.connChip, { backgroundColor: 'transparent', borderColor: colors.hairline }]}>
                   <IntegrationAppIcon id={it.id} name={it.name} logo={it.logo} color={it.color} size={18} />
                   <Text style={[st.connChipText, { color: colors.ink }]} numberOfLines={1}>
                     {it.name}
                   </Text>
                   <View style={[st.dot, { backgroundColor: colors.acc }]} />
-                </VitoGlassSurface>
+                </View>
               </TouchableOpacity>
             ))}
           </ScrollView>
@@ -159,13 +166,19 @@ export function IntegrationsDirectorySections<T extends DirectoryItem>({
       {popularItems.length > 0 && (
         <View style={st.section}>
           <View style={st.secHeader}>
-            <Text style={[st.secTitle, { color: colors.ink }]}>Populares</Text>
+            <Text style={[st.secTitle, { color: colors.muted }]}>Populares</Text>
             <Text style={[st.secCount, { color: colors.muted }]}>1 clique</Text>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.hRow}>
             {popularItems.map((it) => (
-              <TouchableOpacity key={it.id} onPress={() => onSelectApp(it)} activeOpacity={0.85}>
-                <VitoGlassSurface variant="card" borderRadius={20} style={st.popCard}>
+              <TouchableOpacity
+                key={it.id}
+                onPress={() => onSelectApp(it)}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel={`${it.name}: ${it.connected ? 'Conectado' : 'Conectar'}`}
+              >
+                <View style={[st.popCard, { backgroundColor: 'transparent', borderColor: colors.hairline }]}>
                   <View style={[st.appIcon, { backgroundColor: withHexAlpha(colors.ink, 0.05) }]}>
                     <IntegrationAppIcon id={it.id} name={it.name} logo={it.logo} color={it.color} size={22} />
                   </View>
@@ -178,14 +191,14 @@ export function IntegrationsDirectorySections<T extends DirectoryItem>({
                   <View
                     style={[
                       st.popBtn,
-                      { backgroundColor: it.connected ? colors.greenBg : withHexAlpha(colors.ink, 0.07) },
+                      { backgroundColor: it.connected ? colors.greenBg : colors.surfaceContainerHigh },
                     ]}
                   >
                     <Text style={[st.statusPillText, { color: it.connected ? colors.acc : colors.ink }]}>
                       {it.connected ? '✓ Conectado' : 'Conectar'}
                     </Text>
                   </View>
-                </VitoGlassSurface>
+                </View>
               </TouchableOpacity>
             ))}
           </ScrollView>
@@ -194,16 +207,33 @@ export function IntegrationsDirectorySections<T extends DirectoryItem>({
 
       <View style={st.section}>
         <View style={st.secHeader}>
-          <Text style={[st.secTitle, { color: colors.ink }]}>Explorar por categoria</Text>
+          <Text style={[st.secTitle, { color: colors.muted }]}>Explorar por categoria</Text>
           <Text style={[st.secCount, { color: colors.muted }]}>{groupedCategories.length} grupos</Text>
         </View>
         <View style={st.catStack}>
-          {groupedCategories.map(({ name, list }) => {
+          {groupedCategories.map(({ name, list }, idx) => {
             const isOpen = Boolean(expandedCats[name]);
-            const preview = list.slice(0, 4);
+            const seenKeys = new Set<string>();
+            const preview = list.filter((item) => {
+              const key = item.name.trim().slice(0, 2).toUpperCase();
+              if (seenKeys.has(key)) return false;
+              seenKeys.add(key);
+              return true;
+            }).slice(0, 4);
             return (
-              <VitoGlassSurface key={name} variant="card" borderRadius={20} style={st.catCard}>
-                <TouchableOpacity style={st.catHeader} onPress={() => toggleCategory(name)}>
+              <View
+                key={name}
+                style={[
+                  st.catCard,
+                  idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
+                ]}
+              >
+                <TouchableOpacity
+                  style={st.catHeader}
+                  onPress={() => toggleCategory(name)}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: isOpen }}
+                >
                   <View style={st.rowText}>
                     <Text style={[st.rowTitle, { color: colors.ink }]}>{name}</Text>
                     <Text style={[st.rowSub, { color: colors.muted }]}>
@@ -214,7 +244,7 @@ export function IntegrationsDirectorySections<T extends DirectoryItem>({
                     {preview.map((p) => (
                       <View
                         key={p.id}
-                        style={[st.miniIcon, { backgroundColor: withHexAlpha(colors.ink, 0.06) }]}
+                        style={[st.miniIcon, { backgroundColor: colors.surfaceContainerHigh }]}
                       >
                         <IntegrationAppIcon id={p.id} name={p.name} logo={p.logo} color={p.color} size={14} />
                       </View>
@@ -228,8 +258,10 @@ export function IntegrationsDirectorySections<T extends DirectoryItem>({
                     {list.map((it) => (
                       <TouchableOpacity
                         key={it.id}
-                        style={[st.gridCell, { backgroundColor: withHexAlpha(colors.ink, 0.04) }]}
+                        style={[st.gridCell, { backgroundColor: 'transparent' }]}
                         onPress={() => onSelectApp(it)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${it.name}: ${it.connected ? 'Conectado' : 'Conectar'}`}
                       >
                         <View style={st.gridTop}>
                           <View style={[st.gridIcon, { backgroundColor: withHexAlpha(colors.bg, 0.9) }]}>
@@ -247,7 +279,7 @@ export function IntegrationsDirectorySections<T extends DirectoryItem>({
                     ))}
                   </View>
                 )}
-              </VitoGlassSurface>
+              </View>
             );
           })}
         </View>
@@ -257,36 +289,36 @@ export function IntegrationsDirectorySections<T extends DirectoryItem>({
 }
 
 const st = StyleSheet.create({
-  section: { marginTop: 18 },
-  secHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, paddingHorizontal: 2 },
-  secTitle: { fontSize: 15, fontWeight: '700' },
-  secCount: { fontSize: 12.5, fontVariant: ['tabular-nums'] },
+  section: { marginTop: 22 },
+  secHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, paddingHorizontal: 4 },
+  secTitle: { fontFamily: 'Geist_500Medium', fontSize: 12.5, fontWeight: '500', letterSpacing: 0.1 },
+  secCount: { fontFamily: 'Geist_500Medium', fontSize: 12, fontVariant: ['tabular-nums'] },
   hRow: { gap: 10, paddingRight: 8 },
-  connChip: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, height: 42 },
-  connChipText: { fontSize: 13, fontWeight: '600', maxWidth: 110 },
+  connChip: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, height: 40, borderRadius: v6Radii.pill, borderWidth: StyleSheet.hairlineWidth },
+  connChipText: { fontFamily: 'Geist_500Medium', fontSize: 13, fontWeight: '500', maxWidth: 110 },
   dot: { width: 7, height: 7, borderRadius: 4 },
-  popCard: { width: 148, padding: 12, gap: 6 },
-  popTitle: { fontSize: 13.5, fontWeight: '700', marginTop: 2 },
-  popDesc: { fontSize: 11.5, lineHeight: 15, minHeight: 30 },
-  popBtn: { marginTop: 4, paddingVertical: 6, borderRadius: 999, alignItems: 'center' },
-  catStack: { gap: 10 },
+  popCard: { width: 148, padding: 12, gap: 6, borderRadius: v6Radii.lg, borderWidth: StyleSheet.hairlineWidth },
+  popTitle: { fontFamily: 'Geist_500Medium', fontSize: 13.5, fontWeight: '500', marginTop: 2 },
+  popDesc: { fontFamily: 'Geist', fontSize: 11.5, lineHeight: 15, minHeight: 30 },
+  popBtn: { marginTop: 4, paddingVertical: 6, borderRadius: v6Radii.pill, alignItems: 'center' },
+  catStack: { backgroundColor: 'transparent' },
   catCard: { overflow: 'hidden' },
-  catHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 14 },
+  catHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 0, paddingVertical: 14 },
   previewRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   miniIcon: { width: 24, height: 24, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   gridWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, padding: 12, borderTopWidth: StyleSheet.hairlineWidth },
-  gridCell: { width: '48.5%', borderRadius: 14, padding: 12, gap: 6 },
+  gridCell: { width: '48.5%', borderRadius: v6Radii.md, padding: 12, gap: 6 },
   gridTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   gridIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  gridTitle: { fontSize: 13, fontWeight: '600' },
-  gridAction: { fontSize: 11.5, fontWeight: '600' },
-  card: { borderRadius: 22, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
+  gridTitle: { fontFamily: 'Geist_500Medium', fontSize: 13, fontWeight: '500' },
+  gridAction: { fontFamily: 'Geist_500Medium', fontSize: 11.5, fontWeight: '500' },
+  card: { backgroundColor: 'transparent' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 0, paddingVertical: 14 },
   appIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   rowText: { flex: 1 },
-  rowTitle: { fontSize: 14.5, fontWeight: '600' },
-  rowSub: { fontSize: 12.5, marginTop: 1 },
-  statusPill: { paddingHorizontal: 11, paddingVertical: 6, borderRadius: 999 },
-  statusPillText: { fontSize: 12, fontWeight: '600' },
-  empty: { textAlign: 'center', marginTop: 28, fontSize: 14 },
+  rowTitle: { fontFamily: 'Geist_500Medium', fontSize: 15, fontWeight: '500' },
+  rowSub: { fontFamily: 'Geist', fontSize: 12.5, marginTop: 1 },
+  statusPill: { paddingHorizontal: 11, paddingVertical: 6, borderRadius: v6Radii.pill },
+  statusPillText: { fontFamily: 'Geist_500Medium', fontSize: 12, fontWeight: '500' },
+  empty: { fontFamily: 'Geist', textAlign: 'center', marginTop: 28, fontSize: 14 },
 });

@@ -9,9 +9,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
-import { GlassActionGroup } from '../../../components/glass';
+import { VitoOrgControl } from '../../../components/ui';
 import { MOTION_CURVES, hapticFeedback } from '../../../theme/motion';
-import { tokens } from '../../../theme/tokens';
 import { useTheme } from '../../../context/ThemeContext';
 import { useReduceMotion } from '../../../theme/vitoMotion';
 import { Event } from '../../../types';
@@ -187,7 +186,12 @@ export const AgendaWeekStrip: React.FC<AgendaWeekStripProps> = ({
         </TouchableOpacity>
 
         <View style={styles.mhActions}>
-          <GlassActionGroup style={styles.stepCapsule}>
+          <View
+            style={[
+              styles.stepCapsule,
+              { backgroundColor: colors.surf, borderColor: colors.hairline },
+            ]}
+          >
             <TouchableOpacity
               style={styles.miniSq}
               onPress={() => handleStep(-1)}
@@ -207,25 +211,22 @@ export const AgendaWeekStrip: React.FC<AgendaWeekStripProps> = ({
             >
               <ProtoUiIcon name="chevron-right" size={18} color={colors.ink} />
             </TouchableOpacity>
-          </GlassActionGroup>
+          </View>
 
-          <TouchableOpacity
-            style={[styles.miniBtn, { backgroundColor: colors.surf }]}
-            onPress={() => {
-              void hapticFeedback.selection();
-              setIsMonthView((prev) => !prev);
+          <VitoOrgControl<'week' | 'month'>
+            variant="segmented"
+            options={[
+              { key: 'week', label: 'Semana' },
+              { key: 'month', label: 'Mês' },
+            ]}
+            value={isMonthView ? 'month' : 'week'}
+            onChange={(next) => {
+              setIsMonthView(next === 'month');
             }}
-            activeOpacity={0.7}
-            accessibilityLabel={isMonthView ? 'Ver modo Semana' : 'Ver modo Mês'}
-            accessibilityRole="button"
-          >
-            <Text style={[styles.miniBtnText, { color: colors.ink }]}>
-              {isMonthView ? 'Semana' : 'Mês'}
-            </Text>
-          </TouchableOpacity>
+          />
 
           <TouchableOpacity
-            style={[styles.miniSq, { backgroundColor: colors.surf }]}
+            style={[styles.miniSq, { backgroundColor: colors.surf, borderColor: colors.hairline }]}
             onPress={() => {
               void hapticFeedback.light();
               onExpandCalendar();
@@ -270,23 +271,19 @@ export const AgendaWeekStrip: React.FC<AgendaWeekStripProps> = ({
 
                 <Animated.View
                   style={[
-                    styles.dayCircle,
+                    styles.dayCell,
                     isSelected && {
-                      backgroundColor: colors.ink,
+                      backgroundColor: colors.surfaceContainerHighest,
                     },
                     isSelected && dayPopAnimatedStyle,
-                    !isSelected && isToday && {
-                      borderWidth: 1.5,
-                      borderColor: colors.ink,
-                    },
                   ]}
                 >
                   <Text
                     style={[
                       styles.dayNumber,
                       {
-                        color: isSelected ? colors.bg : colors.ink,
-                        fontWeight: isSelected || isToday ? '600' : '400',
+                        color: colors.ink,
+                        fontWeight: isSelected || isToday ? '700' : '500',
                         fontVariant: ['tabular-nums'],
                       },
                     ]}
@@ -351,26 +348,18 @@ export const AgendaWeekStrip: React.FC<AgendaWeekStripProps> = ({
                     style={[
                       styles.monthDayCircle,
                       isSelected && {
-                        backgroundColor: colors.ink,
+                        backgroundColor: colors.surfaceContainerHighest,
                       },
                       isSelected && dayPopAnimatedStyle,
-                      !isSelected && isToday && {
-                        borderWidth: 1.5,
-                        borderColor: colors.ink,
-                      },
                     ]}
                   >
                     <Text
                       style={[
                         styles.monthDayNumber,
                         {
-                          color: isSelected
-                            ? colors.bg
-                            : isDim
-                            ? colors.muted
-                            : colors.ink,
+                          color: isDim && !isSelected ? colors.muted : colors.ink,
                           opacity: isDim && !isSelected ? 0.45 : 1,
-                          fontWeight: isSelected || isToday ? '600' : '400',
+                          fontWeight: isSelected || isToday ? '700' : '500',
                           fontVariant: ['tabular-nums'],
                         },
                       ]}

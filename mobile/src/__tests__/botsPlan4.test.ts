@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import './botsContractCrashRegression.test';
-import { BotsApi } from '../features/bots/services/botsApi';
+import { BotsApi } from '../features/routines/services/botsApi';
 import type { ApiClient } from '../services/api/client';
 import {
   ASK_VITO_CHIPS,
   DEFAULT_BOT_TEMPLATES,
   DEFAULT_SKILL_PACKAGES,
   MASCOT_PRESETS,
-} from '../features/bots/data/botsCatalogFallback';
+} from '../features/routines/data/botsCatalogFallback';
 import {
   BOTS_DEFAULT_SUBTITLE,
   findRadarCopyViolations,
@@ -19,26 +19,26 @@ import {
   isAlwaysAskAction,
   parseBotSkin,
   resolveBotAnimState,
-} from '../features/bots/utils/botsHelpers';
+} from '../features/routines/utils/botsHelpers';
 
 const MOBILE_SRC = path.resolve(__dirname, '..');
 
 describe('Plano 04 — Bots UI Mobile (AC-03, AC-13, AC-14 & §7)', () => {
   test('AC-13: zero ocorrências de "radar" ou "radares" nas telas e componentes de Bots', () => {
     const filesToCheck = [
-      'features/bots/screens/BotsScreen.tsx',
+      'features/routines/screens/BotsScreen.tsx',
       'components/common/FloatingTabBar.tsx',
       'components/common/Header.tsx',
-      'features/bots/data/botsCatalogFallback.ts',
-      'features/bots/data/botsSkillsFallback.ts',
-      'features/bots/components/BotCard.tsx',
-      'features/bots/components/BotsMyTab.tsx',
-      'features/bots/components/BotsCatalogTab.tsx',
-      'features/bots/components/BotDetailView.tsx',
-      'features/bots/components/BotDetailsTab.tsx',
+      'features/routines/data/botsCatalogFallback.ts',
+      'features/routines/data/botsSkillsFallback.ts',
+      'features/routines/components/BotCard.tsx',
+      'features/routines/components/BotsMyTab.tsx',
+      'features/routines/components/BotsCatalogTab.tsx',
+      'features/routines/components/BotDetailView.tsx',
+      'features/routines/components/BotDetailsTab.tsx',
       'components/mascot/MascotStudioModal.tsx',
-      'features/bots/components/TemplateSheet.tsx',
-      'features/bots/components/BotCatalogSheets.tsx',
+      'features/routines/components/TemplateSheet.tsx',
+      'features/routines/components/BotCatalogSheets.tsx',
     ];
 
     for (const rel of filesToCheck) {

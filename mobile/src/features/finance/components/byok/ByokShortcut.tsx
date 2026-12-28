@@ -1,7 +1,6 @@
 import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
-import { VitoGlassSurface } from '../../../../components/glass';
 import { PressableScale } from '../../../../theme/vitoMotion';
 import { useTheme } from '../../../../context/ThemeContext';
 import { tokens } from '../../../../theme/tokens';
@@ -28,7 +27,7 @@ export const ByokShortcut: React.FC<{ setup: Setup }> = ({ setup: s }) => {
           accessibilityRole="button"
           accessibilityLabel="Conectar bancos no Vito"
         >
-          <VitoGlassSurface variant="card" borderRadius={20} style={styles.card}>
+          <View style={[styles.card, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
             <View style={[styles.chip, { backgroundColor: finBg }]}>
               <ProtoUiIcon name="account-balance" size={20} color={fin} />
             </View>
@@ -36,7 +35,7 @@ export const ByokShortcut: React.FC<{ setup: Setup }> = ({ setup: s }) => {
               <Text style={[styles.cardTitle, { color: colors.ink }]}>Conectar ou trocar banco</Text>
               <Text style={[styles.cardMeta, { color: colors.muted }]}>Escolha um novo banco com segurança</Text>
             </View>
-          </VitoGlassSurface>
+          </View>
         </PressableScale>
 
         <PressableScale
@@ -45,7 +44,7 @@ export const ByokShortcut: React.FC<{ setup: Setup }> = ({ setup: s }) => {
           accessibilityRole="button"
           accessibilityLabel="Sincronizar no Vito"
         >
-          <VitoGlassSurface variant="card" borderRadius={20} style={styles.card}>
+          <View style={[styles.card, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
             <View style={[styles.chip, { backgroundColor: finBg }]}>
               {s.busy ? (
                 <ActivityIndicator size="small" color={fin} />
@@ -57,7 +56,7 @@ export const ByokShortcut: React.FC<{ setup: Setup }> = ({ setup: s }) => {
               <Text style={[styles.cardTitle, { color: colors.ink }]}>Atualizar contas agora</Text>
               <Text style={[styles.cardMeta, { color: colors.muted }]}>Importar saldos e extrato em um toque</Text>
             </View>
-          </VitoGlassSurface>
+          </View>
         </PressableScale>
       </View>
 
@@ -93,6 +92,8 @@ const styles = StyleSheet.create({
   sub: { fontSize: 15, lineHeight: 22, marginTop: 8 },
   cards: { marginTop: 22, gap: 10 },
   card: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 20,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,

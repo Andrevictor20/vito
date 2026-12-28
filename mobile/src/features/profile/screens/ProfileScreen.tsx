@@ -11,12 +11,11 @@ import {
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import * as Updates from 'expo-updates';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../../context/AuthContext';
 import { useMascotSkin } from '../../../context/MascotSkinContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { MascotStudioModal } from '../../../components/mascot/MascotStudioModal';
-import { AmbientGlassWash } from '../../../components/glass';
-import { hapticFeedback } from '../../../theme/motion';
 import { StaggerItem } from '../../../theme/vitoMotion';
 import { getCenteredContentStyle, useResponsiveLayout } from '../../../utils/device/responsiveLayout';
 import { api } from '../../../services/api';
@@ -31,16 +30,22 @@ import {
   getCachedProfileSnapshotSync,
   loadProfileBlocksProgressively,
 } from '../services/profileSummaryLoader';
-import { useProfileAiModel } from '../hooks/useProfileAiModel';
+import {
+  clearCustomAvatar,
+  loadProfileAvatarOverride,
+  resolveEffectiveAvatarUrl,
+  saveCustomAvatar,
+  useGoogleAvatar,
+} from '../services/profileAvatarStorage';
 import { navigateToScreen } from '../../../navigation/screensNav';
 import { ProfileUserCard } from '../components/ProfileUserCard';
-import { AiSection } from '../components/AiSection';
 import { ProfileSystemSection } from '../components/sections/ProfileSystemSection';
 import { ProfileAccountSection } from '../components/sections/ProfileAccountSection';
 import { PhoneEditModal } from '../components/PhoneEditModal';
+import { ProfileEditSheet } from '../components/ProfileEditSheet';
 import { ConnectedDevicesModal } from '../components/ConnectedDevicesModal';
-import { ModelPickerSheet } from '../components/ai/ModelPickerSheet';
-import { VitoSheet } from '../../../components/ui/VitoSheet';
+import { ProfileLogoutSheet } from '../components/ProfileLogoutSheet';
+import { ProfileThemeRow } from '../components/ProfileThemeRow';
 import { profileStyles as styles } from './ProfileScreen.styles';
 import appJson from '../../../../app.json';
 
@@ -59,12 +64,13 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 }) => {
   const { user, logout } = useAuth();
   const { skin, setSkin } = useMascotSkin();
-  const { colors, themeMode, setThemeMode } = useTheme();
+  const { colors } = useTheme();
   const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
   const layout = useResponsiveLayout();
-  const aiModel = useProfileAiModel();
 
   const [phoneVisible, setPhoneVisible] = useState(false);
+  const [profileEditVisible, setProfileEditVisible] = useState(false);
   const [devicesVisible, setDevicesVisible] = useState(false);
   const [mascotStudioVisible, setMascotStudioVisible] = useState(false);
   const [logoutSheetOpen, setLogoutSheetOpen] = useState(false);
@@ -87,6 +93,14 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   );
   const [planCta, setPlanCta] = useState(initialProf?.planCta || 'Assinar');
   const [checking, setChecking] = useState(false);
+  const [avatarOverride, setAvatarOverride] = useState<{ customUri: string | null; hideGoogle: boolean }>({
+    customUri: null,
+    hideGoogle: false,
+  });
+
+  useEffect(() => {
+    void loadProfileAvatarOverride().then(setAvatarOverride);
+  }, []);
 
   useEffect(() => {
     if (user?.phone) setUserPhone(user.phone);
@@ -146,8 +160,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   useFocusEffect(
     useCallback(() => {
       void loadStatuses();
-      void aiModel.refreshAiState();
-    }, [loadStatuses, aiModel.refreshAiState])
+    }, [loadStatuses])
   );
 
   const handleCheckUpdate = async () => {
@@ -173,12 +186,25 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 
   const name = user?.name?.trim() || 'Usuário';
   const email = user?.email?.trim() || 'Sem e-mail cadastrado';
+  const googleAvatarUrl =
+    (user as { avatar_url?: string; picture?: string } | null)?.avatar_url ||
+    (user as { avatar_url?: string; picture?: string } | null)?.picture ||
+    null;
+  const effectiveAvatarUrl = resolveEffectiveAvatarUrl(
+    googleAvatarUrl,
+    avatarOverride.customUri,
+    avatarOverride.hideGoogle
+  );
   const appVersion = (appJson as { expo?: { version?: string } })?.expo?.version ?? '1.0.0';
 
   const body = (
     <ScrollView
       style={[styles.scroll, { backgroundColor: 'transparent' }]}
-      contentContainerStyle={[styles.content, getCenteredContentStyle(layout), { paddingBottom: layout.dockClearance }]}
+      contentContainerStyle={[
+        styles.content,
+        getCenteredContentStyle(layout),
+        { paddingBottom: Math.max(insets.bottom, 16) + 120 },
+      ]}
       keyboardShouldPersistTaps="handled"
       refreshControl={
         onRefresh ? (
@@ -189,6 +215,9 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       {!showBackHeader && (
         <View style={styles.pageHeader}>
           <Text style={[styles.pageTitle, { color: colors.ink }]}>Você</Text>
+          <Text style={[styles.pageSub, { color: colors.muted }]}>
+            Conta, conexões e o seu Vito
+          </Text>
         </View>
       )}
 
@@ -197,104 +226,84 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           name={name}
           email={email}
           phone={userPhone}
+          avatarUrl={effectiveAvatarUrl}
+          googleAvatarUrl={googleAvatarUrl}
+          onSelectCustomAvatar={(uri) => {
+            setAvatarOverride({ customUri: uri, hideGoogle: false });
+            void saveCustomAvatar(uri);
+          }}
+          onUseGoogleAvatar={() => {
+            setAvatarOverride({ customUri: null, hideGoogle: false });
+            void useGoogleAvatar();
+          }}
+          onRemoveAvatar={() => {
+            setAvatarOverride({ customUri: null, hideGoogle: true });
+            void clearCustomAvatar();
+          }}
           onEditPhone={() => setPhoneVisible(true)}
+          onEditProfile={() => setProfileEditVisible(true)}
         />
       </StaggerItem>
 
-      {/* Integrações -> #s-int */}
+      {/* Conta e autonomia */}
       <StaggerItem index={1}>
-        <View style={[styles.lst, { backgroundColor: colors.surfaceContainerLow, marginTop: 16 }]}>
-          <TouchableOpacity
-            style={styles.li}
-            onPress={() => navigateToScreen('integrations')}
-            activeOpacity={0.7}
-          >
-            <View style={styles.liIconSlot}>
-              <ProtoUiIcon name="extension" size={19} color={colors.muted} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.liTitle, { color: colors.ink }]}>Integrações</Text>
-              <Text style={[styles.liMeta, { color: colors.muted }]}>
-                {hasIntSummary
-                  ? `${connectedAppsCount} conectadas · ${availableAppsCount} disponíveis`
-                  : 'Sincronizando integrações…'}
-              </Text>
-            </View>
-            <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
-          </TouchableOpacity>
-        </View>
-      </StaggerItem>
-
-      {/* Comportamento & autonomia -> #s-behavior */}
-      <StaggerItem index={2}>
-        <Text style={[styles.lbl, { color: colors.muted }]}>Comportamento & autonomia</Text>
-        <View style={[styles.lst, { backgroundColor: colors.surfaceContainerLow }]}>
-          <TouchableOpacity
-            style={styles.li}
-            onPress={() => navigateToScreen('behavior')}
-            activeOpacity={0.7}
-          >
-            <View style={styles.liIconSlot}>
-              <ProtoUiIcon name="tune" size={19} color={colors.muted} />
-            </View>
+        <Text style={[styles.lbl, { color: colors.muted }]}>Conta e autonomia</Text>
+        <View style={styles.lst}>
+          <TouchableOpacity style={styles.li} onPress={() => navigateToScreen('behavior')} activeOpacity={0.7}>
+            <View style={styles.liIconSlot}><ProtoUiIcon name="tune" size={19} color={colors.muted} /></View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.liTitle, { color: colors.ink }]}>Autonomia e comportamento</Text>
               <Text style={[styles.liMeta, { color: colors.muted }]}>{autonomyLabel}</Text>
             </View>
             <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
           </TouchableOpacity>
+
+          <View style={[styles.divider, { backgroundColor: colors.hairline }]} />
+
+          <TouchableOpacity style={styles.li} onPress={() => Alert.alert('Meu link', 'Quem pode negociar com o seu Vito.')} activeOpacity={0.7}>
+            <View style={styles.liIconSlot}><ProtoUiIcon name="link" size={19} color={colors.muted} /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.liTitle, { color: colors.ink }]}>Meu link</Text>
+              <Text style={[styles.liMeta, { color: colors.muted }]}>Quem pode negociar com o seu Vito</Text>
+            </View>
+            <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
+          </TouchableOpacity>
+
+          <View style={[styles.divider, { backgroundColor: colors.hairline }]} />
+
+          <TouchableOpacity style={styles.li} onPress={() => setDevicesVisible(true)} activeOpacity={0.7}>
+            <View style={styles.liIconSlot}><ProtoUiIcon name="devices" size={19} color={colors.muted} /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.liTitle, { color: colors.ink }]}>Dispositivos</Text>
+              <Text style={[styles.liMeta, { color: colors.muted }]}>
+                {sessionsCount !== null ? `${sessionsCount} ${sessionsCount === 1 ? 'ativo' : 'ativos'}` : '1 ativo'}
+              </Text>
+            </View>
+            <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
+          </TouchableOpacity>
+
+          <View style={[styles.divider, { backgroundColor: colors.hairline }]} />
+
+          <TouchableOpacity style={styles.li} onPress={() => navigateToScreen('integrations')} activeOpacity={0.7}>
+            <View style={styles.liIconSlot}><ProtoUiIcon name="extension" size={19} color={colors.muted} /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.liTitle, { color: colors.ink }]}>Conexões</Text>
+              <Text style={[styles.liMeta, { color: colors.muted }]}>
+                Apps, provedores de IA e modelo num lugar só
+              </Text>
+            </View>
+            <Text style={[styles.liMeta, { color: colors.muted }]}>
+              {hasIntSummary ? `${connectedAppsCount} ativas` : '…'}
+            </Text>
+            <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
+          </TouchableOpacity>
         </View>
       </StaggerItem>
 
-      {/* Inteligência artificial -> #s-ai + ModelPickerSheet */}
-      <StaggerItem index={3}>
-        <AiSection
-          providers={aiModel.providers}
-          defaultModelName={aiModel.defaultModelName}
-          onPressProviders={() => navigateToScreen('aiProviders')}
-          onPressDefaultModel={() => aiModel.setPickerVisible(true)}
-        />
-      </StaggerItem>
-
-      {/* Preferências (Tema inline + Memória #s-memory + Voz #s-voice-cfg) */}
-      <StaggerItem index={4}>
-        <Text style={[styles.lbl, { color: colors.muted }]}>Preferências</Text>
-        <View style={[styles.lst, { backgroundColor: colors.surfaceContainerLow }]}>
-          <View style={styles.li}>
-            <View style={styles.liIconSlot}>
-              <ProtoUiIcon name="wb-sunny" size={19} color={colors.muted} />
-            </View>
-            <Text style={[styles.liTitle, { color: colors.ink }]}>Tema</Text>
-            <View style={[styles.themeSeg, { backgroundColor: colors.surfaceContainerHigh }]}>
-              {(['light', 'dark', 'system'] as const).map((mode) => {
-                const active = themeMode === mode;
-                const labels = { light: 'Claro', dark: 'Escuro', system: 'Sistema' };
-                return (
-                  <TouchableOpacity
-                    key={mode}
-                    style={[styles.themeBtn, active && [styles.themeBtnActive, { backgroundColor: colors.ink }]]}
-                    onPress={(e) => {
-                      hapticFeedback.selection();
-                      const { pageX, pageY } = e.nativeEvent;
-                      setThemeMode(
-                        mode,
-                        typeof pageX === 'number' && typeof pageY === 'number'
-                          ? { x: pageX, y: pageY }
-                          : undefined
-                      );
-                    }}
-                  >
-                    <Text style={[styles.themeBtnText, { color: active ? colors.bg : colors.muted }]}>
-                      {labels[mode]}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-
-          <View style={[styles.divider, { backgroundColor: colors.line }]} />
-
+      {/* Seu Vito */}
+      <StaggerItem index={2}>
+        <Text style={[styles.lbl, { color: colors.muted }]}>Seu Vito</Text>
+        <View style={styles.lst}>
           <TouchableOpacity style={styles.li} onPress={() => navigateToScreen('memory', { from: 'profile' })} activeOpacity={0.7}>
             <View style={styles.liIconSlot}>
               <ProtoUiIcon name="psychology" size={19} color={colors.muted} />
@@ -308,7 +317,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
           </TouchableOpacity>
 
-          <View style={[styles.divider, { backgroundColor: colors.line }]} />
+          <View style={[styles.divider, { backgroundColor: colors.hairline }]} />
 
           <TouchableOpacity style={styles.li} onPress={() => navigateToScreen('voiceSettings')} activeOpacity={0.7}>
             <View style={styles.liIconSlot}>
@@ -321,7 +330,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
           </TouchableOpacity>
 
-          <View style={[styles.divider, { backgroundColor: colors.line }]} />
+          <View style={[styles.divider, { backgroundColor: colors.hairline }]} />
 
           <TouchableOpacity style={styles.li} onPress={() => setMascotStudioVisible(true)} activeOpacity={0.7}>
             <View style={styles.liIconSlot}>
@@ -335,14 +344,16 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             </View>
             <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
           </TouchableOpacity>
+
+          <View style={[styles.divider, { backgroundColor: colors.hairline }]} />
+
+          <ProfileThemeRow />
         </View>
       </StaggerItem>
 
       {/* Sistema */}
       <ProfileSystemSection
-        sessionsCount={sessionsCount}
         checking={checking}
-        onPressDevices={() => setDevicesVisible(true)}
         onCheckUpdate={handleCheckUpdate}
       />
 
@@ -353,6 +364,14 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         onOpenLogoutSheet={() => setLogoutSheetOpen(true)}
       />
 
+      <ProfileEditSheet
+        visible={profileEditVisible}
+        name={name}
+        email={email}
+        phone={userPhone}
+        onClose={() => setProfileEditVisible(false)}
+        onEditPhone={() => setPhoneVisible(true)}
+      />
       <PhoneEditModal
         visible={phoneVisible}
         currentPhone={userPhone}
@@ -375,45 +394,14 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         initialSkin={skin}
         onSaveSkin={setSkin}
       />
-      <ModelPickerSheet
-        visible={aiModel.pickerVisible}
-        onClose={() => aiModel.setPickerVisible(false)}
-        scopeLabel="Padrão do Vito"
-        allowInherit={false}
-        selectedModel={aiModel.defaultModel}
-        selectedEffort={aiModel.defaultEffort}
-        groups={aiModel.modelGroups}
-        onSelectModel={aiModel.selectDefaultModel}
-        onSelectEffort={aiModel.selectDefaultEffort}
-        onManageProviders={() => {
-          aiModel.setPickerVisible(false);
-          navigateToScreen('aiProviders');
-        }}
-      />
-      <VitoSheet
+      <ProfileLogoutSheet
         visible={logoutSheetOpen}
         onClose={() => setLogoutSheetOpen(false)}
-        title="Encerrar sessão?"
-        subtitle="Suas conversas continuam salvas neste aparelho."
-      >
-        <View style={{ paddingHorizontal: 20, paddingBottom: 24, gap: 10 }}>
-          <TouchableOpacity
-            style={[styles.delBtn, { backgroundColor: colors.red, borderColor: colors.red }]}
-            onPress={() => {
-              setLogoutSheetOpen(false);
-              logout();
-            }}
-          >
-            <Text style={[styles.delBtnText, { color: colors.onError }]}>Encerrar sessão</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.outBtn, { borderColor: colors.line }]}
-            onPress={() => setLogoutSheetOpen(false)}
-          >
-            <Text style={[styles.outBtnText, { color: colors.ink }]}>Cancelar</Text>
-          </TouchableOpacity>
-        </View>
-      </VitoSheet>
+        onConfirmLogout={() => {
+          setLogoutSheetOpen(false);
+          logout();
+        }}
+      />
     </ScrollView>
   );
 
@@ -421,7 +409,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-      <AmbientGlassWash />
       <View style={styles.sbar}>
         <TouchableOpacity
           style={[styles.rb, { backgroundColor: colors.surfaceContainer }]}

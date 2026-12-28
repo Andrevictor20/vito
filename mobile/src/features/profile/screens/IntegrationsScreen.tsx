@@ -14,10 +14,14 @@ import {
 import { ProtoUiIcon, type ProtoUiIconName } from '../../../icons/ProtoUiIcons';
 import { useNavigation } from '@react-navigation/native';
 import { HeaderRoundButton, SubScreenHeader } from '../../../components/common/Header';
-import { AmbientGlassWash } from '../../../components/glass';
+import { VitoSkeleton } from '../../../components/ui/VitoSkeleton';
 import { useTheme } from '../../../context/ThemeContext';
+import { navigateToScreen } from '../../../navigation/screensNav';
 import { getCenteredContentStyle, useResponsiveLayout } from '../../../utils/device/responsiveLayout';
 import { api } from '../../../services/api';
+import { useProfileAiModel } from '../hooks/useProfileAiModel';
+import { AiSection } from '../components/AiSection';
+import { ModelPickerSheet } from '../components/ai/ModelPickerSheet';
 import {
   EMPTY_COMPOSIO_CATALOG,
   getCachedIntegrationsSnapshot,
@@ -59,6 +63,7 @@ export const IntegrationsScreen: React.FC = () => {
   const { colors } = useTheme();
   const layout = useResponsiveLayout();
   const navigation = useNavigation();
+  const aiModel = useProfileAiModel();
   const [query, setQuery] = useState('');
   const initialSnap = getCachedIntegrationsSnapshotSync();
   const [calConnected, setCalConnected] = useState(initialSnap?.calConnected ?? false);
@@ -227,10 +232,9 @@ export const IntegrationsScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
-      <AmbientGlassWash />
       <SubScreenHeader
-        title="Integrações"
-        subtitle={`${totalConnected} conectadas · ${totalAvailable} disponíveis`}
+        title="Conexões"
+        subtitle={`${totalConnected} ativas · ${totalAvailable} disponíveis`}
         onPressBack={() => navigation.goBack()}
         rightAction={
           <HeaderRoundButton
@@ -250,7 +254,16 @@ export const IntegrationsScreen: React.FC = () => {
           <RefreshControl refreshing={refreshing} onRefresh={() => void loadStatuses(true)} tintColor={colors.ink} />
         }
       >
-        <View style={[styles.searchBox, { backgroundColor: colors.surfaceContainer }]}>
+        <View style={{ marginBottom: 12 }}>
+          <AiSection
+            providers={aiModel.providers}
+            defaultModelName={aiModel.defaultModelName}
+            onPressProviders={() => navigateToScreen('aiProviders')}
+            onPressDefaultModel={() => aiModel.setPickerVisible(true)}
+          />
+        </View>
+
+        <View style={[styles.searchBox, { borderBottomColor: colors.hairline }]}>
           <ProtoUiIcon name="search" size={18} color={colors.muted} />
           <TextInput
             style={[styles.searchInput, { color: colors.ink }]}
@@ -266,11 +279,19 @@ export const IntegrationsScreen: React.FC = () => {
           )}
         </View>
 
-        <IntegrationsDirectorySections
-          items={items}
-          query={query}
-          onSelectApp={(item) => setActiveApp(item)}
-        />
+        {!initialSnap && refreshing ? (
+          <View style={{ gap: 12, marginTop: 12 }}>
+            <VitoSkeleton height={64} borderRadius={16} />
+            <VitoSkeleton height={64} borderRadius={16} />
+            <VitoSkeleton height={64} borderRadius={16} />
+          </View>
+        ) : (
+          <IntegrationsDirectorySections
+            items={items}
+            query={query}
+            onSelectApp={(item) => setActiveApp(item)}
+          />
+        )}
 
         <View style={styles.section}>
           <View style={styles.secHeader}>
@@ -285,9 +306,9 @@ export const IntegrationsScreen: React.FC = () => {
             </TouchableOpacity>
           </View>
           {mcpServers.length > 0 ? (
-            <View style={[styles.card, { backgroundColor: colors.surfaceContainerLow }]}>
+            <View style={styles.card}>
               {mcpServers.map((srv, idx) => (
-                <View key={srv.id} style={[styles.row, idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line }]}>
+                <View key={srv.id} style={[styles.row, idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline }]}>
                   <View style={styles.rowText}>
                     <Text style={[styles.rowTitle, { color: colors.ink }]}>{srv.display_name}</Text>
                     <Text style={[styles.rowSub, { color: colors.muted }]} numberOfLines={1}>{srv.url}</Text>
@@ -381,6 +402,21 @@ export const IntegrationsScreen: React.FC = () => {
           invalidateIntegrationsSnapshot();
           void loadStatuses(true);
           showToast(msg);
+        }}
+      />
+      <ModelPickerSheet
+        visible={aiModel.pickerVisible}
+        onClose={() => aiModel.setPickerVisible(false)}
+        scopeLabel="Padrão do Vito"
+        allowInherit={false}
+        selectedModel={aiModel.defaultModel}
+        selectedEffort={aiModel.defaultEffort}
+        groups={aiModel.modelGroups}
+        onSelectModel={aiModel.selectDefaultModel}
+        onSelectEffort={aiModel.selectDefaultEffort}
+        onManageProviders={() => {
+          aiModel.setPickerVisible(false);
+          navigateToScreen('aiProviders');
         }}
       />
     </SafeAreaView>

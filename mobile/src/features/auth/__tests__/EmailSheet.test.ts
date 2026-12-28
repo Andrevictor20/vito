@@ -9,6 +9,8 @@ describe('EmailSheet — bottom sheet de login e cadastro por e-mail', () => {
     let calledRegister: { name: string; email: string; password: string } | null = null
     let switchedMode: 'login' | 'register' | null = null
 
+    let forgotEmail: string | null = null
+
     const props: EmailSheetProps = {
       visible: true,
       mode: 'register',
@@ -18,6 +20,9 @@ describe('EmailSheet — bottom sheet de login e cadastro por e-mail', () => {
       },
       onRegister: (name, email, password) => {
         calledRegister = { name, email, password }
+      },
+      onForgotPassword: (email) => {
+        forgotEmail = email
       },
       onSwitchMode: (nextMode) => {
         switchedMode = nextMode
@@ -43,6 +48,9 @@ describe('EmailSheet — bottom sheet de login e cadastro por e-mail', () => {
 
     props.onSwitchMode?.('login')
     assert.equal(switchedMode, 'login')
+
+    props.onForgotPassword?.('andre@vito.local')
+    assert.equal(forgotEmail, 'andre@vito.local')
   })
 
   it('onClose é chamado ao fechar (scrim, alça ou voltar)', () => {

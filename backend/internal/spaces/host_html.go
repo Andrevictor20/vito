@@ -4,23 +4,125 @@ import (
 	"encoding/json"
 	"fmt"
 	"html"
+	"strconv"
 	"strings"
 	"time"
 )
 
 const vitoSpacesMascotSVG = `<svg width="24" height="24" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M11 20C11 12.8203 16.8203 7 24 7C31.1797 7 37 12.8203 37 20V21H11V20Z" fill="#FF2A85"/><rect x="8" y="18" width="32" height="5" rx="2.5" fill="#FF2A85"/><rect x="9" y="20" width="30" height="22" rx="11" fill="#0D1322"/><rect x="13" y="25" width="22" height="10" rx="5" fill="#16213A"/><rect x="16.5" y="27.5" width="5" height="5" rx="2.5" fill="#00F5D4"/><rect x="26.5" y="27.5" width="5" height="5" rx="2.5" fill="#00F5D4"/></svg>`
 
+const vitoLockSVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`
+
+var vitoAvatarPalette = []string{"#6543C4", "#C2185B", "#1D6FCE", "#0B7A3E", "#9A5B00"}
+
+// jsonForScript serializa um valor Go como literal JS seguro (escapando <, > e &).
+func jsonForScript(v any) string {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return `""`
+	}
+	return string(b)
+}
+
+// safeInlineJSON garante que state_json embutido em <script> não feche a tag nem injete HTML.
+func safeInlineJSON(raw string) string {
+	if !json.Valid([]byte(raw)) {
+		return "{}"
+	}
+	replacer := strings.NewReplacer("<", `\u003c`, ">", `\u003e`, "&", `\u0026`)
+	return replacer.Replace(raw)
+}
+
+func avatarColor(name string) string {
+	sum := 0
+	for _, r := range name {
+		sum += int(r)
+	}
+	if len(vitoAvatarPalette) == 0 {
+		return "#6543C4"
+	}
+	return vitoAvatarPalette[sum%len(vitoAvatarPalette)]
+}
+
+func avatarInitials(name string) string {
+	fields := strings.Fields(strings.TrimSpace(name))
+	if len(fields) == 0 {
+		return "?"
+	}
+	first := []rune(strings.ToUpper(fields[0]))
+	if len(fields) == 1 || len(first) == 0 {
+		return string(first[:min(2, len(first))])
+	}
+	last := []rune(strings.ToUpper(fields[len(fields)-1]))
+	if len(last) == 0 {
+		return string(first[:min(2, len(first))])
+	}
+	return string(first[0]) + string(last[0])
+}
+
+func avatarSpan(name string) string {
+	esc := html.EscapeString(name)
+	return `<span class="avatar" style="background:` + avatarColor(name) + `" title="` + esc + `" aria-label="` + esc + `">` + html.EscapeString(avatarInitials(name)) + `</span>`
+}
+
+// buildParticipants monta a linha de avatares circulares sobrepostos, nomes e a pílula de presença.
+func buildParticipants(sp *Space) (avatarsHTML, namesLabel, presenceLabel string) {
+	names := make([]string, 0, len(sp.Members)+1)
+	guestNames := make([]string, 0, len(sp.Members))
+	for _, m := range sp.Members {
+		gn := strings.TrimSpace(m.GuestName)
+		if gn == "" {
+			continue
+		}
+		names = append(names, gn)
+		guestNames = append(guestNames, gn)
+	}
+	if len(names) == 0 {
+		names = append(names, "Você")
+	}
+	display := make([]string, 0, len(names))
+	avatars := make([]string, 0, len(names)+1)
+	for _, n := range names {
+		if len(avatars) >= 5 {
+			break
+		}
+		display = append(display, html.EscapeString(n))
+		avatars = append(avatars, avatarSpan(n))
+	}
+	namesLabel = strings.Join(display, ", ")
+	if len(names) > 5 {
+		namesLabel += " +" + strconv.Itoa(len(names)-5)
+	}
+	switch {
+	case len(guestNames) == 0:
+		presenceLabel = "Você está aqui agora"
+	case len(guestNames) == 1:
+		presenceLabel = html.EscapeString(guestNames[0]) + " está aqui agora"
+	case len(guestNames) == 2:
+		presenceLabel = html.EscapeString(guestNames[0]) + " e " + html.EscapeString(guestNames[1]) + " estão aqui agora"
+	default:
+		presenceLabel = html.EscapeString(guestNames[0]) + ", " + html.EscapeString(guestNames[1]) + " e mais " + strconv.Itoa(len(guestNames)-2) + " estão aqui agora"
+	}
+	avatarsHTML = strings.Join(avatars, "")
+	return avatarsHTML, namesLabel, presenceLabel
+}
+
 // RenderHostHTML renderiza a página pública /s/<slug> com o Design System Vito (Light + Dark),
 // Open Graph, zero fricção para convidados e suporte nativo a poll, trip, goal e custom_artifact.
 func RenderHostHTML(sp *Space, hasGuestSession bool, turnstileSiteKey ...string) string {
 	escTitle := html.EscapeString(sp.Title)
 	escSlug := html.EscapeString(sp.Slug)
-	ogDesc := "Participe ao vivo desta colaboração organizada com Vito."
+	desc := "Participe ao vivo desta colaboração organizada com Vito."
+	kicker := "COLABORAÇÃO COMPARTILHADA"
 	if sp.Kind == KindPoll {
-		ogDesc = "Vote na opção ideal em tempo real — sem precisar baixar aplicativo."
+		desc = "Vote na opção ideal em tempo real — sem precisar baixar aplicativo."
+		kicker = "VOTAÇÃO AO VIVO · SEM CONTA"
 	} else if sp.Kind == KindTrip {
-		ogDesc = "Acompanhe e edite o roteiro colaborativo em tempo real."
+		desc = "Acompanhe e edite o roteiro colaborativo em tempo real."
+		kicker = "ROTEIRO COMPARTILHADO"
 	}
+	escDesc := html.EscapeString(desc)
+	escKicker := html.EscapeString(kicker)
 
 	siteKey := ""
 	if len(turnstileSiteKey) > 0 {
@@ -44,14 +146,11 @@ func RenderHostHTML(sp *Space, hasGuestSession bool, turnstileSiteKey ...string)
 	if strings.TrimSpace(sp.ArtifactCode) != "" {
 		iframeMinH = "68vh"
 	}
-	mainContent := `<iframe id="frame" sandbox="allow-scripts allow-forms" srcdoc="` + srcdoc + `" style="width:100%;min-height:` + iframeMinH + `;border:1px solid var(--line);border-radius:22px;background:var(--card)"></iframe>`
+	mainContent := `<div class="vito-frame"><div class="vito-frame-bar"><span class="dots"><i></i><i></i><i></i></span><span class="title">` + escTitle + `</span><span class="meta">ao vivo</span></div><iframe id="frame" sandbox="allow-scripts allow-forms" srcdoc="` + srcdoc + `" style="width:100%;min-height:` + iframeMinH + `;border:0;display:block;background:var(--card)"></iframe></div>`
 
 	extraCSS := `
-.hero{text-align:center;padding:8px 0 4px}
-.hero h1{margin:0;font-size:26px;font-weight:700;letter-spacing:-0.04em}
-.hero p{margin:6px 0 0;font-size:14px;color:var(--muted)}
 .opt{width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:10px;cursor:pointer;color:var(--ink);font-family:inherit;transition:border-color .15s}
-.opt.lead{border-color:var(--ink)}
+.opt.lead{border-color:var(--pink)}
 .opt-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:15px;font-weight:600}
 .opt-count{font-size:13px;color:var(--muted);font-weight:500;font-variant-numeric:tabular-nums;font-family:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}
 .bar{height:7px;border-radius:999px;background:var(--surf);overflow:hidden;margin-top:10px}
@@ -59,53 +158,70 @@ func RenderHostHTML(sp *Space, hasGuestSession bool, turnstileSiteKey ...string)
 .opt.lead .fill{background:var(--acc)}
 .check-item{display:flex;align-items:center;gap:10px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;margin-bottom:8px;cursor:pointer;background:var(--card)}
 .check-item.done{opacity:.6;text-decoration:line-through}
-.guest-prompt{display:none;flex-direction:column;gap:10px;margin-bottom:12px}
-.guest-prompt.open{display:flex}
-.guest-prompt input{width:100%;padding:11px 14px;border-radius:12px;border:1px solid var(--line);background:var(--surf);color:var(--ink);font-family:inherit;font-size:14px;outline:none}
-.ask-wrap{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:6px}
-.vito-reply{width:100%;padding:14px 16px;border-radius:16px;background:var(--card);border:1px solid var(--line);font-size:14px;line-height:1.5;display:none}
+.id-form .row.end{justify-content:flex-end}
 `
+
+	avatarsHTML, namesLabel, presenceLabel := buildParticipants(sp)
+	presentiJSON := jsonForScript(presenceLabel)
+
+	guestOpenClass := ""
+	if !hasGuestSession {
+		guestOpenClass = " open"
+	}
 	guestInit := "false"
 	if hasGuestSession {
 		guestInit = "true"
 	}
+	guestAvatar := avatarSpan("Você")
 
 	return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
 		`<title>` + escTitle + ` · Vito</title>` +
 		`<meta property="og:title" content="` + escTitle + ` · Vito">` +
-		`<meta property="og:description" content="` + html.EscapeString(ogDesc) + `">` +
+		`<meta property="og:description" content="` + escDesc + `">` +
 		`<meta property="og:type" content="website">` +
 		turnstileScript +
 		`<style>` + WebDesignSystemCSS + extraCSS + `</style></head><body>` +
 		`<div class="vito-shell">` +
-		`<header class="vito-top"><span class="vito-brand">` + vitoSpacesMascotSVG + `vito</span><span class="vito-live" id="status"><span class="vito-dot"></span>Ao vivo</span></header>` +
-		`<section class="hero"><h1>` + escTitle + `</h1><p id="subMeta">Tempo real · Colaboração Vito</p></section>` +
-		`<div class="vito-card guest-prompt" id="guestBar"><strong style="font-size:14px">Como devemos te identificar?</strong>` +
-		`<input id="guestName" placeholder="Seu nome" maxlength="60">` +
-		`<input id="guestEmail" type="email" placeholder="Seu e-mail para receber confirmação (opcional)" maxlength="120">` +
+		`<div class="vito-browserbar">` + vitoLockSVG + `<span class="url"><b>vito.rasppi.cloud</b>/s/` + escSlug + `</span><span class="noinstall">SEM INSTALAR</span></div>` +
+		`<section class="hero"><div class="hero-kicker">` + escKicker + `</div><h1>` + escTitle + `</h1><p id="subMeta">` + escDesc + `</p></section>` +
+		`<div class="c-people"><span class="av-stack">` + avatarsHTML + `</span><div class="who"><b>` + namesLabel + `</b><br><span class="vito-chip" id="status"><span class="vito-dot"></span>` + presenceLabel + `</span></div></div>` +
+		`<div class="vito-card identity guest-prompt` + guestOpenClass + `" id="guestBar">` +
+		`<div class="id-top">` + guestAvatar + `<div class="grow"><b>Você entrou pelo link, sem conta</b><span class="sub">Escolha um nome para aparecer nos votos e comentários — ou participe assim mesmo.</span></div></div>` +
+		`<div class="id-form"><div class="row"><input class="id-input" id="guestName" placeholder="Seu nome (ex.: Marina)" maxlength="60" autocomplete="off" aria-label="Seu nome"><button class="vito-btn" id="joinBtn" type="button">Salvar</button></div>` +
+		`<input class="id-input" id="guestEmail" type="email" placeholder="Seu e-mail para receber confirmação (opcional)" maxlength="120" aria-label="Seu e-mail">` +
 		turnstileDiv +
-		`<div style="display:flex;gap:8px"><button class="vito-btn" id="joinBtn">Continuar</button><button class="vito-btn vito-btn-sec" id="cancelJoin" type="button">Agora não</button></div></div>` +
+		`<div class="row end"><button class="vito-btn vito-btn-sec" id="cancelJoin" type="button">Agora não</button></div></div></div>` +
 		mainContent +
-		`<div class="ask-wrap"><button class="vito-btn vito-btn-sec" id="askBtn" type="button">Perguntar ao Vito</button><div class="vito-reply" id="vitoReply"></div></div>` +
+		`<div class="ask-wrap"><button class="vito-btn vito-btn-sec" id="askBtn" type="button" style="align-self:center">Perguntar ao Vito</button><div class="vito-reply" id="vitoReply" role="status" aria-live="polite"></div></div>` +
+		`<aside class="invite-card" id="inviteCard">` + vitoSpacesMascotSVG + `<div class="grow"><b>Quer um Vito para você também?</b><p>Ele organiza suas viagens, contas e rotinas — e conversa com o Vito dos seus amigos.</p><div class="invite-acts"><button class="vito-btn" id="createVitoBtn" type="button">Criar o meu Vito</button><button class="vito-btn vito-btn-sec" id="dismissInviteBtn" type="button">Agora não</button></div></div></aside>` +
+		`<div class="vito-scrim" id="vitoScrim"><div class="vito-sheet" role="dialog" aria-modal="true">` + vitoSpacesMascotSVG + `<h3>Seu Vito está pronto</h3><p>Ele já pode acompanhar seus votos, planos e resumos nesta colaboração. Você continua participando normalmente.</p><button class="vito-btn" id="closeVitoSheet" type="button">Voltar para a colaboração</button></div></div>` +
 		`<footer class="vito-foot"><a href="/s/` + escSlug + `/ics">Exportar .ics</a><span>Organizado com Vito</span></footer>` +
 		`</div><script>` +
-		`const slug=` + fmt.Sprintf("%q", sp.Slug) + `;const kind=` + fmt.Sprintf("%q", sp.Kind) + `;let hasSession=` + guestInit + `;let pendingOp=null;` +
-		`let state={version:` + fmt.Sprintf("%d", sp.StateVersion) + `,data:` + sp.StateJSON + `};` +
+		`const slug=` + jsonForScript(sp.Slug) + `;const kind=` + jsonForScript(sp.Kind) + `;let hasSession=` + guestInit + `;let pendingOp=null;` +
+		`const presenceLabel=` + presentiJSON + `;` +
+		`let state={version:` + fmt.Sprintf("%d", sp.StateVersion) + `,data:` + safeInlineJSON(sp.StateJSON) + `};` +
 		`const frame=document.getElementById('frame');const appEl=document.getElementById('app');const guestBar=document.getElementById('guestBar');const statusEl=document.getElementById('status');` +
 		`async function sendOp(op){if(!hasSession){pendingOp=op;guestBar.classList.add('open');document.getElementById('guestName').focus();return null;}const r=await fetch('/api/v1/spaces/'+slug+'/ops',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(op)});if(r.status===401||r.status===403){hasSession=false;pendingOp=op;guestBar.classList.add('open');return null;}if(!r.ok)throw new Error('Erro ao salvar');const out=await r.json();state={version:out.state_version,data:JSON.parse(out.state_json||'{}')};renderAll();return out;}` +
-		`function renderAll(){if(frame&&frame.contentWindow){frame.contentWindow.postMessage({type:'vito:state',payload:state},'*');return;}if(!appEl)return;const d=state.data||{};appEl.innerHTML='';if(kind==='poll'){const opts=d.options||[];const votes=d.votes||{};let total=0,max=0;opts.forEach(o=>{const id=typeof o==='string'?o:(o.id||o.label);const c=(votes[id]||[]).length;total+=c;if(c>max)max=c;});document.getElementById('subMeta').textContent=total+(total===1?' voto registrado':' votos registrados');opts.forEach(o=>{const id=typeof o==='string'?o:(o.id||o.label);const lbl=typeof o==='string'?o:(o.label||o.id);const c=(votes[id]||[]).length;const pct=total>0?Math.round((c/total)*100):0;const b=document.createElement('button');b.className='opt'+(max>0&&c===max?' lead':'');b.innerHTML='<div class="opt-top"><span>'+lbl.replace(/</g,'&lt;')+'</span><span class="opt-count">'+c+(c===1?' voto':' votos')+'</span></div><div class="bar"><div class="fill" style="width:'+pct+'%"></div></div>';b.onclick=()=>sendOp({type:'toggle_vote',path:'votes',item_id:id});appEl.appendChild(b);});}else{const items=d.items||[];document.getElementById('subMeta').textContent=items.length+(items.length===1?' item':' itens');if(items.length===0){appEl.innerHTML='<p style="color:var(--muted);margin:0;text-align:center">Nenhum item adicionado ainda.</p>';}items.forEach(it=>{const row=document.createElement('div');row.className='check-item'+(it.done?' done':'');row.textContent=(it.done?'✓ ':'○ ')+(it.title||'Item');row.onclick=()=>sendOp({type:'upsert_item',path:'items',item_id:it.id,value:{...it,done:!it.done}});appEl.appendChild(row);});}}` +
-		`document.getElementById('joinBtn').onclick=async()=>{const name=document.getElementById('guestName').value.trim();if(!name)return;const email=document.getElementById('guestEmail').value.trim();const tsEl=document.querySelector('[name="cf-turnstile-response"]');const turnstile_token=tsEl?tsEl.value:'';const r=await fetch('/api/v1/spaces/'+slug+'/guest-join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,email,turnstile_token})});if(r.ok){hasSession=true;guestBar.classList.remove('open');if(pendingOp){const op=pendingOp;pendingOp=null;await sendOp(op);}renderAll();}};` +
+		`function renderAll(){if(frame&&frame.contentWindow){frame.contentWindow.postMessage({type:'vito:state',payload:state},'*');return;}if(!appEl)return;const d=state.data||{};appEl.innerHTML='';if(kind==='poll'){const opts=d.options||[];const votes=d.votes||{};let total=0,max=0;opts.forEach(o=>{const id=typeof o==='string'?o:(o.id||o.label);const c=(votes[id]||[]).length;total+=c;if(c>max)max=c;});document.getElementById('subMeta').textContent=total+(total===1?' voto registrado':' votos registrados');opts.forEach(o=>{const id=typeof o==='string'?o:(o.id||o.label);const lbl=typeof o==='string'?o:(o.label||o.id);const c=(votes[id]||[]).length;const pct=total>0?Math.round((c/total)*100):0;const b=document.createElement('button');b.className='opt'+(max>0&&c===max?' lead':'');b.innerHTML='<div class="opt-top"><span>'+String(lbl).replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]))+'</span><span class="opt-count">'+c+(c===1?' voto':' votos')+'</span></div><div class="bar"><div class="fill" style="width:'+pct+'%"></div></div>';b.onclick=()=>sendOp({type:'toggle_vote',path:'votes',item_id:id});appEl.appendChild(b);});}else{const items=d.items||[];document.getElementById('subMeta').textContent=items.length+(items.length===1?' item':' itens');if(items.length===0){appEl.innerHTML='<p style="color:var(--muted);margin:0;text-align:center">Nenhum item adicionado ainda.</p>';}items.forEach(it=>{const row=document.createElement('div');row.className='check-item'+(it.done?' done':'');row.textContent=(it.done?'✓ ':'○ ')+(it.title||'Item');row.onclick=()=>sendOp({type:'upsert_item',path:'items',item_id:it.id,value:{...it,done:!it.done}});appEl.appendChild(row);});}}` +
+		`async function joinGuest(){const name=document.getElementById('guestName').value.trim();if(!name)return;const email=document.getElementById('guestEmail').value.trim();const tsEl=document.querySelector('[name="cf-turnstile-response"]');const turnstile_token=tsEl?tsEl.value:'';const r=await fetch('/api/v1/spaces/'+slug+'/guest-join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,email,turnstile_token})});if(r.ok){hasSession=true;guestBar.classList.remove('open');if(pendingOp){const op=pendingOp;pendingOp=null;await sendOp(op);}renderAll();}}` +
+		`document.getElementById('joinBtn').onclick=joinGuest;` +
+		`document.getElementById('guestName').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();joinGuest();}});` +
 		`document.getElementById('cancelJoin').onclick=()=>{pendingOp=null;guestBar.classList.remove('open');};` +
 		`document.getElementById('askBtn').onclick=async()=>{const box=document.getElementById('vitoReply');box.style.display='block';box.textContent='Consultando o Vito…';try{const r=await fetch('/api/v1/spaces/'+slug+'/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:'Resuma o status atual desta colaboração.'})});const j=await r.json();box.textContent=j.reply||'Sem resposta no momento.';}catch{box.textContent='Não foi possível consultar o Vito agora.';}};` +
-		`window.addEventListener('message',async e=>{const m=e.data||{};if(m.type!=='vito:req')return;try{let out=null;if(m.method==='getContext'){out={slug,title:` + fmt.Sprintf("%q", sp.Title) + `};}else if(m.method==='getState'){out=state;}else if(m.method==='dispatch'){out=await sendOp(m.payload);}else if(m.method==='askVito'){const r=await fetch('/api/v1/spaces/'+slug+'/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(m.payload)});if(!r.ok)throw new Error('Falha ao consultar Vito');out=await r.json();}frame&&frame.contentWindow.postMessage({type:'vito:res',id:m.id,data:out},'*');}catch(err){frame&&frame.contentWindow.postMessage({type:'vito:res',id:m.id,error:err.message},'*');}});` +
-		`renderAll();const es=new EventSource('/api/v1/spaces/'+slug+'/events');es.onopen=()=>{statusEl.innerHTML='<span class="vito-dot"></span>Ao vivo';};es.addEventListener('snapshot',ev=>{const d=JSON.parse(ev.data);state={version:d.state_version,data:JSON.parse(d.state_json||'{}')};renderAll();});es.addEventListener('state.updated',ev=>{const d=JSON.parse(ev.data);state={version:d.state_version,data:JSON.parse(d.state_json||'{}')};renderAll();});` +
+		`const inviteCard=document.getElementById('inviteCard');const vitoScrim=document.getElementById('vitoScrim');` +
+		`document.getElementById('dismissInviteBtn').onclick=()=>{inviteCard.classList.add('hidden');};` +
+		`document.getElementById('createVitoBtn').onclick=()=>{vitoScrim.classList.add('open');};` +
+		`document.getElementById('closeVitoSheet').onclick=()=>{vitoScrim.classList.remove('open');inviteCard.classList.add('hidden');};` +
+		`vitoScrim.onclick=e=>{if(e.target===vitoScrim)vitoScrim.classList.remove('open');};` +
+		`window.addEventListener('message',async e=>{const m=e.data||{};if(m.type!=='vito:req')return;try{let out=null;if(m.method==='getContext'){out={slug,title:` + jsonForScript(sp.Title) + `};}else if(m.method==='getState'){out=state;}else if(m.method==='dispatch'){out=await sendOp(m.payload);}else if(m.method==='askVito'){const r=await fetch('/api/v1/spaces/'+slug+'/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(m.payload)});if(!r.ok)throw new Error('Falha ao consultar Vito');out=await r.json();}frame&&frame.contentWindow.postMessage({type:'vito:res',id:m.id,data:out},'*');}catch(err){frame&&frame.contentWindow.postMessage({type:'vito:res',id:m.id,error:err.message},'*');}});` +
+		`renderAll();const es=new EventSource('/api/v1/spaces/'+slug+'/events');es.onopen=()=>{statusEl.innerHTML='<span class="vito-dot"></span>'+presenceLabel;};es.addEventListener('snapshot',ev=>{const d=JSON.parse(ev.data);state={version:d.state_version,data:JSON.parse(d.state_json||'{}')};renderAll();});es.addEventListener('state.updated',ev=>{const d=JSON.parse(ev.data);state={version:d.state_version,data:JSON.parse(d.state_json||'{}')};renderAll();});` +
 		`</script></body></html>`
 }
 
 // defaultInteractiveTemplate renderiza a UI interativa padrão (poll, trip, goal, booking)
 // dentro do iframe sandbox com o mesmo Design System Vito (Light + Dark).
 func defaultInteractiveTemplate(sp *Space) string {
-	return `<style>:root{--card:#ffffff;--surf:#f4f4f4;--ink:#0a0a0a;--muted:#595959;--line:#e6e6e6;--acc:#0aa55c}@media(prefers-color-scheme:dark){:root{--card:#0a0a0a;--surf:#171717;--ink:#f5f5f5;--muted:#8c8c8c;--line:#262626;--acc:#2dd17f}}*{box-sizing:border-box}body{margin:0;padding:18px;background:var(--card);color:var(--ink);font-family:"Geist",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}.opt{width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:10px;cursor:pointer;color:var(--ink);font-family:inherit}.opt.lead{border-color:var(--ink)}.opt-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:15px;font-weight:600}.opt-count{font-size:13px;color:var(--muted);font-weight:500;font-variant-numeric:tabular-nums;font-family:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}.bar{height:7px;border-radius:999px;background:var(--surf);overflow:hidden;margin-top:10px}.fill{height:7px;border-radius:999px;background:var(--ink);transition:width .25s ease}.opt.lead .fill{background:var(--acc)}.check-item{display:flex;align-items:center;gap:10px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;margin-bottom:8px;cursor:pointer}.check-item.done{opacity:.6;text-decoration:line-through}</style><div id="list"></div><script>const kind=` + fmt.Sprintf("%q", sp.Kind) + `;function render(s){const el=document.getElementById('list');const data=(s&&s.data)||{};el.innerHTML='';if(kind==='poll'){const opts=data.options||[];const votes=data.votes||{};let total=0,max=0;opts.forEach(o=>{const id=typeof o==='string'?o:(o.id||o.label);const c=(votes[id]||[]).length;total+=c;if(c>max)max=c;});opts.forEach(o=>{const id=typeof o==='string'?o:(o.id||o.label);const lbl=typeof o==='string'?o:(o.label||o.id);const c=(votes[id]||[]).length;const pct=total>0?Math.round((c/total)*100):0;const b=document.createElement('button');b.className='opt'+(max>0&&c===max?' lead':'');b.innerHTML='<div class="opt-top"><span>'+lbl.replace(/</g,'&lt;')+'</span><span class="opt-count">'+c+(c===1?' voto':' votos')+'</span></div><div class="bar"><div class="fill" style="width:'+pct+'%"></div></div>';b.onclick=()=>window.VitoSpace.dispatch({type:'toggle_vote',path:'votes',item_id:id});el.appendChild(b);});}else{const items=data.items||[];if(items.length===0){el.innerHTML='<p style="color:var(--muted);text-align:center;margin:12px 0">Nenhum item adicionado ainda.</p>';}items.forEach(it=>{const row=document.createElement('div');row.className='check-item'+(it.done?' done':'');row.textContent=(it.done?'✓ ':'○ ')+(it.title||'Item');row.onclick=()=>window.VitoSpace.dispatch({type:'upsert_item',path:'items',item_id:it.id,value:{...it,done:!it.done}});el.appendChild(row);});}}window.VitoSpace.getState().then(render);window.VitoSpace.subscribe(render);</script>`
+	return `<style>:root{--card:#ffffff;--surf:#f4f4f5;--ink:#0a0a0a;--muted:#52525b;--line:#e4e4e7;--acc:#0aa55c;--pink:#c2185b;--pink-bg:#fce0ec}@media(prefers-color-scheme:dark){:root{--card:#171717;--surf:#1f1f22;--ink:#f5f5f5;--muted:#a1a1aa;--line:#27272a;--acc:#2dd17f;--pink:#ff7eb0;--pink-bg:#5c1736}}*{box-sizing:border-box}body{margin:0;padding:16px;background:var(--card);color:var(--ink);font-family:"Geist",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}.opt{position:relative;overflow:hidden;width:100%;text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:13px 14px;margin-bottom:10px;cursor:pointer;color:var(--ink);font-family:inherit;transition:border-color .15s}.opt.lead{border-color:var(--pink)}.opt-fill{position:absolute;inset:0;width:0;background:var(--pink-bg);opacity:.45;transition:width .35s ease}.opt-top{position:relative;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:15px;font-weight:600}.opt-lead{font-size:11px;font-weight:700;color:var(--pink);background:var(--pink-bg);padding:3px 8px;border-radius:999px;margin-left:auto}.opt-count{font-size:13px;color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums;font-family:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}.bar{position:relative;height:6px;border-radius:999px;background:var(--surf);overflow:hidden;margin-top:9px}.fill{height:6px;border-radius:999px;background:var(--ink);transition:width .25s ease}.opt.lead .fill{background:var(--acc)}.plan-progress{height:8px;border-radius:999px;background:var(--surf);overflow:hidden;margin:0 0 12px}.plan-progress i{display:block;height:100%;background:var(--acc);transition:width .3s ease}.check-item{display:flex;align-items:center;gap:11px;padding:11px 12px;border:1px solid var(--line);border-radius:14px;margin-bottom:8px;cursor:pointer;background:var(--card)}.check-box{flex:none;width:22px;height:22px;border-radius:7px;border:2px solid var(--muted);display:grid;place-items:center;font-size:13px;font-weight:700;color:#fff}.check-item.done .check-box{background:var(--acc);border-color:var(--acc)}.check-item.done span.lbl{opacity:.6;text-decoration:line-through}.meta-line{font-size:12.5px;color:var(--muted);margin:0 0 10px}</style><div id="list"></div><script>const kind=` + jsonForScript(sp.Kind) + `;function esc(v){return String(v||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}function render(s){const el=document.getElementById('list');const data=(s&&s.data)||{};el.innerHTML='';if(kind==='poll'){const opts=data.options||[];const votes=data.votes||{};let total=0,max=0;opts.forEach(o=>{const id=typeof o==='string'?o:(o.id||o.label);const c=(votes[id]||[]).length;total+=c;if(c>max)max=c;});el.innerHTML='<p class="meta-line">'+total+(total===1?' voto até agora':' votos até agora')+' · toque numa opção para votar</p>';opts.forEach(o=>{const id=typeof o==='string'?o:(o.id||o.label);const lbl=typeof o==='string'?o:(o.label||o.id);const c=(votes[id]||[]).length;const pct=total>0?Math.round((c/total)*100):0;const isLead=max>0&&c===max;const b=document.createElement('button');b.className='opt'+(isLead?' lead':'');b.innerHTML='<span class="opt-fill" style="width:'+pct+'%"></span><div class="opt-top"><span>'+esc(lbl)+'</span>'+(isLead?'<span class="opt-lead">Liderando</span>':'')+'<span class="opt-count">'+pct+'% · '+c+'</span></div><div class="bar"><div class="fill" style="width:'+pct+'%"></div></div>';b.onclick=()=>window.VitoSpace.dispatch({type:'toggle_vote',path:'votes',item_id:id});el.appendChild(b);});}else{const items=data.items||[];if(items.length===0){el.innerHTML='<p style="color:var(--muted);text-align:center;margin:12px 0">Nenhum item adicionado ainda.</p>';return;}const done=items.filter(it=>it.done).length;const pct=Math.round((done/items.length)*100);el.innerHTML='<p class="meta-line">'+done+' de '+items.length+' feitos · toque num item para marcar</p><div class="plan-progress"><i style="width:'+pct+'%"></i></div>';items.forEach(it=>{const row=document.createElement('div');row.className='check-item'+(it.done?' done':'');row.innerHTML='<span class="check-box">'+(it.done?'✓':'')+'</span><span class="lbl">'+esc(it.title||'Item')+'</span>';row.onclick=()=>window.VitoSpace.dispatch({type:'upsert_item',path:'items',item_id:it.id,value:{...it,done:!it.done}});el.appendChild(row);});}}window.VitoSpace.getState().then(render);window.VitoSpace.subscribe(render);</script>`
 }
 
 // RenderICS gera exportação .ics usando data/horário acordado em state_json (se existir)

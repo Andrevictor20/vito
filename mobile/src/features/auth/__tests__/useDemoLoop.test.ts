@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
+import { DEMO_SCENES } from '../demo/demoScenes'
 import {
   createDemoMachine,
   initialState,
@@ -41,10 +42,10 @@ describe('useDemoLoop — máquina de estados da demonstração', () => {
     assert.equal(DEMO_TIMING.pauseMs, 3200)
   })
 
-  it('advanceScene avança as 6 cenas e reinicia a fase ao voltar ao zero', () => {
+  it('advanceScene avança as 4 cenas e reinicia a fase ao voltar ao zero', () => {
     const m = createDemoMachine()
     try {
-      for (let i = 1; i <= 5; i += 1) {
+      for (let i = 1; i < DEMO_SCENES.length; i += 1) {
         m.advanceScene()
         const s = m.state
         assert.equal(s.sceneIndex, i)
@@ -52,7 +53,7 @@ describe('useDemoLoop — máquina de estados da demonstração', () => {
         assert.equal(s.userTyped, '')
       }
 
-      // volta ao zero após a sexta cena (índice 5)
+      // volta ao zero após a última cena
       m.advanceScene()
       const s = m.state
       assert.equal(s.sceneIndex, 0)
@@ -85,8 +86,9 @@ describe('useDemoLoop — máquina de estados da demonstração', () => {
     }
   })
 
-  it('todas as 6 cenas têm estado inicial válido', () => {
-    for (let i = 0; i < 6; i += 1) {
+  it('todas as 4 cenas têm estado inicial válido', () => {
+    assert.equal(DEMO_SCENES.length, 4)
+    for (let i = 0; i < DEMO_SCENES.length; i += 1) {
       const m = createDemoMachine()
       try {
         for (let j = 0; j < i; j += 1) m.advanceScene()

@@ -2,7 +2,6 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { ProtoRingChart } from '../../../../charts/ProtoRingChart';
-import { VitoGlassSurface } from '../../../../components/glass';
 import { tabularNumbers, v5Radii } from '../../../../theme/tokens';
 import { useTheme } from '../../../../context/ThemeContext';
 import { hapticFeedback } from '../../../../theme/motion';
@@ -86,7 +85,7 @@ export const FinanceAccountsTab: React.FC<FinanceAccountsTabProps> = ({
   return (
     <View style={styles.root}>
       {/* Card 1: Saldo real explicado para leigos */}
-      <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.card}>
+      <View style={[styles.card, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
         <TouchableOpacity
           style={styles.cardHeader}
           onPress={() => {
@@ -176,10 +175,10 @@ export const FinanceAccountsTab: React.FC<FinanceAccountsTabProps> = ({
             {isPrivacyHidden ? 'Reserva ocultada no modo privado' : formatReserveDuration(reserveMonths)}
           </Text>
         </View>
-      </VitoGlassSurface>
+      </View>
 
       {/* Card 2: Bancos e carteiras */}
-      <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.card}>
+      <View style={[styles.card, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
         <View style={styles.cardHeader}>
           <Text style={[styles.sectionTitle, { color: colors.ink }]}>
             Bancos e carteiras ({bankAccounts.length})
@@ -237,15 +236,15 @@ export const FinanceAccountsTab: React.FC<FinanceAccountsTabProps> = ({
             <Text style={[styles.primaryCtaText, { color: colors.bg }]}>Adicionar banco</Text>
           </PressableScale>
           <PressableScale containerStyle={styles.flexBtn} onPress={onPressAddWallet}>
-            <VitoGlassSurface variant="chip" borderRadius={999} style={styles.secondaryCta}>
+            <View style={[styles.secondaryCta, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
               <Text style={[styles.secondaryCtaText, { color: colors.ink }]}>+ Carteira</Text>
-            </VitoGlassSurface>
+            </View>
           </PressableScale>
         </View>
-      </VitoGlassSurface>
+      </View>
 
       {/* Card 3: Cartões de crédito */}
-      <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.card}>
+      <View style={[styles.card, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
         <TouchableOpacity
           style={styles.cardHeader}
           onPress={() => {
@@ -322,7 +321,7 @@ export const FinanceAccountsTab: React.FC<FinanceAccountsTabProps> = ({
             </View>
           );
         })}
-      </VitoGlassSurface>
+      </View>
 
       {/* Card 4: Atualização automática (Webhook Pluggy & Tempo Real) */}
       <FinanceWebhookCard />
@@ -332,7 +331,7 @@ export const FinanceAccountsTab: React.FC<FinanceAccountsTabProps> = ({
 
 const styles = StyleSheet.create({
   root: { gap: 14 },
-  card: { padding: 16, gap: 12 },
+  card: { padding: 16, gap: 12, borderWidth: StyleSheet.hairlineWidth, borderRadius: v5Radii.card },
   cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   titleLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
   iconBox: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
@@ -366,7 +365,13 @@ const styles = StyleSheet.create({
   flexBtn: { flex: 1 },
   primaryCta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 11, borderRadius: 999 },
   primaryCtaText: { fontFamily: 'Geist_500Medium', fontSize: 13.5 },
-  secondaryCta: { alignItems: 'center', justifyContent: 'center', paddingVertical: 11 },
+  secondaryCta: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 11,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
   secondaryCtaText: { fontFamily: 'Geist_500Medium', fontSize: 13.5 },
   bestBadge: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
   bestBadgeText: { fontFamily: 'Geist_500Medium', fontSize: 11.5 },

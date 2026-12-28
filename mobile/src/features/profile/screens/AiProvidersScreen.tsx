@@ -11,20 +11,24 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { HeaderRoundButton, SubScreenHeader } from '../../../components/common/Header';
-import { AmbientGlassWash, VitoGlassSurface } from '../../../components/glass';
 import { useTheme } from '../../../context/ThemeContext';
 import { getCenteredContentStyle, useResponsiveLayout } from '../../../utils/device/responsiveLayout';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { api } from '../../../services/api';
 import { mergeProvidersWithCatalog } from '../../../services/ai/aiProviderCatalog';
 import { dataSync } from '../../../services/dataSync';
-import { PressableScale } from '../../../theme/vitoMotion';
+import { v6Radii } from '../../../theme/tokens';
+import { VitoOrgControl } from '../../../components/ui/VitoOrgControl';
 import type { UserAIProvider } from '../../../types/aiProviders';
 import { AiProviderLogo } from '../components/ai/AiProviderLogo';
 import { AiProviderSheet } from '../components/ai/AiProviderSheet';
 
 type FilterTab = 'Todas' | 'Conectados' | 'Disponíveis';
-const FILTER_TABS: FilterTab[] = ['Todas', 'Conectados', 'Disponíveis'];
+const FILTER_TAB_OPTIONS: ReadonlyArray<{ key: FilterTab; label: string }> = [
+  { key: 'Todas', label: 'Todas' },
+  { key: 'Conectados', label: 'Conectados' },
+  { key: 'Disponíveis', label: 'Disponíveis' },
+];
 
 function formatProviderName(name?: string): string {
   if (!name) return '';
@@ -125,6 +129,8 @@ export const AiProvidersScreen: React.FC = () => {
         key={p.provider_key}
         style={[styles.row, idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline }]}
         onPress={() => setSelectedKey(p.provider_key)}
+        accessibilityRole="button"
+        accessibilityLabel={`${formatProviderName(p.name)}: ${p.fixed ? 'Padrão' : isOk ? 'Conectado' : isInvalid ? 'Chave inválida' : 'Conectar'}`}
         activeOpacity={0.7}
       >
         <AiProviderLogo providerKey={p.provider_key} size={36} />
@@ -139,7 +145,7 @@ export const AiProvidersScreen: React.FC = () => {
             styles.pill,
             {
               backgroundColor: isInvalid ? colors.redBg : isOk ? colors.greenBg : 'transparent',
-              borderColor: isInvalid ? colors.red : isOk ? colors.acc : colors.hairline,
+              borderColor: isInvalid ? colors.red : isOk ? colors.acc : colors.line,
             },
           ]}
         >
@@ -158,7 +164,6 @@ export const AiProvidersScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
-      <AmbientGlassWash />
       <SubScreenHeader
         title="Provedores de IA"
         subtitle={headerSubtitle}
@@ -175,7 +180,7 @@ export const AiProvidersScreen: React.FC = () => {
       />
 
       <ScrollView contentContainerStyle={[styles.content, getCenteredContentStyle(layout)]} keyboardShouldPersistTaps="handled">
-        <VitoGlassSurface variant="pill" borderRadius={22} style={styles.searchBox}>
+        <View style={[styles.searchBox, { backgroundColor: colors.surfaceContainer }]}>
           <ProtoUiIcon name="search" size={18} color={colors.muted} />
           <TextInput
             style={[styles.searchInput, { color: colors.ink }]}
@@ -185,39 +190,20 @@ export const AiProvidersScreen: React.FC = () => {
             onChangeText={setQuery}
             accessibilityLabel="Buscar provedores ou modelos"
           />
-        </VitoGlassSurface>
-
-        <View style={styles.chipsRow}>
-          {FILTER_TABS.map((tab) => {
-            const active = filterTab === tab;
-            return (
-              <PressableScale
-                key={tab}
-                onPress={() => setFilterTab(tab)}
-                accessibilityRole="button"
-              >
-                {active ? (
-                  <View
-                    style={[
-                      styles.chip,
-                      {
-                        backgroundColor: colors.ink,
-                        borderColor: colors.ink,
-                        borderWidth: 1,
-                      },
-                    ]}
-                  >
-                    <Text style={[styles.chipText, { color: colors.bg }]}>{tab}</Text>
-                  </View>
-                ) : (
-                  <VitoGlassSurface variant="chip" borderRadius={22} style={styles.chip}>
-                    <Text style={[styles.chipText, { color: colors.ink }]}>{tab}</Text>
-                  </VitoGlassSurface>
-                )}
-              </PressableScale>
-            );
-          })}
+          {!!query && (
+            <TouchableOpacity onPress={() => setQuery('')} accessibilityLabel="Limpar busca">
+              <ProtoUiIcon name="close" size={16} color={colors.muted} />
+            </TouchableOpacity>
+          )}
         </View>
+
+        <VitoOrgControl<FilterTab>
+          variant="underline"
+          options={FILTER_TAB_OPTIONS}
+          value={filterTab}
+          onChange={setFilterTab}
+          style={styles.orgControl}
+        />
 
         {loading ? (
           <ActivityIndicator style={{ marginTop: 32 }} size="small" color={colors.ink} />
@@ -233,9 +219,9 @@ export const AiProvidersScreen: React.FC = () => {
                   <Text style={[styles.secTitle, { color: colors.muted }]}>Ativos</Text>
                   <Text style={[styles.secCount, { color: colors.muted }]}>{activeProviders.length}</Text>
                 </View>
-                <VitoGlassSurface variant="card" borderRadius={22} style={styles.listCard}>
+                <View style={styles.listCard}>
                   {activeProviders.map(renderProviderRow)}
-                </VitoGlassSurface>
+                </View>
               </>
             )}
 
@@ -245,9 +231,9 @@ export const AiProvidersScreen: React.FC = () => {
                   <Text style={[styles.secTitle, { color: colors.muted }]}>Com chave própria</Text>
                   <Text style={[styles.secCount, { color: colors.muted }]}>{availableProviders.length}</Text>
                 </View>
-                <VitoGlassSurface variant="card" borderRadius={22} style={styles.listCard}>
+                <View style={styles.listCard}>
                   {availableProviders.map(renderProviderRow)}
-                </VitoGlassSurface>
+                </View>
               </>
             )}
           </>
@@ -280,59 +266,52 @@ const styles = StyleSheet.create({
   titleParityAnchor: { fontSize: 26 },
   content: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 48 },
   searchBox: {
-    minHeight: 46,
+    height: 44,
+    borderRadius: v6Radii.pill,
     paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
-  searchInput: { flex: 1, fontSize: 14.5, paddingVertical: 8 },
-  chipsRow: { flexDirection: 'row', gap: 8, marginTop: 12, marginBottom: 8 },
-  chip: {
-    minHeight: 40,
-    paddingHorizontal: 14,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  chipText: { fontFamily: 'Geist_600SemiBold', fontSize: 13 },
+  searchInput: { flex: 1, fontFamily: 'Geist', fontSize: 14.5, paddingVertical: 8 },
+  orgControl: { marginTop: 8, marginBottom: 4 },
   secHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 16,
+    marginTop: 22,
     marginBottom: 8,
-    paddingHorizontal: 2,
+    paddingHorizontal: 4,
   },
-  secTitle: { fontFamily: 'Geist_500Medium', fontSize: 13, fontWeight: '500', letterSpacing: 0 },
+  secTitle: { fontFamily: 'Geist_500Medium', fontSize: 12.5, fontWeight: '500', letterSpacing: 0.1 },
   secCount: { fontFamily: 'Geist_500Medium', fontSize: 12, fontWeight: '500' },
-  listCard: { overflow: 'hidden' },
+  listCard: {},
   row: {
-    minHeight: 62,
+    minHeight: 60,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
+    paddingHorizontal: 0,
+    paddingVertical: 13,
   },
   rowText: { flex: 1 },
-  rowTitle: { fontSize: 14.5, fontWeight: '600' },
-  rowSub: { fontSize: 12.5, marginTop: 2 },
+  rowTitle: { fontFamily: 'Geist_500Medium', fontSize: 15, fontWeight: '500' },
+  rowSub: { fontFamily: 'Geist', fontSize: 12.5, marginTop: 2 },
   pill: {
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: 12,
-    borderWidth: 1,
+    borderRadius: v6Radii.pill,
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  pillText: { fontSize: 12, fontWeight: '600' },
-  emptyText: { textAlign: 'center', marginTop: 32, fontSize: 14 },
+  pillText: { fontFamily: 'Geist_500Medium', fontSize: 12, fontWeight: '500' },
+  emptyText: { fontFamily: 'Geist', textAlign: 'center', marginTop: 32, fontSize: 14 },
   toast: {
     position: 'absolute',
     bottom: 24,
     alignSelf: 'center',
     paddingHorizontal: 16,
     paddingVertical: 10,
-    borderRadius: 20,
+    borderRadius: v6Radii.pill,
   },
-  toastText: { fontSize: 13, fontWeight: '600' },
+  toastText: { fontFamily: 'Geist_500Medium', fontSize: 13 },
 });

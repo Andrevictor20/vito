@@ -23,7 +23,7 @@ describe('Fatia 1 (Base Global) — Paleta Light/Dark, Mascote Skia+Reanimated 4
     assert.equal(dock.includes('fillOpacity={active ? 0.14 : 0}'), false, 'Ícone chat do dock não deve ter fillOpacity extra');
 
     const sheet = readSrc('components/ui/VitoSheet.tsx');
-    assert.equal(sheet.includes('rgba(0, 0, 0, 0.4)'), true, 'VitoSheet scrim deve usar rgba(0, 0, 0, 0.4)');
+    assert.equal(sheet.includes('rgba(0, 0, 0, 0.44)'), true, 'VitoSheet scrim deve usar rgba(0, 0, 0, 0.44)');
     assert.equal(sheet.includes('rgba(0, 0, 0, 0.6)'), false, 'VitoSheet não deve escurecer scrim para 0.6');
   });
 

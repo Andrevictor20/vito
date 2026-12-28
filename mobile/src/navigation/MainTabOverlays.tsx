@@ -3,6 +3,7 @@ import { StyleSheet } from 'react-native';
 import { HeaderRoundButton, SubScreenHeader } from '../components/common/Header';
 import { SectionTransition } from '../components/common/SectionTransition';
 import { BookingScreen } from '../features/calendar/screens/BookingScreen';
+import { VitoSheet } from '../components/ui/VitoSheet';
 import { FeedScreen } from '../features/feed/screens/FeedScreen';
 import { ProfileScreen } from '../features/profile/screens/ProfileScreen';
 import { api } from '../services/api';
@@ -78,21 +79,22 @@ export const MainTabOverlays: React.FC<MainTabOverlaysProps> = ({
       />
     </SectionTransition>
 
-    <SectionTransition
+    <VitoSheet
       visible={overlaySubScreen === 'notifications'}
-      mode="push"
-      reduceMotion={reduceMotion}
-      style={[styles.overlaySubScreen, { backgroundColor }]}
+      onClose={onClose}
+      title="Notificações"
+      subtitle="Feed do Vito · o que mudou e o que pede decisão"
     >
       <FeedScreen
         client={api}
+        variant="sheet"
         onBack={onClose}
         onOpenChat={() => {
           onClose();
           onOpenChat();
         }}
       />
-    </SectionTransition>
+    </VitoSheet>
   </>
 );
 

@@ -2,9 +2,7 @@ import React from 'react';
 import { StyleSheet, View, TouchableOpacity } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
-import { VitoGlassSurface } from '../../../components/glass';
 import { PressableScale } from '../../../theme/vitoMotion';
-import { MD3Shapes } from '../../../theme/tokens';
 import { useTheme } from '../../../context/ThemeContext';
 
 interface CalendarDensitySliderProps {
@@ -25,8 +23,13 @@ export const CalendarDensitySlider: React.FC<CalendarDensitySliderProps> = ({
 
   return (
     <View style={[styles.floatingContainer, { bottom: bottomOffset }]} pointerEvents="box-none">
-      {/* Slider Vertical de Densidade em Liquid Glass */}
-      <VitoGlassSurface variant="pill" borderRadius={16} style={styles.sliderTrack}>
+      {/* Slider Vertical de Densidade */}
+      <View
+        style={[
+          styles.sliderTrack,
+          { backgroundColor: colors.surf, borderColor: colors.hairline },
+        ]}
+      >
         <TouchableOpacity
           style={styles.sliderHalfTop}
           onPress={() => onSetExpanded(true)}
@@ -59,7 +62,7 @@ export const CalendarDensitySlider: React.FC<CalendarDensitySliderProps> = ({
           accessibilityLabel="Diminuir zoom do calendário para visualização compacta"
           accessibilityRole="button"
         />
-      </VitoGlassSurface>
+      </View>
 
       {/* Botão Flutuante de Toggle Rápido */}
       <PressableScale
@@ -67,13 +70,18 @@ export const CalendarDensitySlider: React.FC<CalendarDensitySliderProps> = ({
         accessibilityLabel={isExpanded ? 'Visualização compacta do mês' : 'Visualização expandida com eventos'}
         accessibilityRole="button"
       >
-        <VitoGlassSurface variant="chip" borderRadius={22} style={styles.expandToggleFab}>
+        <View
+          style={[
+            styles.expandToggleFab,
+            { backgroundColor: colors.surf, borderColor: colors.hairline },
+          ]}
+        >
           <ProtoUiIcon
             name={isExpanded ? 'calendar-month' : 'open-in-full'}
             size={19}
             color={colors.ink}
           />
-        </VitoGlassSurface>
+        </View>
       </PressableScale>
     </View>
   );
@@ -91,6 +99,8 @@ const styles = StyleSheet.create({
   sliderTrack: {
     width: 32,
     height: 110,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
@@ -138,6 +148,8 @@ const styles = StyleSheet.create({
   expandToggleFab: {
     width: 44,
     height: 44,
+    borderRadius: 22,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },

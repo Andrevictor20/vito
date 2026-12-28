@@ -2,7 +2,6 @@ import React from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { BrandLogo } from '../../../../icons/IconRegistry';
-import { ScrollEdgeFade, VitoGlassSurface } from '../../../../components/glass';
 import { concentricRadius, tabularNumbers, v5Radii } from '../../../../theme/tokens';
 import { useTheme } from '../../../../context/ThemeContext';
 import { hapticFeedback } from '../../../../theme/motion';
@@ -162,15 +161,16 @@ export const FinanceHeroAndRail: React.FC<FinanceHeroAndRailProps> = ({
           const bankIconId = resolveBankIconId(acc.institution_name || brand.name);
 
           return (
-            <VitoGlassSurface
+            <View
               key={acc.id || acc.pluggy_account_id || `acc_${idx}`}
-              variant="card"
-              borderRadius={v5Radii.card}
-              style={
-                outdated
-                  ? { borderWidth: 1.5, borderColor: withHexAlpha(colors.red, 0.45) }
-                  : undefined
-              }
+              style={[
+                styles.accCardWrap,
+                {
+                  backgroundColor: colors.surf,
+                  borderColor: outdated ? withHexAlpha(colors.red, 0.45) : colors.hairline,
+                },
+                outdated ? { borderWidth: 1.5 } : null,
+              ]}
             >
             <TouchableOpacity
               style={styles.accCard}
@@ -223,12 +223,12 @@ export const FinanceHeroAndRail: React.FC<FinanceHeroAndRailProps> = ({
                 {outdated ? 'Reconectar' : `${sharePct}% do saldo`}
               </Text>
             </TouchableOpacity>
-            </VitoGlassSurface>
+            </View>
           );
         })}
 
         <TouchableOpacity
-          style={[styles.accCard, styles.addCard, { borderColor: colors.line }]}
+          style={[styles.accCard, styles.addCard, { borderColor: colors.hairline }]}
           onPress={() => {
             hapticFeedback.light();
             onPressAddBank();
@@ -242,7 +242,6 @@ export const FinanceHeroAndRail: React.FC<FinanceHeroAndRailProps> = ({
           <Text style={[styles.addLabel, { color: colors.muted }]}>Adicionar banco</Text>
         </TouchableOpacity>
       </ScrollView>
-      <ScrollEdgeFade edge="right" size={32} maxOpacity={0.92} style={styles.railEdgeRight} />
       </View>
       )}
     </View>
@@ -306,13 +305,14 @@ const styles = StyleSheet.create({
   rail: {
     marginTop: 0,
   },
-  railEdgeRight: {
-    zIndex: 2,
-  },
   railContent: {
     paddingLeft: 20,
     paddingRight: 36,
     gap: 10,
+  },
+  accCardWrap: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: v5Radii.card,
   },
   accCard: {
     width: 156,
@@ -353,7 +353,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 10,
     backgroundColor: 'transparent',
-    borderWidth: 1.5,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   plusCircle: {
     width: 40,

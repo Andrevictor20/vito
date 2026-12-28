@@ -24,14 +24,12 @@ import Animated, {
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { ProtoUiIcon } from '../../icons/ProtoUiIcons';
-import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import { hapticFeedback, springs } from '../../theme/motion';
 import { resolveKeyboardHeight } from '../../utils/device/keyboardHeight';
 import { PressableScale, useReduceMotion } from '../../theme/vitoMotion';
 import { withHexAlpha } from '../../features/finance/utils/financeHelpers';
-import { VitoGlassSurface } from '../glass';
 
 export interface VitoSheetProps {
   visible: boolean;
@@ -47,9 +45,9 @@ export interface VitoSheetProps {
  * VitoSheet — port fiel do `.sheet2` de Vito-telas-atualizadas.html (L511–L516, L1126–L1130)
  * na UI thread (Reanimated 4 + Gesture Handler Pan para arrastar e fechar).
  *
- * - scrim `rgba(0,0,0,.4)` com `backdrop-filter: blur(6px)`, fade 340ms ease-std;
+ * - scrim `rgba(0,0,0,.44)` flat, fade 340ms ease-std;
  * - sheet sobe de `translateY(105%)` para `0` em 460ms ease-q e desce em 300ms ease-in;
- * - raio superior 28px, `max-height: 94%`, sombra `0 -10px 40px rgba(0,0,0,.2)`;
+ * - raio superior 28px, `max-height: 94%`, superfície flat hairline DS v6;
  * - alça `.hd` (barra 38×4) e botão `.sh-close` circular de 44px;
  * - respeita ReduceMotion e sobe acima do teclado.
  */
@@ -219,111 +217,120 @@ export const VitoSheet: React.FC<VitoSheetProps> = ({
 
   if (!mounted) return null;
 
-  const scrimColor = 'rgba(0, 0, 0, 0.4)';
+  const scrimColor = 'rgba(0, 0, 0, 0.44)';
   const isFloating = keyboardHeight === 0;
   const floatingBottom = Math.max(insets.bottom, 10);
   const handleBg = withHexAlpha(colors.ink, isDark ? 0.28 : 0.18);
 
-  return (
-    <Modal visible={mounted} transparent animationType="none" statusBarTranslucent onRequestClose={handleClose}>
-      <View style={styles.root}>
-        <Animated.View style={[StyleSheet.absoluteFill, scrimAnimatedStyle]}>
-          {Platform.OS === 'ios' ? (
-            <BlurView
-              intensity={22}
-              tint={isDark ? 'dark' : 'light'}
-              style={StyleSheet.absoluteFill}
-            />
-          ) : null}
-          <View
-            style={[
-              StyleSheet.absoluteFill,
-              { backgroundColor: Platform.OS === 'ios' ? scrimColor : 'rgba(0, 0, 0, 0.48)' },
-            ]}
-          />
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={handleClose}
-            accessibilityLabel="Fechar"
-            accessibilityRole="button"
-          />
-        </Animated.View>
+  const content = (
+    <View style={styles.root}>
+      <Animated.View style={[StyleSheet.absoluteFill, scrimAnimatedStyle]}>
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: scrimColor }]} />
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={handleClose}
+          accessibilityLabel="Fechar"
+          accessibilityRole="button"
+        />
+      </Animated.View>
 
-        <Animated.View
+      <Animated.View
+        style={[
+          styles.sheet,
+          isTablet && {
+            width: '100%',
+            maxWidth: 520,
+            alignSelf: 'center',
+          },
+          isFloating
+            ? {
+                left: isTablet ? undefined : 8,
+                right: isTablet ? undefined : 8,
+                bottom: floatingBottom,
+                borderRadius: 32,
+                maxHeight: windowHeight * 0.9,
+              }
+            : {
+                left: isTablet ? undefined : 0,
+                right: isTablet ? undefined : 0,
+                bottom: keyboardHeight,
+                borderTopLeftRadius: 30,
+                borderTopRightRadius: 30,
+                maxHeight: windowHeight * 0.92,
+              },
+          sheetAnimatedStyle,
+        ]}
+      >
+        <View
           style={[
-            styles.sheet,
-            isTablet && {
-              width: '100%',
-              maxWidth: 520,
-              alignSelf: 'center',
+            styles.sheetSurface,
+            {
+              paddingBottom: isFloating ? 18 : 14,
+              backgroundColor: colors.bg,
+              borderColor: colors.line,
+              borderRadius: isFloating ? 32 : 0,
+              borderTopLeftRadius: isFloating ? 32 : 30,
+              borderTopRightRadius: isFloating ? 32 : 30,
             },
-            isFloating
-              ? {
-                  left: isTablet ? undefined : 8,
-                  right: isTablet ? undefined : 8,
-                  bottom: floatingBottom,
-                  borderRadius: 32,
-                  maxHeight: windowHeight * 0.9,
-                }
-              : {
-                  left: isTablet ? undefined : 0,
-                  right: isTablet ? undefined : 0,
-                  bottom: keyboardHeight,
-                  borderTopLeftRadius: 30,
-                  borderTopRightRadius: 30,
-                  maxHeight: windowHeight * 0.92,
-                },
-            sheetAnimatedStyle,
           ]}
         >
-          <VitoGlassSurface
-            variant="sheet"
-            borderRadius={isFloating ? 32 : 30}
-            bottomFlat={!isFloating}
-            style={[
-              styles.sheetGlass,
-              { paddingBottom: isFloating ? 18 : 14 },
-            ]}
-          >
-            {showHandle ? (
-              <GestureDetector gesture={panGesture}>
-                <Pressable
-                  onPress={handleClose}
-                  style={styles.handleHit}
-                  accessibilityLabel="Arrastar ou fechar"
-                  accessibilityRole="button"
-                  hitSlop={8}
-                >
-                  <View style={[styles.handleBar, { backgroundColor: handleBg }]} />
-                </Pressable>
-              </GestureDetector>
-            ) : null}
+          {showHandle ? (
+            <GestureDetector gesture={panGesture}>
+              <Pressable
+                onPress={handleClose}
+                style={styles.handleHit}
+                accessibilityLabel="Arrastar ou fechar"
+                accessibilityRole="button"
+                hitSlop={8}
+              >
+                <View style={[styles.handleBar, { backgroundColor: handleBg }]} />
+              </Pressable>
+            </GestureDetector>
+          ) : null}
 
-            {title || subtitle ? (
-              <View style={styles.headerRow}>
-                <View style={styles.titleWrap}>
-                  {title ? <Text style={[styles.title, { color: colors.onSurface }]}>{title}</Text> : null}
-                  {subtitle ? (
-                    <Text style={[styles.subtitle, { color: colors.textMuted }]}>{subtitle}</Text>
-                  ) : null}
-                </View>
-                <PressableScale
-                  onPress={handleClose}
-                  accessibilityLabel="Fechar"
-                  accessibilityRole="button"
-                  hitSlop={6}
-                >
-                  <VitoGlassSurface variant="chip" borderRadius={19} style={styles.closeBtn}>
-                    <ProtoUiIcon name="close" size={18} color={colors.onSurface} />
-                  </VitoGlassSurface>
-                </PressableScale>
+          {title || subtitle ? (
+            <View style={styles.headerRow}>
+              <View style={styles.titleWrap}>
+                {title ? <Text style={[styles.title, { color: colors.onSurface }]}>{title}</Text> : null}
+                {subtitle ? (
+                  <Text style={[styles.subtitle, { color: colors.textMuted }]}>{subtitle}</Text>
+                ) : null}
               </View>
-            ) : null}
+              <PressableScale
+                onPress={handleClose}
+                accessibilityLabel="Fechar"
+                accessibilityRole="button"
+                hitSlop={6}
+              >
+                <View
+                  style={[
+                    styles.closeBtn,
+                    { backgroundColor: colors.surfaceContainerLow, borderColor: colors.line },
+                  ]}
+                >
+                  <ProtoUiIcon name="close" size={18} color={colors.onSurface} />
+                </View>
+              </PressableScale>
+            </View>
+          ) : null}
 
-            <View style={styles.body}>{children}</View>
-          </VitoGlassSurface>
-        </Animated.View>
+          <View style={styles.body}>{children}</View>
+        </View>
+      </Animated.View>
+    </View>
+  );
+
+  if (Platform.OS === 'web') {
+    return (
+      <View style={styles.webOverlay} pointerEvents="box-none">
+        {content}
       </View>
+    );
+  }
+
+  return (
+    <Modal visible={mounted} transparent animationType="none" statusBarTranslucent onRequestClose={handleClose}>
+      {content}
     </Modal>
   );
 };
@@ -333,16 +340,22 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'flex-end',
   },
+  webOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 1000,
+    overflow: 'hidden',
+  },
   sheet: {
     position: 'absolute',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: -8 },
-    shadowOpacity: 0.22,
-    shadowRadius: 28,
   },
-  sheetGlass: {
+  sheetSurface: {
     paddingTop: 8,
     paddingHorizontal: 20,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   handleHit: {
     minHeight: 18,
@@ -382,6 +395,8 @@ const styles = StyleSheet.create({
   closeBtn: {
     width: 38,
     height: 38,
+    borderRadius: 19,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: -2,

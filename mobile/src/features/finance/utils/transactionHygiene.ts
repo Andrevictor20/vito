@@ -60,11 +60,19 @@ const CATEGORY_PT_BR: Record<string, string> = {
   subscriptions: 'Assinaturas',
   digital: 'Assinaturas',
   streaming: 'Assinaturas',
-  'video streaming': 'Assinaturas',
-  'music streaming': 'Assinaturas',
+  'video streaming': 'Streaming de vídeo',
+  'music streaming': 'Streaming de música',
+  'digital services': 'Serviços digitais',
+  'transfer - pix': 'Pix',
+  'transfer - internal': 'Transferência interna',
   shopping: 'Compras',
   housing: 'Moradia',
-  utilities: 'Contas fixas',
+  rent: 'Aluguel',
+  electricity: 'Energia elétrica',
+  power: 'Energia elétrica',
+  water: 'Água',
+  gas: 'Gás',
+  utilities: 'Contas de casa',
   income: 'Entradas',
   salary: 'Salário',
 };
@@ -84,7 +92,7 @@ export function cleanMerchantName(raw?: string | null): string {
     }
   }
 
-  cleaned = cleaned.replace(/\s*[-•*]+\s*$/, '').trim();
+  cleaned = cleaned.replace(/\s*\|\s*/g, ' · ').replace(/\s*[-•*]+\s*$/, '').trim();
   if (!cleaned) return original;
 
   // Normaliza apenas palavras completamente em caixa alta sem alterar siglas curtas.

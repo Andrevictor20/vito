@@ -11,7 +11,6 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { HeaderRoundButton, SubScreenHeader } from '../../../components/common/Header';
-import { AmbientGlassWash } from '../../../components/glass';
 import { useTheme } from '../../../context/ThemeContext';
 import { api } from '../../../services/api';
 import { getCenteredContentStyle, useResponsiveLayout } from '../../../utils/device/responsiveLayout';
@@ -104,7 +103,6 @@ export const McpAccessScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: colors.bg }]}>
-      <AmbientGlassWash />
       <SubScreenHeader
         title="Conexões MCP"
         onPressBack={() => navigation.goBack()}
@@ -114,7 +112,7 @@ export const McpAccessScreen: React.FC = () => {
         contentContainerStyle={[styles.scroll, getCenteredContentStyle(layout)]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={[styles.card, { backgroundColor: colors.surfaceContainerLow }]}>
+        <View style={[styles.card, { borderBottomColor: colors.hairline }]}>
           <Text style={[styles.sectionTitle, { color: colors.ink }]}>
             Conectar ao Antigravity, Cursor ou Claude
           </Text>
@@ -142,16 +140,16 @@ export const McpAccessScreen: React.FC = () => {
         {loading ? (
           <ActivityIndicator style={{ marginTop: 24 }} color={colors.ink} />
         ) : items.length === 0 ? (
-          <View style={[styles.card, { backgroundColor: colors.surfaceContainerLow }]}>
+          <View style={styles.emptyBox}>
             <Text style={[styles.caption, { color: colors.muted }]}>
               Nenhum agente conectado ainda. Adicione a URL acima no seu cliente MCP e autorize pelo navegador.
             </Text>
           </View>
         ) : (
-          <View style={[styles.group, { backgroundColor: colors.surfaceContainerLow }]}>
+          <View style={styles.group}>
             {items.map((item, idx) => (
               <React.Fragment key={item.id}>
-                {idx > 0 && <View style={[styles.divider, { backgroundColor: colors.line }]} />}
+                {idx > 0 && <View style={[styles.divider, { backgroundColor: colors.hairline }]} />}
                 <View style={styles.groupItem}>
                   <View style={styles.rowBetween}>
                     <Text style={[styles.clientName, { color: colors.ink }]}>{item.client_name}</Text>
@@ -195,10 +193,11 @@ export const McpAccessScreen: React.FC = () => {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   scroll: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 40 },
-  card: { borderRadius: v6Radii.lg, padding: 16, gap: 12 },
-  group: { borderRadius: v6Radii.lg, overflow: 'hidden' },
-  groupItem: { padding: 16, gap: 8 },
-  divider: { height: StyleSheet.hairlineWidth, marginLeft: 16 },
+  card: { paddingHorizontal: 0, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, gap: 12 },
+  emptyBox: { paddingVertical: 8 },
+  group: { backgroundColor: 'transparent' },
+  groupItem: { paddingHorizontal: 0, paddingVertical: 14, gap: 8 },
+  divider: { height: StyleSheet.hairlineWidth, marginLeft: 0 },
   sectionTitle: { fontFamily: 'Geist_500Medium', fontSize: 15, fontWeight: '500' },
   caption: { fontFamily: 'Geist', fontSize: 13, lineHeight: 19 },
   codeBox: { borderRadius: v6Radii.md, padding: 12 },

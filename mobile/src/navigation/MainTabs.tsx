@@ -13,7 +13,6 @@ import { useSharedValue } from 'react-native-reanimated';
 import { AdaptivePager, AdaptivePagerRef } from '../components/common/AdaptivePager';
 import { ErrorBoundary } from '../components/common/ErrorBoundary';
 import { DOCK_TABS, FloatingTabBar, type DockTabType } from '../components/common/FloatingTabBar';
-import { AmbientGlassWash } from '../components/glass';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { api } from '../services/api';
@@ -171,9 +170,10 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
         return;
       }
       if (tab === 'profile') {
-        if (!tryNavigateStackRoute('profile')) {
-          setOverlaySubScreen('profile');
-        }
+        setOverlaySubScreen(null);
+        transitionActiveTab('profile', recordHistory);
+        pagerRef.current?.setPage(getDockIndex('profile'));
+        fireTabSideEffects('profile');
         return;
       }
       if (isDockTab(tab)) {
@@ -338,7 +338,6 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
         }
       }}
     >
-      <AmbientGlassWash />
       <AdaptivePager
         ref={pagerRef}
         style={styles.pager}

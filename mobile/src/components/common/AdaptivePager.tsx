@@ -7,7 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { type LayoutChangeEvent, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { type LayoutChangeEvent, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, {
   Easing,
   Extrapolation,
@@ -177,6 +177,12 @@ export const AdaptivePager = forwardRef<AdaptivePagerRef, AdaptivePagerProps>(
     const widthSV = useSharedValue(windowWidth > 0 ? windowWidth : 390);
     const activeSV = useSharedValue(initialPage);
 
+    useEffect(() => {
+      if (windowWidth > 0) {
+        widthSV.value = windowWidth;
+      }
+    }, [windowWidth, widthSV]);
+
     const activeRef = useRef(initialPage);
 
     const syncReactActiveIndex = useCallback(
@@ -284,7 +290,7 @@ export const AdaptivePager = forwardRef<AdaptivePagerRef, AdaptivePagerProps>(
     const panGesture = useMemo(
       () =>
         Gesture.Pan()
-          .enabled(scrollEnabled && count > 1)
+          .enabled(scrollEnabled && count > 1 && Platform.OS !== 'web')
           .activeOffsetX([-16, 16])
           .failOffsetY([-12, 12])
           .onStart(() => {

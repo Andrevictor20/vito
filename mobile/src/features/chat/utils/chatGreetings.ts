@@ -54,7 +54,9 @@ export const pickWelcomeGreeting = (
   const idx = Math.floor(rand() * list.length) % list.length;
   const template = list[idx];
   if (hasUsableName(firstName)) {
-    return template.withName.replace('{name}', firstName!.trim().split(' ')[0]);
+    const raw = firstName!.trim().split(' ')[0];
+    const formatted = raw === raw.toUpperCase() ? raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase() : raw;
+    return template.withName.replace('{name}', formatted);
   }
   return template.anonymous;
 };

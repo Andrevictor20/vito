@@ -9,7 +9,7 @@ export const subScreenStyles = StyleSheet.create({
     height: 36,
     paddingHorizontal: 14,
     borderRadius: 999,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -30,13 +30,13 @@ export const subScreenStyles = StyleSheet.create({
     marginBottom: 6,
   },
   card2: {
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 22,
     padding: 16,
     marginTop: 8,
   },
   card2Flush: {
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 22,
     paddingHorizontal: 14,
     marginTop: 4,
@@ -72,6 +72,7 @@ export const subScreenStyles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   countText: {
     fontFamily: 'Geist_500Medium',

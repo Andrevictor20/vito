@@ -72,75 +72,29 @@ describe('Liquid Glass & Apple HIG Foundation (Fases 1 e 2)', () => {
     }
   });
 
-  it('primitivas em components/glass/ têm < 200 linhas e zero hexadecimais hardcoded', () => {
-    const glassDir = path.join(SRC_DIR, 'components/glass');
-    const files = fs.readdirSync(glassDir).filter((f) => f.endsWith('.tsx') || f.endsWith('.ts'));
-    assert.ok(files.length >= 5);
-    const hexRegex = /#[0-9a-fA-F]{3,8}\b/g;
-    for (const file of files) {
-      const fullPath = path.join(glassDir, file);
-      const content = fs.readFileSync(fullPath, 'utf8');
-      const lines = content.split('\n').length;
-      assert.ok(lines < 200, `${file} excedeu 200 linhas (${lines})`);
-      const nonShadowHex = (content.match(hexRegex) ?? []).filter((h) => h.toLowerCase() !== '#000000');
-      assert.deepStrictEqual(nonShadowHex, [], `${file} não deve hardcodar cores fora de tokens.ts`);
-    }
+  it('primitivas DS v6 em components/ui/ existem (sem pasta components/glass/)', () => {
+    assert.strictEqual(fs.existsSync(path.join(SRC_DIR, 'components/glass')), false, 'components/glass deve ter sido removida');
+    assert.strictEqual(fs.existsSync(path.join(SRC_DIR, 'components/ui/VitoSheet.tsx')), true);
+    assert.strictEqual(fs.existsSync(path.join(SRC_DIR, 'theme/tokens/index.ts')), true);
   });
 
-  it('Fases 3 e 4: telas e controles adotam LiquidSegmentedControl, ScrollEdgeFade, GlassActionGroup e removem dupla borda', () => {
-    const botsScreen = fs.readFileSync(path.join(SRC_DIR, 'features/bots/screens/BotsScreen.tsx'), 'utf8');
-    const bookingSeg = fs.readFileSync(path.join(SRC_DIR, 'features/calendar/components/booking/BookingSegmentedControl.tsx'), 'utf8');
-    const finRail = fs.readFileSync(path.join(SRC_DIR, 'features/finance/components/dashboard/FinanceHeroAndRail.tsx'), 'utf8');
-    const botCard = fs.readFileSync(path.join(SRC_DIR, 'features/bots/components/BotCard.tsx'), 'utf8');
-    const weekStrip = fs.readFileSync(path.join(SRC_DIR, 'features/calendar/components/AgendaWeekStrip.tsx'), 'utf8');
-
-    assert.ok(botsScreen.includes('LiquidSegmentedControl'));
-    assert.ok(bookingSeg.includes('LiquidSegmentedControl'));
-    assert.ok(finRail.includes('ScrollEdgeFade'));
-    assert.ok(weekStrip.includes('GlassActionGroup'));
-    assert.strictEqual(botCard.includes('firstPending ? colors.orange : colors.line'), false);
-
-    const glassSurface = fs.readFileSync(path.join(SRC_DIR, 'components/glass/VitoGlassSurface.tsx'), 'utf8');
-    const segControl = fs.readFileSync(path.join(SRC_DIR, 'components/glass/LiquidSegmentedControl.tsx'), 'utf8');
+  it('Fases 3 e 4: telas e controles adotam DS v6 flat hairline (sem VitoGlassSurface)', () => {
     const vitoSheet = fs.readFileSync(path.join(SRC_DIR, 'components/ui/VitoSheet.tsx'), 'utf8');
     const historyDrawer = fs.readFileSync(path.join(SRC_DIR, 'features/chat/components/ChatHistoryDrawer.tsx'), 'utf8');
+    const botCard = fs.readFileSync(path.join(SRC_DIR, 'features/routines/components/BotCard.tsx'), 'utf8');
 
-    assert.ok(glassSurface.includes('LinearGradient'));
-    assert.ok(glassSurface.includes('innerBevel'));
-    assert.ok(segControl.includes('VitoGlassSurface'));
-    assert.ok(vitoSheet.includes('VitoGlassSurface'));
-    assert.ok(historyDrawer.includes('VitoGlassSurface'));
+    assert.strictEqual(botCard.includes('firstPending ? colors.orange : colors.line'), false);
+    assert.strictEqual(vitoSheet.includes('VitoGlassSurface'), false);
+    assert.strictEqual(historyDrawer.includes('VitoGlassSurface'), false);
     assert.ok(historyDrawer.includes("from 'react-native-reanimated'"));
     assert.strictEqual(historyDrawer.includes('useNativeDriver'), false);
 
     const onboarding = fs.readFileSync(path.join(SRC_DIR, 'features/auth/screens/OnboardingScreen.tsx'), 'utf8');
-    const loginHeader = fs.readFileSync(path.join(SRC_DIR, 'features/auth/components/LoginHeader.tsx'), 'utf8');
-    const authFooter = fs.readFileSync(path.join(SRC_DIR, 'features/auth/components/AuthActionsFooter.tsx'), 'utf8');
     const emailSheet = fs.readFileSync(path.join(SRC_DIR, 'features/auth/components/EmailSheet.tsx'), 'utf8');
 
-    assert.ok(onboarding.includes('VitoGlassSurface'));
     assert.ok(onboarding.includes('Gesture.Pan()'));
     assert.ok(onboarding.includes('clampWithRubberBand'));
     assert.strictEqual(onboarding.includes('PanResponder'), false);
-    assert.ok(loginHeader.includes('VitoGlassSurface'));
-    assert.ok(authFooter.includes('VitoGlassSurface'));
     assert.ok(emailSheet.includes('VitoSheet'));
-
-    const agendaTab = fs.readFileSync(path.join(SRC_DIR, 'navigation/AgendaTabScreen.tsx'), 'utf8');
-    const profileScreen = fs.readFileSync(path.join(SRC_DIR, 'features/profile/screens/ProfileScreen.tsx'), 'utf8');
-    const profileCard = fs.readFileSync(path.join(SRC_DIR, 'features/profile/components/ProfileUserCard.tsx'), 'utf8');
-    const finGoals = fs.readFileSync(path.join(SRC_DIR, 'features/finance/components/dashboard/FinanceGoalsCard.tsx'), 'utf8');
-    const notifCard = fs.readFileSync(path.join(SRC_DIR, 'features/notifications/components/NotificationItemCard.tsx'), 'utf8');
-    const slideArt = fs.readFileSync(path.join(SRC_DIR, 'features/auth/components/OnboardingSlideArt.tsx'), 'utf8');
-    const baseInline = fs.readFileSync(path.join(SRC_DIR, 'features/chat/components/cards/BaseInlineCard.tsx'), 'utf8');
-
-    assert.ok(agendaTab.includes('LiquidSegmentedControl'));
-    assert.ok(profileScreen.includes('VitoGlassSurface'));
-    assert.ok(profileCard.includes('VitoGlassSurface'));
-    assert.ok(botCard.includes('VitoGlassSurface'));
-    assert.ok(finGoals.includes('VitoGlassSurface'));
-    assert.ok(notifCard.includes('VitoGlassSurface'));
-    assert.ok(slideArt.includes('VitoGlassSurface'));
-    assert.ok(baseInline.includes('VitoGlassSurface'));
   });
 });

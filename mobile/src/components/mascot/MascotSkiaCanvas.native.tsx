@@ -17,15 +17,20 @@ import {
   BODY_FILL_PATHS,
   BODY_STROKE_PATHS,
   BOWTIE_WING_PATHS,
+  COVER_EYES_FILL_PATHS,
+  COVER_EYES_STROKE_PATHS,
   HAPPY_EYE_PATHS,
   HAT_BRIM_PATH,
   MASCOT_VIEWBOX_SIZE,
+  OOPS_EYE_PATHS,
   SLEEPING_EYE_PATHS,
   SPARKLE_CROSS_PATHS,
   SPARKLE_DOTS,
   THINKING_DOTS,
+  WINK_EYE_ARC_PATH,
   ZZZ_PATHS,
 } from './mascotGeometry';
+import { MascotExtraFxSkia } from './mascotFxSkia.native';
 import type { MascotAnimationState, MascotSkin } from './mascotPalettes';
 import type { MascotAnimValues } from './mascotAnimationBuilders';
 
@@ -44,6 +49,10 @@ const SK_SLEEPING_EYES = SLEEPING_EYE_PATHS.map(compilePath);
 const SK_HAT_BRIM = compilePath(HAT_BRIM_PATH);
 const SK_SPARKLES = SPARKLE_CROSS_PATHS.map(compilePath);
 const SK_ZZZ = ZZZ_PATHS.map((z) => compilePath(z.d));
+const SK_WINK_ARC = compilePath(WINK_EYE_ARC_PATH);
+const SK_OOPS_EYES = OOPS_EYE_PATHS.map(compilePath);
+const SK_COVER_FILLS = COVER_EYES_FILL_PATHS.map(compilePath);
+const SK_COVER_STROKES = COVER_EYES_STROKE_PATHS.map(compilePath);
 
 export interface MascotSkiaCanvasProps {
   size: number;
@@ -124,9 +133,11 @@ export const MascotSkiaCanvas: React.FC<MascotSkiaCanvasProps> = ({
     { translateY: anim.fxZ3Y.value },
   ]);
 
-  const showHappyEyes = resolvedState === 'happy';
-  const showSleepingEyes = resolvedState === 'sleeping';
-  const showDefaultEyes = !showHappyEyes && !showSleepingEyes;
+  const showHappyEyes = resolvedState === 'happy' || resolvedState === 'celebrate' || resolvedState === 'greet';
+  const showSleepingEyes = resolvedState === 'sleeping' || resolvedState === 'sleep' || resolvedState === 'privacy';
+  const showWinkEyes = resolvedState === 'wink';
+  const showOopsEyes = resolvedState === 'error';
+  const showDefaultEyes = !showHappyEyes && !showSleepingEyes && !showWinkEyes && !showOopsEyes;
   const colorKey = `${c.fill}|${c.stroke}|${c.eyes}|${c.bowtie}|${c.hat}|${c.band}`;
 
   const dprKey = `${colorKey}-${PixelRatio.get().toFixed(2)}`;
@@ -134,7 +145,16 @@ export const MascotSkiaCanvas: React.FC<MascotSkiaCanvasProps> = ({
     <Canvas key={dprKey} style={{ width: size, height: size }}>
       <Group transform={[{ scale: scaleFactor }]}>
         <Group origin={vec(250, 280)} transform={wholeTransform}>
-          {!isCompact && resolvedState === 'happy' ? (
+          {!isCompact ? (
+            <MascotExtraFxSkia
+              state={resolvedState}
+              colors={c}
+              anim={anim}
+              sparkleTransform={sparkleTransform}
+              alertTransform={alertTransform}
+            />
+          ) : null}
+          {!isCompact && (resolvedState === 'happy' || resolvedState === 'celebrate') ? (
             <Group
               origin={vec(250, 180)}
               transform={sparkleTransform}
@@ -156,7 +176,7 @@ export const MascotSkiaCanvas: React.FC<MascotSkiaCanvasProps> = ({
             </Group>
           ) : null}
 
-          {!isCompact && resolvedState === 'surprised' ? (
+          {!isCompact && (resolvedState === 'surprised' || resolvedState === 'alert') ? (
             <Group origin={vec(120, 90)} transform={alertTransform} opacity={anim.fxAlertOpacity}>
               {ALERT_LINES.map((ln, idx) => (
                 <Line
@@ -171,7 +191,7 @@ export const MascotSkiaCanvas: React.FC<MascotSkiaCanvasProps> = ({
             </Group>
           ) : null}
 
-          {!isCompact && resolvedState === 'thinking' ? (
+          {!isCompact && (resolvedState === 'thinking' || resolvedState === 'think') ? (
             <Group>
               {[
                 { dot: THINKING_DOTS[0], tr: dot1Transform, op: anim.fxDot1Opacity },
@@ -198,7 +218,7 @@ export const MascotSkiaCanvas: React.FC<MascotSkiaCanvasProps> = ({
             </Group>
           ) : null}
 
-          {!isCompact && resolvedState === 'sleeping' ? (
+          {!isCompact && (resolvedState === 'sleeping' || resolvedState === 'sleep') ? (
             <Group>
               {[
                 { path: SK_ZZZ[0], meta: ZZZ_PATHS[0], tr: z1Transform, op: anim.fxZ1Opacity },
@@ -292,7 +312,49 @@ export const MascotSkiaCanvas: React.FC<MascotSkiaCanvasProps> = ({
                 ))}
               </Group>
             ) : null}
+
+            {showWinkEyes ? (
+              <Group>
+                <RoundedRect x={195} y={177} width={28} height={69} r={14} color={c.eyes} />
+                <Path path={SK_WINK_ARC} color={c.eyes} style="stroke" strokeWidth={18} strokeCap="round" />
+              </Group>
+            ) : null}
+
+            {showOopsEyes ? (
+              <Group>
+                {SK_OOPS_EYES.map((p, idx) => (
+                  <Path
+                    key={`oe-${idx}`}
+                    path={p}
+                    color={c.eyes}
+                    style="stroke"
+                    strokeWidth={18}
+                    strokeCap="round"
+                    strokeJoin="round"
+                  />
+                ))}
+              </Group>
+            ) : null}
           </Group>
+
+          {resolvedState === 'privacy' ? (
+            <Group>
+              {SK_COVER_FILLS.map((p, idx) => (
+                <Path key={`cf-${idx}`} path={p} color={c.fill} style="fill" />
+              ))}
+              {SK_COVER_STROKES.map((p, idx) => (
+                <Path
+                  key={`cs-${idx}`}
+                  path={p}
+                  color={c.stroke}
+                  style="stroke"
+                  strokeWidth={16.5}
+                  strokeCap="round"
+                  strokeJoin="round"
+                />
+              ))}
+            </Group>
+          ) : null}
 
           {/* Cartola */}
           <Group origin={vec(332, 104)} transform={hatTransform}>

@@ -1,9 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, View, Text, TextInput, TouchableOpacity } from 'react-native';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
-import { VitoGlassSurface } from '../../../../components/glass';
 import { PressableScale } from '../../../../theme/vitoMotion';
-import { tabularNumbers, v5Radii } from '../../../../theme/tokens';
+import { tabularNumbers } from '../../../../theme/tokens';
 import { useTheme } from '../../../../context/ThemeContext';
 import type { FinanceTransaction } from '../../types/finance';
 import {
@@ -113,15 +112,15 @@ export const RecentTransactionsList: React.FC<RecentTransactionsListProps> = Rea
           onPress={onViewAll}
           activeOpacity={0.75}
         >
-          <VitoGlassSurface variant="chip" borderRadius={15} style={styles.extractPill}>
+          <View style={[styles.extractPill, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
             <Text style={[styles.extractPillText, { color: colors.ink }]}>{actionLabel}</Text>
-          </VitoGlassSurface>
+          </View>
         </TouchableOpacity>
       </View>
 
       {enableFilters && (
         <View style={styles.filterBlock}>
-          <VitoGlassSurface variant="chip" borderRadius={14} style={styles.searchPill}>
+          <View style={[styles.searchPill, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
             <ProtoUiIcon name="search" size={16} color={colors.muted} />
             <TextInput
               value={query}
@@ -130,7 +129,7 @@ export const RecentTransactionsList: React.FC<RecentTransactionsListProps> = Rea
               placeholderTextColor={colors.muted}
               style={[styles.searchInput, { color: colors.ink }]}
             />
-          </VitoGlassSurface>
+          </View>
           <View style={styles.filterChips}>
             {(
               [
@@ -175,7 +174,7 @@ export const RecentTransactionsList: React.FC<RecentTransactionsListProps> = Rea
         </View>
       )}
 
-      <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.fxList}>
+      <View style={[styles.fxList, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
         {grouped.length === 0 ? (
           <View style={styles.emptyBox}>
             <ProtoUiIcon name="receipt-long" size={28} color={colors.muted} />
@@ -198,7 +197,7 @@ export const RecentTransactionsList: React.FC<RecentTransactionsListProps> = Rea
                     key={tx.id || tx.pluggy_transaction_id || `tx_${gIdx}_${idx}`}
                     style={[
                       styles.txRow,
-                      idx > 0 && { borderTopWidth: 1, borderTopColor: colors.line },
+                      idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
                     ]}
                     onPress={() => onSelectTransaction?.(tx)}
                     activeOpacity={0.75}
@@ -243,7 +242,7 @@ export const RecentTransactionsList: React.FC<RecentTransactionsListProps> = Rea
             </View>
           ))
         )}
-      </VitoGlassSurface>
+      </View>
     </View>
   );
 });
@@ -265,6 +264,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.3,
   },
   extractPill: {
+    borderWidth: StyleSheet.hairlineWidth,
     height: 30,
     paddingHorizontal: 12,
     borderRadius: 15,
@@ -280,6 +280,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   searchPill: {
+    borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
@@ -315,6 +316,7 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
   },
   fxList: {
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 24,
     paddingHorizontal: 16,
     paddingTop: 4,

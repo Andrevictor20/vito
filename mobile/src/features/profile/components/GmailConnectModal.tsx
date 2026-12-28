@@ -194,7 +194,7 @@ export const GmailConnectModal: React.FC<GmailConnectModalProps> = ({
               </View>
             </View>
 
-            <View style={[styles.privacyBox, { backgroundColor: colors.surfaceContainerLow }]}>
+            <View style={styles.privacyBox}>
               <ProtoUiIcon name="security" size={16} color={colors.primary} />
               <Text style={[styles.privacyText, { color: colors.onSurfaceVariant }]}>
                 Seus dados são criptografados com chave AES-256 militar no seu servidor isolado. O Vito nunca vende nem compartilha suas mensagens.

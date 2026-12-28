@@ -246,7 +246,8 @@ export const SwipeableConversationRow: React.FC<SwipeableConversationRowProps> =
           style={[
             styles.row,
             {
-              backgroundColor: isActive ? withHexAlpha(colors.ink, 0.08) : 'transparent',
+              backgroundColor: isActive ? withHexAlpha(colors.ink, 0.06) : 'transparent',
+              borderBottomColor: colors.hairline,
             },
           ]}
           activeOpacity={0.82}
@@ -254,18 +255,11 @@ export const SwipeableConversationRow: React.FC<SwipeableConversationRowProps> =
           accessibilityRole="button"
           accessibilityLabel={`Abrir conversa ${conversation.title || 'Conversa'}`}
         >
-          <View
-            style={[
-              styles.iconBox,
-              {
-                backgroundColor: isActive ? colors.ink : colors.surf,
-              },
-            ]}
-          >
-            <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+          <View style={styles.iconBox}>
+            <Svg width={19} height={19} viewBox="0 0 24 24" fill="none">
               <Path
                 d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8l-5 4V6a2 2 0 0 1 1-2z"
-                stroke={isActive ? colors.bg : colors.ink}
+                stroke={isActive ? colors.ink : colors.muted}
                 strokeWidth={1.7}
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -308,16 +302,15 @@ export { SWIPE_ACTION_THRESHOLD_PX };
 const styles = StyleSheet.create({
   container: {
     position: 'relative',
-    borderRadius: 14,
+    borderRadius: 0,
     overflow: 'hidden',
-    marginBottom: 2,
   },
   actionsBackdrop: {
     ...StyleSheet.absoluteFill,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderRadius: 14,
+    borderRadius: 0,
   },
   leftAction: {
     height: '100%',
@@ -327,7 +320,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'flex-start',
     gap: 5,
-    borderRadius: 14,
+    borderRadius: 0,
   },
   rightAction: {
     height: '100%',
@@ -337,7 +330,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'flex-end',
     gap: 5,
-    borderRadius: 14,
+    borderRadius: 0,
     marginLeft: 'auto',
   },
   actionLabel: {
@@ -348,17 +341,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingVertical: 10,
-    paddingHorizontal: 8,
-    borderRadius: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 2,
+    borderRadius: 0,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   iconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+    width: 28,
+    height: 32,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
+    backgroundColor: 'transparent',
   },
   textCol: {
     flex: 1,

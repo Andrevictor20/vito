@@ -2,10 +2,10 @@ import React, { useMemo, useState } from 'react';
 import { Alert } from 'react-native';
 import { MascotStudioModal } from '../../../components/mascot/MascotStudioModal';
 import { useMascotSkin } from '../../../context/MascotSkinContext';
-import { useBots } from '../../bots/hooks/useBots';
-import { VitoActionsSheet } from '../../bots/components/VitoActionsSheet';
+import { useBots } from '../../routines/hooks/useBots';
+import { VitoActionsSheet } from '../../routines/components/VitoActionsSheet';
 import { usePendingItems } from '../../tasks/hooks/usePendingItems';
-import type { BotPendingApproval, PendingResolutionDecision } from '../../bots/types/bots';
+import type { BotPendingApproval, PendingResolutionDecision } from '../../routines/types/bots';
 
 export function useChatPendingActionsState(userId?: string) {
   const { bots, resolvePending } = useBots(userId);

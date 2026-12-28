@@ -6,7 +6,7 @@ import path from 'node:path'
 const MOBILE_SRC = path.resolve(__dirname, '..')
 
 const WAVE8_FILES = [
-  'features/bots/screens/BotsScreen.tsx',
+  'features/routines/screens/BotsScreen.tsx',
   'features/calendar/screens/BookingScreen.tsx',
   'features/calendar/screens/ExecutiveSummariesHubView.tsx',
   'features/notifications/screens/NotificationsScreen.tsx',

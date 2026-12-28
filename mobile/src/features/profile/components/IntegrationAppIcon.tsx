@@ -1,11 +1,67 @@
 import React, { useState } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, Platform, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path, Rect, SvgUri } from 'react-native-svg';
 import { BrandLogo } from '../../../icons/IconRegistry';
 import { useTheme } from '../../../context/ThemeContext';
 
 const CORE_BRAND_IDS = new Set(['gcal', 'gmail', 'wa', 'gdrive', 'telegram']);
-const RASTER_EXT_RE = /\.(png|jpe?g|webp)(\?.*)?$/i;
+const RASTER_EXT_RE = /(\.(png|jpe?g|webp)(\?.*)?$|google\.com\/s2\/favicons)/i;
+
+const BRAND_META: Record<string, { domain: string; color: string }> = {
+  fathom: { domain: 'fathom.video', color: '#0070F3' },
+  circleback: { domain: 'circleback.ai', color: '#6366F1' },
+  calendly: { domain: 'calendly.com', color: '#006BFF' },
+  cal: { domain: 'cal.com', color: '#111827' },
+  calcom: { domain: 'cal.com', color: '#111827' },
+  notion: { domain: 'notion.so', color: '#111827' },
+  linear: { domain: 'linear.app', color: '#5E6AD2' },
+  trello: { domain: 'trello.com', color: '#0079BF' },
+  todoist: { domain: 'todoist.com', color: '#E44332' },
+  googledrive: { domain: 'drive.google.com', color: '#1FA463' },
+  gdrive: { domain: 'drive.google.com', color: '#1FA463' },
+  googledocs: { domain: 'docs.google.com', color: '#4285F4' },
+  gdocs: { domain: 'docs.google.com', color: '#4285F4' },
+  googlesheets: { domain: 'sheets.google.com', color: '#0F9D58' },
+  gsheets: { domain: 'sheets.google.com', color: '#0F9D58' },
+  googlecalendar: { domain: 'calendar.google.com', color: '#4285F4' },
+  gcal: { domain: 'calendar.google.com', color: '#4285F4' },
+  slack: { domain: 'slack.com', color: '#4A154B' },
+  outlook: { domain: 'outlook.com', color: '#0078D4' },
+  microsoft: { domain: 'microsoft.com', color: '#0078D4' },
+  youtube: { domain: 'youtube.com', color: '#FF0000' },
+  canva: { domain: 'canva.com', color: '#00C4CC' },
+  figma: { domain: 'figma.com', color: '#F24E1E' },
+  miro: { domain: 'miro.com', color: '#F59E0B' },
+  hubspot: { domain: 'hubspot.com', color: '#FF7A59' },
+  discord: { domain: 'discord.com', color: '#5865F2' },
+  zoom: { domain: 'zoom.us', color: '#2D8CFF' },
+  asana: { domain: 'asana.com', color: '#F06A6A' },
+  jira: { domain: 'atlassian.com', color: '#0052CC' },
+  dropbox: { domain: 'dropbox.com', color: '#0061FF' },
+  onedrive: { domain: 'onedrive.com', color: '#0078D4' },
+  spotify: { domain: 'spotify.com', color: '#1DB954' },
+  stripe: { domain: 'stripe.com', color: '#635BFF' },
+  airtable: { domain: 'airtable.com', color: '#18BFFF' },
+  salesforce: { domain: 'salesforce.com', color: '#00A1E0' },
+  zendesk: { domain: 'zendesk.com', color: '#03363D' },
+  intercom: { domain: 'intercom.com', color: '#1F8DED' },
+  twilio: { domain: 'twilio.com', color: '#F22F46' },
+  mailchimp: { domain: 'mailchimp.com', color: '#D97706' },
+  shopify: { domain: 'shopify.com', color: '#7AB55C' },
+};
+
+const FALLBACK_PALETTE = [
+  '#2563EB', '#7C3AED', '#DB2777', '#DC2626',
+  '#EA580C', '#059669', '#0891B2', '#4F46E5',
+];
+
+function getFallbackColor(key: string): string {
+  let hash = 0;
+  for (let i = 0; i < key.length; i += 1) {
+    hash = (hash * 31 + key.charCodeAt(i)) | 0;
+  }
+  return FALLBACK_PALETTE[Math.abs(hash) % FALLBACK_PALETTE.length];
+}
 
 interface IntegrationAppIconProps {
   id: string;
@@ -26,13 +82,18 @@ export const IntegrationAppIcon: React.FC<IntegrationAppIconProps> = ({
   id,
   name,
   logo,
-  color = '#2563eb',
+  color,
   size = 22,
 }) => {
   const { colors, isDark } = useTheme();
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
-  const normalizedId = id.replace(/^composio_/, '');
+  const normalizedId = id.replace(/^composio_/, '').toLowerCase();
+  const lookupKey = normalizedId.replace(/[^a-z0-9]/g, '');
+  const meta = BRAND_META[normalizedId] || BRAND_META[lookupKey];
+  const resolvedColor = meta?.color || (color && color !== '#2563eb' ? color : getFallbackColor(lookupKey || name));
+  const effectiveLogo =
+    logo || (meta ? `https://www.google.com/s2/favicons?domain=${meta.domain}&sz=128` : undefined);
   const boxSize = size + 6;
   const radius = Math.max(6, Math.round(size * 0.3));
   const badgeBg = isDark ? colors.surfaceContainerHigh : colors.bg;
@@ -75,21 +136,24 @@ export const IntegrationAppIcon: React.FC<IntegrationAppIconProps> = ({
   }
 
   const fallback = (
-    <View style={[styles.mono, { width: boxSize, height: boxSize, borderRadius: radius, backgroundColor: `${color}22` }]}>
-      <Text style={[styles.monoText, { color, fontSize: Math.max(9, Math.round(size * 0.42)) }]}>
+    <View style={[styles.mono, { width: boxSize, height: boxSize, borderRadius: radius, backgroundColor: `${resolvedColor}22` }]}>
+      <Text style={[styles.monoText, { color: resolvedColor, fontSize: Math.max(9, Math.round(size * 0.42)) }]}>
         {getInitials(name)}
       </Text>
     </View>
   );
 
-  if (logo && !failed) {
-    const isRaster = RASTER_EXT_RE.test(logo);
+  const isBlockedOnWeb =
+    Platform.OS === 'web' && Boolean(effectiveLogo && /logos\.composio\.dev/i.test(effectiveLogo));
+
+  if (effectiveLogo && !failed && !isBlockedOnWeb) {
+    const isRaster = RASTER_EXT_RE.test(effectiveLogo);
     return (
       <View style={[styles.badge, { width: boxSize, height: boxSize, borderRadius: radius, backgroundColor: loaded ? badgeBg : 'transparent' }]}>
         {!loaded ? <View style={StyleSheet.absoluteFill}>{fallback}</View> : null}
         {isRaster ? (
           <Image
-            source={{ uri: logo }}
+            source={{ uri: effectiveLogo }}
             style={{ width: size, height: size, borderRadius: 4, opacity: loaded ? 1 : 0 }}
             resizeMode="contain"
             onLoad={() => setLoaded(true)}
@@ -97,7 +161,7 @@ export const IntegrationAppIcon: React.FC<IntegrationAppIconProps> = ({
           />
         ) : (
           <View style={{ opacity: loaded ? 1 : 0 }}>
-            <SvgUri uri={logo} width={size} height={size} onLoad={() => setLoaded(true)} onError={() => setFailed(true)} />
+            <SvgUri uri={effectiveLogo} width={size} height={size} onLoad={() => setLoaded(true)} onError={() => setFailed(true)} />
           </View>
         )}
       </View>

@@ -1,8 +1,7 @@
 import React from 'react';
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
-import { VitoGlassSurface } from '../../../components/glass';
 import { PressableScale } from '../../../theme/vitoMotion';
 import { chatHistoryDrawerStyles as styles } from './ChatHistoryDrawer.styles';
 
@@ -42,7 +41,16 @@ export const ChatHistoryBanners: React.FC<ChatHistoryBannersProps> = ({
           accessibilityLabel="Abrir Colaborações"
           accessibilityRole="button"
         >
-          <VitoGlassSurface variant="chip" borderRadius={16} style={styles.artifactsBtn}>
+          <View
+            style={[
+              styles.artifactsBtn,
+              {
+                backgroundColor: colors.surfaceContainerLow,
+                borderColor: colors.line,
+                borderWidth: StyleSheet.hairlineWidth,
+              },
+            ]}
+          >
             <ProtoUiIcon name="auto-awesome" size={18} color={colors.ink} />
             <View style={styles.artifactsTextCol}>
               <Text style={[styles.artifactsTitle, { color: colors.ink }]}>Colaborações</Text>
@@ -51,15 +59,20 @@ export const ChatHistoryBanners: React.FC<ChatHistoryBannersProps> = ({
               </Text>
             </View>
             <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
-          </VitoGlassSurface>
+          </View>
         </PressableScale>
       )}
 
       {showPending && (
-        <VitoGlassSurface
-          variant="card"
-          borderRadius={20}
-          style={styles.suggestionCard}
+        <View
+          style={[
+            styles.suggestionCard,
+            {
+              backgroundColor: colors.surfaceContainerLow,
+              borderColor: colors.line,
+              borderWidth: StyleSheet.hairlineWidth,
+            },
+          ]}
         >
           <View style={styles.suggestionBody}>
             <Text style={[styles.suggestionText, { color: colors.ink }]}>
@@ -83,14 +96,19 @@ export const ChatHistoryBanners: React.FC<ChatHistoryBannersProps> = ({
               </View>
             )}
           </View>
-        </VitoGlassSurface>
+        </View>
       )}
 
       {showCleanupBanner && (
-        <VitoGlassSurface
-          variant="card"
-          borderRadius={20}
-          style={styles.suggestionCard}
+        <View
+          style={[
+            styles.suggestionCard,
+            {
+              backgroundColor: colors.surfaceContainerLow,
+              borderColor: colors.line,
+              borderWidth: StyleSheet.hairlineWidth,
+            },
+          ]}
         >
           <View style={[styles.vitoBadge, { backgroundColor: colors.ink }]}>
             <Text style={[styles.vitoBadgeText, { color: colors.bg }]}>v</Text>
@@ -131,7 +149,7 @@ export const ChatHistoryBanners: React.FC<ChatHistoryBannersProps> = ({
               </PressableScale>
             </View>
           </View>
-        </VitoGlassSurface>
+        </View>
       )}
     </>
   );

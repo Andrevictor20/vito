@@ -6,7 +6,7 @@ import path from 'node:path'
 const MOBILE_SRC = path.resolve(__dirname, '..', '..', '..', '..')
 
 const WAVE7_FILES = [
-  'features/finance/screens/FinanceScreen.tsx',
+  'features/finance/screens/FinanceLensScreen.tsx',
   'features/finance/screens/PluggyConnectModal.tsx',
   'features/finance/components/subscreens/FinanceSubScreenCharts.tsx',
   'features/finance/components/dashboard/FinanceHeroAndRail.tsx',

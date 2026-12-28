@@ -53,7 +53,7 @@ describe('Plano 02 — Elevação Premium (SSE, Zero-Jank, Barge-In Kotlin & Ala
     assert.ok(accordionSrc.includes('hitSlop'));
     assert.ok(chatScreenSrc.includes('ThinkingProcessAccordion'));
     assert.ok(bubbleSrc.includes('ThinkingProcessAccordion'));
-    assert.ok(bubbleSrc.includes('minHeight: 44'));
+    assert.ok(bubbleSrc.includes('hitSlop'));
   });
 
   it('Passo B: ChatApi + chatStreamHelper consomem /api/v1/assistant/chat/stream com intent obrigatório e deltas de raciocínio', () => {

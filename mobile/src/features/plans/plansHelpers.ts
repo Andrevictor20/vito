@@ -34,6 +34,8 @@ export interface PlanVisualPalette {
   purple: string;
   red: string;
   teal: string;
+  fin: string;
+  muted: string;
 }
 
 export function getPlanItemVisual(it: PlansItem, colors: PlanVisualPalette): { accent: string; tag: string } {
@@ -41,7 +43,7 @@ export function getPlanItemVisual(it: PlansItem, colors: PlanVisualPalette): { a
     return { accent: colors.orange, tag: 'Feriado' };
   }
   if (it.kind === 'reminder') {
-    return { accent: colors.teal, tag: 'Lembrete' };
+    return { accent: colors.muted, tag: 'Lembrete' };
   }
   if (it.kind === 'task') {
     return it.is_overdue
@@ -49,6 +51,9 @@ export function getPlanItemVisual(it: PlansItem, colors: PlanVisualPalette): { a
       : { accent: colors.acc, tag: 'Tarefa' };
   }
   const tl = it.title.toLowerCase();
+  if (/\b(boleto|fatura|conta|pagar|pagamento)\b/.test(tl)) {
+    return { accent: colors.fin, tag: 'Boleto' };
+  }
   if (tl.includes('aula') || tl.includes('estudo') || tl.includes('inglês') || tl.includes('ingles') || tl.includes('curso')) {
     return { accent: colors.purple, tag: 'Estudo' };
   }

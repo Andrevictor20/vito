@@ -9,7 +9,6 @@ import {
 } from 'react-native';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AmbientGlassWash, VitoGlassSurface } from '../../../components/glass';
 import { PressableScale } from '../../../theme/vitoMotion';
 import { withHexAlpha } from '../../finance/utils/financeHelpers';
 import { tokens, MD3Shapes } from '../../../theme/tokens';
@@ -46,7 +45,7 @@ export const FullMonthCalendarView: React.FC<FullMonthCalendarViewProps> = ({
   onDeleteEvent,
   onCreateEvent,
 }) => {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const today = useMemo(() => new Date(), []);
   const todayMonthId = useMemo(
     () => `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`,
@@ -117,7 +116,6 @@ export const FullMonthCalendarView: React.FC<FullMonthCalendarViewProps> = ({
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.bg }]} edges={['top', 'bottom']}>
-      <AmbientGlassWash />
       {/* Header Calendário Infinito */}
       <View style={styles.header}>
         <View style={styles.headerLeft}>
@@ -126,9 +124,14 @@ export const FullMonthCalendarView: React.FC<FullMonthCalendarViewProps> = ({
             accessibilityRole="button"
             accessibilityLabel="Voltar para a agenda"
           >
-            <VitoGlassSurface variant="chip" borderRadius={19} style={styles.backButton}>
+            <View
+              style={[
+                styles.backButton,
+                { backgroundColor: colors.surf, borderColor: colors.hairline },
+              ]}
+            >
               <ProtoUiIcon name="arrow-back" size={20} color={colors.ink} />
-            </VitoGlassSurface>
+            </View>
           </PressableScale>
           <Text style={[styles.headerTitle, { color: colors.ink }]}>
             {currentMonthTitle}
@@ -141,11 +144,16 @@ export const FullMonthCalendarView: React.FC<FullMonthCalendarViewProps> = ({
             accessibilityRole="button"
             accessibilityLabel="Ir para hoje"
           >
-            <VitoGlassSurface variant="chip" borderRadius={17} style={styles.todayButton}>
+            <View
+              style={[
+                styles.todayButton,
+                { backgroundColor: colors.surf, borderColor: colors.hairline },
+              ]}
+            >
               <Text style={[styles.todayButtonText, { color: colors.ink }]}>
                 Hoje
               </Text>
-            </VitoGlassSurface>
+            </View>
           </PressableScale>
 
           {onCreateEvent && (
@@ -225,15 +233,10 @@ export const FullMonthCalendarView: React.FC<FullMonthCalendarViewProps> = ({
 
       {/* Painel inferior de inspeção rápida do dia selecionado */}
       {inspectingDay && (
-        <VitoGlassSurface
-          variant="sheet"
-          borderRadius={26}
-          bottomFlat
+        <View
           style={[
             styles.inspectorSheet,
-            {
-              shadowColor: isDark ? '#000' : '#141916',
-            },
+            { backgroundColor: colors.surf, borderTopColor: colors.hairline },
           ]}
         >
           <View style={styles.inspectorHeaderBar}>
@@ -257,7 +260,7 @@ export const FullMonthCalendarView: React.FC<FullMonthCalendarViewProps> = ({
             onDeleteEvent={onDeleteEvent}
             onCreateEvent={onCreateEvent}
           />
-        </VitoGlassSurface>
+        </View>
       )}
 
       {/* Slider Vertical Flutuante de Densidade (Zoom) */}
@@ -346,10 +349,9 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     paddingBottom: 96,
     maxHeight: '48%',
-    elevation: 12,
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 16,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   inspectorHeaderBar: {
     flexDirection: 'row',

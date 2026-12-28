@@ -54,8 +54,8 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: tokens.spacing.sm,
-    padding: tokens.spacing.sm + 2,
-    borderRadius: tokens.radii.sm,
+    paddingVertical: tokens.spacing.sm + 2,
+    paddingHorizontal: 0,
   },
   privacyText: {
     fontSize: 11,

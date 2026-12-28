@@ -2,9 +2,6 @@ import React from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
-import { VitoGlassSurface } from '../../../components/glass';
-import { getFloatingSurfaceShadow } from '../../../theme/surfaces';
-import { IntegrationAppIcon } from '../../profile/components/IntegrationAppIcon';
 import type { ConnectorMentionItem } from '../utils/chatConnectorMention';
 
 export interface ChatConnectorPopoverProps {
@@ -20,13 +17,14 @@ export const ChatConnectorPopover: React.FC<ChatConnectorPopoverProps> = ({
   onSelect,
   onManageIntegrations,
 }) => {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
 
   return (
-    <VitoGlassSurface
-      variant="sheet"
-      borderRadius={20}
-      style={[styles.container, getFloatingSurfaceShadow(isDark)]}
+    <View
+      style={[
+        styles.container,
+        { backgroundColor: colors.bg, borderColor: colors.line },
+      ]}
     >
       <View style={[styles.header, { borderBottomColor: colors.hairline }]}>
         <ProtoUiIcon name="extension" size={14} color={colors.muted} />
@@ -52,13 +50,16 @@ export const ChatConnectorPopover: React.FC<ChatConnectorPopoverProps> = ({
               onPress={() => onSelect(item)}
               activeOpacity={0.7}
             >
-              <IntegrationAppIcon
-                id={item.id}
-                name={item.name}
-                logo={item.logo}
-                color={item.color || colors.acc}
-                size={18}
-              />
+              <View
+                style={[
+                  styles.iconFallback,
+                  { backgroundColor: item.color || colors.surfaceContainerHigh },
+                ]}
+              >
+                <Text style={[styles.iconFallbackText, { color: colors.onPrimary }]}>
+                  {(item.name || item.slug || '?').slice(0, 1).toUpperCase()}
+                </Text>
+              </View>
               <View style={styles.textWrap}>
                 <Text style={[styles.name, { color: colors.ink }]} numberOfLines={1}>
                   {item.name}
@@ -87,13 +88,14 @@ export const ChatConnectorPopover: React.FC<ChatConnectorPopoverProps> = ({
           </Text>
         </TouchableOpacity>
       )}
-    </VitoGlassSurface>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
     marginBottom: 8,
     overflow: 'hidden',
   },
@@ -121,6 +123,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     minHeight: 44,
+  },
+  iconFallback: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconFallbackText: {
+    fontFamily: 'Geist_600SemiBold',
+    fontSize: 11,
   },
   textWrap: {
     flex: 1,

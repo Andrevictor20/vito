@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { VitoGlassSurface } from '../../../../components/glass';
 import { useTheme } from '../../../../context/ThemeContext';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { hapticFeedback } from '../../../../theme/motion';
@@ -252,10 +251,15 @@ export const WeeklySummarySection: React.FC<WeeklySummarySectionProps> = ({
           }}
           accessibilityRole="button"
         >
-          <VitoGlassSurface variant="card" borderRadius={18} style={styles.lnkBtn}>
+          <View
+            style={[
+              styles.lnkBtn,
+              { backgroundColor: colors.surf, borderColor: colors.hairline },
+            ]}
+          >
             <Text style={[styles.lnkText, { color: colors.ink }]}>Abrir Raio-X</Text>
             <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
-          </VitoGlassSurface>
+          </View>
         </PressableScale>
       </StaggerItem>
     </View>
@@ -327,6 +331,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     minHeight: 48,
     paddingHorizontal: 18,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   lnkText: {
     fontFamily: 'Geist_500Medium',

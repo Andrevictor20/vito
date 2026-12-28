@@ -147,7 +147,7 @@ export const EmailSheet: React.FC<EmailSheetProps> = ({
                   styles.input,
                   {
                     borderColor: palette.line,
-                    backgroundColor: palette.surf,
+                    backgroundColor: palette.bg,
                     color: palette.ink,
                   },
                 ]}
@@ -295,7 +295,7 @@ const styles = StyleSheet.create({
     width: '100%',
     height: INPUT_HEIGHT,
     borderRadius: 14,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 14,
     fontFamily: 'Geist_400Regular',
     fontSize: 15,

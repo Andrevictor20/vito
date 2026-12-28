@@ -2,7 +2,6 @@ import React from 'react';
 import { TextInput, TouchableOpacity, View } from 'react-native';
 import { ProtoUiIcon } from '../../icons/ProtoUiIcons';
 import { tokens } from '../../theme/tokens';
-import { getFloatingSurfaceShadow } from '../../theme/surfaces';
 import { useTheme } from '../../context/ThemeContext';
 import { headerStyles as styles } from './Header.styles';
 
@@ -21,16 +20,15 @@ export const HeaderSearchBar: React.FC<HeaderSearchBarProps> = ({
   onPressFilter,
   hasActiveFilters = false,
 }) => {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   return (
     <View style={styles.searchSection}>
       <View
         style={[
           styles.searchBar,
-          getFloatingSurfaceShadow(isDark),
           {
             backgroundColor: colors.bg,
-            borderColor: colors.hairline,
+            borderColor: colors.line,
           },
         ]}
       >

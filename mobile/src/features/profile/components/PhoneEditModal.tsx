@@ -164,7 +164,7 @@ export const PhoneEditModal: React.FC<PhoneEditModalProps> = ({
 
             {suggestedPhone ? (
               <TouchableOpacity
-                style={[styles.suggestionChip, { backgroundColor: colors.surfaceContainerLow, borderColor: colors.outlineVariant }]}
+                style={[styles.suggestionChip, { backgroundColor: 'transparent', borderColor: colors.hairline }]}
                 onPress={() => {
                   hapticFeedback.light();
                   setPhone(formatPhoneNumber(suggestedPhone));
@@ -180,7 +180,7 @@ export const PhoneEditModal: React.FC<PhoneEditModalProps> = ({
 
             <View style={styles.inputContainer}>
               <Text style={[styles.label, { color: colors.textSecondary }]}>CELULAR COM DDD</Text>
-              <View style={[styles.inputBox, { backgroundColor: colors.surfaceContainerLow, borderColor: colors.outlineVariant }]}>
+              <View style={[styles.inputBox, { backgroundColor: 'transparent', borderColor: colors.hairline }]}>
                 <ProtoUiIcon name="phone" size={18} color={colors.onSurfaceVariant} style={styles.icon} />
                 <TextInput
                   style={[styles.input, { color: colors.onSurface }]}
@@ -225,7 +225,7 @@ export const PhoneEditModal: React.FC<PhoneEditModalProps> = ({
           </>
         ) : (
           <>
-            <View style={[styles.verifyCard, { backgroundColor: colors.surfaceContainerLow, borderColor: colors.outlineVariant }]}>
+            <View style={[styles.verifyCard, { backgroundColor: 'transparent', borderColor: colors.hairline }]}>
               <View style={styles.verifyPhoneRow}>
                 <Text style={[styles.verifyPhoneText, { color: colors.onSurface }]}>
                   {formatPhoneNumber(challenge?.phone || phone)}
@@ -242,7 +242,7 @@ export const PhoneEditModal: React.FC<PhoneEditModalProps> = ({
 
             <View style={styles.inputContainer}>
               <Text style={[styles.label, { color: colors.textSecondary }]}>CÓDIGO DE 6 DÍGITOS</Text>
-              <View style={[styles.inputBox, { backgroundColor: colors.surfaceContainerLow, borderColor: colors.outlineVariant }]}>
+              <View style={[styles.inputBox, { backgroundColor: 'transparent', borderColor: colors.hairline }]}>
                 <ProtoUiIcon name="lock-outline" size={18} color={colors.onSurfaceVariant} style={styles.icon} />
                 <TextInput
                   style={[styles.input, styles.codeInput, { color: colors.onSurface }]}

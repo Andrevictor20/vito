@@ -69,7 +69,7 @@ export const PlanItemDetailSheet: React.FC<PlanItemDetailSheetProps> = ({
           <View style={{ gap: 6 }}>
             <Text style={[styles.label, { color: colors.muted }]}>Título</Text>
             <TextInput
-              style={[styles.input, { color: colors.ink, backgroundColor: colors.btn, borderColor: colors.line }]}
+              style={[styles.input, { color: colors.ink, backgroundColor: colors.surfaceContainer, borderColor: colors.line }]}
               value={title}
               onChangeText={setTitle}
               placeholder="Nome do item"

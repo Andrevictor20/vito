@@ -9,10 +9,10 @@ import {
 import Animated from 'react-native-reanimated'
 import { LinearGradient } from 'expo-linear-gradient'
 import type { LoginPalette } from '../utils/loginPalette'
-import { VitoGlassSurface } from '../../../components/glass'
-import { MascotVectorRig } from '../../../components/mascot/MascotVectorRig'
-import { EnterItem, Floaty, usePulse } from './onboardingArtParts'
+import { Bar, CountUpText, EnterItem, Floaty, MiniSwitch, usePulse } from './onboardingArtParts'
 import {
+  ONBOARDING_COUNT_UP_MS,
+  ONBOARDING_FIN_TARGET,
   ONBOARDING_FLOAT_MS,
   ONBOARDING_GLOW_FLOAT_MS,
   ONBOARDING_IN_DELAYS,
@@ -26,7 +26,7 @@ export interface OnboardingSlideArtProps {
 }
 
 /**
- * Artes animadas dos 4 slides do Onboarding (#vonb) em paridade com Vito-telas-atualizadas.html.
+ * Artes animadas dos 5 slides do Onboarding em paridade com o protótipo canônico e DS v6 flat hairline.
  */
 export const OnboardingSlideArt: React.FC<OnboardingSlideArtProps> = ({
   slideIndex,
@@ -48,9 +48,9 @@ export const OnboardingSlideArt: React.FC<OnboardingSlideArtProps> = ({
         fade
         style={[styles.pillFloat, pos]}
       >
-        <VitoGlassSurface variant="chip" borderRadius={999} style={styles.pill}>
+        <View style={[styles.pill, { backgroundColor: palette.bg, borderColor: palette.line }]}>
           <Text style={[styles.pillText, { color: palette.ink }]}>{label}</Text>
-        </VitoGlassSurface>
+        </View>
       </Floaty>
     )
     return (
@@ -61,13 +61,19 @@ export const OnboardingSlideArt: React.FC<OnboardingSlideArtProps> = ({
             locations={[0, 0.5, 1]}
             start={{ x: 0.2, y: 0.15 }}
             end={{ x: 0.85, y: 0.9 }}
-            style={{ width: 250, height: 250, borderRadius: 125, opacity: 0.28 }}
+            style={{ width: 250, height: 250, borderRadius: 125, opacity: 0.22 }}
           />
         </Floaty>
-        <MascotVectorRig size={210} state="gentleman" animated={!reduceMotion && active} />
-        {pill('Agenda', styles.pillLeft, 0)}
-        {pill('Gmail', styles.pillRight, 1.3 / 4)}
-        {pill('Chat', styles.pillBottom, 2.4 / 4)}
+        <EnterItem {...E(0)} style={styles.convCardWrap}>
+          <View style={[styles.convBubbleUser, { backgroundColor: palette.surf }]}>
+            <Text style={[styles.convText, { color: palette.ink }]}>
+              “Marca reunião sexta às 9h e me lembra do boleto”
+            </Text>
+          </View>
+        </EnterItem>
+        {pill('Plano', styles.pillLeft, 0)}
+        {pill('Lembrete', styles.pillRight, 1.3 / 4)}
+        {pill('Pronto, organizado', styles.pillBottom, 2.4 / 4)}
       </View>
     )
   }
@@ -77,32 +83,28 @@ export const OnboardingSlideArt: React.FC<OnboardingSlideArtProps> = ({
       <View style={styles.stack}>
         <EnterItem {...E(0)}>
           <View style={[styles.eventCard, { backgroundColor: palette.blueBg, borderLeftColor: palette.blue }]}>
-            <Text style={[styles.evTime, { color: palette.muted }]}>FONTE 1 · SOMENTE LEITURA</Text>
-            <Text style={[styles.evTitle, { color: palette.ink }]}>Google Agenda</Text>
-            <Text style={[styles.evMeta, { color: palette.muted }]}>Últimos 7 dias sincronizados</Text>
+            <Text style={[styles.evTime, { color: palette.muted }]}>HOJE · 10H</Text>
+            <Text style={[styles.evTitle, { color: palette.ink }]}>Reunião com a equipe</Text>
+            <Text style={[styles.evMeta, { color: palette.muted }]}>Agenda organizada</Text>
           </View>
         </EnterItem>
         <EnterItem {...E(1)}>
-          <View style={[styles.eventCard, { backgroundColor: palette.purpleBg, borderLeftColor: palette.purple }]}>
-            <Text style={[styles.evTime, { color: palette.muted }]}>FONTE 2 · PRIORITÁRIOS</Text>
-            <Text style={[styles.evTitle, { color: palette.ink }]}>Gmail</Text>
-            <Text style={[styles.evMeta, { color: palette.muted }]}>Apenas e-mails importantes</Text>
+          <View style={[styles.eventCard, { backgroundColor: palette.orangeBg, borderLeftColor: palette.orange }]}>
+            <Text style={[styles.evTime, { color: palette.muted }]}>SEXTA · 9H · PRIORIDADE ALTA</Text>
+            <Text style={[styles.evTitle, { color: palette.ink }]}>Pagar o boleto</Text>
+            <Text style={[styles.evMeta, { color: palette.muted }]}>Lembrete confirmado</Text>
           </View>
         </EnterItem>
         <EnterItem {...E(2)}>
-          <VitoGlassSurface variant="card" borderRadius={16} style={styles.botRow}>
-            <View style={[styles.botIconBox, { backgroundColor: palette.greenBg }]}>
-              <Animated.View style={[styles.botDot, { backgroundColor: palette.acc }, pulse]} />
-            </View>
-            <View style={styles.botBody}>
-              <Text style={[styles.botTitle, { color: palette.ink }]} numberOfLines={1}>+45 integrações no chat</Text>
-              <Text style={[styles.botSub, { color: palette.muted }]} numberOfLines={1}>Conecte só quando precisar</Text>
-            </View>
-          </VitoGlassSurface>
+          <View style={[styles.eventCard, { backgroundColor: palette.greenBg, borderLeftColor: palette.acc }]}>
+            <Text style={[styles.evTime, { color: palette.muted }]}>HOJE · 18H</Text>
+            <Text style={[styles.evTitle, { color: palette.ink }]}>Treino</Text>
+            <Text style={[styles.evMeta, { color: palette.muted }]}>Horário reservado</Text>
+          </View>
         </EnterItem>
         <EnterItem {...E(3)} style={styles.sayWrap}>
           <View style={[styles.sayBubble, { backgroundColor: palette.ink }]}>
-            <Text style={[styles.sayText, { color: palette.bg }]}>Pronto em 20s — ou pule e explore</Text>
+            <Text style={[styles.sayText, { color: palette.bg }]}>Pronto, organizado para hoje</Text>
           </View>
         </EnterItem>
       </View>
@@ -110,75 +112,128 @@ export const OnboardingSlideArt: React.FC<OnboardingSlideArtProps> = ({
   }
 
   if (slideIndex === 2) {
-    const feedCards = [
-      {
-        tag: 'AGENDA',
-        title: 'Preparei seu próximo compromisso',
-        meta: 'Resumo dos últimos 7 dias pronto',
-        cta: 'Ver resumo',
-        accent: palette.blue,
-        bg: palette.blueBg,
-      },
-      {
-        tag: 'AÇÃO RÁPIDA',
-        title: 'Pendência prioritária detectada',
-        meta: 'Resolva em 1 toque direto no Feed',
-        cta: 'Resolver',
-        accent: palette.acc,
-        bg: palette.greenBg,
-      },
+    const routines = [
+      { title: 'Resumo da manhã', sub: 'Todo dia · 7h30', color: palette.orange, bg: palette.orangeBg, on: true },
+      { title: 'Monitor de preços', sub: 'Menor preço R$ 3.289,90', color: palette.acc, bg: palette.greenBg, on: true },
+      { title: 'Fatura chegando', sub: 'Avisa 3 dias antes', color: palette.blue, bg: palette.blueBg, on: false },
     ]
     return (
       <View style={styles.stack}>
-        {feedCards.map((c, idx) => (
-          <EnterItem key={c.tag} {...E(idx)}>
-            <VitoGlassSurface variant="card" borderRadius={20} style={styles.finCard}>
-              <View style={styles.bankRow}>
-                <Animated.View style={[styles.bankDot, { backgroundColor: c.accent }, pulse]} />
-                <Text style={[styles.evTime, { color: palette.muted }]}>{c.tag}</Text>
+        <EnterItem {...E(0)}>
+          <View style={[styles.ringHeader, styles.flatCard, { backgroundColor: palette.bg, borderColor: palette.line }]}>
+            <View style={[styles.ringOuter, { borderColor: palette.line }]}>
+              <View style={[styles.ringArc, { borderTopColor: palette.acc, borderRightColor: palette.acc }]} />
+              <Text style={[styles.ringCount, { color: palette.ink }]}>2/4</Text>
+            </View>
+            <View style={styles.botBody}>
+              <Text style={[styles.botTitle, { color: palette.ink }]}>Rotinas de hoje</Text>
+              <Text style={[styles.botSub, { color: palette.muted }]}>2 ativas vigiando agora</Text>
+            </View>
+          </View>
+        </EnterItem>
+        {routines.map((r, i) => (
+          <EnterItem key={r.title} {...E(i + 1)}>
+            <View style={[styles.botRow, styles.flatCard, { backgroundColor: palette.bg, borderColor: palette.line }]}>
+              <View style={[styles.botIconBox, { backgroundColor: r.bg }]}>
+                <Animated.View style={[styles.botDot, { backgroundColor: r.color }, pulse]} />
               </View>
-              <Text style={[styles.evTitle, { color: palette.ink, marginTop: 6 }]}>{c.title}</Text>
-              <Text style={[styles.evMeta, { color: palette.muted, marginBottom: 10 }]}>{c.meta}</Text>
-              <View style={[styles.botCta, { backgroundColor: idx === 0 ? palette.ink : c.bg, alignSelf: 'flex-start' }]}>
-                <Text style={[styles.botCtaText, { color: idx === 0 ? palette.bg : palette.ink }]}>{c.cta}</Text>
+              <View style={styles.botBody}>
+                <Text style={[styles.botTitle, { color: palette.ink }]} numberOfLines={1}>{r.title}</Text>
+                <Text style={[styles.botSub, { color: palette.muted }]} numberOfLines={1}>{r.sub}</Text>
               </View>
-            </VitoGlassSurface>
+              <MiniSwitch on={r.on} onColor={palette.acc} offColor={palette.line} />
+            </View>
           </EnterItem>
         ))}
-        <EnterItem {...E(2)}>
-          <View style={[styles.bankRow, { justifyContent: 'center', marginTop: 2 }]}>
-            <Animated.View style={[styles.bankDot, { backgroundColor: palette.acc }, pulse]} />
-            <Text style={[styles.bankText, { color: palette.ink }]}>2 cards reais prontos antes do 1º comando</Text>
+      </View>
+    )
+  }
+
+  if (slideIndex === 3) {
+    const bars = [
+      { label: 'S', pct: 38, color: palette.blue },
+      { label: 'T', pct: 62, color: palette.purple },
+      { label: 'Q', pct: 44, color: palette.acc },
+      { label: 'Q', pct: 86, color: palette.orange },
+      { label: 'S', pct: 58, color: palette.blue },
+      { label: 'S', pct: 72, color: palette.purple },
+      { label: 'D', pct: 40, color: palette.acc },
+    ]
+    return (
+      <View style={styles.finWrap}>
+        <EnterItem {...E(0)}>
+          <View style={[styles.finCard, styles.flatCard, { backgroundColor: palette.bg, borderColor: palette.line }]}>
+            <Text style={[styles.finLabel, { color: palette.muted }]}>Saldo livre do mês</Text>
+            <CountUpText
+              active={active}
+              reduceMotion={reduceMotion}
+              target={ONBOARDING_FIN_TARGET}
+              durationMs={ONBOARDING_COUNT_UP_MS}
+              style={[styles.finBal, { color: palette.ink }]}
+            />
+            <View style={styles.barsRow}>
+              {bars.map((b, idx) => (
+                <View key={`${b.label}-${idx}`} style={styles.barCol}>
+                  <View style={styles.barTrack}>
+                    <Bar active={active} reduceMotion={reduceMotion} idx={idx} pct={b.pct} color={b.color} />
+                  </View>
+                  <Text style={[styles.evMeta, { color: palette.muted, marginTop: 0 }]}>{b.label}</Text>
+                </View>
+              ))}
+            </View>
+            <View style={styles.bankRow}>
+              <Animated.View style={[styles.bankDot, { backgroundColor: palette.acc }, pulse]} />
+              <Text style={[styles.bankText, { color: palette.ink }]}>Categorias e faturas atualizadas sem susto</Text>
+            </View>
           </View>
         </EnterItem>
       </View>
     )
   }
 
-  const memories = [
-    { title: 'Tarefas padrão: Linear', sub: 'Roteamento aprendido', color: palette.blue, bg: palette.blueBg, cta: 'Editar', primary: false },
-    { title: 'Pix Alvimar: Família', sub: 'Regra financeira ativa', color: palette.acc, bg: palette.greenBg, cta: 'Esquecer', primary: false },
-    { title: 'Evento criado · Desfazer (10s)', sub: 'Ou fale “desfaz isso” na voz', color: palette.orange, bg: palette.orangeBg, cta: 'Desfazer', primary: true },
+  const avatars = [
+    { initials: 'MC', bg: palette.blueBg, color: palette.blue },
+    { initials: 'DR', bg: palette.purpleBg, color: palette.purple },
+    { initials: 'PN', bg: palette.greenBg, color: palette.acc },
   ]
 
   return (
     <View style={styles.stack}>
-      {memories.map((b, i) => (
-        <EnterItem key={b.title} {...E(i)}>
-          <VitoGlassSurface variant="card" borderRadius={18} style={styles.botRow}>
-            <View style={[styles.botIconBox, { backgroundColor: b.bg }]}>
-              <Animated.View style={[styles.botDot, { backgroundColor: b.color }, pulse]} />
+      <EnterItem {...E(0)}>
+        <View style={[styles.finCard, styles.flatCard, { backgroundColor: palette.bg, borderColor: palette.line }]}>
+          <Text style={[styles.botTitle, { color: palette.ink }]}>Votação: destino do feriado</Text>
+          <Text style={[styles.botSub, { color: palette.muted, marginBottom: 12 }]}>
+            Praia ou serra? Quem ainda não tem Vito vota pelo link.
+          </Text>
+          <View style={styles.voteMetaRow}>
+            <Text style={[styles.voteLabel, { color: palette.ink }]}>Praia · 68%</Text>
+            <Text style={[styles.voteLabel, { color: palette.muted }]}>Serra · 32%</Text>
+          </View>
+          <View style={[styles.voteTrack, { backgroundColor: palette.surf }]}>
+            <View style={[styles.voteFillA, { backgroundColor: palette.purple }]} />
+            <View style={[styles.voteFillB, { backgroundColor: palette.line }]} />
+          </View>
+          <View style={styles.avatarRow}>
+            <View style={styles.avatarGroup}>
+              {avatars.map((a, idx) => (
+                <View
+                  key={a.initials}
+                  style={[
+                    styles.avatar,
+                    { backgroundColor: a.bg, borderColor: palette.bg, marginLeft: idx === 0 ? 0 : -8 },
+                  ]}
+                >
+                  <Text style={[styles.avatarText, { color: a.color }]}>{a.initials}</Text>
+                </View>
+              ))}
             </View>
-            <View style={styles.botBody}>
-              <Text style={[styles.botTitle, { color: palette.ink }]} numberOfLines={1}>{b.title}</Text>
-              <Text style={[styles.botSub, { color: palette.muted }]} numberOfLines={1}>{b.sub}</Text>
+            <View style={styles.onlineWrap}>
+              <Animated.View style={[styles.bankDot, { backgroundColor: palette.acc }, pulse]} />
+              <Text style={[styles.onlineText, { color: palette.muted }]}>3 online agora</Text>
             </View>
-            <View style={[styles.botCta, { backgroundColor: b.primary ? palette.ink : palette.btn }]}>
-              <Text style={[styles.botCtaText, { color: b.primary ? palette.bg : palette.ink }]}>{b.cta}</Text>
-            </View>
-          </VitoGlassSurface>
-        </EnterItem>
-      ))}
+          </View>
+        </View>
+      </EnterItem>
     </View>
   )
 }
@@ -205,11 +260,11 @@ const styles = StyleSheet.create({
   pill: {
     paddingHorizontal: 14,
     paddingVertical: 7,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 14,
-    elevation: 3,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+  } as ViewStyle,
+  flatCard: {
+    borderWidth: StyleSheet.hairlineWidth,
   } as ViewStyle,
   pillLeft: { left: '2%', top: '20%' } as ViewStyle,
   pillRight: { right: 0, top: '34%' } as ViewStyle,
@@ -345,4 +400,24 @@ const styles = StyleSheet.create({
     fontFamily: 'Geist_500Medium',
     fontSize: 12.5,
   } as TextStyle,
+  convCardWrap: { width: '100%', maxWidth: 290, alignItems: 'center' } as ViewStyle,
+  convBubbleUser: { paddingVertical: 14, paddingHorizontal: 16, borderRadius: 18 } as ViewStyle,
+  convText: { fontFamily: 'Geist_500Medium', fontSize: 15, lineHeight: 21, textAlign: 'center' } as TextStyle,
+  ringHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 18 } as ViewStyle,
+  ringOuter: { width: 48, height: 48, borderRadius: 24, borderWidth: 3, alignItems: 'center', justifyContent: 'center', position: 'relative' } as ViewStyle,
+  ringArc: { position: 'absolute', top: -3, left: -3, width: 48, height: 48, borderRadius: 24, borderWidth: 3, borderColor: 'transparent', transform: [{ rotate: '45deg' }] } as ViewStyle,
+  ringCount: { fontFamily: 'Geist_600SemiBold', fontSize: 13, fontVariant: ['tabular-nums'] } as TextStyle,
+  barCol: { flex: 1, height: '100%', justifyContent: 'flex-end', alignItems: 'center', gap: 4 } as ViewStyle,
+  barTrack: { width: '100%', height: 84, justifyContent: 'flex-end' } as ViewStyle,
+  voteMetaRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 } as ViewStyle,
+  voteLabel: { fontFamily: 'Geist_600SemiBold', fontSize: 12.5, fontVariant: ['tabular-nums'] } as TextStyle,
+  voteTrack: { flexDirection: 'row', height: 10, borderRadius: 5, overflow: 'hidden', marginBottom: 14 } as ViewStyle,
+  voteFillA: { flex: 68 } as ViewStyle,
+  voteFillB: { flex: 32 } as ViewStyle,
+  avatarRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' } as ViewStyle,
+  avatarGroup: { flexDirection: 'row', alignItems: 'center' } as ViewStyle,
+  avatar: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, alignItems: 'center', justifyContent: 'center' } as ViewStyle,
+  avatarText: { fontFamily: 'Geist_600SemiBold', fontSize: 11 } as TextStyle,
+  onlineWrap: { flexDirection: 'row', alignItems: 'center', gap: 6 } as ViewStyle,
+  onlineText: { fontFamily: 'Geist_500Medium', fontSize: 12 } as TextStyle,
 })

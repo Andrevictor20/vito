@@ -224,7 +224,7 @@ export const NotificationsScreen: React.FC<{ onBack?: () => void }> = ({ onBack 
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
       <View style={styles.sbar}>
         <TouchableOpacity
-          style={[styles.rb, { backgroundColor: colors.bg, borderColor: colors.hairline }]}
+          style={styles.rb}
           onPress={handleBack}
           accessibilityLabel="Voltar"
         >
@@ -240,7 +240,7 @@ export const NotificationsScreen: React.FC<{ onBack?: () => void }> = ({ onBack 
         </View>
         {items.length > 0 && (
           <TouchableOpacity
-            style={[styles.clearBtn, { backgroundColor: colors.surf }]}
+            style={[styles.clearBtn, { borderColor: colors.hairline }]}
             onPress={handleMarkAllRead}
             accessibilityLabel="Marcar todas como lidas"
           >
@@ -264,8 +264,8 @@ export const NotificationsScreen: React.FC<{ onBack?: () => void }> = ({ onBack 
                 style={[
                   styles.chip,
                   {
-                    backgroundColor: active ? colors.ink : colors.surf,
-                    borderColor: active ? colors.ink : colors.line,
+                    backgroundColor: active ? colors.ink : 'transparent',
+                    borderColor: active ? colors.ink : colors.hairline,
                   },
                 ]}
                 onPress={() => {
@@ -352,10 +352,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   rb: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    borderWidth: 1,
+    width: 36,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -368,9 +366,10 @@ const styles = StyleSheet.create({
   },
   sub: { fontSize: 13, marginTop: 1 },
   clearBtn: {
-    height: 36,
-    paddingHorizontal: 13,
+    height: 32,
+    paddingHorizontal: 12,
     borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -378,10 +377,10 @@ const styles = StyleSheet.create({
   chipsWrap: { marginTop: 10, marginBottom: 4 },
   chipsRow: { paddingHorizontal: 16, gap: 8 },
   chip: {
-    height: 36,
+    height: 34,
     paddingHorizontal: 14,
     borderRadius: 999,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,

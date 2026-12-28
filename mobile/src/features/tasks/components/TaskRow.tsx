@@ -212,7 +212,7 @@ export const TaskRow: React.FC<TaskRowProps> = React.memo(({
           <Animated.View
             style={[
               styles.row,
-              { backgroundColor: colors.bg, borderBottomColor: colors.line },
+              { backgroundColor: colors.bg, borderBottomColor: colors.hairline },
               rowAnimatedStyle,
             ]}
           >
@@ -222,8 +222,8 @@ export const TaskRow: React.FC<TaskRowProps> = React.memo(({
             style={[
               styles.chk,
               {
-                borderColor: row.done ? colors.purple : colors.muted,
-                backgroundColor: row.done ? colors.purple : 'transparent',
+                borderColor: row.done ? colors.acc : colors.muted,
+                backgroundColor: row.done ? colors.acc : 'transparent',
               },
             ]}
             onPress={() => (row.done ? onToggle() : triggerCompleteWithBurst())}
@@ -258,52 +258,37 @@ export const TaskRow: React.FC<TaskRowProps> = React.memo(({
             {(relDate || (!hideList && listDef) || row.priority === 'high' || totalSubs > 0 || hasReminder || onAddSubtask) && (
               <View style={styles.metaRow}>
                 {relDate ? (
-                  <View
+                  <Text
                     style={[
-                      styles.pill,
+                      styles.metaTag,
                       {
-                        backgroundColor: isOverdue
-                          ? colors.redBg
+                        color: isOverdue
+                          ? colors.red
                           : isToday
-                            ? colors.greenBg
+                            ? colors.acc
                             : isTomorrow
-                              ? colors.orangeBg
-                              : colors.surf,
+                              ? colors.orange
+                              : colors.muted,
+                        fontFamily: tokens.typography.family.medium,
+                        fontVariant: ['tabular-nums'],
                       },
                     ]}
                   >
-                    <Text
-                      style={[
-                        styles.pillText,
-                        {
-                          color: isOverdue
-                            ? colors.red
-                            : isToday
-                              ? colors.acc
-                              : isTomorrow
-                                ? colors.orange
-                                : colors.muted,
-                          fontFamily: tokens.typography.family.medium,
-                          fontVariant: ['tabular-nums'],
-                        },
-                      ]}
-                    >
-                      {relDate}
-                    </Text>
-                  </View>
+                    {relDate}
+                  </Text>
                 ) : null}
 
                 {!hideList && listDef && (
-                  <View style={[styles.pill, { backgroundColor: colors.surf }]}>
+                  <View style={styles.tagRow}>
                     <View style={[styles.listDot, { backgroundColor: listDef.color }]} />
-                    <Text style={[styles.pillText, { color: colors.ink }]}>{listDef.name}</Text>
+                    <Text style={[styles.metaTag, { color: colors.ink }]}>{listDef.name}</Text>
                   </View>
                 )}
 
                 {row.priority === 'high' && (
-                  <View style={[styles.pill, { backgroundColor: colors.redBg }]}>
+                  <View style={styles.tagRow}>
                     <View style={[styles.listDot, { backgroundColor: colors.red }]} />
-                    <Text style={[styles.pillText, { color: colors.red }]}>Alta</Text>
+                    <Text style={[styles.metaTag, { color: colors.red }]}>Alta</Text>
                   </View>
                 )}
 
@@ -320,43 +305,33 @@ export const TaskRow: React.FC<TaskRowProps> = React.memo(({
                           <View
                             style={[
                               styles.progBar,
-                              { width: `${subPercent}%`, backgroundColor: colors.purple },
+                              { width: `${subPercent}%`, backgroundColor: colors.acc },
                             ]}
                           />
                         </View>
-                        <Text style={[styles.progText, { color: colors.muted }]}>
+                        <Text style={[styles.metaTag, { color: colors.muted }]}>
                           {doneSubs}/{totalSubs}
                         </Text>
                       </>
                     ) : (
-                      <View style={[styles.pill, { backgroundColor: colors.surf }]}>
-                        <Text style={[styles.pillText, { color: colors.muted }]}>+ subtarefas</Text>
-                      </View>
+                      <Text style={[styles.metaTag, { color: colors.muted }]}>+ subtarefas</Text>
                     )}
                   </TouchableOpacity>
                 ) : null}
 
                 {hasReminder && !row.done && (
-                  <View style={[styles.pill, styles.bellPill, { backgroundColor: colors.surf }]}>
-                    <ProtoUiIcon name="notifications" size={12} color={colors.purple} />
-                  </View>
+                  <ProtoUiIcon name="notifications" size={12} color={colors.muted} />
                 )}
               </View>
             )}
 
             {showSchedule && (
               <View style={styles.quickSchedule}>
-                <TouchableOpacity
-                  style={[styles.schedChip, { borderColor: colors.line, backgroundColor: colors.bg }]}
-                  onPress={() => onSchedule(isoDay(0))}
-                >
-                  <Text style={[styles.schedChipText, { color: colors.ink }]}>Hoje</Text>
+                <TouchableOpacity style={styles.schedChip} onPress={() => onSchedule(isoDay(0))}>
+                  <Text style={[styles.schedChipText, { color: colors.acc }]}>Hoje</Text>
                 </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.schedChip, { borderColor: colors.line, backgroundColor: colors.bg }]}
-                  onPress={() => onSchedule(isoDay(1))}
-                >
-                  <Text style={[styles.schedChipText, { color: colors.ink }]}>Amanhã</Text>
+                <TouchableOpacity style={styles.schedChip} onPress={() => onSchedule(isoDay(1))}>
+                  <Text style={[styles.schedChipText, { color: colors.orange }]}>Amanhã</Text>
                 </TouchableOpacity>
               </View>
             )}

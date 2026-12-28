@@ -1,6 +1,5 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { VitoGlassSurface } from '../../../../components/glass';
 import { useTheme } from '../../../../context/ThemeContext';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { v5Radii } from '../../../../theme/tokens';
@@ -27,7 +26,7 @@ export const FinanceUpcomingWeekCard: React.FC<FinanceUpcomingWeekCardProps> = (
   const { colors } = useTheme();
 
   return (
-    <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.card}>
+    <View style={[styles.card, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
       <View style={styles.header}>
         <View style={styles.titleRow}>
           <ProtoUiIcon name="event" size={16} color={colors.muted} />
@@ -48,7 +47,7 @@ export const FinanceUpcomingWeekCard: React.FC<FinanceUpcomingWeekCardProps> = (
             key={item.id}
             style={[
               styles.row,
-              idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+              idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
             ]}
           >
             <View style={styles.rowLeft}>
@@ -63,12 +62,18 @@ export const FinanceUpcomingWeekCard: React.FC<FinanceUpcomingWeekCardProps> = (
           </View>
         ))
       )}
-    </VitoGlassSurface>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  card: { padding: 14, gap: 8, marginTop: 14 },
+  card: {
+    padding: 14,
+    gap: 8,
+    marginTop: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: v5Radii.card,
+  },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   title: { fontFamily: 'Geist_600SemiBold', fontSize: 13.5 },

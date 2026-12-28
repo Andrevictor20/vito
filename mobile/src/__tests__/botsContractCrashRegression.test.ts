@@ -2,9 +2,9 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { BotsApi } from '../features/bots/services/botsApi';
+import { BotsApi } from '../features/routines/services/botsApi';
 import type { ApiClient } from '../services/api/client';
-import { extractAppKey, normalizeBot, normalizeBotApps } from '../features/bots/utils/botsNormalizers';
+import { extractAppKey, normalizeBot, normalizeBotApps } from '../features/routines/utils/botsNormalizers';
 
 const MOBILE_SRC = path.resolve(__dirname, '..');
 
@@ -130,7 +130,7 @@ describe('Regressão de Contrato e Crash em Bots (BotCard / AddActionSheet / Mai
 
   test('Meus Bots não exibe bloco redundante Atividade Recente no Mobile nem no Desktop', () => {
     const botsMyTab = fs.readFileSync(
-      path.join(MOBILE_SRC, 'features/bots/components/BotsMyTab.tsx'),
+      path.join(MOBILE_SRC, 'features/routines/components/BotsMyTab.tsx'),
       'utf8'
     );
     assert.equal(botsMyTab.includes('ATIVIDADE RECENTE'), false);

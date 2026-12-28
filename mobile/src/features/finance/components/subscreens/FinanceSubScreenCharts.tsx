@@ -1,5 +1,6 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
   Extrapolation,
@@ -10,6 +11,7 @@ import Animated, {
   withDelay,
   withTiming,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import Svg, { Defs, Line, LinearGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '../../../../context/ThemeContext';
 import { ProtoDonutChart } from '../../../../charts/ProtoDonutChart';
@@ -158,18 +160,47 @@ export const FinanceDailyBarsChart: React.FC<FinanceDailyBarsChartProps> = ({
   const reduceMotion = useReduceMotion();
   const enterKey = useScreenEnterKey();
   const [selectedIdx, setSelectedIdx] = useState<number>(highlightIndex);
+  const [containerWidth, setContainerWidth] = useState<number>(320);
+  const lastScrubIdx = useSharedValue<number>(-1);
   const gradId = useId().replace(/:/g, '');
 
   useEffect(() => {
     setSelectedIdx(highlightIndex);
   }, [highlightIndex, values.length]);
 
-  if (values.length === 0) return null;
-
-  const pal = getFinanceChartPalette(isDark);
   const W = 320;
   const leftPad = 38;
   const plotW = W - leftPad - 6;
+
+  const commitScrubIdx = useCallback((idx: number) => {
+    hapticFeedback.selection();
+    setSelectedIdx(idx);
+  }, []);
+
+  const scrubPan = useMemo(
+    () =>
+      Gesture.Pan()
+        .activeOffsetX([-6, 6])
+        .onUpdate((e) => {
+          if (values.length === 0 || containerWidth <= 0) return;
+          const svgX = (e.x / containerWidth) * W;
+          const relX = svgX - leftPad;
+          const rawIdx = Math.floor((relX / plotW) * values.length);
+          const clamped = Math.max(0, Math.min(values.length - 1, rawIdx));
+          if (clamped !== lastScrubIdx.value) {
+            lastScrubIdx.value = clamped;
+            scheduleOnRN(commitScrubIdx, clamped);
+          }
+        })
+        .onFinalize(() => {
+          lastScrubIdx.value = -1;
+        }),
+    [values.length, containerWidth, plotW, lastScrubIdx, commitScrubIdx],
+  );
+
+  if (values.length === 0) return null;
+
+  const pal = getFinanceChartPalette(isDark);
   const H = 114;
   const maxVal = Math.max(...values, averageValue, 1) * 1.15;
   const bw = plotW / values.length;
@@ -207,7 +238,14 @@ export const FinanceDailyBarsChart: React.FC<FinanceDailyBarsChartProps> = ({
         ) : null}
       </View>
 
-      <View style={styles.svgTouchWrap}>
+      <GestureDetector gesture={scrubPan}>
+      <View
+        style={styles.svgTouchWrap}
+        onLayout={(e) => {
+          const w = e.nativeEvent.layout.width;
+          if (w > 0 && w !== containerWidth) setContainerWidth(w);
+        }}
+      >
         <Svg width="100%" height={152} viewBox={`0 -16 ${W} ${H + 38}`}>
           <Defs>
             <LinearGradient id={`fd_hi_${gradId}`} x1="0" y1="0" x2="0" y2="1">
@@ -320,6 +358,7 @@ export const FinanceDailyBarsChart: React.FC<FinanceDailyBarsChartProps> = ({
           ))}
         </View>
       </View>
+      </GestureDetector>
     </View>
   );
 };

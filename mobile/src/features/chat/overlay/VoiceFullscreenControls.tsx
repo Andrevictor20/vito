@@ -2,7 +2,6 @@ import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { useTheme } from '../../../context/ThemeContext';
-import { VitoGlassSurface } from '../../../components/glass';
 import { hapticFeedback } from '../../../theme/motion';
 import { voiceFullscreenStyles as styles } from './voiceFullscreenStyles';
 
@@ -25,13 +24,15 @@ export const VoiceFullscreenControls: React.FC<VoiceFullscreenControlsProps> = (
     <View style={styles.vctl}>
       {/* Botão Mudo */}
       <View style={styles.vbCol}>
-        <VitoGlassSurface
-          variant="pill"
-          borderRadius={29}
-          opaqueFallback={isMuted}
+        <View
           style={[
             styles.vbCircle,
-            isMuted && { backgroundColor: colors.ink, borderColor: colors.ink },
+            {
+              borderRadius: 29,
+              borderWidth: 1,
+              borderColor: isMuted ? colors.ink : colors.line,
+              backgroundColor: isMuted ? colors.ink : colors.bg,
+            },
           ]}
         >
           <TouchableOpacity
@@ -60,7 +61,7 @@ export const VoiceFullscreenControls: React.FC<VoiceFullscreenControlsProps> = (
               )}
             </Svg>
           </TouchableOpacity>
-        </VitoGlassSurface>
+        </View>
         <Text style={[styles.vbLabel, { color: colors.muted }]}>
           {isMuted ? 'Mudo' : 'Microfone'}
         </Text>
@@ -93,7 +94,17 @@ export const VoiceFullscreenControls: React.FC<VoiceFullscreenControlsProps> = (
 
       {/* Botão Texto */}
       <View style={styles.vbCol}>
-        <VitoGlassSurface variant="pill" borderRadius={29} style={styles.vbCircle}>
+        <View
+          style={[
+            styles.vbCircle,
+            {
+              borderRadius: 29,
+              borderWidth: 1,
+              borderColor: colors.line,
+              backgroundColor: colors.bg,
+            },
+          ]}
+        >
           <TouchableOpacity
             style={{ flex: 1, width: '100%', alignItems: 'center', justifyContent: 'center' }}
             onPress={() => {
@@ -113,7 +124,7 @@ export const VoiceFullscreenControls: React.FC<VoiceFullscreenControlsProps> = (
               />
             </Svg>
           </TouchableOpacity>
-        </VitoGlassSurface>
+        </View>
         <Text style={[styles.vbLabel, { color: colors.muted }]}>Texto</Text>
       </View>
     </View>

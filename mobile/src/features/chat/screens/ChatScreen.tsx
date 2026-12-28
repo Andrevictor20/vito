@@ -30,7 +30,7 @@ import { useChatAudioPlayback } from '../hooks/useChatAudioPlayback';
 import { useChatImagePicker } from '../hooks/useChatImagePicker';
 import { useChatModelSelection } from '../hooks/useChatModelSelection';
 import { useHomeAttention } from '../hooks/useHomeAttention';
-import { navigateToAiProviders, navigateToIntegrations } from '../../../navigation/navigationRef';
+import { navigateToAiProviders, navigateToIntegrations, navigateToTab } from '../../../navigation/navigationRef';
 import { VitoVoiceOverlay } from '../overlay/VitoVoiceOverlay';
 import { pickWelcomeGreeting } from '../utils/chatGreetings';
 import { useResponsiveLayout } from '../../../utils/device/responsiveLayout';
@@ -256,6 +256,7 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
               loading={loading}
               onSelectIdea={handleQuickPrompt}
               onOpenMascotStudio={() => setMascotStudioVisible(true)}
+              onOpenPlans={() => navigateToTab('calendar')}
               pendingActionsCount={pendingActionsState.totalPendingCount}
               onOpenPendingActions={() => setActionsSheetVisible(true)}
               attentionPulseText={homeAttention.pulseText}

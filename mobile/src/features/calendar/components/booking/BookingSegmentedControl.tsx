@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { LiquidSegmentedControl } from '../../../../components/glass';
+import { VitoOrgControl } from '../../../../components/ui/VitoOrgControl';
 
 export type BookingTabKey = 'links' | 'appointments';
 
@@ -19,12 +19,13 @@ export const BookingSegmentedControl: React.FC<BookingSegmentedControlProps> = (
 }) => {
   return (
     <View style={styles.segmentContainer}>
-      <LiquidSegmentedControl
+      <VitoOrgControl<BookingTabKey>
+        variant="segmented"
         value={activeTab}
-        onChange={(id) => onSelectTab(id as BookingTabKey)}
+        onChange={onSelectTab}
         options={[
-          { id: 'links', label: 'Links', badge: linksCount > 0 ? linksCount : undefined },
-          { id: 'appointments', label: 'Recebidos', badge: receivedCount > 0 ? receivedCount : undefined },
+          { key: 'links', label: 'Links', badge: linksCount > 0 ? linksCount : undefined },
+          { key: 'appointments', label: 'Recebidos', badge: receivedCount > 0 ? receivedCount : undefined },
         ]}
       />
     </View>

@@ -1,10 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { Linking, Modal, Platform, SafeAreaView, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Linking, Platform, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import * as Clipboard from 'expo-clipboard';
 import type { ChatCardPayload } from '../../../../types';
 import { useTheme } from '../../../../context/ThemeContext';
-import { VitoGlassSurface } from '../../../../components/glass';
+import { VitoSheet } from '../../../../components/ui';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 
 interface ArtifactInlineCardProps {
@@ -88,7 +88,7 @@ export const ArtifactInlineCard: React.FC<ArtifactInlineCardProps> = ({ card }) 
 
   return (
     <>
-      <VitoGlassSurface variant="card" borderRadius={20} style={styles.card}>
+      <View style={[styles.card, { backgroundColor: colors.bg, borderColor: colors.line }]}>
         <View style={[styles.header, { borderBottomColor: colors.hairline }]}>
           <View style={styles.titleRow}>
             <View style={styles.titleLeft}>
@@ -162,14 +162,15 @@ export const ArtifactInlineCard: React.FC<ArtifactInlineCardProps> = ({ card }) 
             <Text style={[styles.actionText, { color: colors.ink }]}>Enviar</Text>
           </TouchableOpacity>
         </View>
-      </VitoGlassSurface>
+      </View>
 
-      <Modal visible={modalOpen} animationType="slide" onRequestClose={() => setModalOpen(false)}>
-        <SafeAreaView style={[styles.modalSafe, { backgroundColor: colors.bg }]}>
+      <VitoSheet
+        visible={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={title}
+      >
+        <View style={styles.sheetBody}>
           <View style={[styles.modalHeader, { borderBottomColor: colors.line }]}>
-            <Text style={[styles.title, { color: colors.ink, flex: 1 }]} numberOfLines={1}>
-              {title}
-            </Text>
             <TouchableOpacity
               onPress={() => setTab(tab === 'preview' ? 'code' : 'preview')}
               style={[styles.badge, { backgroundColor: colors.surf }]}
@@ -178,11 +179,8 @@ export const ArtifactInlineCard: React.FC<ArtifactInlineCardProps> = ({ card }) 
                 {tab === 'preview' ? 'Ver Código' : 'Ver Preview'}
               </Text>
             </TouchableOpacity>
-            <TouchableOpacity onPress={handleCopy} style={styles.closeBtn}>
+            <TouchableOpacity onPress={handleCopy} style={styles.closeBtn} accessibilityLabel="Copiar código">
               <ProtoUiIcon name={copied ? 'check' : 'content-copy'} size={18} color={colors.ink} />
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => setModalOpen(false)} style={styles.closeBtn}>
-              <ProtoUiIcon name="close" size={20} color={colors.ink} />
             </TouchableOpacity>
           </View>
           {tab === 'preview' ? (
@@ -194,14 +192,14 @@ export const ArtifactInlineCard: React.FC<ArtifactInlineCardProps> = ({ card }) 
               </Text>
             </ScrollView>
           )}
-        </SafeAreaView>
-      </Modal>
+        </View>
+      </VitoSheet>
     </>
   );
 };
 
 const styles = StyleSheet.create({
-  card: { overflow: 'hidden', marginTop: 8 },
+  card: { overflow: 'hidden', marginTop: 8, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth },
   header: { paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   titleLeft: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
@@ -218,8 +216,8 @@ const styles = StyleSheet.create({
   primaryActionBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999 },
   actionBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, paddingVertical: 6 },
   actionText: { fontSize: 12, fontWeight: '600' },
-  modalSafe: { flex: 1 },
-  modalHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  sheetBody: { height: 540 },
+  modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 10, paddingHorizontal: 14, paddingBottom: 10, borderBottomWidth: StyleSheet.hairlineWidth },
   closeBtn: { padding: 4 },
   codeScroll: { flex: 1, padding: 14 },
   codeText: { fontFamily: 'monospace', fontSize: 12, lineHeight: 18 },

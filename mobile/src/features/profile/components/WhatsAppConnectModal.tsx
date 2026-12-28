@@ -352,8 +352,8 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
                 style={[
                   styles.codeDisplayCard,
                   {
-                    backgroundColor: colors.surfaceContainerLow,
-                    borderColor: colors.primary,
+                    backgroundColor: 'transparent',
+                    borderColor: colors.hairline,
                   },
                 ]}
               >

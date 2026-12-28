@@ -10,7 +10,6 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { ProtoUiIcon, type ProtoUiIconName } from '../../../../icons/ProtoUiIcons';
-import { VitoGlassSurface } from '../../../../components/glass';
 import { PressableScale } from '../../../../theme/vitoMotion';
 import { useTheme } from '../../../../context/ThemeContext';
 import { tokens } from '../../../../theme/tokens';
@@ -78,7 +77,7 @@ export const ByokTutorialCards: React.FC<Props> = ({ onDone }) => {
         getItemLayout={(_, i) => ({ length: cardW, offset: cardW * i, index: i })}
         renderItem={({ item, index: itemIdx }) => (
           <View style={[styles.slide, { width: cardW }]}>
-            <VitoGlassSurface variant="card" borderRadius={26} style={styles.glassCard}>
+            <View style={[styles.card, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
               <View style={[styles.chipBig, { backgroundColor: finBg }]}>
                 <ProtoUiIcon name={item.icon} size={30} color={fin} />
               </View>
@@ -93,7 +92,7 @@ export const ByokTutorialCards: React.FC<Props> = ({ onDone }) => {
                   </View>
                 ))}
               </View>
-            </VitoGlassSurface>
+            </View>
           </View>
         )}
       />
@@ -104,7 +103,7 @@ export const ByokTutorialCards: React.FC<Props> = ({ onDone }) => {
           return (
             <View
               key={c.title}
-              style={[styles.dot, { width: active ? 22 : 7, backgroundColor: active ? colors.ink : colors.line }]}
+              style={[styles.dot, { width: active ? 22 : 7, backgroundColor: active ? colors.ink : colors.hairline }]}
             />
           );
         })}
@@ -132,7 +131,13 @@ export const ByokTutorialCards: React.FC<Props> = ({ onDone }) => {
 const styles = StyleSheet.create({
   root: { flex: 1, justifyContent: 'space-between', paddingTop: 12 },
   slide: { paddingRight: 8, justifyContent: 'center' },
-  glassCard: { padding: 24, minHeight: 340, justifyContent: 'center' },
+  card: {
+    padding: 24,
+    minHeight: 340,
+    justifyContent: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 26,
+  },
   chipBig: { width: 64, height: 64, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   eyebrow: { fontSize: 11.5, fontWeight: '600', letterSpacing: 0.7, marginTop: 22 },
   title: {

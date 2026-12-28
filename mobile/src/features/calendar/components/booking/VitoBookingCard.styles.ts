@@ -3,7 +3,8 @@ import { tokens } from '../../../../theme/tokens';
 
 export const styles = StyleSheet.create({
   bcard: {
-    borderRadius: 18,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
     padding: 14,
     marginBottom: 10,
   },

@@ -1,7 +1,6 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ProtoUiIcon, type ProtoUiIconName } from '../../../../icons/ProtoUiIcons';
-import { VitoGlassSurface } from '../../../../components/glass';
 import { v5Radii } from '../../../../theme/tokens';
 import { useTheme } from '../../../../context/ThemeContext';
 import { hapticFeedback } from '../../../../theme/motion';
@@ -81,7 +80,7 @@ export const FinanceEmptyConnectCard: React.FC<FinanceEmptyConnectCardProps> = (
   const { colors } = useTheme();
 
   return (
-    <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.emptyCard}>
+    <View style={[styles.emptyCard, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
       <View style={[styles.emptyChip, { backgroundColor: withHexAlpha(colors.fin, 0.14) }]}>
         <ProtoUiIcon name="account-balance" size={24} color={colors.fin} />
       </View>
@@ -103,7 +102,7 @@ export const FinanceEmptyConnectCard: React.FC<FinanceEmptyConnectCardProps> = (
       >
         <Text style={[styles.emptyCtaText, { color: colors.bg }]}>Conectar bancos</Text>
       </PressableScale>
-    </VitoGlassSurface>
+    </View>
   );
 };
 
@@ -160,7 +159,7 @@ export const FinancePlanningActionsCard: React.FC<FinancePlanningActionsCardProp
   ];
 
   return (
-    <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.planCard}>
+    <View style={[styles.planCard, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
       <Text style={[styles.planTitle, { color: colors.ink }]}>Ferramentas de planejamento</Text>
       {rows.map((row, idx) => {
         const tint = colors[row.tintKey];
@@ -193,12 +192,14 @@ export const FinancePlanningActionsCard: React.FC<FinancePlanningActionsCardProp
           </TouchableOpacity>
         );
       })}
-    </VitoGlassSurface>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   emptyCard: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: v5Radii.card,
     padding: 22,
     alignItems: 'flex-start',
     marginTop: 6,
@@ -241,6 +242,8 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   planCard: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: v5Radii.card,
     paddingHorizontal: 16,
     paddingVertical: 14,
     marginTop: 12,
@@ -283,7 +286,7 @@ const styles = StyleSheet.create({
   askWrap: { marginTop: 14 },
   askTitle: { fontFamily: 'Geist_500Medium', fontSize: 16, marginBottom: 10 },
   askScroll: { gap: 8, paddingRight: 16 },
-  askChip: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999 },
+  askChip: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth },
   askChipText: { fontFamily: 'Geist_500Medium', fontSize: 13 },
 });
 
@@ -310,9 +313,9 @@ export const FinanceAskChipsBar: React.FC<{
         )}
         {FINANCE_PROMPT_CHIPS.map((item) => (
           <PressableScale key={item.label} onPress={() => onSelectPrompt(item.prompt)}>
-            <VitoGlassSurface variant="chip" borderRadius={999} style={styles.askChip}>
+            <View style={[styles.askChip, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
               <Text style={[styles.askChipText, { color: colors.ink }]}>{item.label}</Text>
-            </VitoGlassSurface>
+            </View>
           </PressableScale>
         ))}
       </ScrollView>

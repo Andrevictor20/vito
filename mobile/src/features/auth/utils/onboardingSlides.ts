@@ -1,32 +1,57 @@
+export type OnboardingSlideId =
+  | 'conversa'
+  | 'planos'
+  | 'rotinas'
+  | 'financas'
+  | 'colaboracao'
+
 export interface OnboardingSlide {
-  id: string
+  id: OnboardingSlideId
   title: string
   description: string
+  bubble: string
+  mascotState: 'gentleman' | 'happy' | 'idle' | 'blink'
 }
 
 export const ONBOARDING_SLIDES: readonly OnboardingSlide[] = [
   {
-    id: 'intro',
-    title: 'Conheça o Vito',
+    id: 'conversa',
+    title: 'Oi, eu sou o Vito.',
     description:
-      'Conecte 1 ou 2 fontes essenciais em segundos e deixe o resto para quando você precisar no chat.',
+      'Você fala do seu jeito, escrevendo ou por voz. Eu transformo a conversa em plano, lembrete e ação de verdade.',
+    bubble: 'Oi! Eu sou o Vito',
+    mascotState: 'gentleman',
   },
   {
-    id: 'agenda-tarefas',
-    title: 'Agenda & Gmail em 20s',
+    id: 'planos',
+    title: 'Seu dia se organiza sozinho.',
     description:
-      'Ao entrar, fazemos uma leitura rápida e somente leitura dos últimos 7 dias — ou pule e explore livremente.',
+      'Agenda, tarefas e decisões num lugar só. Você aprova o que importa; o resto eu deixo pronto.',
+    bubble: 'Deixa comigo',
+    mascotState: 'happy',
+  },
+  {
+    id: 'rotinas',
+    title: 'Eu acompanho por você.',
+    description:
+      'Resumo da manhã, preço que caiu, fatura chegando: rotinas que vigiam e só chamam quando muda algo.',
+    bubble: 'Eu vigio pra você',
+    mascotState: 'blink',
   },
   {
     id: 'financas',
-    title: '2 ações reais no seu Feed',
+    title: 'Seu dinheiro, sem susto.',
     description:
-      'Antes do seu primeiro comando, o Vito já entrega cards úteis e acionáveis com base na sua semana.',
+      'Saldo livre, gastos da semana e o mês em categorias — direto ao ponto, do jeito que você já conhece.',
+    bubble: 'Sem susto',
+    mascotState: 'idle',
   },
   {
-    id: 'bots',
-    title: 'Transparência e controle total',
+    id: 'colaboracao',
+    title: 'Planos que andam em grupo.',
     description:
-      'Veja tudo o que o Vito aprendeu na Memória e desfaça ações automáticas com 1 toque ou por voz.',
+      'Votação, lista e artefatos compartilhados — e quem ainda não tem Vito participa pelo link.',
+    bubble: 'Chama a galera',
+    mascotState: 'happy',
   },
 ] as const

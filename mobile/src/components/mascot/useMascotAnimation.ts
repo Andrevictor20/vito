@@ -109,12 +109,12 @@ export function useMascotAnimation({
     [eyeLeftScaleY, eyeRightScaleY, eyeLeftScale, eyeRightScale, bowtieScale].forEach((sv) => {
       sv.value = 1;
     });
-    fxSparkleOpacity.value = state === 'happy' ? 1 : 0;
+    fxSparkleOpacity.value = state === 'happy' || state === 'celebrate' ? 1 : 0;
     fxSparkleY.value = 0;
     fxSparkleScale.value = 1;
     fxAlertScale.value = 1;
     [fxDot1Opacity, fxDot2Opacity, fxDot3Opacity].forEach((sv) => {
-      sv.value = state === 'thinking' ? 0.85 : 0.25;
+      sv.value = state === 'thinking' || state === 'think' ? 0.85 : 0.25;
     });
     [fxDot1Y, fxDot2Y, fxDot3Y, fxZ1Y, fxZ2Y, fxZ3Y].forEach((sv) => {
       sv.value = 0;

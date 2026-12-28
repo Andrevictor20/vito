@@ -15,7 +15,8 @@ export const styles = StyleSheet.create({
   },
   emptyMessagesList: {
     flexGrow: 1,
-    justifyContent: 'center',
+    justifyContent: 'flex-start',
+    paddingTop: 8,
   },
   dockContainer: {
     backgroundColor: 'transparent',

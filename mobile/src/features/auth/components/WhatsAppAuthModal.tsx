@@ -15,6 +15,26 @@ import { useAuth } from '../../../context/AuthContext';
 import { api } from '../../../services/api';
 import { tokens } from '../../../theme/tokens';
 
+interface WhatsAppErrorShape {
+  code?: string;
+  status?: number;
+  message?: string;
+}
+
+function readWhatsAppError(err: unknown): WhatsAppErrorShape {
+  if (typeof err !== 'object' || err === null) return {};
+  const record = err as Record<string, unknown>;
+  return {
+    code: typeof record.code === 'string' ? record.code : undefined,
+    status: typeof record.status === 'number' ? record.status : undefined,
+    message: typeof record.message === 'string' ? record.message : undefined,
+  };
+}
+
+function isPhoneNotLinked(err: WhatsAppErrorShape): boolean {
+  return err.code === 'PHONE_NOT_LINKED' || err.status === 403;
+}
+
 interface WhatsAppAuthModalProps {
   visible: boolean;
   onClose: () => void;
@@ -56,16 +76,17 @@ export const WhatsAppAuthModal: React.FC<WhatsAppAuthModalProps> = ({ visible, o
     try {
       await api.requestWhatsAppOTP(cleanPhone);
       setStep('otp');
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const info = readWhatsAppError(err);
       // Número sem conta Vito: o app deve avisar e levar o usuário ao cadastro (e-mail ou Google).
-      if (err?.code === 'PHONE_NOT_LINKED' || err?.status === 403) {
-        const message = err?.message || 'Este número ainda não tem conta no Vito.';
+      if (isPhoneNotLinked(info)) {
+        const message = info.message || 'Este número ainda não tem conta no Vito.';
         setError(message);
         setStep('phone');
         onPhoneNotLinked?.(message);
         return;
       }
-      setError(err?.message || 'Falha ao enviar código via WhatsApp. Verifique o número.');
+      setError(info.message || 'Falha ao enviar código via WhatsApp. Verifique o número.');
     } finally {
       setLoading(false);
     }
@@ -84,15 +105,16 @@ export const WhatsAppAuthModal: React.FC<WhatsAppAuthModalProps> = ({ visible, o
       const cleanPhone = phone.replace(/[^\d+]/g, '');
       await loginWithWhatsApp(cleanPhone, cleanCode);
       handleClose();
-    } catch (err: any) {
-      if (err?.code === 'PHONE_NOT_LINKED' || err?.status === 403) {
-        const message = err?.message || 'Este número ainda não tem conta no Vito.';
+    } catch (err: unknown) {
+      const info = readWhatsAppError(err);
+      if (isPhoneNotLinked(info)) {
+        const message = info.message || 'Este número ainda não tem conta no Vito.';
         setError(message);
         setStep('phone');
         onPhoneNotLinked?.(message);
         return;
       }
-      setError(err?.message || 'Código incorreto ou expirado. Tente novamente.');
+      setError(info.message || 'Código incorreto ou expirado. Tente novamente.');
     } finally {
       setLoading(false);
     }
@@ -107,7 +129,12 @@ export const WhatsAppAuthModal: React.FC<WhatsAppAuthModalProps> = ({ visible, o
     >
       <View style={styles.container}>
         {/* Banner Informativo */}
-        <View style={[styles.infoCard, { backgroundColor: colors.surfaceContainerHigh }]}>
+        <View
+          style={[
+            styles.infoCard,
+            { backgroundColor: colors.surfaceContainerLow, borderColor: colors.line },
+          ]}
+        >
           <ProtoUiIcon name="chat" size={24} color="#25D366" />
           <Text style={[styles.infoText, { color: colors.onSurfaceVariant }]}>
             {step === 'phone'
@@ -117,7 +144,12 @@ export const WhatsAppAuthModal: React.FC<WhatsAppAuthModalProps> = ({ visible, o
         </View>
 
         {!!error && (
-          <View style={[styles.errorBox, { backgroundColor: colors.errorContainer }]}>
+          <View
+            style={[
+              styles.errorBox,
+              { backgroundColor: colors.errorContainer, borderColor: colors.error },
+            ]}
+          >
             <ProtoUiIcon name="error-outline" size={16} color={colors.onErrorContainer} />
             <Text style={[styles.errorText, { color: colors.onErrorContainer }]}>{error}</Text>
           </View>
@@ -205,6 +237,7 @@ const styles = StyleSheet.create({
     gap: tokens.spacing.md,
     padding: tokens.spacing.md,
     borderRadius: tokens.radii.md,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   infoText: {
     flex: 1,
@@ -217,6 +250,7 @@ const styles = StyleSheet.create({
     gap: 8,
     padding: tokens.spacing.sm + 2,
     borderRadius: tokens.radii.sm,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   errorText: {
     fontSize: 13,

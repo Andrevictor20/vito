@@ -1,6 +1,5 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { VitoGlassSurface } from '../../../../components/glass';
 import { useTheme } from '../../../../context/ThemeContext';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { v5Radii } from '../../../../theme/tokens';
@@ -27,7 +26,7 @@ export const FinanceReviewQueueCard: React.FC<FinanceReviewQueueCardProps> = ({
   if (pending.length === 0) return null;
 
   return (
-    <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.card}>
+    <View style={[styles.card, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
       <View style={styles.header}>
         <ProtoUiIcon name="error-outline" size={16} color={colors.orange} />
         <Text style={[styles.title, { color: colors.ink }]}>
@@ -43,7 +42,7 @@ export const FinanceReviewQueueCard: React.FC<FinanceReviewQueueCardProps> = ({
             key={tx.id}
             style={[
               styles.row,
-              idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+              idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
             ]}
           >
             <TouchableOpacity style={styles.itemLeft} activeOpacity={0.75} onPress={() => onPressItem(tx)}>
@@ -58,7 +57,7 @@ export const FinanceReviewQueueCard: React.FC<FinanceReviewQueueCardProps> = ({
               </View>
             </TouchableOpacity>
             <TouchableOpacity
-              style={[styles.chip, { borderColor: colors.hairline, backgroundColor: colors.surface }]}
+              style={[styles.chip, { borderColor: colors.hairline, backgroundColor: colors.surf }]}
               onPress={() => onConfirm(tx)}
               accessibilityRole="button"
             >
@@ -69,12 +68,18 @@ export const FinanceReviewQueueCard: React.FC<FinanceReviewQueueCardProps> = ({
           </View>
         );
       })}
-    </VitoGlassSurface>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  card: { padding: 14, gap: 8, marginTop: 14 },
+  card: {
+    padding: 14,
+    gap: 8,
+    marginTop: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: v5Radii.card,
+  },
   header: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   title: { fontFamily: 'Geist_600SemiBold', fontSize: 13.5 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 8, gap: 8 },

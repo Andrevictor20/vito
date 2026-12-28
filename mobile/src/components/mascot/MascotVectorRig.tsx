@@ -6,18 +6,12 @@ import { useTheme } from '../../context/ThemeContext';
 import { useMascotSkin } from '../../context/MascotSkinContext';
 import { useScreenFocus } from '../../theme/screenFocusContext';
 import {
-  ALERT_LINES,
-  BODY_FILL_PATHS,
-  BODY_STROKE_PATHS,
-  BOWTIE_WING_PATHS,
-  HAPPY_EYE_PATHS,
-  HAT_BRIM_PATH,
-  SLEEPING_EYE_PATHS,
-  SPARKLE_CROSS_PATHS,
-  SPARKLE_DOTS,
-  THINKING_DOTS,
-  ZZZ_PATHS,
+  ALERT_LINES, BODY_FILL_PATHS, BODY_STROKE_PATHS, BOWTIE_WING_PATHS,
+  COVER_EYES_FILL_PATHS, COVER_EYES_STROKE_PATHS, HAPPY_EYE_PATHS, HAT_BRIM_PATH,
+  OOPS_EYE_PATHS, SLEEPING_EYE_PATHS, SPARKLE_CROSS_PATHS, SPARKLE_DOTS,
+  THINKING_DOTS, WINK_EYE_ARC_PATH, ZZZ_PATHS,
 } from './mascotGeometry';
+import { MascotExtraFxSvg } from './mascotFxSvg';
 import {
   MascotAnimationState,
   MascotPart,
@@ -165,6 +159,7 @@ const MascotSvgWebRig: React.FC<MascotSvgWebRigProps> = ({
   size,
   style,
 }) => {
+  const isWeb = Platform.OS === 'web';
   const wholeProps = useAnimatedProps<Partial<GProps>>(() => ({
     x: anim.wholeX.value,
     y: anim.wholeY.value,
@@ -231,25 +226,15 @@ const MascotSvgWebRig: React.FC<MascotSvgWebRigProps> = ({
     opacity: anim.fxDot3Opacity.value,
   }));
 
-  const z1Props = useAnimatedProps<Partial<GProps>>(() => ({
-    x: anim.fxZ1X.value,
-    y: anim.fxZ1Y.value,
-    opacity: anim.fxZ1Opacity.value,
-  }));
-  const z2Props = useAnimatedProps<Partial<GProps>>(() => ({
-    x: anim.fxZ2X.value,
-    y: anim.fxZ2Y.value,
-    opacity: anim.fxZ2Opacity.value,
-  }));
-  const z3Props = useAnimatedProps<Partial<GProps>>(() => ({
-    x: anim.fxZ3X.value,
-    y: anim.fxZ3Y.value,
-    opacity: anim.fxZ3Opacity.value,
-  }));
+  const z1Props = useAnimatedProps<Partial<GProps>>(() => ({ x: anim.fxZ1X.value, y: anim.fxZ1Y.value, opacity: anim.fxZ1Opacity.value }));
+  const z2Props = useAnimatedProps<Partial<GProps>>(() => ({ x: anim.fxZ2X.value, y: anim.fxZ2Y.value, opacity: anim.fxZ2Opacity.value }));
+  const z3Props = useAnimatedProps<Partial<GProps>>(() => ({ x: anim.fxZ3X.value, y: anim.fxZ3Y.value, opacity: anim.fxZ3Opacity.value }));
 
-  const showHappyEyes = resolvedState === 'happy';
-  const showSleepingEyes = resolvedState === 'sleeping';
-  const showDefaultEyes = !showHappyEyes && !showSleepingEyes;
+  const showHappyEyes = resolvedState === 'happy' || resolvedState === 'celebrate' || resolvedState === 'greet';
+  const showSleepingEyes = resolvedState === 'sleeping' || resolvedState === 'sleep' || resolvedState === 'privacy';
+  const showWinkEyes = resolvedState === 'wink';
+  const showOopsEyes = resolvedState === 'error';
+  const showDefaultEyes = !showHappyEyes && !showSleepingEyes && !showWinkEyes && !showOopsEyes;
 
   return (
     <View
@@ -257,12 +242,14 @@ const MascotSvgWebRig: React.FC<MascotSvgWebRigProps> = ({
       testID={`mascot-rig-${resolvedState}`}
     >
       <Svg width={size} height={size} viewBox="0 0 500 500">
-        <AnimatedG testID="rig-whole" originX={250} originY={280} animatedProps={wholeProps}>
-          {!isCompact && resolvedState === 'happy' && (
+        <AnimatedG testID="rig-whole" origin={isWeb ? undefined : '250, 280'} animatedProps={wholeProps}>
+          {!isCompact && (
+            <MascotExtraFxSvg state={resolvedState} colors={c} sparkleProps={sparkleProps} alertProps={alertProps} />
+          )}
+          {!isCompact && (resolvedState === 'happy' || resolvedState === 'celebrate') && (
             <AnimatedG
               testID="fx-sparkles"
-              originX={250}
-              originY={180}
+              origin={isWeb ? undefined : '250, 180'}
               animatedProps={sparkleProps}
               stroke={c.bowtie}
               strokeWidth={10}
@@ -278,11 +265,10 @@ const MascotSvgWebRig: React.FC<MascotSvgWebRigProps> = ({
             </AnimatedG>
           )}
 
-          {!isCompact && resolvedState === 'surprised' && (
+          {!isCompact && (resolvedState === 'surprised' || resolvedState === 'alert') && (
             <AnimatedG
               testID="fx-alert"
-              originX={120}
-              originY={90}
+              origin={isWeb ? undefined : '120, 90'}
               animatedProps={alertProps}
               stroke={c.bowtie}
               strokeWidth={12}
@@ -294,21 +280,21 @@ const MascotSvgWebRig: React.FC<MascotSvgWebRigProps> = ({
             </AnimatedG>
           )}
 
-          {!isCompact && resolvedState === 'thinking' && (
+          {!isCompact && (resolvedState === 'thinking' || resolvedState === 'think') && (
             <G testID="fx-thinking" fill={c.fill} stroke={c.stroke} strokeWidth={10}>
-              <AnimatedG originX={404} originY={148} animatedProps={dot1Props}>
+              <AnimatedG origin={isWeb ? undefined : '404, 148'} animatedProps={dot1Props}>
                 <Circle cx={THINKING_DOTS[0].cx} cy={THINKING_DOTS[0].cy} r={THINKING_DOTS[0].r} />
               </AnimatedG>
-              <AnimatedG originX={432} originY={112} animatedProps={dot2Props}>
+              <AnimatedG origin={isWeb ? undefined : '432, 112'} animatedProps={dot2Props}>
                 <Circle cx={THINKING_DOTS[1].cx} cy={THINKING_DOTS[1].cy} r={THINKING_DOTS[1].r} />
               </AnimatedG>
-              <AnimatedG originX={456} originY={66} animatedProps={dot3Props}>
+              <AnimatedG origin={isWeb ? undefined : '456, 66'} animatedProps={dot3Props}>
                 <Circle cx={THINKING_DOTS[2].cx} cy={THINKING_DOTS[2].cy} r={THINKING_DOTS[2].r} />
               </AnimatedG>
             </G>
           )}
 
-          {!isCompact && resolvedState === 'sleeping' && (
+          {!isCompact && (resolvedState === 'sleeping' || resolvedState === 'sleep') && (
             <G
               testID="fx-zzz"
               fill="none"
@@ -317,13 +303,13 @@ const MascotSvgWebRig: React.FC<MascotSvgWebRigProps> = ({
               strokeLinecap="round"
               strokeLinejoin="round"
             >
-              <AnimatedG originX={400} originY={165} animatedProps={z1Props}>
+              <AnimatedG origin={isWeb ? undefined : '400, 165'} animatedProps={z1Props}>
                 <Path d={ZZZ_PATHS[0].d} />
               </AnimatedG>
-              <AnimatedG originX={428} originY={132} animatedProps={z2Props}>
+              <AnimatedG origin={isWeb ? undefined : '428, 132'} animatedProps={z2Props}>
                 <Path d={ZZZ_PATHS[1].d} />
               </AnimatedG>
-              <AnimatedG originX={454} originY={99} animatedProps={z3Props}>
+              <AnimatedG origin={isWeb ? undefined : '454, 99'} animatedProps={z3Props}>
                 <Path d={ZZZ_PATHS[2].d} />
               </AnimatedG>
             </G>
@@ -348,8 +334,7 @@ const MascotSvgWebRig: React.FC<MascotSvgWebRigProps> = ({
 
           <AnimatedG
             testID="rig-bowtie"
-            originX={250}
-            originY={316}
+            origin={isWeb ? undefined : '250, 316'}
             animatedProps={bowtieProps}
             onPress={hasPartTap ? () => handlePart('bowtie') : undefined}
           >
@@ -361,17 +346,16 @@ const MascotSvgWebRig: React.FC<MascotSvgWebRigProps> = ({
 
           <AnimatedG
             testID="rig-eyes-group"
-            originX={250}
-            originY={211.5}
+            origin={isWeb ? undefined : '250, 211.5'}
             animatedProps={eyesProps}
             onPress={hasPartTap ? () => handlePart('eyes') : undefined}
           >
             {showDefaultEyes && (
               <G testID="eyes-default">
-                <AnimatedG testID="rig-eye-left" originX={209} originY={211.5} animatedProps={eyeLeftGroupProps}>
+                <AnimatedG testID="rig-eye-left" origin={isWeb ? undefined : '209, 211.5'} animatedProps={eyeLeftGroupProps}>
                   <AnimatedRect x={195} width={28} rx={14} fill={c.eyes} animatedProps={eyeLeftRectProps} />
                 </AnimatedG>
-                <AnimatedG testID="rig-eye-right" originX={291} originY={211.5} animatedProps={eyeRightGroupProps}>
+                <AnimatedG testID="rig-eye-right" origin={isWeb ? undefined : '291, 211.5'} animatedProps={eyeRightGroupProps}>
                   <AnimatedRect x={277} width={28} rx={14} fill={c.eyes} animatedProps={eyeRightRectProps} />
                 </AnimatedG>
               </G>
@@ -392,12 +376,45 @@ const MascotSvgWebRig: React.FC<MascotSvgWebRigProps> = ({
                 ))}
               </G>
             )}
+
+            {showWinkEyes && (
+              <G testID="eyes-wink">
+                <Rect x={195} y={177} width={28} height={69} rx={14} fill={c.eyes} />
+                <Path d={WINK_EYE_ARC_PATH} fill="none" stroke={c.eyes} strokeWidth={18} strokeLinecap="round" />
+              </G>
+            )}
+
+            {showOopsEyes && (
+              <G testID="eyes-oops" fill="none" stroke={c.eyes} strokeWidth={18} strokeLinecap="round" strokeLinejoin="round">
+                {OOPS_EYE_PATHS.map((d, idx) => (
+                  <Path key={idx} d={d} />
+                ))}
+              </G>
+            )}
           </AnimatedG>
+
+          {resolvedState === 'privacy' && (
+            <G testID="rig-cover-eyes">
+              {COVER_EYES_FILL_PATHS.map((d, idx) => (
+                <Path key={`cf-${idx}`} d={d} fill={c.fill} stroke="none" />
+              ))}
+              {COVER_EYES_STROKE_PATHS.map((d, idx) => (
+                <Path
+                  key={`cs-${idx}`}
+                  d={d}
+                  fill="none"
+                  stroke={c.stroke}
+                  strokeWidth={16.5}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              ))}
+            </G>
+          )}
 
           <AnimatedG
             testID="rig-hat"
-            originX={332}
-            originY={104}
+            origin={isWeb ? undefined : '332, 104'}
             animatedProps={hatProps}
             onPress={hasPartTap ? () => handlePart('hat') : undefined}
           >

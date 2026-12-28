@@ -1,7 +1,6 @@
 import React from 'react';
 import { Keyboard, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
-import { VitoGlassSurface } from '../../../../components/glass';
 import { useTheme } from '../../../../context/ThemeContext';
 import { tokens } from '../../../../theme/tokens';
 import type { useByokSetup } from '../../hooks/useByokSetup';
@@ -30,7 +29,7 @@ const GuideStepRow: React.FC<{
   const { colors } = useTheme();
   return (
     <View style={[styles.guideRow, isLast && { marginBottom: 0 }]}>
-      <View style={[styles.guideNumBadge, { backgroundColor: colors.surf, borderColor: colors.line }]}>
+      <View style={[styles.guideNumBadge, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
         <Text style={[styles.guideNumText, { color: colors.ink }]}>{num}</Text>
       </View>
       <View style={styles.guideTextCol}>
@@ -84,7 +83,7 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
               flex: 1,
               height: 5,
               borderRadius: 3,
-              backgroundColor: n <= stepNum ? colors.ink : colors.line,
+              backgroundColor: n <= stepNum ? colors.ink : colors.hairline,
             }}
           />
         ))}
@@ -92,7 +91,7 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
 
       {/* PASSO 1: Client ID */}
       {!showWebhookStep && s.step === '1' && authSubStep === 1 && (
-        <VitoGlassSurface variant="card" borderRadius={22} style={styles.guideBox}>
+        <View style={[styles.guideBox, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
           <Text style={[styles.guideBoxHeading, { color: colors.ink, fontSize: 18 }]}>
             1. Copie o Client ID
           </Text>
@@ -131,12 +130,12 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
               setAuthSubStep(2);
             }}
           />
-        </VitoGlassSurface>
+        </View>
       )}
 
       {/* PASSO 2: Client Secret */}
       {!showWebhookStep && s.step === '1' && authSubStep === 2 && (
-        <VitoGlassSurface variant="card" borderRadius={22} style={styles.guideBox}>
+        <View style={[styles.guideBox, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
           <TouchableOpacity onPress={() => setAuthSubStep(1)} style={{ marginBottom: 6 }}>
             <Text style={{ fontSize: 13, fontWeight: '600', color: colors.muted }}>← Voltar para Client ID</Text>
           </TouchableOpacity>
@@ -186,12 +185,12 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
               }}
             />
           )}
-        </VitoGlassSurface>
+        </View>
       )}
 
       {/* PASSO 3: Escolher seu banco */}
       {!showWebhookStep && s.step === '2' && (
-        <VitoGlassSurface variant="card" borderRadius={22} style={styles.guideBox}>
+        <View style={[styles.guideBox, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
           <Text style={[styles.guideBoxHeading, { color: colors.ink, fontSize: 18 }]}>
             3. Escolha seu banco
           </Text>
@@ -242,12 +241,12 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
             onPress={() => void s.completeConnectSync(s.connectionItemId)}
           />
           {s.error ? <ErrorText message={s.error} /> : null}
-        </VitoGlassSurface>
+        </View>
       )}
 
       {/* PASSO 4: Finalizar */}
       {!showWebhookStep && s.step === '3' && (
-        <VitoGlassSurface variant="card" borderRadius={22} style={styles.guideBox}>
+        <View style={[styles.guideBox, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
           <Text style={[styles.guideBoxHeading, { color: colors.ink, fontSize: 18 }]}>
             4. Importar saldos
           </Text>
@@ -268,7 +267,7 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
             style={{ marginTop: 8 }}
             onPress={() => setShowWebhookStep(true)}
           />
-        </VitoGlassSurface>
+        </View>
       )}
 
       {/* PASSO 5: Webhook (opcional) */}
@@ -310,6 +309,8 @@ const styles = StyleSheet.create({
   sub: { fontSize: 15, lineHeight: 22, marginTop: 8, marginBottom: 20 },
   vp: { fontSize: 14, lineHeight: 21, marginBottom: 8 },
   guideBox: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 22,
     padding: 14,
     marginBottom: 12,
   },

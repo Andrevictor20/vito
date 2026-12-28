@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import {
+  Platform,
   View,
   TextInput as RNTextInput,
   Text,
@@ -73,6 +74,7 @@ export const TextInput: React.FC<TextInputProps> = ({
         paddingTop: label ? (isFloating ? 18 : 0) : 0,
         paddingBottom: label ? (isFloating ? 4 : 0) : 0,
         minHeight: 24,
+        ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as Record<string, string>) : {}),
       },
       label: {
         position: 'absolute',

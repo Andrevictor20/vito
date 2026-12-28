@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * proto-diff.mjs
- * Harness Playwright de paridade visual (390x844) entre Vito-telas-atualizadas.html
+ * Harness Playwright de paridade visual (390x844) entre Vito — Protótipo reorganizado.html
  * e o app web do Expo (`http://localhost:8081` ou export estático).
  *
  * Uso:
@@ -66,7 +66,7 @@ async function main() {
     })
     const page = await ctx.newPage()
 
-    const protoUrl = `file://${path.join(ROOT, 'docs', 'prototypes', 'Vito-telas-atualizadas.html')}#${opts.screen.replace(/^s-/, '')}`
+    const protoUrl = `file://${path.join(ROOT, 'docs', 'prototypes', 'Vito — Protótipo reorganizado.html')}#${opts.screen.replace(/^s-/, '')}`
     await capture(page, protoUrl, protoPng, async (p) => {
       await p.evaluate((theme) => {
         document.documentElement.setAttribute('data-theme', theme)

@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   ALL_RANDOMIZER_PALETTES,
+  CANONICAL_MASCOT_POSES,
   EXTRA_RANDOM_PALETTES,
   HERO_TAP_SEQUENCE,
   MASCOT_PRESETS,
@@ -13,6 +14,7 @@ import {
   parseMascotSkin,
   pickRandomMascotPreset,
   resolveSkin,
+  toCanonicalMascotPose,
   voiceStateToMascotAnim,
 } from '../mascotPalettes';
 
@@ -143,6 +145,55 @@ describe('Plano 07 — Unified Mascot Rig Mobile', () => {
 
     for (const src of [rigSrc, hookSrc, buildersSrc, vitoSrc, studioSrc]) {
       assert.ok(src.split('\n').length < 500, 'Arquivo excedeu 500 linhas');
+    }
+  });
+
+  test('Plano 08 — 15 poses canônicas, aliases retrocompatíveis e 8 paletas do protótipo', () => {
+    const buildersSrc = fs.readFileSync(path.join(MASCOT_DIR, 'mascotAnimationBuilders.ts'), 'utf8');
+    const fxSvgSrc = fs.readFileSync(path.join(MASCOT_DIR, 'mascotFxSvg.tsx'), 'utf8');
+    const fxSkiaSrc = fs.readFileSync(path.join(MASCOT_DIR, 'mascotFxSkia.native.tsx'), 'utf8');
+    const rigSrc = fs.readFileSync(path.join(MASCOT_DIR, 'MascotVectorRig.tsx'), 'utf8');
+
+    assert.equal(CANONICAL_MASCOT_POSES.length, 15);
+    const expectedPoses = [
+      'idle', 'greet', 'voice', 'speak', 'think',
+      'work', 'celebrate', 'wink', 'sleep', 'alert',
+      'doubt', 'privacy', 'error', 'fly', 'search',
+    ];
+    assert.deepEqual(CANONICAL_MASCOT_POSES.map((p) => p.id), expectedPoses);
+
+    for (const pose of expectedPoses) {
+      assert.equal(
+        buildersSrc.includes(`'${pose}'`),
+        true,
+        `Pose canônica '${pose}' ausente em mascotAnimationBuilders.ts`,
+      );
+    }
+
+    // Retrocompatibilidade de aliases legados
+    assert.equal(toCanonicalMascotPose('happy'), 'celebrate');
+    assert.equal(toCanonicalMascotPose('dance'), 'celebrate');
+    assert.equal(toCanonicalMascotPose('thinking'), 'think');
+    assert.equal(toCanonicalMascotPose('curious'), 'doubt');
+    assert.equal(toCanonicalMascotPose('surprised'), 'alert');
+    assert.equal(toCanonicalMascotPose('sleeping'), 'sleep');
+    assert.equal(toCanonicalMascotPose('gentleman'), 'greet');
+    assert.equal(toCanonicalMascotPose('blink'), 'idle');
+    assert.equal(toCanonicalMascotPose('success'), 'celebrate');
+
+    // Novas camadas visuais e FX
+    assert.equal(rigSrc.includes('eyes-wink'), true);
+    assert.equal(rigSrc.includes('eyes-oops'), true);
+    assert.equal(rigSrc.includes('rig-cover-eyes'), true);
+    for (const fx of ['fx-greet', 'fx-voice', 'fx-speak', 'fx-work', 'fx-doubt', 'fx-privacy', 'fx-wink', 'fx-error', 'fx-fly', 'fx-search']) {
+      assert.equal(fxSvgSrc.includes(fx), true, `FX ${fx} ausente em mascotFxSvg.tsx`);
+    }
+    assert.ok(fxSkiaSrc.includes('MascotExtraFxSkia'));
+
+    // Paridade das 8 paletas do Personalizar meu Vito (vito-mascote-animacoes.html)
+    const protoIds = ['cyber', 'vito', 'noir', 'ocean', 'amethyst', 'coral', 'mint', 'gold'];
+    for (const id of protoIds) {
+      assert.ok(MASCOT_PRESETS.some((p) => p.id === id), `Paleta '${id}' ausente em MASCOT_PRESETS`);
     }
   });
 });

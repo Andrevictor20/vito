@@ -133,19 +133,8 @@ const styles = StyleSheet.create({
     borderRadius: tokens.radii.lg,
     padding: tokens.spacing.xl,
     alignItems: 'center',
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: tokens.colors.outlineVariant,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.1,
-        shadowRadius: 12,
-      },
-      android: {
-        elevation: 4,
-      },
-    }),
   },
   iconContainer: {
     width: 72,

@@ -13,11 +13,9 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { ProtoUiIcon } from '../../icons/ProtoUiIcons';
-import { tokens, v5Radii } from '../../theme/tokens';
-import { getFloatingSurfaceShadow } from '../../theme/surfaces';
+import { tokens } from '../../theme/tokens';
 import { PressableScale, useReduceMotion } from '../../theme/vitoMotion';
 import { useTheme } from '../../context/ThemeContext';
-import { VitoGlassSurface } from '../glass';
 import { useResponsiveLayout } from '../../utils/device/responsiveLayout';
 
 export type HeaderRoundButtonVariant = 'default' | 'primary';
@@ -35,8 +33,7 @@ export interface HeaderRoundButtonProps {
 }
 
 /**
- * Botão circular v5 (.rb) de 44x44px com micro-compressão tátil, sombra flutuante
- * e badge pulsante (badgeRing 2.4s ease-out infinite).
+ * Botão de ícone do header: variante `default` é flat (40×40, sem fundo nem borda).
  */
 export const HeaderRoundButton: React.FC<HeaderRoundButtonProps> = ({
   icon,
@@ -49,7 +46,7 @@ export const HeaderRoundButton: React.FC<HeaderRoundButtonProps> = ({
   badgeCount = 0,
   grouped = false,
 }) => {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const reduceMotion = useReduceMotion();
   const ringAnim = useSharedValue(0);
   const isPri = variant === 'primary';
@@ -81,8 +78,6 @@ export const HeaderRoundButton: React.FC<HeaderRoundButtonProps> = ({
     ],
   }));
 
-  const glassRound = !isPri && !grouped;
-
   return (
     <PressableScale
       onPress={onPress}
@@ -93,30 +88,18 @@ export const HeaderRoundButton: React.FC<HeaderRoundButtonProps> = ({
       testID={testID}
       style={[
         controlStyles.roundBtn,
-        grouped ? controlStyles.roundBtnGrouped : getFloatingSurfaceShadow(isDark),
-        glassRound
-          ? { backgroundColor: 'transparent', borderWidth: 0 }
-          : {
-              backgroundColor: isPri ? colors.ink : 'transparent',
+        grouped ? controlStyles.roundBtnGrouped : null,
+        isPri
+          ? {
+              backgroundColor: colors.ink,
               borderWidth: grouped ? 0 : StyleSheet.hairlineWidth,
-              borderColor: isPri ? colors.ink : colors.glassStroke,
-            },
+              borderColor: colors.ink,
+            }
+          : null,
         disabled && controlStyles.btnDisabled,
       ]}
     >
-      {glassRound ? (
-        <VitoGlassSurface
-          variant="chip"
-          borderRadius={22}
-          style={StyleSheet.absoluteFill}
-        >
-          <View style={controlStyles.roundBtnInner}>
-            <ProtoUiIcon name={icon} size={size} color={colors.ink} />
-          </View>
-        </VitoGlassSurface>
-      ) : (
-        <ProtoUiIcon name={icon} size={size} color={isPri ? colors.bg : colors.ink} />
-      )}
+      <ProtoUiIcon name={icon} size={size} color={isPri ? colors.bg : colors.ink} />
       {badgeCount > 0 && (
         <>
           {!reduceMotion && (
@@ -178,7 +161,7 @@ export const HeaderPill: React.FC<HeaderPillProps> = ({
   variant = 'solid',
   icon,
 }) => {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const ghost = variant === 'ghost';
   const pillInner = (
     <>
@@ -203,13 +186,18 @@ export const HeaderPill: React.FC<HeaderPillProps> = ({
       accessibilityRole="button"
     >
       {ghost ? (
-        <VitoGlassSurface
-          variant="chip"
-          borderRadius={v5Radii.pill}
-          style={[controlStyles.pill, getFloatingSurfaceShadow(isDark)]}
+        <View
+          style={[
+            controlStyles.pill,
+            {
+              backgroundColor: colors.surfaceContainerLow,
+              borderWidth: StyleSheet.hairlineWidth,
+              borderColor: colors.line,
+            },
+          ]}
         >
           {pillInner}
-        </VitoGlassSurface>
+        </View>
       ) : (
         pillInner
       )}
@@ -282,22 +270,19 @@ export const SubScreenHeader: React.FC<SubScreenHeaderProps> = ({
   }
 
   return (
-    <VitoGlassSurface
-      variant="header"
-      borderRadius={0}
-      showBorder={false}
+    <View
       accessibilityRole="header"
       style={[
         controlStyles.sbarWrapper,
         responsiveRow,
         {
           borderBottomWidth: StyleSheet.hairlineWidth,
-          borderBottomColor: colors.glassStroke,
+          borderBottomColor: colors.line,
         },
       ]}
     >
       {headerContent}
-    </VitoGlassSurface>
+    </View>
   );
 };
 
@@ -328,10 +313,9 @@ const controlStyles = StyleSheet.create({
   },
   acts: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 },
   roundBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',

@@ -4,20 +4,35 @@
  * tanto no runtime Hermes/React Native quanto nos testes Node.js/tsx.
  */
 
+export function isWebRuntime(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof document !== 'undefined' &&
+    typeof window.location?.assign === 'function'
+  );
+}
+
 export function getPlatformOS(): 'android' | 'ios' | 'web' {
+  const globalPlatformOS = (globalThis as { Platform?: { OS?: 'android' | 'ios' | 'web' } }).Platform?.OS;
+  if (globalPlatformOS === 'android' || globalPlatformOS === 'ios' || globalPlatformOS === 'web') {
+    return globalPlatformOS;
+  }
+  if (isWebRuntime()) {
+    return 'web';
+  }
   if (typeof navigator !== 'undefined' && navigator.userAgent) {
     const ua = navigator.userAgent.toLowerCase();
     if (ua.includes('android')) return 'android';
     if (ua.includes('iphone') || ua.includes('ipad') || ua.includes('ios')) return 'ios';
-  }
-  if (typeof global !== 'undefined' && (global as any).Platform?.OS) {
-    return (global as any).Platform.OS;
   }
   return 'android';
 }
 
 export function getMobileDeviceName(): string {
   const os = getPlatformOS();
+  if (os === 'web') {
+    return 'Navegador Web (Vito App)';
+  }
   if (os === 'ios') {
     return 'iPhone / iOS (Vito App)';
   }

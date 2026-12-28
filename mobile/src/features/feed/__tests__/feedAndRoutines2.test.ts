@@ -18,25 +18,55 @@ describe('Plano 03 — Feed do Vito e Rotinas 2.0', () => {
     );
   });
 
-  test('mantem arquivos novos do Plano 03 sem TODO, as any ou mais de 500 linhas', () => {
+  test('alinha Feed ao prototipo DS v6 (VitoSheet, VitoSkeleton, 3 secoes, sanitizacao)', () => {
+    const decisionSrc = fs.readFileSync(
+      path.join(MOBILE_SRC, 'features/feed/components/VitoDecisionCard.tsx'),
+      'utf8',
+    );
+    assert.ok(decisionSrc.includes("reminder_worker: 'Lembrete'"));
+    assert.ok(decisionSrc.includes("finance_trigger: 'Finanças'"));
+    assert.ok(decisionSrc.includes("executive_summary_worker: 'Resumo'"));
+    assert.ok(decisionSrc.includes("bot_runner: 'Rotina'"));
+    assert.ok(decisionSrc.includes('deduplicateFeedItems'));
+    assert.ok(decisionSrc.includes('Desfazer'));
+
+    const feedSrc = fs.readFileSync(
+      path.join(MOBILE_SRC, 'features/feed/screens/FeedScreen.tsx'),
+      'utf8',
+    );
+    assert.ok(feedSrc.includes('VitoSkeleton'));
+    assert.ok(feedSrc.includes('Precisa de você'));
+    assert.ok(feedSrc.includes('Em andamento'));
+    assert.ok(feedSrc.includes('Novidades'));
+    assert.ok(feedSrc.includes('Ajustes de notificação'));
+
+    const overlaysSrc = fs.readFileSync(
+      path.join(MOBILE_SRC, 'navigation/MainTabOverlays.tsx'),
+      'utf8',
+    );
+    assert.ok(overlaysSrc.includes('VitoSheet'));
+  });
+
+  test('mantem arquivos novos do Plano 03 sem TODO, as any ou mais de 450 linhas', () => {
     const files = [
       'features/feed/types/feed.ts',
       'features/feed/services/feedApi.ts',
       'features/feed/hooks/useFeed.ts',
       'features/feed/components/FeedCard.tsx',
+      'features/feed/components/VitoDecisionCard.tsx',
       'features/feed/components/FeedPreferencesSheet.tsx',
       'features/feed/screens/FeedScreen.tsx',
-      'features/bots/services/routines2Api.ts',
-      'features/bots/components/RoutineContractCard.tsx',
-      'features/bots/components/RoutineOverviewTab.tsx',
-      'features/bots/components/RoutineConfigTab.tsx',
-      'features/bots/components/RoutineAdjustSheet.tsx',
-      'features/bots/screens/RoutineDetail2Screen.tsx',
+      'features/routines/services/routines2Api.ts',
+      'features/routines/components/RoutineContractCard.tsx',
+      'features/routines/components/RoutineOverviewTab.tsx',
+      'features/routines/components/RoutineConfigTab.tsx',
+      'features/routines/components/RoutineAdjustSheet.tsx',
+      'features/routines/screens/RoutineDetail2Screen.tsx',
     ];
     for (const rel of files) {
       const full = path.join(MOBILE_SRC, rel);
       const content = fs.readFileSync(full, 'utf8');
-      assert.ok(content.split('\n').length <= 500, `${rel} excede 500 linhas`);
+      assert.ok(content.split('\n').length <= 450, `${rel} excede 450 linhas`);
       assert.equal(content.includes('as any'), false, `${rel} contem as any`);
       assert.equal(content.includes('TODO'), false, `${rel} contem TODO`);
     }

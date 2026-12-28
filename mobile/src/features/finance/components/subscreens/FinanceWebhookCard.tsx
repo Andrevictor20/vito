@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, DeviceEventEmitter, StyleSheet, Text, View } from 'react-native';
-import { VitoGlassSurface } from '../../../../components/glass';
 import { VitoSwitch } from '../../../../components/ui/VitoSwitch';
 import { useTheme } from '../../../../context/ThemeContext';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
@@ -220,7 +219,17 @@ export const FinanceWebhookCard: React.FC = () => {
   const enabled = Boolean(cfg?.enabled);
 
   return (
-    <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={localStyles.wrapper}>
+    <View
+      style={[
+        localStyles.wrapper,
+        {
+          borderRadius: v5Radii.card,
+          borderWidth: StyleSheet.hairlineWidth,
+          borderColor: colors.hairline,
+          backgroundColor: colors.bg,
+        },
+      ]}
+    >
       <View style={localStyles.headerRow}>
         <View style={[styles.chip, { backgroundColor: enabled ? colors.greenBg : colors.surface }]}>
           <ProtoUiIcon name="bolt" size={18} color={enabled ? colors.acc : colors.muted} />
@@ -273,12 +282,22 @@ export const FinanceWebhookCard: React.FC = () => {
           disabled={testing || busy}
           accessibilityRole="button"
         >
-          <VitoGlassSurface variant="chip" borderRadius={999} style={localStyles.smallBtn}>
+          <View
+            style={[
+              localStyles.smallBtn,
+              {
+                borderRadius: 999,
+                borderWidth: StyleSheet.hairlineWidth,
+                borderColor: colors.line,
+                backgroundColor: colors.bg,
+              },
+            ]}
+          >
             <ProtoUiIcon name="bolt" size={13} color={colors.ink} />
             <Text style={[localStyles.smallBtnText, { color: colors.ink }]}>
               {testing ? 'Testando...' : 'Testar conexão agora'}
             </Text>
-          </VitoGlassSurface>
+          </View>
         </PressableScale>
         {enabled && cfg && (
           <>
@@ -289,12 +308,22 @@ export const FinanceWebhookCard: React.FC = () => {
             }}
             accessibilityRole="button"
           >
-            <VitoGlassSurface variant="chip" borderRadius={999} style={localStyles.smallBtn}>
+            <View
+              style={[
+                localStyles.smallBtn,
+                {
+                  borderRadius: 999,
+                  borderWidth: StyleSheet.hairlineWidth,
+                  borderColor: colors.line,
+                  backgroundColor: colors.bg,
+                },
+              ]}
+            >
               <ProtoUiIcon name="content-copy" size={13} color={colors.ink} />
               <Text style={[localStyles.smallBtnText, { color: colors.ink }]}>
                 {manualUrlHint ? 'Copiar link de atualização' : 'Copiar link'}
               </Text>
-            </VitoGlassSurface>
+            </View>
           </PressableScale>
           <PressableScale
             onPress={() => {
@@ -304,10 +333,20 @@ export const FinanceWebhookCard: React.FC = () => {
             disabled={busy}
             accessibilityRole="button"
           >
-            <VitoGlassSurface variant="chip" borderRadius={999} style={localStyles.smallBtn}>
+            <View
+              style={[
+                localStyles.smallBtn,
+                {
+                  borderRadius: 999,
+                  borderWidth: StyleSheet.hairlineWidth,
+                  borderColor: colors.line,
+                  backgroundColor: colors.bg,
+                },
+              ]}
+            >
               <ProtoUiIcon name="refresh" size={13} color={colors.ink} />
               <Text style={[localStyles.smallBtnText, { color: colors.ink }]}>Gerar novo link</Text>
-            </VitoGlassSurface>
+            </View>
           </PressableScale>
           </>
         )}
@@ -316,7 +355,7 @@ export const FinanceWebhookCard: React.FC = () => {
       {!!feedback && (
         <Text style={[styles.rowMeta, { color: colors.muted, marginTop: 8 }]}>{feedback}</Text>
       )}
-    </VitoGlassSurface>
+    </View>
   );
 };
 

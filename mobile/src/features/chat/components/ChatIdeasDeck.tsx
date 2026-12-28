@@ -19,7 +19,6 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useTheme } from '../../../context/ThemeContext';
 import { pagerSwipeLockBus } from '../../../services/dataSync';
-import { VitoGlassSurface } from '../../../components/glass';
 import { MOTION_CURVES, hapticFeedback, springs } from '../../../theme/motion';
 import { useReduceMotion } from '../../../theme/vitoMotion';
 import { DeckCardItem, DeckDot } from './ChatIdeasDeckCard';
@@ -234,8 +233,8 @@ export const ChatIdeasDeck: React.FC<ChatIdeasDeckProps> = ({
                 inkColor={colors.ink}
                 mutedColor={colors.muted}
                 bgColor={colors.bg}
-                glassStroke={colors.glassStroke}
-                glassTintChip={colors.glassTintChip}
+                borderColor={colors.line}
+                tagBg={colors.surfaceContainerLow}
                 onUseIdea={onUseIdea}
                 onStepSide={stepBy}
               />
@@ -245,7 +244,16 @@ export const ChatIdeasDeck: React.FC<ChatIdeasDeckProps> = ({
       </GestureDetector>
 
       <Animated.View style={[styles.dotsWrap, heroDeckStyle]} accessibilityElementsHidden>
-        <VitoGlassSurface variant="chip" borderRadius={999} style={styles.dotsPill}>
+        <View
+          style={[
+            styles.dotsPill,
+            {
+              backgroundColor: colors.surfaceContainerLow,
+              borderColor: colors.line,
+              borderWidth: StyleSheet.hairlineWidth,
+            },
+          ]}
+        >
           <View style={styles.dotsRow}>
             {cards.map((card, i) => (
               <DeckDot
@@ -253,13 +261,13 @@ export const ChatIdeasDeck: React.FC<ChatIdeasDeckProps> = ({
                 index={i}
                 active={i === cur}
                 activeColor={colors.ink}
-                inactiveColor={colors.glassStroke}
+                inactiveColor={colors.line}
                 reduceMotion={reduceMotion}
                 onPress={() => animateToModularIndex(i)}
               />
             ))}
           </View>
-        </VitoGlassSurface>
+        </View>
       </Animated.View>
     </View>
   );
@@ -285,6 +293,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   dotsPill: {
+    borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 6,
   },

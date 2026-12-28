@@ -1,7 +1,6 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ProtoRingChart } from '../../../../charts/ProtoRingChart';
-import { VitoGlassSurface } from '../../../../components/glass';
 import { useTheme } from '../../../../context/ThemeContext';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { hapticFeedback } from '../../../../theme/motion';
@@ -215,16 +214,27 @@ export const DailySummarySection: React.FC<DailySummarySectionProps> = ({
           <View style={styles.focusWrap}>
             {effectiveFocusBlocks.length > 0 ? (
               effectiveFocusBlocks.map((b, i) => (
-                <VitoGlassSurface key={i} variant="chip" borderRadius={12} style={styles.focusChip}>
+                <View
+                  key={i}
+                  style={[
+                    styles.focusChip,
+                    { backgroundColor: colors.surfaceContainer, borderColor: colors.hairline },
+                  ]}
+                >
                   <Text style={[styles.focusChipText, { color: colors.ink }]}>{b.label}</Text>
-                </VitoGlassSurface>
+                </View>
               ))
             ) : (
-              <VitoGlassSurface variant="chip" borderRadius={12} style={styles.focusChip}>
+              <View
+                style={[
+                  styles.focusChip,
+                  { backgroundColor: colors.surfaceContainer, borderColor: colors.hairline },
+                ]}
+              >
                 <Text style={[styles.focusChipText, { color: colors.muted }]}>
                   Nenhum bloco livre disponível hoje
                 </Text>
-              </VitoGlassSurface>
+              </View>
             )}
           </View>
         </SummaryCard>
@@ -315,9 +325,14 @@ export const DailySummarySection: React.FC<DailySummarySectionProps> = ({
                 }}
                 accessibilityRole="button"
               >
-                <VitoGlassSurface variant="pill" borderRadius={22} style={styles.secBtn}>
+                <View
+                  style={[
+                    styles.secBtn,
+                    { backgroundColor: colors.surf, borderColor: colors.hairline },
+                  ]}
+                >
                   <Text style={[styles.secBtnText, { color: colors.ink }]}>Ver tarefas</Text>
-                </VitoGlassSurface>
+                </View>
               </PressableScale>
             ) : null}
           </View>
@@ -352,7 +367,12 @@ const styles = StyleSheet.create({
   tlLegendDot: { width: 8, height: 8, borderRadius: 4 },
   tlLegendText: { fontFamily: 'Geist', fontSize: 11.5 },
   focusWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
-  focusChip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 14 },
+  focusChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
   focusChipText: { fontFamily: 'Geist_500Medium', fontSize: 12.5 },
   twoGrid: { flexDirection: 'row', gap: 12 },
   halfCard: { flex: 1, minWidth: 0 },
@@ -368,6 +388,13 @@ const styles = StyleSheet.create({
   btnFull: { width: '100%' },
   priBtn: { width: '100%', height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
   priBtnText: { fontFamily: 'Geist_600SemiBold', fontSize: 14.5 },
-  secBtn: { width: '100%', height: 46, alignItems: 'center', justifyContent: 'center' },
+  secBtn: {
+    width: '100%',
+    height: 46,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   secBtnText: { fontFamily: 'Geist_500Medium', fontSize: 14.5 },
 });

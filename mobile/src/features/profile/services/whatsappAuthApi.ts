@@ -75,8 +75,11 @@ export class WhatsAppAuthApi {
       throw new Error('Resposta de login do WhatsApp incompleta: o servidor não devolveu token e usuário. Tente novamente.');
     }
 
-    if (typeof (this.client as any).setAuthTokens === 'function') {
-      await (this.client as any).setAuthTokens(accessToken, refreshToken, sessionId);
+    const tokenClient = this.client as {
+      setAuthTokens?: (access: string, refresh: string | null, sessionId: string | null) => Promise<void>;
+    };
+    if (typeof tokenClient.setAuthTokens === 'function') {
+      await tokenClient.setAuthTokens(accessToken, refreshToken, sessionId);
     } else {
       await this.client.setToken(accessToken);
     }

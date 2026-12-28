@@ -153,7 +153,132 @@ export function startStateAnimations(
     return;
   }
 
-  if (state === 'happy') {
+  if (state === 'greet') {
+    const startDelay = d(repeat ? 380 : 100);
+    const hold = d(repeat ? 500 : 260);
+    const tail = d(repeat ? 420 : 100);
+    startTrack(v.wholeY, [[-14, d(420), sinEase, startDelay], [0, d(480), sinEase, hold], [0, tail]], repeat);
+    startTrack(v.wholeRotate, [[-5, d(420), stdEase, startDelay], [2, d(420), stdEase], [0, d(380), stdEase, hold], [0, tail]], repeat);
+    startTrack(v.hatX, [[10, d(460), tipEase, startDelay], [0, d(520), stdEase, hold], [0, tail]], repeat);
+    startTrack(v.hatY, [[-30, d(460), tipEase, startDelay], [0, d(520), stdEase, hold], [0, tail]], repeat);
+    startTrack(v.hatRotate, [[-18, d(460), tipEase, startDelay], [0, d(520), stdEase, hold], [0, tail]], repeat);
+    startTrack(v.bowtieScale, [[1.1, d(420), stdEase, startDelay], [1, d(420), stdEase, hold], [1, tail]], repeat);
+    startTrack(v.fxSparkleOpacity, [[0.95, d(380), sinEase, startDelay], [0.45, d(380), sinEase], [0, d(300)]], repeat);
+    return;
+  }
+
+  if (state === 'voice') {
+    startTrack(v.wholeY, [[-18, d(280), sinEase], [0, d(280), sinEase], [-10, d(220), sinEase], [0, d(220), sinEase]]);
+    startTrack(v.hatY, [[-22, d(280), sinEase], [0, d(280), sinEase], [-12, d(220), sinEase], [0, d(220), sinEase]]);
+    startTrack(v.hatRotate, [[-5, d(340), sinEase], [5, d(340), sinEase]]);
+    startTrack(v.bowtieScale, [[1.16, d(280), sinEase], [1, d(280), sinEase]]);
+    startTrack(v.fxSparkleOpacity, [[1, d(240), sinEase], [0.35, d(240), sinEase]]);
+    startTrack(v.fxSparkleScale, [[1.08, d(240), sinEase], [0.92, d(240), sinEase]]);
+    startBlinkLoop(v, 3800, d);
+    return;
+  }
+
+  if (state === 'speak') {
+    startTrack(v.wholeY, [[-12, d(220), sinEase], [0, d(220), sinEase], [-8, d(200), sinEase], [0, d(200), sinEase]]);
+    startTrack(v.wholeRotate, [[-4, d(360), sinEase], [4, d(360), sinEase]]);
+    startTrack(v.hatY, [[-10, d(220), sinEase], [0, d(220), sinEase]]);
+    startTrack(v.hatRotate, [[-5, d(320), sinEase], [5, d(320), sinEase]]);
+    startTrack(v.bowtieScale, [[1.2, d(200), sinEase], [1, d(200), sinEase]]);
+    startTrack(v.bowtieRotate, [[-6, d(220), sinEase], [6, d(220), sinEase]]);
+    startTrack(v.fxSparkleOpacity, [[0.95, d(200), sinEase], [0.35, d(200), sinEase]]);
+    startBlinkLoop(v, 3200, d);
+    return;
+  }
+
+  if (state === 'work') {
+    startTrack(v.wholeY, [[-6, d(140), sinEase], [4, d(140), sinEase]]);
+    startTrack(v.wholeRotate, [[3.5, d(280), sinEase], [1.5, d(280), sinEase]]);
+    startTrack(v.eyesX, [[-14, d(360), stdEase], [14, d(360), stdEase]]);
+    startTrack(v.eyesY, [[6, d(360), stdEase], [6, d(360), stdEase]]);
+    startTrack(v.eyeLeftScaleY, [[0.88, d(180), stdEase], [0.94, d(180), stdEase]]);
+    startTrack(v.eyeRightScaleY, [[0.88, d(180), stdEase], [0.94, d(180), stdEase]]);
+    startTrack(v.hatY, [[-7, d(140), sinEase], [0, d(140), sinEase]]);
+    startTrack(v.hatRotate, [[5, d(160), sinEase], [1, d(160), sinEase]]);
+    startTrack(v.fxDot1Opacity, [[1, d(240), sinEase], [0.3, d(240), sinEase]]);
+    startTrack(v.fxDot2Opacity, [[0.3, d(240), sinEase], [1, d(240), sinEase]]);
+    startTrack(v.fxDot3Opacity, [[1, d(240), sinEase], [0.3, d(240), sinEase]]);
+    return;
+  }
+
+  if (state === 'wink') {
+    const startDelay = d(repeat ? 420 : 80);
+    const hold = d(repeat ? 520 : 280);
+    startTrack(v.wholeY, [[-8, d(260), sinEase, startDelay], [0, d(300), sinEase, hold]], repeat);
+    startTrack(v.wholeRotate, [[-5, d(260), stdEase, startDelay], [0, d(300), stdEase, hold]], repeat);
+    startTrack(v.hatY, [[-16, d(260), tipEase, startDelay], [0, d(320), stdEase, hold]], repeat);
+    startTrack(v.hatRotate, [[-12, d(260), tipEase, startDelay], [0, d(320), stdEase, hold]], repeat);
+    startTrack(v.bowtieScale, [[1.12, d(260), stdEase, startDelay], [1, d(280), stdEase, hold]], repeat);
+    startTrack(v.fxSparkleOpacity, [[1, d(260), stdEase, startDelay], [0, d(320), stdEase, hold]], repeat);
+    startTrack(v.fxSparkleScale, [[1.08, d(260), tipEase, startDelay], [0.85, d(320), stdEase, hold]], repeat);
+    return;
+  }
+
+  if (state === 'doubt') {
+    startTrack(v.wholeRotate, [[-12, d(650), sinEase], [-9, d(650), sinEase]]);
+    startTrack(v.wholeY, [[-6, d(650), sinEase], [0, d(650), sinEase]]);
+    startTrack(v.eyesX, [[-8, d(650), stdEase], [-4, d(650), stdEase]]);
+    startTrack(v.eyesY, [[-6, d(650), stdEase], [-4, d(650), stdEase]]);
+    startTrack(v.eyeLeftScaleY, [[0.78, d(650), stdEase], [0.84, d(650), stdEase]]);
+    startTrack(v.eyeRightScaleY, [[1.08, d(650), stdEase], [1.04, d(650), stdEase]]);
+    startTrack(v.hatX, [[-12, d(650), sinEase], [-9, d(650), sinEase]]);
+    startTrack(v.hatRotate, [[-12, d(650), sinEase], [-8, d(650), sinEase]]);
+    startTrack(v.fxAlertOpacity, [[1, d(600), sinEase], [0.65, d(600), sinEase]]);
+    return;
+  }
+
+  if (state === 'privacy') {
+    startTrack(v.wholeY, [[6, d(1100), sinEase], [2, d(1100), sinEase]]);
+    startTrack(v.wholeRotate, [[1.8, d(1100), sinEase], [-1.8, d(1100), sinEase]]);
+    startTrack(v.hatY, [[-4, d(1100), sinEase], [-1, d(1100), sinEase]]);
+    startTrack(v.hatRotate, [[-5, d(1100), sinEase], [-3, d(1100), sinEase]]);
+    startTrack(v.fxSparkleY, [[-5, d(1000), sinEase], [3, d(1000), sinEase]]);
+    return;
+  }
+
+  if (state === 'error') {
+    startTrack(v.wholeX, [[-14, d(75), stdEase], [14, d(75), stdEase], [-10, d(75), stdEase], [10, d(75), stdEase], [0, d(180), stdEase], [0, d(900)]], repeat);
+    startTrack(v.wholeY, [[12, d(180), stdEase], [12, d(1200)]], repeat);
+    startTrack(v.wholeRotate, [[-5, d(120), stdEase], [3, d(120), stdEase], [-3, d(120), stdEase], [-4, d(1000)]], repeat);
+    startTrack(v.hatX, [[18, d(240), tipEase], [16, d(1120)]], repeat);
+    startTrack(v.hatY, [[-8, d(240), tipEase], [-6, d(1120)]], repeat);
+    startTrack(v.hatRotate, [[26, d(240), tipEase], [22, d(1120)]], repeat);
+    startTrack(v.fxAlertOpacity, [[1, d(180), stdEase], [0.7, d(600), stdEase], [1, d(580), stdEase]], repeat);
+    return;
+  }
+
+  if (state === 'fly') {
+    startTrack(v.wholeY, [[-34, d(460), sinEase], [-14, d(460), sinEase]]);
+    startTrack(v.wholeRotate, [[14, d(460), sinEase], [10, d(460), sinEase]]);
+    startTrack(v.eyesX, [[14, d(460), stdEase], [12, d(460), stdEase]]);
+    startTrack(v.eyesY, [[-6, d(460), stdEase], [-4, d(460), stdEase]]);
+    startTrack(v.hatX, [[-16, d(460), sinEase], [-12, d(460), sinEase]]);
+    startTrack(v.hatY, [[-20, d(460), sinEase], [-6, d(460), sinEase]]);
+    startTrack(v.hatRotate, [[-16, d(460), sinEase], [-12, d(460), sinEase]]);
+    startTrack(v.fxSparkleOpacity, [[0.9, d(300), sinEase], [0.35, d(300), sinEase]]);
+    return;
+  }
+
+  if (state === 'search') {
+    startTrack(v.wholeRotate, [[-6, d(900), sinEase], [6, d(900), sinEase]]);
+    startTrack(v.wholeY, [[4, d(900), sinEase], [0, d(900), sinEase]]);
+    startTrack(v.eyesX, [[-20, d(900), sinEase], [20, d(900), sinEase]]);
+    startTrack(v.eyesY, [[4, d(900), sinEase], [4, d(900), sinEase]]);
+    startTrack(v.eyeLeftScaleY, [[0.82, d(900), stdEase], [0.82, d(900), stdEase]]);
+    startTrack(v.eyeRightScaleY, [[0.82, d(900), stdEase], [0.82, d(900), stdEase]]);
+    startTrack(v.hatX, [[-10, d(900), sinEase], [-6, d(900), sinEase]]);
+    startTrack(v.hatY, [[14, d(900), sinEase], [12, d(900), sinEase]]);
+    startTrack(v.hatRotate, [[-8, d(900), sinEase], [-5, d(900), sinEase]]);
+    startTrack(v.fxSparkleY, [[-8, d(900), sinEase], [8, d(900), sinEase]]);
+    startTrack(v.fxSparkleOpacity, [[1, d(450), sinEase], [0.8, d(450), sinEase]]);
+    return;
+  }
+
+  if (state === 'happy' || state === 'celebrate') {
     startTrack(v.wholeY, [[-18, d(500), sinEase], [0, d(500), sinEase], [-18, d(500), sinEase], [0, d(500), sinEase]]);
     startTrack(v.wholeRotate, [[-1.5, d(500), sinEase], [0, d(500), sinEase], [1.5, d(500), sinEase], [0, d(500), sinEase]]);
     startTrack(v.hatX, [[-2, d(500), sinEase], [0, d(500), sinEase], [2, d(500), sinEase], [0, d(500), sinEase]]);
@@ -167,7 +292,7 @@ export function startStateAnimations(
     return;
   }
 
-  if (state === 'thinking') {
+  if (state === 'thinking' || state === 'think') {
     const startDelay = d(400);
     const hold = d(1500);
     startTrack(v.wholeY, [[-5, d(650), sinEase, startDelay], [0, d(850), sinEase, hold]]);
@@ -206,7 +331,7 @@ export function startStateAnimations(
     return;
   }
 
-  if (state === 'surprised') {
+  if (state === 'surprised' || state === 'alert') {
     const pre = d(600);
     const hold = d(450);
     startTrack(v.wholeY, [[5, d(150), stdEase, d(450)], [-14, d(260)], [0, d(550), stdEase, hold]]);
@@ -222,7 +347,7 @@ export function startStateAnimations(
     return;
   }
 
-  if (state === 'sleeping') {
+  if (state === 'sleeping' || state === 'sleep') {
     startTrack(v.wholeY, [[-4, d(2000), sinEase], [3, d(2000), sinEase]]);
     startTrack(v.hatX, [[-6, d(2000), sinEase], [-8, d(2000), sinEase]]);
     startTrack(v.hatY, [[2, d(2000), sinEase], [6, d(2000), sinEase]]);

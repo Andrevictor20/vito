@@ -1,6 +1,5 @@
 import React, { useEffect } from 'react'
 import {
-  Platform,
   StyleSheet,
   View,
   Text,
@@ -14,7 +13,6 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated'
 import type { DemoScene } from './demoScenes'
-import { VitoGlassSurface } from '../../../components/glass'
 import { useTheme } from '../../../context/ThemeContext'
 import { loginPalette, type LoginPalette } from '../utils/loginPalette'
 import {
@@ -36,7 +34,7 @@ export const DemoActionCard: React.FC<DemoActionCardProps> = ({
   visible = true,
   reduceMotion = false,
 }) => {
-  const { isDark } = useTheme()
+  const { colors, isDark } = useTheme()
   const palette = loginPalette(isDark)
   const card = scene.card
 
@@ -68,7 +66,13 @@ export const DemoActionCard: React.FC<DemoActionCardProps> = ({
   if (card.isCol) {
     return (
       <Animated.View style={[styles.cardWrap, cardAnimStyle]}>
-        <VitoGlassSurface variant="card" borderRadius={18} style={[styles.card, styles.cardCol]}>
+        <View
+          style={[
+            styles.card,
+            styles.cardCol,
+            { backgroundColor: 'transparent', borderTopColor: colors.line, borderBottomColor: colors.line },
+          ]}
+        >
           <Text style={[styles.colHeader, { color: palette.muted }]}>
             {card.title}
           </Text>
@@ -91,14 +95,19 @@ export const DemoActionCard: React.FC<DemoActionCardProps> = ({
               {card.bubbleText}
             </Text>
           </View>
-        </VitoGlassSurface>
+        </View>
       </Animated.View>
     )
   }
 
   return (
     <Animated.View style={[styles.cardWrap, cardAnimStyle]}>
-      <VitoGlassSurface variant="card" borderRadius={18} style={styles.card}>
+      <View
+        style={[
+          styles.card,
+          { backgroundColor: 'transparent', borderTopColor: colors.line, borderBottomColor: colors.line },
+        ]}
+      >
         <View
           style={[
             styles.chip,
@@ -128,7 +137,7 @@ export const DemoActionCard: React.FC<DemoActionCardProps> = ({
         <View style={styles.trailing}>
           {renderTrailing(card, palette)}
         </View>
-      </VitoGlassSurface>
+      </View>
     </Animated.View>
   )
 }
@@ -221,22 +230,14 @@ const styles = StyleSheet.create({
     width: '100%',
   } as ViewStyle,
   card: {
-    borderRadius: 18,
-    paddingHorizontal: 14,
     paddingVertical: 12,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     width: '100%',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000000',
-        shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.06,
-        shadowRadius: 20,
-      },
-      default: {},
-    }),
+    backgroundColor: 'transparent',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   } as ViewStyle,
   cardCol: {
     flexDirection: 'column',

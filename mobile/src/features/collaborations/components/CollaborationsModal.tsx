@@ -11,12 +11,15 @@ import {
   Text,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { buildPublicSpaceUrl } from '../../../config/publicUrl';
 import { useTheme } from '../../../context/ThemeContext';
-import { LiquidSegmentedControl } from '../../../components/glass';
+import { VitoOrgControl } from '../../../components/ui/VitoOrgControl';
+import { VitoArea } from '../../../components/ui/VitoArea';
+import { VitoToast } from '../../../components/ui/VitoToast';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { ActiveCollaborationsTab } from './ActiveCollaborationsTab';
 import { ConnectionTierSheet } from './ConnectionTierSheet';
@@ -61,6 +64,8 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
 }) => {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const { width: winWidth } = useWindowDimensions();
+  const webOverlayWidth = Math.min(winWidth, 520);
   const [tab, setTab] = useState<'active' | 'network'>('active');
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -257,16 +262,16 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
     setNegotiatingConn(acceptedConns[0]);
   };
 
-  return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <View style={[styles.container, { backgroundColor: colors.page }]}>
+  const content = (
+      <VitoArea visible={visible} onBack={onClose} style={{ backgroundColor: colors.bg, width: Platform.OS === 'web' ? webOverlayWidth : '100%', alignSelf: 'center', flex: 1 }}>
+      <View style={[styles.container, { backgroundColor: colors.bg }]}>
         <View style={[styles.header, { paddingTop: topPad }]}>
           <TouchableOpacity
             onPress={onClose}
             accessibilityLabel="Voltar"
-            style={[styles.roundBtn, { backgroundColor: colors.bg, borderColor: colors.line }]}
+            style={styles.roundBtn}
           >
-            <ProtoUiIcon name="arrow-back" size={19} color={colors.ink} />
+            <ProtoUiIcon name="arrow-back" size={20} color={colors.ink} />
           </TouchableOpacity>
           <View style={styles.headerLeft}>
             <Text style={[styles.title, { color: colors.ink }]}>Colaborações</Text>
@@ -275,7 +280,7 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
             <TouchableOpacity
               onPress={() => setMyLinkVisible(true)}
               activeOpacity={0.85}
-              style={[styles.linkBtn, { backgroundColor: colors.bg, borderColor: colors.line }]}
+              style={styles.linkBtn}
               accessibilityLabel="Configurar Meu link"
             >
               <ProtoUiIcon name="link" size={14} color={colors.ink} />
@@ -285,29 +290,32 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
         </View>
 
         <View style={{ paddingHorizontal: 16, marginBottom: 10 }}>
-          <LiquidSegmentedControl
+          <VitoOrgControl
+            variant="segmented"
             value={tab}
-            onChange={(id) => setTab(id as 'active' | 'network')}
+            onChange={(id) => setTab(id)}
             options={[
               {
-                id: 'active',
-                label: 'Ativas',
-                badge: activeSpaces.length + negotiations.length > 0 ? activeSpaces.length + negotiations.length : undefined,
+                key: 'active',
+                label:
+                  activeSpaces.length + negotiations.length > 0
+                    ? `Ativas · ${activeSpaces.length + negotiations.length}`
+                    : 'Ativas',
               },
               {
-                id: 'network',
-                label: 'Rede',
-                badge: pendingIncoming.length > 0 ? pendingIncoming.length : undefined,
+                key: 'network',
+                label: pendingIncoming.length > 0 ? `Rede · ${pendingIncoming.length}` : 'Rede',
               },
             ]}
           />
         </View>
 
-        {toast && (
-          <View style={[styles.toast, { backgroundColor: colors.ink }]}>
-            <Text style={[styles.toastText, { color: colors.bg }]}>{toast}</Text>
-          </View>
-        )}
+        <VitoToast
+          visible={Boolean(toast)}
+          message={toast ?? ''}
+          onDismiss={() => setToast(null)}
+          style={{ position: 'absolute', left: 16, right: 16, bottom: Math.max(insets.bottom + 16, 20), zIndex: 50 }}
+        />
 
         {loading ? (
           <ActivityIndicator color={colors.ink} style={styles.loader} />
@@ -393,13 +401,28 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
         onRemove={(id) => void handleRemoveConn(id)}
         onBlock={(id) => void handleRespond(id, 'block')}
       />
-      <StartNegotiationSheet
-        visible={negotiatingConn !== null}
-        connection={negotiatingConn}
-        connections={acceptedConns}
-        onClose={() => setNegotiatingConn(null)}
-        onStart={handleStartNeg}
-      />
+        <StartNegotiationSheet
+          visible={negotiatingConn !== null}
+          connection={negotiatingConn}
+          connections={acceptedConns}
+          onClose={() => setNegotiatingConn(null)}
+          onStart={handleStartNeg}
+        />
+      </VitoArea>
+  );
+
+  if (Platform.OS === 'web') {
+    if (!visible) return null;
+    return (
+      <View style={styles.webOverlay}>
+        {content}
+      </View>
+    );
+  }
+
+  return (
+    <Modal visible={visible} transparent animationType="none" statusBarTranslucent onRequestClose={onClose}>
+      {content}
     </Modal>
   );
 };

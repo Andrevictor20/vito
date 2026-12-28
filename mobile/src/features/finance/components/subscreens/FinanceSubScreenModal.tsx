@@ -8,13 +8,13 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AmbientGlassWash } from '../../../../components/glass';
 import { HeaderRoundButton } from '../../../../components/common/Header';
 import { tokens } from '../../../../theme/tokens';
 import { useTheme } from '../../../../context/ThemeContext';
 import { pagerSwipeLockBus } from '../../../../services/dataSync';
 import { resolveModalBottomInset, resolveModalTopInset } from '../../../../utils/device/safeArea';
 import { SectionTransition } from '../../../../components/common/SectionTransition';
+import { VitoArea } from '../../../../components/ui/VitoArea';
 import { useReduceMotion } from '../../../../theme/useReduceMotion';
 import type {
   FinanceAccount,
@@ -189,6 +189,7 @@ export const FinanceSubScreenModal: React.FC<FinanceSubScreenModalProps> = ({
         reduceMotion={reduceMotion}
         onExited={handleTransitionExited}
       >
+        <VitoArea visible={visible} onBack={onClose} style={{ backgroundColor: colors.bg }}>
         <View
           style={[
             styles.container,
@@ -198,7 +199,6 @@ export const FinanceSubScreenModal: React.FC<FinanceSubScreenModalProps> = ({
             },
           ]}
         >
-        <AmbientGlassWash />
         {/* Header padrão sbar: botão voltar circular, título/subtítulo e botão circular primário Spark */}
         <View style={styles.sbar}>
           <HeaderRoundButton
@@ -325,6 +325,7 @@ export const FinanceSubScreenModal: React.FC<FinanceSubScreenModalProps> = ({
           )}
         </ScrollView>
         </View>
+        </VitoArea>
       </SectionTransition>
     </Modal>
   );

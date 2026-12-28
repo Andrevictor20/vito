@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
-import { tokens, v6Radii } from '../../../theme/tokens';
+import { tokens } from '../../../theme/tokens';
 import type { AIProviderKey, UserAIProvider } from '../../../types/aiProviders';
 import { summarizeOwnProviders } from '../../../services/ai/aiProviderCatalog';
 import { AiProviderLogoStack } from './ai/AiProviderLogo';
@@ -29,7 +29,7 @@ export const AiSection: React.FC<AiSectionProps> = ({
   return (
     <>
       <Text style={[styles.lbl, { color: colors.muted }]}>Inteligência artificial</Text>
-      <View style={[styles.lst, { backgroundColor: colors.surfaceContainerLow }]}>
+      <View style={styles.lst}>
         <TouchableOpacity
           style={styles.li}
           onPress={onPressProviders}
@@ -37,7 +37,7 @@ export const AiSection: React.FC<AiSectionProps> = ({
           accessibilityLabel="Provedores de IA"
         >
           <View style={styles.stackBox}>
-            <AiProviderLogoStack providerKeys={activeKeys} borderColor={colors.surfaceContainerLow} />
+            <AiProviderLogoStack providerKeys={activeKeys} borderColor={colors.bg} />
           </View>
           <View style={styles.textCol}>
             <Text style={[styles.liTitle, { color: colors.ink }]}>Provedores de IA</Text>
@@ -48,7 +48,7 @@ export const AiSection: React.FC<AiSectionProps> = ({
           <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
         </TouchableOpacity>
 
-        <View style={[styles.divider, { backgroundColor: colors.line }]} />
+        <View style={[styles.divider, { backgroundColor: colors.hairline }]} />
 
         <TouchableOpacity
           style={styles.li}
@@ -83,16 +83,15 @@ const styles = StyleSheet.create({
     marginHorizontal: 4,
   },
   lst: {
-    borderRadius: v6Radii.lg,
-    overflow: 'hidden',
+    backgroundColor: 'transparent',
   },
   li: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
-    paddingHorizontal: 16,
-    paddingVertical: 13,
-    minHeight: 56,
+    paddingHorizontal: 0,
+    paddingVertical: 14,
+    minHeight: 60,
   },
   stackBox: {
     minWidth: 24,
@@ -118,6 +117,6 @@ const styles = StyleSheet.create({
   },
   divider: {
     height: StyleSheet.hairlineWidth,
-    marginLeft: 54,
+    marginLeft: 38,
   },
 });

@@ -20,7 +20,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { StatusBar } from 'expo-status-bar';
 import { SubScreenHeader, HeaderRoundButton } from '../../../components/common/Header';
-import { AmbientGlassWash, LiquidSegmentedControl } from '../../../components/glass';
+import { VitoOrgControl } from '../../../components/ui/VitoOrgControl';
 import { tokens } from '../../../theme/tokens';
 import { useTheme } from '../../../context/ThemeContext';
 import { getCenteredContentStyle, useResponsiveLayout } from '../../../utils/device/responsiveLayout';
@@ -50,10 +50,10 @@ interface ExecutiveSummariesHubViewProps {
 
 type SummaryHorizon = 'daily' | 'weekly' | 'monthly';
 
-const HORIZON_OPTIONS: readonly { id: SummaryHorizon; label: string }[] = [
-  { id: 'daily', label: 'Diário' },
-  { id: 'weekly', label: 'Semanal' },
-  { id: 'monthly', label: 'Mensal' },
+const HORIZON_OPTIONS: readonly { key: SummaryHorizon; label: string }[] = [
+  { key: 'daily', label: 'Diário' },
+  { key: 'weekly', label: 'Semanal' },
+  { key: 'monthly', label: 'Mensal' },
 ];
 
 export const ExecutiveSummariesHubView: React.FC<ExecutiveSummariesHubViewProps> = ({
@@ -213,7 +213,6 @@ export const ExecutiveSummariesHubView: React.FC<ExecutiveSummariesHubViewProps>
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.bg }]}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
-      <AmbientGlassWash />
 
       <SubScreenHeader
         title="Resumos"
@@ -230,13 +229,13 @@ export const ExecutiveSummariesHubView: React.FC<ExecutiveSummariesHubViewProps>
         }
       />
 
-      {/* Segmented Control Liquid Glass ("Diário", "Semanal", "Mensal") */}
+      {/* Segmented Control DS v6 ("Diário", "Semanal", "Mensal") */}
       <View style={[styles.segWrapper, getCenteredContentStyle(layout)]}>
-        <LiquidSegmentedControl
+        <VitoOrgControl
+          variant="segmented"
           options={HORIZON_OPTIONS}
           value={horizon}
-          onChange={(id) => setHorizon(id as SummaryHorizon)}
-          testID="resumos-segmented"
+          onChange={(key) => setHorizon(key as SummaryHorizon)}
         />
       </View>
 

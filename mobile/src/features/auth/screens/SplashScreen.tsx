@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import {
   AccessibilityInfo,
+  Platform,
   StyleSheet,
   View,
   type TextStyle,
@@ -58,12 +59,18 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
   autoDismiss = false,
   durationMs = SPLASH_OUT_DELAY_MS,
 }) => {
-  const { colors, isDark } = useTheme()
+  const { colors } = useTheme()
   const palette = {
     bg: colors.bg,
     ink: colors.ink,
     line: colors.line,
   }
+  const isWebOAuthCallback =
+    Platform.OS === 'web' &&
+    typeof window !== 'undefined' &&
+    window.location.pathname.includes('/oauth/callback')
+  const effectiveDurationMs = isWebOAuthCallback ? Math.min(durationMs, 180) : durationMs
+  const effectiveOutMs = isWebOAuthCallback ? 150 : SPLASH_OUT_MS
   const [reduceMotion, setReduceMotion] = useState(false)
 
   const mascotOpacity = useSharedValue(0)
@@ -137,20 +144,20 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
     if (autoDismiss && onFinish) {
       dismissTimer = setTimeout(() => {
         containerOpacity.value = withTiming(0, {
-          duration: SPLASH_OUT_MS,
+          duration: effectiveOutMs,
           easing: Easing.in(Easing.cubic),
         })
         containerScale.value = withTiming(
           SPLASH_OUT_SCALE,
           {
-            duration: SPLASH_OUT_MS,
+            duration: effectiveOutMs,
             easing: Easing.in(Easing.cubic),
           },
           (finished) => {
             if (finished) scheduleOnRN(onFinish)
           },
         )
-      }, Math.max(0, durationMs))
+      }, Math.max(0, effectiveDurationMs))
     }
 
     return () => {
@@ -168,7 +175,8 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
   }, [
     reduceMotion,
     autoDismiss,
-    durationMs,
+    effectiveDurationMs,
+    effectiveOutMs,
     onFinish,
     mascotOpacity,
     mascotScale,

@@ -11,12 +11,13 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { HeaderRoundButton, SubScreenHeader } from '../../../components/common/Header';
-import { AmbientGlassWash, LiquidSegmentedControl, VitoGlassSurface } from '../../../components/glass';
+import { VitoOrgControl } from '../../../components/ui/VitoOrgControl';
 import { VitoSheet } from '../../../components/ui/VitoSheet';
 import { useTheme } from '../../../context/ThemeContext';
 import { getCenteredContentStyle, useResponsiveLayout } from '../../../utils/device/responsiveLayout';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { api } from '../../../services/api';
+import { v6Radii } from '../../../theme/tokens';
 import { PressableScale } from '../../../theme/vitoMotion';
 import { MemoriesApi, MemoriesResponse } from '../services/memoriesApi';
 
@@ -46,6 +47,12 @@ const MEMORY_CATEGORY_MAP: Record<string, string> = {
   PRODUCTIVITY: 'Produtividade',
   CALENDAR: 'Agenda',
   TASKS: 'Tarefas',
+  TASK: 'Tarefa',
+  SCHEDULE: 'Agenda',
+  REQUEST: 'Pedido',
+  SCHEDULE_REQUEST: 'Pedido de agenda',
+  MEETING_SCHEDULING: 'Agendamento de reunião',
+  INTEGRATION_STATUS: 'Status da integração',
 };
 
 const MEMORY_CHANNEL_MAP: Record<string, string> = {
@@ -66,6 +73,24 @@ function formatMemoryCategory(raw?: string): string {
   if (MEMORY_CATEGORY_MAP[upper]) return MEMORY_CATEGORY_MAP[upper];
   const spaced = clean.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
   return spaced.charAt(0).toUpperCase() + spaced.slice(1).toLowerCase();
+}
+
+const MEMORY_TITLE_MAP: Record<string, string> = {
+  'meeting scheduling': 'Agendamento de reunião',
+  'integration status': 'Status da integração',
+  task: 'Tarefa',
+  schedule: 'Agenda',
+  request: 'Pedido',
+  'schedule request': 'Pedido de agenda',
+};
+
+function formatMemoryTitle(raw?: string): string {
+  const clean = (raw || '').trim();
+  if (!clean) return 'Memória';
+  const mapped = MEMORY_TITLE_MAP[clean.toLowerCase()];
+  if (mapped) return mapped;
+  if (clean.includes('_')) return formatMemoryCategory(clean);
+  return clean;
 }
 
 function formatMemoryChannel(raw?: string): string {
@@ -186,7 +211,6 @@ export const MemoryScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
-      <AmbientGlassWash />
       <SubScreenHeader
         title="Memória do Vito"
         subtitle="O que o Vito sabe sobre mim"
@@ -203,57 +227,42 @@ export const MemoryScreen: React.FC = () => {
       />
 
       <View style={[styles.segWrap, getCenteredContentStyle(layout)]}>
-        <TouchableOpacity
-          accessibilityRole="button"
-          onPress={() => (navigation as any).navigate('vitoMemory')}
-          style={{
-            marginBottom: 10,
-            paddingHorizontal: 14,
-            paddingVertical: 10,
-            borderRadius: 14,
-            borderWidth: StyleSheet.hairlineWidth,
-            borderColor: colors.line,
-            backgroundColor: colors.surf,
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}
-        >
-          <Text style={{ color: colors.ink, fontSize: 13, fontWeight: '600' }}>
-            Regras aprendidas & O que o Vito fez
-          </Text>
-          <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
-        </TouchableOpacity>
-        <TouchableOpacity
-          accessibilityRole="button"
-          onPress={() => (navigation as unknown as { navigate: (r: string) => void }).navigate('mcpAccess')}
-          style={{
-            marginBottom: 10,
-            paddingHorizontal: 14,
-            paddingVertical: 10,
-            borderRadius: 14,
-            borderWidth: StyleSheet.hairlineWidth,
-            borderColor: colors.line,
-            backgroundColor: colors.surf,
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}
-        >
-          <Text style={{ color: colors.ink, fontSize: 13, fontWeight: '600' }}>
-            Conexões de Agentes (MCP)
-          </Text>
-          <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
-        </TouchableOpacity>
-        <LiquidSegmentedControl
-          size="sm"
-          value={tab}
-          onChange={(id) => setTab(id as MemTab)}
+        <View style={styles.linksGroup}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Regras aprendidas e o que o Vito fez"
+            onPress={() => (navigation as unknown as { navigate: (r: string) => void }).navigate('vitoMemory')}
+            style={styles.linkRow}
+            activeOpacity={0.7}
+          >
+            <Text style={[styles.linkText, { color: colors.ink }]}>
+              Regras aprendidas & O que o Vito fez
+            </Text>
+            <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
+          </TouchableOpacity>
+          <View style={[styles.divider, { backgroundColor: colors.hairline }]} />
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Conexões de Agentes (MCP)"
+            onPress={() => (navigation as unknown as { navigate: (r: string) => void }).navigate('mcpAccess')}
+            style={styles.linkRow}
+            activeOpacity={0.7}
+          >
+            <Text style={[styles.linkText, { color: colors.ink }]}>
+              Conexões de Agentes (MCP)
+            </Text>
+            <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
+          </TouchableOpacity>
+        </View>
+        <VitoOrgControl<MemTab>
+          variant="segmented"
           options={[
-            { id: 'themes', label: `Temas (${data.themes.length})` },
-            { id: 'episodes', label: `Episódios (${data.episodes.length})` },
-            { id: 'facts', label: `Fatos (${data.facts.length})` },
+            { key: 'themes', label: 'Temas' },
+            { key: 'episodes', label: 'Episódios' },
+            { key: 'facts', label: 'Fatos' },
           ]}
+          value={tab}
+          onChange={setTab}
         />
       </View>
 
@@ -267,24 +276,25 @@ export const MemoryScreen: React.FC = () => {
             </Text>
           ) : (
             data.themes.map((t) => (
-              <VitoGlassSurface key={t.id} variant="card" borderRadius={20} style={styles.card}>
+              <View key={t.id} style={[styles.card, { borderBottomColor: colors.hairline }]}>
                 <View style={styles.cardHd}>
                   <Text style={[styles.cardTitle, { color: colors.ink }]}>
-                    {t.theme_title?.includes('_')
-                      ? formatMemoryCategory(t.theme_title)
-                      : t.theme_title}
+                    {formatMemoryTitle(t.theme_title)}
                   </Text>
-                  <TouchableOpacity onPress={() => handleDeleteTheme(t.theme_slug)} hitSlop={8}>
+                  <TouchableOpacity
+                    onPress={() => handleDeleteTheme(t.theme_slug)}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remover tema ${t.theme_title}`}
+                  >
                     <ProtoUiIcon name="delete-outline" size={20} color={colors.muted} />
                   </TouchableOpacity>
                 </View>
                 <Text style={[styles.cardBody, { color: colors.muted }]}>{t.consolidated_summary}</Text>
-                <VitoGlassSurface variant="chip" borderRadius={999} style={styles.pill}>
-                  <Text style={[styles.pillText, { color: colors.ink }]}>
-                    {t.fact_count} fatos · {t.episode_count} episódios
-                  </Text>
-                </VitoGlassSurface>
-              </VitoGlassSurface>
+                <Text style={[styles.pillText, { color: colors.muted }]}>
+                  {t.fact_count} {t.fact_count === 1 ? 'fato' : 'fatos'} · {t.episode_count} {t.episode_count === 1 ? 'episódio' : 'episódios'}
+                </Text>
+              </View>
             ))
           )
         ) : tab === 'episodes' ? (
@@ -294,27 +304,30 @@ export const MemoryScreen: React.FC = () => {
             </Text>
           ) : (
             data.episodes.map((ep) => (
-              <VitoGlassSurface key={ep.id} variant="card" borderRadius={20} style={styles.card}>
+              <View key={ep.id} style={[styles.card, { borderBottomColor: colors.hairline }]}>
                 <View style={styles.cardHd}>
                   <Text style={[styles.cardTitle, { color: colors.ink }]}>
-                    {ep.title?.includes('_') ? formatMemoryCategory(ep.title) : ep.title}
+                    {formatMemoryTitle(ep.title)}
                   </Text>
-                  <TouchableOpacity onPress={() => handleDeleteEpisode(ep.id)} hitSlop={8}>
+                  <TouchableOpacity
+                    onPress={() => handleDeleteEpisode(ep.id)}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remover episódio ${ep.title}`}
+                  >
                     <ProtoUiIcon name="delete-outline" size={20} color={colors.muted} />
                   </TouchableOpacity>
                 </View>
                 <Text style={[styles.cardBody, { color: colors.muted }]}>{ep.narrative_summary}</Text>
                 <View style={styles.metaRow}>
-                  <VitoGlassSurface variant="chip" borderRadius={999} style={styles.pill}>
-                    <Text style={[styles.pillText, { color: colors.ink }]}>
-                      Canal: {formatMemoryChannel(ep.channel)}
-                    </Text>
-                  </VitoGlassSurface>
-                  <VitoGlassSurface variant="chip" borderRadius={999} style={styles.pill}>
-                    <Text style={[styles.pillText, { color: colors.ink }]}>Importância: {ep.importance}/5</Text>
-                  </VitoGlassSurface>
+                  <Text style={[styles.pillText, { color: colors.muted }]}>
+                    Canal: {formatMemoryChannel(ep.channel)}
+                  </Text>
+                  <Text style={[styles.pillText, { color: colors.muted }]}>
+                    Importância: {ep.importance}/5
+                  </Text>
                 </View>
-              </VitoGlassSurface>
+              </View>
             ))
           )
         ) : data.facts.length === 0 ? (
@@ -323,17 +336,22 @@ export const MemoryScreen: React.FC = () => {
           </Text>
         ) : (
           data.facts.map((f) => (
-            <VitoGlassSurface key={f.id} variant="card" borderRadius={20} style={styles.factCard}>
+            <View key={f.id} style={[styles.factCard, { borderBottomColor: colors.hairline }]}>
               <View style={styles.factCol}>
                 <Text style={[styles.factCat, { color: colors.blue }]}>
                   {formatMemoryCategory(f.category)}
                 </Text>
                 <Text style={[styles.factText, { color: colors.ink }]}>{f.content}</Text>
               </View>
-              <TouchableOpacity onPress={() => handleDeleteFact(f.id)} hitSlop={8}>
+              <TouchableOpacity
+                onPress={() => handleDeleteFact(f.id)}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={`Remover fato ${f.content}`}
+              >
                 <ProtoUiIcon name="delete-outline" size={20} color={colors.muted} />
               </TouchableOpacity>
-            </VitoGlassSurface>
+            </View>
           ))
         )}
       </ScrollView>
@@ -347,7 +365,7 @@ export const MemoryScreen: React.FC = () => {
         <View style={styles.sheetBody}>
           <Text style={[styles.fieldLabel, { color: colors.ink }]}>Categoria</Text>
           <TextInput
-            style={[styles.input, { backgroundColor: colors.surf, borderColor: colors.line, color: colors.ink }]}
+            style={[styles.input, { backgroundColor: 'transparent', borderColor: colors.hairline, color: colors.ink }]}
             value={factCat}
             onChangeText={setFactCat}
           />
@@ -355,7 +373,7 @@ export const MemoryScreen: React.FC = () => {
             O que o Vito deve lembrar?
           </Text>
           <TextInput
-            style={[styles.input, { backgroundColor: colors.surf, borderColor: colors.line, color: colors.ink }]}
+            style={[styles.input, { backgroundColor: 'transparent', borderColor: colors.hairline, color: colors.ink }]}
             value={factText}
             onChangeText={setFactText}
             placeholder="Ex.: Não marcar reuniões às sextas depois das 16h"
@@ -382,25 +400,28 @@ export const MemoryScreen: React.FC = () => {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, position: 'relative' },
-  segWrap: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 4 },
-  content: { padding: 20, paddingBottom: 60, gap: 10 },
-  card: { padding: 16, gap: 8 },
+  segWrap: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 4, gap: 12 },
+  linksGroup: { backgroundColor: 'transparent' },
+  linkRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 0, paddingVertical: 14, minHeight: 52 },
+  linkText: { fontFamily: 'Geist_500Medium', fontSize: 14, fontWeight: '500' },
+  divider: { height: StyleSheet.hairlineWidth, marginLeft: 0 },
+  content: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 60 },
+  card: { paddingHorizontal: 0, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, gap: 8 },
   cardHd: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
-  cardTitle: { flex: 1, fontFamily: 'Geist_600SemiBold', fontSize: 15 },
+  cardTitle: { flex: 1, fontFamily: 'Geist_500Medium', fontSize: 15, fontWeight: '500' },
   cardBody: { fontFamily: 'Geist', fontSize: 13.5, lineHeight: 19 },
-  metaRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  pill: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4 },
+  metaRow: { flexDirection: 'row', gap: 12, flexWrap: 'wrap' },
   pillText: { fontFamily: 'Geist_500Medium', fontSize: 12 },
-  factCard: { padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  factCard: { paddingHorizontal: 0, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', gap: 12 },
   factCol: { flex: 1, gap: 3 },
-  factCat: { fontFamily: 'Geist_600SemiBold', fontSize: 11.5 },
+  factCat: { fontFamily: 'Geist_500Medium', fontSize: 11.5 },
   factText: { fontFamily: 'Geist', fontSize: 14, fontWeight: '500', lineHeight: 19 },
-  empty: { textAlign: 'center', marginTop: 32, fontSize: 14 },
+  empty: { fontFamily: 'Geist', textAlign: 'center', marginTop: 32, fontSize: 14 },
   sheetBody: { paddingHorizontal: 20, paddingBottom: 24 },
-  fieldLabel: { fontFamily: 'Geist_600SemiBold', fontSize: 12.5, marginBottom: 6 },
-  input: { height: 46, borderRadius: 14, borderWidth: 1, paddingHorizontal: 14, fontSize: 14.5 },
-  saveBtn: { height: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center', marginTop: 16 },
-  saveBtnText: { fontFamily: 'Geist_600SemiBold', fontSize: 14.5 },
-  toast: { position: 'absolute', bottom: 24, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 999 },
-  toastText: { fontFamily: 'Geist_600SemiBold', fontSize: 13 },
+  fieldLabel: { fontFamily: 'Geist_500Medium', fontSize: 12.5, marginBottom: 6 },
+  input: { height: 46, borderRadius: v6Radii.md, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 14, fontSize: 14.5 },
+  saveBtn: { height: 46, borderRadius: v6Radii.pill, alignItems: 'center', justifyContent: 'center', marginTop: 16 },
+  saveBtnText: { fontFamily: 'Geist_500Medium', fontSize: 14.5 },
+  toast: { position: 'absolute', bottom: 24, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 10, borderRadius: v6Radii.pill },
+  toastText: { fontFamily: 'Geist_500Medium', fontSize: 13 },
 });

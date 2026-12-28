@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { secureStorage } from '../secureStore';
 import { isAbortLike } from '../../utils/network/requestTimeout';
@@ -285,7 +286,7 @@ export class ApiClient {
     if (this.token) {
       headers['Authorization'] = `Bearer ${this.token}`;
     }
-    if (this.sessionId) {
+    if (this.sessionId && Platform.OS !== 'web') {
       headers['X-Session-ID'] = this.sessionId;
     }
 

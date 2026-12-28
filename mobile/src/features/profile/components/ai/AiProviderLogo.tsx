@@ -70,7 +70,7 @@ export const AiProviderLogoStack: React.FC<AiProviderLogoStackProps> = ({
   if (unique.length === 0) unique.push('srv');
   return (
     <View style={styles.stackRow}>
-      {unique.map((k, idx) => (
+      {unique.map((k) => (
         <View
           key={k}
           style={[
@@ -78,14 +78,12 @@ export const AiProviderLogoStack: React.FC<AiProviderLogoStackProps> = ({
             {
               width: size,
               height: size,
-              borderRadius: size * 0.28,
+              borderRadius: Math.round(size * 0.28),
               borderColor,
-              marginLeft: idx === 0 ? 0 : -Math.round(size * 0.28),
-              zIndex: unique.length - idx,
             },
           ]}
         >
-          <AiProviderLogo providerKey={k} size={size - 2} />
+          <AiProviderLogo providerKey={k} size={Math.max(16, size - 2)} />
         </View>
       ))}
     </View>
@@ -101,9 +99,10 @@ const styles = StyleSheet.create({
   stackRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 6,
   },
   stackItem: {
-    borderWidth: 1.5,
+    borderWidth: 1,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',

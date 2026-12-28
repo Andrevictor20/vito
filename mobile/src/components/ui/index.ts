@@ -11,6 +11,13 @@ export { VitoToast, type VitoToastProps } from './VitoToast';
 export { VitoDialog, type VitoDialogProps } from './VitoDialog';
 export { VitoSheet, type VitoSheetProps } from './VitoSheet';
 export { VitoSwitch } from './VitoSwitch';
+export { VitoSwipeRow, type VitoSwipeRowProps } from './VitoSwipeRow';
+export {
+  VitoMorphLoading,
+  VitoWavyBar,
+  type VitoMorphLoadingProps,
+  type VitoWavyBarProps,
+} from './VitoMorphLoading';
 export { Button } from './Button';
 export { TextInput } from './TextInput';
 export { ConfirmDeleteModal } from './ConfirmDeleteModal';

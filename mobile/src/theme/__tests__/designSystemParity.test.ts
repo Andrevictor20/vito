@@ -11,12 +11,12 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const srcDir = path.resolve(__dirname, '../..')
 
 describe('Onda 3 — Design System unificado + ícones + transições', () => {
-  it('tokens claro/escuro mantêm paleta canônica v5', () => {
+  it('tokens claro/escuro mantêm paleta canônica v6', () => {
     assert.equal(lightColors.bg, '#ffffff')
-    assert.equal(lightColors.ink, '#0a0a0a')
+    assert.equal(lightColors.ink, '#111113')
     assert.equal(lightColors.blue, '#0a7cff')
     assert.equal(darkColors.bg, '#0a0a0a')
-    assert.equal(darkColors.ink, '#f5f5f5')
+    assert.equal(darkColors.ink, '#f5f5f7')
     assert.equal(darkColors.surf, '#171717')
   })
 

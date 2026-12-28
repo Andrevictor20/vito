@@ -8,6 +8,8 @@ export interface VitoListRowProps {
   leading?: React.ReactNode;
   trailing?: React.ReactNode;
   onPress?: () => void;
+  divider?: boolean;
+  /** @deprecated Use `divider`. */
   showDivider?: boolean;
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
@@ -22,16 +24,21 @@ export const VitoListRow: React.FC<VitoListRowProps> = ({
   leading,
   trailing,
   onPress,
+  divider,
   showDivider = true,
   accessibilityLabel,
   style,
 }) => {
   const { colors } = useTheme();
+  const showDividerLine = divider ?? showDivider;
   const content = (
     <View
       style={[
         styles.row,
-        showDivider && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
+        showDividerLine && {
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: colors.hairline,
+        },
         style,
       ]}
     >
@@ -57,7 +64,7 @@ export const VitoListRow: React.FC<VitoListRowProps> = ({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? title}
-      style={({ pressed }) => [pressed && { backgroundColor: colors.surfaceContainer }]}
+      style={({ pressed }) => [pressed && styles.pressed]}
     >
       {content}
     </Pressable>
@@ -71,6 +78,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 12,
     gap: 12,
+    backgroundColor: 'transparent',
+  },
+  pressed: {
+    opacity: 0.7,
   },
   leading: {
     width: 36,

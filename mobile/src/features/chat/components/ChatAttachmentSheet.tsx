@@ -3,6 +3,7 @@ import {
   Modal,
   Pressable,
   ScrollView,
+  StyleSheet,
   Text,
   TouchableOpacity,
   View,
@@ -11,8 +12,6 @@ import { ProtoUiIcon, type ProtoUiIconName } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
 import { hapticFeedback } from '../../../theme/motion';
 import type { ConnectorMentionItem } from '../utils/chatConnectorMention';
-import { VitoGlassSurface } from '../../../components/glass';
-import { getFloatingSurfaceShadow } from '../../../theme/surfaces';
 import { v5Radii } from '../../../theme/tokens';
 import { IntegrationAppIcon } from '../../profile/components/IntegrationAppIcon';
 import { attachMenuStyles as styles } from './ChatAttachmentSheet.styles';
@@ -57,7 +56,7 @@ export const ChatAttachmentSheet: React.FC<ChatAttachmentSheetProps> = ({
   connectors = [],
   onSelectConnector,
 }) => {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const [showConnectors, setShowConnectors] = useState(false);
 
   useEffect(() => {
@@ -87,10 +86,16 @@ export const ChatAttachmentSheet: React.FC<ChatAttachmentSheetProps> = ({
           accessibilityLabel="Fechar menu de anexos"
         />
 
-        <VitoGlassSurface
-          variant="sheet"
-          borderRadius={v5Radii.sheet}
-          style={[styles.popover, getFloatingSurfaceShadow(isDark)]}
+        <View
+          style={[
+            styles.popover,
+            {
+              backgroundColor: colors.surfaceContainerHigh,
+              borderColor: colors.line,
+              borderWidth: StyleSheet.hairlineWidth,
+              borderRadius: v5Radii.sheet,
+            },
+          ]}
         >
           {showConnectors ? (
             <>
@@ -190,7 +195,7 @@ export const ChatAttachmentSheet: React.FC<ChatAttachmentSheetProps> = ({
               ))}
             </>
           )}
-        </VitoGlassSurface>
+        </View>
       </View>
     </Modal>
   );

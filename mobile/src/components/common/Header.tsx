@@ -9,18 +9,15 @@ import {
   View,
 } from 'react-native';
 import { tokens } from '../../theme/tokens';
-import { getFloatingSurfaceShadow } from '../../theme/surfaces';
 import { PressableScale } from '../../theme/vitoMotion';
 import { useTheme } from '../../context/ThemeContext';
-import { GlassActionGroup, VitoGlassSurface } from '../glass';
+import { ProtoUiIcon } from '../../icons/ProtoUiIcons';
 import { useResponsiveLayout } from '../../utils/device/responsiveLayout';
 import type { MainTabType } from '../../utils/navigation/pagerNavigation';
 import { HeaderSearchBar } from './HeaderSearchBar';
 import { headerStyles as styles } from './Header.styles';
 import {
-  HeaderIconButton,
   HeaderPill,
-  HeaderRoundButton,
   SubScreenHeader,
   type HeaderIconButtonProps,
   type HeaderPillProps,
@@ -30,9 +27,7 @@ import {
 } from './HeaderControls';
 
 export {
-  HeaderIconButton,
   HeaderPill,
-  HeaderRoundButton,
   SubScreenHeader,
   type HeaderIconButtonProps,
   type HeaderPillProps,
@@ -54,6 +49,119 @@ const TAB_TITLES: Record<MainTabType, { title: string; subtitle: string }> = {
   booking: { title: 'Agendamentos', subtitle: 'Links e votações de horário' },
   profile: { title: 'Perfil', subtitle: 'Conta, autonomia e integrações' },
 };
+
+const flatStyles = StyleSheet.create({
+  action: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  badge: {
+    position: 'absolute',
+    top: 1,
+    right: 1,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 4,
+    borderRadius: 9,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: {
+    fontFamily: 'Geist',
+    fontSize: 10,
+    lineHeight: 12,
+    fontWeight: '700',
+  },
+  disabled: {
+    opacity: 0.4,
+  },
+});
+
+interface FlatActionButtonProps {
+  icon: string;
+  onPress: () => void;
+  accessibilityLabel: string;
+  size?: number;
+  badgeCount?: number;
+  testID?: string;
+  disabled?: boolean;
+}
+
+const FlatActionButton: React.FC<FlatActionButtonProps> = ({
+  icon,
+  onPress,
+  accessibilityLabel,
+  size = 20,
+  badgeCount = 0,
+  testID,
+  disabled = false,
+}) => {
+  const { colors } = useTheme();
+  const hasBadge = badgeCount > 0;
+  const badgeText = badgeCount > 99 ? '99+' : String(badgeCount);
+  return (
+    <PressableScale
+      onPress={onPress}
+      disabled={disabled}
+      hitSlop={tokens.hitSlop.sm}
+      accessibilityLabel={accessibilityLabel}
+      accessibilityRole="button"
+      testID={testID}
+      style={disabled ? [flatStyles.action, flatStyles.disabled] : flatStyles.action}
+    >
+      <ProtoUiIcon name={icon} size={size} color={colors.ink} />
+      {hasBadge ? (
+        <View
+          pointerEvents="none"
+          accessible={false}
+          style={[flatStyles.badge, { backgroundColor: colors.red, borderColor: colors.bg }]}
+        >
+          <Text style={[flatStyles.badgeText, { color: colors.onError }]} numberOfLines={1}>
+            {badgeText}
+          </Text>
+        </View>
+      ) : null}
+    </PressableScale>
+  );
+};
+
+export const HeaderRoundButton: React.FC<HeaderRoundButtonProps> = ({
+  icon,
+  onPress,
+  accessibilityLabel,
+  size = 20,
+  testID,
+  disabled = false,
+  badgeCount = 0,
+}) => (
+  <FlatActionButton
+    icon={icon}
+    onPress={onPress}
+    accessibilityLabel={accessibilityLabel}
+    size={size}
+    badgeCount={badgeCount}
+    testID={testID}
+    disabled={disabled}
+  />
+);
+
+export const HeaderIconButton: React.FC<HeaderIconButtonProps> = ({
+  icon,
+  onPress,
+  accessibilityLabel,
+  size = 20,
+}) => (
+  <HeaderRoundButton
+    icon={icon}
+    onPress={onPress}
+    accessibilityLabel={accessibilityLabel}
+    size={size}
+  />
+);
 
 export interface HeaderProps {
   title?: string;
@@ -92,8 +200,6 @@ export const Header: React.FC<HeaderProps> = ({
   onPressMenu,
   onPressNotifications,
   unreadNotificationsCount = 0,
-  onPressProfile,
-  profileInitials = 'AV',
   onPressBooking,
   hideTitle = false,
   align = 'left',
@@ -108,7 +214,7 @@ export const Header: React.FC<HeaderProps> = ({
   onPressFilter,
   hasActiveFilters = false,
 }) => {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const layout = useResponsiveLayout();
   const [internalSearchOpen, setInternalSearchOpen] = useState(false);
   const [internalQuery, setInternalQuery] = useState('');
@@ -151,6 +257,7 @@ export const Header: React.FC<HeaderProps> = ({
     showSearchButton !== undefined
       ? showSearchButton
       : !!onSearchChange || !!onPressFilter;
+  const collabPress = onPressCollaborations ?? onPressNewChat;
 
   const titleBlock = displayTitle ? (
     <View style={styles.titleContainer}>
@@ -185,7 +292,7 @@ export const Header: React.FC<HeaderProps> = ({
       <View style={[styles.head, centered && styles.headCentered]}>
         {hasLeft ? (
           <View style={styles.leftSlot}>
-            <HeaderRoundButton
+            <FlatActionButton
               icon="menu"
               onPress={onPressMenu}
               accessibilityLabel="Conversas"
@@ -217,85 +324,34 @@ export const Header: React.FC<HeaderProps> = ({
 
         <View style={styles.acts}>
           {shouldRenderSearchButton && (
-            <HeaderRoundButton
+            <FlatActionButton
               icon="search"
               onPress={handleToggleSearch}
               accessibilityLabel={isSearching ? 'Fechar busca' : 'Buscar'}
-              variant={isSearching ? 'primary' : 'default'}
               size={20}
             />
           )}
 
-          {isChat && onPressNotifications && (onPressCollaborations || onPressNewChat) ? (
-            <GlassActionGroup>
-              <HeaderRoundButton
-                grouped
-                icon="notifications-none"
-                onPress={onPressNotifications}
-                accessibilityLabel="Notificações"
-                variant="default"
-                size={20}
-                badgeCount={unreadNotificationsCount}
-                testID="c-notifs"
-              />
-              <HeaderRoundButton
-                grouped
-                icon="groups"
-                onPress={onPressCollaborations ?? onPressNewChat ?? (() => undefined)}
-                accessibilityLabel="Colaborações"
-                variant="default"
-                size={20}
-                testID="c-collab"
-              />
-            </GlassActionGroup>
-          ) : (
-            <>
-              {isChat && onPressNotifications && (
-                <HeaderRoundButton
-                  icon="notifications-none"
-                  onPress={onPressNotifications}
-                  accessibilityLabel="Notificações"
-                  variant="default"
-                  size={20}
-                  badgeCount={unreadNotificationsCount}
-                  testID="c-notifs"
-                />
-              )}
+          {isChat && onPressNotifications ? (
+            <FlatActionButton
+              icon="notifications-none"
+              onPress={onPressNotifications}
+              accessibilityLabel="Notificações"
+              size={20}
+              badgeCount={unreadNotificationsCount}
+              testID="c-notifs"
+            />
+          ) : null}
 
-              {isChat && onPressNewChat ? (
-                <HeaderRoundButton
-                  icon="groups"
-                  onPress={onPressNewChat}
-                  accessibilityLabel="Colaborações"
-                  variant="default"
-                  size={20}
-                  testID="c-new"
-                />
-              ) : null}
-            </>
-          )}
-
-          {isChat && onPressProfile && (
-            <PressableScale
-              onPress={onPressProfile}
-              hitSlop={tokens.hitSlop.sm}
-              accessibilityLabel="Perfil e configurações"
-              accessibilityRole="button"
-              testID="go-perfil"
-              style={[
-                styles.avatarBtn,
-                getFloatingSurfaceShadow(isDark),
-                {
-                  backgroundColor: colors.ink,
-                  borderColor: colors.line,
-                },
-              ]}
-            >
-              <Text style={[styles.avatarBtnText, { color: colors.bg }]} numberOfLines={1}>
-                {profileInitials}
-              </Text>
-            </PressableScale>
-          )}
+          {isChat && collabPress ? (
+            <FlatActionButton
+              icon="groups"
+              onPress={collabPress}
+              accessibilityLabel="Colaborações"
+              size={20}
+              testID={onPressNotifications ? 'c-collab' : 'c-new'}
+            />
+          ) : null}
 
           {contextualActions}
         </View>
@@ -329,24 +385,19 @@ export const Header: React.FC<HeaderProps> = ({
   }
 
   return (
-    <VitoGlassSurface
-      variant="header"
-      borderRadius={0}
-      showBorder={false}
-      showSpecularRim
-      opaqueFallback={false}
+    <View
       accessibilityRole="header"
       style={[
         styles.headerWrapper,
         { paddingHorizontal: 0 },
         {
-          borderBottomColor: colors.glassStroke,
+          borderBottomColor: colors.line,
           borderBottomWidth: StyleSheet.hairlineWidth,
         },
       ]}
     >
       <View style={responsiveHeaderPad}>{headerBody}</View>
-    </VitoGlassSurface>
+    </View>
   );
 };
 

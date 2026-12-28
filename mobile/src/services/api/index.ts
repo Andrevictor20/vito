@@ -14,7 +14,7 @@ import { GmailApi, GmailStatusResponse, GmailScanResult, ScannedBill, ScannedFli
 import { WhatsAppAuthApi, RequestWhatsAppOTPResponse, VerifyWhatsAppOTPResponse } from '../../features/profile/services/whatsappAuthApi';
 import { FinanceApi } from '../../features/finance/services/financeApi';
 import { AiProvidersApi } from '../../features/profile/services/aiProvidersApi';
-import { BotsApi } from '../../features/bots/services/botsApi';
+import { BotsApi } from '../../features/routines/services/botsApi';
 import { StoreComplianceApi } from '../../features/store/services/storeComplianceApi';
 import type {
   ActionPolicy,
@@ -27,7 +27,7 @@ import type {
   PendingResolutionDecision,
   SkillPackage,
   UpdateBotPayload,
-} from '../../features/bots/types/bots';
+} from '../../features/routines/types/bots';
 import {
   User, AuthResponse, Event, Todo, Subtask, AssistantChatResponse, ConflictInfo, Trigger, TriggerCategory,
   TriggerLog, TriggerTestResult, TriggerStatus, CreateTriggerInput, TriggerTemplate,

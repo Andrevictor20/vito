@@ -1,9 +1,7 @@
 import React from 'react';
 import { StyleSheet, View, Text, TouchableOpacity } from 'react-native';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
-import { VitoGlassSurface } from '../../../../components/glass';
 import { useTheme } from '../../../../context/ThemeContext';
-import { v5Radii } from '../../../../theme/tokens';
 import { hapticFeedback } from '../../../../theme/motion';
 import type { FinanceAlert } from '../../types/finance';
 import { getAlertMessage, getAlertPrompt } from '../../utils/financeHelpers';
@@ -34,7 +32,7 @@ export const FinanceAttentionSection: React.FC<FinanceAttentionSectionProps> = (
   const actionLabel = topAlert.action_label || 'Perguntar ao Vito';
 
   return (
-    <VitoGlassSurface variant="card" borderRadius={v5Radii.lg} style={styles.alertCard}>
+    <View style={[styles.alertCard, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
       <View style={styles.alertTop}>
         <View style={[styles.chip, { backgroundColor: chip.bg }]}>
           <ProtoUiIcon name={chip.icon} size={20} color={chip.fg} />
@@ -54,7 +52,7 @@ export const FinanceAttentionSection: React.FC<FinanceAttentionSectionProps> = (
 
       <View style={styles.optsRow}>
         <TouchableOpacity
-          style={[styles.optBtn, { backgroundColor: colors.bg, borderColor: colors.line }]}
+          style={[styles.optBtn, { backgroundColor: colors.bg, borderColor: colors.hairline }]}
           onPress={() => {
             hapticFeedback.selection();
             onPressAlertAction(getAlertPrompt(topAlert));
@@ -64,12 +62,13 @@ export const FinanceAttentionSection: React.FC<FinanceAttentionSectionProps> = (
           <Text style={[styles.optBtnText, { color: colors.ink }]}>{actionLabel}</Text>
         </TouchableOpacity>
       </View>
-    </VitoGlassSurface>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   alertCard: {
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 20,
     padding: 14,
     marginTop: 18,

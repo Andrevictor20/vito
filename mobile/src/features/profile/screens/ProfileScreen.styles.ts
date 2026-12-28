@@ -4,8 +4,9 @@ import { tokens, v6Radii } from '../../../theme/tokens';
 export const profileStyles = StyleSheet.create({
   scroll: { flex: 1 },
   content: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 120 },
-  pageHeader: { paddingTop: 4, paddingBottom: 16 },
+  pageHeader: { paddingTop: 4, paddingBottom: 4 },
   pageTitle: { fontFamily: 'Geist_500Medium', fontSize: 28, fontWeight: '500', letterSpacing: -0.8 },
+  pageSub: { fontFamily: 'Geist', fontSize: 13.5, marginTop: 2 },
   sbar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -42,16 +43,15 @@ export const profileStyles = StyleSheet.create({
     marginHorizontal: 4,
   },
   lst: {
-    borderRadius: v6Radii.lg,
-    overflow: 'hidden',
+    backgroundColor: 'transparent',
   },
   li: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
-    paddingHorizontal: 16,
-    paddingVertical: 13,
-    minHeight: 56,
+    paddingHorizontal: 0,
+    paddingVertical: 14,
+    minHeight: 60,
   },
   liIconSlot: {
     width: 24,
@@ -71,7 +71,7 @@ export const profileStyles = StyleSheet.create({
   },
   divider: {
     height: StyleSheet.hairlineWidth,
-    marginLeft: 54,
+    marginLeft: 38,
   },
   themeSeg: {
     marginLeft: 'auto',

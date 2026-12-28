@@ -1,15 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Dimensions,
   Modal,
   Platform,
-  ScrollView,
   StatusBar as RNStatusBar,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import Animated, {
   Easing,
@@ -23,11 +22,11 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { BlurView } from 'expo-blur';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
+import { VitoMascot } from '../../../components/common/VitoMascot';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../context/ThemeContext';
-import { VitoGlassSurface } from '../../../components/glass';
+import { useAuth } from '../../../context/AuthContext';
 import { MOTION_CURVES, springs } from '../../../theme/motion';
-import { v5Radii } from '../../../theme/tokens';
 import { PressableScale, useReduceMotion } from '../../../theme/vitoMotion';
 import { chatHistoryDrawerStyles as styles } from './ChatHistoryDrawer.styles';
 import type { ConversationSession } from '../../../types';
@@ -36,8 +35,11 @@ import {
   findEmptyOrErrorSessions,
   groupSessionsByDate,
 } from '../utils/chatHistoryGrouping';
-import { SwipeableConversationRow } from './SwipeableConversationRow';
 import { ChatHistoryBanners } from './ChatHistoryBanners';
+import {
+  ChatHistoryConversationList,
+  ChatHistoryDrawerFooter,
+} from './ChatHistoryDrawerSections';
 
 interface ChatHistoryDrawerProps {
   visible: boolean;
@@ -50,9 +52,9 @@ interface ChatHistoryDrawerProps {
   pendingCount?: number;
   onRetrySync?: () => void;
   onOpenArtifacts?: () => void;
+  onOpenProfile?: () => void;
+  activeConversationId?: string;
 }
-
-const PANEL_WIDTH = Math.min(Dimensions.get('window').width * 0.86, 340);
 
 export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
   visible,
@@ -65,12 +67,17 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
   pendingCount,
   onRetrySync,
   onOpenArtifacts,
+  onOpenProfile,
+  activeConversationId,
 }) => {
+  const { width: windowWidth } = useWindowDimensions();
+  const panelWidth = Math.min(windowWidth * 0.86, 340);
   const { colors, isDark } = useTheme();
+  const { user } = useAuth();
   const reduceMotion = useReduceMotion();
   const insets = useSafeAreaInsets();
   const [mounted, setMounted] = useState(visible);
-  const slide = useSharedValue(visible ? 0 : -PANEL_WIDTH);
+  const slide = useSharedValue(visible ? 0 : -panelWidth);
   const backdropOpacity = useSharedValue(visible ? 1 : 0);
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -98,7 +105,7 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
 
     if (!mounted) return;
     if (reduceMotion) {
-      slide.value = -PANEL_WIDTH;
+      slide.value = -panelWidth;
       backdropOpacity.value = 0;
       setMounted(false);
       return;
@@ -109,7 +116,7 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
       easing: Easing.bezier(...MOTION_CURVES.in),
     });
     slide.value = withTiming(
-      -PANEL_WIDTH,
+      -panelWidth,
       {
         duration: 240,
         easing: Easing.bezier(...MOTION_CURVES.in),
@@ -120,7 +127,7 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
         }
       }
     );
-  }, [visible, mounted, reduceMotion, slide, backdropOpacity]);
+  }, [visible, mounted, reduceMotion, slide, backdropOpacity, panelWidth]);
 
   const panGesture = useMemo(
     () =>
@@ -129,11 +136,11 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
         .activeOffsetX([-20, 1000])
         .failOffsetY([-12, 12])
         .onUpdate((e) => {
-          slide.value = Math.min(0, Math.max(-PANEL_WIDTH, e.translationX));
-          backdropOpacity.value = Math.max(0, 1 + slide.value / PANEL_WIDTH);
+          slide.value = Math.min(0, Math.max(-panelWidth, e.translationX));
+          backdropOpacity.value = Math.max(0, 1 + slide.value / panelWidth);
         })
         .onEnd((e) => {
-          const shouldClose = e.translationX < -PANEL_WIDTH * 0.3 || e.velocityX < -600;
+          const shouldClose = e.translationX < -panelWidth * 0.3 || e.velocityX < -600;
           if (shouldClose) {
             scheduleOnRN(onClose);
           } else {
@@ -141,7 +148,7 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
             backdropOpacity.value = withTiming(1, { duration: 180 });
           }
         }),
-    [backdropOpacity, onClose, rowSwiping, slide]
+    [backdropOpacity, onClose, panelWidth, rowSwiping, slide]
   );
 
   const backdropStyle = useAnimatedStyle(() => ({
@@ -157,23 +164,10 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
     [conversations, searchQuery]
   );
 
-  const pinnedConversations = useMemo(
-    () => filteredConversations.filter((c) => c.pinned),
-    [filteredConversations]
-  );
-  const unpinnedConversations = useMemo(
-    () => filteredConversations.filter((c) => !c.pinned),
-    [filteredConversations]
-  );
-  const unpinnedGroups = useMemo(
-    () => groupSessionsByDate(unpinnedConversations),
-    [unpinnedConversations]
-  );
-
-  const emptyOrErrorSessions = useMemo(
-    () => findEmptyOrErrorSessions(conversations),
-    [conversations]
-  );
+  const pinnedConversations = useMemo(() => filteredConversations.filter((c) => c.pinned), [filteredConversations]);
+  const unpinnedConversations = useMemo(() => filteredConversations.filter((c) => !c.pinned), [filteredConversations]);
+  const unpinnedGroups = useMemo(() => groupSessionsByDate(unpinnedConversations), [unpinnedConversations]);
+  const emptyOrErrorSessions = useMemo(() => findEmptyOrErrorSessions(conversations), [conversations]);
 
   const showCleanupBanner =
     !cleanupDismissed &&
@@ -192,10 +186,9 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
 
   if (!mounted) return null;
 
-  const topPad =
-    Platform.OS === 'android'
-      ? Math.max((RNStatusBar.currentHeight || 0) + 12, 36)
-      : Math.max(insets.top + 8, 36);
+  const topPad = Platform.OS === 'android'
+    ? Math.max((RNStatusBar.currentHeight || 0) + 12, 36)
+    : Math.max(insets.top + 8, 36);
 
   return (
     <Modal visible={mounted} transparent animationType="none" statusBarTranslucent onRequestClose={onClose}>
@@ -218,48 +211,70 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
         </Animated.View>
 
         <GestureDetector gesture={panGesture}>
-          <Animated.View style={[styles.panel, { width: PANEL_WIDTH }, panelStyle]}>
-            <VitoGlassSurface
-              variant="sheet"
-              borderRadius={v5Radii.sheet}
+          <Animated.View style={[styles.panel, { width: panelWidth, borderRightColor: colors.line }, panelStyle]}>
+            <View
               style={[
-                styles.panelGlass,
+                styles.panelSurface,
                 {
+                  backgroundColor: colors.bg,
                   paddingTop: topPad,
                   paddingBottom: Math.max(insets.bottom, 16),
+                  paddingLeft: Math.max(insets.left, 0) + 18,
+                  paddingRight: 16,
                 },
               ]}
             >
-              <View style={styles.headerRow}>
-                <View style={styles.headerTextCol}>
-                  <Text style={[styles.headerTitle, { color: colors.ink }]}>Conversas</Text>
-                  <Text style={[styles.headerSub, { color: colors.muted }]}>
-                    {conversations.length}{' '}
-                    {conversations.length === 1 ? 'conversa' : 'conversas'}
+              <View style={[styles.headerRow, { alignItems: 'center' }]}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <VitoMascot size={28} state="idle" />
+                  <Text style={{ fontFamily: 'Geist_600SemiBold', fontSize: 20, letterSpacing: -0.4, color: colors.ink }}>
+                    vito
                   </Text>
                 </View>
                 <PressableScale
                   onPress={onClose}
                   accessibilityLabel="Fechar conversas"
                   accessibilityRole="button"
+                  style={[styles.closeBtn, { borderRadius: 0, borderWidth: 0, backgroundColor: 'transparent' }]}
                 >
-                  <VitoGlassSurface variant="chip" borderRadius={21} style={styles.closeBtn}>
-                    <ProtoUiIcon name="close" size={18} color={colors.ink} />
-                  </VitoGlassSurface>
+                  <ProtoUiIcon name="close" size={20} color={colors.ink} />
                 </PressableScale>
               </View>
 
-              <VitoGlassSurface variant="chip" borderRadius={21} style={styles.searchBox}>
+              <PressableScale
+                style={{
+                  marginTop: 14, height: 44, borderRadius: 999, backgroundColor: colors.ink,
+                  flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+                }}
+                onPress={() => { onClose(); onNewChat(); }}
+                accessibilityLabel="Iniciar nova conversa"
+                accessibilityRole="button"
+              >
+                <ProtoUiIcon name="edit" size={16} color={colors.onPrimary} />
+                <Text style={{ fontFamily: 'Geist_600SemiBold', fontSize: 14.5, color: colors.onPrimary }}>
+                  Nova conversa
+                </Text>
+              </PressableScale>
+
+              <View
+                style={[
+                  styles.searchBox,
+                  {
+                    marginTop: 10, height: 40, paddingHorizontal: 14,
+                    borderRadius: 999, borderBottomWidth: 0, backgroundColor: colors.surfaceContainerLow,
+                  },
+                ]}
+              >
                 <ProtoUiIcon name="search" size={16} color={colors.muted} />
                 <TextInput
                   value={searchQuery}
                   onChangeText={setSearchQuery}
-                  placeholder="Buscar conversas"
+                  placeholder="Pesquisar conversas"
                   placeholderTextColor={colors.muted}
                   style={[styles.searchInput, { color: colors.ink }]}
                   returnKeyType="search"
                   autoCorrect={false}
-                  accessibilityLabel="Buscar conversas"
+                  accessibilityLabel="Pesquisar conversas"
                 />
                 {searchQuery.length > 0 && (
                   <TouchableOpacity
@@ -271,7 +286,7 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
                     <ProtoUiIcon name="close" size={16} color={colors.muted} />
                   </TouchableOpacity>
                 )}
-              </VitoGlassSurface>
+              </View>
 
           <ChatHistoryBanners
             onClose={onClose}
@@ -285,97 +300,31 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
             onDismissCleanup={() => setCleanupDismissed(true)}
           />
 
-          <ScrollView
-            style={styles.listScroll}
-            contentContainerStyle={styles.listContent}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-            scrollEnabled={!rowSwiping}
-          >
-            {filteredConversations.length === 0 ? (
-              <View style={styles.emptyContainer}>
-                <Text style={[styles.emptyTitle, { color: colors.ink }]}>
-                  {searchQuery.trim()
-                    ? 'Nenhuma conversa encontrada'
-                    : 'Você ainda não tem conversas'}
-                </Text>
-                <Text style={[styles.emptySub, { color: colors.muted }]}>
-                  {searchQuery.trim()
-                    ? 'Tente buscar por outro termo ou assunto.'
-                    : 'Suas trocas de mensagens com o Vito aparecerão listadas aqui.'}
-                </Text>
-              </View>
-            ) : (
-              <>
-                {pinnedConversations.length > 0 && (
-                  <View>
-                    <Text
-                      style={[styles.groupHeader, { color: colors.muted }]}
-                      accessibilityRole="header"
-                    >
-                      Fixadas
-                    </Text>
-                    {pinnedConversations.map((conv) => (
-                      <SwipeableConversationRow
-                        key={conv.id}
-                        conversation={conv}
-                        canDelete={canDeleteRow}
-                        onSelect={(id) => {
-                          onSelectConversation(id);
-                          onClose();
-                        }}
-                        onTogglePin={onTogglePin}
-                        onDelete={onDeleteConversation}
-                        onSwipeStateChange={setRowSwiping}
-                      />
-                    ))}
-                  </View>
-                )}
+          <ChatHistoryConversationList
+            searchQuery={searchQuery}
+            filteredCount={filteredConversations.length}
+            pinnedConversations={pinnedConversations}
+            unpinnedGroups={unpinnedGroups}
+            activeConversationId={activeConversationId}
+            canDeleteRow={canDeleteRow}
+            rowSwiping={rowSwiping}
+            onSelectConversation={onSelectConversation}
+            onClose={onClose}
+            onTogglePin={onTogglePin}
+            onDeleteConversation={onDeleteConversation}
+            onSwipeStateChange={setRowSwiping}
+          />
 
-                {unpinnedGroups.map((group) => (
-                  <View key={group.key}>
-                    <Text
-                      style={[styles.groupHeader, { color: colors.muted }]}
-                      accessibilityRole="header"
-                    >
-                      {group.title}
-                    </Text>
-                    {group.sessions.map((conv) => (
-                      <SwipeableConversationRow
-                        key={conv.id}
-                        conversation={conv}
-                        canDelete={canDeleteRow}
-                        onSelect={(id) => {
-                          onSelectConversation(id);
-                          onClose();
-                        }}
-                        onTogglePin={onTogglePin}
-                        onDelete={onDeleteConversation}
-                        onSwipeStateChange={setRowSwiping}
-                      />
-                    ))}
-                  </View>
-                ))}
-              </>
-            )}
-          </ScrollView>
-
-          <Text style={[styles.swipeHint, { color: colors.muted }]}>
-            Deslize para fixar ou excluir
-          </Text>
-
-          <PressableScale
-            style={[styles.newChatBtn, { backgroundColor: colors.ink }]}
-            onPress={() => {
+          <ChatHistoryDrawerFooter
+            name={user?.name}
+            email={user?.email}
+            onPressSettings={() => {
               onClose();
-              onNewChat();
+              if (onOpenProfile) onOpenProfile();
+              else if (onOpenArtifacts) onOpenArtifacts();
             }}
-            accessibilityLabel="Iniciar nova conversa"
-            accessibilityRole="button"
-          >
-            <Text style={[styles.newChatBtnText, { color: colors.bg }]}>+ Nova conversa</Text>
-          </PressableScale>
-            </VitoGlassSurface>
+          />
+            </View>
           </Animated.View>
         </GestureDetector>
       </View>

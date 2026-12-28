@@ -10,7 +10,6 @@ import {
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { SubScreenHeader } from '../../../components/common/Header';
-import { AmbientGlassWash } from '../../../components/glass';
 import { useTheme } from '../../../context/ThemeContext';
 import { getCenteredContentStyle, useResponsiveLayout } from '../../../utils/device/responsiveLayout';
 import { useAuth } from '../../../context/AuthContext';
@@ -203,7 +202,6 @@ export const StoreScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
-      <AmbientGlassWash />
       <SubScreenHeader
         title={title}
         subtitle={subtitle}

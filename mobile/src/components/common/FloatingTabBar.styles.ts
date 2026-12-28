@@ -33,6 +33,7 @@ export const floatingTabBarStyles = StyleSheet.create({
     paddingVertical: 7,
     paddingHorizontal: 8,
     gap: 6,
+    borderWidth: 1,
   },
   slidingIndicator: {
     position: 'absolute',

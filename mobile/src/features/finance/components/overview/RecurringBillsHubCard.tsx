@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { VitoGlassSurface } from '../../../../components/glass';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { VitoSheet } from '../../../../components/ui/VitoSheet';
 import { useTheme } from '../../../../context/ThemeContext';
-import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { tabularNumbers, v5Radii } from '../../../../theme/tokens';
 import { formatBRL, withHexAlpha } from '../../utils/financeHelpers';
 import type { RecurringBillItem, RecurringBillKind } from '../../../../services/recurringBillsApi';
@@ -24,7 +23,7 @@ const GROUP_META: Array<{ kind: RecurringBillKind; label: string; colorKey: 'blu
   { kind: 'manual', label: 'Outras contas', colorKey: 'muted' },
 ];
 
-export const RecurringBillsHubCard: React.FC<RecurringBillsHubCardProps> = ({
+export const RecurringBillsHubCard: React.FC<RecurringBillsHubCardProps> = React.memo(({
   items,
   monthlyTotalCents,
   isPrivacyHidden,
@@ -46,7 +45,7 @@ export const RecurringBillsHubCard: React.FC<RecurringBillsHubCardProps> = ({
   })).filter((g) => g.rows.length > 0);
 
   return (
-    <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.card}>
+    <View style={[styles.card, { borderTopColor: colors.hairline }]}>
       <View style={styles.header}>
         <View>
           <Text style={[styles.title, { color: colors.ink }]}>Contas fixas e assinaturas</Text>
@@ -93,7 +92,7 @@ export const RecurringBillsHubCard: React.FC<RecurringBillsHubCardProps> = ({
             const meta = GROUP_META.find((g) => g.kind === row.kind);
             const dotColor = colors[meta?.colorKey ?? 'muted'];
             return (
-              <View key={row.id} style={[styles.row, { borderTopColor: colors.line }]}>
+              <View key={row.id} style={[styles.row, { borderTopColor: colors.hairline }]}>
                 <View style={[styles.groupDot, { backgroundColor: dotColor }]} />
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={[styles.rowName, { color: colors.ink }]} numberOfLines={1}>
@@ -122,61 +121,45 @@ export const RecurringBillsHubCard: React.FC<RecurringBillsHubCardProps> = ({
         </View>
       )}
 
-      <Modal visible={detailOpen} transparent animationType="slide" onRequestClose={() => setDetailOpen(false)}>
-        <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' }}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setDetailOpen(false)} />
-          <View
-            style={{
-              backgroundColor: colors.surf,
-              borderTopLeftRadius: 24,
-              borderTopRightRadius: 24,
-              paddingHorizontal: 20,
-              paddingTop: 14,
-              paddingBottom: 28,
-              maxHeight: '78%',
-            }}
-          >
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <Text style={[styles.title, { color: colors.ink }]}>Contas fixas ({activeItems.length})</Text>
-              <TouchableOpacity onPress={() => setDetailOpen(false)}>
-                <ProtoUiIcon name="close" size={22} color={colors.muted} />
-              </TouchableOpacity>
-            </View>
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-              {grouped.map((g) => (
-                <View key={g.kind} style={{ gap: 4 }}>
-                  <View style={styles.groupHd}>
-                    <View style={[styles.groupDot, { backgroundColor: g.color }]} />
-                    <Text style={[styles.groupLabel, { color: g.color }]}>{g.label}</Text>
+      <VitoSheet
+        visible={detailOpen}
+        onClose={() => setDetailOpen(false)}
+        title={`Contas fixas (${activeItems.length})`}
+        subtitle={`Total previsto: ${mask(monthlyTotalCents)}/mês`}
+      >
+        <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 420 }} contentContainerStyle={{ gap: 10, paddingTop: 4 }}>
+          {grouped.map((g) => (
+            <View key={g.kind} style={{ gap: 4 }}>
+              <View style={styles.groupHd}>
+                <View style={[styles.groupDot, { backgroundColor: g.color }]} />
+                <Text style={[styles.groupLabel, { color: g.color }]}>{g.label}</Text>
+              </View>
+              {g.rows.map((row) => (
+                <View key={row.id} style={[styles.row, { borderTopColor: colors.hairline }]}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={[styles.rowName, { color: colors.ink }]} numberOfLines={1}>
+                      {row.name}
+                    </Text>
+                    <Text style={[styles.rowMeta, { color: colors.muted }]}>
+                      {row.due_day > 0 ? `Todo dia ${row.due_day}` : 'Mensal'}
+                      {row.is_variable ? ' · valor varia' : ''}
+                    </Text>
                   </View>
-                  {g.rows.map((row) => (
-                    <View key={row.id} style={[styles.row, { borderTopColor: colors.line }]}>
-                      <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text style={[styles.rowName, { color: colors.ink }]} numberOfLines={1}>
-                          {row.name}
-                        </Text>
-                        <Text style={[styles.rowMeta, { color: colors.muted }]}>
-                          {row.due_day > 0 ? `Todo dia ${row.due_day}` : 'Mensal'}
-                          {row.is_variable ? ' · valor varia' : ''}
-                        </Text>
-                      </View>
-                      <Text style={[styles.rowVal, tabularNumbers, { color: colors.ink }]}>
-                        {mask(row.expected_amount_cents)}
-                      </Text>
-                    </View>
-                  ))}
+                  <Text style={[styles.rowVal, tabularNumbers, { color: colors.ink }]}>
+                    {mask(row.expected_amount_cents)}
+                  </Text>
                 </View>
               ))}
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
-    </VitoGlassSurface>
+            </View>
+          ))}
+        </ScrollView>
+      </VitoSheet>
+    </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
-  card: { padding: 14, gap: 12 },
+  card: { paddingVertical: 14, gap: 12, borderTopWidth: StyleSheet.hairlineWidth },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   title: { fontSize: 15, fontWeight: '700' },
   sub: { fontSize: 12, marginTop: 2 },

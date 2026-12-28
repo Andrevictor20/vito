@@ -10,7 +10,6 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
-import { VitoGlassSurface } from '../../../components/glass';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { withHexAlpha } from '../../finance/utils/financeHelpers';
 import { hapticFeedback, springs } from '../../../theme/motion';
@@ -69,8 +68,8 @@ export interface DeckCardItemProps {
   inkColor: string;
   mutedColor: string;
   bgColor: string;
-  glassStroke: string;
-  glassTintChip: string;
+  borderColor: string;
+  tagBg: string;
   onUseIdea: (prompt: string) => void;
   onStepSide: (step: number) => void;
 }
@@ -90,8 +89,8 @@ export const DeckCardItem: React.FC<DeckCardItemProps> = ({
   inkColor,
   mutedColor,
   bgColor,
-  glassStroke,
-  glassTintChip,
+  borderColor,
+  tagBg,
   onUseIdea,
   onStepSide,
 }) => {
@@ -138,7 +137,12 @@ export const DeckCardItem: React.FC<DeckCardItemProps> = ({
       style={[cardStyles.zc, cardAnimStyle]}
       pointerEvents={isCurrent || isSide ? 'box-none' : 'none'}
     >
-      <VitoGlassSurface variant="card" borderRadius={24} style={cardStyles.zcSurface}>
+      <View
+        style={[
+          cardStyles.zcSurface,
+          { backgroundColor: bgColor, borderColor },
+        ]}
+      >
         <LinearGradient
           pointerEvents="none"
           colors={washColors}
@@ -171,7 +175,7 @@ export const DeckCardItem: React.FC<DeckCardItemProps> = ({
             <View
               style={[
                 cardStyles.tagPill,
-                { backgroundColor: glassTintChip, borderColor: glassStroke },
+                { backgroundColor: tagBg, borderColor },
               ]}
             >
               <Text style={[cardStyles.tagText, { color: inkColor }]} numberOfLines={1}>
@@ -206,7 +210,7 @@ export const DeckCardItem: React.FC<DeckCardItemProps> = ({
             </PressableScale>
           </View>
         </Animated.View>
-      </VitoGlassSurface>
+      </View>
     </Animated.View>
   );
 };
@@ -220,6 +224,8 @@ const cardStyles = StyleSheet.create({
   zcSurface: {
     flex: 1,
     borderRadius: 24,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
   },
   zcInner: {
     flex: 1,

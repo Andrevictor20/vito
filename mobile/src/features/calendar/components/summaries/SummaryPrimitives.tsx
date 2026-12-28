@@ -1,6 +1,5 @@
 import React, { useEffect } from 'react';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import Animated, {
   Easing,
   cancelAnimation,
@@ -11,7 +10,6 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '../../../../context/ThemeContext';
-import { VitoGlassSurface } from '../../../../components/glass';
 import { ProtoUiIcon, type ProtoUiIconName } from '../../../../icons/ProtoUiIcons';
 import { tabularNumbers } from '../../../../theme/tokens';
 import { AnimatedProgressBar, useReduceMotion } from '../../../../theme/vitoMotion';
@@ -28,23 +26,17 @@ export const SummaryHeroCard: React.FC<{
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
 }> = ({ children, style }) => {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   return (
-    <VitoGlassSurface variant="card" borderRadius={24} style={[styles.heroCard, style]}>
-      <LinearGradient
-        pointerEvents="none"
-        colors={[
-          withHexAlpha(colors.blue, isDark ? 0.18 : 0.13),
-          withHexAlpha(colors.purple, isDark ? 0.12 : 0.09),
-          'transparent',
-        ]}
-        locations={[0, 0.65, 1]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 0.9, y: 1 }}
-        style={StyleSheet.absoluteFill}
-      />
+    <View
+      style={[
+        styles.heroCard,
+        style,
+        { backgroundColor: colors.surf, borderColor: colors.hairline },
+      ]}
+    >
       {children}
-    </VitoGlassSurface>
+    </View>
   );
 };
 
@@ -52,10 +44,17 @@ export const SummaryCard: React.FC<{
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
 }> = ({ children, style }) => {
+  const { colors } = useTheme();
   return (
-    <VitoGlassSurface variant="card" borderRadius={24} style={[styles.card, style]}>
+    <View
+      style={[
+        styles.card,
+        style,
+        { backgroundColor: colors.surf, borderColor: colors.hairline },
+      ]}
+    >
       {children}
-    </VitoGlassSurface>
+    </View>
   );
 };
 
@@ -164,8 +163,19 @@ export const SummaryNowIndicator: React.FC<{ leftPct: number }> = ({ leftPct }) 
 };
 
 const styles = StyleSheet.create({
-  heroCard: { width: '100%', borderRadius: 24, padding: 18, overflow: 'hidden' },
-  card: { width: '100%', borderRadius: 24, padding: 18 },
+  heroCard: {
+    width: '100%',
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 18,
+    overflow: 'hidden',
+  },
+  card: {
+    width: '100%',
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 18,
+  },
   ebRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   eyebrow: { fontFamily: 'Geist_500Medium', fontSize: 11.5, letterSpacing: 0.7, textTransform: 'uppercase' },
   catList: { marginTop: 14, gap: 12 },

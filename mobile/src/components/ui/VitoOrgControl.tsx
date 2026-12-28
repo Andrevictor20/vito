@@ -25,19 +25,21 @@ export interface VitoOrgControlProps<T extends string = string> {
   options: ReadonlyArray<VitoOrgOption<T>>;
   value: T;
   onChange: (next: T) => void;
+  showCheck?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
 /**
  * VitoOrgControl — Topo de organização único DS v6:
- * - `segmented` (2–3 opções): pílula deslizante com spring `snappy`
- * - `underline` (4–5 opções): abas horizontais sem corte com sublinhado deslizante
+ * - `underline`: divisor hairline inferior, abas horizontais sem corte com sublinhado sólido deslizante.
+ * - `segmented`: cápsula externa `surfaceContainerHigh` com thumb ativo deslizante (`withSpring`) e check opcional.
  */
 export function VitoOrgControl<T extends string>({
-  variant = 'segmented',
+  variant = 'underline',
   options,
   value,
   onChange,
+  showCheck = false,
   style,
 }: VitoOrgControlProps<T>) {
   const { colors } = useTheme();
@@ -50,7 +52,7 @@ export function VitoOrgControl<T extends string>({
 
   useEffect(() => {
     if (!activeLayout) return;
-    if (reduceMotion) {
+    if (reduceMotion || indicatorW.value === 0) {
       indicatorX.value = activeLayout.x;
       indicatorW.value = activeLayout.width;
       return;
@@ -83,14 +85,24 @@ export function VitoOrgControl<T extends string>({
     opacity: indicatorW.value > 0 ? 1 : 0,
   }));
 
-  if (variant === 'underline') {
+  if (variant === 'segmented') {
     return (
-      <View style={[styles.underlineWrap, { borderBottomColor: colors.line }, style]}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.underlineScroll}
-        >
+      <View
+        style={[
+          styles.segmentedWrap,
+          { backgroundColor: colors.surfaceContainerHigh, borderColor: colors.line },
+          style,
+        ]}
+      >
+        <View style={styles.segmentedTrack}>
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.segmentedThumb,
+              { backgroundColor: colors.surfaceContainerLowest ?? colors.bg, borderColor: colors.line },
+              indicatorStyle,
+            ]}
+          />
           {options.map((opt) => {
             const active = opt.key === value;
             return (
@@ -100,92 +112,68 @@ export function VitoOrgControl<T extends string>({
                 onPress={() => handleSelect(opt.key)}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: active }}
-                style={styles.underlineItem}
+                style={styles.segmentedItem}
               >
                 <Text
                   style={[
-                    styles.underlineText,
+                    styles.segmentedText,
                     { color: active ? colors.ink : colors.muted, fontWeight: active ? '600' : '500' },
                   ]}
                   numberOfLines={1}
                 >
+                  {showCheck && active ? '✓ ' : ''}
                   {opt.label}
                   {typeof opt.badge === 'number' && opt.badge > 0 ? ` (${opt.badge})` : ''}
                 </Text>
               </Pressable>
             );
           })}
-          <Animated.View
-            pointerEvents="none"
-            style={[styles.underlineBar, { backgroundColor: colors.ink }, indicatorStyle]}
-          />
-        </ScrollView>
+        </View>
       </View>
     );
   }
 
   return (
-    <View style={[styles.segmentedWrap, { backgroundColor: colors.surfaceContainer }, style]}>
-      <Animated.View
-        pointerEvents="none"
-        style={[styles.segmentedThumb, { backgroundColor: colors.bg }, indicatorStyle]}
-      />
-      {options.map((opt) => {
-        const active = opt.key === value;
-        return (
-          <Pressable
-            key={opt.key}
-            onLayout={(e) => onItemLayout(opt.key, e)}
-            onPress={() => handleSelect(opt.key)}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: active }}
-            style={styles.segmentedItem}
-          >
-            <Text
-              style={[
-                styles.segmentedText,
-                { color: active ? colors.ink : colors.muted, fontWeight: active ? '600' : '500' },
-              ]}
-              numberOfLines={1}
+    <View style={[styles.underlineWrap, { borderBottomColor: colors.line }, style]}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.underlineScroll}
+      >
+        {options.map((opt) => {
+          const active = opt.key === value;
+          return (
+            <Pressable
+              key={opt.key}
+              onLayout={(e) => onItemLayout(opt.key, e)}
+              onPress={() => handleSelect(opt.key)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
+              style={styles.underlineItem}
             >
-              {opt.label}
-              {typeof opt.badge === 'number' && opt.badge > 0 ? ` · ${opt.badge}` : ''}
-            </Text>
-          </Pressable>
-        );
-      })}
+              <Text
+                style={[
+                  styles.underlineText,
+                  { color: active ? colors.ink : colors.muted, fontWeight: active ? '600' : '500' },
+                ]}
+                numberOfLines={1}
+              >
+                {opt.label}
+                {typeof opt.badge === 'number' && opt.badge > 0 ? ` (${opt.badge})` : ''}
+              </Text>
+            </Pressable>
+          );
+        })}
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.underlineBar, { backgroundColor: colors.ink }, indicatorStyle]}
+        />
+      </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  segmentedWrap: {
-    flexDirection: 'row',
-    borderRadius: 999,
-    padding: 4,
-    position: 'relative',
-    minHeight: 44,
-    alignItems: 'center',
-  },
-  segmentedThumb: {
-    position: 'absolute',
-    top: 4,
-    bottom: 4,
-    left: 0,
-    borderRadius: 999,
-  },
-  segmentedItem: {
-    flex: 1,
-    minHeight: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 12,
-    borderRadius: 999,
-    zIndex: 1,
-  },
-  segmentedText: {
-    fontSize: 13.5,
-  },
   underlineWrap: {
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
@@ -194,7 +182,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     position: 'relative',
     paddingHorizontal: 4,
-    gap: 18,
+    gap: 20,
   },
   underlineItem: {
     minHeight: 44,
@@ -210,5 +198,36 @@ const styles = StyleSheet.create({
     left: 0,
     height: 2,
     borderRadius: 2,
+  },
+  segmentedWrap: {
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 3,
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+    overflow: 'hidden',
+  },
+  segmentedTrack: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    position: 'relative',
+  },
+  segmentedThumb: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  segmentedItem: {
+    minHeight: 36,
+    paddingHorizontal: 14,
+    justifyContent: 'center',
+    alignItems: 'center',
+    flexShrink: 0,
+  },
+  segmentedText: {
+    fontSize: 13,
   },
 });

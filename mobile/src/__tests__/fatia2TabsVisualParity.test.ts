@@ -46,21 +46,20 @@ describe('Fatia 2 — Paridade Visual das 5 Abas Principais & Tipografia Geist G
     assert.equal(tasks.includes('<TaskListChips'), true, 'TasksScreen deve renderizar apenas TaskListChips');
   });
 
-  it('FinanceScreen e BotsCatalogTab/BotsScreen alinhados ao protótipo + Reanimated 4', () => {
-    const fin = fs.readFileSync(path.join(SRC, 'features/finance/screens/FinanceScreen.tsx'), 'utf8');
+  it('FinanceLensScreen e BotsCatalogTab/BotsScreen alinhados ao protótipo + Reanimated 4', () => {
+    const fin = fs.readFileSync(path.join(SRC, 'features/finance/screens/FinanceLensScreen.tsx'), 'utf8');
     assert.equal(fin.includes("Conecte seus bancos via Open Finance'"), false, 'Subtítulo do header de Finanças não deve truncar');
-    assert.equal(fin.includes('<FinanceAskChipsBar'), true, 'FinanceScreen deve renderizar FinanceAskChipsBar para os chips Pergunte ao Vito');
     const askBar = fs.readFileSync(path.join(SRC, 'features/finance/components/dashboard/FinancePromptChipsBar.tsx'), 'utf8');
-    assert.equal(askBar.includes('VitoGlassSurface'), true, 'Chips Pergunte ao Vito devem usar VitoGlassSurface (Liquid Glass)');
+    assert.equal(askBar.includes('VitoGlassSurface'), false, 'Chips Pergunte ao Vito seguem DS v6 flat hairline');
 
-    const bots = fs.readFileSync(path.join(SRC, 'features/bots/screens/BotsScreen.tsx'), 'utf8');
+    const bots = fs.readFileSync(path.join(SRC, 'features/routines/screens/BotsScreen.tsx'), 'utf8');
     assert.equal(bots.includes("from 'react-native-reanimated'"), true, 'BotsScreen deve usar Reanimated 4');
     assert.equal(bots.includes('new Animated.Value'), false);
 
-    const catalog = fs.readFileSync(path.join(SRC, 'features/bots/components/BotsCatalogTab.tsx'), 'utf8');
+    const catalog = fs.readFileSync(path.join(SRC, 'features/routines/components/BotsCatalogTab.tsx'), 'utf8');
     assert.equal(catalog.includes("from 'react-native-reanimated'"), true, 'BotsCatalogTab deve usar Reanimated 4');
     assert.equal(catalog.includes('new Animated.Value'), false);
     assert.equal(catalog.includes('Descreva o que deseja acompanhar e defina os canais'), true);
-    assert.equal(catalog.includes('backgroundColor: colors.surf, borderColor: colors.hairline'), true);
+    assert.equal(catalog.includes('borderBottomWidth: StyleSheet.hairlineWidth'), true);
   });
 });

@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../../../context/ThemeContext';
-import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
-import { tokens, v5Radii } from '../../../theme/tokens';
+import { VitoSplitButton } from '../../../components/ui';
+import { ProtoUiIcon, type ProtoUiIconName } from '../../../icons/ProtoUiIcons';
+import { tokens } from '../../../theme/tokens';
 import { FeedItem, FeedSourceLink } from '../types/feed';
 import { FeedMediaWidget } from './FeedMediaWidget';
+import { sanitizeFeedSource } from './VitoDecisionCard';
 
 export interface FeedCardProps {
   item: FeedItem;
@@ -27,7 +29,7 @@ function formatRelativeTime(iso: string): string {
 }
 
 function formatHumanProvenance(item: FeedItem): string {
-  const rawSource = String(item.provenance?.source || item.provenance?.toolkit || '').trim();
+  const rawSource = sanitizeFeedSource(item.provenance?.source || item.provenance?.toolkit);
   const kindLabel: Record<string, string> = {
     cross_app_action: 'sinal entre seus aplicativos',
     radar_interest: 'radar dos seus interesses',
@@ -55,18 +57,18 @@ export function FeedCard({
   const { colors } = useTheme();
   const [showMenu, setShowMenu] = useState(false);
   const [showProv, setShowProv] = useState(false);
-  const icon = (() => {
+  const icon: { name: ProtoUiIconName; color: string } = (() => {
     switch (item.icon_key) {
       case 'scissors_receipt':
-        return { name: 'receipt', bg: colors.orangeBg, fg: colors.orange };
+        return { name: 'receipt', color: colors.orange };
       case 'target_price':
-        return { name: 'insights', bg: colors.greenBg, fg: colors.acc };
+        return { name: 'insights', color: colors.acc };
       case 'code_bracket':
-        return { name: 'groups', bg: colors.blueBg, fg: colors.blue };
+        return { name: 'groups', color: colors.blue };
       case 'calendar_conflict':
-        return { name: 'calendar-today', bg: colors.redBg, fg: colors.red };
+        return { name: 'calendar-today', color: colors.red };
       default:
-        return { name: 'auto-awesome', bg: colors.surf, fg: colors.ink };
+        return { name: 'auto-awesome', color: colors.ink };
     }
   })();
   const primaryLabel =
@@ -84,186 +86,335 @@ export function FeedCard({
   };
 
   return (
-    <View style={[styles.card, { backgroundColor: colors.bg, borderColor: colors.line }]}>
-      <View style={styles.header}>
-        <View style={[styles.iconBox, { backgroundColor: icon.bg }]}>
-          <ProtoUiIcon name={icon.name} size={18} color={icon.fg} />
-        </View>
-        <View style={styles.titleWrap}>
-          <Text style={[styles.title, { color: colors.ink }]} numberOfLines={2}>
-            {item.title}
-          </Text>
-        </View>
-        {isUnread && <View style={[styles.unreadDot, { backgroundColor: colors.ink }]} />}
-        <TouchableOpacity
-          style={[styles.doneBtn, { backgroundColor: colors.surf }]}
-          onPress={() => onDismiss(item.id)}
-          accessibilityLabel="Marcar como feito"
-          hitSlop={6}
-        >
-          <ProtoUiIcon name="check" size={14} color={colors.muted} />
-        </TouchableOpacity>
-      </View>
-
-      <Text style={[styles.body, { color: colors.muted }]}>{item.body_markdown}</Text>
-
-      <FeedMediaWidget media={item.media} />
-
-      {item.source_links.length > 0 && (
-        <View style={styles.linksRow}>
-          {item.source_links.slice(0, 2).map((lnk, idx) => (
-            <TouchableOpacity
-              key={`${lnk.label}-${idx}`}
-              style={[styles.linkPill, { backgroundColor: colors.surf, borderColor: colors.line }]}
-              onPress={() => handleOpenLink(lnk)}
-              accessibilityRole="link"
-            >
-              <Text style={[styles.sourceLink, { color: colors.blue }]}>{lnk.label}</Text>
-              <ProtoUiIcon name="arrow-outward" size={12} color={colors.blue} />
-            </TouchableOpacity>
-          ))}
-        </View>
-      )}
-
-      <View style={styles.actionsRow}>
-        <TouchableOpacity
-          style={[styles.primaryBtn, { backgroundColor: colors.ink }]}
-          onPress={() => onPrimaryAction(item)}
-          accessibilityRole="button"
-        >
-          <Text style={[styles.primaryBtnText, { color: colors.bg }]}>{primaryLabel}</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.secondaryBtn, { backgroundColor: colors.surf }]}
-          onPress={() => onDiscuss(item)}
-          accessibilityRole="button"
-        >
-          <Text style={[styles.secondaryBtnText, { color: colors.ink }]}>Discutir</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.iconAction, { backgroundColor: isLiked ? colors.greenBg : colors.surf }]}
-          onPress={() => onLike(item.id)}
-          accessibilityLabel="Curtir"
-        >
-          <ProtoUiIcon
-            name="thumb-up"
-            size={15}
-            color={isLiked ? colors.acc : colors.muted}
+    <View style={styles.timelineRow}>
+      <View style={styles.timelineCol}>
+        {isUnread ? (
+          <View
+            style={[
+              styles.timelineDot,
+              { borderColor: colors.ink, backgroundColor: colors.ink },
+            ]}
           />
-        </TouchableOpacity>
-
-        <View style={styles.spacer} />
-
-        <TouchableOpacity onPress={() => setShowMenu((v) => !v)} hitSlop={6}>
-          <Text style={[styles.lessText, { color: colors.muted }]}>Menos disso</Text>
-        </TouchableOpacity>
+        ) : (
+          <View style={styles.timelineDotSpacer} />
+        )}
+        <View style={[styles.timelineLine, { backgroundColor: colors.line }]} />
       </View>
 
-      {showMenu && (
-        <View style={styles.snoozeBar}>
-          <TouchableOpacity
-            style={[styles.snoozePill, { backgroundColor: colors.surf }]}
-            onPress={() => {
-              setShowMenu(false);
-              onLessFrequent(item.id);
-            }}
+      <View
+        style={[
+          styles.card,
+          {
+            backgroundColor: colors.surfaceContainerLow,
+            borderColor: colors.hairline,
+          },
+        ]}
+      >
+        <View style={styles.header}>
+          <View
+            style={[
+              styles.iconTile,
+              {
+                backgroundColor: colors.bg,
+                borderColor: colors.hairline,
+              },
+            ]}
           >
-            <Text style={[styles.snoozeText, { color: colors.ink }]}>Com menos frequência</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.snoozePill, { backgroundColor: colors.surf }]}
-            onPress={() => {
-              setShowMenu(false);
-              onSnooze(item.id, '24h');
-            }}
-          >
-            <Text style={[styles.snoozeText, { color: colors.ink }]}>Pausar 24h</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.snoozePill, { backgroundColor: colors.surf }]}
-            onPress={() => {
-              setShowMenu(false);
-              onSnooze(item.id, 'until_monday');
-            }}
-          >
-            <Text style={[styles.snoozeText, { color: colors.ink }]}>Até segunda</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.snoozePill, { backgroundColor: colors.redBg }]}
-            onPress={() => {
-              setShowMenu(false);
-              onMute(item.id);
-            }}
-          >
-            <Text style={[styles.muteText, { color: colors.red }]}>Silenciar tópico</Text>
-          </TouchableOpacity>
+            <ProtoUiIcon name={icon.name} size={20} color={icon.color} />
+          </View>
+          <View style={styles.titleWrap}>
+            <Text style={[styles.title, { color: colors.ink }]} numberOfLines={2}>
+              {item.title}
+            </Text>
+            <Text style={[styles.subtitle, { color: colors.muted }]} numberOfLines={1}>
+              {(() => {
+                const src = sanitizeFeedSource(item.provenance?.source || item.provenance?.toolkit);
+                return src ? `${src} · ${formatRelativeTime(item.created_at)}` : formatRelativeTime(item.created_at);
+              })()}
+            </Text>
+          </View>
+          <View style={styles.headerActions}>
+            <TouchableOpacity
+              onPress={() => setShowProv((v) => !v)}
+              accessibilityLabel="Por que apareceu"
+              hitSlop={8}
+            >
+              <ProtoUiIcon name="info-outline" size={16} color={colors.muted} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.doneBtn}
+              onPress={() => onDismiss(item.id)}
+              accessibilityLabel="Dispensar"
+              hitSlop={8}
+            >
+              <ProtoUiIcon name="check" size={16} color={colors.muted} />
+            </TouchableOpacity>
+          </View>
         </View>
-      )}
 
-      <View style={styles.metaRow}>
-        <Text style={[styles.metaTime, { color: colors.muted }]}>{formatRelativeTime(item.created_at)}</Text>
-        <TouchableOpacity onPress={() => setShowProv((v) => !v)} accessibilityLabel="Por que apareceu" hitSlop={8}>
-          <ProtoUiIcon name="info-outline" size={16} color={colors.muted} />
-        </TouchableOpacity>
-      </View>
+        <View style={[styles.divider, { backgroundColor: colors.hairline }]} />
 
-      {showProv && (
-        <View style={[styles.provBox, { backgroundColor: colors.surf }]}>
+        <Text style={[styles.body, { color: colors.ink }]}>{item.body_markdown}</Text>
+
+        <FeedMediaWidget media={item.media} />
+
+        {item.source_links.length > 0 && (
+          <View style={styles.linksRow}>
+            {item.source_links.slice(0, 2).map((lnk, idx) => (
+              <TouchableOpacity
+                key={`${lnk.label}-${idx}`}
+                style={styles.linkRow}
+                onPress={() => handleOpenLink(lnk)}
+                accessibilityRole="link"
+                hitSlop={6}
+              >
+                <Text style={[styles.sourceLink, { color: colors.muted }]}>{lnk.label}</Text>
+                <ProtoUiIcon name="arrow-outward" size={12} color={colors.muted} />
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+
+        {showProv && (
           <Text style={[styles.provText, { color: colors.muted }]}>
             {formatHumanProvenance(item)}
           </Text>
+        )}
+
+        <View style={styles.actionsRow}>
+          <View style={styles.leftActions}>
+            <TouchableOpacity
+              style={styles.textAction}
+              onPress={() => onDiscuss(item)}
+              accessibilityRole="button"
+              hitSlop={6}
+            >
+              <Text style={[styles.textActionLabel, { color: colors.ink }]}>Discutir</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.iconAction}
+              onPress={() => onLike(item.id)}
+              accessibilityLabel="Curtir"
+              hitSlop={8}
+            >
+              <ProtoUiIcon
+                name="thumb-up"
+                size={16}
+                color={isLiked ? colors.acc : colors.muted}
+              />
+            </TouchableOpacity>
+          </View>
+
+          <VitoSplitButton
+            label={primaryLabel}
+            onPress={() => onPrimaryAction(item)}
+            onPressMenu={() => setShowMenu((v) => !v)}
+            variant="primary"
+            style={styles.splitBtn}
+          />
         </View>
-      )}
+
+        {showMenu && (
+          <View style={[styles.snoozeBar, { borderTopColor: colors.hairline }]}>
+            <TouchableOpacity
+              style={styles.snoozeAction}
+              onPress={() => {
+                setShowMenu(false);
+                onLessFrequent(item.id);
+              }}
+              hitSlop={4}
+            >
+              <Text style={[styles.snoozeText, { color: colors.muted }]}>Com menos frequência</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.snoozeAction}
+              onPress={() => {
+                setShowMenu(false);
+                onSnooze(item.id, '24h');
+              }}
+              hitSlop={4}
+            >
+              <Text style={[styles.snoozeText, { color: colors.muted }]}>Pausar 24h</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.snoozeAction}
+              onPress={() => {
+                setShowMenu(false);
+                onSnooze(item.id, 'until_monday');
+              }}
+              hitSlop={4}
+            >
+              <Text style={[styles.snoozeText, { color: colors.muted }]}>Até segunda</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.snoozeAction}
+              onPress={() => {
+                setShowMenu(false);
+                onMute(item.id);
+              }}
+              hitSlop={4}
+            >
+              <Text style={[styles.muteText, { color: colors.red }]}>Silenciar tópico</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: v5Radii.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 16,
-    marginBottom: 12,
+  timelineRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: 10,
+    paddingBottom: 14,
   },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
-  iconBox: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  titleWrap: { flex: 1, justifyContent: 'center' },
+  timelineCol: {
+    width: 18,
+    alignItems: 'center',
+    paddingTop: 18,
+  },
+  timelineDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    borderWidth: 1.5,
+  },
+  timelineDotSpacer: {
+    width: 10,
+    height: 10,
+  },
+  timelineLine: {
+    flex: 1,
+    width: StyleSheet.hairlineWidth * 1.5,
+    marginTop: 4,
+  },
+  card: {
+    flex: 1,
+    borderRadius: 20,
+    padding: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  iconTile: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  titleWrap: {
+    flex: 1,
+    justifyContent: 'center',
+    gap: 2,
+  },
   title: {
-    fontFamily: tokens.typography.family.semibold,
-    fontSize: 15,
+    fontFamily: tokens.typography.family.bold,
+    fontSize: 15.5,
     lineHeight: 20,
     letterSpacing: -0.2,
   },
-  unreadDot: { width: 6, height: 6, borderRadius: 999 },
-  doneBtn: { width: 28, height: 28, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  body: { fontFamily: tokens.typography.family.regular, fontSize: 14, lineHeight: 20, marginBottom: 12 },
-  linksRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
-  linkPill: {
+  subtitle: {
+    fontFamily: tokens.typography.family.regular,
+    fontSize: 13,
+    lineHeight: 17,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  doneBtn: {
+    width: 28,
+    height: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    marginVertical: 12,
+  },
+  body: {
+    fontFamily: tokens.typography.family.regular,
+    fontSize: 14,
+    lineHeight: 20,
+    marginBottom: 12,
+  },
+  linksRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 14,
+    marginBottom: 10,
+  },
+  linkRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
   },
-  sourceLink: { fontFamily: tokens.typography.family.medium, fontSize: 12 },
-  actionsRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  primaryBtn: { borderRadius: 999, paddingHorizontal: 15, paddingVertical: 8 },
-  primaryBtnText: { fontFamily: tokens.typography.family.semibold, fontSize: 13 },
-  secondaryBtn: { borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8 },
-  secondaryBtnText: { fontFamily: tokens.typography.family.medium, fontSize: 13 },
-  iconAction: { width: 34, height: 34, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  spacer: { flex: 1 },
-  lessText: { fontFamily: tokens.typography.family.medium, fontSize: 12 },
-  snoozeBar: { flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap' },
-  snoozePill: { borderRadius: 999, paddingHorizontal: 11, paddingVertical: 6 },
-  snoozeText: { fontFamily: tokens.typography.family.medium, fontSize: 12 },
-  muteText: { fontFamily: tokens.typography.family.semibold, fontSize: 12 },
-  metaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 },
-  metaTime: { fontFamily: tokens.typography.family.regular, fontSize: 12 },
-  provBox: { marginTop: 8, padding: 10, borderRadius: 12 },
-  provText: { fontFamily: tokens.typography.family.regular, fontSize: 12, lineHeight: 17 },
+  sourceLink: {
+    fontFamily: tokens.typography.family.medium,
+    fontSize: 13,
+  },
+  provText: {
+    fontFamily: tokens.typography.family.regular,
+    fontSize: 12,
+    lineHeight: 17,
+    marginBottom: 10,
+  },
+  actionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginTop: 2,
+  },
+  leftActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  textAction: {
+    paddingVertical: 8,
+    paddingRight: 8,
+  },
+  textActionLabel: {
+    fontFamily: tokens.typography.family.semibold,
+    fontSize: 13.5,
+  },
+  iconAction: {
+    width: 34,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  splitBtn: {
+    minHeight: 38,
+  },
+  snoozeBar: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: 6,
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  snoozeAction: {
+    paddingHorizontal: 6,
+    paddingVertical: 5,
+  },
+  snoozeText: {
+    fontFamily: tokens.typography.family.medium,
+    fontSize: 12.5,
+  },
+  muteText: {
+    fontFamily: tokens.typography.family.semibold,
+    fontSize: 12.5,
+  },
 });

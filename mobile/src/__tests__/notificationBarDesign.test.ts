@@ -30,7 +30,7 @@ function readPngDimensions(filePath: string): { width: number; height: number } 
 describe('Notificação na Barra do Celular — Ícone Mascote v5 & Organização de Canais', () => {
   it('Ícone monocromático do Vito existe em assets e em todas as densidades Android com dimensões exatas', () => {
     const expected: Array<[string, number]> = [
-      ['assets/notification-icon.png', 256],
+      ['assets/notification-icon.png', 96],
       ['android/app/src/main/res/drawable-mdpi/notification_icon.png', 24],
       ['android/app/src/main/res/drawable-hdpi/notification_icon.png', 36],
       ['android/app/src/main/res/drawable-xhdpi/notification_icon.png', 48],
@@ -52,15 +52,15 @@ describe('Notificação na Barra do Celular — Ícone Mascote v5 & Organizaçã
     assert.equal(monoXml.includes('M12,14c1.66,0'), false, 'ic_vito_monochrome.xml não deve mais usar microfone genérico');
   });
 
-  it('app.json e colors.xml usam paleta v5 (#0B7A53) sem notification_alarm_color legado', () => {
+  it('app.json e colors.xml usam paleta DS v6 (#121214) sem notification_alarm_color legado', () => {
     const appJson = JSON.parse(fs.readFileSync(path.join(MOBILE_ROOT, 'app.json'), 'utf8'));
-    assert.equal(appJson.expo.notification.color, VITO_NOTIFICATION_ACCENT);
+    assert.equal(appJson.expo.notification.color, '#121214');
 
     const colorsXml = fs.readFileSync(
       path.join(MOBILE_ROOT, 'android/app/src/main/res/values/colors.xml'),
       'utf8',
     );
-    assert.equal(colorsXml.includes('notification_icon_color">#0B7A53<'), true);
+    assert.equal(colorsXml.includes('notification_icon_color">#121214<'), true);
     assert.equal(colorsXml.includes('notification_alarm_color'), false);
   });
 

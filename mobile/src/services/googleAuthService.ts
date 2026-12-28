@@ -1,6 +1,11 @@
 import * as Linking from 'expo-linking';
 import { User } from '../types';
-import { getMobileDeviceName, IN_APP_BROWSER_OPTIONS, IN_APP_BROWSER_OPTIONS_WITH_PROXY } from '../utils/device/platformInfo';
+import {
+  getMobileDeviceName,
+  IN_APP_BROWSER_OPTIONS,
+  IN_APP_BROWSER_OPTIONS_WITH_PROXY,
+  isWebRuntime,
+} from '../utils/device/platformInfo';
 import {
   parseGoogleOAuthCallback,
   parseOAuthCallbackQuery,
@@ -50,13 +55,56 @@ try {
 let WebBrowser: any = null;
 try {
   WebBrowser = require('expo-web-browser');
-  if (WebBrowser && typeof WebBrowser.maybeCompleteAuthSession === 'function') {
-    WebBrowser.maybeCompleteAuthSession();
-    log.info('WebBrowser.maybeCompleteAuthSession() chamado');
-  }
 } catch (e) {
   console.warn('[googleAuthService] expo-web-browser não disponível neste runtime:', e);
   WebBrowser = null;
+}
+
+if (WebBrowser && typeof WebBrowser.maybeCompleteAuthSession === 'function') {
+  const shouldCompletePopup =
+    !isWebRuntime() || (typeof window !== 'undefined' && Boolean(window.opener && window.opener !== window));
+  if (shouldCompletePopup) {
+    try {
+      WebBrowser.maybeCompleteAuthSession();
+      log.info('WebBrowser.maybeCompleteAuthSession() chamado');
+    } catch (e) {
+      // Nunca invalida `WebBrowser` se um popup antigo ou COOP severar window.opener.
+      console.warn('[googleAuthService] maybeCompleteAuthSession falhou silenciosamente:', e);
+    }
+  }
+}
+
+function clearStaleWebBrowserHandles(): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    const staleHandle = window.localStorage.getItem('ExpoWebBrowserRedirectHandle');
+    if (staleHandle) {
+      window.localStorage.removeItem('ExpoWebBrowserRedirectHandle');
+      window.localStorage.removeItem(`ExpoWebBrowser_OriginUrl_${staleHandle}`);
+      window.localStorage.removeItem(`ExpoWebBrowser_RedirectUrl_${staleHandle}`);
+    }
+  } catch {
+    // Ignora caso storage esteja bloqueado em webview restrita
+  }
+}
+
+function startSameTabWebOAuthLogin(serverUrl: string, deviceName: string): Promise<GoogleLoginResult> {
+  clearStaleWebBrowserHandles();
+  const origin = window.location.origin.replace(/\/+$/, '');
+  const redirectUrl = `${origin}/oauth/callback`;
+  const authStartUrl = `${serverUrl.replace(/\/+$/, '')}/api/v1/auth/google/start?mode=login&redirect_scheme=${encodeURIComponent(redirectUrl)}&device_name=${encodeURIComponent(deviceName)}`;
+  log.info('Iniciando OAuth Web na mesma aba (evita bloqueio de popup e COOP):', redirectUrl);
+
+  return new Promise<GoogleLoginResult>((_resolve, reject) => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        window.removeEventListener('pageshow', onPageShow);
+        reject(new GoogleSignInCancelledError());
+      }
+    };
+    window.addEventListener('pageshow', onPageShow);
+    window.location.assign(authStartUrl);
+  });
 }
 
 export interface GoogleLoginResult {
@@ -228,7 +276,13 @@ export const googleAuthService = {
       console.warn('[googleAuthService] GoogleSignin não disponível ou hasPlayServices não é função, pulando para fallback web');
     }
 
-    // 2. Fallback Web Seguro com Custom Tabs integrado (proxy activity + task própria)
+    // 2. Navegador Web / Webview interna (ex: browser do IDE / desktop):
+    // Redireciona na mesma aba para evitar bloqueio de popups e quebra de window.opener por COOP do Google.
+    if (isWebRuntime()) {
+      return startSameTabWebOAuthLogin(serverUrl, deviceName);
+    }
+
+    // 3. Fallback Nativo com Custom Tabs integrado (proxy activity + task própria)
     if (WebBrowser === null || typeof WebBrowser.openAuthSessionAsync !== 'function') {
       throw new Error('A autenticação com Google requer a versão mais recente do aplicativo.');
     }

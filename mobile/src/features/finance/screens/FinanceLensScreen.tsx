@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Header, HeaderRoundButton } from '../../../components/common/Header';
+import { RefreshControl, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Header } from '../../../components/common/Header';
+import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { VitoOrgControl } from '../../../components/ui/VitoOrgControl';
 import {
   FinanceBanksTab,
@@ -8,7 +9,6 @@ import {
   FinanceGoalsTab,
   FinanceStatementTab,
 } from '../components/lens/FinanceLensTabs';
-import { v5Radii } from '../../../theme/tokens';
 import { useTheme } from '../../../context/ThemeContext';
 import { hapticFeedback } from '../../../theme/motion';
 import { getCenteredContentStyle, useResponsiveLayout } from '../../../utils/device/responsiveLayout';
@@ -25,15 +25,18 @@ import type {
 import { FinanceModalsHost } from '../components/FinanceModalsHost';
 import { FinanceBanksAndCardsSheet } from '../components/sheets/FinanceBanksAndCardsSheet';
 import { AddRecurringBillSheet } from '../components/sheets/AddRecurringBillSheet';
-import { RecurringBillsHubCard } from '../components/overview/RecurringBillsHubCard';
-import { FinanceMonthAndCards } from '../components/dashboard/FinanceMonthAndCards';
+import { FinanceCardDetailSheet } from '../components/sheets/FinanceCardDetailSheet';
+import { FinanceBudgetSheet, type EditableBudgetItem } from '../components/sheets/FinanceBudgetSheet';
 import {
   FinanceLensAttentionList,
+  FinanceLensBudgetSection,
   FinanceLensEmptyCard,
   FinanceLensLatestTransactionsCard,
   FinanceLensLoadingCard,
+  FinanceLensMonthRecap,
   FinanceLensPulseBlock,
   FinanceLensQuickChips,
+  FinanceLensWeekScrubChart,
   type LensAttentionItem,
 } from '../components/lens/FinanceLensSections';
 import {
@@ -73,6 +76,10 @@ export const FinanceLensScreen: React.FC = () => {
   const [calendarSyncVisible, setCalendarSyncVisible] = useState(false);
   const [canIBuyVisible, setCanIBuyVisible] = useState(false);
   const [addRecurringVisible, setAddRecurringVisible] = useState(false);
+  const [selectedCard, setSelectedCard] = useState<FinanceAccount | null>(null);
+  const [budgetSheetVisible, setBudgetSheetVisible] = useState(false);
+  const [editingBudget, setEditingBudget] = useState<EditableBudgetItem | null>(null);
+  const [budgetOverrides, setBudgetOverrides] = useState<Record<string, { limit: number; alertAt80: boolean } | null>>({});
   const [financeTab, setFinanceTab] = useState<'geral' | 'cartoes' | 'extrato' | 'metas' | 'bancos'>('geral');
   const [recurringItems, setRecurringItems] = useState<RecurringBillItem[]>([]);
   const [recurringTotalCents, setRecurringTotalCents] = useState(0);
@@ -80,26 +87,13 @@ export const FinanceLensScreen: React.FC = () => {
   const loadAllFinanceData = useCallback(async () => {
     try {
       const [sumRes, accRes, txRes, connRes, limitsRes, wealthRes, recRes] = await Promise.allSettled([
-        api.finance.getSummary(),
-        api.finance.getAccounts(),
-        api.finance.getTransactions(100, 0),
-        api.finance.getConnections(),
-        api.finance.getLimits(),
-        api.finance.getWealthSummary(),
-        fetchRecurringBills(),
+        api.finance.getSummary(), api.finance.getAccounts(), api.finance.getTransactions(100, 0),
+        api.finance.getConnections(), api.finance.getLimits(), api.finance.getWealthSummary(), fetchRecurringBills(),
       ]);
-      const baseSummary =
-        sumRes.status === 'fulfilled' && sumRes.value
-          ? normalizeSummary(sumRes.value)
-          : sumRes.status === 'rejected'
-            ? EMPTY_FINANCIAL_SUMMARY
-            : null;
+      const baseSummary = sumRes.status === 'fulfilled' && sumRes.value ? normalizeSummary(sumRes.value)
+        : sumRes.status === 'rejected' ? EMPTY_FINANCIAL_SUMMARY : null;
       if (baseSummary) {
-        setSummary(
-          limitsRes.status === 'fulfilled' && Array.isArray(limitsRes.value)
-            ? mergeLimitsIntoSummary(baseSummary, limitsRes.value)
-            : baseSummary
-        );
+        setSummary(limitsRes.status === 'fulfilled' && Array.isArray(limitsRes.value) ? mergeLimitsIntoSummary(baseSummary, limitsRes.value) : baseSummary);
       }
       if (accRes.status === 'fulfilled' && Array.isArray(accRes.value)) setAccounts(accRes.value);
       if (txRes.status === 'fulfilled' && Array.isArray(txRes.value)) setTransactions(txRes.value);
@@ -109,9 +103,7 @@ export const FinanceLensScreen: React.FC = () => {
         setRecurringItems(Array.isArray(recRes.value.items) ? recRes.value.items : []);
         setRecurringTotalCents(recRes.value.monthly_total_cents || 0);
       }
-    } finally {
-      setLoading(false);
-    }
+    } finally { setLoading(false); }
   }, []);
 
   useEffect(() => {
@@ -171,6 +163,7 @@ export const FinanceLensScreen: React.FC = () => {
       if (matchingBank > 0 && matchingBank < Math.abs(card.balance)) {
         list.push({
           id: `liq_${card.id}`,
+          label: 'Saldo abaixo da fatura',
           title: `Saldo ${card.institution_name || 'do banco'} abaixo da fatura`,
           cta: 'Simular',
           onPress: () => setCanIBuyVisible(true),
@@ -182,6 +175,7 @@ export const FinanceLensScreen: React.FC = () => {
       const n = summary.subscriptions.length;
       list.push({
         id: 'upcoming_bills_hint',
+        label: 'Assinaturas deste mês',
         title: `${n} ${n === 1 ? 'assinatura ativa' : 'assinaturas ativas'} este mês`,
         cta: 'Ver',
         onPress: () => setSubScreenKey('sub'),
@@ -190,47 +184,66 @@ export const FinanceLensScreen: React.FC = () => {
     return list.slice(0, 2);
   }, [accounts, billsTotal, summary.subscriptions.length]);
 
+  const monthLabel = useMemo(() => new Date().toLocaleDateString('pt-BR', { month: 'long' }), []);
+  const budgetItems = useMemo(() => {
+    const map = new Map<string, EditableBudgetItem>();
+    for (const b of summary.budgets || []) {
+      const key = (b.title || '').trim();
+      if (!key) continue;
+      const ov = budgetOverrides[key];
+      if (ov === null) continue;
+      map.set(key, {
+        category: key,
+        spent: b.used_amount || 0,
+        limit: ov ? ov.limit : b.effective_limit || b.target_amount || 0,
+        alertAt80: ov ? ov.alertAt80 : true,
+      });
+    }
+    for (const [key, ov] of Object.entries(budgetOverrides)) {
+      if (ov && !map.has(key)) map.set(key, { category: key, spent: 0, limit: ov.limit, alertAt80: ov.alertAt80 });
+    }
+    return Array.from(map.values());
+  }, [summary.budgets, budgetOverrides]);
+
   const latestTransactions = useMemo(() => transactions.slice(0, 3), [transactions]);
 
   return (
     <View style={[styles.container, { backgroundColor: 'transparent' }]}>
       <Header
+        title="Finanças"
+        subtitle={`${connectedCount} ${connectedCount === 1 ? 'banco conectado' : 'bancos conectados'} · via Pluggy`}
         activeTab="finance"
         align="left"
         contextualActions={
           <>
-            <HeaderRoundButton
-              icon={isPrivacyHidden ? 'visibility-off' : 'visibility'}
+            <TouchableOpacity
+              style={styles.headerIcon}
               onPress={() => {
                 hapticFeedback.selection();
                 setIsPrivacyHidden((p) => !p);
               }}
+              accessibilityRole="button"
               accessibilityLabel={isPrivacyHidden ? 'Mostrar valores' : 'Ocultar valores'}
-              variant="default"
-              size={20}
-            />
+              hitSlop={6}
+            >
+              <ProtoUiIcon
+                name={isPrivacyHidden ? 'visibility-off' : 'visibility'}
+                size={22}
+                color={colors.ink}
+              />
+            </TouchableOpacity>
             <TouchableOpacity
-              style={[styles.bankPill, { backgroundColor: colors.surf, borderColor: colors.line }]}
+              style={styles.headerIcon}
               onPress={() => {
                 hapticFeedback.light();
-                setBanksSheetVisible(true);
+                void onRefresh();
               }}
-              accessibilityLabel="Bancos e cartões"
+              accessibilityRole="button"
+              accessibilityLabel="Atualizar finanças"
+              hitSlop={6}
             >
-              <Text style={[styles.bankPillText, { color: colors.ink }]}>
-                {connectedCount} {connectedCount === 1 ? 'banco' : 'bancos'}
-              </Text>
+              <ProtoUiIcon name="refresh" size={22} color={refreshing ? colors.muted : colors.ink} />
             </TouchableOpacity>
-            <HeaderRoundButton
-              icon="auto-awesome"
-              onPress={() => {
-                hapticFeedback.selection();
-                sendPromptToVito('@financas Como está meu pulso financeiro hoje?');
-              }}
-              accessibilityLabel="Pedir ao Vito sobre finanças"
-              variant="primary"
-              size={20}
-            />
           </>
         }
       />
@@ -240,25 +253,25 @@ export const FinanceLensScreen: React.FC = () => {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.ink} />}
         showsVerticalScrollIndicator={false}
       >
+        <VitoOrgControl
+          variant="underline"
+          value={financeTab}
+          onChange={setFinanceTab}
+          options={[
+            { key: 'geral', label: 'Geral' },
+            { key: 'cartoes', label: 'Cartões' },
+            { key: 'extrato', label: 'Extrato' },
+            { key: 'metas', label: 'Metas' },
+            { key: 'bancos', label: 'Bancos', badge: connectedCount },
+          ]}
+        />
+
         {loading && !hasConnectedData ? (
           <FinanceLensLoadingCard />
-        ) : !hasConnectedData ? (
+        ) : !hasConnectedData && financeTab === 'geral' ? (
           <FinanceLensEmptyCard onConnect={() => setConnectModalVisible(true)} />
         ) : (
           <>
-            <VitoOrgControl
-              variant="underline"
-              value={financeTab}
-              onChange={setFinanceTab}
-              options={[
-                { key: 'geral', label: 'Geral' },
-                { key: 'cartoes', label: 'Cartões' },
-                { key: 'extrato', label: 'Extrato' },
-                { key: 'metas', label: 'Metas' },
-                { key: 'bancos', label: 'Bancos', badge: connectedCount },
-              ]}
-            />
-
             {financeTab === 'geral' ? (
               <>
                 <FinanceLensPulseBlock
@@ -271,15 +284,26 @@ export const FinanceLensScreen: React.FC = () => {
                   isPrivacyHidden={isPrivacyHidden}
                 />
 
-                <FinanceMonthAndCards
-                  summary={summary}
-                  accounts={accounts}
+                <FinanceLensWeekScrubChart
+                  transactions={transactions}
                   isPrivacyHidden={isPrivacyHidden}
-                  onOpenSubScreen={(k) => setSubScreenKey(k)}
-                  onPressSafeToSpend={() => setCanIBuyVisible(true)}
+                />
+
+                <FinanceLensMonthRecap
+                  summary={summary}
+                  isPrivacyHidden={isPrivacyHidden}
+                  onOpenDetail={() => setSubScreenKey('flow')}
                 />
 
                 <FinanceLensAttentionList items={attentionItems} />
+
+                <FinanceLensBudgetSection
+                  monthLabel={monthLabel}
+                  items={budgetItems}
+                  isPrivacyHidden={isPrivacyHidden}
+                  onEditBudget={(item) => { setEditingBudget(item); setBudgetSheetVisible(true); }}
+                  onAddBudget={() => { setEditingBudget(null); setBudgetSheetVisible(true); }}
+                />
 
                 <FinanceLensLatestTransactionsCard
                   transactions={latestTransactions}
@@ -303,6 +327,7 @@ export const FinanceLensScreen: React.FC = () => {
                 recurringTotalCents={recurringTotalCents}
                 isPrivacyHidden={isPrivacyHidden}
                 onOpenBanksSheet={() => setBanksSheetVisible(true)}
+                onSelectCard={setSelectedCard}
                 onAddRecurring={() => setAddRecurringVisible(true)}
                 onConfirmRecurring={(id) => {
                   void updateRecurringBillStatus(id, 'active').then(() => loadAllFinanceData());
@@ -336,6 +361,7 @@ export const FinanceLensScreen: React.FC = () => {
                 connections={connections}
                 accounts={accounts}
                 isPrivacyHidden={isPrivacyHidden}
+                isSyncing={refreshing}
                 onConnectBank={() => setConnectModalVisible(true)}
                 onOpenBanksSheet={() => setBanksSheetVisible(true)}
                 onRefresh={() => void onRefresh()}
@@ -344,6 +370,23 @@ export const FinanceLensScreen: React.FC = () => {
           </>
         )}
       </ScrollView>
+
+      <FinanceCardDetailSheet
+        visible={Boolean(selectedCard)}
+        card={selectedCard}
+        isPrivacyHidden={isPrivacyHidden}
+        onClose={() => setSelectedCard(null)}
+      />
+
+      <FinanceBudgetSheet
+        visible={budgetSheetVisible}
+        budget={editingBudget}
+        onClose={() => setBudgetSheetVisible(false)}
+        onSave={({ category, limit, alertAt80 }) =>
+          setBudgetOverrides((prev) => ({ ...prev, [category]: { limit, alertAt80 } }))
+        }
+        onRemove={(category) => setBudgetOverrides((prev) => ({ ...prev, [category]: null }))}
+      />
 
       <AddRecurringBillSheet
         visible={addRecurringVisible}
@@ -365,36 +408,18 @@ export const FinanceLensScreen: React.FC = () => {
       />
 
       <FinanceModalsHost
-        summary={summary}
-        wealthSummary={wealthSummary}
-        accounts={accounts}
-        transactions={transactions}
-        connections={connections}
-        isPrivacyHidden={isPrivacyHidden}
-        askSheetVisible={askSheetVisible}
-        subScreenKey={subScreenKey}
-        selectedTx={selectedTx}
-        splitTx={splitTx}
-        reimbTx={reimbTx}
-        manualWalletVisible={manualWalletVisible}
-        manualExpenseVisible={manualExpenseVisible}
-        newLimitVisible={newLimitVisible}
-        calendarSyncVisible={calendarSyncVisible}
-        canIBuyVisible={canIBuyVisible}
-        connectModalVisible={connectModalVisible}
-        onCloseAsk={() => setAskSheetVisible(false)}
-        onSetSubScreen={setSubScreenKey}
-        onSetSelectedTx={setSelectedTx}
-        onSetSplitTx={setSplitTx}
-        onSetReimbTx={setReimbTx}
-        onSetManualWallet={setManualWalletVisible}
-        onSetManualExpense={setManualExpenseVisible}
-        onSetNewLimit={setNewLimitVisible}
-        onSetCalendarSync={setCalendarSyncVisible}
-        onSetCanIBuy={setCanIBuyVisible}
-        onSetConnectModal={setConnectModalVisible}
-        onAskVito={sendPromptToVito}
-        onReloadFinance={() => void loadAllFinanceData()}
+        summary={summary} wealthSummary={wealthSummary} accounts={accounts} transactions={transactions}
+        connections={connections} isPrivacyHidden={isPrivacyHidden} askSheetVisible={askSheetVisible}
+        subScreenKey={subScreenKey} selectedTx={selectedTx} splitTx={splitTx} reimbTx={reimbTx}
+        manualWalletVisible={manualWalletVisible} manualExpenseVisible={manualExpenseVisible}
+        newLimitVisible={newLimitVisible} calendarSyncVisible={calendarSyncVisible}
+        canIBuyVisible={canIBuyVisible} connectModalVisible={connectModalVisible}
+        onCloseAsk={() => setAskSheetVisible(false)} onSetSubScreen={setSubScreenKey}
+        onSetSelectedTx={setSelectedTx} onSetSplitTx={setSplitTx} onSetReimbTx={setReimbTx}
+        onSetManualWallet={setManualWalletVisible} onSetManualExpense={setManualExpenseVisible}
+        onSetNewLimit={setNewLimitVisible} onSetCalendarSync={setCalendarSyncVisible}
+        onSetCanIBuy={setCanIBuyVisible} onSetConnectModal={setConnectModalVisible}
+        onAskVito={sendPromptToVito} onReloadFinance={() => void loadAllFinanceData()}
       />
     </View>
   );
@@ -402,13 +427,11 @@ export const FinanceLensScreen: React.FC = () => {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scroll: { paddingHorizontal: 16, paddingTop: 6, gap: 14 },
-  bankPill: {
-    height: 36,
-    paddingHorizontal: 12,
-    borderRadius: v5Radii.pill,
-    borderWidth: StyleSheet.hairlineWidth,
+  scroll: { paddingHorizontal: 16, paddingTop: 6, gap: 16 },
+  headerIcon: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
     justifyContent: 'center',
   },
-  bankPillText: { fontSize: 13, fontWeight: '600' },
 });

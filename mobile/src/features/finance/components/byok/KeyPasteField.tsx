@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
-import { VitoGlassSurface } from '../../../../components/glass';
 import { PressableScale } from '../../../../theme/vitoMotion';
 import { useTheme } from '../../../../context/ThemeContext';
 import { maskSecret } from '../../utils/pluggyKeys';
@@ -30,12 +29,15 @@ export const KeyPasteField: React.FC<Props> = ({
   return (
     <View style={styles.wrap}>
       <Text style={[styles.label, { color: colors.ink }]}>{label}</Text>
-      <VitoGlassSurface
-        variant="card"
-        borderRadius={16}
+      <View
         style={[
           styles.row,
-          invalid ? { borderColor: colors.red, borderWidth: 1.5 } : focused ? { borderColor: colors.acc, borderWidth: 1.5 } : undefined,
+          { backgroundColor: colors.surf, borderColor: colors.hairline },
+          invalid
+            ? { borderColor: colors.red, borderWidth: 1.5 }
+            : focused
+              ? { borderColor: colors.acc, borderWidth: 1.5 }
+              : undefined,
         ]}
       >
         <TextInput
@@ -61,7 +63,7 @@ export const KeyPasteField: React.FC<Props> = ({
         >
           <Text style={[styles.pasteText, { color: colors.ink }]}>Colar</Text>
         </PressableScale>
-      </VitoGlassSurface>
+      </View>
       {secret && value.length > 0 && (
         <Text style={[styles.hint, { color: colors.muted }]}>Salvo no cofre do aparelho: {maskSecret(value)}</Text>
       )}
@@ -73,6 +75,8 @@ const styles = StyleSheet.create({
   wrap: { marginTop: 14 },
   label: { fontSize: 12.5, fontWeight: '600', marginBottom: 6 },
   row: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 16,
     flexDirection: 'row',
     alignItems: 'center',
     paddingLeft: 12,

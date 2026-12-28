@@ -65,3 +65,72 @@ export const ZZZ_PATHS = [
   { d: 'M 412 115 H 444 L 412 149 H 444', ox: 428, oy: 132 },
   { d: 'M 436 80 H 472 L 436 118 H 472', ox: 454, oy: 99 },
 ] as const;
+
+/** Olhos adicionais (15 poses do protótipo vito-mascote-animacoes.html). */
+export const WINK_EYE_ARC_PATH = 'M 272 218 C 280 194, 302 194, 310 218';
+
+export const OOPS_EYE_PATHS = [
+  'M 192 192 L 224 212 L 192 232',
+  'M 308 192 L 276 212 L 308 232',
+] as const;
+
+/** Tentáculos subindo para tampar os olhos (estado privacy). */
+export const COVER_EYES_FILL_PATHS = [
+  'M 118 326 C 108 260, 140 184, 198 178 C 228 175, 244 196, 238 220 C 232 242, 206 250, 184 242 C 166 254, 152 292, 144 334 Z',
+  'M 382 326 C 392 260, 360 184, 302 178 C 272 175, 256 196, 262 220 C 268 242, 294 250, 316 242 C 334 254, 348 292, 356 334 Z',
+] as const;
+
+export const COVER_EYES_STROKE_PATHS = [
+  'M 118 326 C 108 260, 140 184, 198 178 C 228 175, 244 196, 238 220 C 232 242, 204 249, 188 234 C 176 222, 184 202, 202 204 C 212 205, 214 215, 206 220',
+  'M 184 242 C 168 256, 154 292, 144 334',
+  'M 382 326 C 392 260, 360 184, 302 178 C 272 175, 256 196, 262 220 C 268 242, 296 249, 312 234 C 324 222, 316 202, 298 204 C 288 205, 286 215, 294 220',
+  'M 316 242 C 332 256, 346 292, 356 334',
+] as const;
+
+/** FX contextuais das novas poses canônicas (escala 500x500). */
+export const GREET_WAVE_PATHS = [
+  'M 418 46 Q 442 74 432 108',
+  'M 446 32 Q 476 66 462 114',
+] as const;
+
+export const VOICE_WAVE_PATHS = [
+  'M 56 170 Q 28 225 56 280',
+  'M 22 146 Q -14 225 22 304',
+  'M 444 170 Q 472 225 444 280',
+  'M 478 146 Q 514 225 478 304',
+] as const;
+
+export const SPEAK_WAVE_PATHS = [
+  'M 446 184 Q 474 212 446 240',
+  'M 474 162 Q 512 212 474 262',
+] as const;
+export const SPEAK_DOT = { cx: 430, cy: 152, r: 9 } as const;
+
+export const WORK_LINES = [
+  { x1: 34, y1: 158, x2: 96, y2: 158, accent: false },
+  { x1: 22, y1: 194, x2: 82, y2: 194, accent: true },
+  { x1: 42, y1: 230, x2: 90, y2: 230, accent: false },
+] as const;
+
+export const DOUBT_PATH = 'M 62 82 C 62 52, 114 52, 114 84 C 114 106, 88 108, 88 128';
+export const DOUBT_DOT = { cx: 88, cy: 154, r: 10 } as const;
+
+export const PRIVACY_LOCK_SHACKLE = 'M 233 12 V -4 A 17 17 0 0 1 267 -4 V 12';
+export const PRIVACY_LOCK_DOT = { cx: 250, cy: 34, r: 6.5 } as const;
+
+export const WINK_STAR_PATH =
+  'M 438 118 L 448 144 L 474 154 L 448 164 L 438 190 L 428 164 L 402 154 L 428 144 Z';
+
+export const ERROR_X_PATHS = [
+  'M 58 64 L 98 104 M 98 64 L 58 104',
+  'M 428 76 L 454 102 M 454 76 L 428 102',
+] as const;
+
+export const FLY_WIND_LINES = [
+  { x1: -20, y1: 150, x2: 54, y2: 150, accent: false },
+  { x1: -36, y1: 226, x2: 28, y2: 226, accent: true },
+  { x1: -12, y1: 302, x2: 46, y2: 302, accent: false },
+] as const;
+
+export const SEARCH_GLASS_CIRCLE = { cx: 434, cy: 186, r: 32 } as const;
+export const SEARCH_GLASS_HANDLE = { x1: 458, y1: 210, x2: 486, y2: 238 } as const;

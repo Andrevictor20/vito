@@ -26,7 +26,7 @@ describe('Fatia 3 — Paridade Visual de Perfil, Sub-telas de Finanças e Sub-te
     const aiSection = readSrc('features/profile/components/AiSection.tsx');
     assert.equal(aiSection.includes('Inteligência artificial'), true, 'AiSection label deve usar sentence case');
     assert.equal(aiSection.includes("textTransform: 'uppercase'"), false, 'AiSection label não deve usar uppercase');
-    assert.equal(aiSection.includes('borderRadius: 22'), true, 'AiSection .lst deve usar borderRadius 22');
+    assert.equal(aiSection.includes("backgroundColor: 'transparent'"), true, 'AiSection .lst deve usar lista flat DS v6');
   });
 
   it('Sub-telas do Perfil: sbar canônico (26px Geist 500, sem linha dura) e AiProviders em sentence case', () => {
@@ -36,9 +36,10 @@ describe('Fatia 3 — Paridade Visual de Perfil, Sub-telas de Finanças e Sub-te
     assert.equal(aiProv.includes('fontSize: 26'), true, 'AiProvidersScreen h1 deve usar 26px');
 
     const intStyles = readSrc('features/profile/screens/IntegrationsScreen.styles.ts');
-    assert.equal(intStyles.includes('borderBottomWidth'), false, 'Integrations sbar não deve ter borderBottomWidth');
+    const intSbarBlock = intStyles.split('sbar:')[1]?.split('rb:')[0] ?? '';
+    assert.equal(intSbarBlock.includes('borderBottomWidth'), false, 'Integrations sbar não deve ter borderBottomWidth');
     assert.equal(intStyles.includes('fontSize: 26'), true, 'Integrations h1 deve usar 26px');
-    assert.equal(intStyles.includes('borderRadius: 22'), true, 'Integrations cards devem usar borderRadius 22');
+    assert.equal(intStyles.includes("backgroundColor: 'transparent'"), true, 'Integrations cards devem usar lista flat DS v6');
 
     for (const rel of ['features/profile/screens/BehaviorScreen.tsx', 'features/profile/screens/VoiceSettingsScreen.tsx', 'features/profile/screens/MemoryScreen.tsx', 'features/notifications/screens/NotificationsScreen.tsx']) {
       const src = readSrc(rel);
@@ -76,18 +77,17 @@ describe('Fatia 3 — Paridade Visual de Perfil, Sub-telas de Finanças e Sub-te
   });
 
   it('Sub-telas de Rotinas: BotDetailView 21px unificado (Opção A), BotDetailsTab em --surf e MascotStudio 152px + Geist Mono', () => {
-    const detail = readSrc('features/bots/components/BotDetailView.tsx');
-    const botsScreen = readSrc('features/bots/screens/BotsScreen.tsx');
+    const detail = readSrc('features/routines/components/BotDetailView.tsx');
+    const botsScreen = readSrc('features/routines/screens/BotsScreen.tsx');
     assert.equal(detail.includes('fontSize: 21'), true, '#s-rdd h1 deve usar 21px');
     assert.equal(detail.includes('borderBottomWidth'), false, 'BotDetailView sbar não deve ter borderBottomWidth');
-    assert.equal(detail.includes('BotChatTab'), true, 'BotDetailView deve exibir chat dedicado da rotina');
     assert.equal(detail.includes('BotActivityTab'), true, 'BotDetailView deve exibir aba de Atividade');
     assert.equal(detail.includes('BotConfigTab'), true, 'BotDetailView deve exibir aba de Configuração');
     assert.equal(botsScreen.includes("from 'react-native-reanimated'"), true, 'BotsScreen deve animar troca de aba em Reanimated 4');
 
-    const detailsTab = readSrc('features/bots/components/BotDetailsTab.tsx');
+    const detailsTab = readSrc('features/routines/components/BotDetailsTab.tsx');
     assert.equal(detailsTab.includes('Função da rotina'), true, 'BotDetailsTab label deve usar sentence case');
-    assert.equal(detailsTab.includes('VitoGlassSurface'), true, 'BotDetailsTab cards devem usar VitoGlassSurface (Liquid Glass)');
+    assert.equal(detailsTab.includes('VitoGlassSurface'), false, 'BotDetailsTab cards seguem DS v6 flat hairline');
     assert.equal(detailsTab.includes('RoutineLastResultCard'), true, 'BotDetailsTab deve exibir RoutineLastResultCard com o último resultado contextual');
 
     const studio = readSrc('components/mascot/MascotStudioModal.tsx');

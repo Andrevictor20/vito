@@ -1,5 +1,13 @@
 import React, { useEffect, useMemo } from 'react';
-import { BackHandler, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  BackHandler,
+  Platform,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Extrapolation,
@@ -36,6 +44,7 @@ export const VitoArea: React.FC<VitoAreaProps> = ({
   const { colors } = useTheme();
   const reduceMotion = useReduceMotion();
   const { width } = useWindowDimensions();
+  const isTablet = width >= 600;
   const translateX = useSharedValue(visible ? 0 : width);
   const backdropOpacity = useSharedValue(visible ? 1 : 0);
 
@@ -73,6 +82,7 @@ export const VitoArea: React.FC<VitoAreaProps> = ({
   const pan = useMemo(
     () =>
       Gesture.Pan()
+        .enabled(Platform.OS !== 'web')
         .activeOffsetX([12, 9999])
         .failOffsetY([-12, 12])
         .onUpdate((e) => {
@@ -125,7 +135,15 @@ export const VitoArea: React.FC<VitoAreaProps> = ({
         pointerEvents="none"
         style={[StyleSheet.absoluteFill, { backgroundColor: colors.ink }, scrimStyle]}
       />
-      <Animated.View style={[styles.container, { backgroundColor: colors.bg }, areaStyle, style]}>
+      <Animated.View
+        style={[
+          styles.container,
+          { backgroundColor: colors.bg, width: '100%' },
+          isTablet && { maxWidth: 520, alignSelf: 'center' },
+          areaStyle,
+          style,
+        ]}
+      >
         {children}
         <GestureDetector gesture={pan}>
           <View style={[styles.edgeHit, { width: edgeWidth }]} />

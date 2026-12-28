@@ -5,7 +5,8 @@ import { secureStorage } from '../services/secureStore';
 import { User } from '../types';
 import { api } from '../services/api';
 import { googleAuthService } from '../services/googleAuthService';
-import { parseGoogleOAuthCallback } from '../services/googleOAuthCallback';
+import { GoogleSignInCancelledError } from '../services/googleSignInErrors';
+import { parseGoogleOAuthCallback, parseOAuthCallbackQuery } from '../services/googleOAuthCallback';
 import { notificationService } from '../features/notifications/services/notificationService';
 import { createLogger } from '../utils/logger';
 
@@ -18,6 +19,8 @@ interface AuthContextType {
   user: User | null;
   isLoading: boolean;
   isInitialLoading: boolean;
+  authError: string | null;
+  clearAuthError: () => void;
   login: (email: string, pass: string) => Promise<void>;
   register: (name: string, email: string, pass: string) => Promise<void>;
   loginWithGoogle: () => Promise<void>;
@@ -27,10 +30,69 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType>({} as AuthContextType);
 
+function cleanWebOAuthLocation(targetPath: string): void {
+  if (typeof window !== 'undefined' && typeof window.history?.replaceState === 'function') {
+    window.history.replaceState({}, '', targetPath);
+  }
+}
+
+async function readInitialOAuthUrl(): Promise<string | null> {
+  if (typeof window !== 'undefined' && typeof window.location?.href === 'string') {
+    return window.location.href;
+  }
+  return Linking.getInitialURL();
+}
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+
+  const clearAuthError = () => setAuthError(null);
+
+  const applyOAuthCallbackUrl = async (rawUrl: string | null, isDisposed?: () => boolean): Promise<boolean> => {
+    const callback = parseGoogleOAuthCallback(rawUrl);
+    if (!callback || isDisposed?.()) return false;
+
+    if (callback.kind === 'error') {
+      console.warn('[AuthContext] Callback OAuth retornou erro:', callback.error);
+      setAuthError(
+        callback.error === 'access_denied'
+          ? 'Login com Google cancelado.'
+          : `Não foi possível entrar com Google (${callback.error}).`
+      );
+      cleanWebOAuthLocation('/auth');
+      return true;
+    }
+
+    if (callback.kind === 'invalid') {
+      const query = parseOAuthCallbackQuery(rawUrl);
+      if (query?.provider) {
+        // Callback incremental de integração (Calendar/Gmail/Workspace), não de login.
+        cleanWebOAuthLocation('/');
+        return true;
+      }
+      console.warn('[AuthContext] Callback OAuth inválido:', callback.reason);
+      setAuthError(callback.reason);
+      cleanWebOAuthLocation('/auth');
+      return true;
+    }
+
+    log.info('Aplicando sessão do callback OAuth.');
+    await api.setAuthTokens(
+      callback.accessToken,
+      callback.refreshToken ?? null,
+      callback.sessionId ?? null
+    );
+    await secureStorage.setItem(USER_KEY, JSON.stringify(callback.user));
+    if (isDisposed?.()) return true;
+    setAuthError(null);
+    setUser(callback.user);
+    cleanWebOAuthLocation('/');
+    notificationService.syncPushTokenWithBackend().catch(() => {});
+    return true;
+  };
 
   useEffect(() => {
     const handleAppStateChange = (nextState: AppStateStatus) => {
@@ -47,22 +109,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       try {
         await api.init();
 
-        // Deep link OAuth entregue por cold start: o app pode ter sido encerrado
-        // ou recriado enquanto o usuário concluía o consentimento no navegador.
+        // Callback OAuth entregue por cold start ou redirecionamento Web (/oauth/callback):
         try {
-          const initialCallback = parseGoogleOAuthCallback(await Linking.getInitialURL());
-          if (initialCallback?.kind === 'success') {
-            log.info('Aplicando sessão do deep link OAuth de cold start.');
-            await api.setAuthTokens(
-              initialCallback.accessToken,
-              initialCallback.refreshToken ?? null,
-              initialCallback.sessionId ?? null
-            );
-            await secureStorage.setItem(USER_KEY, JSON.stringify(initialCallback.user));
-            setUser(initialCallback.user);
-          } else if (initialCallback?.kind === 'error') {
-            console.warn('[AuthContext] Deep link OAuth inicial retornou erro:', initialCallback.error);
-          }
+          const initialUrl = await readInitialOAuthUrl();
+          await applyOAuthCallbackUrl(initialUrl);
         } catch (deepLinkError) {
           console.warn('[AuthContext] Falha ao processar deep link OAuth inicial:', deepLinkError);
         }
@@ -153,33 +203,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     let disposed = false;
 
-    const applyOAuthCallback = async (url: string | null) => {
-      const callback = parseGoogleOAuthCallback(url);
-      if (!callback || disposed) return;
-      if (callback.kind === 'error') {
-        console.warn('[AuthContext] Deep link OAuth retornou erro:', callback.error);
-        return;
-      }
-      if (callback.kind !== 'success') return;
-
-      try {
-        log.info('Aplicando sessão do deep link OAuth em tempo real.');
-        await api.setAuthTokens(
-          callback.accessToken,
-          callback.refreshToken ?? null,
-          callback.sessionId ?? null
-        );
-        await secureStorage.setItem(USER_KEY, JSON.stringify(callback.user));
-        if (disposed) return;
-        setUser(callback.user);
-        notificationService.syncPushTokenWithBackend().catch(() => {});
-      } catch (error) {
-        console.warn('[AuthContext] Falha ao aplicar sessão do deep link OAuth:', error);
-      }
-    };
-
     const subscription = Linking.addEventListener('url', (event) => {
-      void applyOAuthCallback(event.url);
+      void applyOAuthCallbackUrl(event.url, () => disposed).catch((error) => {
+        console.warn('[AuthContext] Falha ao aplicar sessão do deep link OAuth:', error);
+      });
     });
 
     return () => {
@@ -189,6 +216,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const login = async (email: string, pass: string) => {
+    setAuthError(null);
     setIsLoading(true);
     try {
       const res = await api.login(email, pass);
@@ -201,6 +229,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const register = async (name: string, email: string, pass: string) => {
+    setAuthError(null);
     setIsLoading(true);
     try {
       const res = await api.register(name, email, pass);
@@ -213,6 +242,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const loginWithGoogle = async () => {
+    setAuthError(null);
     setIsLoading(true);
     try {
       const res = await googleAuthService.loginWithGoogle(api.getBaseUrl());
@@ -224,12 +254,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUser(res.user);
       await secureStorage.setItem(USER_KEY, JSON.stringify(res.user));
       notificationService.syncPushTokenWithBackend().catch(() => {});
+    } catch (error) {
+      if (!(error instanceof GoogleSignInCancelledError)) {
+        const message = error instanceof Error ? error.message : 'Falha ao continuar com Google.';
+        setAuthError(message);
+      }
+      throw error;
     } finally {
       setIsLoading(false);
     }
   };
 
   const loginWithWhatsApp = async (phone: string, code: string) => {
+    setAuthError(null);
     setIsLoading(true);
     try {
       const res = await api.verifyWhatsAppOTP(phone, code);
@@ -283,7 +320,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, isInitialLoading, login, register, loginWithGoogle, loginWithWhatsApp, logout }}>
+    <AuthContext.Provider value={{ user, isLoading, isInitialLoading, authError, clearAuthError, login, register, loginWithGoogle, loginWithWhatsApp, logout }}>
       {children}
     </AuthContext.Provider>
   );

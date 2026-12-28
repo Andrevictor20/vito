@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { getMobileDeviceName, IN_APP_BROWSER_OPTIONS } from './platformInfo';
+import { getMobileDeviceName, getPlatformOS, IN_APP_BROWSER_OPTIONS, isWebRuntime } from './platformInfo';
 import { AuthApi } from '../../services/api/authApi';
 import { ApiClient } from '../../services/api/client';
 
@@ -15,6 +15,26 @@ describe('PlatformInfo & In-App Browser Options Unit Tests', () => {
       name.includes('Celular'),
       `Nome do dispositivo deve indicar plataforma móvel, obteve: ${name}`
     );
+  });
+
+  test('detecta runtime web quando window/document com location.assign estão disponíveis', () => {
+    const hadWindow = 'window' in globalThis;
+    const hadDocument = 'document' in globalThis;
+    const prevWindow = (globalThis as { window?: unknown }).window;
+    const prevDocument = (globalThis as { document?: unknown }).document;
+    try {
+      (globalThis as { window?: unknown }).window = { location: { assign: () => {} } };
+      (globalThis as { document?: unknown }).document = {};
+      assert.equal(isWebRuntime(), true);
+      assert.equal(getPlatformOS(), 'web');
+      assert.equal(getMobileDeviceName(), 'Navegador Web (Vito App)');
+    } finally {
+      if (hadWindow) (globalThis as { window?: unknown }).window = prevWindow;
+      else delete (globalThis as { window?: unknown }).window;
+      if (hadDocument) (globalThis as { document?: unknown }).document = prevDocument;
+      else delete (globalThis as { document?: unknown }).document;
+    }
+    assert.equal(isWebRuntime(), false);
   });
 
   test('IN_APP_BROWSER_OPTIONS configura Custom Tabs estritamente contido no app (sem navegador externo)', () => {

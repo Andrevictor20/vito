@@ -4,13 +4,13 @@ import {
   ScrollView,
   Share,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { VitoSheet } from '../../../components/ui/VitoSheet';
+import { VitoSwitch } from '../../../components/ui/VitoSwitch';
 import * as Clipboard from 'expo-clipboard';
 import { buildPublicHandleUrl } from '../../../config/publicUrl';
 import { useTheme } from '../../../context/ThemeContext';
@@ -163,11 +163,10 @@ export const MyLinkSheet: React.FC<MyLinkSheetProps> = ({ visible, onClose, onUp
                 Permite escolher horários livres na sua página pública
               </Text>
             </View>
-            <Switch
+            <VitoSwitch
               value={publicBooking}
               onValueChange={setPublicBooking}
-              trackColor={{ false: colors.line, true: colors.ink }}
-              thumbColor={colors.bg}
+              accessibilityLabel="Agendamento público"
             />
           </View>
 
@@ -178,11 +177,10 @@ export const MyLinkSheet: React.FC<MyLinkSheetProps> = ({ visible, onClose, onUp
                 Desative para impedir que outros pesquisem seu @handle
               </Text>
             </View>
-            <Switch
+            <VitoSwitch
               value={globalSearchVisible}
               onValueChange={setGlobalSearchVisible}
-              trackColor={{ false: colors.line, true: colors.ink }}
-              thumbColor={colors.bg}
+              accessibilityLabel="Aparecer na busca global"
             />
           </View>
 
@@ -193,18 +191,27 @@ export const MyLinkSheet: React.FC<MyLinkSheetProps> = ({ visible, onClose, onUp
                 Matching opt-in usando hash SHA-256 privado
               </Text>
             </View>
-            <Switch
+            <VitoSwitch
               value={contactsHash}
               onValueChange={setContactsHash}
-              trackColor={{ false: colors.line, true: colors.ink }}
-              thumbColor={colors.bg}
+              accessibilityLabel="Encontrar por contatos"
             />
           </View>
 
           {feedback && (
             <Text style={[styles.feedback, { color: colors.ink }]}>{feedback}</Text>
           )}
-
+        </ScrollView>
+      )}
+      {!loading && (
+        <View style={[styles.footerRow, { borderTopColor: colors.hairline }]}>
+          <TouchableOpacity
+            onPress={onClose}
+            activeOpacity={0.85}
+            style={[styles.secondaryBtn, { borderColor: colors.hairline }]}
+          >
+            <Text style={[styles.secondaryBtnText, { color: colors.ink }]}>Cancelar</Text>
+          </TouchableOpacity>
           <TouchableOpacity
             onPress={() => void handleSave()}
             activeOpacity={0.85}
@@ -214,14 +221,14 @@ export const MyLinkSheet: React.FC<MyLinkSheetProps> = ({ visible, onClose, onUp
               {saving ? 'Salvando...' : 'Salvar alterações'}
             </Text>
           </TouchableOpacity>
-        </ScrollView>
+        </View>
       )}
     </VitoSheet>
   );
 };
 
 const styles = StyleSheet.create({
-  scroll: { maxHeight: 540 },
+  scroll: { maxHeight: 440 },
   loader: { paddingVertical: 32 },
   body: { gap: 10, paddingBottom: 8 },
   qrCard: {
@@ -274,13 +281,28 @@ const styles = StyleSheet.create({
   switchTitle: { fontFamily: tokens.typography.family.medium, fontSize: 14 },
   switchSub: { fontFamily: tokens.typography.family.regular, fontSize: 12, marginTop: 2 },
   feedback: { fontFamily: tokens.typography.family.medium, fontSize: 13, textAlign: 'center', marginTop: 4 },
+  footerRow: {
+    flexDirection: 'row',
+    gap: 10,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  secondaryBtn: {
+    flex: 1,
+    minHeight: 46,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  secondaryBtnText: { fontFamily: tokens.typography.family.medium, fontSize: 14 },
   primaryBtn: {
+    flex: 1,
     minHeight: 46,
     borderRadius: 999,
     paddingVertical: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 6,
   },
   primaryBtnText: { fontFamily: tokens.typography.family.semibold, fontSize: 14 },
 });

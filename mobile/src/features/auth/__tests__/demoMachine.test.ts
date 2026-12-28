@@ -41,10 +41,10 @@ describe('demoMachine — máquina de estados da demonstração', () => {
     assert.equal(DEMO_TIMING.pauseMs, 3200)
   })
 
-  it('advanceScene cicla as seis cenas e reinicia a fase', () => {
+  it('advanceScene cicla as quatro cenas e reinicia a fase', () => {
     const m = createDemoMachine()
     try {
-      for (let i = 1; i <= 5; i += 1) {
+      for (let i = 1; i <= 3; i += 1) {
         m.advanceScene()
         assert.equal(m.state.sceneIndex, i)
         assert.equal(m.state.phase, 'showing-user')
@@ -82,7 +82,7 @@ describe('demoMachine — máquina de estados da demonstração', () => {
   })
 
   it('todas as cenas têm estado inicial válido', () => {
-    for (let i = 0; i < 6; i += 1) {
+    for (let i = 0; i < 4; i += 1) {
       const m = createDemoMachine()
       try {
         for (let j = 0; j < i; j += 1) m.advanceScene()

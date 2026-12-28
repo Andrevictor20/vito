@@ -139,13 +139,13 @@ export const EventCard: React.FC<EventCardProps> = ({
     return (
       <>
         <TouchableOpacity
-          style={[styles.nextRow, { backgroundColor: colors.bg, borderBottomColor: colors.line }]}
+          style={[styles.nextRow, { backgroundColor: colors.bg, borderBottomColor: colors.hairline }]}
           activeOpacity={canPress ? 0.75 : 1}
           onPress={canPress && onPress ? () => onPress(event) : undefined}
           accessibilityRole={canPress ? 'button' : undefined}
           accessibilityLabel={canPress ? `Abrir detalhes de ${event.title}` : event.title}
         >
-          <View style={[styles.dbBadge, { backgroundColor: colors.surf }]}>
+          <View style={[styles.dbBadge, { backgroundColor: colors.surfaceContainerHighest }]}>
             <Text style={[styles.dbDay, { color: colors.ink }]}>{dayNum}</Text>
             <Text style={[styles.dbMonth, { color: colors.muted }]}>{monthShort}</Text>
           </View>
@@ -155,7 +155,7 @@ export const EventCard: React.FC<EventCardProps> = ({
               {event.title}
             </Text>
             <View style={styles.metaRow}>
-              <View style={[styles.catBadge, { backgroundColor: catInfo.bg }]}>
+              <View style={styles.catBadge}>
                 <View style={[styles.metaDot, { backgroundColor: catInfo.color }]} />
                 <Text style={[styles.metaCat, { color: catInfo.color }]}>
                   {catInfo.label}
@@ -215,7 +215,7 @@ export const EventCard: React.FC<EventCardProps> = ({
             styles.allDayPill,
             {
               backgroundColor: colors.bg,
-              borderBottomColor: colors.line,
+              borderBottomColor: colors.hairline,
             },
           ]}
           activeOpacity={canPress ? 0.8 : 1}
@@ -237,7 +237,7 @@ export const EventCard: React.FC<EventCardProps> = ({
           >
             {event.title}
           </Text>
-          <View style={[styles.catBadge, { backgroundColor: catInfo.bg }]}>
+          <View style={styles.catBadge}>
             <View style={[styles.metaDot, { backgroundColor: catInfo.color }]} />
             <Text style={[styles.metaCat, { color: catInfo.color }]}>{catInfo.label}</Text>
           </View>
@@ -271,7 +271,7 @@ export const EventCard: React.FC<EventCardProps> = ({
   // 3. Apresentação padrão com hora (.ev com .tm e .evc)
   return (
     <>
-      <View style={[styles.evRow, { backgroundColor: colors.bg, borderBottomColor: colors.line }]}>
+      <View style={[styles.evRow, { backgroundColor: colors.bg, borderBottomColor: colors.hairline }]}>
       <View style={styles.tmCol}>
         <Text style={[styles.tmStart, { color: colors.ink }]}>{startTime}</Text>
         {endTime ? (
@@ -292,7 +292,7 @@ export const EventCard: React.FC<EventCardProps> = ({
           </Text>
 
           <View style={styles.metaRow}>
-            <View style={[styles.catBadge, { backgroundColor: catInfo.bg }]}>
+            <View style={styles.catBadge}>
               <View style={[styles.metaDot, { backgroundColor: catInfo.color }]} />
               <Text style={[styles.metaCat, { color: catInfo.color }]}>
                 {catInfo.label}

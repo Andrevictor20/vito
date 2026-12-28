@@ -9,7 +9,7 @@ import {
 import { VitoSheet } from '../../../../components/ui/VitoSheet';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../../context/ThemeContext';
-import { v5Radii } from '../../../../theme/tokens';
+import { tabularNumbers, v5Radii } from '../../../../theme/tokens';
 import type { FinanceAccount, FinanceConnection } from '../../types/finance';
 import { formatBRL } from '../../utils/financeHelpers';
 import { formatCardDisplayName } from '../../utils/transactionHygiene';
@@ -45,7 +45,15 @@ export const FinanceBanksAndCardsSheet: React.FC<FinanceBanksAndCardsSheetProps>
               const title = acc.institution_name || acc.name || 'Conta corrente';
               return (
                 <View key={acc.id} style={[styles.row, { borderBottomColor: colors.line }]}>
-                  <View style={[styles.iconBox, { backgroundColor: colors.btn }]}>
+                  <View
+                    style={[
+                      styles.iconBox,
+                      {
+                        backgroundColor: colors.surfaceContainerLow,
+                        borderColor: colors.line,
+                      },
+                    ]}
+                  >
                     <ProtoUiIcon name="account-balance" size={20} color={colors.ink} />
                   </View>
                   <View style={styles.rowMeta}>
@@ -70,7 +78,15 @@ export const FinanceBanksAndCardsSheet: React.FC<FinanceBanksAndCardsSheetProps>
                   : 'Cartão de crédito';
               return (
                 <View key={card.id} style={[styles.row, { borderBottomColor: colors.line }]}>
-                  <View style={[styles.iconBox, { backgroundColor: colors.btn }]}>
+                  <View
+                    style={[
+                      styles.iconBox,
+                      {
+                        backgroundColor: colors.surfaceContainerLow,
+                        borderColor: colors.line,
+                      },
+                    ]}
+                  >
                     <ProtoUiIcon name="credit-card" size={20} color={colors.ink} />
                   </View>
                   <View style={styles.rowMeta}>
@@ -81,7 +97,7 @@ export const FinanceBanksAndCardsSheet: React.FC<FinanceBanksAndCardsSheetProps>
                       {sub}
                     </Text>
                   </View>
-                  <Text style={[styles.cardAmount, { color: colors.ink }]}>
+                  <Text style={[styles.cardAmount, tabularNumbers, { color: colors.ink }]}>
                     {mask(Math.abs(card.balance))}
                   </Text>
                 </View>
@@ -132,6 +148,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },

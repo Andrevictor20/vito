@@ -2,7 +2,7 @@
 /**
  * extract-prototype.mjs
  * Extrai tokens, regras CSS, @keyframes, árvore SVG completa (ícones e logos)
- * e estrutura DOM (estática + gerada por JS) de Vito-telas-atualizadas.html.
+ * e estrutura DOM (estática + gerada por JS) de Vito — Protótipo reorganizado.html.
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -17,7 +17,7 @@ const require = createRequire(path.join(MOBILE, 'package.json'))
 const postcss = require('postcss')
 const parse5 = require('parse5')
 
-const HTML_PATH = path.join(ROOT, 'docs', 'prototypes', 'Vito-telas-atualizadas.html')
+const HTML_PATH = path.join(ROOT, 'docs', 'prototypes', 'Vito — Protótipo reorganizado.html')
 const OUT_DIR = path.join(MOBILE, 'src', 'prototype')
 
 function loadPlaywright() {

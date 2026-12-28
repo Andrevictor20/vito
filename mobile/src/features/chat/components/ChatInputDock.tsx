@@ -13,7 +13,7 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 import {
-  ChevronDownSvgIcon,
+  ChevronRightSvgIcon,
   MicSvgIcon,
   PlusSvgIcon,
   ProtoUiIcon,
@@ -22,9 +22,8 @@ import {
 } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
 import { useResponsiveLayout } from '../../../utils/device/responsiveLayout';
-import { VitoGlassSurface } from '../../../components/glass';
 import { getFloatingSurfaceShadow } from '../../../theme/surfaces';
-import { tokens, v5Radii } from '../../../theme/tokens';
+import { tokens } from '../../../theme/tokens';
 import { hapticFeedback, springs } from '../../../theme/motion';
 import { useReduceMotion } from '../../../theme/vitoMotion';
 import { prepareEditDraft } from '../utils/chatActions';
@@ -36,7 +35,9 @@ import {
   type ConnectorMentionItem,
 } from '../utils/chatConnectorMention';
 import { ChatConnectorPopover } from './ChatConnectorPopover';
+import { ChatInlineVoiceBar } from './ChatInlineVoiceBar';
 import { ChatInputAttachments } from './ChatInputAttachments';
+import { ChatQueueBanner } from './ChatQueueBanner';
 import { chatInputDockStyles as styles } from './ChatInputDock.styles';
 
 export interface ChatInputDockRef {
@@ -72,6 +73,9 @@ interface ChatInputDockProps {
   onPressModel?: () => void;
   thinkMore?: boolean;
   onToggleThinkMore?: () => void;
+  queuedCount?: number;
+  queuedPreview?: string;
+  onClearQueue?: () => void;
 }
 
 export const ChatInputDock = forwardRef<ChatInputDockRef, ChatInputDockProps>(
@@ -101,6 +105,9 @@ export const ChatInputDock = forwardRef<ChatInputDockRef, ChatInputDockProps>(
       onPressModel,
       thinkMore = false,
       onToggleThinkMore,
+      queuedCount = 0,
+      queuedPreview,
+      onClearQueue,
     },
     ref
   ) => {
@@ -189,6 +196,12 @@ export const ChatInputDock = forwardRef<ChatInputDockRef, ChatInputDockProps>(
       onSend(currentText);
     };
 
+    const modelDot = modelDotColor || colors.ink;
+    const displayModelLabel = /^auto(?:\s*:|\s*$)/i.test(modelLabel.trim())
+      ? 'Vito Auto'
+      : modelLabel;
+    const composerEdgeColor = isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)';
+
     return (
       <View
         style={[
@@ -224,44 +237,43 @@ export const ChatInputDock = forwardRef<ChatInputDockRef, ChatInputDockProps>(
           onRemoveConnector={onRemoveConnector}
         />
 
-        {/* Composer limpo de 2 linhas (.cmp) com Apple Liquid Glass */}
-        <VitoGlassSurface
-          variant="pill"
-          borderRadius={v5Radii.sheet}
-          style={[styles.cmp, getFloatingSurfaceShadow(isDark)]}
+        <ChatQueueBanner
+          count={queuedCount}
+          previewText={queuedPreview}
+          onClear={onClearQueue}
+        />
+
+        {/* Compositor flutuante flat DS v6: superfície tonal + hairline, opções em texto */}
+        {isRecording && onCancelRecording && onPressMic ? (
+          <ChatInlineVoiceBar
+            onCancel={onCancelRecording}
+            onDone={onPressMic}
+          />
+        ) : (
+        <View
+          style={[
+            styles.cmp,
+            { backgroundColor: colors.surfaceContainerLow, borderColor: composerEdgeColor },
+            getFloatingSurfaceShadow(isDark),
+          ]}
         >
-          {/* Linha 1: + Anexos e Pill de Modelo (#c-model) */}
           <View style={styles.crowTop}>
             {onPressAttach && !isRecording && (
               <TouchableOpacity
-                style={[
-                  styles.circ,
-                  {
-                    backgroundColor: colors.glassTintChip,
-                    borderWidth: StyleSheet.hairlineWidth,
-                    borderColor: colors.glassStroke,
-                  },
-                ]}
+                style={styles.iconBtn}
                 onPress={onPressAttach}
-                activeOpacity={0.75}
+                activeOpacity={0.7}
                 hitSlop={tokens.hitSlop.sm}
                 accessibilityLabel="Anexar arquivo ou imagem"
                 testID="c-attach"
               >
-                <PlusSvgIcon size={19} color={colors.ink} />
+                <PlusSvgIcon size={21} color={colors.ink} />
               </TouchableOpacity>
             )}
 
             {onPressModel && (
               <TouchableOpacity
-                style={[
-                  styles.modelPill,
-                  {
-                    backgroundColor: thinkMore ? colors.ink : colors.glassTintChip,
-                    borderWidth: StyleSheet.hairlineWidth,
-                    borderColor: thinkMore ? colors.ink : colors.glassStroke,
-                  },
-                ]}
+                style={styles.miniChip}
                 onPress={onPressModel}
                 onLongPress={() => {
                   if (onToggleThinkMore) {
@@ -269,54 +281,41 @@ export const ChatInputDock = forwardRef<ChatInputDockRef, ChatInputDockProps>(
                     onToggleThinkMore();
                   }
                 }}
-                activeOpacity={0.75}
+                activeOpacity={0.7}
                 hitSlop={tokens.hitSlop.sm}
                 accessibilityLabel="Modelo e esforço de IA"
                 testID="c-model"
               >
-                <View
-                  style={[
-                    styles.modelDot,
-                    { backgroundColor: thinkMore ? colors.bg : (modelDotColor || colors.ink) },
-                  ]}
-                />
+                <View style={[styles.modelDot, { backgroundColor: modelDot }]} />
                 <Text
-                  style={[styles.modelText, { color: thinkMore ? colors.bg : colors.ink }]}
+                  style={[styles.modelText, { color: colors.ink }]}
                   numberOfLines={1}
                 >
-                  {thinkMore ? `${modelLabel} · Alto` : modelLabel}
+                  {thinkMore ? `${displayModelLabel} · Alto` : displayModelLabel}
                 </Text>
-                <ChevronDownSvgIcon size={13} color={thinkMore ? colors.bg : colors.muted} />
+                <ChevronRightSvgIcon size={14} color={colors.muted} />
               </TouchableOpacity>
             )}
 
             <TouchableOpacity
-              style={[
-                styles.thinkMorePill,
-                {
-                  backgroundColor: colors.glassTintChip,
-                  borderWidth: StyleSheet.hairlineWidth,
-                  borderColor: colors.glassStroke,
-                },
-              ]}
+              style={styles.miniChip}
               onPress={() => {
                 hapticFeedback.light();
                 const next = inputText.endsWith('@') || inputText.length === 0 ? `${inputText}@` : `${inputText} @`;
                 updateInputText(next);
                 textInputRef.current?.focus();
               }}
-              activeOpacity={0.75}
+              activeOpacity={0.7}
               hitSlop={tokens.hitSlop.sm}
               accessibilityLabel="Mencionar pessoa, rotina ou integração"
               testID="c-mention-at"
             >
-              <Text style={[styles.modelText, { color: colors.ink }]} numberOfLines={1}>
+              <Text style={[styles.mentionText, { color: colors.muted }]} numberOfLines={1}>
                 @ Mencionar
               </Text>
             </TouchableOpacity>
           </View>
 
-          {/* Linha 2: Input + #c-mic + slot dinâmico .wv <-> .send */}
           <View style={styles.crowBottom}>
             <TextInput
               ref={textInputRef}
@@ -337,39 +336,36 @@ export const ChatInputDock = forwardRef<ChatInputDockRef, ChatInputDockProps>(
 
             {isRecording && onCancelRecording && (
               <TouchableOpacity
-                style={[styles.circ, { backgroundColor: colors.redBg }]}
+                style={styles.micBtn}
                 onPress={onCancelRecording}
-                activeOpacity={0.75}
+                activeOpacity={0.7}
                 hitSlop={tokens.hitSlop.sm}
                 accessibilityLabel="Cancelar gravação"
               >
-                <ProtoUiIcon name="delete-outline" size={18} color={colors.red} />
+                <ProtoUiIcon name="delete-outline" size={20} color={colors.red} />
               </TouchableOpacity>
             )}
 
             <TouchableOpacity
-              style={[
-                styles.circ,
-                { backgroundColor: isRecording ? colors.red : colors.btn },
-              ]}
+              style={styles.micBtn}
               onPress={onPressMic}
               onLongPress={onLongPressMic}
-              activeOpacity={0.75}
+              activeOpacity={0.7}
               hitSlop={tokens.hitSlop.sm}
               accessibilityLabel={isRecording ? 'Concluir gravação' : 'Gravar áudio'}
               testID="c-mic"
             >
               {isRecording ? (
-                <ProtoUiIcon name="check" size={18} color="#ffffff" />
+                <ProtoUiIcon name="check" size={20} color={colors.red} />
               ) : (
-                <MicSvgIcon size={18} color={colors.ink} />
+                <MicSvgIcon size={20} color={colors.muted} />
               )}
             </TouchableOpacity>
 
             {/* Slot dinâmico: Parar (loading) | Enviar (.send) | Voz (.wv) */}
             {loading ? (
               <TouchableOpacity
-                style={[styles.circ, { backgroundColor: colors.red }]}
+                style={[styles.primaryCircle, { backgroundColor: colors.red }]}
                 onPress={() => onStop?.()}
                 activeOpacity={0.8}
                 hitSlop={tokens.hitSlop.sm}
@@ -380,19 +376,19 @@ export const ChatInputDock = forwardRef<ChatInputDockRef, ChatInputDockProps>(
             ) : canSend ? (
               <Animated.View style={sendPopStyle}>
                 <TouchableOpacity
-                  style={[styles.circ, { backgroundColor: colors.ink }]}
+                  style={[styles.primaryCircle, { backgroundColor: colors.ink }]}
                   onPress={handleTriggerSend}
                   activeOpacity={0.8}
                   hitSlop={tokens.hitSlop.sm}
                   accessibilityLabel="Enviar"
                   testID="c-send"
                 >
-                  <SendUpSvgIcon size={18} color={colors.bg} />
+                  <SendUpSvgIcon size={19} color={colors.onPrimary} />
                 </TouchableOpacity>
               </Animated.View>
             ) : (
               <TouchableOpacity
-                style={[styles.circ, { backgroundColor: colors.ink }]}
+                style={[styles.primaryCircle, { backgroundColor: colors.ink }]}
                 onPress={() => {
                   hapticFeedback.light();
                   onPressLiveVoice?.();
@@ -402,13 +398,13 @@ export const ChatInputDock = forwardRef<ChatInputDockRef, ChatInputDockProps>(
                 accessibilityLabel="Conversar por voz"
                 testID="c-voice"
               >
-                <WaveSvgIcon size={17} color={colors.bg} />
+                <WaveSvgIcon size={18} color={colors.onPrimary} />
               </TouchableOpacity>
             )}
           </View>
-        </VitoGlassSurface>
+        </View>
+        )}
       </View>
     );
   }
 );
-

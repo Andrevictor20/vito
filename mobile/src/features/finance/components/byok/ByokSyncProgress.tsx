@@ -2,7 +2,6 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { BrandLogo } from '../../../../icons/IconRegistry';
-import { VitoGlassSurface } from '../../../../components/glass';
 import { useTheme } from '../../../../context/ThemeContext';
 import { tokens } from '../../../../theme/tokens';
 import type { ByokSyncPhase } from '../../hooks/useByokSetup';
@@ -68,7 +67,10 @@ export const ByokSyncProgress: React.FC<Props> = ({
 
         <View style={styles.bankList}>
           {activeBanks.map((bank) => (
-            <VitoGlassSurface key={bank} variant="card" borderRadius={20} style={styles.bankCard}>
+            <View
+              key={bank}
+              style={[styles.bankCard, { backgroundColor: colors.surf, borderColor: colors.hairline }]}
+            >
               <View style={[styles.bankChip, { backgroundColor: finBg }]}>
                 {KNOWN_BANKS.includes(bank) ? (
                   <BrandLogo group="bank" id={bank} size={20} color={fin} />
@@ -86,7 +88,7 @@ export const ByokSyncProgress: React.FC<Props> = ({
                 <View style={[styles.activeDot, { backgroundColor: colors.acc }]} />
                 <Text style={[styles.activeText, { color: colors.acc }]}>Ativo</Text>
               </View>
-            </VitoGlassSurface>
+            </View>
           ))}
         </View>
 
@@ -123,7 +125,7 @@ export const ByokSyncProgress: React.FC<Props> = ({
                 style={[
                   styles.ckCircle,
                   {
-                    borderColor: done ? colors.acc : colors.line,
+                    borderColor: done ? colors.acc : colors.hairline,
                     backgroundColor: done ? colors.acc : 'transparent',
                   },
                 ]}
@@ -148,7 +150,7 @@ export const ByokSyncProgress: React.FC<Props> = ({
           />
 
           {phase === 'waiting_auth' && onSyncWithItemId && (
-            <VitoGlassSurface variant="card" borderRadius={20} style={styles.manualBox}>
+            <View style={[styles.manualBox, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
               <Text style={[styles.manualTitle, { color: colors.ink }]}>Já autorizou no navegador?</Text>
               <Text style={[styles.manualDesc, { color: colors.muted }]}>
                 No painel da Pluggy (Aplicações → sua aplicação → Itens Conectados), copie o identificador da conexão e cole abaixo:
@@ -167,7 +169,7 @@ export const ByokSyncProgress: React.FC<Props> = ({
                 onPress={() => onSyncWithItemId(connectionItemId)}
                 style={{ marginTop: 8 }}
               />
-            </VitoGlassSurface>
+            </View>
           )}
 
           <ActionButton
@@ -203,6 +205,8 @@ const styles = StyleSheet.create({
   ckSub: { fontSize: 12, marginTop: 2 },
   retryBox: { marginTop: 16 },
   manualBox: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 20,
     padding: 14,
     marginTop: 12,
   },
@@ -212,6 +216,8 @@ const styles = StyleSheet.create({
   backLinkText: { fontSize: 14, fontWeight: '600' },
   bankList: { marginTop: 22, gap: 10 },
   bankCard: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 20,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,

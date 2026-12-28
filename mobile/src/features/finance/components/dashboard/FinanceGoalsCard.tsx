@@ -1,7 +1,6 @@
 import React from 'react';
 import { StyleSheet, View, Text, TouchableOpacity } from 'react-native';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
-import { VitoGlassSurface } from '../../../../components/glass';
 import { tabularNumbers, v5Radii } from '../../../../theme/tokens';
 import { useTheme } from '../../../../context/ThemeContext';
 import { hapticFeedback } from '../../../../theme/motion';
@@ -43,7 +42,7 @@ export const FinanceGoalsCard: React.FC<FinanceGoalsCardProps> = ({
       : fallbackPct;
 
   return (
-    <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.cardWrap}>
+    <View style={[styles.cardWrap, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
     <TouchableOpacity
       style={styles.card}
       onPress={() => {
@@ -121,7 +120,7 @@ export const FinanceGoalsCard: React.FC<FinanceGoalsCardProps> = ({
             </View>
           </View>
 
-          <View style={[styles.budList, { borderTopColor: withHexAlpha(colors.ink, 0.08) }]}>
+          <View style={[styles.budList, { borderTopColor: colors.hairline }]}>
             {budgets.slice(0, 4).map((b, idx) => {
               const ratio = b.target_amount > 0 ? b.used_amount / b.target_amount : 0;
               const pct = Math.min(100, Math.round(ratio * 100));
@@ -179,12 +178,14 @@ export const FinanceGoalsCard: React.FC<FinanceGoalsCardProps> = ({
         </>
       )}
     </TouchableOpacity>
-    </VitoGlassSurface>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   cardWrap: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: v5Radii.card,
     marginTop: 14,
   },
   card: {

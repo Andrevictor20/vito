@@ -36,12 +36,10 @@ export interface DemoScene {
 }
 
 export const DEMO_HEADLINES = [
-  'organizar a agenda',
-  'controlar finanças',
-  'automatizar rotinas',
-  'cuidar do WhatsApp',
+  'cuidar das finanças',
   'ler seus e-mails',
-  'não perder prazos',
+  'automatizar rotinas',
+  'organizar a agenda',
 ] as const
 
 export function headlineColor(tone: DemoTone, palette: LoginPalette): string {
@@ -63,25 +61,12 @@ export function headlineColor(tone: DemoTone, palette: LoginPalette): string {
 }
 
 /**
- * Seis cenas da demonstração animada da tela de login v5 (`Vito-telas-atualizadas.html` #s-login).
+ * Quatro cenas canônicas da demonstração animada da tela de login v6.
  */
 export const DEMO_SCENES: readonly DemoScene[] = [
   {
-    id: 'dentista',
-    headline: 'organizar a agenda',
-    tone: 'blue',
-    userText: 'Dentista terça às 15h',
-    vitoText: 'Marcado. Sem conflitos na sua agenda.',
-    card: {
-      kind: 'agenda',
-      title: 'Dentista',
-      subtitle: 'Terça, 15:00 · Google Agenda',
-      trailing: 'check',
-    },
-  },
-  {
     id: 'financas-uber',
-    headline: 'controlar finanças',
+    headline: 'cuidar das finanças',
     tone: 'fin',
     userText: 'Quanto gastei com Uber esse mês?',
     vitoText: 'R$ 212,40 em 14 corridas (+18% vs média).',
@@ -91,36 +76,6 @@ export const DEMO_SCENES: readonly DemoScene[] = [
       subtitle: '14 corridas · Nubank',
       trailing: 'value',
       trailingValue: 'R$ 212',
-    },
-  },
-  {
-    id: 'rotina-manha',
-    headline: 'automatizar rotinas',
-    tone: 'orange',
-    userText: 'Todo dia às 7h30, me manda um resumo do meu dia',
-    vitoText: 'Bot ativado. Seu resumo chega às 7h30 no WhatsApp.',
-    card: {
-      kind: 'radar',
-      title: 'Resumo da manhã',
-      subtitle: 'Todo dia · 07:30 · WhatsApp',
-      trailing: 'status',
-      tagLabel: 'Ativo',
-      tagTone: 'green',
-    },
-  },
-  {
-    id: 'isa-whatsapp',
-    headline: 'cuidar do WhatsApp',
-    tone: 'acc',
-    userText: 'Responde a Isa que chego às 19h',
-    vitoText: 'Rascunho pronto. Posso enviar?',
-    card: {
-      kind: 'whatsapp',
-      title: 'Para Isa · WhatsApp',
-      bubbleText: 'Oi! Chego às 19h.',
-      trailing: 'pills',
-      bubbleTone: 'green',
-      isCol: true,
     },
   },
   {
@@ -139,15 +94,30 @@ export const DEMO_SCENES: readonly DemoScene[] = [
     },
   },
   {
-    id: 'boleto',
-    headline: 'não perder prazos',
-    tone: 'purple',
-    userText: 'Lembra de pagar o boleto sexta',
-    vitoText: 'Tarefa criada com lembrete às 9h.',
+    id: 'rotina-manha',
+    headline: 'automatizar rotinas',
+    tone: 'orange',
+    userText: 'Todo dia às 7h30, me manda um resumo do meu dia',
+    vitoText: 'Bot ativado. Seu resumo chega às 7h30 no WhatsApp.',
     card: {
-      kind: 'boleto',
-      title: 'Pagar boleto · R$ 248,90',
-      subtitle: 'Sexta · prioridade alta',
+      kind: 'radar',
+      title: 'Resumo da manhã',
+      subtitle: 'Todo dia · 07:30 · WhatsApp',
+      trailing: 'status',
+      tagLabel: 'Ativo',
+      tagTone: 'green',
+    },
+  },
+  {
+    id: 'dentista',
+    headline: 'organizar a agenda',
+    tone: 'blue',
+    userText: 'Dentista terça às 15h',
+    vitoText: 'Marcado. Sem conflitos na sua agenda.',
+    card: {
+      kind: 'agenda',
+      title: 'Dentista',
+      subtitle: 'Terça, 15:00 · Google Agenda',
       trailing: 'check',
     },
   },

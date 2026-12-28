@@ -1,6 +1,22 @@
-export type MascotAnimationState =
-  | 'blink'
+export type CanonicalMascotPose =
   | 'idle'
+  | 'greet'
+  | 'voice'
+  | 'speak'
+  | 'think'
+  | 'work'
+  | 'celebrate'
+  | 'wink'
+  | 'sleep'
+  | 'alert'
+  | 'doubt'
+  | 'privacy'
+  | 'error'
+  | 'fly'
+  | 'search';
+
+export type LegacyMascotState =
+  | 'blink'
   | 'gentleman'
   | 'happy'
   | 'thinking'
@@ -9,6 +25,56 @@ export type MascotAnimationState =
   | 'sleeping'
   | 'dance'
   | 'interactive';
+
+export type MascotAnimationState = CanonicalMascotPose | LegacyMascotState;
+
+export interface MascotPoseMeta {
+  id: CanonicalMascotPose;
+  label: string;
+  sub: string;
+}
+
+/** As 15 poses canônicas do protótipo vito-mascote-animacoes.html. */
+export const CANONICAL_MASCOT_POSES: readonly MascotPoseMeta[] = [
+  { id: 'idle', label: 'Vivo (Idle)', sub: 'Olhar segue, respira e pisca' },
+  { id: 'greet', label: 'Saudação', sub: 'Inclina o chapéu e acena' },
+  { id: 'voice', label: 'Ouvindo Voz', sub: 'Ondas acústicas no ritmo' },
+  { id: 'speak', label: 'Falando', sub: 'Gesticula e responde em voz' },
+  { id: 'think', label: 'Pensando', sub: 'Levita com órbitas sutis' },
+  { id: 'work', label: 'Trabalhando', sub: 'Tentáculos batucando rápido' },
+  { id: 'celebrate', label: 'Celebrando', sub: 'Salto squash + chapéu no ar' },
+  { id: 'wink', label: 'Piscadinha (Ok)', sub: 'Sucesso discreto e rápido' },
+  { id: 'sleep', label: 'Dormindo', sub: 'Chapéu caído, olhos e Zzz' },
+  { id: 'alert', label: 'Atenção', sub: 'Decisão pendente + !' },
+  { id: 'doubt', label: 'Dúvida', sub: 'Cabeça inclinada + ?' },
+  { id: 'privacy', label: 'Privacidade', sub: 'Tentáculos tampando os olhos' },
+  { id: 'error', label: 'Ops / Offline', sub: 'Tremida > < + chapéu torto' },
+  { id: 'fly', label: 'Voando', sub: 'Propulsão e traços de vento' },
+  { id: 'search', label: 'Investigando', sub: 'Modo detetive + varredura' },
+] as const;
+
+const LEGACY_TO_CANONICAL: Record<LegacyMascotState, CanonicalMascotPose> = {
+  blink: 'idle',
+  interactive: 'idle',
+  gentleman: 'greet',
+  happy: 'celebrate',
+  dance: 'celebrate',
+  thinking: 'think',
+  curious: 'doubt',
+  surprised: 'alert',
+  sleeping: 'sleep',
+};
+
+export function toCanonicalMascotPose(
+  state?: MascotAnimationState | 'success',
+): CanonicalMascotPose {
+  if (!state) return 'idle';
+  if (state === 'success') return 'celebrate';
+  if (state in LEGACY_TO_CANONICAL) {
+    return LEGACY_TO_CANONICAL[state as LegacyMascotState];
+  }
+  return state as CanonicalMascotPose;
+}
 
 export type MascotPart = 'hat' | 'bowtie' | 'eyes';
 

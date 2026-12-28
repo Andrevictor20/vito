@@ -1,11 +1,9 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { VitoGlassSurface } from '../../../components/glass';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
 import { tokens } from '../../../theme/tokens';
 import { PressableScale } from '../../../theme/vitoMotion';
-import { withHexAlpha } from '../../finance/utils/financeHelpers';
 import {
   VOICE_OPTIONS,
   normalizeVoiceChoice,
@@ -34,48 +32,36 @@ export const VoiceSelector: React.FC<VoiceSelectorProps> = ({
         <Text style={[styles.sectionTitle, { color: colors.muted }]}>
           Voz do assistente
         </Text>
-        <VitoGlassSurface variant="chip" borderRadius={12} style={styles.neuralBadge}>
-          <Text style={[styles.neuralBadgeText, { color: colors.ink }]}>
-            Voz natural
-          </Text>
-        </VitoGlassSurface>
+        <Text style={[styles.neuralBadgeText, { color: colors.muted }]}>
+          Voz natural
+        </Text>
       </View>
 
       <View style={styles.list}>
-        {VOICE_OPTIONS.map((opt) => {
+        {VOICE_OPTIONS.map((opt, idx) => {
           const isSelected = normalizedValue === opt.id;
           return (
             <PressableScale
               key={opt.id}
               onPress={() => !disabled && onChange(opt.id)}
               disabled={disabled}
-              accessibilityRole="button"
+              accessibilityRole="radio"
+              accessibilityState={{ checked: isSelected, disabled }}
               accessibilityLabel={`${opt.label}: ${opt.sub}`}
             >
-              <VitoGlassSurface
-                variant="card"
-                borderRadius={20}
+              <View
                 style={[
                   styles.card,
-                  isSelected && { borderColor: colors.ink, borderWidth: 1.5 },
+                  idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
                   disabled && { opacity: 0.6 },
                 ]}
               >
                 <View style={styles.row}>
-                  <View
-                    style={[
-                      styles.iconBox,
-                      {
-                        backgroundColor: isSelected
-                          ? withHexAlpha(colors.ink, 0.12)
-                          : withHexAlpha(colors.ink, 0.06),
-                      },
-                    ]}
-                  >
+                  <View style={[styles.iconBox, { backgroundColor: 'transparent' }]}>
                     <ProtoUiIcon
                       name={opt.id === 'kore' ? 'record-voice-over' : 'mic'}
                       size={20}
-                      color={isSelected ? colors.ink : colors.muted}
+                      color={isSelected ? colors.acc : colors.muted}
                     />
                   </View>
                   <View style={styles.textContainer}>
@@ -102,7 +88,7 @@ export const VoiceSelector: React.FC<VoiceSelectorProps> = ({
                     ) : null}
                   </View>
                 </View>
-              </VitoGlassSurface>
+              </View>
             </PressableScale>
           );
         })}
@@ -125,21 +111,18 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontFamily: 'Geist_500Medium',
-    fontSize: 13,
-  },
-  neuralBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    fontSize: 12.5,
+    fontWeight: '500',
+    letterSpacing: 0.1,
   },
   neuralBadgeText: {
     fontFamily: 'Geist_500Medium',
     fontSize: 11,
   },
-  list: {
-    gap: 10,
-  },
+  list: {},
   card: {
-    padding: 14,
+    paddingHorizontal: 0,
+    paddingVertical: 13,
   },
   row: {
     flexDirection: 'row',
@@ -163,11 +146,12 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   title: {
-    fontFamily: 'Geist_600SemiBold',
-    fontSize: 14.5,
+    fontFamily: 'Geist_500Medium',
+    fontSize: 15,
+    fontWeight: '500',
   },
   subBadge: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Geist_500Medium',
     fontSize: 11,
   },
   sub: {
@@ -179,7 +163,7 @@ const styles = StyleSheet.create({
     width: 20,
     height: 20,
     borderRadius: 10,
-    borderWidth: 2,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },

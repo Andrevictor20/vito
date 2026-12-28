@@ -1,8 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
-import { VitoGlassSurface } from '../../../components/glass';
-import { v5Radii } from '../../../theme/tokens';
 import { useTheme } from '../../../context/ThemeContext';
 
 interface AgendaSummariesCardProps {
@@ -16,15 +14,17 @@ export const AgendaSummariesCard: React.FC<AgendaSummariesCardProps> = ({
 }) => {
   const { colors } = useTheme();
   return (
-    <VitoGlassSurface variant="card" borderRadius={v5Radii.lg} style={styles.cardWrap}>
     <TouchableOpacity
-      style={styles.card}
+      style={[
+        styles.card,
+        { backgroundColor: colors.surf, borderColor: colors.hairline },
+      ]}
       onPress={onPress}
       activeOpacity={0.8}
       accessibilityRole="button"
       accessibilityLabel="Resumos da semana"
     >
-      <View style={[styles.iconBox, { backgroundColor: colors.glassTintChip }]}>
+      <View style={[styles.iconBox, { backgroundColor: colors.surfaceContainerHigh }]}>
         <ProtoUiIcon name="bar-chart" size={18} color={colors.ink} />
       </View>
       <View style={styles.textCol}>
@@ -37,19 +37,18 @@ export const AgendaSummariesCard: React.FC<AgendaSummariesCardProps> = ({
       </View>
       <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
     </TouchableOpacity>
-    </VitoGlassSurface>
   );
 };
 
 const styles = StyleSheet.create({
-  cardWrap: {
-    marginTop: 10,
-  },
   card: {
+    marginTop: 10,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     padding: 14,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   iconBox: {
     width: 38,

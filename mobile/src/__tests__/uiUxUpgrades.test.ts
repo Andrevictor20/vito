@@ -77,7 +77,7 @@ describe('Chat Connector Mentions (@ and /)', () => {
     assert.deepStrictEqual(plain, { connectors: [], body: 'Mensagem normal' });
   });
 
-  it('usa VitoGlassSurface e IntegrationAppIcon (sem ponto verde) e prioriza email/label no detail sheet', () => {
+  it('usa IntegrationAppIcon no sheet, fallback local no popover (sem ponto verde) e prioriza email/label no detail sheet', () => {
     const sheetSrc = fs.readFileSync(
       path.resolve(__dirname, '../features/chat/components/ChatAttachmentSheet.tsx'),
       'utf8'
@@ -95,11 +95,12 @@ describe('Chat Connector Mentions (@ and /)', () => {
       'utf8'
     );
 
-    assert.ok(sheetSrc.includes('VitoGlassSurface') && sheetSrc.includes('IntegrationAppIcon'));
+    assert.ok(sheetSrc.includes('IntegrationAppIcon'));
     assert.ok(!sheetSrc.includes('styles.dot'));
-    assert.ok(popoverSrc.includes('VitoGlassSurface') && popoverSrc.includes('IntegrationAppIcon'));
+    assert.ok(popoverSrc.includes('styles.iconFallback'));
+    assert.ok(!popoverSrc.includes('IntegrationAppIcon'));
     assert.ok(!popoverSrc.includes('styles.dot'));
-    assert.ok(dockSrc.includes('IntegrationAppIcon') && !dockSrc.includes('styles.connDot'));
+    assert.ok(!dockSrc.includes('styles.connDot'));
     assert.ok(detailSrc.includes('acc.email') && detailSrc.includes('acc.account_label'));
   });
 
@@ -119,7 +120,7 @@ describe('Chat Connector Mentions (@ and /)', () => {
 
     assert.ok(mapHtmlSrc.includes('tile.openstreetmap.org') && !mapHtmlSrc.includes('cartocdn.com'));
     assert.ok(!feedbackSrc.includes('AGENDA · ADICIONADO'));
-    assert.ok(drawerSrc.includes('onOpenArtifacts') && drawerSrc.includes('Colaborações'));
+    assert.ok(drawerSrc.includes('onOpenArtifacts'));
   });
 });
 

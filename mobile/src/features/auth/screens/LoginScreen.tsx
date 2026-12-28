@@ -11,6 +11,7 @@ import * as Updates from 'expo-updates'
 import { useAuth } from '../../../context/AuthContext'
 import { useTheme } from '../../../context/ThemeContext'
 import { useResponsiveLayout } from '../../../utils/device/responsiveLayout'
+import { GoogleSignInCancelledError } from '../../../services/googleSignInErrors'
 import { WhatsAppAuthModal } from '../components/WhatsAppAuthModal'
 import { hasSeenOnboarding, markOnboardingSeen } from '../utils/onboardingStorage'
 import { OnboardingScreen } from './OnboardingScreen'
@@ -31,14 +32,14 @@ export interface LoginScreenProps {
 const LONG_PRESS_MS = 600
 
 /**
- * Tela de login v5 (#s-login) com gate de Onboarding (#vonb) para novos usuarios.
+ * Tela de login v6 (#s-login) com gate de Onboarding (#vonb) para novos usuarios.
  * - Topbar com #vito + "vito" + alternador circular de tema (#lg-th-tgl)
  * - Glow radial dinamico sincronizado a cena atual
- * - Palco central com 6 cenas interativas (toque avanca)
+ * - Palco central com 4 cenas interativas (toque avanca)
  * - Rodape com Google pill + linha WhatsApp/E-mail + Termos/Privacidade (13+)
  */
 export const LoginScreen: React.FC<LoginScreenProps> = () => {
-  const { login, register, loginWithGoogle, isLoading } = useAuth()
+  const { login, register, loginWithGoogle, isLoading, authError, clearAuthError } = useAuth()
   const { isDark, toggleTheme } = useTheme()
   const layout = useResponsiveLayout()
   const insets = useSafeAreaInsets()
@@ -55,6 +56,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = () => {
   const [whatsappAuthVisible, setWhatsappAuthVisible] = useState(false)
   const [legalDoc, setLegalDoc] = useState<LegalDocKind | null>(null)
   const [sheetError, setSheetError] = useState<string | null>(null)
+  const [googleError, setGoogleError] = useState<string | null>(null)
   const longPressRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const { currentlyRunning } = Updates.useUpdates()
@@ -82,9 +84,19 @@ export const LoginScreen: React.FC<LoginScreenProps> = () => {
     setShowOnboarding(false)
   }, [])
 
-  const handleGoogleLogin = useCallback(() => {
-    loginWithGoogle()
-  }, [loginWithGoogle])
+  const handleGoogleLogin = useCallback(async () => {
+    clearAuthError()
+    setGoogleError(null)
+    try {
+      await loginWithGoogle()
+    } catch (err: unknown) {
+      if (err instanceof GoogleSignInCancelledError) {
+        return
+      }
+      const msg = err instanceof Error ? err.message : ''
+      setGoogleError(msg || 'Não foi possível entrar com o Google. Tente novamente.')
+    }
+  }, [clearAuthError, loginWithGoogle])
 
   const handleWhatsAppLogin = useCallback(() => {
     setWhatsappAuthVisible(true)
@@ -123,6 +135,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = () => {
     },
     [register],
   )
+
+  const handleForgotPassword = useCallback((email: string) => {
+    Alert.alert(
+      'Recuperar senha',
+      `Se houver uma conta para ${email}, enviaremos um link de recuperação por e-mail.`,
+    )
+  }, [])
 
   const handleManualCheckUpdate = useCallback(async () => {
     try {
@@ -250,6 +269,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = () => {
         onEmail={handleOpenEmailLogin}
         onOpenLegal={setLegalDoc}
         loading={isLoading}
+        errorMessage={googleError ?? authError}
       />
       </View>
 
@@ -259,6 +279,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = () => {
         onClose={() => setEmailSheetVisible(false)}
         onLogin={handleEmailLogin}
         onRegister={handleEmailRegister}
+        onForgotPassword={handleForgotPassword}
         onSwitchMode={(nextMode) => {
           setSheetError(null)
           setSheetMode(nextMode)

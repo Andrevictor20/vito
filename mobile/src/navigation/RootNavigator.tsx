@@ -13,7 +13,7 @@ import { MainTabs } from './MainTabs';
 import { HomeDataProvider } from './HomeDataProvider';
 import { AiProvidersScreen } from '../features/profile/screens/AiProvidersScreen';
 import { FeedScreen } from '../features/feed/screens/FeedScreen';
-import { RoutineDetail2Screen } from '../features/bots/screens/RoutineDetail2Screen';
+import { RoutineDetail2Screen } from '../features/routines/screens/RoutineDetail2Screen';
 import { api } from '../services/api';
 import { ProfileScreen } from '../features/profile/screens/ProfileScreen';
 import { BookingScreen } from '../features/calendar/screens/BookingScreen';

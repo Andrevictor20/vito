@@ -33,7 +33,7 @@ test('Onda 11 — Zero @expo/vector-icons em mobile/src e integridade de mascote
   assert.equal(aiLogo.includes('MascotVectorRig'), true, 'AiProviderLogo deve usar MascotVectorRig para Servidor do Vito')
   assert.equal(aiLogo.includes('useTheme'), true, 'AiProviderLogo deve adaptar o ícone do Vito ao tema')
 
-  const catalog = fs.readFileSync(path.join(MOBILE_SRC, 'features/bots/components/BotsCatalogTab.tsx'), 'utf8')
+  const catalog = fs.readFileSync(path.join(MOBILE_SRC, 'features/routines/components/BotsCatalogTab.tsx'), 'utf8')
   assert.equal(catalog.includes('tileCell'), true, 'BotsCatalogTab deve manter grid de 2 colunas via tileCell')
   assert.equal(catalog.includes('ProtoUiIcon'), true, 'BotsCatalogTab deve usar ProtoUiIcon')
 })

@@ -1,52 +1,52 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
+  DeviceEventEmitter,
+  Image,
   ScrollView,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
-import { VitoGlassSurface } from '../glass';
+import * as ImagePicker from 'expo-image-picker';
 import { ProtoUiIcon } from '../../icons/ProtoUiIcons';
+import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import {
+  clearCustomAvatar,
+  loadProfileAvatarOverride,
+  resolveEffectiveAvatarUrl,
+  saveCustomAvatar,
+} from '../../features/profile/services/profileAvatarStorage';
 import { PressableScale } from '../../theme/vitoMotion';
 import { VitoSheet } from '../ui/VitoSheet';
 import { MascotVectorRig } from './MascotVectorRig';
+import { MascotStudioPalettesGrid } from './MascotStudioPalettesGrid';
 import {
+  type CanonicalMascotPose,
   DEFAULT_MASCOT_SKIN,
-  MASCOT_PRESETS,
-  MascotPart,
-  MascotSkin,
+  type MascotPart,
+  type MascotSkin,
   pickRandomMascotPreset,
   presetById,
-  resolveSkin,
 } from './mascotPalettes';
 
-const COLOR_SWATCHES = [
-  '#FFFFFF',
-  '#F5F5F5',
-  '#171717',
-  '#0A0A0A',
-  '#FF3B30',
-  '#00F5D4',
-  '#FF2A85',
-  '#0369A1',
-  '#F43F5E',
-  '#581C87',
-  '#D97706',
-  '#10B981',
-  '#EAB308',
-  '#818CF8',
-];
-
-const PICKER_FIELDS: { key: keyof Omit<MascotSkin, 'preset'>; label: string }[] = [
-  { key: 'fill', label: 'Corpo' },
-  { key: 'stroke', label: 'Contorno' },
-  { key: 'eyes', label: 'Olhos' },
-  { key: 'bowtie', label: 'Gravata' },
-  { key: 'hat', label: 'Chapéu' },
-  { key: 'band', label: 'Fita chapéu' },
-];
+const POSE_CHIPS: readonly { id: CanonicalMascotPose; label: string }[] = [
+  { id: 'idle', label: 'Vivo' },
+  { id: 'greet', label: 'Saudação' },
+  { id: 'voice', label: 'Ouvindo' },
+  { id: 'speak', label: 'Falando' },
+  { id: 'think', label: 'Pensando' },
+  { id: 'work', label: 'Trabalhando' },
+  { id: 'celebrate', label: 'Celebrando' },
+  { id: 'wink', label: 'Piscadinha' },
+  { id: 'sleep', label: 'Dormindo' },
+  { id: 'alert', label: 'Atenção' },
+  { id: 'doubt', label: 'Dúvida' },
+  { id: 'privacy', label: 'Privacidade' },
+  { id: 'error', label: 'Erro' },
+  { id: 'fly', label: 'Voando' },
+  { id: 'search', label: 'Buscando' },
+] as const;
 
 export interface MascotStudioModalProps {
   visible: boolean;
@@ -62,25 +62,35 @@ export const MascotStudioModal: React.FC<MascotStudioModalProps> = ({
   initialSkin,
   onSaveSkin,
 }) => {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
+  const { user } = useAuth();
   const [skin, setSkin] = useState<MascotSkin>(initialSkin ?? DEFAULT_MASCOT_SKIN);
-  const [activeField, setActiveField] = useState<keyof Omit<MascotSkin, 'preset'>>('fill');
+  const [activePose, setActivePose] = useState<CanonicalMascotPose>('idle');
   const [darkStage, setDarkStage] = useState(false);
   const [reaction, setReaction] = useState<MascotPart | null>(null);
-  const [lastRandomName, setLastRandomName] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [hasCustomAvatar, setHasCustomAvatar] = useState(false);
+
+  const userWithAvatar = user as (typeof user & { avatar_url?: string | null; picture?: string | null }) | null;
+  const googleAvatar = userWithAvatar?.avatar_url ?? userWithAvatar?.picture ?? null;
+
+  const refreshAvatar = useCallback(async () => {
+    const override = await loadProfileAvatarOverride();
+    setHasCustomAvatar(Boolean(override.customUri));
+    setAvatarUrl(resolveEffectiveAvatarUrl(googleAvatar, override.customUri, override.hideGoogle));
+  }, [googleAvatar]);
 
   useEffect(() => {
     if (!visible) return;
     const base = initialSkin ?? DEFAULT_MASCOT_SKIN;
     setSkin(base);
     setDarkStage(presetById(base.preset).darkStage);
-    setLastRandomName(null);
-  }, [visible, initialSkin]);
+    setActivePose('idle');
+    void refreshAvatar();
+  }, [visible, initialSkin, refreshAvatar]);
 
-  const resolved = resolveSkin(skin, isDark);
-  const activePreset = MASCOT_PRESETS.find((p) => p.id === skin.preset);
-  const badgeLabel = lastRandomName ?? activePreset?.name ?? 'Personalizado';
+  const activePoseMeta = POSE_CHIPS.find((p) => p.id === activePose) ?? POSE_CHIPS[0];
 
   const handleRandomize = () => {
     const pick = pickRandomMascotPreset(skin.preset);
@@ -93,15 +103,41 @@ export const MascotStudioModal: React.FC<MascotStudioModalProps> = ({
       hat: pick.hat,
       band: pick.band,
     });
-    setLastRandomName(pick.preset === 'custom' ? pick.name : null);
     setDarkStage(pick.darkStage);
   };
 
-  const handleTestReaction = () => {
-    const options: MascotPart[] = ['hat', 'bowtie', 'eyes'];
-    const next = options[Math.floor(Math.random() * options.length)];
+  const handleTriggerReaction = () => {
+    const idx = POSE_CHIPS.findIndex((p) => p.id === activePose);
+    const nextPose = POSE_CHIPS[(idx + 1) % POSE_CHIPS.length].id;
+    setActivePose(nextPose);
+    const parts: MascotPart[] = ['hat', 'bowtie', 'eyes'];
+    const nextPart = parts[idx % parts.length];
     setReaction(null);
-    setTimeout(() => setReaction(next), 10);
+    setTimeout(() => setReaction(nextPart), 10);
+  };
+
+  const handlePickPhoto = async () => {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) return;
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.7,
+    });
+    if (result.canceled || !result.assets?.[0]?.uri) return;
+    const uri = result.assets[0].uri;
+    await saveCustomAvatar(uri);
+    setAvatarUrl(uri);
+    setHasCustomAvatar(true);
+    DeviceEventEmitter.emit('vito:avatar-updated');
+  };
+
+  const handleRemovePhoto = async () => {
+    await clearCustomAvatar();
+    setAvatarUrl(null);
+    setHasCustomAvatar(false);
+    DeviceEventEmitter.emit('vito:avatar-updated');
   };
 
   const handleSave = async () => {
@@ -124,19 +160,20 @@ export const MascotStudioModal: React.FC<MascotStudioModalProps> = ({
       visible={visible}
       onClose={onClose}
       title="Personalizar meu Vito"
-      subtitle="Escolha um estilo pronto ou personalize as 6 cores"
+      subtitle="Teste as 15 reações, escolha a paleta e sua foto"
     >
       <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
-        <View style={[styles.stageBox, { backgroundColor: stageBg, borderColor: colors.glassStroke }]}>
+        <View style={[styles.stageBox, { backgroundColor: stageBg, borderColor: colors.line }]}>
           <View style={styles.stageTop}>
             <View style={[styles.stagePill, { backgroundColor: stageBadgeBg }]}>
-              <Text style={[styles.stagePillText, { color: stageInk }]}>{badgeLabel}</Text>
+              <Text style={[styles.stagePillText, { color: stageInk }]}>{activePoseMeta.label}</Text>
+              <Text style={[styles.poseMono, { color: stageInk }]}>{activePoseMeta.id}</Text>
             </View>
             <View style={styles.stageTopRight}>
               <PressableScale
                 style={[styles.stagePill, { backgroundColor: stageBadgeBg }]}
                 onPress={handleRandomize}
-                accessibilityLabel="Sortear estilo"
+                accessibilityLabel="Sortear paleta"
               >
                 <ProtoUiIcon name="shuffle" size={13} color={stageInk} />
                 <Text style={[styles.stagePillText, { color: stageInk }]}>Sortear</Text>
@@ -144,15 +181,9 @@ export const MascotStudioModal: React.FC<MascotStudioModalProps> = ({
               <PressableScale
                 style={[styles.stagePill, { backgroundColor: stageBadgeBg }]}
                 onPress={() => setDarkStage((v) => !v)}
+                accessibilityLabel="Alternar fundo do palco"
               >
-                <ProtoUiIcon
-                  name={darkStage ? 'dark-mode' : 'light-mode'}
-                  size={13}
-                  color={stageInk}
-                />
-                <Text style={[styles.stagePillText, { color: stageInk }]}>
-                  {darkStage ? 'Fundo escuro' : 'Fundo claro'}
-                </Text>
+                <ProtoUiIcon name={darkStage ? 'dark-mode' : 'light-mode'} size={13} color={stageInk} />
               </PressableScale>
             </View>
           </View>
@@ -161,7 +192,7 @@ export const MascotStudioModal: React.FC<MascotStudioModalProps> = ({
             <MascotVectorRig
               size={152}
               skin={skin}
-              state="idle"
+              state={activePose}
               animated={true}
               darkStage={darkStage}
               reaction={reaction}
@@ -171,149 +202,85 @@ export const MascotStudioModal: React.FC<MascotStudioModalProps> = ({
 
           <PressableScale
             style={[styles.reactBtn, { backgroundColor: stageBadgeBg }]}
-            onPress={handleTestReaction}
+            onPress={handleTriggerReaction}
+            accessibilityRole="button"
           >
-            <Text style={[styles.reactBtnText, { color: stageInk }]}>Testar reação</Text>
+            <Text style={[styles.reactBtnText, { color: stageInk }]}>Disparar reação</Text>
           </PressableScale>
         </View>
 
-        <Text style={[styles.label, { color: colors.muted }]}>Estilos de cores</Text>
-        <View style={styles.presetsGrid}>
-          {MASCOT_PRESETS.map((preset) => {
-            const selected = skin.preset === preset.id;
-            const handleSelectPreset = () => {
-              setSkin({
-                preset: preset.id,
-                fill: preset.fill,
-                stroke: preset.stroke,
-                eyes: preset.eyes,
-                bowtie: preset.bowtie,
-                hat: preset.hat,
-                band: preset.band,
-              });
-              setLastRandomName(null);
-              setDarkStage(preset.darkStage);
-            };
-            const cardInner = (
-              <>
+        <Text style={[styles.label, { color: colors.muted }]}>15 reações do Vito</Text>
+        <View style={styles.chipsWrap}>
+          {POSE_CHIPS.map((pose) => {
+            const selected = activePose === pose.id;
+            return (
+              <PressableScale
+                key={pose.id}
+                onPress={() => setActivePose(pose.id)}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+              >
                 <View
                   style={[
-                    styles.swatchThumb,
-                    { backgroundColor: selected ? 'rgba(255,255,255,0.14)' : colors.bg },
+                    styles.poseChip,
+                    {
+                      backgroundColor: selected ? colors.ink : colors.surfaceContainerLow,
+                      borderColor: selected ? colors.ink : colors.line,
+                    },
                   ]}
                 >
-                  <MascotVectorRig size={28} skin={preset} state="idle" animated={false} />
-                </View>
-                <View style={styles.presetMeta}>
-                  <Text
-                    style={[styles.presetName, { color: selected ? colors.bg : colors.ink }]}
-                    numberOfLines={1}
-                  >
-                    {preset.name}
-                  </Text>
-                  <Text
-                    style={[styles.presetTag, { color: selected ? colors.line : colors.muted }]}
-                    numberOfLines={1}
-                  >
-                    {preset.tag}
+                  <Text style={[styles.poseChipText, { color: selected ? colors.bg : colors.ink }]}>
+                    {pose.label}
                   </Text>
                 </View>
-              </>
-            );
-
-            return (
-              <PressableScale
-                key={preset.id}
-                containerStyle={styles.presetWrap}
-                onPress={handleSelectPreset}
-                accessibilityRole="button"
-              >
-                {selected ? (
-                  <View
-                    style={[
-                      styles.presetBtn,
-                      { backgroundColor: colors.ink, borderColor: colors.ink, borderWidth: 1 },
-                    ]}
-                  >
-                    {cardInner}
-                  </View>
-                ) : (
-                  <VitoGlassSurface variant="card" borderRadius={18} style={styles.presetBtn}>
-                    {cardInner}
-                  </VitoGlassSurface>
-                )}
               </PressableScale>
             );
           })}
         </View>
 
-        <Text style={[styles.label, { color: colors.muted }]}>Cores gerais, chapéu e gravata</Text>
-        <View style={styles.fieldsWrap}>
-          {PICKER_FIELDS.map((f) => {
-            const selected = activeField === f.key;
-            const currentHex = resolved[f.key];
-            return (
+        <Text style={[styles.label, { color: colors.muted }]}>Paletas</Text>
+        <MascotStudioPalettesGrid
+          selectedPreset={skin.preset}
+          onSelectPreset={(nextSkin, nextDarkStage) => {
+            setSkin(nextSkin);
+            setDarkStage(nextDarkStage);
+          }}
+        />
+
+        <View style={[styles.photoRow, { backgroundColor: colors.surfaceContainerLow, borderColor: colors.line }]}>
+          <View style={styles.photoInfo}>
+            {avatarUrl ? (
+              <Image source={{ uri: avatarUrl }} style={[styles.avatarPreview, { borderColor: colors.line }]} />
+            ) : (
+              <View style={[styles.avatarFallback, { backgroundColor: colors.bg, borderColor: colors.line }]}>
+                <ProtoUiIcon name="person" size={16} color={colors.muted} />
+              </View>
+            )}
+            <View style={styles.presetMeta}>
+              <Text style={[styles.presetName, { color: colors.ink }]}>Foto de perfil</Text>
+              <Text style={[styles.presetTag, { color: colors.muted }]} numberOfLines={1}>
+                {hasCustomAvatar ? 'Foto personalizada' : avatarUrl ? 'Foto da conta' : 'Sem foto'}
+              </Text>
+            </View>
+          </View>
+          <View style={styles.photoActions}>
+            <PressableScale
+              style={[styles.photoBtn, { backgroundColor: colors.bg, borderColor: colors.line }]}
+              onPress={() => void handlePickPhoto()}
+              accessibilityRole="button"
+            >
+              <Text style={[styles.photoBtnText, { color: colors.ink }]}>Escolher</Text>
+            </PressableScale>
+            {avatarUrl ? (
               <PressableScale
-                key={f.key}
-                onPress={() => setActiveField(f.key)}
+                style={[styles.photoBtn, { backgroundColor: colors.bg, borderColor: colors.line }]}
+                onPress={() => void handleRemovePhoto()}
                 accessibilityRole="button"
               >
-                {selected ? (
-                  <View
-                    style={[
-                      styles.fieldChip,
-                      { backgroundColor: colors.ink, borderColor: colors.ink, borderWidth: 1 },
-                    ]}
-                  >
-                    <View style={[styles.colorDot, { backgroundColor: currentHex }]} />
-                    <Text style={[styles.fieldChipText, { color: colors.bg }]}>
-                      {f.label}{' '}
-                      <Text style={styles.hexMono}>{currentHex.toUpperCase()}</Text>
-                    </Text>
-                  </View>
-                ) : (
-                  <VitoGlassSurface variant="chip" borderRadius={999} style={styles.fieldChip}>
-                    <View style={[styles.colorDot, { backgroundColor: currentHex }]} />
-                    <Text style={[styles.fieldChipText, { color: colors.ink }]}>
-                      {f.label}{' '}
-                      <Text style={styles.hexMono}>{currentHex.toUpperCase()}</Text>
-                    </Text>
-                  </VitoGlassSurface>
-                )}
+                <Text style={[styles.photoBtnText, { color: colors.muted }]}>Remover</Text>
               </PressableScale>
-            );
-          })}
-        </View>
-
-        <View style={styles.swatchesRow}>
-          {COLOR_SWATCHES.map((hex) => {
-            const isCurrent = resolved[activeField].toLowerCase() === hex.toLowerCase();
-            return (
-              <TouchableOpacity
-                key={hex}
-                style={[
-                  styles.swatch,
-                  {
-                    backgroundColor: hex,
-                    borderColor: isCurrent ? colors.ink : colors.line,
-                    borderWidth: isCurrent ? 2.5 : 1,
-                  },
-                ]}
-                onPress={() => {
-                  setLastRandomName(null);
-                  setSkin((prev) => ({ ...prev, preset: 'custom', [activeField]: hex }));
-                }}
-              >
-                {isCurrent && (
-                  <ProtoUiIcon
-                    name="check"
-                    size={14}
-                    color={hex === '#FFFFFF' || hex === '#F5F5F5' ? '#0A0A0A' : '#FFFFFF'}
-                  />
-                )}
-              </TouchableOpacity>
-            );
-          })}
+            ) : null}
+          </View>
         </View>
 
         <PressableScale
@@ -357,6 +324,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   stagePillText: { fontSize: 11, fontWeight: '600' },
+  poseMono: { fontFamily: 'Geist Mono', fontSize: 10, opacity: 0.65 },
   rigWrap: { paddingVertical: 10 },
   reactBtn: {
     paddingHorizontal: 14,
@@ -364,58 +332,46 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   reactBtnText: { fontSize: 12, fontWeight: '600' },
-  label: { fontFamily: 'Geist_500Medium', fontSize: 13, fontWeight: '500', marginBottom: 6 },
-  presetsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 14,
+  label: { fontFamily: 'Geist_500Medium', fontSize: 12, fontWeight: '500', marginBottom: 8 },
+  chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 14 },
+  poseChip: {
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  presetWrap: { width: '48.5%' },
-  presetBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 10,
-    borderRadius: 18,
-    width: '100%',
-    gap: 8,
-  },
-  swatchThumb: {
-    width: 34,
-    height: 34,
-    borderRadius: 11,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  poseChipText: { fontFamily: 'Geist_500Medium', fontSize: 12, fontWeight: '500' },
   presetMeta: { flex: 1, minWidth: 0 },
   presetName: { fontFamily: 'Geist_500Medium', fontSize: 13, fontWeight: '500' },
   presetTag: { fontFamily: 'Geist', fontSize: 11, marginTop: 1 },
-  fieldsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 },
-  fieldChip: {
+  photoRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-  },
-  colorDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.18)',
-  },
-  fieldChipText: { fontFamily: 'Geist_500Medium', fontSize: 12, fontWeight: '500' },
-  hexMono: { fontFamily: 'Geist Mono', fontSize: 11 },
-  swatchesRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 18 },
-  swatch: {
-    width: 32,
-    height: 32,
+    justifyContent: 'space-between',
+    padding: 10,
     borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginBottom: 16,
+    gap: 8,
+  },
+  photoInfo: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 },
+  avatarPreview: { width: 34, height: 34, borderRadius: 17, borderWidth: StyleSheet.hairlineWidth },
+  avatarFallback: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  photoActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  photoBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  photoBtnText: { fontSize: 11, fontWeight: '600' },
   saveBtn: {
     paddingVertical: 13,
     borderRadius: 999,

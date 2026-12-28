@@ -2,9 +2,8 @@ import React, { useState } from 'react';
 import { StyleSheet, View, Text, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { ProtoUiIcon } from '../../icons/ProtoUiIcons';
 import * as Updates from 'expo-updates';
-import { tokens, MD3Shapes, v5Radii } from '../../theme/tokens';
+import { tokens, MD3Shapes } from '../../theme/tokens';
 import { useTheme } from '../../context/ThemeContext';
-import { VitoGlassSurface } from '../glass';
 
 export const UpdateBanner: React.FC = () => {
   const { colors } = useTheme();
@@ -36,25 +35,25 @@ export const UpdateBanner: React.FC = () => {
     <View style={styles.container}>
       {/* 1. Verificando atualizações */}
       {isChecking && !isDownloading && !isUpdatePending && !isUpdateAvailable && (
-        <VitoGlassSurface variant="pill" borderRadius={v5Radii.pill} style={styles.pill}>
+        <View style={[styles.pill, { backgroundColor: colors.bg, borderColor: colors.line }]}>
           <ActivityIndicator size="small" color={colors.primary} />
           <Text style={[styles.text, { color: colors.onSurface }]}>Buscando atualizações...</Text>
-        </VitoGlassSurface>
+        </View>
       )}
 
       {/* 2. Baixando nova versão */}
       {isDownloading && (
-        <VitoGlassSurface variant="pill" borderRadius={v5Radii.pill} style={[styles.pill, { borderColor: colors.primary }]}>
+        <View style={[styles.pill, { backgroundColor: colors.bg, borderColor: colors.primary }]}>
           <ActivityIndicator size="small" color={colors.primary} />
           <Text style={[styles.text, { color: colors.onSurface, fontWeight: '600' }]}>
             Baixando atualização do Vito...
           </Text>
-        </VitoGlassSurface>
+        </View>
       )}
 
       {/* 3. Atualização pronta para reiniciar */}
       {isUpdatePending && (
-        <VitoGlassSurface variant="pill" borderRadius={v5Radii.pill} style={styles.pill}>
+        <View style={[styles.pill, { backgroundColor: colors.bg, borderColor: colors.line }]}>
           <View style={styles.leftRow}>
             <View style={[styles.iconBox, { backgroundColor: colors.blueBg }]}>
               <ProtoUiIcon name="auto-awesome" size={16} color={colors.blue} />
@@ -71,12 +70,12 @@ export const UpdateBanner: React.FC = () => {
           >
             <Text style={[styles.actionBtnText, { color: colors.onPrimary }]}>Reiniciar</Text>
           </TouchableOpacity>
-        </VitoGlassSurface>
+        </View>
       )}
 
       {/* 4. Atualização encontrada disponível */}
       {isUpdateAvailable && !isDownloading && !isUpdatePending && (
-        <VitoGlassSurface variant="pill" borderRadius={v5Radii.pill} style={styles.pill}>
+        <View style={[styles.pill, { backgroundColor: colors.bg, borderColor: colors.line }]}>
           <View style={styles.leftRow}>
             <View style={[styles.iconBox, { backgroundColor: colors.blueBg }]}>
               <ProtoUiIcon name="system-update" size={16} color={colors.blue} />
@@ -102,7 +101,7 @@ export const UpdateBanner: React.FC = () => {
               <ProtoUiIcon name="close" size={16} color={colors.onSurfaceVariant} />
             </TouchableOpacity>
           </View>
-        </VitoGlassSurface>
+        </View>
       )}
     </View>
   );
@@ -123,15 +122,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: MD3Shapes.full,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     minHeight: 44,
     maxWidth: 420,
     width: '100%',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 6,
-    elevation: 4,
     gap: 12,
   },
   leftRow: {

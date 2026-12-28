@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { RoutineContractCard } from '../../../bots/components/RoutineContractCard';
+import { RoutineContractCard } from '../../../routines/components/RoutineContractCard';
 import { useTheme } from '../../../../context/ThemeContext';
 
 export type UIBlockType =

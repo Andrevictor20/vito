@@ -4,6 +4,7 @@ import { api } from '../../services/api';
 import { fetchPlansOverview, type PlansItem, type PlansOverviewResponse } from '../../services/plansApi';
 import { hapticFeedback } from '../../theme/motion';
 import { toDateKey } from './plansHelpers';
+import type { PlanFormKind, PlanItemFormValues } from './PlanItemFormSheet';
 
 export function usePlansTab() {
   const [selectedDateObj, setSelectedDateObj] = useState<Date>(() => new Date());
@@ -15,8 +16,12 @@ export function usePlansTab() {
   const [searchQuery, setSearchQuery] = useState('');
   const [showFullCalendar, setShowFullCalendar] = useState(false);
   const [quickAddVisible, setQuickAddVisible] = useState(false);
+  const [formInitialKind, setFormInitialKind] = useState<PlanFormKind>('task');
+  const [editingItem, setEditingItem] = useState<PlansItem | null>(null);
   const [selectedItem, setSelectedItem] = useState<PlansItem | null>(null);
   const [backlogOpen, setBacklogOpen] = useState(false);
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
 
   const loadOverview = useCallback(async (dateKey: string) => {
     try {
@@ -142,6 +147,106 @@ export function usePlansTab() {
     [loadOverview, selectedDate]
   );
 
+  const openCreateForm = useCallback((kind: PlanFormKind = 'task') => {
+    setEditingItem(null);
+    setFormInitialKind(kind);
+    setQuickAddVisible(true);
+  }, []);
+
+  const openEditForm = useCallback((item: PlansItem) => {
+    setEditingItem(item);
+    setFormInitialKind(item.kind === 'reminder' ? 'reminder' : item.kind === 'event' ? 'event' : 'task');
+    setQuickAddVisible(true);
+  }, []);
+
+  const closeFormSheet = useCallback(() => {
+    setQuickAddVisible(false);
+    setEditingItem(null);
+  }, []);
+
+  const submitForm = useCallback(
+    async (values: PlanItemFormValues, target?: PlansItem | null) => {
+      if (target) {
+        if (target.kind === 'event' || target.kind === 'holiday') {
+          await api.updateEvent(target.id, { title: values.title, start_at: values.dateISO });
+          dataSync.notify('refresh_events');
+        } else {
+          await api.updateTodo(target.id, {
+            title: values.title,
+            due_date: values.dateISO,
+            priority: values.priority,
+          });
+          dataSync.notify('refresh_todos');
+        }
+        await loadOverview(selectedDate);
+        return;
+      }
+      if (values.kind === 'event') {
+        const end = new Date(values.dateISO);
+        end.setHours(end.getHours() + 1);
+        await api.createEvent({
+          title: values.title,
+          start_at: values.dateISO,
+          end_at: end.toISOString(),
+        });
+        dataSync.notify('refresh_events');
+      } else {
+        await api.createTodo({
+          title: values.title,
+          due_date: values.dateISO,
+          priority: values.priority,
+        });
+        dataSync.notify('refresh_todos');
+      }
+      await loadOverview(selectedDate);
+    },
+    [loadOverview, selectedDate]
+  );
+
+  const toggleSelectId = useCallback((id: string) => {
+    hapticFeedback.selection();
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const clearSelection = useCallback(() => {
+    setSelectedIds(new Set());
+    setSelectionMode(false);
+  }, []);
+
+  const bulkAction = useCallback(
+    async (action: 'complete' | 'defer' | 'delete', allItems: PlansItem[]) => {
+      const targets = allItems.filter((it) => selectedIds.has(it.id));
+      if (targets.length === 0) return;
+      hapticFeedback.selection();
+      const tmr = new Date();
+      tmr.setDate(tmr.getDate() + 1);
+      for (const it of targets) {
+        try {
+          if (action === 'complete' && it.kind !== 'event' && it.kind !== 'holiday') {
+            await api.completeTodo(it.id);
+          } else if (action === 'defer' && it.kind !== 'event' && it.kind !== 'holiday') {
+            await api.updateTodo(it.id, { due_date: tmr.toISOString() });
+          } else if (action === 'delete') {
+            if (it.kind === 'event' || it.kind === 'holiday') await api.deleteEvent(it.id);
+            else await api.deleteTodo(it.id);
+          }
+        } catch {
+          // Segue processando demais itens selecionados.
+        }
+      }
+      clearSelection();
+      dataSync.notify('refresh_todos');
+      dataSync.notify('refresh_events');
+      await loadOverview(selectedDate);
+    },
+    [selectedIds, clearSelection, loadOverview, selectedDate]
+  );
+
   const q = searchQuery.trim().toLowerCase();
   const filterItems = useCallback(
     (items?: PlansItem[]) => {
@@ -176,10 +281,22 @@ export function usePlansTab() {
     setShowFullCalendar,
     quickAddVisible,
     setQuickAddVisible,
+    formInitialKind,
+    editingItem,
+    openCreateForm,
+    openEditForm,
+    closeFormSheet,
+    submitForm,
     selectedItem,
     setSelectedItem,
     backlogOpen,
     setBacklogOpen,
+    selectionMode,
+    setSelectionMode,
+    selectedIds,
+    toggleSelectId,
+    clearSelection,
+    bulkAction,
     onRefresh,
     handleTaskAction,
     toggleTodoDone,
