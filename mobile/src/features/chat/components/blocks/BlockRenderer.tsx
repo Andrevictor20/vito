@@ -10,6 +10,8 @@ export type UIBlockType =
   | 'integration_connect'
   | 'choice_prompt'
   | 'finance_chart'
+  | 'finance_simulation'
+  | 'finance_edited'
   | 'schedule_summary'
   | 'connection_invite'
   | 'feed_card'
@@ -36,6 +38,9 @@ export interface UIBlockRecord {
     primary_label?: string;
     secondary_label?: string;
     options?: Array<{ id: string; label: string }>;
+    before_label?: string;
+    after_label?: string;
+    undo_action_id?: string;
   };
 }
 
@@ -134,7 +139,32 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({
         </View>
       ) : null}
 
-      {isPending && block.block_type !== 'choice_prompt' ? (
+      {block.block_type === 'finance_simulation' ? (
+        <Text style={[styles.subtitle, compact && styles.subtitleCompact]}>
+          {isPrivacyHidden
+            ? block.data.masked_value ?? 'Disponível hoje → Depois (valores ocultos)'
+            : `${block.data.before_label ?? 'Antes'} → ${block.data.after_label ?? 'Depois'}`}
+        </Text>
+      ) : null}
+
+      {block.block_type === 'finance_edited' ? (
+        <View style={styles.actionsRow}>
+          <Text style={[styles.subtitle, compact && styles.subtitleCompact]}>
+            ✓ Editado{block.data.before_label && block.data.after_label ? `: ${block.data.before_label} → ${block.data.after_label}` : ''}
+          </Text>
+          {isPending ? (
+            <TouchableOpacity
+              style={styles.secondaryPill}
+              onPress={() => handlePress('dismiss')}
+              accessibilityRole="button"
+            >
+              <Text style={styles.secondaryPillText}>Desfazer</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      ) : null}
+
+      {isPending && block.block_type !== 'choice_prompt' && block.block_type !== 'finance_edited' ? (
         <View style={styles.actionsRow}>
           <TouchableOpacity
             style={styles.primaryPill}

@@ -212,5 +212,21 @@ func builtinSkills() []Skill {
 				"search": "Qualificadores GitHub: is:pr is:open author:@me label:bug sort:updated-desc.",
 			},
 		},
+		{
+			Toolkit:   "finance",
+			Category:  "finance",
+			Native:    true,
+			L1Summary: "Saldo livre, parcelas, próximos meses, cartão de terceiro, PF/PJ, fila Para revisar, alertas de teto, metas e retrospectiva; NÃO mutar dados brutos do Pluggy.",
+			L2Doc: `# Finance Skill (L2)
+- Sempre usar "Saldo livre" (nunca o termo em inglês "Safe-to-Spend").
+- Respeitar space_scope ("personal" | "business" | "all") e is_third_party_card (compras sem is_mine=1 ficam fora do Saldo livre).
+- Antes de responder "posso comprar?", consultar finance_get_pulse + finance_get_future_commitments(6) + finance_budget_alerts.
+- Gastos rápidos vão para finance_queue_expense (merge automático com Pluggy em até 72h, ±1 centavo).
+- Se o usuário lançar gasto sem dizer qual cartão/escopo e houver ambiguidade, acionar ask_user_options.
+- Exemplo: {"action":"finance_get_future_commitments","months":6,"scope":"personal"}`,
+			Resources: map[string]string{
+				"tools_v3": "finance_get_future_commitments, finance_best_card_today, finance_set_card_prefs, finance_mark_transaction_owner, finance_queue_expense, finance_resolve_review, finance_edit_transaction, finance_upsert_budget_alert, finance_manage_goal, finance_get_retrospective.",
+			},
+		},
 	}
 }

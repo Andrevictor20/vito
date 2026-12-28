@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/andrevmp/vito/backend/internal/finance"
 	"github.com/google/uuid"
 )
 
@@ -137,6 +138,70 @@ func (s *Server) callExtraTool(ctx context.Context, tok *AuthTokenInfo, name str
 		}
 		s.logMCPAction(ctx, tok, "memory_forgotten", "Memória esquecida via MCP", args.ID)
 		return map[string]any{"id": args.ID, "deleted": true}, false, true
+
+	case "vito_finance_upcoming_months":
+		if !tok.HasScope("read") {
+			return deny("read")
+		}
+		var args struct {
+			Months int    `json:"months"`
+			Scope  string `json:"scope"`
+		}
+		_ = json.Unmarshal(rawArgs, &args)
+		res, err := finance.BuildUpcomingMonthsProjection(ctx, s.cfg.ReadDB, tok.UserID, args.Months, args.Scope, time.Now().UTC())
+		if err != nil {
+			return map[string]any{"error": err.Error()}, true, true
+		}
+		return map[string]any{"projection": res}, false, true
+
+	case "vito_finance_best_card_today":
+		if !tok.HasScope("read") {
+			return deny("read")
+		}
+		var args struct {
+			AmountCents int64 `json:"amount_cents"`
+		}
+		_ = json.Unmarshal(rawArgs, &args)
+		res, err := finance.RecommendBestCardToday(ctx, s.cfg.ReadDB, tok.UserID, args.AmountCents, time.Now().UTC())
+		if err != nil {
+			return map[string]any{"error": err.Error()}, true, true
+		}
+		return map[string]any{"recommendation": res}, false, true
+
+	case "vito_finance_goals":
+		if !tok.HasScope("read") {
+			return deny("read")
+		}
+		goals, err := finance.ListGoals(ctx, s.cfg.ReadDB, tok.UserID, time.Now().UTC())
+		if err != nil {
+			return map[string]any{"error": err.Error()}, true, true
+		}
+		return map[string]any{"goals": goals}, false, true
+
+	case "vito_finance_budget_alerts":
+		if !tok.HasScope("read") {
+			return deny("read")
+		}
+		alerts, err := finance.ListBudgetAlerts(ctx, s.cfg.ReadDB, tok.UserID, time.Now().UTC())
+		if err != nil {
+			return map[string]any{"error": err.Error()}, true, true
+		}
+		return map[string]any{"alerts": alerts}, false, true
+
+	case "vito_finance_retrospective":
+		if !tok.HasScope("read") {
+			return deny("read")
+		}
+		var args struct {
+			Period string `json:"period"`
+			Scope  string `json:"scope"`
+		}
+		_ = json.Unmarshal(rawArgs, &args)
+		rep, err := finance.BuildRetrospective(ctx, s.cfg.ReadDB, tok.UserID, args.Period, args.Scope, time.Now().UTC())
+		if err != nil {
+			return map[string]any{"error": err.Error()}, true, true
+		}
+		return map[string]any{"retrospective": rep}, false, true
 	}
 	return nil, false, false
 }

@@ -364,5 +364,8 @@ func RegisterRoutes(r chi.Router, finH *FinanceHandler, limH *FinanceLimitHandle
 			proH.RegisterP3Routes(fr)
 			proH.RegisterP4Routes(fr)
 		}
+		if finH != nil && finH.financeSvc != nil && finH.financeSvc.db != nil {
+			RegisterV3Routes(fr, finH.financeSvc.db)
+		}
 	})
 }

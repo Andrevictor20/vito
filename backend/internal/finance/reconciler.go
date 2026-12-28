@@ -299,6 +299,7 @@ func ReconcileUserWindow(ctx context.Context, db *sql.DB, userID string, opts Re
 	if err := tx.Commit(); err != nil {
 		return ReconcileResult{}, fmt.Errorf("commit reconcile tx: %w", err)
 	}
+	_, _, _ = PostReconcileV3Hook(ctx, db, userID, now)
 	return res, nil
 }
 

@@ -116,7 +116,7 @@ func buildLiveSystemInstruction(meta SessionInitPayload) *genai.Content {
 		fmt.Fprintf(&b, "\n[Contexto visível da tela atual do usuário]:\n%s", sc)
 		scLower := strings.ToLower(sc)
 		if strings.Contains(scLower, "@financas") {
-			b.WriteString("\n[Lente ativa @financas]: priorize via expressa nas 6 tools financeiras (finance_get_pulse, finance_query, finance_simulate_purchase, finance_get_obligations, finance_explain_spike, finance_upsert_rule).")
+			b.WriteString("\n[Lente ativa @financas]: priorize via expressa nas tools financeiras (finance_get_pulse, finance_query, finance_simulate_purchase, finance_get_obligations, finance_explain_spike, finance_upsert_rule, finance_get_future_commitments, finance_best_card_today, finance_set_card_prefs, finance_mark_transaction_owner, finance_queue_expense, finance_resolve_review, finance_edit_transaction, finance_upsert_budget_alert, finance_manage_goal, finance_get_retrospective). Use sempre \"Saldo livre\" (nunca \"Safe-to-Spend\").")
 		}
 		if strings.Contains(scLower, "@planos") {
 			b.WriteString("\n[Lente ativa @planos]: priorize o agregador de Planos (compromissos de hoje, próximos dias, feriados e pendências antigas).")

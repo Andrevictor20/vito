@@ -141,10 +141,10 @@ func (s *Server) handleMCPGet(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.authenticateMCP(w, r); !ok {
 		return
 	}
-	w.Header().Set("Content-Type", "text/event-stream")
-	w.Header().Set("Cache-Control", "no-cache")
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write([]byte(": vito-mcp-ready\n\n"))
+	// Servidor Streamable HTTP stateless: retorna 405 em GET para evitar loop de reconexão
+	// de clientes MCP (ex.: Antigravity) quando não há stream SSE server-initiated.
+	w.Header().Set("Allow", "POST, DELETE")
+	w.WriteHeader(http.StatusMethodNotAllowed)
 }
 
 func (s *Server) handleMCPDelete(w http.ResponseWriter, r *http.Request) {

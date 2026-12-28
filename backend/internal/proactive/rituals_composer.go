@@ -117,6 +117,25 @@ func BuildWeeklyReview(openTasks, unusualExpenses, nextWeekHighlights []string) 
 	}
 }
 
+// BuildMonthlyRetrospectiveCard compõe o card editorial mensal/anual do Plano 07 para o Feed do Vito.
+func BuildMonthlyRetrospectiveCard(period, headline string, topCategories []string, savingsRatePct int) RitualCard {
+	summary := strings.TrimSpace(headline)
+	if len(topCategories) > 0 {
+		summary += " " + formatCompactSection("Maiores gastos", cleanItems(topCategories), 3)
+	}
+	if savingsRatePct > 0 && !strings.Contains(summary, "%") {
+		summary += fmt.Sprintf(" Taxa de poupança: %d%%.", savingsRatePct)
+	}
+	return RitualCard{
+		Title:   fmt.Sprintf("Retrospectiva %s", strings.TrimSpace(period)),
+		Summary: strings.TrimSpace(summary),
+		Actions: []RitualAction{
+			{Label: "Ver detalhes", ActionType: "open_finance_retrospective", Payload: map[string]any{"period": period}},
+			{Label: "Ajustar metas", ActionType: "open_finance_goals", Payload: map[string]any{"period": period}},
+		},
+	}
+}
+
 func cleanItems(items []string) []string {
 	out := make([]string, 0, len(items))
 	for _, item := range items {
