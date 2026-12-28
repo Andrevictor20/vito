@@ -382,14 +382,18 @@ func loadHistoricalEventsFromSQLite(ctx context.Context, convRepo *repository.Co
 	if convRepo == nil || threadID == "" {
 		return nil
 	}
-	turns, err := convRepo.GetRecentTurns(ctx, threadID, 12)
+	turns, err := convRepo.GetRecentTurns(ctx, threadID, 8)
 	if err != nil || len(turns) == 0 {
 		return nil
 	}
 	var events []*session.Event
 	for _, t := range turns {
-		if strings.TrimSpace(t.Content) == "" {
+		content := strings.TrimSpace(t.Content)
+		if content == "" {
 			continue
+		}
+		if runes := []rune(content); len(runes) > 600 {
+			content = string(runes[:600]) + "..."
 		}
 		role := genai.RoleUser
 		author := "user"
@@ -408,7 +412,7 @@ func loadHistoricalEventsFromSQLite(ctx context.Context, convRepo *repository.Co
 			LLMResponse: model.LLMResponse{
 				Content: &genai.Content{
 					Role:  role,
-					Parts: []*genai.Part{{Text: t.Content}},
+					Parts: []*genai.Part{{Text: content}},
 				},
 			},
 		})

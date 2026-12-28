@@ -16,6 +16,38 @@ func previewString(preview map[string]any, keys ...string) string {
 	return ""
 }
 
+func looksLikeUUID(s string) bool {
+	s = strings.TrimSpace(s)
+	if len(s) != 36 {
+		return false
+	}
+	for i, r := range s {
+		switch i {
+		case 8, 13, 18, 23:
+			if r != '-' {
+				return false
+			}
+		default:
+			isHex := (r >= '0' && r <= '9') || (r >= 'a' && r <= 'f') || (r >= 'A' && r <= 'F')
+			if !isHex {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func actionTargetFallback(operation string) string {
+	switch operation {
+	case "delete_event", "delete_events_batch", "update_event":
+		return "este evento"
+	case "delete_todo", "update_todo", "complete_todo":
+		return "esta tarefa"
+	default:
+		return "este item"
+	}
+}
+
 func joinPreviewParts(parts ...string) string {
 	var clean []string
 	for _, p := range parts {
@@ -140,11 +172,14 @@ func FormatSuspendedAction(
 			Subtitle: subtitle, ActionLabel: "Confirmar", Confirm: true, Dismiss: true,
 		}
 	case "delete_todo", "delete_event", "delete_events_batch":
-		target := previewString(preview, "title", "todo_id", "event_id", "target_title")
+		target := previewString(preview, "title", "target_title", "todo_id", "event_id")
+		if looksLikeUUID(target) {
+			target = ""
+		}
 		if target != "" {
 			finalAnswer = fmt.Sprintf("Preparei a exclusão de **\"%s\"**. Deseja confirmar?", target)
 		} else {
-			finalAnswer = "Preparei a exclusão solicitada. Deseja confirmar?"
+			finalAnswer = fmt.Sprintf("Preparei a exclusão de %s. Deseja confirmar?", actionTargetFallback(operation))
 		}
 		subtitle := joinPreviewParts(target, reason)
 		card = domain.ChatCard{
@@ -153,10 +188,13 @@ func FormatSuspendedAction(
 		}
 	case "update_todo", "complete_todo", "update_event":
 		target := previewString(preview, "title", "todo_id", "event_id")
+		if looksLikeUUID(target) {
+			target = ""
+		}
 		if target != "" {
 			finalAnswer = fmt.Sprintf("Preparei a atualização de **\"%s\"**. Deseja confirmar?", target)
 		} else {
-			finalAnswer = "Preparei a atualização solicitada. Deseja confirmar?"
+			finalAnswer = fmt.Sprintf("Preparei a atualização de %s. Deseja confirmar?", actionTargetFallback(operation))
 		}
 		card = domain.ChatCard{
 			ID: pendingID, Type: "confirm", Title: "Confirmar alteração",

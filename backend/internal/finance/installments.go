@@ -226,28 +226,31 @@ func BuildUpcomingMonthsProjection(ctx context.Context, db *sql.DB, userID strin
 
 	// 3. Contas fixas e assinaturas recorrentes (exclui faturas de cartão kind='card_bill').
 	recRows, err := db.QueryContext(ctx, `
-		SELECT name, expected_amount_cents
+		SELECT name, expected_amount_cents, COALESCE(due_day, 0), COALESCE(kind, '')
 		FROM finance_recurring_bills
 		WHERE user_id = ? AND status = 'active' AND COALESCE(kind, '') != 'card_bill'
 	`, userID)
 	if err == nil {
+		var rawBills []RecurringBill
 		for recRows.Next() {
-			var label string
-			var cents int64
-			if err := recRows.Scan(&label, &cents); err != nil || cents <= 0 {
+			var b RecurringBill
+			if err := recRows.Scan(&b.Name, &b.ExpectedAmountCents, &b.DueDay, &b.Kind); err != nil || b.ExpectedAmountCents <= 0 {
 				continue
 			}
+			rawBills = append(rawBills, b)
+		}
+		_ = recRows.Close()
+		for _, b := range dedupeRecurringBills(rawBills) {
 			for i := 0; i < months; i++ {
-				buckets[i].RecurringBillsCents += cents
+				buckets[i].RecurringBillsCents += b.ExpectedAmountCents
 				buckets[i].Items = append(buckets[i].Items, UpcomingCommitmentItem{
 					Kind:        "recurring_bill",
-					Label:       label,
-					AmountCents: cents,
+					Label:       b.Name,
+					AmountCents: b.ExpectedAmountCents,
 					Detail:      "Conta fixa / assinatura",
 				})
 			}
 		}
-		_ = recRows.Close()
 	}
 
 	// Gasto comprometido/realizado no mês atual para cálculo de variação.

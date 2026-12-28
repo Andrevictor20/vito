@@ -109,7 +109,7 @@ func (g *GuardrailPlugin) AfterTool(ctx agent.Context, t tool.Tool, args, result
 
 	// Poda determinística de payloads JSON extensos de ferramentas externas antes de entrarem no histórico.
 	if rawData, ok := result["data"]; ok && rawData != nil {
-		if encoded, marshalErr := json.Marshal(rawData); marshalErr == nil && len(encoded) > 2048 {
+		if encoded, marshalErr := json.Marshal(rawData); marshalErr == nil && len(encoded) > 1200 {
 			statusCode := 200
 			if status == "ERROR" {
 				statusCode = 500

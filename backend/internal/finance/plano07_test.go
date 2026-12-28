@@ -107,6 +107,15 @@ func TestPlano07_UpcomingMonths_NoDuplication(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Contas fixas duplicadas (mesmo valor, vencimento próximo): só pode entrar o label mais descritivo
+	_, err = db.Exec(`
+		INSERT INTO finance_recurring_bills (id, user_id, name, merchant_key, expected_amount_cents, due_day, status, created_at, updated_at)
+		VALUES ('rb2', ?, 'Pagto Debito Automatico', 'pagto debito automatico', 22241, 15, 'active', '2026-12-01', '2026-12-01'),
+		       ('rb3', ?, 'cp parc shopping inter', 'cp parc shopping inter', 22241, 16, 'active', '2026-12-01', '2026-12-01')
+	`, u, u)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	resp, err := BuildUpcomingMonthsProjection(ctx, db, u, 3, "personal", now)
 	if err != nil {
@@ -115,15 +124,15 @@ func TestPlano07_UpcomingMonths_NoDuplication(t *testing.T) {
 	if len(resp.Months) != 3 {
 		t.Fatalf("len=%d want 3", len(resp.Months))
 	}
-	// Esperado: R$ 200 (parcela) + R$ 120 (internet) = R$ 320 por mês
+	// Esperado: R$ 200 (parcela) + R$ 120 (internet) + R$ 222,41 (cp parc shopping inter deduplicado)
 	if resp.Months[0].InstallmentsCents != 20000 {
 		t.Fatalf("duplicou parcela! got %d want 20000", resp.Months[0].InstallmentsCents)
 	}
-	if resp.Months[0].RecurringBillsCents != 12000 {
-		t.Fatalf("recurring=%d want 12000", resp.Months[0].RecurringBillsCents)
+	if resp.Months[0].RecurringBillsCents != 34241 {
+		t.Fatalf("recurring=%d want 34241", resp.Months[0].RecurringBillsCents)
 	}
-	if resp.Months[0].TotalCommittedCents != 32000 {
-		t.Fatalf("total=%d want 32000", resp.Months[0].TotalCommittedCents)
+	if resp.Months[0].TotalCommittedCents != 54241 {
+		t.Fatalf("total=%d want 54241", resp.Months[0].TotalCommittedCents)
 	}
 }
 

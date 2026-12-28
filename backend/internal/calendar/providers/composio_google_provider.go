@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 
@@ -58,13 +59,55 @@ func normalizeCalID(calendarID string) string {
 }
 
 func extractDataMap(resp map[string]any) map[string]any {
-	if resp == nil {
-		return nil
+	cur := resp
+	for cur != nil {
+		var next map[string]any
+		for _, key := range []string{"data", "response_data", "event"} {
+			if m, ok := cur[key].(map[string]any); ok {
+				next = m
+				break
+			}
+		}
+		if next == nil {
+			break
+		}
+		cur = next
 	}
-	if data, ok := resp["data"].(map[string]any); ok {
-		return data
+	return cur
+}
+
+func mapKeys(m map[string]any) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
 	}
-	return resp
+	return keys
+}
+
+func extractMeetURL(item map[string]any) string {
+	if u := stringField(item, "hangoutLink", "meet_url"); u != "" {
+		return u
+	}
+	conf, ok := item["conferenceData"].(map[string]any)
+	if !ok {
+		return ""
+	}
+	entryPoints, ok := conf["entryPoints"].([]any)
+	if !ok {
+		return ""
+	}
+	for _, raw := range entryPoints {
+		ep, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		if strings.EqualFold(stringField(ep, "entryPointType"), "video") {
+			if uri := stringField(ep, "uri"); strings.Contains(uri, "http") {
+				return uri
+			}
+		}
+	}
+	return ""
 }
 
 func stringField(m map[string]any, keys ...string) string {
@@ -108,8 +151,9 @@ func mapGCalItemToSyncItem(item map[string]any) SyncItem {
 		status = "confirmed"
 	}
 	location := stringField(item, "location")
-	if location == "" {
-		location = stringField(item, "hangoutLink")
+	meetURL := extractMeetURL(item)
+	if meetURL != "" && (location == "" || strings.EqualFold(location, "Google Meet")) {
+		location = meetURL
 	}
 	return SyncItem{
 		ExternalID:  stringField(item, "id"),
@@ -210,6 +254,9 @@ func (p *ComposioCalendarProvider) CreateEvent(ctx context.Context, credentials,
 	}
 	data := extractDataMap(resp)
 	item := mapGCalItemToSyncItem(data)
+	if item.ExternalID == "" {
+		log.Printf("[ComposioGCal] CreateEvent sem id; keys=%v", mapKeys(data))
+	}
 	if item.Title == "" {
 		item.Title = event.Title
 	}

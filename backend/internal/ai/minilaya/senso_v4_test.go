@@ -53,6 +53,15 @@ func TestEvaluateSensoV4_ReadOnlyQueryAndIntegrationMention(t *testing.T) {
 		t.Fatalf("esperava ActionRisk=read_only para consulta explícita, obteve %q", got.ActionRisk)
 	}
 
+	gotFinReadOnly := EvaluateSensoV4(
+		TurnDecision{Ready: true, ActionRisk: "external_or_financial", EffortTier: "fast_chat"},
+		SensoDecision{Ready: true, ModelTier: "fast"},
+		"Só consulta, não cria nada: qual meu saldo livre?",
+	)
+	if gotFinReadOnly.ActionRisk != "read_only" {
+		t.Fatalf("esperava ActionRisk=read_only para consulta financeira explícita, obteve %q", gotFinReadOnly.ActionRisk)
+	}
+
 	gotMention := EvaluateSensoV4(
 		TurnDecision{Ready: true, EffortTier: "fast_chat", ActionRisk: "read_only"},
 		SensoDecision{Ready: true, ModelTier: "fast"},

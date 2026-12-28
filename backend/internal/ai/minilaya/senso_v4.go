@@ -76,8 +76,8 @@ func EvaluateSensoV4(base TurnDecision, senso SensoDecision, text string) SensoV
 		out.UserRegister = "slang"
 	}
 	// Pós-calibração PT-BR: consultas explícitas somente-leitura sem verbo imperativo de escrita
-	// nunca podem retornar ActionRisk == "reversible_write".
-	if out.ActionRisk == "reversible_write" && isExplicitReadOnlyQueryPTBR(lower) && !hasImperativeWriteVerbPTBR(lower) {
+	// nunca podem retornar ActionRisk == "reversible_write" ou "external_or_financial".
+	if (out.ActionRisk == "reversible_write" || out.ActionRisk == "external_or_financial") && isExplicitReadOnlyQueryPTBR(lower) && !hasImperativeWriteVerbPTBR(lower) {
 		out.ActionRisk = "read_only"
 	}
 	// Pós-calibração PT-BR: sinais de @menção explícita ([Usar integração: ou múltiplos domínios via vírgula)

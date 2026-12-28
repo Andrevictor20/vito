@@ -116,3 +116,42 @@ func TestComposioCalendarProvider_CRUD(t *testing.T) {
 		t.Fatalf("esperava 4 chamadas REST v3, obteve %d: %v", len(seenPaths), seenPaths)
 	}
 }
+
+func TestComposioCalendarProvider_CreateEvent_NestedResponseData(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"data": map[string]any{
+				"response_data": map[string]any{
+					"id":          "evt-nested",
+					"summary":     "Reunião nested",
+					"location":    "Google Meet",
+					"hangoutLink": "https://meet.google.com/aaa-bbbb-ccc",
+				},
+			},
+		})
+	}))
+	defer srv.Close()
+
+	client := composio.NewClient("test-composio-key", srv.Client())
+	client.SetBaseURL(srv.URL)
+	prov := providers.NewComposioCalendarProvider(client)
+
+	from := time.Date(2026, 12, 28, 10, 0, 0, 0, time.UTC)
+	created, err := prov.CreateEvent(context.Background(), `{"user_id":"u-1","connected_account_id":"ca-1"}`, "primary", &domain.Event{
+		ID:       "local-nested",
+		Title:    "Reunião nested",
+		StartAt:  from,
+		EndAt:    from.Add(time.Hour),
+		Location: "Google Meet",
+	})
+	if err != nil {
+		t.Fatalf("CreateEvent falhou: %v", err)
+	}
+	if created.ExternalID != "evt-nested" {
+		t.Fatalf("esperava ExternalID=evt-nested, obteve %q", created.ExternalID)
+	}
+	if created.Location != "https://meet.google.com/aaa-bbbb-ccc" {
+		t.Fatalf("esperava Location com URL real do Meet, obteve %q", created.Location)
+	}
+}

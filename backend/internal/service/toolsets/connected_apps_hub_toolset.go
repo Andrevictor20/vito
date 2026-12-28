@@ -232,7 +232,7 @@ func (h *ConnectedAppsHubToolset) invokeActions(ctx context.Context, execCtx *do
 	for _, call := range payload.Calls {
 		entry, ok := catalog[strings.TrimSpace(call.ActionID)]
 		if !ok {
-			if strings.HasPrefix(strings.TrimSpace(call.ActionID), "composio:") {
+			if strings.Contains(strings.TrimSpace(call.ActionID), ":") {
 				return nil, fmt.Errorf("ação %q não está registrada diretamente — chame discover_actions primeiro e execute o tool_slug através de composio:COMPOSIO_MULTI_EXECUTE_TOOL", call.ActionID)
 			}
 			return nil, fmt.Errorf("ação %q não conectada para o usuário", call.ActionID)
