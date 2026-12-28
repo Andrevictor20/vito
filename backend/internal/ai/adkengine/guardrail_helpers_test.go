@@ -73,7 +73,7 @@ func TestFormatSuspendedAction_HidesRawUUID(t *testing.T) {
 	if strings.Contains(card.Subtitle, rawUUID) {
 		t.Fatalf("subtitle do card não deve vazar UUID cru: %q", card.Subtitle)
 	}
-	if !strings.Contains(answer, "este evento") {
-		t.Errorf("esperava fallback 'este evento', obteve: %q", answer)
+	if !strings.Contains(answer, "deste evento") {
+		t.Errorf("esperava fallback 'deste evento', obteve: %q", answer)
 	}
 }

@@ -130,7 +130,7 @@ func NewADKLoopFacade(cfg FacadeConfig) (*ADKLoopFacade, error) {
 			CompactionInterval: 6,
 			OverlapSize:        1,
 			TokenThreshold:     8000,
-			EventRetentionSize: 4,
+			EventRetentionSize: 6,
 		},
 	}
 	if cfg.MemoryService != nil {

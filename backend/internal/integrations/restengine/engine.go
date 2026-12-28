@@ -163,7 +163,7 @@ func (t *DeclarativeToolset) Execute(ctx context.Context, execCtx *domain.ToolEx
 	}
 	creds, err := t.vaultSvc.GetDecryptedCredentials(ctx, execCtx.UserID, t.manifest.ProviderKey)
 	if err != nil {
-		return nil, fmt.Errorf("conta %s não conectada ou inacessível: %w", t.manifest.ProviderKey, err)
+		return nil, fmt.Errorf("conta %s não conectada ou inacessível no Vault local; se o app estiver conectado via Composio, use connected_apps_hub (discover_actions com query %q e invoke_actions com composio:COMPOSIO_MULTI_EXECUTE_TOOL): %w", t.manifest.ProviderKey, t.manifest.ProviderKey, err)
 	}
 
 	params := map[string]any{}

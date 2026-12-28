@@ -30,7 +30,7 @@ services:
       - FREEAI_MODEL=${FREEAI_MODEL:-auto/chat:free}
       - MISTRAL_API_KEY=${MISTRAL_API_KEY:-}
       - MISTRAL_MODEL=${MISTRAL_MODEL:-ministral-8b-latest}
-      - OPENROUTER_MODEL=${OPENROUTER_MODEL:-nvidia/nemotron-3-ultra-550b-a55b:free}
+      - OPENROUTER_MODEL=${OPENROUTER_MODEL:-nvidia/nemotron-3.5-lightning:free}
       - JWT_SECRET=${JWT_SECRET:-}
       - DATA_ENCRYPTION_KEY=${DATA_ENCRYPTION_KEY:-}
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}

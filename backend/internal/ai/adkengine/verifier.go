@@ -250,7 +250,16 @@ func SelfCorrectVerifiedAnswerWithEvidence(
 }
 
 func claimsMeetLink(lower string) bool {
-	return containsUnnegatedCue(lower, []string{"meet.google.com", "link do meet", "link gerado"})
+	return containsUnnegatedCue(lower, []string{
+		"meet.google.com",
+		"link do meet",
+		"link gerado",
+		"sala do google meet",
+		"sala gerada",
+		"sala criada",
+		"meet gerada",
+		"meet criado",
+	})
 }
 
 func hasRealMeetURLInTools(_ []domain.ExecutedTool, toolSummaries []string) bool {

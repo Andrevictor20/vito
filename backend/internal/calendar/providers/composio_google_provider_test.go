@@ -155,3 +155,132 @@ func TestComposioCalendarProvider_CreateEvent_NestedResponseData(t *testing.T) {
 		t.Fatalf("esperava Location com URL real do Meet, obteve %q", created.Location)
 	}
 }
+
+func TestComposioCalendarProvider_CreateEvent_ArgsAndHangoutLinkSnakeCase(t *testing.T) {
+	var capturedArgs map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Arguments map[string]any `json:"arguments"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		capturedArgs = body.Arguments
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"data": map[string]any{
+				"id":           "evt-snake",
+				"summary":      "Sync produto",
+				"hangout_link": "https://meet.google.com/snk-link-xyz",
+			},
+		})
+	}))
+	defer srv.Close()
+
+	client := composio.NewClient("test-composio-key", srv.Client())
+	client.SetBaseURL(srv.URL)
+	prov := providers.NewComposioCalendarProvider(client)
+
+	from := time.Date(2026, 12, 28, 14, 0, 0, 0, time.UTC)
+	created, err := prov.CreateEvent(context.Background(), `{"user_id":"u-1","connected_account_id":"ca-1"}`, "primary", &domain.Event{
+		ID:       "local-snake",
+		Title:    "Sync produto",
+		StartAt:  from,
+		EndAt:    from.Add(90 * time.Minute),
+		Location: "Google Meet",
+	})
+	if err != nil {
+		t.Fatalf("CreateEvent falhou: %v", err)
+	}
+	if created.Location != "https://meet.google.com/snk-link-xyz" {
+		t.Fatalf("esperava hangout_link snake_case, obteve %q", created.Location)
+	}
+	if capturedArgs["timezone"] != "America/Sao_Paulo" {
+		t.Fatalf("esperava timezone America/Sao_Paulo, obteve %v", capturedArgs["timezone"])
+	}
+	if capturedArgs["event_duration_hour"] != float64(1) || capturedArgs["event_duration_minutes"] != float64(30) {
+		t.Fatalf("esperava duração 1h30m, obteve hour=%v min=%v", capturedArgs["event_duration_hour"], capturedArgs["event_duration_minutes"])
+	}
+	if capturedArgs["create_meeting_room"] != true || capturedArgs["conferenceDataVersion"] != float64(1) {
+		t.Fatalf("esperava create_meeting_room=true e conferenceDataVersion=1, obteve %v", capturedArgs)
+	}
+	conf, _ := capturedArgs["conferenceData"].(map[string]any)
+	createReq, _ := conf["createRequest"].(map[string]any)
+	solKey, _ := createReq["conferenceSolutionKey"].(map[string]any)
+	if solKey["type"] != "hangoutsMeet" {
+		t.Fatalf("esperava conferenceSolutionKey.type=hangoutsMeet, obteve %v", solKey)
+	}
+}
+
+func TestComposioCalendarProvider_CreateEvent_FallbackGoogleMeet(t *testing.T) {
+	var patchedLocation string
+	var calledMeetTool bool
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/GOOGLECALENDAR_CREATE_EVENT"):
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": map[string]any{
+					"id":       "evt-no-meet",
+					"summary":  "Reunião sem meet",
+					"location": "Google Meet",
+				},
+			})
+		case r.Method == http.MethodGet && strings.Contains(r.URL.Path, "connected_accounts"):
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"items": []map[string]any{
+					{
+						"id":     "ca-meet-1",
+						"status": "ACTIVE",
+						"toolkit": map[string]any{
+							"slug": "googlemeet",
+						},
+					},
+				},
+			})
+		case strings.HasSuffix(r.URL.Path, "/GOOGLEMEET_CREATE_MEET"):
+			calledMeetTool = true
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": map[string]any{
+					"meetingUri": "https://meet.google.com/fbk-meet-999",
+				},
+			})
+		case strings.HasSuffix(r.URL.Path, "/GOOGLECALENDAR_PATCH_EVENT"):
+			var body struct {
+				Arguments map[string]any `json:"arguments"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			if loc, ok := body.Arguments["location"].(string); ok {
+				patchedLocation = loc
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"id": "evt-no-meet"}})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	client := composio.NewClient("test-composio-key", srv.Client())
+	client.SetBaseURL(srv.URL)
+	prov := providers.NewComposioCalendarProvider(client)
+
+	from := time.Date(2026, 12, 28, 16, 0, 0, 0, time.UTC)
+	created, err := prov.CreateEvent(context.Background(), `{"user_id":"u-1","connected_account_id":"ca-1"}`, "primary", &domain.Event{
+		ID:       "local-fbk",
+		Title:    "Reunião sem meet",
+		StartAt:  from,
+		EndAt:    from.Add(time.Hour),
+		Location: "Google Meet",
+	})
+	if err != nil {
+		t.Fatalf("CreateEvent falhou: %v", err)
+	}
+	if !calledMeetTool {
+		t.Fatalf("esperava fallback GOOGLEMEET_CREATE_MEET")
+	}
+	if created.Location != "https://meet.google.com/fbk-meet-999" {
+		t.Fatalf("esperava Location com URL do fallback, obteve %q", created.Location)
+	}
+	if patchedLocation != "https://meet.google.com/fbk-meet-999" {
+		t.Fatalf("esperava patch best-effort com location do Meet, obteve %q", patchedLocation)
+	}
+}

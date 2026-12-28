@@ -135,7 +135,7 @@ func Load() *Config {
 	}
 	openRouterModel := os.Getenv("OPENROUTER_MODEL")
 	if openRouterModel == "" {
-		openRouterModel = "nvidia/nemotron-3-ultra-550b-a55b:free"
+		openRouterModel = "nvidia/nemotron-3.5-lightning:free"
 	}
 	freeAIModel := os.Getenv("FREEAI_MODEL")
 	if freeAIModel == "" {

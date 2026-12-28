@@ -72,3 +72,14 @@ func TestVerifyTurnOutcome_RejectsMostlyEnglishResponse(t *testing.T) {
 		t.Fatalf("esperava discrepância de idioma PT-BR, obteve %v", res.Discrepancies)
 	}
 }
+
+func TestVerifyTurnOutcome_RejectsMeetRoomClaimWithoutRealURL(t *testing.T) {
+	req := domain.UnifiedAssistantRequest{Message: "agenda reunião com meet"}
+	tools := []domain.ExecutedTool{
+		{Tool: "calendar", Operation: "create_event", Status: "COMPLETED"},
+	}
+	res := VerifyTurnOutcomeWithEvidence(req, nil, tools, []string{"Evento criado sem link."}, false, "Evento criado já com a sala do Google Meet gerada.")
+	if res.Passed {
+		t.Fatalf("esperava falha para afirmação de sala do Google Meet gerada sem URL real")
+	}
+}

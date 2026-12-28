@@ -91,7 +91,7 @@ func TestMLY05_FastPathZeroLLMAgendaTodosFinanceAndCalc(t *testing.T) {
 		if resp.Telemetry.LatencyMs >= 30 {
 			t.Errorf("latência esperada < 30ms para %q, obteve %dms", p, resp.Telemetry.LatencyMs)
 		}
-		if resp.ModelUsed != "minilaya-fastpath" {
+		if resp.ModelUsed != "senso-v4-fastpath" {
 			t.Errorf("ModelUsed inesperado: %q", resp.ModelUsed)
 		}
 	}

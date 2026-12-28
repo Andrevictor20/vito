@@ -182,7 +182,15 @@ func (t *CalendarToolset) Execute(ctx context.Context, execCtx *domain.ToolExecu
 			}
 		}
 		hasMeet := strings.Contains(strings.ToLower(evt.Location), "meet.google.com") || strings.Contains(strings.ToLower(evt.Description), "meet.google.com")
-		if params.CreateMeet && !hasMeet {
+		cardSubtitle := fmt.Sprintf("%s - %s", evStart.Format("02/01 15:04"), evEnd.Format("15:04"))
+		var cardData map[string]any
+		if hasMeet {
+			if meetURL := extractMeetLink(evt.Location, evt.Description); meetURL != "" {
+				summary += fmt.Sprintf(" Link do Google Meet: %s", meetURL)
+				cardSubtitle = fmt.Sprintf("%s - %s · %s", evStart.Format("02/01 15:04"), evEnd.Format("15:04"), meetURL)
+				cardData = map[string]any{"meet_url": meetURL}
+			}
+		} else if params.CreateMeet {
 			summary += " Atenção: evento criado sem link do Google Meet gerado (remote_synced: false)."
 		}
 		return &domain.ToolExecutionResult{
@@ -193,8 +201,9 @@ func (t *CalendarToolset) Execute(ctx context.Context, execCtx *domain.ToolExecu
 				ID:          evt.ID,
 				Type:        "event",
 				Title:       evt.Title,
-				Subtitle:    fmt.Sprintf("%s - %s", evStart.Format("02/01 15:04"), evEnd.Format("15:04")),
+				Subtitle:    cardSubtitle,
 				ActionLabel: "Ver na Agenda",
+				Data:        cardData,
 			}},
 		}, nil
 
@@ -309,4 +318,38 @@ func (t *CalendarToolset) BotActions() []domain.BotActionSpec {
 			Operations:  []string{"create_event"},
 		},
 	}
+}
+
+func extractMeetLink(values ...string) string {
+	for _, v := range values {
+		lower := strings.ToLower(v)
+		idx := strings.Index(lower, "meet.google.com/")
+		if idx == -1 {
+			continue
+		}
+		start := idx
+		if strings.HasPrefix(lower[:idx], "https://") || strings.Contains(lower[:idx], "https://") {
+			if p := strings.LastIndex(lower[:idx], "https://"); p != -1 {
+				start = p
+			}
+		} else if strings.Contains(lower[:idx], "http://") {
+			if p := strings.LastIndex(lower[:idx], "http://"); p != -1 {
+				start = p
+			}
+		}
+		end := idx + len("meet.google.com/")
+		for end < len(v) {
+			ch := v[end]
+			if ch == ' ' || ch == '\n' || ch == '\r' || ch == '\t' || ch == ')' || ch == ']' || ch == '>' || ch == '"' || ch == '\'' || ch == ',' || ch == ';' {
+				break
+			}
+			end++
+		}
+		link := strings.TrimRight(v[start:end], ".")
+		if !strings.HasPrefix(strings.ToLower(link), "http") {
+			link = "https://" + link
+		}
+		return link
+	}
+	return ""
 }

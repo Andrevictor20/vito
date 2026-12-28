@@ -40,11 +40,11 @@ func looksLikeUUID(s string) bool {
 func actionTargetFallback(operation string) string {
 	switch operation {
 	case "delete_event", "delete_events_batch", "update_event":
-		return "este evento"
+		return "deste evento"
 	case "delete_todo", "update_todo", "complete_todo":
-		return "esta tarefa"
+		return "desta tarefa"
 	default:
-		return "este item"
+		return "deste item"
 	}
 }
 
@@ -179,7 +179,7 @@ func FormatSuspendedAction(
 		if target != "" {
 			finalAnswer = fmt.Sprintf("Preparei a exclusão de **\"%s\"**. Deseja confirmar?", target)
 		} else {
-			finalAnswer = fmt.Sprintf("Preparei a exclusão de %s. Deseja confirmar?", actionTargetFallback(operation))
+			finalAnswer = fmt.Sprintf("Preparei a exclusão %s. Deseja confirmar?", actionTargetFallback(operation))
 		}
 		subtitle := joinPreviewParts(target, reason)
 		card = domain.ChatCard{
@@ -194,7 +194,7 @@ func FormatSuspendedAction(
 		if target != "" {
 			finalAnswer = fmt.Sprintf("Preparei a atualização de **\"%s\"**. Deseja confirmar?", target)
 		} else {
-			finalAnswer = fmt.Sprintf("Preparei a atualização de %s. Deseja confirmar?", actionTargetFallback(operation))
+			finalAnswer = fmt.Sprintf("Preparei a atualização %s. Deseja confirmar?", actionTargetFallback(operation))
 		}
 		card = domain.ChatCard{
 			ID: pendingID, Type: "confirm", Title: "Confirmar alteração",

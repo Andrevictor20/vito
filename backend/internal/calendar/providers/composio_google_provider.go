@@ -85,7 +85,10 @@ func mapKeys(m map[string]any) []string {
 }
 
 func extractMeetURL(item map[string]any) string {
-	if u := stringField(item, "hangoutLink", "meet_url"); u != "" {
+	if u := stringField(item, "hangoutLink", "hangout_link", "meet_url", "meetingUri", "meeting_uri"); strings.Contains(strings.ToLower(u), "http") {
+		return u
+	}
+	if u := stringField(item, "uri"); strings.Contains(strings.ToLower(u), "meet.google.com") {
 		return u
 	}
 	conf, ok := item["conferenceData"].(map[string]any)
@@ -172,6 +175,7 @@ func buildEventArgs(calendarID string, event *domain.Event) map[string]any {
 	args := map[string]any{
 		"calendar_id": normalizeCalID(calendarID),
 		"summary":     event.Title,
+		"timezone":    "America/Sao_Paulo",
 	}
 	if event.Description != "" {
 		args["description"] = event.Description
@@ -187,11 +191,20 @@ func buildEventArgs(calendarID string, event *domain.Event) map[string]any {
 		args["end_datetime"] = event.EndAt.UTC().Format(time.RFC3339)
 		args["end"] = map[string]any{"dateTime": event.EndAt.UTC().Format(time.RFC3339)}
 	}
+	if !event.StartAt.IsZero() && !event.EndAt.IsZero() && event.EndAt.After(event.StartAt) {
+		durMin := int(event.EndAt.Sub(event.StartAt).Minutes())
+		args["event_duration_hour"] = durMin / 60
+		args["event_duration_minutes"] = durMin % 60
+	}
 	if strings.Contains(strings.ToLower(event.Location), "meet") {
 		args["create_meeting_room"] = true
+		args["conferenceDataVersion"] = 1
 		args["conferenceData"] = map[string]any{
 			"createRequest": map[string]any{
 				"requestId": event.ID,
+				"conferenceSolutionKey": map[string]any{
+					"type": "hangoutsMeet",
+				},
 			},
 		}
 	}
@@ -254,6 +267,30 @@ func (p *ComposioCalendarProvider) CreateEvent(ctx context.Context, credentials,
 	}
 	data := extractDataMap(resp)
 	item := mapGCalItemToSyncItem(data)
+	wantsMeet := strings.Contains(strings.ToLower(event.Location), "meet")
+	if wantsMeet && !strings.Contains(strings.ToLower(item.Location), "meet.google.com") {
+		log.Printf("[ComposioGCal] CreateEvent meet ausente; keys=%v hasHangoutLink=%v hasConfData=%v", mapKeys(data), stringField(data, "hangoutLink", "hangout_link") != "", data["conferenceData"] != nil)
+		if accs, listErr := p.client.ListConnectedAccounts(ctx, creds.UserID); listErr == nil {
+			for _, acc := range accs {
+				if strings.EqualFold(acc.ToolkitSlug, "googlemeet") && strings.EqualFold(acc.Status, "ACTIVE") {
+					if meetResp, meetErr := p.client.ExecuteTool(ctx, creds.UserID, acc.ID, "GOOGLEMEET_CREATE_MEET", map[string]any{}); meetErr == nil {
+						if meetURL := extractMeetURL(extractDataMap(meetResp)); strings.Contains(strings.ToLower(meetURL), "meet.google.com") {
+							item.Location = meetURL
+							log.Printf("[ComposioGCal] Fallback GOOGLEMEET_CREATE_MEET gerou link")
+							if item.ExternalID != "" {
+								_, _ = p.client.ExecuteTool(ctx, creds.UserID, creds.ConnectedAccountID, toolGCalPatchEvent, map[string]any{
+									"calendar_id": normalizeCalID(calendarID),
+									"event_id":    item.ExternalID,
+									"location":    meetURL,
+								})
+							}
+						}
+					}
+					break
+				}
+			}
+		}
+	}
 	if item.ExternalID == "" {
 		log.Printf("[ComposioGCal] CreateEvent sem id; keys=%v", mapKeys(data))
 	}
@@ -261,7 +298,7 @@ func (p *ComposioCalendarProvider) CreateEvent(ctx context.Context, credentials,
 		item.Title = event.Title
 	}
 	if item.Location == "" {
-		item.Location = stringField(data, "hangoutLink", "htmlLink")
+		item.Location = stringField(data, "hangoutLink", "hangout_link", "htmlLink")
 	}
 	if item.StartAt.IsZero() {
 		item.StartAt = event.StartAt

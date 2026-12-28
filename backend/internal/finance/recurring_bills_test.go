@@ -2,8 +2,12 @@ package finance
 
 import (
 	"context"
+	"encoding/json"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/andrevmp/vito/backend/internal/domain"
 )
 
 func TestSyncRecurringBills_DetectsBRCatalogWithoutIsRecurringFlag(t *testing.T) {
@@ -54,5 +58,53 @@ func TestDedupeRecurringBills_GenericDebitVsSpecificPurchase(t *testing.T) {
 	}
 	if got[0].Name != "cp parc shopping inter" {
 		t.Fatalf("esperava manter o nome mais específico 'cp parc shopping inter', veio %q", got[0].Name)
+	}
+}
+
+func TestDetectSubscriptionsAndRecurring_DeduplicatesRecurringBills(t *testing.T) {
+	db, userID := openFinanceTestDB(t)
+	ctx := context.Background()
+	now := time.Now().UTC().Format(time.RFC3339)
+
+	// Duplicata de mesmo valor/vencimento próximo (222,41) + uma conta distinta (452,59) => total deduplicado = 675,00.
+	_, err := db.Exec(`
+		INSERT INTO finance_recurring_bills (id, user_id, name, merchant_key, kind, expected_amount_cents, due_day, is_variable, source, status, confidence, created_at, updated_at)
+		VALUES
+			('b1', ?, 'Pagto Debito Automatico', 'pagto_deb', 'subscription', 22241, 15, 0, 'auto_detected', 'suggested', 0.9, ?, ?),
+			('b2', ?, 'cp parc shopping inter', 'cp_parc', 'subscription', 22241, 17, 0, 'auto_detected', 'suggested', 0.9, ?, ?),
+			('b3', ?, 'Internet Fibra', 'internet_fibra', 'telecom', 45259, 10, 0, 'auto_detected', 'active', 1.0, ?, ?),
+			('b4', ?, 'Ignorada', 'ignorada', 'subscription', 9900, 20, 0, 'manual', 'dismissed', 1.0, ?, ?)
+	`, userID, now, now, userID, now, now, userID, now, now, userID, now, now)
+	if err != nil {
+		t.Fatalf("seed finance_recurring_bills: %v", err)
+	}
+
+	repo := NewFinanceRepository(db)
+	svc := NewFinanceService(repo, nil)
+	ts := NewFinanceToolset(svc, repo)
+	ts.SetADKToolsV2(db)
+
+	res, err := ts.Execute(ctx, &domain.ToolExecutionContext{UserID: userID}, "detect_subscriptions_and_recurring", json.RawMessage(`{}`))
+	if err != nil {
+		t.Fatalf("detect_subscriptions_and_recurring falhou: %v", err)
+	}
+	if strings.Contains(res.SummaryForUser, "Nenhuma assinatura recorrente detectada") {
+		t.Fatalf("não deve retornar vazio quando há recurring bills: %q", res.SummaryForUser)
+	}
+	if !strings.Contains(res.SummaryForUser, "R$ 675,00") {
+		t.Fatalf("esperava total consolidado deduplicado R$ 675,00 em SummaryForUser, veio: %q", res.SummaryForUser)
+	}
+	if !strings.Contains(res.SummaryForLLM, "675.00") {
+		t.Fatalf("esperava total consolidado deduplicado 675.00 em SummaryForLLM, veio: %q", res.SummaryForLLM)
+	}
+	if strings.Contains(res.SummaryForUser, "Ignorada") {
+		t.Fatalf("não deve incluir conta dismissed: %q", res.SummaryForUser)
+	}
+	dataMap, ok := res.Data.(map[string]any)
+	if !ok {
+		t.Fatalf("esperava Data como map[string]any quando há recurring bills, veio %T", res.Data)
+	}
+	if tot, _ := dataMap["recurring_total"].(float64); tot != 675.0 {
+		t.Fatalf("esperava recurring_total=675.0, veio %v", dataMap["recurring_total"])
 	}
 }

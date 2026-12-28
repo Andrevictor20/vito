@@ -91,7 +91,7 @@ func buildADKServerPool(cfg *config.Config) []adkengine.ServerPoolEntry {
 	if cfg.OpenRouterAPIKey != "" {
 		openRouterModel := cfg.OpenRouterModel
 		if openRouterModel == "" {
-			openRouterModel = "nvidia/nemotron-3-ultra-550b-a55b:free"
+			openRouterModel = "nvidia/nemotron-3.5-lightning:free"
 		}
 		orURL := "https://openrouter.ai/api/v1/chat/completions"
 		if gw != "" {

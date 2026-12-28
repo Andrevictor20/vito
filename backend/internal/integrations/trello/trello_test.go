@@ -100,4 +100,10 @@ func TestTrelloToolset_DeclarativeOpsAndListElicitation(t *testing.T) {
 	if err != nil || moveRes.Status != "COMPLETED" || lastMethod != http.MethodPut || lastPath != "/1/cards/c1" || !strings.Contains(lastQuery, "idList=list-doing") {
 		t.Fatalf("move_card falhou: method=%s path=%s q=%s res=%#v err=%v", lastMethod, lastPath, lastQuery, moveRes, err)
 	}
+
+	// 4. Usuário sem conta no Vault local recebe orientação explícita para Composio Hub
+	_, err = ts.Execute(ctx, &domain.ToolExecutionContext{UserID: "u-no-vault"}, "list_cards_by_board", json.RawMessage(`{"board_id":"b1"}`))
+	if err == nil || !strings.Contains(err.Error(), "conta trello não conectada ou inacessível") || !strings.Contains(err.Error(), "connected_apps_hub") {
+		t.Fatalf("esperava orientação para connected_apps_hub no erro de conta trello ausente, veio: %v", err)
+	}
 }

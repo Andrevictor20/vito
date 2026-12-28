@@ -161,7 +161,7 @@ func TestMLY05_FacadeUsesFastPathWithoutCallingLLM(t *testing.T) {
 	if len(llmCalls) != 0 {
 		t.Fatalf("esperava 0 chamadas ao LLM via Fast-Path, obteve %v", llmCalls)
 	}
-	if resp.Telemetry.TokensIn != 0 || resp.ModelUsed != "minilaya-fastpath" {
+	if resp.Telemetry.TokensIn != 0 || resp.ModelUsed != "senso-v4-fastpath" {
 		t.Errorf("telemetria Fast-Path incorreta: model=%q tokens_in=%d", resp.ModelUsed, resp.Telemetry.TokensIn)
 	}
 }

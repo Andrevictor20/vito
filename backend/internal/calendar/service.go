@@ -129,7 +129,11 @@ func (s *CalendarService) CreateEventSync(ctx context.Context, userID, title, de
 
 	remoteSynced := false
 	if s.syncPusher != nil {
-		pushCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		timeout := 5 * time.Second
+		if createMeet {
+			timeout = 10 * time.Second
+		}
+		pushCtx, cancel := context.WithTimeout(ctx, timeout)
 		defer cancel()
 		pushEvt := *event
 		if createMeet && !strings.Contains(strings.ToLower(pushEvt.Location), "meet") {

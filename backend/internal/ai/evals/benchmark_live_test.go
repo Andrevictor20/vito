@@ -202,7 +202,7 @@ func runLiveProfile(
 		if runErr != nil || resp == nil {
 			continue
 		}
-		if resp.ModelUsed == "minilaya-fastpath" {
+		if resp.ModelUsed == "senso-v4-fastpath" {
 			fastPathHits++
 		}
 

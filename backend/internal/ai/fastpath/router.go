@@ -98,10 +98,10 @@ func (r *Router) TryHandle(
 	resp.TurnID = turnID
 	resp.Reply = resp.Text
 	resp.Message = resp.Text
-	resp.ModelUsed = "minilaya-fastpath"
+	resp.ModelUsed = "senso-v4-fastpath"
 	resp.Telemetry = domain.TurnTelemetry{
 		ProviderUsed: "minilaya",
-		ModelUsed:    "minilaya-fastpath",
+		ModelUsed:    "senso-v4-fastpath",
 		TokensIn:     0,
 		TokensOut:    0,
 		LatencyMs:    time.Since(started).Milliseconds(),

@@ -256,8 +256,37 @@ func (s *Server) callTool(ctx context.Context, tok *AuthTokenInfo, name string, 
 		if err := json.Unmarshal(rawArgs, &args); err != nil || strings.TrimSpace(args.BlockID) == "" {
 			return map[string]any{"error": "block_id obrigatório"}, true
 		}
+		if s.cfg.Engine == nil {
+			return map[string]any{"error": "motor de confirmação não configurado"}, true
+		}
+		decision := strings.ToLower(strings.TrimSpace(args.Decision))
+		req := domain.UnifiedAssistantRequest{
+			UserID:  tok.UserID,
+			Channel: "mcp",
+		}
+		status := "executed"
+		switch decision {
+		case "reject", "cancel", "cancelled", "deny", "dismiss", "no", "nao", "não", "recusar", "cancelar":
+			req.RejectPendingID = args.BlockID
+			req.Message = "cancelar"
+			status = "cancelled"
+		default:
+			req.ConfirmPendingID = args.BlockID
+			req.Message = strings.TrimSpace(args.Decision)
+		}
+		resp, err := s.cfg.Engine.Run(ctx, req)
+		if err != nil {
+			return map[string]any{"block_id": args.BlockID, "decision": decision, "status": "error", "error": err.Error()}, true
+		}
 		s.logMCPAction(ctx, tok, "block_responded", "Bloco respondido via MCP", args.BlockID)
-		return map[string]any{"block_id": args.BlockID, "option_id": args.OptionID, "decision": args.Decision, "status": "accepted"}, false
+		return map[string]any{
+			"block_id":  args.BlockID,
+			"option_id": args.OptionID,
+			"decision":  decision,
+			"status":    status,
+			"reply":     resp.Reply,
+			"ui_blocks": resp.Cards,
+		}, false
 
 	case "vito_undo_action":
 		if !needScope("write:reversible") {

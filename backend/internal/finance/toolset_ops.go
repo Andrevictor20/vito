@@ -271,33 +271,78 @@ func (t *FinanceToolset) execDetectSubscriptions(ctx context.Context, userID str
 	if err != nil {
 		return nil, err
 	}
-	if len(summary.Subscriptions) == 0 {
+	var bills []RecurringBill
+	var recurringTotal float64
+	if t.adkV2 != nil && t.adkV2.db != nil {
+		if rawBills, bErr := ListRecurringBills(ctx, t.adkV2.db, userID); bErr == nil && len(rawBills) > 0 {
+			var cents int64
+			for _, b := range rawBills {
+				if strings.EqualFold(b.Status, "dismissed") {
+					continue
+				}
+				bills = append(bills, b)
+				cents += b.ExpectedAmountCents
+			}
+			recurringTotal = float64(cents) / 100.0
+		}
+	}
+	if len(summary.Subscriptions) == 0 && len(bills) == 0 {
 		msg := "Nenhuma assinatura recorrente detectada."
 		return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: msg, SummaryForUser: msg, Data: summary.Subscriptions}, nil
 	}
-	total := 0.0
-	lines := make([]string, 0, len(summary.Subscriptions))
-	userLines := make([]string, 0, len(summary.Subscriptions))
+	subTotal := 0.0
+	subLines := make([]string, 0, len(summary.Subscriptions))
+	subUserLines := make([]string, 0, len(summary.Subscriptions))
 	for _, sub := range summary.Subscriptions {
-		total += sub.Amount
-		reaj := ""
-		userReaj := ""
+		subTotal += sub.Amount
+		reaj, userReaj := "", ""
 		if sub.IsPriceIncreased {
 			reaj = fmt.Sprintf(" [REAJUSTE de R$ %.2f]", sub.PreviousAmount)
 			userReaj = fmt.Sprintf(" · reajuste de %s", formatBRL(sub.PreviousAmount))
 		}
-		lines = append(lines, fmt.Sprintf("- %s: R$ %.2f (%s)%s", sanitizeFinanceText(sub.MerchantName), sub.Amount, sub.Frequency, reaj))
-		userLines = append(userLines, fmt.Sprintf("- **%s:** %s (%s)%s", sanitizeFinanceText(sub.MerchantName), formatBRL(sub.Amount), formatFrequencyPT(sub.Frequency), userReaj))
+		subLines = append(subLines, fmt.Sprintf("- %s: R$ %.2f (%s)%s", sanitizeFinanceText(sub.MerchantName), sub.Amount, sub.Frequency, reaj))
+		subUserLines = append(subUserLines, fmt.Sprintf("- **%s:** %s (%s)%s", sanitizeFinanceText(sub.MerchantName), formatBRL(sub.Amount), formatFrequencyPT(sub.Frequency), userReaj))
+	}
+	billLines := make([]string, 0, len(bills))
+	billUserLines := make([]string, 0, len(bills))
+	for _, b := range bills {
+		amt := float64(b.ExpectedAmountCents) / 100.0
+		billLines = append(billLines, fmt.Sprintf("- %s: R$ %.2f (dia %d)", sanitizeFinanceText(b.Name), amt, b.DueDay))
+		billUserLines = append(billUserLines, fmt.Sprintf("- **%s:** %s (dia %d)", sanitizeFinanceText(b.Name), formatBRL(amt), b.DueDay))
+	}
+	var data any = summary.Subscriptions
+	if len(bills) > 0 {
+		data = map[string]any{
+			"subscriptions":   summary.Subscriptions,
+			"recurring_bills": bills,
+			"recurring_total": recurringTotal,
+		}
 	}
 	if isVoice {
-		voiceMsg := fmt.Sprintf("Você tem %d assinaturas recorrentes somando %s por mês.", len(summary.Subscriptions), formatBRL(total))
-		return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: voiceMsg, SummaryForUser: voiceMsg, Data: summary.Subscriptions}, nil
+		var parts []string
+		if len(summary.Subscriptions) > 0 {
+			parts = append(parts, fmt.Sprintf("%d assinaturas recorrentes somando %s por mês", len(summary.Subscriptions), formatBRL(subTotal)))
+		}
+		if len(bills) > 0 {
+			parts = append(parts, fmt.Sprintf("%d contas fixas e recorrentes somando %s", len(bills), formatBRL(recurringTotal)))
+		}
+		voiceMsg := "Você tem " + strings.Join(parts, " e ") + "."
+		return &domain.ToolExecutionResult{Status: "COMPLETED", SummaryForLLM: voiceMsg, SummaryForUser: voiceMsg, Data: data}, nil
+	}
+	var llmParts, userParts []string
+	if len(summary.Subscriptions) > 0 {
+		llmParts = append(llmParts, fmt.Sprintf("Assinaturas (%d, total R$ %.2f/mês):\n%s", len(summary.Subscriptions), subTotal, strings.Join(subLines, "\n")))
+		userParts = append(userParts, fmt.Sprintf("**Assinaturas recorrentes (%d · total %s/mês)**\n%s", len(summary.Subscriptions), formatBRL(subTotal), strings.Join(subUserLines, "\n")))
+	}
+	if len(bills) > 0 {
+		llmParts = append(llmParts, fmt.Sprintf("Contas fixas/recorrentes (%d, total R$ %.2f/mês):\n%s", len(bills), recurringTotal, strings.Join(billLines, "\n")))
+		userParts = append(userParts, fmt.Sprintf("**Contas fixas/recorrentes (%d · total %s/mês)**\n%s", len(bills), formatBRL(recurringTotal), strings.Join(billUserLines, "\n")))
 	}
 	return &domain.ToolExecutionResult{
 		Status:         "COMPLETED",
-		SummaryForLLM:  fmt.Sprintf("Assinaturas (%d, total R$ %.2f/mês):\n%s", len(summary.Subscriptions), total, strings.Join(lines, "\n")),
-		SummaryForUser: fmt.Sprintf("**Assinaturas recorrentes (%d · total %s/mês)**\n%s", len(summary.Subscriptions), formatBRL(total), strings.Join(userLines, "\n")),
-		Data:           summary.Subscriptions,
+		SummaryForLLM:  strings.Join(llmParts, "\n\n"),
+		SummaryForUser: strings.Join(userParts, "\n\n"),
+		Data:           data,
 	}, nil
 }
 
