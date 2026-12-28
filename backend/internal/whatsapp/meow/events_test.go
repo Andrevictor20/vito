@@ -184,3 +184,52 @@ func TestEventBridge_IgnoresNewsletterAndBroadcast(t *testing.T) {
 		t.Fatalf("mensagens @newsletter e @broadcast não devem disparar onMessage, obteve %d: %+v", len(received), received)
 	}
 }
+
+func TestManager_DropsNewsletterAndBroadcastBeforeOnEvent(t *testing.T) {
+	fake := &fakeWAClient{}
+	mgr, _, _ := setupSeededManager(t, "vito_drop", "559884097322", fake)
+
+	var seen []interface{}
+	mgr.SetEventCallback(func(_ string, rawEvt interface{}) {
+		seen = append(seen, rawEvt)
+	})
+
+	fake.emit(&events.Message{
+		Info: types.MessageInfo{
+			MessageSource: types.MessageSource{
+				Chat:   types.NewJID("120363123456789", types.NewsletterServer),
+				Sender: types.NewJID("559884097322", types.DefaultUserServer),
+			},
+			ID: "NL-1",
+		},
+		Message: &waE2E.Message{Conversation: proto.String("newsletter")},
+	})
+	fake.emit(&events.Message{
+		Info: types.MessageInfo{
+			MessageSource: types.MessageSource{
+				Chat:   types.NewJID("status", types.BroadcastServer),
+				Sender: types.NewJID("559884097322", types.DefaultUserServer),
+			},
+			ID: "BC-1",
+		},
+		Message: &waE2E.Message{Conversation: proto.String("broadcast")},
+	})
+
+	if len(seen) != 0 {
+		t.Fatalf("manager_events deve descartar @newsletter e @broadcast antes de onEvent, obteve %d", len(seen))
+	}
+
+	fake.emit(&events.Message{
+		Info: types.MessageInfo{
+			MessageSource: types.MessageSource{
+				Chat:   types.NewJID("5511999998888", types.DefaultUserServer),
+				Sender: types.NewJID("5511999998888", types.DefaultUserServer),
+			},
+			ID: "OK-1",
+		},
+		Message: &waE2E.Message{Conversation: proto.String("normal")},
+	})
+	if len(seen) != 1 {
+		t.Fatalf("mensagem normal deveria chegar a onEvent, obteve %d", len(seen))
+	}
+}

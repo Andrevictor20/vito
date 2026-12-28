@@ -167,7 +167,7 @@ func inferRelevantToolsets(lower string) []domain.ToolsetName {
 	if containsAnyCue(lower, "tarefa", "pendên", "penden", "lista", "lembrete", "todo") {
 		add(domain.ToolsetTaskPending)
 	}
-	if containsAnyCue(lower, "fatura", "cart", "saldo", "gast", "finan", "limite", "orçament", "orcament", "pix", "boleto", "ifood", "economiz") {
+	if containsAnyCue(lower, "fatura", "cart", "saldo", "gast", "finan", "limite", "orçament", "orcament", "pix", "boleto", "ifood", "economiz", "assinatura", "recorrent", "conta fixa", "contas fixas", "despesa fixa", "despesas fixas", "gasto fixo", "gastos fixos", "mensalidade") {
 		add(domain.ToolsetFinance)
 	}
 	if containsAnyCue(lower, "whatsapp", "zap", "mensagem") {
@@ -278,7 +278,9 @@ func PruneLLMRequestTools(llmReq *model.LLMRequest, userText string, maxTools in
 		return
 	}
 
-	relevantList := inferRelevantToolsets(strings.ToLower(strings.TrimSpace(userText)))
+	lowerText := strings.ToLower(strings.TrimSpace(userText))
+	recurringFinance := hasFinanceRecurringCue(lowerText)
+	relevantList := inferRelevantToolsets(lowerText)
 	relevantSet := make(map[domain.ToolsetName]bool, len(relevantList))
 	for _, ts := range relevantList {
 		relevantSet[ts] = true
@@ -300,6 +302,9 @@ func PruneLLMRequestTools(llmReq *model.LLMRequest, userText string, maxTools in
 				continue
 			}
 			score := scoreToolDeclaration(fd.Name, relevantSet)
+			if recurringFinance && strings.EqualFold(strings.TrimSpace(fd.Name), "finance_detect_subscriptions") {
+				score = 2
+			}
 			candidates = append(candidates, indexedDecl{toolIdx: ti, decl: fd, score: score})
 		}
 	}
@@ -334,6 +339,58 @@ func PruneLLMRequestTools(llmReq *model.LLMRequest, userText string, maxTools in
 		if len(gt.FunctionDeclarations) > 0 {
 			gt.FunctionDeclarations = byTool[ti]
 		}
+	}
+}
+
+func hasFinanceRecurringCue(lower string) bool {
+	if containsAnyCue(lower, "plano do vito", "vito pro", "meu plano", "upgrade") {
+		return false
+	}
+	return containsAnyCue(lower,
+		"assinatura", "assinaturas",
+		"conta fixa", "contas fixas",
+		"recorrent",
+		"despesa fixa", "despesas fixas",
+		"gasto fixo", "gastos fixos",
+		"mensalidade",
+	)
+}
+
+var vaultOnlyToolPrefixes = map[string]string{
+	"trello_":  "trello",
+	"slack_":   "slack",
+	"linear_":  "linear",
+	"notion_":  "notion",
+	"outlook_": "outlook",
+}
+
+// StripDisconnectedVaultTools remove declarações de tools Vault-only cujo provider não esteja conectado.
+func StripDisconnectedVaultTools(llmReq *model.LLMRequest, connectedVault map[string]bool) {
+	if llmReq == nil || llmReq.Config == nil || connectedVault == nil {
+		return
+	}
+	for _, gt := range llmReq.Config.Tools {
+		if gt == nil || len(gt.FunctionDeclarations) == 0 {
+			continue
+		}
+		kept := gt.FunctionDeclarations[:0]
+		for _, fd := range gt.FunctionDeclarations {
+			if fd == nil {
+				continue
+			}
+			lowerName := strings.ToLower(strings.TrimSpace(fd.Name))
+			drop := false
+			for prefix, provider := range vaultOnlyToolPrefixes {
+				if strings.HasPrefix(lowerName, prefix) && !connectedVault[provider] {
+					drop = true
+					break
+				}
+			}
+			if !drop {
+				kept = append(kept, fd)
+			}
+		}
+		gt.FunctionDeclarations = kept
 	}
 }
 

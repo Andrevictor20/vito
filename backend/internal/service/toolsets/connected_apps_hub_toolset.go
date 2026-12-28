@@ -162,6 +162,12 @@ func (h *ConnectedAppsHubToolset) discoverActions(ctx context.Context, userID st
 		out = composioFallback
 	}
 	for i := range out {
+		switch out[i].ActionID {
+		case "composio:COMPOSIO_SEARCH_TOOLS":
+			out[i].Description = `Descobre slugs Composio. Params: {"queries": [{"use_case": "..."}]}`
+		case "composio:COMPOSIO_MULTI_EXECUTE_TOOL":
+			out[i].Description = `Executa slugs Composio direto (pule describe_action). Params: {"tools": [{"tool_slug": "SLUG", "arguments": {}}]}`
+		}
 		if len(out[i].Description) > 160 {
 			out[i].Description = out[i].Description[:157] + "..."
 		}

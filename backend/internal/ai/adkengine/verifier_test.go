@@ -83,3 +83,15 @@ func TestVerifyTurnOutcome_RejectsMeetRoomClaimWithoutRealURL(t *testing.T) {
 		t.Fatalf("esperava falha para afirmação de sala do Google Meet gerada sem URL real")
 	}
 }
+
+func TestVerifyTurnOutcome_IgnoresVaultToolErrorWhenHubRecovered(t *testing.T) {
+	req := domain.UnifiedAssistantRequest{Message: "lista meus quadros do trello"}
+	tools := []domain.ExecutedTool{
+		{Tool: "trello_list_boards", Operation: "trello_list_boards", Status: "ERROR"},
+		{Tool: "connected_apps_hub", Operation: "invoke_actions", Status: "COMPLETED"},
+	}
+	res := VerifyTurnOutcomeWithEvidence(req, nil, tools, []string{"Quadros listados via hub."}, false, "Encontrei seus quadros no Trello.")
+	if !res.Passed {
+		t.Fatalf("esperava aprovação quando erro de tool Vault-only foi recuperado via hub, obteve %v", res.Discrepancies)
+	}
+}

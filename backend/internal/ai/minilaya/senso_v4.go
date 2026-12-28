@@ -80,6 +80,21 @@ func EvaluateSensoV4(base TurnDecision, senso SensoDecision, text string) SensoV
 	if (out.ActionRisk == "reversible_write" || out.ActionRisk == "external_or_financial") && isExplicitReadOnlyQueryPTBR(lower) && !hasImperativeWriteVerbPTBR(lower) {
 		out.ActionRisk = "read_only"
 	}
+	// Pós-calibração PT-BR: consultas de assinaturas/contas fixas recorrentes exigem investigação financeira real.
+	if hasFinanceRecurringCuePTBR(lower) {
+		if out.InvestigateSources == nil {
+			out.InvestigateSources = make(map[string]float32)
+		}
+		if out.InvestigateSources["finance"] < 0.92 {
+			out.InvestigateSources["finance"] = 0.92
+		}
+		if out.EffortTier == "fast_chat" {
+			out.EffortTier = "investigative_agent"
+			if out.ModelTier == "fast" || out.ModelTier == "" {
+				out.ModelTier = "standard"
+			}
+		}
+	}
 	// Pós-calibração PT-BR: sinais de @menção explícita ([Usar integração: ou múltiplos domínios via vírgula)
 	// promovem deterministicamente EffortTier="deep_reasoning" e ModelTier="reasoning".
 	if hasExplicitIntegrationMention(text) {
@@ -227,6 +242,27 @@ func hasImperativeWriteVerbPTBR(s string) bool {
 		"atualize ", "altere ", "cancele ", "pague ", "transfira ",
 	} {
 		if strings.Contains(cleaned, tok) {
+			return true
+		}
+	}
+	return false
+}
+
+func hasFinanceRecurringCuePTBR(lower string) bool {
+	for _, neg := range []string{"plano do vito", "vito pro", "meu plano", "upgrade"} {
+		if strings.Contains(lower, neg) {
+			return false
+		}
+	}
+	for _, tok := range []string{
+		"assinatura", "assinaturas",
+		"conta fixa", "contas fixas",
+		"recorrent",
+		"despesa fixa", "despesas fixas",
+		"gasto fixo", "gastos fixos",
+		"mensalidade",
+	} {
+		if strings.Contains(lower, tok) {
 			return true
 		}
 	}

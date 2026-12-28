@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -311,5 +312,86 @@ func TestNormalizeComposioMultiExecuteParamsCirclebackPageIndex(t *testing.T) {
 	args2 := gotSet["tools"].([]any)[0].(map[string]any)["arguments"].(map[string]any)
 	if args2["pageIndex"] != 2 {
 		t.Fatalf("esperava pageIndex=2 preservado, veio %#v", args2["pageIndex"])
+	}
+}
+
+func TestDiscoverActions_ComposioParamHints(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v3/connected_accounts":
+			_, _ = w.Write([]byte(`{"items":[{"id":"ca_1","user_id":"user-hints","status":"ACTIVE","toolkit":{"slug":"fathom"}}]}`))
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v3.1/tool_router/session":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"session_id": "sess_hints",
+				"mcp":        map[string]any{"type": "http", "url": "http://" + r.Host + "/mcp"},
+			})
+		case r.URL.Path == "/mcp":
+			var rpcReq struct {
+				ID     any    `json:"id"`
+				Method string `json:"method"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&rpcReq)
+			if rpcReq.Method == "initialize" {
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"jsonrpc": "2.0",
+					"id":      rpcReq.ID,
+					"result":  map[string]any{"protocolVersion": "2024-11-05"},
+				})
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"jsonrpc": "2.0",
+				"id":      rpcReq.ID,
+				"result": map[string]any{
+					"tools": []map[string]any{
+						{
+							"name":        "COMPOSIO_SEARCH_TOOLS",
+							"description": strings.Repeat("descricao longa ", 20),
+						},
+						{
+							"name":        "COMPOSIO_MULTI_EXECUTE_TOOL",
+							"description": strings.Repeat("outra descricao longa ", 20),
+						},
+					},
+				},
+			})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	allowLocal := func(raw string) (*url.URL, error) { return url.Parse(raw) }
+	mcpAdapter := mcp.NewGenericRemoteMCPAdapterWithValidator(allowLocal)
+	hub := NewConnectedAppsHubToolset(nil, mcpAdapter, nil, nil)
+	compClient := composio.NewClient("test-key", srv.Client())
+	compClient.SetBaseURL(srv.URL)
+	hub.SetComposioClient(compClient, "")
+
+	res, err := hub.Execute(context.Background(), &domain.ToolExecutionContext{UserID: "user-hints"}, "discover_actions", nil)
+	if err != nil {
+		t.Fatalf("discover_actions falhou: %v", err)
+	}
+	actions, ok := res.Data.([]HubActionSummary)
+	if !ok {
+		t.Fatalf("esperava []HubActionSummary, veio %T", res.Data)
+	}
+
+	want := map[string]string{
+		"composio:COMPOSIO_SEARCH_TOOLS":        `Descobre slugs Composio. Params: {"queries": [{"use_case": "..."}]}`,
+		"composio:COMPOSIO_MULTI_EXECUTE_TOOL": `Executa slugs Composio direto (pule describe_action). Params: {"tools": [{"tool_slug": "SLUG", "arguments": {}}]}`,
+	}
+	got := make(map[string]string, len(actions))
+	for _, a := range actions {
+		got[a.ActionID] = a.Description
+	}
+	for actionID, wantDesc := range want {
+		if got[actionID] != wantDesc {
+			t.Fatalf("descrição inesperada para %s:\nwant: %s\ngot:  %s", actionID, wantDesc, got[actionID])
+		}
+		if strings.HasSuffix(got[actionID], "...") {
+			t.Fatalf("descrição de %s foi truncada: %s", actionID, got[actionID])
+		}
 	}
 }

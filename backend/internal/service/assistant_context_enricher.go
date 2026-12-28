@@ -302,14 +302,14 @@ func (e *AssistantContextEnricher) BuildLevel1Context(ctx context.Context, userI
 	appendContextSection(&sb, "* Próximos Compromissos na Agenda:", scheduleLines)
 	appendContextSection(&sb, "* Tarefas Pendentes Prioritárias:", todoLines)
 	appendContextSection(&sb, "* Vigílias e Radares Ativos:", triggerLines)
-	sb.WriteString("\nDIRETRIZ DE USO DESTE CONTEXTO: Utilize estes dados diretamente para responder perguntas pessoais, sobre sua rotina, compromissos ou tarefas com calor humano e precisão, SEM precisar chamar ferramentas para o que já consta acima.\n")
+	sb.WriteString("\nDIRETRIZ DE USO DESTE CONTEXTO: Utilize estes dados diretamente para responder perguntas pessoais, sobre sua rotina, compromissos ou tarefas com calor humano e precisão, SEM precisar chamar ferramentas para o que já consta acima. Para listas completas de contas fixas/recorrentes, assinaturas ou transações, SEMPRE chame a ferramenta financeira específica em vez de deduzir do snapshot acima.\n")
 
 	return sb.String()
 }
 
 func isFinanceRelevantQuery(msg string) bool {
 	lower := strings.ToLower(msg)
-	cues := []string{"gasto", "finanç", "financ", "saldo", "fatura", "cartão", "cartao", "orçamento", "orcamento", "comprar", "dinheiro", "pagar", "pix", "conta"}
+	cues := []string{"gasto", "finanç", "financ", "saldo", "fatura", "cartão", "cartao", "orçamento", "orcamento", "comprar", "dinheiro", "pagar", "pix", "conta", "assinatura", "recorrent", "mensalidade"}
 	for _, c := range cues {
 		if strings.Contains(lower, c) {
 			return true

@@ -85,7 +85,11 @@ func (b *EventBridge) HandleEvent(instanceName string, rawEvt interface{}) {
 			return
 		}
 		chat := strings.ToLower(strings.TrimSpace(evt.Info.Chat.String()))
-		if strings.HasSuffix(chat, "@newsletter") || strings.HasSuffix(chat, "@broadcast") || chat == "status@broadcast" {
+		if evt.Info.Chat.Server == types.NewsletterServer ||
+			evt.Info.Chat.Server == types.BroadcastServer ||
+			strings.HasSuffix(chat, "@newsletter") ||
+			strings.HasSuffix(chat, "@broadcast") ||
+			chat == "status@broadcast" {
 			return
 		}
 		ctx := context.Background()

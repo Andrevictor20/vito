@@ -18,6 +18,10 @@ import (
 	"github.com/andrevmp/vito/backend/internal/domain"
 )
 
+type vaultProvidersChecker interface {
+	ListConnectedVaultProviders(ctx context.Context, userID string) map[string]bool
+}
+
 // Run executa um turno síncrono sobre o adk/v2/runner.Runner.
 func (f *ADKLoopFacade) Run(ctx context.Context, req domain.UnifiedAssistantRequest) (*domain.UnifiedAssistantResponse, error) {
 	return f.RunStream(ctx, req, nil)
@@ -194,6 +198,9 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 		"volatile_turn_context":      volatileContext,
 		"temp:forced_toolkit":        routeDec.ForcedToolkit,
 		"channel_style":              routeDec.ChannelStyle,
+	}
+	if vc, ok := f.integrationsContext.(vaultProvidersChecker); ok && userID != "" {
+		stateDelta["vault_connected"] = vc.ListConnectedVaultProviders(ctx, userID)
 	}
 
 	// 6. Execução do grafo de agentes via adk/v2/runner.Runner

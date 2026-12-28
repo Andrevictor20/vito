@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 
+	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
 )
 
@@ -12,6 +13,11 @@ func (m *Manager) attachEventHandler(instanceName string, client WAClient) {
 		return
 	}
 	client.AddEventHandler(func(rawEvt interface{}) {
+		if evt, ok := rawEvt.(*events.Message); ok && evt != nil {
+			if evt.Info.Chat.Server == types.NewsletterServer || evt.Info.Chat.Server == types.BroadcastServer {
+				return
+			}
+		}
 		switch evt := rawEvt.(type) {
 		case *events.PairSuccess:
 			deviceJID := evt.ID.String()

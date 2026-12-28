@@ -85,3 +85,34 @@ func TestSensoV4Runtime_NilSensoEngine(t *testing.T) {
 		t.Fatalf("esperava Embed=nil quando Base é nil, obteve len=%d", len(emb))
 	}
 }
+
+func TestEvaluateSensoV4_FinanceRecurringCue(t *testing.T) {
+	dec := EvaluateSensoV4(
+		TurnDecision{Ready: true, EffortTier: "fast_chat"},
+		SensoDecision{ModelTier: "fast"},
+		"Quais são minhas assinaturas e contas fixas recorrentes mensais e o total?",
+	)
+	if dec.InvestigateSources["finance"] < 0.92 {
+		t.Fatalf("esperava InvestigateSources[finance] >= 0.92, obteve %v", dec.InvestigateSources["finance"])
+	}
+	if dec.EffortTier != "investigative_agent" {
+		t.Fatalf("esperava EffortTier=investigative_agent, obteve %q", dec.EffortTier)
+	}
+	if dec.ModelTier != "standard" {
+		t.Fatalf("esperava ModelTier=standard, obteve %q", dec.ModelTier)
+	}
+}
+
+func TestEvaluateSensoV4_FinanceRecurringCueIgnoresVitoPlan(t *testing.T) {
+	dec := EvaluateSensoV4(
+		TurnDecision{Ready: true, EffortTier: "fast_chat"},
+		SensoDecision{ModelTier: "fast"},
+		"Quero mudar meu plano do Vito",
+	)
+	if dec.InvestigateSources["finance"] >= 0.92 {
+		t.Fatalf("não esperava promoção financeira para plano do Vito, obteve %v", dec.InvestigateSources["finance"])
+	}
+	if dec.EffortTier != "fast_chat" {
+		t.Fatalf("esperava EffortTier=fast_chat, obteve %q", dec.EffortTier)
+	}
+}

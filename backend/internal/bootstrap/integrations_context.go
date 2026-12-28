@@ -12,8 +12,9 @@ import (
 )
 
 type cachedIntContext struct {
-	value     string
-	expiresAt time.Time
+	value          string
+	vaultConnected map[string]bool
+	expiresAt      time.Time
 }
 
 type connectedIntegrationsContextBuilder struct {
@@ -57,16 +58,22 @@ func (b *connectedIntegrationsContextBuilder) BuildConnectedIntegrationsContext(
 		connected = append(connected, label)
 	}
 
+	var vaultConnected map[string]bool
 	if b.vaultSvc != nil {
 		if providers, err := b.vaultSvc.ListProvidersWithStatus(subCtx, userID); err == nil {
+			vaultConnected = make(map[string]bool)
 			for _, p := range providers {
 				if p.Connected {
 					addConn(p.DisplayName)
+					if key := strings.ToLower(strings.TrimSpace(p.ProviderKey)); key != "" {
+						vaultConnected[key] = true
+					}
 				}
 			}
 		}
 	}
 
+	var composioNames []string
 	if b.composioClient != nil && b.composioClient.IsConfigured() {
 		if accounts, err := b.composioClient.ListConnectedAccounts(subCtx, userID); err == nil {
 			countBySlug := make(map[string]int)
@@ -85,6 +92,7 @@ func (b *connectedIntegrationsContextBuilder) BuildConnectedIntegrationsContext(
 				if tk, ok := composio.FindCuratedToolkit(slug); ok {
 					name = tk.DisplayName
 				}
+				composioNames = append(composioNames, name)
 				if count > 1 {
 					addConn(fmt.Sprintf("%s (%d contas)", name, count))
 				} else {
@@ -103,15 +111,45 @@ func (b *connectedIntegrationsContextBuilder) BuildConnectedIntegrationsContext(
 	} else {
 		sb.WriteString("Nenhuma integração externa adicional detectada no cache atual.\n")
 	}
+	if len(composioNames) > 0 {
+		sb.WriteString("Via Composio (use hub_discover_actions + hub_invoke_actions, não use tools Vault): ")
+		sb.WriteString(strings.Join(composioNames, ", "))
+		sb.WriteString(".\n")
+	}
 	sb.WriteString("Google Maps (rotas/trânsito/card de mapa) e pesquisa web estão sempre disponíveis nativamente.\n")
 	sb.WriteString("Quando o usuário pedir algo de uma integração conectada, acione-a diretamente (via ferramenta específica ou hub). Se pedir algo de um app suportado ainda NÃO conectado (ex.: Notion, Slack, Linear, GitHub, Trello, HubSpot, Figma, Canva, Zoom, Jira, Asana, Todoist, ClickUp), informe claramente que ele pode conectá-lo na tela de Integrações do Vito.")
 
 	result := sb.String()
 	b.mu.Lock()
 	b.cache[userID] = cachedIntContext{
-		value:     result,
-		expiresAt: time.Now().Add(45 * time.Second),
+		value:          result,
+		vaultConnected: vaultConnected,
+		expiresAt:      time.Now().Add(45 * time.Second),
 	}
 	b.mu.Unlock()
 	return result
+}
+
+func (b *connectedIntegrationsContextBuilder) ListConnectedVaultProviders(ctx context.Context, userID string) map[string]bool {
+	if b == nil || b.vaultSvc == nil || strings.TrimSpace(userID) == "" {
+		return nil
+	}
+	b.mu.RLock()
+	hit, ok := b.cache[userID]
+	valid := ok && time.Now().Before(hit.expiresAt)
+	b.mu.RUnlock()
+	if !valid {
+		b.BuildConnectedIntegrationsContext(ctx, userID)
+		b.mu.RLock()
+		hit, ok = b.cache[userID]
+		b.mu.RUnlock()
+	}
+	if !ok || hit.vaultConnected == nil {
+		return nil
+	}
+	clone := make(map[string]bool, len(hit.vaultConnected))
+	for k, v := range hit.vaultConnected {
+		clone[k] = v
+	}
+	return clone
 }

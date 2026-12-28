@@ -98,7 +98,17 @@ func VerifyTurnOutcomeWithEvidence(
 			if op != "" {
 				completedOps[op] = true
 			}
-		} else if status == "ERROR" || status == "FAILED" {
+		}
+	}
+
+	for _, et := range executedTools {
+		op := strings.ToLower(strings.TrimSpace(et.Operation))
+		toolName := strings.ToLower(strings.TrimSpace(et.Tool))
+		status := strings.ToUpper(strings.TrimSpace(et.Status))
+		if status == "ERROR" || status == "FAILED" {
+			if completedOps["invoke_actions"] && isVaultOnlyToolName(op, toolName) {
+				continue
+			}
 			label := et.Operation
 			if label == "" {
 				label = et.Tool
@@ -166,6 +176,15 @@ func VerifyTurnOutcomeWithEvidence(
 		CorrectedAnswer:     strings.TrimSpace(correction.String()),
 		MissingWriteActions: missingWrites,
 	}
+}
+
+func isVaultOnlyToolName(op, toolName string) bool {
+	for _, prefix := range []string{"trello_", "slack_", "linear_", "notion_", "outlook_"} {
+		if strings.HasPrefix(op, prefix) || strings.HasPrefix(toolName, prefix) {
+			return true
+		}
+	}
+	return false
 }
 
 // SelfCorrectVerifiedAnswer tenta 1 reescrita factual curta via LLM quando o Verifier detecta

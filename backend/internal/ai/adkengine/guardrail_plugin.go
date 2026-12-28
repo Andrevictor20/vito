@@ -133,7 +133,7 @@ func countMentionedDomains(lower string) int {
 	groups := [][]string{
 		{"agenda", "compromiss", "reunião", "reuniao", "horário", "horario", "booking"},
 		{"tarefa", "pendênci", "pendenci", "lembrete", "todo"},
-		{"fatura", "cartão", "cartao", "saldo", "gasto", "finan", "limite", "orçamento", "orcamento", "pagar"},
+		{"fatura", "cartão", "cartao", "saldo", "gasto", "finan", "limite", "orçamento", "orcamento", "pagar", "assinatura", "recorrent", "conta fixa", "contas fixas", "mensalidade"},
 		{"whatsapp", "mensagem", "e-mail", "email", "gmail"},
 		{"bot ", "bots", "vigília", "vigilia", "monitora"},
 		{"pesquis", "cotação", "cotacao", "preço", "preco", "notícia", "noticia"},
@@ -185,6 +185,7 @@ func (g *GuardrailPlugin) BeforeModel(ctx agent.Context, llmReq *model.LLMReques
 	}
 
 	var staticPrompt, volatileCtx string
+	var vaultConn map[string]bool
 	if st := ctx.ReadonlyState(); st != nil {
 		if sp, err := st.Get("static_system_prompt"); err == nil {
 			staticPrompt, _ = sp.(string)
@@ -192,9 +193,17 @@ func (g *GuardrailPlugin) BeforeModel(ctx agent.Context, llmReq *model.LLMReques
 		if vc, err := st.Get("volatile_turn_context"); err == nil {
 			volatileCtx, _ = vc.(string)
 		}
+		if rawVault, err := st.Get("vault_connected"); err == nil {
+			if m, ok := rawVault.(map[string]bool); ok {
+				vaultConn = m
+			}
+		}
 	}
 
 	ApplyBeforeModelConfig(llmReq, channel, effort, staticPrompt, volatileCtx)
+	if vaultConn != nil {
+		StripDisconnectedVaultTools(llmReq, vaultConn)
+	}
 	PruneLLMRequestTools(llmReq, resolveTurnUserText(ctx, llmReq), HardMaxToolsPerTurn)
 	return nil, nil
 }
