@@ -54,7 +54,7 @@ func (t *FinanceToolset) execGetSummary(ctx context.Context, userID string, isVo
 		text += "\nContas conectadas:\n" + strings.Join(accLines, "\n")
 		userSb.WriteString("\n\n**Contas conectadas**\n" + strings.Join(userAccLines, "\n"))
 	}
-	text += "\n(Regra PT-BR: use sempre 'Saldo livre' e 'parcelamento'/'parcelas', nunca 'Safe-to-Spend' nem 'instalação'.)"
+	text += "\n(Regra PT-BR: use sempre 'Saldo livre' e 'parcelamento'/'parcelas', nunca 'Safe-to-Spend' nem 'instalação'. O Vito não executa Pix ou transferências bancárias diretas — apenas prepara lembrete ou rascunho para confirmação.)"
 	return &domain.ToolExecutionResult{
 		Status:         "COMPLETED",
 		SummaryForLLM:  text,

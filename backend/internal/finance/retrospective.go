@@ -75,6 +75,20 @@ func BuildRetrospective(ctx context.Context, db *sql.DB, userID, period, scope s
 		WHERE user_id = ? AND date LIKE ? AND flow_type = 'expense' AND is_mine = 1`+scopeClause, prevArgs...).
 		Scan(&rep.PrevExpenseCents)
 
+	// Fallback seguro se enriched_transactions ainda não tiver dados para o período (ex.: base legada).
+	if rep.IncomeCents == 0 && rep.ExpenseCents == 0 && scope == "all" {
+		var rawInc, rawExp float64
+		_ = db.QueryRowContext(ctx, `
+			SELECT
+			  COALESCE(SUM(CASE WHEN UPPER(transaction_type) = 'CREDIT' THEN ABS(amount) ELSE 0 END), 0),
+			  COALESCE(SUM(CASE WHEN UPPER(transaction_type) = 'DEBIT' THEN ABS(amount) ELSE 0 END), 0)
+			FROM finance_transactions
+			WHERE user_id = ? AND occurred_at LIKE ?
+		`, userID, prefix).Scan(&rawInc, &rawExp)
+		rep.IncomeCents = int64(rawInc * 100)
+		rep.ExpenseCents = int64(rawExp * 100)
+	}
+
 	rep.NetSavingsCents = rep.IncomeCents - rep.ExpenseCents
 	if rep.IncomeCents > 0 {
 		rep.SavingsRatePct = int((rep.NetSavingsCents * 100) / rep.IncomeCents)

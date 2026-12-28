@@ -7,18 +7,15 @@ import (
 )
 
 // EnsureEnrichedTransactions garante que usuários com finance_transactions já sincronizadas
-// tenham enriched_transactions reconciliadas antes de consultar projeções ou retrospectiva.
+// tenham enriched_transactions atualizadas antes de consultar projeções ou retrospectiva.
 func EnsureEnrichedTransactions(ctx context.Context, db *sql.DB, userID string, now time.Time) {
 	if db == nil || userID == "" {
 		return
 	}
 	var enrCount, rawCount int
 	_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM enriched_transactions WHERE user_id = ?`, userID).Scan(&enrCount)
-	if enrCount > 0 {
-		return
-	}
 	_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM finance_transactions WHERE user_id = ?`, userID).Scan(&rawCount)
-	if rawCount == 0 {
+	if rawCount == 0 || (enrCount > 0 && enrCount >= rawCount) {
 		return
 	}
 	_, _ = ReconcileUserWindow(ctx, db, userID, ReconcileOptions{

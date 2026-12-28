@@ -223,6 +223,8 @@ func builtinSkills() []Skill {
 - Antes de responder "posso comprar?", consultar finance_get_pulse + finance_get_future_commitments(6) + finance_budget_alerts.
 - Gastos rápidos vão para finance_queue_expense (merge automático com Pluggy em até 72h, ±1 centavo).
 - Se o usuário lançar gasto sem dizer qual cartão/escopo e houver ambiguidade, acionar ask_user_options.
+- O Vito NÃO executa Pix nem transferências bancárias diretas: deixe isso claro e ofereça lembrete ou rascunho de mensagem.
+- Para "contas fixas sem fatura", distinguir contas fixas recorrentes (finance_recurring_bills, sem card_bill) de gastos variáveis totais.
 - Exemplo: {"action":"finance_get_future_commitments","months":6,"scope":"personal"}`,
 			Resources: map[string]string{
 				"tools_v3": "finance_get_future_commitments, finance_best_card_today, finance_set_card_prefs, finance_mark_transaction_owner, finance_queue_expense, finance_resolve_review, finance_edit_transaction, finance_upsert_budget_alert, finance_manage_goal, finance_get_retrospective.",

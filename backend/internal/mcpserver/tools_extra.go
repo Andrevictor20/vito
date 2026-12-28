@@ -53,7 +53,7 @@ func (s *Server) callExtraTool(ctx context.Context, tok *AuthTokenInfo, name str
 			args.Limit = 25
 		}
 		like := "%" + strings.TrimSpace(args.Query) + "%"
-		res := s.querySimpleRows(ctx, `SELECT id, description, amount, date, COALESCE(category,'') FROM finance_transactions WHERE user_id = ? AND (? = '%%' OR description LIKE ?) ORDER BY date DESC LIMIT ?`, tok.UserID, like, like, args.Limit)
+		res := s.querySimpleRows(ctx, `SELECT id, description, amount, occurred_at, COALESCE(category,'') FROM finance_transactions WHERE user_id = ? AND (? = '%%' OR description LIKE ?) ORDER BY occurred_at DESC LIMIT ?`, tok.UserID, like, like, args.Limit)
 		return res, false, true
 
 	case "vito_event_create":
