@@ -35,9 +35,10 @@ type TurnTrace struct {
 	Channel      string                `json:"channel"`
 	Message      string                `json:"message"`
 	Reply        string                `json:"reply"`
-	LatencyMs    int64                 `json:"latency_ms"`
-	MiniLayaV2   minilaya.TurnDecision `json:"minilaya_v2"`
-	ModelUsed    string                `json:"model_used,omitempty"`
+	LatencyMs    int64                   `json:"latency_ms"`
+	MiniLayaV2   minilaya.TurnDecision   `json:"minilaya_v2"`
+	SensoV3      *minilaya.SensoDecision `json:"senso_v3,omitempty"`
+	ModelUsed    string                  `json:"model_used,omitempty"`
 	TokensIn     int                   `json:"tokens_in,omitempty"`
 	TokensOut    int                   `json:"tokens_out,omitempty"`
 	ToolsCalled  []domain.ExecutedTool `json:"tools_called,omitempty"`

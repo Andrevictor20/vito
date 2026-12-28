@@ -223,11 +223,11 @@ func BuildUpcomingMonthsProjection(ctx context.Context, db *sql.DB, userID strin
 		_ = enrRows.Close()
 	}
 
-	// 3. Contas fixas e assinaturas recorrentes (finance_recurring_bills).
+	// 3. Contas fixas e assinaturas recorrentes (exclui faturas de cartão kind='card_bill').
 	recRows, err := db.QueryContext(ctx, `
 		SELECT name, expected_amount_cents
 		FROM finance_recurring_bills
-		WHERE user_id = ? AND status = 'active'
+		WHERE user_id = ? AND status = 'active' AND COALESCE(kind, '') != 'card_bill'
 	`, userID)
 	if err == nil {
 		for recRows.Next() {

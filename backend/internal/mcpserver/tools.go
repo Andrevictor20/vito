@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/andrevmp/vito/backend/internal/ai/adkengine"
 	"github.com/andrevmp/vito/backend/internal/ai/minilaya"
 	"github.com/andrevmp/vito/backend/internal/domain"
 )
@@ -106,6 +107,11 @@ func (s *Server) callTool(ctx context.Context, tok *AuthTokenInfo, name string, 
 			turnID = uuid.NewString()
 		}
 		latency := time.Since(start).Milliseconds()
+		var sensoDec *minilaya.SensoDecision
+		if eng := adkengine.GetSensoEngine(); eng != nil && eng.Ready() {
+			sd := eng.Evaluate(args.Message, ch, minilaya.MultiTurnContext{})
+			sensoDec = &sd
+		}
 		s.recordTrace(TurnTrace{
 			TurnID:      turnID,
 			ThreadID:    resp.ThreadID,
@@ -115,6 +121,7 @@ func (s *Server) callTool(ctx context.Context, tok *AuthTokenInfo, name string, 
 			Reply:       resp.Reply,
 			LatencyMs:   latency,
 			MiniLayaV2:  miniDec,
+			SensoV3:     sensoDec,
 			ModelUsed:   resp.ModelUsed,
 			TokensIn:    resp.Telemetry.TokensIn,
 			TokensOut:   resp.Telemetry.TokensOut,

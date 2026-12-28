@@ -168,7 +168,8 @@ func RecommendBestCardToday(ctx context.Context, db *sql.DB, userID string, amou
 	}
 	prefs, _ := ListCardPrefs(ctx, db, userID)
 	rows, err := db.QueryContext(ctx, `
-		SELECT id, institution_name, COALESCE(credit_limit, 0), COALESCE(balance, 0)
+		SELECT id, institution_name, COALESCE(credit_limit, 0), COALESCE(balance, 0),
+		       COALESCE(closing_day, 0), COALESCE(due_day, 0)
 		FROM finance_accounts
 		WHERE user_id = ? AND UPPER(account_type) = 'CREDIT'
 	`, userID)
@@ -181,18 +182,27 @@ func RecommendBestCardToday(ctx context.Context, db *sql.DB, userID string, amou
 	for rows.Next() {
 		var id, inst string
 		var limitVal, balVal float64
-		if err := rows.Scan(&id, &inst, &limitVal, &balVal); err != nil {
+		var accClose, accDue int
+		if err := rows.Scan(&id, &inst, &limitVal, &balVal, &accClose, &accDue); err != nil {
 			continue
 		}
 		p := prefs[id]
 		if p.IsThirdPartyCard {
 			continue
 		}
+		closingDay := p.ClosingDay
+		if closingDay <= 0 {
+			closingDay = accClose
+		}
+		dueDay := p.DueDay
+		if dueDay <= 0 {
+			dueDay = accDue
+		}
 		avail := int64(math.Round((limitVal - math.Abs(balVal)) * 100))
 		if amountCents > 0 && limitVal > 0 && avail < amountCents {
 			continue
 		}
-		days := estimateDaysUntilDue(now, p.ClosingDay, p.DueDay)
+		days := estimateDaysUntilDue(now, closingDay, dueDay)
 		name := NormalizeIssuerShortName(inst)
 		if name == "" {
 			name = inst
@@ -201,8 +211,8 @@ func RecommendBestCardToday(ctx context.Context, db *sql.DB, userID string, amou
 			AccountID:           id,
 			Institution:         name,
 			AvailableLimitCents: avail,
-			ClosingDay:          p.ClosingDay,
-			DueDay:              p.DueDay,
+			ClosingDay:          closingDay,
+			DueDay:              dueDay,
 			DaysUntilDue:        days,
 		})
 	}
