@@ -13,6 +13,7 @@ import (
 	"google.golang.org/genai"
 
 	"github.com/andrevmp/vito/backend/internal/ai"
+	"github.com/andrevmp/vito/backend/internal/ai/minilaya"
 	"github.com/andrevmp/vito/backend/internal/ai/routing"
 	"github.com/andrevmp/vito/backend/internal/domain"
 )
@@ -115,10 +116,12 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 		Channel:   req.Channel,
 		FocusMode: req.FocusMode,
 	}, req.Message, req.Channel, onDelta)
-	if probeRes.Decision.Ready {
-		volatileContext = strings.TrimSpace(volatileContext + "\n\n" + ai.BuildRegisterMirroringHint(probeRes.Decision.UserRegister, personaStyle, nil))
-		if probeCtx := probeRes.FormatForContext(); probeCtx != "" {
-			volatileContext = strings.TrimSpace(volatileContext + "\n\n" + probeCtx)
+	sensoDec, _ := EvaluateAndFormatSensoV3(req)
+	v4Dec := minilaya.EvaluateSensoV4(probeRes.Decision, sensoDec, req.Message)
+	if v4Dec.Ready {
+		volatileContext = strings.TrimSpace(volatileContext + "\n\n" + ai.BuildRegisterMirroringHint(v4Dec.UserRegister, personaStyle, nil))
+		if unifiedBlock := v4Dec.FormatUnifiedBlock(probeRes.Findings); unifiedBlock != "" {
+			volatileContext = strings.TrimSpace(volatileContext + "\n\n" + unifiedBlock)
 		}
 	}
 	if corr, ok := DetectImplicitCorrection(req.Message); ok {
@@ -126,10 +129,6 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 	}
 	if roll := BuildRollingSummaryDirective(len(req.History)); roll != "" {
 		volatileContext = strings.TrimSpace(volatileContext + "\n\n" + roll)
-	}
-	sensoDec, sensoHint := EvaluateAndFormatSensoV3(req)
-	if sensoHint != "" {
-		volatileContext = strings.TrimSpace(volatileContext + "\n\n" + sensoHint)
 	}
 	if xch := FormatCrossChannelContext(userID, req.Channel); xch != "" {
 		volatileContext = strings.TrimSpace(volatileContext + "\n\n" + xch)

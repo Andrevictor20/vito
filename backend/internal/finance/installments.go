@@ -128,6 +128,7 @@ func BuildUpcomingMonthsProjection(ctx context.Context, db *sql.DB, userID strin
 	if now.IsZero() {
 		now = time.Now().UTC()
 	}
+	EnsureEnrichedTransactions(ctx, db, userID, now)
 	scope = normalizeSpaceScope(scope, true)
 	resp := UpcomingMonthsResponse{
 		Scope:  scope,

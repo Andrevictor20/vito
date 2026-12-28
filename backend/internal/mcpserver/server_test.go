@@ -168,8 +168,8 @@ func TestPlano65_MCPTools_Scopes_Chat_Inspect_And_Revoke(t *testing.T) {
 		t.Fatalf("vito_chat falhou: %d %s", recChat.Code, recChat.Body.String())
 	}
 	recInspect := callRPC(`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"vito_inspect_turn","arguments":{"turn_id":"tu-test-1"}}}`)
-	if !strings.Contains(recInspect.Body.String(), "minilaya_v2") {
-		t.Fatalf("vito_inspect_turn não retornou minilaya_v2: %s", recInspect.Body.String())
+	if !strings.Contains(recInspect.Body.String(), "senso_v4") {
+		t.Fatalf("vito_inspect_turn não retornou senso_v4: %s", recInspect.Body.String())
 	}
 
 	// 3. ConfirmationGate intacto via MCP

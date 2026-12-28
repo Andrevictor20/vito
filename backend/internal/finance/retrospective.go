@@ -35,6 +35,7 @@ func BuildRetrospective(ctx context.Context, db *sql.DB, userID, period, scope s
 	if now.IsZero() {
 		now = time.Now().UTC()
 	}
+	EnsureEnrichedTransactions(ctx, db, userID, now)
 	period = strings.TrimSpace(period)
 	if period == "" {
 		// Por padrão, mês anterior fechado.

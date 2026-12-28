@@ -107,11 +107,11 @@ func (s *Server) callTool(ctx context.Context, tok *AuthTokenInfo, name string, 
 			turnID = uuid.NewString()
 		}
 		latency := time.Since(start).Milliseconds()
-		var sensoDec *minilaya.SensoDecision
+		var sensoRaw minilaya.SensoDecision
 		if eng := adkengine.GetSensoEngine(); eng != nil && eng.Ready() {
-			sd := eng.Evaluate(args.Message, ch, minilaya.MultiTurnContext{})
-			sensoDec = &sd
+			sensoRaw = eng.Evaluate(args.Message, ch, minilaya.MultiTurnContext{})
 		}
+		sensoV4 := minilaya.EvaluateSensoV4(miniDec, sensoRaw, args.Message)
 		s.recordTrace(TurnTrace{
 			TurnID:      turnID,
 			ThreadID:    resp.ThreadID,
@@ -120,8 +120,7 @@ func (s *Server) callTool(ctx context.Context, tok *AuthTokenInfo, name string, 
 			Message:     args.Message,
 			Reply:       resp.Reply,
 			LatencyMs:   latency,
-			MiniLayaV2:  miniDec,
-			SensoV3:     sensoDec,
+			SensoV4:     sensoV4,
 			ModelUsed:   resp.ModelUsed,
 			TokensIn:    resp.Telemetry.TokensIn,
 			TokensOut:   resp.Telemetry.TokensOut,
