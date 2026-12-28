@@ -61,7 +61,7 @@ func buildADKServerPool(cfg *config.Config) []adkengine.ServerPoolEntry {
 	if cfg.GroqAPIKey != "" {
 		groqModel := cfg.GroqModel
 		if groqModel == "" {
-			groqModel = "llama-3.3-70b-versatile"
+			groqModel = "openai/gpt-oss-120b"
 		}
 		groqURL := "https://api.groq.com/openai/v1/chat/completions"
 		if gw != "" {
@@ -91,7 +91,7 @@ func buildADKServerPool(cfg *config.Config) []adkengine.ServerPoolEntry {
 	if cfg.OpenRouterAPIKey != "" {
 		openRouterModel := cfg.OpenRouterModel
 		if openRouterModel == "" {
-			openRouterModel = "meta-llama/llama-3.3-70b-instruct:free"
+			openRouterModel = "nvidia/nemotron-3-ultra-550b-a55b:free"
 		}
 		orURL := "https://openrouter.ai/api/v1/chat/completions"
 		if gw != "" {

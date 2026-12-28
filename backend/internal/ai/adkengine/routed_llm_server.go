@@ -100,9 +100,12 @@ func (r *RoutedLLM) generateFromServerPool(
 			yield(nil, stepErr)
 			return
 		}
-		if ctx.Err() == nil {
-			r.markProviderCooldown(entry.ProviderKey)
+		if ctx.Err() != nil {
+			log.Printf("⚠️ [ADK Server Pool] contexto pai encerrado após falha de %s (%s) em %dms, abortando failover: %v", entry.DisplayName, entry.ModelID, stepDuration.Milliseconds(), stepErr)
+			yield(nil, stepErr)
+			return
 		}
+		r.markProviderCooldown(entry.ProviderKey)
 		log.Printf("⚠️ [ADK Server Pool] %s (%s) falhou em %dms, tentando próximo provedor: %v", entry.DisplayName, entry.ModelID, stepDuration.Milliseconds(), stepErr)
 		lastErr = fmt.Errorf("%s (%s): %w", entry.DisplayName, entry.ModelID, stepErr)
 	}

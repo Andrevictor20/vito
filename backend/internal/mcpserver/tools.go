@@ -168,19 +168,19 @@ func (s *Server) callTool(ctx context.Context, tok *AuthTokenInfo, name string, 
 		if !needScope("read") {
 			return deny("read")
 		}
-		return s.querySimpleRows(ctx, `SELECT id, title, completed, COALESCE(due_date,'') FROM todos WHERE user_id = ? ORDER BY completed ASC, created_at DESC LIMIT 30`, tok.UserID), false
+		return s.querySimpleRows(ctx, `SELECT id, title, status, COALESCE(due_date,'') FROM todos WHERE user_id = ? ORDER BY CASE WHEN status = 'completed' THEN 1 ELSE 0 END ASC, created_at DESC LIMIT 30`, tok.UserID), false
 
 	case "vito_feed_list":
 		if !needScope("read") {
 			return deny("read")
 		}
-		return s.querySimpleRows(ctx, `SELECT id, title, summary, status, created_at FROM feed_items WHERE user_id = ? ORDER BY created_at DESC LIMIT 20`, tok.UserID), false
+		return s.querySimpleRows(ctx, `SELECT id, title, body_markdown, feedback_state, created_at FROM feed_items WHERE user_id = ? ORDER BY created_at DESC LIMIT 20`, tok.UserID), false
 
 	case "vito_routines_list":
 		if !needScope("read") {
 			return deny("read")
 		}
-		return s.querySimpleRows(ctx, `SELECT id, title, enabled FROM bots WHERE user_id = ? LIMIT 30`, tok.UserID), false
+		return s.querySimpleRows(ctx, `SELECT id, title, status FROM triggers WHERE user_id = ? ORDER BY created_at DESC LIMIT 30`, tok.UserID), false
 
 	case "vito_memory_list":
 		if !needScope("read") {
@@ -219,7 +219,7 @@ func (s *Server) callTool(ctx context.Context, tok *AuthTokenInfo, name string, 
 		}
 		id := uuid.NewString()
 		nowStr := time.Now().UTC().Format(time.RFC3339)
-		_, err := s.cfg.WriteDB.ExecContext(ctx, `INSERT INTO todos (id, user_id, title, completed, due_date, created_at, updated_at) VALUES (?, ?, ?, 0, ?, ?, ?)`,
+		_, err := s.cfg.WriteDB.ExecContext(ctx, `INSERT INTO todos (id, user_id, title, status, due_date, created_at, updated_at) VALUES (?, ?, ?, 'pending', ?, ?, ?)`,
 			id, tok.UserID, strings.TrimSpace(args.Title), args.DueDate, nowStr, nowStr)
 		if err != nil {
 			return map[string]any{"error": err.Error()}, true
@@ -235,7 +235,7 @@ func (s *Server) callTool(ctx context.Context, tok *AuthTokenInfo, name string, 
 			ID string `json:"id"`
 		}
 		_ = json.Unmarshal(rawArgs, &args)
-		res, err := s.cfg.WriteDB.ExecContext(ctx, `UPDATE todos SET completed = 1, updated_at = ? WHERE id = ? AND user_id = ?`,
+		res, err := s.cfg.WriteDB.ExecContext(ctx, `UPDATE todos SET status = 'completed', updated_at = ? WHERE id = ? AND user_id = ?`,
 			time.Now().UTC().Format(time.RFC3339), args.ID, tok.UserID)
 		if err != nil {
 			return map[string]any{"error": err.Error()}, true
@@ -284,7 +284,7 @@ func (s *Server) callTool(ctx context.Context, tok *AuthTokenInfo, name string, 
 			ID string `json:"id"`
 		}
 		_ = json.Unmarshal(rawArgs, &args)
-		_, _ = s.cfg.WriteDB.ExecContext(ctx, `UPDATE feed_items SET status = 'dismissed' WHERE id = ? AND user_id = ?`, args.ID, tok.UserID)
+		_, _ = s.cfg.WriteDB.ExecContext(ctx, `UPDATE feed_items SET feedback_state = 'muted' WHERE id = ? AND user_id = ?`, args.ID, tok.UserID)
 		return map[string]any{"id": args.ID, "dismissed": true}, false
 
 	default:
@@ -365,7 +365,7 @@ func (s *Server) readResource(ctx context.Context, tok *AuthTokenInfo, uri strin
 		b, _ := json.Marshal(s.querySimpleRows(ctx, `SELECT COUNT(*) AS tx_count FROM finance_transactions WHERE user_id = ?`, tok.UserID))
 		return string(b), nil
 	case "vito://feed/active":
-		b, _ := json.Marshal(s.querySimpleRows(ctx, `SELECT id, title, summary FROM feed_items WHERE user_id = ? LIMIT 15`, tok.UserID))
+		b, _ := json.Marshal(s.querySimpleRows(ctx, `SELECT id, title, body_markdown FROM feed_items WHERE user_id = ? LIMIT 15`, tok.UserID))
 		return string(b), nil
 	case "vito://memory/items":
 		b, _ := json.Marshal(s.querySimpleRows(ctx, `SELECT id, category, content FROM memories WHERE user_id = ? LIMIT 20`, tok.UserID))

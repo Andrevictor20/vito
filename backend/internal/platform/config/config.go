@@ -131,11 +131,11 @@ func Load() *Config {
 	// Default Groq: qwen/qwen3.8-27b (alta capacidade em JSON, multilingue pt-BR e tier livre).
 	groqModel := os.Getenv("GROQ_MODEL")
 	if groqModel == "" {
-		groqModel = "llama-3.3-70b-versatile"
+		groqModel = "openai/gpt-oss-120b"
 	}
 	openRouterModel := os.Getenv("OPENROUTER_MODEL")
 	if openRouterModel == "" {
-		openRouterModel = "meta-llama/llama-3.3-70b-instruct:free"
+		openRouterModel = "nvidia/nemotron-3-ultra-550b-a55b:free"
 	}
 	freeAIModel := os.Getenv("FREEAI_MODEL")
 	if freeAIModel == "" {
