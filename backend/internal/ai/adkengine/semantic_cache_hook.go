@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/andrevmp/vito/backend/internal/ai"
+	"github.com/andrevmp/vito/backend/internal/ai/fastpath"
 	aimemory "github.com/andrevmp/vito/backend/internal/ai/memory"
 	"github.com/andrevmp/vito/backend/internal/ai/minilaya"
 	"github.com/andrevmp/vito/backend/internal/domain"
@@ -29,6 +30,9 @@ func isEligibleForSemanticCache(req domain.UnifiedAssistantRequest) bool {
 		return false
 	}
 	if containsAnyCue(lower, "cria", "agenda", "marca", "envia", "manda", "apaga", "exclui", "deleta", "atualiza", "sobrescreve", "confirma", "cancela") {
+		return false
+	}
+	if fastpath.HasExternalIntegrationMention(req.Message) {
 		return false
 	}
 	return true
@@ -81,7 +85,7 @@ func storeSemanticCacheIfSafe(
 	if cache == nil || requiresConf || len(executedTools) > 0 || !isEligibleForSemanticCache(req) {
 		return
 	}
-	if strings.TrimSpace(answer) == "" {
+	if len(strings.TrimSpace(answer)) < 20 {
 		return
 	}
 	userID := strings.TrimSpace(req.UserID)

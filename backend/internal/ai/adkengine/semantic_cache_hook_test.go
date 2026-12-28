@@ -48,6 +48,19 @@ func TestSemanticCacheHook_LookupAndActionBypass(t *testing.T) {
 		t.Fatalf("ações de escrita nunca devem acertar o cache semântico")
 	}
 
+	reqGmail := domain.UnifiedAssistantRequest{UserID: "u1", Message: "resume meus 3 últimos e-mails recebidos no Gmail"}
+	storeSemanticCacheIfSafe(cache, reqGmail, "Olá, tudo bem?", nil, false)
+	if _, gmailHit := trySemanticCacheHit(cache, reqGmail, "th1", "tu3", time.Now(), nil); gmailHit {
+		t.Fatalf("consultas de integrações externas nunca devem acertar o cache semântico")
+	}
+
+	cacheShort := buildMiniLayaSemanticCache(readyStubMiniLaya{})
+	reqShort := domain.UnifiedAssistantRequest{UserID: "u1", Message: "qual a sua opinião sobre rotina matinal?"}
+	storeSemanticCacheIfSafe(cacheShort, reqShort, "Olá, tudo bem?", nil, false)
+	if _, shortHit := trySemanticCacheHit(cacheShort, reqShort, "th1", "tu4", time.Now(), nil); shortHit {
+		t.Fatalf("respostas curtas/genéricas (< 20 chars) nunca devem ser salvas no cache semântico")
+	}
+
 	reqThinkMore := domain.UnifiedAssistantRequest{UserID: "u1", Message: reqRead.Message, EffortOverride: "high"}
 	if _, highHit := trySemanticCacheHit(cache, reqThinkMore, "th1", "tu3", time.Now(), nil); highHit {
 		t.Fatalf("modo Pensar mais (effort=high) deve ignorar o cache semântico")
