@@ -15,9 +15,8 @@ import { useAuth } from '../../../context/AuthContext';
 import { useMascotSkin } from '../../../context/MascotSkinContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { MascotStudioModal } from '../../../components/mascot/MascotStudioModal';
-import { AmbientGlassWash, VitoGlassSurface } from '../../../components/glass';
+import { AmbientGlassWash } from '../../../components/glass';
 import { hapticFeedback } from '../../../theme/motion';
-import { v5Radii } from '../../../theme/tokens';
 import { StaggerItem } from '../../../theme/vitoMotion';
 import { getCenteredContentStyle, useResponsiveLayout } from '../../../utils/device/responsiveLayout';
 import { api } from '../../../services/api';
@@ -175,7 +174,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   const name = user?.name?.trim() || 'Usuário';
   const email = user?.email?.trim() || 'Sem e-mail cadastrado';
   const appVersion = (appJson as { expo?: { version?: string } })?.expo?.version ?? '1.0.0';
-  const canGoBack = showBackHeader || navigation.canGoBack();
 
   const body = (
     <ScrollView
@@ -188,6 +186,12 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         ) : undefined
       }
     >
+      {!showBackHeader && (
+        <View style={styles.pageHeader}>
+          <Text style={[styles.pageTitle, { color: colors.ink }]}>Você</Text>
+        </View>
+      )}
+
       <StaggerItem index={0}>
         <ProfileUserCard
           name={name}
@@ -199,47 +203,47 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 
       {/* Integrações -> #s-int */}
       <StaggerItem index={1}>
-      <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={[styles.lst, { marginTop: 12 }]}>
-        <TouchableOpacity
-          style={styles.li}
-          onPress={() => navigateToScreen('integrations')}
-          activeOpacity={0.75}
-        >
-          <View style={[styles.liIconBox, { backgroundColor: colors.glassTintChip }]}>
-            <ProtoUiIcon name="extension" size={18} color={colors.blue} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.liTitle, { color: colors.ink }]}>Integrações</Text>
-            <Text style={[styles.liMeta, { color: colors.muted }]}>
-              {hasIntSummary
-                ? `${connectedAppsCount} conectadas · ${availableAppsCount} disponíveis`
-                : 'Sincronizando integrações…'}
-            </Text>
-          </View>
-          <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
-        </TouchableOpacity>
-      </VitoGlassSurface>
+        <View style={[styles.lst, { backgroundColor: colors.surfaceContainerLow, marginTop: 16 }]}>
+          <TouchableOpacity
+            style={styles.li}
+            onPress={() => navigateToScreen('integrations')}
+            activeOpacity={0.7}
+          >
+            <View style={styles.liIconSlot}>
+              <ProtoUiIcon name="extension" size={19} color={colors.muted} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.liTitle, { color: colors.ink }]}>Integrações</Text>
+              <Text style={[styles.liMeta, { color: colors.muted }]}>
+                {hasIntSummary
+                  ? `${connectedAppsCount} conectadas · ${availableAppsCount} disponíveis`
+                  : 'Sincronizando integrações…'}
+              </Text>
+            </View>
+            <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
+          </TouchableOpacity>
+        </View>
       </StaggerItem>
 
       {/* Comportamento & autonomia -> #s-behavior */}
       <StaggerItem index={2}>
-      <Text style={[styles.lbl, { color: colors.muted }]}>Comportamento & autonomia</Text>
-      <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.lst}>
-        <TouchableOpacity
-          style={styles.li}
-          onPress={() => navigateToScreen('behavior')}
-          activeOpacity={0.75}
-        >
-          <View style={[styles.liIconBox, { backgroundColor: colors.glassTintChip }]}>
-            <ProtoUiIcon name="tune" size={18} color={colors.ink} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.liTitle, { color: colors.ink }]}>Autonomia e comportamento</Text>
-            <Text style={[styles.liMeta, { color: colors.muted }]}>{autonomyLabel}</Text>
-          </View>
-          <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
-        </TouchableOpacity>
-      </VitoGlassSurface>
+        <Text style={[styles.lbl, { color: colors.muted }]}>Comportamento & autonomia</Text>
+        <View style={[styles.lst, { backgroundColor: colors.surfaceContainerLow }]}>
+          <TouchableOpacity
+            style={styles.li}
+            onPress={() => navigateToScreen('behavior')}
+            activeOpacity={0.7}
+          >
+            <View style={styles.liIconSlot}>
+              <ProtoUiIcon name="tune" size={19} color={colors.muted} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.liTitle, { color: colors.ink }]}>Autonomia e comportamento</Text>
+              <Text style={[styles.liMeta, { color: colors.muted }]}>{autonomyLabel}</Text>
+            </View>
+            <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
+          </TouchableOpacity>
+        </View>
       </StaggerItem>
 
       {/* Inteligência artificial -> #s-ai + ModelPickerSheet */}
@@ -254,84 +258,84 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 
       {/* Preferências (Tema inline + Memória #s-memory + Voz #s-voice-cfg) */}
       <StaggerItem index={4}>
-      <Text style={[styles.lbl, { color: colors.muted }]}>Preferências</Text>
-      <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.lst}>
-        <View style={styles.li}>
-          <View style={[styles.liIconBox, { backgroundColor: colors.glassTintChip }]}>
-            <ProtoUiIcon name="wb-sunny" size={18} color={colors.ink} />
+        <Text style={[styles.lbl, { color: colors.muted }]}>Preferências</Text>
+        <View style={[styles.lst, { backgroundColor: colors.surfaceContainerLow }]}>
+          <View style={styles.li}>
+            <View style={styles.liIconSlot}>
+              <ProtoUiIcon name="wb-sunny" size={19} color={colors.muted} />
+            </View>
+            <Text style={[styles.liTitle, { color: colors.ink }]}>Tema</Text>
+            <View style={[styles.themeSeg, { backgroundColor: colors.surfaceContainerHigh }]}>
+              {(['light', 'dark', 'system'] as const).map((mode) => {
+                const active = themeMode === mode;
+                const labels = { light: 'Claro', dark: 'Escuro', system: 'Sistema' };
+                return (
+                  <TouchableOpacity
+                    key={mode}
+                    style={[styles.themeBtn, active && [styles.themeBtnActive, { backgroundColor: colors.ink }]]}
+                    onPress={(e) => {
+                      hapticFeedback.selection();
+                      const { pageX, pageY } = e.nativeEvent;
+                      setThemeMode(
+                        mode,
+                        typeof pageX === 'number' && typeof pageY === 'number'
+                          ? { x: pageX, y: pageY }
+                          : undefined
+                      );
+                    }}
+                  >
+                    <Text style={[styles.themeBtnText, { color: active ? colors.bg : colors.muted }]}>
+                      {labels[mode]}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
           </View>
-          <Text style={[styles.liTitle, { color: colors.ink }]}>Tema</Text>
-          <VitoGlassSurface variant="pill" borderRadius={v5Radii.pill} style={styles.themeSeg}>
-            {(['light', 'dark', 'system'] as const).map((mode) => {
-              const active = themeMode === mode;
-              const labels = { light: 'Claro', dark: 'Escuro', system: 'Sistema' };
-              return (
-                <TouchableOpacity
-                  key={mode}
-                  style={[styles.themeBtn, active && [styles.themeBtnActive, { backgroundColor: colors.ink }]]}
-                  onPress={(e) => {
-                    hapticFeedback.selection();
-                    const { pageX, pageY } = e.nativeEvent;
-                    setThemeMode(
-                      mode,
-                      typeof pageX === 'number' && typeof pageY === 'number'
-                        ? { x: pageX, y: pageY }
-                        : undefined
-                    );
-                  }}
-                >
-                  <Text style={[styles.themeBtnText, { color: active ? colors.bg : colors.ink }]}>
-                    {labels[mode]}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </VitoGlassSurface>
+
+          <View style={[styles.divider, { backgroundColor: colors.line }]} />
+
+          <TouchableOpacity style={styles.li} onPress={() => navigateToScreen('memory', { from: 'profile' })} activeOpacity={0.7}>
+            <View style={styles.liIconSlot}>
+              <ProtoUiIcon name="psychology" size={19} color={colors.muted} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.liTitle, { color: colors.ink }]}>Memória do Vito</Text>
+              <Text style={[styles.liMeta, { color: colors.muted }]}>
+                {memorySummary ? `${memorySummary} · Ver e editar` : 'Ver e editar'}
+              </Text>
+            </View>
+            <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
+          </TouchableOpacity>
+
+          <View style={[styles.divider, { backgroundColor: colors.line }]} />
+
+          <TouchableOpacity style={styles.li} onPress={() => navigateToScreen('voiceSettings')} activeOpacity={0.7}>
+            <View style={styles.liIconSlot}>
+              <ProtoUiIcon name="record-voice-over" size={19} color={colors.muted} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.liTitle, { color: colors.ink }]}>Voz e Ativação</Text>
+              <Text style={[styles.liMeta, { color: colors.muted }]}>{voiceLabel}</Text>
+            </View>
+            <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
+          </TouchableOpacity>
+
+          <View style={[styles.divider, { backgroundColor: colors.line }]} />
+
+          <TouchableOpacity style={styles.li} onPress={() => setMascotStudioVisible(true)} activeOpacity={0.7}>
+            <View style={styles.liIconSlot}>
+              <ProtoUiIcon name="palette" size={19} color={colors.muted} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.liTitle, { color: colors.ink }]}>Aparência do Vito</Text>
+              <Text style={[styles.liMeta, { color: colors.muted }]}>
+                Personalizar cores e estilo do mascote
+              </Text>
+            </View>
+            <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
+          </TouchableOpacity>
         </View>
-
-        <View style={[styles.divider, { backgroundColor: colors.line }]} />
-
-        <TouchableOpacity style={styles.li} onPress={() => navigateToScreen('memory', { from: 'profile' })}>
-          <View style={[styles.liIconBox, { backgroundColor: colors.bg }]}>
-            <ProtoUiIcon name="psychology" size={18} color={colors.ink} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.liTitle, { color: colors.ink }]}>Memória do Vito</Text>
-            <Text style={[styles.liMeta, { color: colors.muted }]}>
-              {memorySummary ? `${memorySummary} · Ver e editar` : 'Ver e editar'}
-            </Text>
-          </View>
-          <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
-        </TouchableOpacity>
-
-        <View style={[styles.divider, { backgroundColor: colors.line }]} />
-
-        <TouchableOpacity style={styles.li} onPress={() => navigateToScreen('voiceSettings')}>
-          <View style={[styles.liIconBox, { backgroundColor: colors.bg }]}>
-            <ProtoUiIcon name="record-voice-over" size={18} color={colors.ink} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.liTitle, { color: colors.ink }]}>Voz e Ativação</Text>
-            <Text style={[styles.liMeta, { color: colors.muted }]}>{voiceLabel}</Text>
-          </View>
-          <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
-        </TouchableOpacity>
-
-        <View style={[styles.divider, { backgroundColor: colors.line }]} />
-
-        <TouchableOpacity style={styles.li} onPress={() => setMascotStudioVisible(true)}>
-          <View style={[styles.liIconBox, { backgroundColor: colors.bg }]}>
-            <ProtoUiIcon name="palette" size={18} color={colors.ink} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.liTitle, { color: colors.ink }]}>Aparência do Vito</Text>
-            <Text style={[styles.liMeta, { color: colors.muted }]}>
-              Personalizar cores e estilo do mascote
-            </Text>
-          </View>
-          <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
-        </TouchableOpacity>
-      </VitoGlassSurface>
       </StaggerItem>
 
       {/* Sistema */}
@@ -413,14 +417,14 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
     </ScrollView>
   );
 
-  if (!canGoBack) return body;
+  if (!showBackHeader) return body;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
       <AmbientGlassWash />
       <View style={styles.sbar}>
         <TouchableOpacity
-          style={[styles.rb, { backgroundColor: colors.bg, borderColor: colors.hairline }]}
+          style={[styles.rb, { backgroundColor: colors.surfaceContainer }]}
           onPress={() => navigation.goBack()}
           accessibilityLabel="Voltar"
         >

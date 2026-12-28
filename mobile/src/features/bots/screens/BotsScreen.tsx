@@ -11,13 +11,13 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useAuth } from '../../../context/AuthContext';
 import { useTheme } from '../../../context/ThemeContext';
-import { LiquidSegmentedControl } from '../../../components/glass';
+import { VitoOrgControl } from '../../../components/ui/VitoOrgControl';
 import { MOTION_CURVES } from '../../../theme/motion';
 import { useBots } from '../hooks/useBots';
 import { usePendingItems } from '../../tasks/hooks/usePendingItems';
 import { chatPromptBus, tabNavigationBus } from '../../../services/dataSync';
 import { StaggerItem, useReduceMotion } from '../../../theme/vitoMotion';
-import { getCenteredContentStyle, useResponsiveLayout } from '../../../utils/device/responsiveLayout';
+import { useResponsiveLayout } from '../../../utils/device/responsiveLayout';
 import {
   Bot,
   BotPendingApproval,
@@ -247,18 +247,19 @@ export const BotsScreen: React.FC<BotsScreenProps> = ({
 
   return (
     <View style={[styles.container, { backgroundColor: 'transparent' }]}>
-      {/* Segmento 2 abas: Minhas rotinas | Catálogo (LiquidSegmentedControl) */}
+      {/* Segmento 2 abas: Minhas rotinas | Catálogo (VitoOrgControl DS v6) */}
       <StaggerItem index={0} style={styles.segmentContainer}>
-        <LiquidSegmentedControl
+        <VitoOrgControl<BotsTab>
+          variant="segmented"
           value={activeTab}
-          onChange={(id) => setActiveTab(id as BotsTab)}
+          onChange={setActiveTab}
           options={[
             {
-              id: 'my_bots',
+              key: 'my_bots',
               label: 'Minhas rotinas',
               badge: bots.length > 0 ? bots.length : undefined,
             },
-            { id: 'catalog', label: 'Catálogo' },
+            { key: 'catalog', label: 'Catálogo' },
           ]}
         />
       </StaggerItem>

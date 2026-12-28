@@ -1,9 +1,7 @@
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Text, TouchableOpacity, View } from 'react-native';
 import { ProtoUiIcon } from '../../icons/ProtoUiIcons';
-import { VitoGlassSurface } from '../../components/glass';
 import { useTheme } from '../../context/ThemeContext';
-import { v5Radii } from '../../theme/tokens';
 import { hapticFeedback } from '../../theme/motion';
 import type { PlansItem } from '../../services/plansApi';
 import { withHexAlpha } from '../finance/utils/financeHelpers';
@@ -18,9 +16,9 @@ interface StaleTaskCardProps {
 export const StaleTaskCard: React.FC<StaleTaskCardProps> = ({ task, onAction }) => {
   const { colors } = useTheme();
   return (
-    <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.staleCard}>
+    <View style={[styles.staleCard, { backgroundColor: colors.bg, borderBottomColor: colors.line }]}>
       <View style={styles.staleHeader}>
-        <ProtoUiIcon name="schedule" size={18} color={colors.orange} />
+        <View style={[styles.statusDot, { backgroundColor: colors.orange }]} />
         <View style={{ flex: 1 }}>
           <Text style={[styles.staleTitle, { color: colors.ink }]}>Pendência antiga</Text>
           <Text style={[styles.staleSub, { color: colors.muted }]}>
@@ -30,25 +28,25 @@ export const StaleTaskCard: React.FC<StaleTaskCardProps> = ({ task, onAction }) 
       </View>
       <View style={styles.staleActions}>
         <TouchableOpacity
-          style={[styles.actionPill, { borderColor: colors.line, backgroundColor: colors.btn }]}
+          style={[styles.actionPill, { borderColor: colors.line, backgroundColor: colors.surf }]}
           onPress={() => onAction(task, 'complete')}
         >
           <Text style={[styles.actionPillText, { color: colors.ink }]}>Concluir</Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.actionPill, { borderColor: colors.line, backgroundColor: colors.btn }]}
+          style={[styles.actionPill, { borderColor: colors.line, backgroundColor: colors.surf }]}
           onPress={() => onAction(task, 'reschedule')}
         >
           <Text style={[styles.actionPillText, { color: colors.ink }]}>Remarcar</Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.actionPill, { borderColor: colors.line, backgroundColor: colors.btn }]}
+          style={[styles.actionPill, { borderColor: colors.line, backgroundColor: colors.bg }]}
           onPress={() => onAction(task, 'archive')}
         >
           <Text style={[styles.actionPillText, { color: colors.muted }]}>Arquivar</Text>
         </TouchableOpacity>
       </View>
-    </VitoGlassSurface>
+    </View>
   );
 };
 
@@ -61,20 +59,15 @@ interface TodayItemCardProps {
 export const TodayItemCard: React.FC<TodayItemCardProps> = ({ item: it, onSelect, onComplete }) => {
   const { colors, isDark } = useTheme();
   const vis = getPlanItemVisual(it, colors);
-  const tintBg = withHexAlpha(vis.accent, isDark ? 0.14 : 0.08);
-  const tagBg = withHexAlpha(vis.accent, isDark ? 0.24 : 0.14);
+  const tagBg = withHexAlpha(vis.accent, isDark ? 0.2 : 0.12);
 
   if (it.kind === 'holiday') {
     return (
-      <View
-        style={[
-          styles.holidayBar,
-          { backgroundColor: tintBg, borderColor: withHexAlpha(vis.accent, 0.35), borderLeftWidth: 3.5, borderLeftColor: vis.accent },
-        ]}
-      >
-        <ProtoUiIcon name="event" size={16} color={vis.accent} />
+      <View style={[styles.holidayBar, { backgroundColor: colors.bg, borderBottomColor: colors.line }]}>
+        <ProtoUiIcon name="event" size={16} color={colors.muted} />
         <Text style={[styles.holidayText, { color: colors.ink, flex: 1 }]}>{it.title}</Text>
         <View style={[styles.tagPill, { backgroundColor: tagBg }]}>
+          <View style={[styles.statusDot, { backgroundColor: vis.accent }]} />
           <Text style={[styles.tagPillText, { color: vis.accent }]}>{vis.tag}</Text>
         </View>
       </View>
@@ -83,28 +76,21 @@ export const TodayItemCard: React.FC<TodayItemCardProps> = ({ item: it, onSelect
 
   if (it.kind === 'event') {
     return (
-      <TouchableOpacity style={styles.eventRow} activeOpacity={0.78} onPress={() => onSelect(it)}>
+      <TouchableOpacity
+        style={[styles.eventRow, { backgroundColor: colors.bg, borderBottomColor: colors.line }]}
+        activeOpacity={0.75}
+        onPress={() => onSelect(it)}
+      >
         <Text style={[styles.eventTime, { color: colors.muted }]}>
           {formatHourRange(it.start_at, it.end_at)}
         </Text>
-        <View
-          style={[
-            styles.eventCard,
-            {
-              backgroundColor: tintBg,
-              borderColor: withHexAlpha(vis.accent, 0.28),
-              borderWidth: StyleSheet.hairlineWidth,
-              borderLeftWidth: 3.5,
-              borderLeftColor: vis.accent,
-              borderRadius: v5Radii.card,
-            },
-          ]}
-        >
+        <View style={styles.eventCard}>
           <View style={styles.titleTagRow}>
             <Text style={[styles.itemTitle, { color: colors.ink, flex: 1 }]} numberOfLines={1}>
               {it.title}
             </Text>
             <View style={[styles.tagPill, { backgroundColor: tagBg }]}>
+              <View style={[styles.statusDot, { backgroundColor: vis.accent }]} />
               <Text style={[styles.tagPillText, { color: vis.accent }]}>{vis.tag}</Text>
             </View>
           </View>
@@ -119,36 +105,27 @@ export const TodayItemCard: React.FC<TodayItemCardProps> = ({ item: it, onSelect
   }
 
   return (
-    <TouchableOpacity activeOpacity={0.78} onPress={() => onSelect(it)}>
-      <View
-        style={[
-          styles.taskCard,
-          {
-            backgroundColor: colors.surf,
-            borderColor: withHexAlpha(vis.accent, 0.3),
-            borderWidth: StyleSheet.hairlineWidth,
-            borderLeftWidth: 3.5,
-            borderLeftColor: vis.accent,
-            borderRadius: v5Radii.card,
-          },
-        ]}
-      >
-        <TouchableOpacity hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} onPress={() => onComplete(it)}>
-          <ProtoUiIcon name="radio-button-unchecked" size={20} color={vis.accent} />
-        </TouchableOpacity>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={[styles.itemTitle, { color: colors.ink }]} numberOfLines={1}>
-            {it.title}
+    <TouchableOpacity
+      activeOpacity={0.75}
+      onPress={() => onSelect(it)}
+      style={[styles.taskCard, { backgroundColor: colors.bg, borderBottomColor: colors.line }]}
+    >
+      <TouchableOpacity hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} onPress={() => onComplete(it)}>
+        <ProtoUiIcon name="radio-button-unchecked" size={20} color={colors.muted} />
+      </TouchableOpacity>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={[styles.itemTitle, { color: colors.ink }]} numberOfLines={1}>
+          {it.title}
+        </Text>
+        {!!it.subtitle && (
+          <Text style={[styles.itemSub, { color: colors.muted }]} numberOfLines={1}>
+            {it.subtitle}
           </Text>
-          {!!it.subtitle && (
-            <Text style={[styles.itemSub, { color: colors.muted }]} numberOfLines={1}>
-              {it.subtitle}
-            </Text>
-          )}
-        </View>
-        <View style={[styles.tagPill, { backgroundColor: tagBg }]}>
-          <Text style={[styles.tagPillText, { color: vis.accent }]}>{vis.tag}</Text>
-        </View>
+        )}
+      </View>
+      <View style={[styles.tagPill, { backgroundColor: tagBg }]}>
+        <View style={[styles.statusDot, { backgroundColor: vis.accent }]} />
+        <Text style={[styles.tagPillText, { color: vis.accent }]}>{vis.tag}</Text>
       </View>
     </TouchableOpacity>
   );
@@ -163,27 +140,18 @@ export const UpNextItemCard: React.FC<UpNextItemCardProps> = ({ item: it, onSele
   const { colors, isDark } = useTheme();
   const badge = formatDayBadge(it.start_at || it.due_date);
   const vis = getPlanItemVisual(it, colors);
-  const tagBg = withHexAlpha(vis.accent, isDark ? 0.24 : 0.14);
+  const tagBg = withHexAlpha(vis.accent, isDark ? 0.2 : 0.12);
+  const monLabel = badge.mon ? badge.mon.charAt(0) + badge.mon.slice(1).toLowerCase() : '';
 
   return (
     <TouchableOpacity
-      activeOpacity={0.78}
+      activeOpacity={0.75}
       onPress={() => onSelect(it)}
-      style={[
-        styles.nextCard,
-        {
-          backgroundColor: colors.surf,
-          borderColor: withHexAlpha(vis.accent, 0.26),
-          borderWidth: StyleSheet.hairlineWidth,
-          borderLeftWidth: 3.5,
-          borderLeftColor: vis.accent,
-          borderRadius: v5Radii.card,
-        },
-      ]}
+      style={[styles.nextCard, { backgroundColor: colors.bg, borderBottomColor: colors.line }]}
     >
-      <View style={[styles.dayBadge, { backgroundColor: tagBg }]}>
-        <Text style={[styles.badgeDay, { color: vis.accent }]}>{badge.day}</Text>
-        <Text style={[styles.badgeMon, { color: vis.accent }]}>{badge.mon}</Text>
+      <View style={[styles.dayBadge, { backgroundColor: colors.surf }]}>
+        <Text style={[styles.badgeDay, { color: colors.ink }]}>{badge.day}</Text>
+        <Text style={[styles.badgeMon, { color: colors.muted }]}>{monLabel}</Text>
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={styles.titleTagRow}>
@@ -191,6 +159,7 @@ export const UpNextItemCard: React.FC<UpNextItemCardProps> = ({ item: it, onSele
             {it.title}
           </Text>
           <View style={[styles.tagPill, { backgroundColor: tagBg }]}>
+            <View style={[styles.statusDot, { backgroundColor: vis.accent }]} />
             <Text style={[styles.tagPillText, { color: vis.accent }]}>{vis.tag}</Text>
           </View>
         </View>
@@ -200,7 +169,7 @@ export const UpNextItemCard: React.FC<UpNextItemCardProps> = ({ item: it, onSele
           </Text>
         )}
       </View>
-      <ProtoUiIcon name="chevron-right" size={20} color={colors.muted} />
+      <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
     </TouchableOpacity>
   );
 };
@@ -233,46 +202,46 @@ export const BacklogAccordion: React.FC<BacklogAccordionProps> = ({
         <Text style={[styles.accordionTitle, { color: colors.ink }]}>
           Sem data e concluídas ({items.length})
         </Text>
-        <ProtoUiIcon name={open ? 'expand-less' : 'expand-more'} size={20} color={colors.ink} />
+        <ProtoUiIcon name={open ? 'expand-less' : 'expand-more'} size={20} color={colors.muted} />
       </TouchableOpacity>
       {open && (
-        <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={{ paddingHorizontal: 12, paddingVertical: 4 }}>
-          {items.map((it, idx) => {
+        <View style={{ backgroundColor: colors.bg }}>
+          {items.map((it) => {
             const isDone = it.status === 'completed' || it.status === 'done';
             return (
               <TouchableOpacity
                 key={it.id}
                 onPress={() => onSelect(it)}
-                style={[
-                  styles.backlogRow,
-                  idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
-                  { borderBottomWidth: 0, paddingVertical: 10 },
-                ]}
+                style={[styles.backlogRow, { borderBottomColor: colors.line }]}
               >
                 <TouchableOpacity hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} onPress={() => onToggleDone(it)}>
-                  <ProtoUiIcon name={isDone ? 'check-circle' : 'radio-button-unchecked'} size={19} color={colors.acc} />
+                  <ProtoUiIcon
+                    name={isDone ? 'check-circle' : 'radio-button-unchecked'}
+                    size={19}
+                    color={isDone ? colors.acc : colors.muted}
+                  />
                 </TouchableOpacity>
                 <Text
                   style={[
                     styles.backlogText,
                     {
                       color: colors.ink,
-                      fontWeight: isDone ? '500' : '600',
+                      fontWeight: isDone ? '400' : '500',
                       textDecorationLine: isDone ? 'line-through' : 'none',
-                      opacity: isDone ? 0.72 : 1,
+                      opacity: isDone ? 0.65 : 1,
                     },
                   ]}
                   numberOfLines={1}
                 >
                   {it.title}
                 </Text>
-                <Text style={{ fontSize: 11, fontWeight: '600', color: isDone ? colors.acc : colors.muted }}>
+                <Text style={{ fontSize: 12, fontWeight: '500', color: isDone ? colors.acc : colors.muted }}>
                   {isDone ? 'Reabrir' : 'Editar'}
                 </Text>
               </TouchableOpacity>
             );
           })}
-        </VitoGlassSurface>
+        </View>
       )}
     </>
   );

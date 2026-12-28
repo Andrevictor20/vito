@@ -325,7 +325,11 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({
           taskGroups.map((group, gIdx) => {
             const isCollapsed = !!collapsedBuckets[group.bucket];
             return (
-              <StaggerItem key={`group-${group.bucket}`} index={2 + gIdx} style={styles.groupBlock}>
+              <StaggerItem
+                key={`group-${group.bucket}`}
+                index={2 + gIdx}
+                style={[styles.groupBlock, { marginTop: gIdx === 0 ? 14 : 24 }]}
+              >
                 <TaskGroupHeader
                   bucket={group.bucket}
                   title={group.label}

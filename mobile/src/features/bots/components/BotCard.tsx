@@ -9,7 +9,6 @@ import { Bot, BotPendingApproval, PendingResolutionDecision } from '../types/bot
 import { formatRoutineCategoryPt, formatTimeAgoPt, isAlwaysAskAction } from '../utils/botsHelpers';
 import { extractAppKey } from '../utils/botsNormalizers';
 import { VitoSwitch } from '../../../components/ui/VitoSwitch';
-import { VitoGlassSurface } from '../../../components/glass';
 import { RoutineIconBadge } from './RoutineIconBadge';
 
 export interface BotCardProps {
@@ -44,191 +43,190 @@ export const BotCard: React.FC<BotCardProps> = React.memo(({
   const actionsCount = bot.actions?.length ?? 0;
 
   return (
-    <VitoGlassSurface
-      variant="card"
-      borderRadius={v5Radii.card}
-      style={[styles.cardWrap, { opacity: isActive ? 1 : 0.78 }]}
+    <View
+      style={[
+        styles.cardWrap,
+        {
+          backgroundColor: colors.bg,
+          borderColor: colors.line,
+          opacity: isActive ? 1 : 0.78,
+        },
+      ]}
     >
-    <TouchableOpacity
-      activeOpacity={0.88}
-      onPress={() => onPress(bot)}
-      style={styles.card}
-      accessibilityRole="button"
-      accessibilityLabel={`Rotina ${bot.title}`}
-    >
-      <View style={styles.topRow}>
-        <RoutineIconBadge
-          size={44}
-          icon={bot.icon}
-          color={bot.color}
-          category={bot.category}
-        />
-
-        <View style={styles.infoCol}>
-          <Text style={[styles.title, { color: colors.ink }]} numberOfLines={1}>
-            {bot.title}
-          </Text>
-          <Text style={[styles.meta, { color: colors.muted }]} numberOfLines={1}>
-            {formatRoutineCategoryPt(bot.category)} · {bot.trigger_label || 'Sob demanda'}
-          </Text>
-        </View>
-
-        <View style={styles.switchWrap}>
-          <VitoSwitch
-            value={isActive}
-            onValueChange={() => onToggle(bot)}
+      <TouchableOpacity
+        activeOpacity={0.88}
+        onPress={() => onPress(bot)}
+        style={styles.card}
+        accessibilityRole="button"
+        accessibilityLabel={`Rotina ${bot.title}`}
+      >
+        <View style={styles.topRow}>
+          <RoutineIconBadge
+            size={44}
+            icon={bot.icon}
+            color={bot.color}
+            category={bot.category}
           />
-        </View>
-      </View>
 
-      {!!bot.last_line ? (
-        <View style={[styles.resultPreviewBox, { backgroundColor: colors.surf }]}>
-          <Text style={[styles.resultPreviewText, { color: colors.ink }]} numberOfLines={2}>
+          <View style={styles.infoCol}>
+            <Text style={[styles.title, { color: colors.ink }]} numberOfLines={1}>
+              {bot.title}
+            </Text>
+            <View style={styles.metaRow}>
+              <View
+                style={[
+                  styles.statusDot,
+                  { backgroundColor: isActive ? colors.acc : colors.muted },
+                ]}
+              />
+              <Text style={[styles.meta, { color: colors.muted }]} numberOfLines={1}>
+                {formatRoutineCategoryPt(bot.category)} · {bot.trigger_label || 'Sob demanda'}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.switchWrap}>
+            <VitoSwitch
+              value={isActive}
+              onValueChange={() => onToggle(bot)}
+            />
+          </View>
+        </View>
+
+        {!!bot.last_line ? (
+          <Text style={[styles.resultText, { color: colors.ink }]} numberOfLines={2}>
             {bot.last_line}
           </Text>
-        </View>
-      ) : (
-        <Text style={[styles.goal, { color: colors.muted }]} numberOfLines={2}>
-          {bot.goal}
-        </Text>
-      )}
-
-      {firstPending && (
-        <View
-          style={[
-            styles.pendBox,
-            {
-              backgroundColor: colors.orangeBg,
-            },
-          ]}
-        >
-          <View style={styles.pendHeader}>
-            <ProtoUiIcon name="pan-tool" size={14} color={colors.orange} />
-            <Text style={[styles.pendTitle, { color: colors.ink }]} numberOfLines={1}>
-              {firstPending.title || firstPending.label || 'Aguardando aprovação'}
-            </Text>
-          </View>
-          <Text style={[styles.pendSummary, { color: colors.muted }]} numberOfLines={2}>
-            {firstPending.summary}
+        ) : (
+          <Text style={[styles.goal, { color: colors.muted }]} numberOfLines={2}>
+            {bot.goal}
           </Text>
-          <View style={styles.pendActions}>
-            <TouchableOpacity
-              style={[styles.pendBtn, { backgroundColor: colors.bg, borderColor: colors.line }]}
-              onPress={() => {
-                void hapticFeedback.light();
-                onResolvePending(bot.id, firstPending, 'deny');
-              }}
-              disabled={resolvingId === firstPending.confirmation_id}
-            >
-              <Text style={[styles.pendBtnText, { color: colors.red }]}>Recusar</Text>
-            </TouchableOpacity>
+        )}
 
-            <TouchableOpacity
-              style={[styles.pendBtn, { backgroundColor: colors.ink, borderColor: colors.ink }]}
-              onPress={() => {
-                void hapticFeedback.medium();
-                onResolvePending(bot.id, firstPending, 'allow_once');
-              }}
-              disabled={resolvingId === firstPending.confirmation_id}
-            >
-              <Text style={[styles.pendBtnText, { color: colors.bg }]}>Aprovar</Text>
-            </TouchableOpacity>
-
-            {canAlwaysAllow && (
+        {firstPending && (
+          <View style={[styles.pendBox, { backgroundColor: colors.orangeBg }]}>
+            <View style={styles.pendHeader}>
+              <ProtoUiIcon name="pan-tool" size={14} color={colors.orange} />
+              <Text style={[styles.pendTitle, { color: colors.ink }]} numberOfLines={1}>
+                {firstPending.title || firstPending.label || 'Aguardando aprovação'}
+              </Text>
+            </View>
+            <Text style={[styles.pendSummary, { color: colors.muted }]} numberOfLines={2}>
+              {firstPending.summary}
+            </Text>
+            <View style={styles.pendActions}>
               <TouchableOpacity
-                style={[styles.pendBtn, { backgroundColor: colors.bg, borderColor: colors.line }]}
-                onPress={() => onResolvePending(bot.id, firstPending, 'always_allow')}
+                style={[styles.pendBtn, { backgroundColor: colors.bg }]}
+                onPress={() => {
+                  void hapticFeedback.light();
+                  onResolvePending(bot.id, firstPending, 'deny');
+                }}
                 disabled={resolvingId === firstPending.confirmation_id}
               >
-                <Text style={[styles.pendBtnText, { color: colors.acc }]}>Sempre permitir</Text>
+                <Text style={[styles.pendBtnText, { color: colors.red }]}>Recusar</Text>
               </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.pendBtn, { backgroundColor: colors.ink }]}
+                onPress={() => {
+                  void hapticFeedback.medium();
+                  onResolvePending(bot.id, firstPending, 'allow_once');
+                }}
+                disabled={resolvingId === firstPending.confirmation_id}
+              >
+                <Text style={[styles.pendBtnText, { color: colors.bg }]}>Aprovar</Text>
+              </TouchableOpacity>
+
+              {canAlwaysAllow && (
+                <TouchableOpacity
+                  style={[styles.pendBtn, { backgroundColor: colors.bg }]}
+                  onPress={() => onResolvePending(bot.id, firstPending, 'always_allow')}
+                  disabled={resolvingId === firstPending.confirmation_id}
+                >
+                  <Text style={[styles.pendBtnText, { color: colors.acc }]}>Sempre permitir</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          </View>
+        )}
+
+        {!!(bot.last_structured?.price?.best_display || bot.last_structured?.commute?.leave_at) && (
+          <View style={styles.highlightRow}>
+            {!!bot.last_structured?.price?.best_display && (
+              <View style={[styles.highlightPill, { backgroundColor: colors.greenBg }]}>
+                <ProtoUiIcon name="shopping-bag" size={12} color={colors.acc} />
+                <Text style={[styles.highlightText, { color: colors.acc }]} numberOfLines={1}>
+                  Menor preço: {bot.last_structured.price.best_display}
+                  {bot.last_structured.price.best_store ? ` · ${bot.last_structured.price.best_store}` : ''}
+                </Text>
+              </View>
+            )}
+            {!!bot.last_structured?.commute?.leave_at && (
+              <View style={[styles.highlightPill, { backgroundColor: colors.blueBg }]}>
+                <ProtoUiIcon name="schedule" size={12} color={colors.blue} />
+                <Text style={[styles.highlightText, { color: colors.blue }]} numberOfLines={1}>
+                  Sair às {bot.last_structured.commute.leave_at}
+                </Text>
+              </View>
             )}
           </View>
-        </View>
-      )}
+        )}
 
-      {!!(bot.last_structured?.price?.best_display || bot.last_structured?.commute?.leave_at) && (
-        <View style={styles.highlightRow}>
-          {!!bot.last_structured?.price?.best_display && (
-            <View style={[styles.highlightPill, { backgroundColor: colors.greenBg }]}>
-              <ProtoUiIcon name="shopping-bag" size={12} color={colors.acc} />
-              <Text style={[styles.highlightText, { color: colors.acc }]} numberOfLines={1}>
-                Menor preço: {bot.last_structured.price.best_display}
-                {bot.last_structured.price.best_store ? ` · ${bot.last_structured.price.best_store}` : ''}
-              </Text>
-            </View>
-          )}
-          {!!bot.last_structured?.commute?.leave_at && (
-            <View style={[styles.highlightPill, { backgroundColor: colors.blueBg }]}>
-              <ProtoUiIcon name="schedule" size={12} color={colors.blue} />
-              <Text style={[styles.highlightText, { color: colors.blue }]} numberOfLines={1}>
-                Sair às {bot.last_structured.commute.leave_at}
-              </Text>
-            </View>
-          )}
-        </View>
-      )}
+        <View style={[styles.footer, { borderTopColor: colors.line }]}>
+          <View style={styles.appStack}>
+            {appKeys
+              .filter((k) => k !== 'vito')
+              .slice(0, 3)
+              .map((appKey, idx) => {
+                const meta = APP_CATALOG_META[appKey] ?? {
+                  name: appKey,
+                  color: colors.muted,
+                  short: appKey.slice(0, 2).toUpperCase(),
+                  icon: 'extension',
+                };
+                return (
+                  <View
+                    key={`${appKey}-${idx}`}
+                    style={[styles.channelBadge, { backgroundColor: colors.surfaceContainer }]}
+                  >
+                    <ProtoUiIcon name={meta.icon} size={11} color={meta.color} />
+                    <Text style={[styles.channelBadgeText, { color: colors.ink }]} numberOfLines={1}>
+                      {meta.name}
+                    </Text>
+                  </View>
+                );
+              })}
+            <Text style={[styles.timeAgo, { color: colors.muted }]}>
+              {bot.last_run_at ? `Checado ${formatTimeAgoPt(bot.last_run_at).toLowerCase()}` : 'Aguardando 1ª checagem'}
+            </Text>
+            {bot.quiet && (
+              <View style={[styles.channelBadge, { backgroundColor: colors.surfaceContainer }]}>
+                <ProtoUiIcon name="notifications-off" size={10} color={colors.muted} />
+                <Text style={[styles.channelBadgeText, { color: colors.muted }]}>Silencioso</Text>
+              </View>
+            )}
+          </View>
 
-      <View style={[styles.footer, { borderTopColor: colors.hairline }]}>
-        <View style={styles.appStack}>
-          {appKeys
-            .filter((k) => k !== 'vito')
-            .slice(0, 3)
-            .map((appKey, idx) => {
-              const meta = APP_CATALOG_META[appKey] ?? {
-                name: appKey,
-                color: colors.muted,
-                short: appKey.slice(0, 2).toUpperCase(),
-                icon: 'extension',
-              };
-              return (
-                <View
-                  key={`${appKey}-${idx}`}
-                  style={[
-                    styles.channelBadge,
-                    {
-                      backgroundColor: colors.surf,
-                      borderColor: colors.hairline,
-                      borderWidth: StyleSheet.hairlineWidth,
-                    },
-                  ]}
-                >
-                  <ProtoUiIcon name={meta.icon} size={11} color={meta.color} />
-                  <Text style={[styles.channelBadgeText, { color: colors.ink }]} numberOfLines={1}>
-                    {meta.name}
-                  </Text>
-                </View>
-              );
-            })}
-          <Text style={[styles.timeAgo, { color: colors.muted }]}>
-            {bot.last_run_at ? `Checado ${formatTimeAgoPt(bot.last_run_at).toLowerCase()}` : 'Aguardando 1ª checagem'}
-          </Text>
-          {bot.quiet && (
-            <View style={[styles.channelBadge, { backgroundColor: colors.surf }]}>
-              <ProtoUiIcon name="notifications-off" size={10} color={colors.muted} />
-              <Text style={[styles.channelBadgeText, { color: colors.muted }]}>Silencioso</Text>
-            </View>
-          )}
+          <View style={styles.actionsBadge}>
+            <Text style={[styles.actionsText, { color: colors.muted }]}>
+              {actionsCount} {actionsCount === 1 ? 'ação' : 'ações'}
+            </Text>
+            <ProtoUiIcon name="chevron-right" size={16} color={colors.muted} />
+          </View>
         </View>
-
-        <View style={styles.actionsBadge}>
-          <Text style={[styles.actionsText, { color: colors.muted }]}>
-            {actionsCount} {actionsCount === 1 ? 'ação' : 'ações'}
-          </Text>
-          <ProtoUiIcon name="chevron-right" size={16} color={colors.muted} />
-        </View>
-      </View>
-    </TouchableOpacity>
-    </VitoGlassSurface>
+      </TouchableOpacity>
+    </View>
   );
 });
 
 const styles = StyleSheet.create({
   cardWrap: {
-    marginBottom: 12,
+    marginBottom: 10,
+    borderRadius: v5Radii.card,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   card: {
-    padding: 14,
+    padding: 16,
   },
   topRow: {
     flexDirection: 'row',
@@ -237,44 +235,55 @@ const styles = StyleSheet.create({
   },
   infoCol: {
     flex: 1,
-    gap: 2,
+    gap: 3,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   title: {
+    fontFamily: 'Geist_600SemiBold',
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   meta: {
-    fontSize: 12,
-    fontWeight: '500',
+    fontFamily: 'Geist',
+    fontSize: 12.5,
+    fontWeight: '400',
+    flex: 1,
+    fontVariant: ['tabular-nums'],
   },
   goal: {
+    fontFamily: 'Geist',
     fontSize: 13.5,
     lineHeight: 19,
     marginTop: 10,
   },
-  resultPreviewBox: {
+  resultText: {
+    fontFamily: 'Geist',
+    fontSize: 13.5,
+    lineHeight: 19,
     marginTop: 10,
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-  },
-  resultPreviewText: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '500',
   },
   channelBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    marginLeft: 8,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    gap: 4,
+    marginRight: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
     borderRadius: 999,
   },
   channelBadgeText: {
-    fontSize: 10,
-    fontWeight: '600',
+    fontFamily: 'Geist_500Medium',
+    fontSize: 10.5,
+    fontWeight: '500',
   },
   switchWrap: {
     marginLeft: 4,
@@ -291,12 +300,14 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   pendTitle: {
+    fontFamily: 'Geist_600SemiBold',
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '600',
     flex: 1,
   },
   pendSummary: {
-    fontSize: 12,
+    fontFamily: 'Geist',
+    fontSize: 12.5,
     lineHeight: 17,
   },
   pendActions: {
@@ -307,18 +318,13 @@ const styles = StyleSheet.create({
   },
   pendBtn: {
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 7,
     borderRadius: 999,
-    borderWidth: 1,
   },
   pendBtnText: {
+    fontFamily: 'Geist_500Medium',
     fontSize: 12,
-    fontWeight: '700',
-  },
-  lastLine: {
-    fontSize: 12,
-    marginTop: 10,
-    fontStyle: 'italic',
+    fontWeight: '500',
   },
   highlightRow: {
     flexDirection: 'row',
@@ -335,37 +341,31 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   highlightText: {
+    fontFamily: 'Geist_500Medium',
     fontSize: 11.5,
-    fontWeight: '700',
+    fontWeight: '500',
+    fontVariant: ['tabular-nums'],
   },
   footer: {
-    marginTop: 10,
+    marginTop: 12,
     paddingTop: 10,
     borderTopWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
   },
   appStack: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  appBadge: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  appBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 9,
-    fontWeight: '800',
+    flex: 1,
+    flexWrap: 'wrap',
+    gap: 2,
   },
   timeAgo: {
-    fontSize: 11,
-    marginLeft: 8,
+    fontFamily: 'Geist',
+    fontSize: 11.5,
+    fontVariant: ['tabular-nums'],
   },
   actionsBadge: {
     flexDirection: 'row',
@@ -373,7 +373,9 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   actionsText: {
+    fontFamily: 'Geist_500Medium',
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '500',
+    fontVariant: ['tabular-nums'],
   },
 });

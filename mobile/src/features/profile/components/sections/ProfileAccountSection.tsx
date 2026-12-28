@@ -1,9 +1,7 @@
 import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
-import { VitoGlassSurface } from '../../../../components/glass';
 import { useTheme } from '../../../../context/ThemeContext';
-import { v5Radii } from '../../../../theme/tokens';
 import { StaggerItem } from '../../../../theme/vitoMotion';
 import { navigateToStore } from '../../../../navigation/screensNav';
 import { profileStyles as styles } from '../../screens/ProfileScreen.styles';
@@ -31,13 +29,13 @@ export const ProfileAccountSection: React.FC<ProfileAccountSectionProps> = ({
     <>
       <StaggerItem index={6}>
         <Text style={[styles.lbl, { color: colors.muted }]}>Conta e configurações</Text>
-        <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.lst}>
+        <View style={[styles.lst, { backgroundColor: colors.surfaceContainerLow }]}>
           {items.map((item, idx) => (
             <React.Fragment key={item.page}>
               {idx > 0 && <View style={[styles.divider, { backgroundColor: colors.line }]} />}
-              <TouchableOpacity style={styles.li} onPress={() => navigateToStore(item.page)}>
-                <View style={[styles.liIconBox, { backgroundColor: colors.bg }]}>
-                  <ProtoUiIcon name={item.icon} size={18} color={colors.ink} />
+              <TouchableOpacity style={styles.li} onPress={() => navigateToStore(item.page)} activeOpacity={0.7}>
+                <View style={styles.liIconSlot}>
+                  <ProtoUiIcon name={item.icon} size={19} color={colors.muted} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.liTitle, { color: colors.ink }]}>{item.title}</Text>
@@ -47,7 +45,7 @@ export const ProfileAccountSection: React.FC<ProfileAccountSectionProps> = ({
               </TouchableOpacity>
             </React.Fragment>
           ))}
-        </VitoGlassSurface>
+        </View>
       </StaggerItem>
 
       <StaggerItem index={7}>

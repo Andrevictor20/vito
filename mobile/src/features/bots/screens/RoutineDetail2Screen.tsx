@@ -11,6 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../../../context/ThemeContext';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { ApiClient } from '../../../services/api/client';
+import { VitoOrgControl } from '../../../components/ui/VitoOrgControl';
 import { RoutineAdjustSheet } from '../components/RoutineAdjustSheet';
 import { RoutineConfigTab } from '../components/RoutineConfigTab';
 import { RoutineOverviewTab } from '../components/RoutineOverviewTab';
@@ -87,6 +88,12 @@ export function RoutineDetail2Screen({
                 },
               ]}
             >
+              <View
+                style={[
+                  styles.statusDot,
+                  { backgroundColor: data.routine.enabled ? colors.acc : colors.muted },
+                ]}
+              />
               <Text
                 style={[
                   styles.statusText,
@@ -102,36 +109,16 @@ export function RoutineDetail2Screen({
             </View>
           </View>
 
-          <View style={[styles.segmentWrap, { backgroundColor: colors.line }]}>
-            <TouchableOpacity
-              style={[styles.segmentBtn, tab === 'overview' && { backgroundColor: colors.bg }]}
-              onPress={() => setTab('overview')}
-            >
-              <Text
-                style={[
-                  styles.segmentText,
-                  { color: tab === 'overview' ? colors.ink : colors.muted },
-                  tab === 'overview' && styles.segmentTextActive,
-                ]}
-              >
-                Visão geral
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.segmentBtn, tab === 'config' && { backgroundColor: colors.bg }]}
-              onPress={() => setTab('config')}
-            >
-              <Text
-                style={[
-                  styles.segmentText,
-                  { color: tab === 'config' ? colors.ink : colors.muted },
-                  tab === 'config' && styles.segmentTextActive,
-                ]}
-              >
-                Configurar
-              </Text>
-            </TouchableOpacity>
-          </View>
+          <VitoOrgControl<'overview' | 'config'>
+            variant="segmented"
+            value={tab}
+            onChange={setTab}
+            options={[
+              { key: 'overview', label: 'Visão geral' },
+              { key: 'config', label: 'Configurar' },
+            ]}
+            style={styles.segmentWrap}
+          />
 
           <ScrollView contentContainerStyle={styles.scrollContent}>
             {tab === 'overview' ? (
@@ -164,7 +151,7 @@ export function RoutineDetail2Screen({
           </ScrollView>
 
           <TouchableOpacity
-            style={[styles.bottomBar, { backgroundColor: colors.bg, borderColor: colors.line }]}
+            style={[styles.bottomBar, { backgroundColor: colors.surfaceContainer }]}
             onPress={() => setSheetOpen(true)}
             accessibilityRole="button"
           >
@@ -198,24 +185,22 @@ const styles = StyleSheet.create({
   backBtn: { padding: 4, marginLeft: -4 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   titleBlock: { paddingHorizontal: 16, paddingTop: 8, gap: 6 },
-  title: { fontSize: 22, fontWeight: '700' },
+  title: { fontFamily: 'Geist_600SemiBold', fontSize: 22, fontWeight: '600' },
   statusBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     alignSelf: 'flex-start',
     borderRadius: 999,
     paddingHorizontal: 10,
-    paddingVertical: 3,
+    paddingVertical: 4,
   },
-  statusText: { fontSize: 12, fontWeight: '600' },
+  statusDot: { width: 6, height: 6, borderRadius: 3 },
+  statusText: { fontFamily: 'Geist_500Medium', fontSize: 12, fontWeight: '500' },
   segmentWrap: {
-    flexDirection: 'row',
     marginHorizontal: 16,
     marginVertical: 14,
-    borderRadius: 999,
-    padding: 3,
   },
-  segmentBtn: { flex: 1, paddingVertical: 8, borderRadius: 999, alignItems: 'center' },
-  segmentText: { fontSize: 14, fontWeight: '500' },
-  segmentTextActive: { fontWeight: '600' },
   scrollContent: { paddingHorizontal: 16, paddingBottom: 24 },
   bottomBar: {
     flexDirection: 'row',
@@ -224,12 +209,11 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginBottom: 10,
     borderRadius: 999,
-    borderWidth: 1,
     paddingLeft: 16,
     paddingRight: 6,
     paddingVertical: 6,
   },
-  bottomPlaceholder: { fontSize: 14 },
+  bottomPlaceholder: { fontFamily: 'Geist', fontSize: 14 },
   micBadge: {
     width: 34,
     height: 34,

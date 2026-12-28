@@ -2,9 +2,7 @@ import React from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { ProtoUiIcon } from '../../icons/ProtoUiIcons';
 import { Header, HeaderRoundButton } from '../../components/common/Header';
-import { VitoGlassSurface } from '../../components/glass';
 import { useTheme } from '../../context/ThemeContext';
-import { v5Radii } from '../../theme/tokens';
 import { hapticFeedback } from '../../theme/motion';
 import { getCenteredContentStyle, useResponsiveLayout } from '../../utils/device/responsiveLayout';
 import { chatPromptBus } from '../../services/dataSync';
@@ -120,9 +118,9 @@ export const PlansTabView: React.FC = () => {
         />
 
         {p.loading && !p.overview ? (
-          <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.loadingCard}>
+          <View style={styles.loadingCard}>
             <ActivityIndicator size="small" color={colors.ink} />
-          </VitoGlassSurface>
+          </View>
         ) : (
           <>
             {p.staleTop && (
@@ -134,9 +132,9 @@ export const PlansTabView: React.FC = () => {
 
             <Text style={[styles.sectionTitle, { color: colors.ink }]}>Hoje, {selectedDayNum}</Text>
             {p.todayItems.length === 0 ? (
-              <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.emptyCard}>
+              <View style={[styles.emptyCard, { borderBottomColor: colors.line }]}>
                 <Text style={[styles.mutedText, { color: colors.muted }]}>Sem compromissos pendentes para este dia.</Text>
-              </VitoGlassSurface>
+              </View>
             ) : (
               p.todayItems.map((it) => (
                 <TodayItemCard
@@ -148,9 +146,9 @@ export const PlansTabView: React.FC = () => {
               ))
             )}
 
-            <Text style={[styles.sectionTitle, { color: colors.ink, marginTop: 6 }]}>Em seguida</Text>
+            <Text style={[styles.sectionTitle, { color: colors.ink, marginTop: 28 }]}>Em seguida</Text>
             {p.upNextItems.length === 0 ? (
-              <Text style={[styles.mutedText, { color: colors.muted, paddingHorizontal: 4 }]}>
+              <Text style={[styles.mutedText, { color: colors.muted, paddingVertical: 8 }]}>
                 Nada agendado para os próximos dias.
               </Text>
             ) : (

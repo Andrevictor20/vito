@@ -11,6 +11,20 @@ export const floatingTabBarStyles = StyleSheet.create({
     justifyContent: 'flex-end',
     zIndex: 99,
   },
+  dockRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  chatFab: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+  },
   dockPill: {
     position: 'relative',
     flexDirection: 'row',

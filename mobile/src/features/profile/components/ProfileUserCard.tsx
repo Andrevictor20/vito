@@ -1,8 +1,6 @@
 import React from 'react';
 import { StyleSheet, View, Text, TouchableOpacity } from 'react-native';
-import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
-import { VitoGlassSurface } from '../../../components/glass';
-import { tokens, v5Radii } from '../../../theme/tokens';
+import { tokens, v6Radii } from '../../../theme/tokens';
 import { useTheme } from '../../../context/ThemeContext';
 import { formatPhoneNumber } from '../../../utils/formatting/phoneFormat';
 
@@ -29,23 +27,20 @@ export const ProfileUserCard: React.FC<ProfileUserCardProps> = ({
     .join('')
     .toUpperCase() || 'U';
 
+  const hasPhone = Boolean(phone && phone.trim());
+
   return (
-    <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.pf}>
-      {/* Avatar circular (.av) */}
+    <View style={[styles.pf, { backgroundColor: colors.surfaceContainerLow }]}>
       <View style={[styles.av, { backgroundColor: colors.ink }]}>
         <Text style={[styles.avText, { color: colors.bg }]}>
           {initials || 'U'}
         </Text>
       </View>
 
-      {/* Info do Usuário */}
       <View style={styles.infoCol}>
-        <View style={styles.nameRow}>
-          <Text style={[styles.name, { color: colors.ink }]} numberOfLines={1}>
-            {name}
-          </Text>
-          <ProtoUiIcon name="check-circle" size={18} color={colors.blue} />
-        </View>
+        <Text style={[styles.name, { color: colors.ink }]} numberOfLines={1}>
+          {name}
+        </Text>
 
         <Text style={[styles.email, { color: colors.muted }]} numberOfLines={1}>
           {email}
@@ -53,19 +48,27 @@ export const ProfileUserCard: React.FC<ProfileUserCardProps> = ({
 
         {onEditPhone ? (
           <TouchableOpacity
-            style={[styles.phn, { backgroundColor: colors.greenBg }]}
+            style={[
+              styles.phn,
+              { backgroundColor: hasPhone ? colors.greenBg : colors.surfaceContainerHigh },
+            ]}
             onPress={onEditPhone}
             activeOpacity={0.7}
             accessibilityLabel="Editar ou confirmar telefone"
           >
-            <ProtoUiIcon name="verified-user" size={13} color={colors.acc} />
-            <Text style={[styles.phnText, { color: colors.acc }]}>
-              {phone ? formatPhoneNumber(phone) : '+ Confirmar telefone'}
+            <View
+              style={[
+                styles.statusDot,
+                { backgroundColor: hasPhone ? colors.acc : colors.muted },
+              ]}
+            />
+            <Text style={[styles.phnText, { color: hasPhone ? colors.acc : colors.muted }]}>
+              {hasPhone ? formatPhoneNumber(phone as string) : 'Confirmar telefone'}
             </Text>
           </TouchableOpacity>
         ) : null}
       </View>
-    </VitoGlassSurface>
+    </View>
   );
 };
 
@@ -74,20 +77,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
-    borderRadius: 24,
-    padding: 16,
-    marginTop: 6,
-    marginBottom: 8,
+    borderRadius: v6Radii.lg,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
   },
   av: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
   },
   avText: {
-    fontSize: 13.5,
+    fontSize: 15,
     fontFamily: 'Geist_600SemiBold',
     fontWeight: '600',
   },
@@ -114,16 +116,21 @@ const styles = StyleSheet.create({
   phn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
     alignSelf: 'flex-start',
     marginTop: 8,
-    borderRadius: 10,
-    paddingVertical: 3,
-    paddingHorizontal: 9,
+    borderRadius: v6Radii.pill,
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   phnText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '500',
     fontFamily: tokens.typography.family.medium,
   },
 });

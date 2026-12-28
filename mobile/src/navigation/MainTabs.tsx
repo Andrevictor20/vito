@@ -21,6 +21,7 @@ import { notificationsInboxStore } from '../features/notifications/services/noti
 import { chatPromptBus, dataSync, pagerSwipeLockBus, tabNavigationBus } from '../services/dataSync';
 import { ChatScreenRef } from '../features/chat/screens/ChatScreen';
 import { FinanceLensScreen } from '../features/finance/screens/FinanceLensScreen';
+import { ProfileScreen } from '../features/profile/screens/ProfileScreen';
 import { hapticFeedback } from '../theme/motion';
 import {
   VfxCelebrationOverlay,
@@ -199,9 +200,9 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
   }, []);
 
   const handleOpenProfile = useCallback(() => {
-    if (tryNavigateStackRoute('profile')) return;
-    setOverlaySubScreen('profile');
-  }, []);
+    hapticFeedback.selection();
+    handleSelectTab('profile');
+  }, [handleSelectTab]);
 
   const handlePageSelected = useCallback(
     (position: number) => {
@@ -376,7 +377,7 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
             fallbackTitle="Algo deu errado nesta aba"
             fallbackMessage="Você pode tentar recarregar apenas esta aba ou continuar usando as outras normalmente."
           >
-            <FinanceLensScreen />
+            <BotsTabScreen onSubViewChange={setInTriggersSubView} />
           </ErrorBoundary>
         </View>
 
@@ -385,7 +386,21 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
             fallbackTitle="Algo deu errado nesta aba"
             fallbackMessage="Você pode tentar recarregar apenas esta aba ou continuar usando as outras normalmente."
           >
-            <BotsTabScreen onSubViewChange={setInTriggersSubView} />
+            <FinanceLensScreen />
+          </ErrorBoundary>
+        </View>
+
+        <View key="4" style={[styles.pageWrapper, { width: containerWidth }]} collapsable={false}>
+          <ErrorBoundary
+            fallbackTitle="Algo deu errado nesta aba"
+            fallbackMessage="Você pode tentar recarregar apenas esta aba ou continuar usando as outras normalmente."
+          >
+            <ProfileScreen
+              refreshing={home.refreshing}
+              onRefresh={home.onRefresh}
+              onDataChanged={home.loadData}
+              showBackHeader={false}
+            />
           </ErrorBoundary>
         </View>
       </AdaptivePager>

@@ -18,6 +18,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
+import { MascotVectorRig } from '../mascot/MascotVectorRig';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import { getFloatingSurfaceShadow } from '../../theme/surfaces';
@@ -30,18 +31,21 @@ import type { MainTabType } from '../../utils/navigation/pagerNavigation';
 import { floatingTabBarStyles as styles } from './FloatingTabBar.styles';
 import { useDockIndicator } from './useDockIndicator';
 
-export type DockTabType = 'chat' | 'calendar' | 'finance' | 'triggers';
+export type DockTabType = 'chat' | 'calendar' | 'triggers' | 'finance' | 'profile';
 
 export const DOCK_TABS: readonly {
   id: DockTabType;
   label: string;
   accessibilityLabel: string;
 }[] = [
-  { id: 'chat', label: 'Vito', accessibilityLabel: 'Aba Vito' },
+  { id: 'chat', label: 'Vito', accessibilityLabel: 'Chat com o Vito' },
   { id: 'calendar', label: 'Planos', accessibilityLabel: 'Aba Planos' },
-  { id: 'finance', label: 'Finanças', accessibilityLabel: 'Aba Finanças' },
   { id: 'triggers', label: 'Rotinas', accessibilityLabel: 'Aba Rotinas' },
+  { id: 'finance', label: 'Finanças', accessibilityLabel: 'Aba Finanças' },
+  { id: 'profile', label: 'Você', accessibilityLabel: 'Aba Você' },
 ] as const;
+
+const CAPSULE_TABS = DOCK_TABS.filter((tab) => tab.id !== 'chat');
 
 interface FloatingTabBarProps {
   activeTab: MainTabType;
@@ -102,6 +106,18 @@ const DockSvgIcon: React.FC<{ id: DockTabType; color: string }> = ({ id, color }
             strokeWidth={2.1}
             strokeLinecap="round"
             strokeLinejoin="round"
+          />
+        </Svg>
+      );
+    case 'profile':
+      return (
+        <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+          <Circle cx={12} cy={8} r={3.6} stroke={color} strokeWidth={2.1} />
+          <Path
+            d="M5 19.5c0-3.2 3.1-5.5 7-5.5s7 2.3 7 5.5"
+            stroke={color}
+            strokeWidth={2.1}
+            strokeLinecap="round"
           />
         </Svg>
       );
@@ -286,9 +302,9 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
   const slide = useSharedValue(visible ? 1 : 0);
   const fade = useSharedValue(visible ? 1 : 0);
 
-  // Pílula deslizante do item ativo na navbar (Reanimated 4 UI thread spring + drag sync)
+  // Pílula deslizante dos 4 destinos da cápsula (Dock 4+1 DS v6)
   const { handleMeasureTab, indicatorStyle } = useDockIndicator(
-    DOCK_TABS,
+    CAPSULE_TABS,
     activeTab,
     pagerProgress,
     reduceMotion,
@@ -345,52 +361,76 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
     >
       <ScrollEdgeFade edge="bottom" size={64} maxOpacity={0.35} />
 
-      <VitoGlassSurface
-        variant="dock"
-        borderRadius={v5Radii.dock}
-        accessibilityRole="tablist"
-        style={[
-          styles.dockPill,
-          { maxWidth: layout.dockMaxWidth, paddingHorizontal: layout.isCompact ? 6 : 8, gap: layout.isCompact ? 2 : 6 },
-          getFloatingSurfaceShadow(isDark),
-          Platform.OS === 'android'
-            ? { elevation: isDark ? 4 : 3 }
-            : {
-                shadowOffset: { width: 0, height: isDark ? 12 : 10 },
-                shadowOpacity: isDark ? 0.55 : 0.12,
-                shadowRadius: isDark ? 34 : 30,
-              },
-        ]}
-      >
-        {/** Indicador deslizante ativo (iOS/Web; no Android a pílula ativa fica direta no botão para zero ghost text/reflow) */}
-        {Platform.OS !== 'android' ? (
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              styles.slidingIndicator,
-              {
-                backgroundColor: colors.ink,
-                borderTopWidth: 1,
-                borderTopColor: colors.glassRimTop,
-              },
-              indicatorStyle,
-            ]}
+      <Animated.View style={styles.dockRow}>
+        <VitoGlassSurface
+          variant="dock"
+          borderRadius={v5Radii.dock}
+          accessibilityRole="tablist"
+          style={[
+            styles.dockPill,
+            { maxWidth: layout.dockMaxWidth - 68, paddingHorizontal: layout.isCompact ? 5 : 7, gap: layout.isCompact ? 2 : 4 },
+            getFloatingSurfaceShadow(isDark),
+            Platform.OS === 'android'
+              ? { elevation: isDark ? 4 : 3 }
+              : {
+                  shadowOffset: { width: 0, height: isDark ? 12 : 10 },
+                  shadowOpacity: isDark ? 0.55 : 0.12,
+                  shadowRadius: isDark ? 34 : 30,
+                },
+          ]}
+        >
+          {Platform.OS !== 'android' && activeTab !== 'chat' ? (
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                styles.slidingIndicator,
+                {
+                  backgroundColor: colors.ink,
+                  borderTopWidth: 1,
+                  borderTopColor: colors.glassRimTop,
+                },
+                indicatorStyle,
+              ]}
+            />
+          ) : null}
+          {CAPSULE_TABS.map((tab) => (
+            <DockTabButton
+              key={tab.id}
+              tab={tab}
+              isActive={activeTab === tab.id}
+              onPress={() => handleTabPress(tab.id)}
+              onMeasure={handleMeasureTab}
+              bg={colors.bg}
+              ink={colors.ink}
+              muted={colors.muted}
+              reduceMotion={reduceMotion}
+            />
+          ))}
+        </VitoGlassSurface>
+
+        <Pressable
+          onPress={() => handleTabPress('chat')}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: activeTab === 'chat' }}
+          accessibilityLabel="Chat com o Vito"
+          style={({ pressed }) => [
+            styles.chatFab,
+            getFloatingSurfaceShadow(isDark),
+            {
+              backgroundColor: activeTab === 'chat' ? colors.ink : colors.surfaceContainerHigh,
+              borderColor: activeTab === 'chat' ? colors.ink : colors.line,
+              transform: [{ scale: pressed ? 0.92 : 1 }],
+              elevation: isDark ? 5 : 4,
+            },
+          ]}
+        >
+          <MascotVectorRig
+            size={36}
+            animated={activeTab !== 'chat'}
+            darkStage={activeTab === 'chat' ? !isDark : isDark}
           />
-        ) : null}
-        {DOCK_TABS.map((tab) => (
-          <DockTabButton
-            key={tab.id}
-            tab={tab}
-            isActive={activeTab === tab.id}
-            onPress={() => handleTabPress(tab.id)}
-            onMeasure={handleMeasureTab}
-            bg={colors.bg}
-            ink={colors.ink}
-            muted={colors.muted}
-            reduceMotion={reduceMotion}
-          />
-        ))}
-      </VitoGlassSurface>
+        </Pressable>
+      </Animated.View>
     </Animated.View>
   );
 };

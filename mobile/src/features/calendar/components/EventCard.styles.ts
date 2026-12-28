@@ -2,21 +2,22 @@ import { StyleSheet } from 'react-native';
 import { tokens } from '../../../theme/tokens';
 
 export const styles = StyleSheet.create({
-  // .allday: pill de dia inteiro
+  // .allday: linha flat de dia inteiro (DS v6)
   allDayPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: 14,
+    gap: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 0,
+    borderRadius: 0,
     borderWidth: 0,
-    marginBottom: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginBottom: 0,
   },
   allDayText: {
     flex: 1,
-    fontSize: 13,
-    fontFamily: tokens.typography.family.semibold,
+    fontSize: 14,
+    fontFamily: tokens.typography.family.medium,
   },
   allDayDelete: {
     padding: 2,
@@ -25,38 +26,43 @@ export const styles = StyleSheet.create({
     padding: 2,
   },
 
-  // .ev: container de evento com coluna horária
+  // .ev: linha flat de evento com coluna horária (DS v6)
   evRow: {
     flexDirection: 'row',
-    alignItems: 'stretch',
-    gap: 10,
-    marginBottom: 8,
+    alignItems: 'center',
+    gap: 14,
+    paddingVertical: 13,
+    paddingHorizontal: 0,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginBottom: 0,
   },
   tmCol: {
-    width: 42,
+    width: 44,
     alignItems: 'flex-end',
-    paddingTop: 11,
+    paddingTop: 0,
     flexShrink: 0,
   },
   tmStart: {
     fontSize: 12.5,
-    fontFamily: tokens.typography.family.semibold,
-    lineHeight: 15,
+    fontFamily: tokens.typography.family.medium,
+    lineHeight: 16,
+    fontVariant: ['tabular-nums'],
   },
   tmEnd: {
     fontSize: 11.5,
-    fontFamily: tokens.typography.family.medium,
-    lineHeight: 14,
+    fontFamily: tokens.typography.family.regular,
+    lineHeight: 15,
     marginTop: 1,
+    fontVariant: ['tabular-nums'],
   },
 
-  // .evc: card de evento (.evc v5 sem borda, raio 20)
+  // .evc: conteúdo flat do evento (sem card nem borda lateral)
   evcCard: {
     flex: 1,
     minWidth: 0,
-    borderRadius: 20,
-    paddingVertical: 13,
-    paddingHorizontal: 15,
+    borderRadius: 0,
+    paddingVertical: 0,
+    paddingHorizontal: 0,
     borderLeftWidth: 0,
     borderWidth: 0,
     flexDirection: 'row',
@@ -68,19 +74,28 @@ export const styles = StyleSheet.create({
     minWidth: 0,
   },
   evcTitle: {
-    fontSize: 16,
-    fontFamily: tokens.typography.family.semibold,
+    fontSize: 15.5,
+    fontFamily: tokens.typography.family.medium,
     lineHeight: 21,
   },
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 6,
     marginTop: 4,
     flexWrap: 'wrap',
   },
-  metaCat: { fontSize: 12, fontFamily: tokens.typography.family.semibold },
-  metaText: { fontSize: 12, fontFamily: tokens.typography.family.regular },
+  metaDot: { width: 6, height: 6, borderRadius: 3, flexShrink: 0 },
+  catBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  metaCat: { fontSize: 11, fontFamily: tokens.typography.family.medium },
+  metaText: { fontSize: 12, fontFamily: tokens.typography.family.regular, fontVariant: ['tabular-nums'] },
   inlineMeta: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   evcActions: {
     marginLeft: 8,
@@ -95,31 +110,33 @@ export const styles = StyleSheet.create({
   deleteBtn: { padding: 3 },
   deleteBtnSmall: { padding: 2 },
 
-  // .next: linha de próximo evento
+  // .next: linha flat de próximo evento (DS v6)
   nextRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingVertical: 10,
-    borderTopWidth: 1,
+    paddingVertical: 13,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   dbBadge: {
     width: 42,
-    height: 46,
-    borderRadius: 12,
+    height: 44,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
   },
   dbDay: {
-    fontFamily: tokens.typography.family.montserratBold,
-    fontSize: 17,
-    lineHeight: 19,
+    fontFamily: tokens.typography.family.semibold,
+    fontSize: 15,
+    lineHeight: 18,
+    fontVariant: ['tabular-nums'],
   },
   dbMonth: {
-    fontFamily: tokens.typography.family.semibold,
-    fontSize: 10,
-    letterSpacing: 0.5,
+    fontFamily: tokens.typography.family.medium,
+    fontSize: 10.5,
+    letterSpacing: 0,
+    textTransform: 'none',
     marginTop: 1,
   },
   nextTextCol: {
@@ -128,6 +145,6 @@ export const styles = StyleSheet.create({
   },
   nextTitle: {
     fontSize: 15,
-    fontFamily: tokens.typography.family.semibold,
+    fontFamily: tokens.typography.family.medium,
   },
 });

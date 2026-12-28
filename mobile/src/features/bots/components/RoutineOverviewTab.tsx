@@ -39,6 +39,28 @@ function outcomeLabel(outcome: RoutineRun['outcome']): string {
   }
 }
 
+function outcomeDotColor(
+  outcome: RoutineRun['outcome'],
+  colors: ReturnType<typeof useTheme>['colors'],
+): string {
+  switch (outcome) {
+    case 'alert_sent':
+      return colors.acc;
+    case 'approval_requested':
+      return colors.orange;
+    case 'no_change':
+    case 'baseline_created':
+      return colors.blue;
+    case 'stale_data':
+    case 'budget_capped':
+    case 'deferred_busy':
+    case 'skipped_window':
+      return colors.muted;
+    default:
+      return colors.red;
+  }
+}
+
 export function RoutineOverviewTab({
   runs,
   budgetSummaryPt,
@@ -65,7 +87,7 @@ export function RoutineOverviewTab({
 
   return (
     <View style={styles.container}>
-      <View style={[styles.chartCard, { backgroundColor: colors.bg, borderColor: colors.line }]}>
+      <View style={[styles.chartCard, { backgroundColor: colors.bg }]}>
         <View style={styles.chartHeader}>
           <Text style={[styles.chartTitle, { color: colors.ink }]}>Acompanhamento</Text>
           {targetLabel ? <Text style={[styles.targetText, { color: colors.accents.emeraldText }]}>Meta: {targetLabel}</Text> : null}
@@ -85,7 +107,7 @@ export function RoutineOverviewTab({
                           styles.barFill,
                           {
                             height: `${hPct}%`,
-                            backgroundColor: hit ? colors.acc : colors.line,
+                            backgroundColor: hit ? colors.acc : colors.surfaceContainerHigh,
                           },
                         ]}
                       />
@@ -102,15 +124,34 @@ export function RoutineOverviewTab({
         <Text style={[styles.budgetText, { color: colors.muted }]}>{budgetSummaryPt}</Text>
       </View>
 
-      <View style={[styles.historyCard, { backgroundColor: colors.bg, borderColor: colors.line }]}>
+      <View style={[styles.historyCard, { backgroundColor: colors.bg }]}>
         <Text style={[styles.sectionTitle, { color: colors.ink }]}>Execuções recentes</Text>
         {runs.length === 0 ? (
           <Text style={[styles.empty, { color: colors.muted }]}>Nenhuma execução registrada ainda.</Text>
         ) : (
-          runs.map((run) => (
-            <View key={run.id} style={[styles.runRow, { borderBottomColor: colors.line }]}>
+          runs.map((run, idx) => (
+            <View
+              key={run.id}
+              style={[
+                styles.runRow,
+                idx < runs.length - 1 && {
+                  borderBottomColor: colors.line,
+                  borderBottomWidth: StyleSheet.hairlineWidth,
+                },
+              ]}
+            >
               <View style={styles.runLeft}>
-                <Text style={[styles.runOutcome, { color: colors.ink }]}>{outcomeLabel(run.outcome)}</Text>
+                <View style={styles.runOutcomeRow}>
+                  <View
+                    style={[
+                      styles.runDot,
+                      { backgroundColor: outcomeDotColor(run.outcome, colors) },
+                    ]}
+                  />
+                  <Text style={[styles.runOutcome, { color: colors.ink }]}>
+                    {outcomeLabel(run.outcome)}
+                  </Text>
+                </View>
                 <Text style={[styles.runSummary, { color: colors.muted }]} numberOfLines={2}>
                   {run.summary}
                 </Text>
@@ -132,13 +173,12 @@ export function RoutineOverviewTab({
 const styles = StyleSheet.create({
   container: { gap: 12 },
   chartCard: {
-    borderRadius: 18,
+    borderRadius: 20,
     padding: 16,
-    borderWidth: 1,
   },
   chartHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  chartTitle: { fontSize: 15, fontWeight: '600' },
-  targetText: { fontSize: 12, fontWeight: '600' },
+  chartTitle: { fontFamily: 'Geist_600SemiBold', fontSize: 15, fontWeight: '600' },
+  targetText: { fontFamily: 'Geist_500Medium', fontSize: 12, fontWeight: '500', fontVariant: ['tabular-nums'] },
   chartArea: { height: 112, marginVertical: 14, justifyContent: 'flex-end', position: 'relative' },
   targetLine: {
     position: 'absolute',
@@ -152,24 +192,24 @@ const styles = StyleSheet.create({
   barCol: { flex: 1, alignItems: 'center', height: '100%', justifyContent: 'flex-end' },
   barTrack: { flex: 1, width: '70%', justifyContent: 'flex-end' },
   barFill: { width: '100%', borderRadius: 4 },
-  barLabel: { fontSize: 10, marginTop: 4 },
-  budgetText: { fontSize: 13 },
+  barLabel: { fontFamily: 'Geist', fontSize: 10, marginTop: 4, fontVariant: ['tabular-nums'] },
+  budgetText: { fontFamily: 'Geist', fontSize: 13, fontVariant: ['tabular-nums'] },
   historyCard: {
-    borderRadius: 18,
+    borderRadius: 20,
     padding: 16,
-    borderWidth: 1,
   },
-  sectionTitle: { fontSize: 15, fontWeight: '600', marginBottom: 8 },
-  empty: { fontSize: 13, paddingVertical: 8 },
+  sectionTitle: { fontFamily: 'Geist_600SemiBold', fontSize: 15, fontWeight: '600', marginBottom: 4 },
+  empty: { fontFamily: 'Geist', fontSize: 13, paddingVertical: 8 },
   runRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingVertical: 10,
-    borderBottomWidth: 1,
+    paddingVertical: 12,
     gap: 10,
   },
   runLeft: { flex: 1 },
-  runOutcome: { fontSize: 14, fontWeight: '600' },
-  runSummary: { fontSize: 12, marginTop: 2 },
-  runTime: { fontSize: 12 },
+  runOutcomeRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  runDot: { width: 6, height: 6, borderRadius: 3 },
+  runOutcome: { fontFamily: 'Geist_500Medium', fontSize: 14, fontWeight: '500' },
+  runSummary: { fontFamily: 'Geist', fontSize: 12.5, marginTop: 2, paddingLeft: 12 },
+  runTime: { fontFamily: 'Geist', fontSize: 12, fontVariant: ['tabular-nums'] },
 });

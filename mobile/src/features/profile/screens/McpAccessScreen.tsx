@@ -11,11 +11,12 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { HeaderRoundButton, SubScreenHeader } from '../../../components/common/Header';
-import { AmbientGlassWash, VitoGlassSurface } from '../../../components/glass';
+import { AmbientGlassWash } from '../../../components/glass';
 import { useTheme } from '../../../context/ThemeContext';
 import { api } from '../../../services/api';
 import { getCenteredContentStyle, useResponsiveLayout } from '../../../utils/device/responsiveLayout';
 import { hapticFeedback } from '../../../theme/motion';
+import { v6Radii } from '../../../theme/tokens';
 
 interface McpConnectionItem {
   id: string;
@@ -113,14 +114,14 @@ export const McpAccessScreen: React.FC = () => {
         contentContainerStyle={[styles.scroll, getCenteredContentStyle(layout)]}
         showsVerticalScrollIndicator={false}
       >
-        <VitoGlassSurface style={[styles.card, { borderColor: colors.line }]}>
+        <View style={[styles.card, { backgroundColor: colors.surfaceContainerLow }]}>
           <Text style={[styles.sectionTitle, { color: colors.ink }]}>
             Conectar ao Antigravity, Cursor ou Claude
           </Text>
           <Text style={[styles.caption, { color: colors.muted }]}>
             Cole este trecho na configuração MCP do seu agente. A autenticação usa OAuth 2.1 + PKCE no navegador (zero token manual).
           </Text>
-          <View style={[styles.codeBox, { backgroundColor: colors.surf, borderColor: colors.line }]}>
+          <View style={[styles.codeBox, { backgroundColor: colors.surfaceContainerHigh }]}>
             <Text style={[styles.codeText, { color: colors.ink }]} selectable>
               {configSnippet}
             </Text>
@@ -132,48 +133,53 @@ export const McpAccessScreen: React.FC = () => {
           >
             <Text style={[styles.primaryBtnText, { color: colors.bg }]}>Copiar configuração</Text>
           </TouchableOpacity>
-        </VitoGlassSurface>
+        </View>
 
         <Text style={[styles.listHeading, { color: colors.muted }]}>
-          AGENTES AUTORIZADOS ({items.length})
+          Agentes autorizados ({items.length})
         </Text>
 
         {loading ? (
           <ActivityIndicator style={{ marginTop: 24 }} color={colors.ink} />
         ) : items.length === 0 ? (
-          <VitoGlassSurface style={[styles.card, { borderColor: colors.line }]}>
+          <View style={[styles.card, { backgroundColor: colors.surfaceContainerLow }]}>
             <Text style={[styles.caption, { color: colors.muted }]}>
               Nenhum agente conectado ainda. Adicione a URL acima no seu cliente MCP e autorize pelo navegador.
             </Text>
-          </VitoGlassSurface>
+          </View>
         ) : (
-          items.map((item) => (
-            <VitoGlassSurface key={item.id} style={[styles.card, { borderColor: colors.line }]}>
-              <View style={styles.rowBetween}>
-                <Text style={[styles.clientName, { color: colors.ink }]}>{item.client_name}</Text>
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  disabled={revokingId === item.id}
-                  onPress={() => handleRevoke(item)}
-                  style={[styles.revokeBtn, { borderColor: colors.error }]}
-                >
-                  <Text style={[styles.revokeText, { color: colors.error }]}>
-                    {revokingId === item.id ? 'Revogando...' : 'Revogar acesso'}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-              <Text style={[styles.metaText, { color: colors.muted }]}>
-                Conectado em {formatDate(item.created_at)} · Último uso: {formatDate(item.last_used_at)}
-              </Text>
-              <View style={styles.chipsWrap}>
-                {(item.scopes || []).map((sc) => (
-                  <View key={sc} style={[styles.chip, { backgroundColor: colors.surf, borderColor: colors.line }]}>
-                    <Text style={[styles.chipText, { color: colors.ink }]}>{SCOPE_LABELS[sc] || sc}</Text>
+          <View style={[styles.group, { backgroundColor: colors.surfaceContainerLow }]}>
+            {items.map((item, idx) => (
+              <React.Fragment key={item.id}>
+                {idx > 0 && <View style={[styles.divider, { backgroundColor: colors.line }]} />}
+                <View style={styles.groupItem}>
+                  <View style={styles.rowBetween}>
+                    <Text style={[styles.clientName, { color: colors.ink }]}>{item.client_name}</Text>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      disabled={revokingId === item.id}
+                      onPress={() => handleRevoke(item)}
+                      style={[styles.revokeBtn, { borderColor: colors.error }]}
+                    >
+                      <Text style={[styles.revokeText, { color: colors.error }]}>
+                        {revokingId === item.id ? 'Revogando...' : 'Revogar acesso'}
+                      </Text>
+                    </TouchableOpacity>
                   </View>
-                ))}
-              </View>
-            </VitoGlassSurface>
-          ))
+                  <Text style={[styles.metaText, { color: colors.muted }]}>
+                    Conectado em {formatDate(item.created_at)} · Último uso: {formatDate(item.last_used_at)}
+                  </Text>
+                  <View style={styles.chipsWrap}>
+                    {(item.scopes || []).map((sc) => (
+                      <View key={sc} style={[styles.chip, { backgroundColor: colors.surfaceContainerHigh }]}>
+                        <Text style={[styles.chipText, { color: colors.ink }]}>{SCOPE_LABELS[sc] || sc}</Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              </React.Fragment>
+            ))}
+          </View>
         )}
       </ScrollView>
 
@@ -188,23 +194,26 @@ export const McpAccessScreen: React.FC = () => {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  scroll: { padding: 16, paddingBottom: 40, gap: 12 },
-  card: { borderRadius: 16, padding: 16, borderWidth: StyleSheet.hairlineWidth, gap: 10 },
-  sectionTitle: { fontSize: 15, fontWeight: '700' },
-  caption: { fontSize: 13, lineHeight: 18 },
-  codeBox: { borderRadius: 12, padding: 12, borderWidth: StyleSheet.hairlineWidth },
+  scroll: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 40 },
+  card: { borderRadius: v6Radii.lg, padding: 16, gap: 12 },
+  group: { borderRadius: v6Radii.lg, overflow: 'hidden' },
+  groupItem: { padding: 16, gap: 8 },
+  divider: { height: StyleSheet.hairlineWidth, marginLeft: 16 },
+  sectionTitle: { fontFamily: 'Geist_500Medium', fontSize: 15, fontWeight: '500' },
+  caption: { fontFamily: 'Geist', fontSize: 13, lineHeight: 19 },
+  codeBox: { borderRadius: v6Radii.md, padding: 12 },
   codeText: { fontSize: 12, fontFamily: 'monospace' },
-  primaryBtn: { borderRadius: 12, paddingVertical: 11, alignItems: 'center' },
-  primaryBtnText: { fontSize: 13, fontWeight: '700' },
-  listHeading: { fontSize: 11, fontWeight: '700', letterSpacing: 0.6, marginTop: 8, marginLeft: 4 },
+  primaryBtn: { borderRadius: v6Radii.pill, paddingVertical: 12, alignItems: 'center' },
+  primaryBtnText: { fontFamily: 'Geist_500Medium', fontSize: 13.5, fontWeight: '500' },
+  listHeading: { fontFamily: 'Geist_500Medium', fontSize: 12.5, fontWeight: '500', letterSpacing: 0.1, marginTop: 26, marginBottom: 8, marginLeft: 4 },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  clientName: { fontSize: 15, fontWeight: '600', flex: 1 },
-  metaText: { fontSize: 12 },
+  clientName: { fontFamily: 'Geist_500Medium', fontSize: 15, fontWeight: '500', flex: 1 },
+  metaText: { fontFamily: 'Geist', fontSize: 12.5 },
   chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth },
-  chipText: { fontSize: 11, fontWeight: '600' },
-  revokeBtn: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1 },
-  revokeText: { fontSize: 12, fontWeight: '600' },
+  chip: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: v6Radii.pill },
+  chipText: { fontSize: 11.5, fontWeight: '500' },
+  revokeBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: v6Radii.pill, borderWidth: StyleSheet.hairlineWidth },
+  revokeText: { fontSize: 12, fontWeight: '500' },
   toast: { position: 'absolute', bottom: 24, left: 24, right: 24, borderRadius: 12, paddingVertical: 12, alignItems: 'center' },
   toastText: { fontSize: 13, fontWeight: '600' },
 });

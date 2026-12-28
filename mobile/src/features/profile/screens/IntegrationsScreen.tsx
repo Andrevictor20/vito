@@ -14,7 +14,7 @@ import {
 import { ProtoUiIcon, type ProtoUiIconName } from '../../../icons/ProtoUiIcons';
 import { useNavigation } from '@react-navigation/native';
 import { HeaderRoundButton, SubScreenHeader } from '../../../components/common/Header';
-import { AmbientGlassWash, VitoGlassSurface } from '../../../components/glass';
+import { AmbientGlassWash } from '../../../components/glass';
 import { useTheme } from '../../../context/ThemeContext';
 import { getCenteredContentStyle, useResponsiveLayout } from '../../../utils/device/responsiveLayout';
 import { api } from '../../../services/api';
@@ -211,8 +211,9 @@ export const IntegrationsScreen: React.FC = () => {
           await Linking.openURL(res.redirect_url);
           showToast('Conclua a autorização no navegador e volte ao Vito');
         }
-      } catch (err: any) {
-        showToast(err?.message || `Falha ao conectar ${app.name}`);
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : undefined;
+        showToast(msg || `Falha ao conectar ${app.name}`);
       }
       return;
     }
@@ -249,7 +250,7 @@ export const IntegrationsScreen: React.FC = () => {
           <RefreshControl refreshing={refreshing} onRefresh={() => void loadStatuses(true)} tintColor={colors.ink} />
         }
       >
-        <VitoGlassSurface variant="pill" borderRadius={22} style={styles.searchBox}>
+        <View style={[styles.searchBox, { backgroundColor: colors.surfaceContainer }]}>
           <ProtoUiIcon name="search" size={18} color={colors.muted} />
           <TextInput
             style={[styles.searchInput, { color: colors.ink }]}
@@ -263,7 +264,7 @@ export const IntegrationsScreen: React.FC = () => {
               <ProtoUiIcon name="close" size={16} color={colors.muted} />
             </TouchableOpacity>
           )}
-        </VitoGlassSurface>
+        </View>
 
         <IntegrationsDirectorySections
           items={items}
@@ -284,9 +285,9 @@ export const IntegrationsScreen: React.FC = () => {
             </TouchableOpacity>
           </View>
           {mcpServers.length > 0 ? (
-            <VitoGlassSurface variant="card" borderRadius={22} style={styles.card}>
+            <View style={[styles.card, { backgroundColor: colors.surfaceContainerLow }]}>
               {mcpServers.map((srv, idx) => (
-                <View key={srv.id} style={[styles.row, idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline }]}>
+                <View key={srv.id} style={[styles.row, idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line }]}>
                   <View style={styles.rowText}>
                     <Text style={[styles.rowTitle, { color: colors.ink }]}>{srv.display_name}</Text>
                     <Text style={[styles.rowSub, { color: colors.muted }]} numberOfLines={1}>{srv.url}</Text>
@@ -303,7 +304,7 @@ export const IntegrationsScreen: React.FC = () => {
                   </TouchableOpacity>
                 </View>
               ))}
-            </VitoGlassSurface>
+            </View>
           ) : (
             <Text style={[styles.empty, { color: colors.muted, paddingVertical: 8 }]}>
               Nenhuma conexão personalizada adicionada ainda.
@@ -332,7 +333,10 @@ export const IntegrationsScreen: React.FC = () => {
                 showToast('Conclua a autorização no navegador e volte ao Vito');
               }
             })
-            .catch((err: any) => showToast(err?.message || 'Falha ao iniciar conexão'));
+            .catch((err: unknown) => {
+              const msg = err instanceof Error ? err.message : undefined;
+              showToast(msg || 'Falha ao iniciar conexão');
+            });
         }}
         onDisconnectComposioAccount={(accountId, label) => {
           void api

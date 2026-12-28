@@ -137,7 +137,7 @@ export const BotsCatalogTab: React.FC<BotsCatalogTabProps> = ({
         <TouchableOpacity
           style={[
             styles.subTabChip,
-            { backgroundColor: subTab === 'templates' ? colors.ink : colors.surf },
+            { backgroundColor: subTab === 'templates' ? colors.ink : colors.surfaceContainer },
           ]}
           onPress={() => setSubTab('templates')}
         >
@@ -154,7 +154,7 @@ export const BotsCatalogTab: React.FC<BotsCatalogTabProps> = ({
         <TouchableOpacity
           style={[
             styles.subTabChip,
-            { backgroundColor: subTab === 'skills' ? colors.ink : colors.surf },
+            { backgroundColor: subTab === 'skills' ? colors.ink : colors.surfaceContainer },
           ]}
           onPress={() => setSubTab('skills')}
         >
@@ -184,10 +184,7 @@ export const BotsCatalogTab: React.FC<BotsCatalogTabProps> = ({
                     key={f.id}
                     style={[
                       styles.filterChip,
-                      {
-                        backgroundColor: selected ? colors.ink : colors.surf,
-                        borderColor: selected ? colors.ink : colors.hairline,
-                      },
+                      { backgroundColor: selected ? colors.ink : colors.surfaceContainer },
                     ]}
                     onPress={() => setActiveFilter(f.id)}
                   >
@@ -205,10 +202,7 @@ export const BotsCatalogTab: React.FC<BotsCatalogTabProps> = ({
             </ScrollView>
 
             <PressableScale
-              style={[
-                styles.heroCreateCard,
-                { backgroundColor: colors.surf, borderColor: colors.hairline },
-              ]}
+              style={[styles.heroCreateCard, { backgroundColor: colors.surfaceContainer }]}
               onPress={onCreateRoutineFromScratch}
             >
               <RoutineIconBadge size={44} icon="auto-awesome" color="blue" />
@@ -229,7 +223,7 @@ export const BotsCatalogTab: React.FC<BotsCatalogTabProps> = ({
                 return (
                   <View key={tpl.key} style={styles.tileCell}>
                     <PressableScale
-                      style={[styles.tile, { backgroundColor: colors.surf }]}
+                      style={[styles.tile, { backgroundColor: colors.surfaceContainer }]}
                       onPress={() => onSelectTemplate(tpl)}
                     >
                       <RoutineIconBadge
@@ -265,7 +259,7 @@ export const BotsCatalogTab: React.FC<BotsCatalogTabProps> = ({
               return (
                 <PressableScale
                   key={skill.key}
-                  style={[styles.skillCard, { backgroundColor: colors.surf }]}
+                  style={[styles.skillCard, { backgroundColor: colors.surfaceContainer }]}
                   onPress={() => onSelectSkill(skill)}
                 >
                   <View style={[styles.skillIcon, { backgroundColor: tone.bg }]}>
@@ -323,7 +317,6 @@ const styles = StyleSheet.create({
     height: 34,
     paddingHorizontal: 14,
     borderRadius: 999,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -337,7 +330,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 16,
     borderRadius: 22,
-    borderWidth: 1,
     gap: 12,
     marginBottom: 14,
   },
@@ -368,17 +360,8 @@ const styles = StyleSheet.create({
     width: '100%',
     flex: 1,
     borderRadius: 22,
-    borderWidth: 0,
     padding: 14,
     gap: 5,
-  },
-  tileIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 4,
   },
   tileCategory: {
     fontFamily: 'Geist_500Medium',

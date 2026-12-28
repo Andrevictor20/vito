@@ -54,7 +54,9 @@ export const EventCard: React.FC<EventCardProps> = ({
   try {
     const badge = badgeDayMonthUTC(event.start_at, isAllDay);
     dayNum = badge.day;
-    monthShort = badge.month.toUpperCase();
+    monthShort = badge.month
+      ? badge.month.charAt(0).toUpperCase() + badge.month.slice(1).toLowerCase()
+      : '';
   } catch {
     dayNum = '';
     monthShort = '';
@@ -137,7 +139,7 @@ export const EventCard: React.FC<EventCardProps> = ({
     return (
       <>
         <TouchableOpacity
-          style={[styles.nextRow, { borderTopColor: colors.line }]}
+          style={[styles.nextRow, { backgroundColor: colors.bg, borderBottomColor: colors.line }]}
           activeOpacity={canPress ? 0.75 : 1}
           onPress={canPress && onPress ? () => onPress(event) : undefined}
           accessibilityRole={canPress ? 'button' : undefined}
@@ -153,11 +155,14 @@ export const EventCard: React.FC<EventCardProps> = ({
               {event.title}
             </Text>
             <View style={styles.metaRow}>
-              <Text style={[styles.metaCat, { color: catInfo.color }]}>
-                {catInfo.label}
-              </Text>
+              <View style={[styles.catBadge, { backgroundColor: catInfo.bg }]}>
+                <View style={[styles.metaDot, { backgroundColor: catInfo.color }]} />
+                <Text style={[styles.metaCat, { color: catInfo.color }]}>
+                  {catInfo.label}
+                </Text>
+              </View>
               <Text style={[styles.metaText, { color: colors.muted }]}>
-                · {timeRange}
+                {timeRange}
               </Text>
               {isGoogle && (
                 <Text style={[styles.metaText, { color: colors.muted }]}>
@@ -209,8 +214,8 @@ export const EventCard: React.FC<EventCardProps> = ({
           style={[
             styles.allDayPill,
             {
-              backgroundColor: catInfo.bg,
-              borderColor: catInfo.border,
+              backgroundColor: colors.bg,
+              borderBottomColor: colors.line,
             },
           ]}
           activeOpacity={canPress ? 0.8 : 1}
@@ -221,17 +226,21 @@ export const EventCard: React.FC<EventCardProps> = ({
           <ProtoUiIcon
             name={isGoogle ? 'event' : 'event-available'}
             size={16}
-            color={catInfo.color}
+            color={colors.muted}
           />
           <Text
             style={[
               styles.allDayText,
-              { color: catInfo.color },
+              { color: colors.ink },
             ]}
             numberOfLines={1}
           >
-            {event.title} · {catInfo.label}
+            {event.title}
           </Text>
+          <View style={[styles.catBadge, { backgroundColor: catInfo.bg }]}>
+            <View style={[styles.metaDot, { backgroundColor: catInfo.color }]} />
+            <Text style={[styles.metaCat, { color: catInfo.color }]}>{catInfo.label}</Text>
+          </View>
 
           {!readOnly && (
             <View style={styles.actionRowSmall}>
@@ -241,7 +250,7 @@ export const EventCard: React.FC<EventCardProps> = ({
                 hitSlop={tokens.hitSlop.sm}
                 accessibilityLabel="Editar com IA"
               >
-                <ProtoUiIcon name="auto-awesome" size={15} color={catInfo.color} />
+                <ProtoUiIcon name="auto-awesome" size={15} color={colors.muted} />
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.allDayBtn}
@@ -249,7 +258,7 @@ export const EventCard: React.FC<EventCardProps> = ({
                 hitSlop={tokens.hitSlop.sm}
                 accessibilityLabel="Excluir compromisso"
               >
-                <ProtoUiIcon name="delete-outline" size={16} color={catInfo.color} />
+                <ProtoUiIcon name="delete-outline" size={16} color={colors.muted} />
               </TouchableOpacity>
             </View>
           )}
@@ -262,7 +271,7 @@ export const EventCard: React.FC<EventCardProps> = ({
   // 3. Apresentação padrão com hora (.ev com .tm e .evc)
   return (
     <>
-      <View style={styles.evRow}>
+      <View style={[styles.evRow, { backgroundColor: colors.bg, borderBottomColor: colors.line }]}>
       <View style={styles.tmCol}>
         <Text style={[styles.tmStart, { color: colors.ink }]}>{startTime}</Text>
         {endTime ? (
@@ -271,15 +280,8 @@ export const EventCard: React.FC<EventCardProps> = ({
       </View>
 
       <TouchableOpacity
-        style={[
-          styles.evcCard,
-          {
-            backgroundColor: catInfo.bg,
-            borderLeftColor: catInfo.color,
-            borderColor: isDark ? colors.line : catInfo.border,
-          },
-        ]}
-        activeOpacity={canPress ? 0.8 : 1}
+        style={styles.evcCard}
+        activeOpacity={canPress ? 0.75 : 1}
         onPress={canPress && onPress ? () => onPress(event) : undefined}
         accessibilityRole={canPress ? 'button' : undefined}
         accessibilityLabel={canPress ? `Abrir detalhes de ${event.title}` : event.title}
@@ -290,9 +292,12 @@ export const EventCard: React.FC<EventCardProps> = ({
           </Text>
 
           <View style={styles.metaRow}>
-            <Text style={[styles.metaCat, { color: catInfo.color }]}>
-              {catInfo.label}
-            </Text>
+            <View style={[styles.catBadge, { backgroundColor: catInfo.bg }]}>
+              <View style={[styles.metaDot, { backgroundColor: catInfo.color }]} />
+              <Text style={[styles.metaCat, { color: catInfo.color }]}>
+                {catInfo.label}
+              </Text>
+            </View>
             {isGoogle && (
               <Text style={[styles.metaText, { color: colors.muted }]}>
                 · Google

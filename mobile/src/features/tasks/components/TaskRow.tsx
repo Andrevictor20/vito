@@ -212,9 +212,8 @@ export const TaskRow: React.FC<TaskRowProps> = React.memo(({
           <Animated.View
             style={[
               styles.row,
-              { backgroundColor: colors.bg },
+              { backgroundColor: colors.bg, borderBottomColor: colors.line },
               rowAnimatedStyle,
-              !isFirst && { borderTopWidth: 1, borderTopColor: colors.line },
             ]}
           >
           <TaskVfxBurst triggerKey={vfxKey} />
@@ -247,7 +246,7 @@ export const TaskRow: React.FC<TaskRowProps> = React.memo(({
               <Text
                 style={[
                   styles.title,
-                  { color: colors.ink, fontFamily: tokens.typography.family.semibold },
+                  { color: colors.ink, fontFamily: tokens.typography.family.medium },
                   row.done && styles.struck,
                 ]}
                 numberOfLines={3}
@@ -284,7 +283,8 @@ export const TaskRow: React.FC<TaskRowProps> = React.memo(({
                               : isTomorrow
                                 ? colors.orange
                                 : colors.muted,
-                          fontFamily: tokens.typography.family.semibold,
+                          fontFamily: tokens.typography.family.medium,
+                          fontVariant: ['tabular-nums'],
                         },
                       ]}
                     >
@@ -302,6 +302,7 @@ export const TaskRow: React.FC<TaskRowProps> = React.memo(({
 
                 {row.priority === 'high' && (
                   <View style={[styles.pill, { backgroundColor: colors.redBg }]}>
+                    <View style={[styles.listDot, { backgroundColor: colors.red }]} />
                     <Text style={[styles.pillText, { color: colors.red }]}>Alta</Text>
                   </View>
                 )}

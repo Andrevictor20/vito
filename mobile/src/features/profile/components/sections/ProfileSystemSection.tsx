@@ -1,9 +1,7 @@
 import React from 'react';
 import { ActivityIndicator, Text, TouchableOpacity, View } from 'react-native';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
-import { VitoGlassSurface } from '../../../../components/glass';
 import { useTheme } from '../../../../context/ThemeContext';
-import { v5Radii } from '../../../../theme/tokens';
 import { StaggerItem } from '../../../../theme/vitoMotion';
 import { profileStyles as styles } from '../../screens/ProfileScreen.styles';
 
@@ -24,12 +22,12 @@ export const ProfileSystemSection: React.FC<ProfileSystemSectionProps> = ({
   return (
     <StaggerItem index={5}>
       <Text style={[styles.lbl, { color: colors.muted }]}>Sistema</Text>
-      <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.lst}>
-        <TouchableOpacity style={styles.li} onPress={onPressDevices}>
-          <View style={[styles.liIconBox, { backgroundColor: colors.bg }]}>
-            <ProtoUiIcon name="devices" size={18} color={colors.ink} />
+      <View style={[styles.lst, { backgroundColor: colors.surfaceContainerLow }]}>
+        <TouchableOpacity style={styles.li} onPress={onPressDevices} activeOpacity={0.7}>
+          <View style={styles.liIconSlot}>
+            <ProtoUiIcon name="devices" size={19} color={colors.muted} />
           </View>
-          <Text style={[styles.liTitle, { color: colors.ink }]}>Dispositivos conectados</Text>
+          <Text style={[styles.liTitle, { color: colors.ink, flex: 1 }]}>Dispositivos conectados</Text>
           <Text style={[styles.liMeta, { color: colors.muted }]}>
             {sessionsCount !== null ? `${sessionsCount} ${sessionsCount === 1 ? 'ativo' : 'ativos'}` : '1 ativo'}
           </Text>
@@ -38,11 +36,11 @@ export const ProfileSystemSection: React.FC<ProfileSystemSectionProps> = ({
 
         <View style={[styles.divider, { backgroundColor: colors.line }]} />
 
-        <TouchableOpacity style={styles.li} onPress={onCheckUpdate} disabled={checking}>
-          <View style={[styles.liIconBox, { backgroundColor: colors.bg }]}>
-            <ProtoUiIcon name="refresh" size={18} color={colors.ink} />
+        <TouchableOpacity style={styles.li} onPress={onCheckUpdate} disabled={checking} activeOpacity={0.7}>
+          <View style={styles.liIconSlot}>
+            <ProtoUiIcon name="refresh" size={19} color={colors.muted} />
           </View>
-          <Text style={[styles.liTitle, { color: colors.ink }]}>Atualizações</Text>
+          <Text style={[styles.liTitle, { color: colors.ink, flex: 1 }]}>Atualizações</Text>
           {checking ? (
             <ActivityIndicator size="small" color={colors.ink} />
           ) : (
@@ -50,7 +48,7 @@ export const ProfileSystemSection: React.FC<ProfileSystemSectionProps> = ({
           )}
           <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
         </TouchableOpacity>
-      </VitoGlassSurface>
+      </View>
     </StaggerItem>
   );
 };

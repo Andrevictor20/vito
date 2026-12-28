@@ -75,7 +75,7 @@ export const BotsMyTab: React.FC<BotsMyTabProps> = ({
             key={i}
             style={[
               styles.skeletonCard,
-              { backgroundColor: colors.surf, borderColor: colors.line },
+              { backgroundColor: colors.surfaceContainer },
             ]}
           >
             <View style={[styles.skeletonAvatar, { backgroundColor: colors.line }]} />
@@ -119,7 +119,7 @@ export const BotsMyTab: React.FC<BotsMyTabProps> = ({
         <View
           style={[
             styles.offlineBanner,
-            { backgroundColor: colors.finBg, borderColor: colors.fin },
+            { backgroundColor: colors.finBg },
           ]}
         >
           <ProtoUiIcon name="wifi-off" size={16} color={colors.fin} />
@@ -151,7 +151,7 @@ export const BotsMyTab: React.FC<BotsMyTabProps> = ({
           {ASK_VITO_CHIPS.map((chip) => (
             <PressableScale
               key={chip.label}
-              style={[styles.chip, { backgroundColor: colors.surf }]}
+              style={[styles.chip, { backgroundColor: colors.surfaceContainer }]}
               onPress={() => onAskVitoChip(chip.prompt)}
             >
               <Text style={[styles.chipText, { color: colors.ink }]}>{chip.label}</Text>
@@ -161,7 +161,7 @@ export const BotsMyTab: React.FC<BotsMyTabProps> = ({
       </View>
 
       {bots.length === 0 ? (
-        <View style={[styles.emptyCard, { backgroundColor: colors.bg, borderColor: colors.line }]}>
+        <View style={[styles.emptyCard, { backgroundColor: colors.surfaceContainer }]}>
           <RoutineIconBadge size={60} icon="auto-awesome" color="blue" />
           <Text style={[styles.emptyTitle, { color: colors.ink }]}>
             Nenhuma rotina ativa ainda
@@ -179,7 +179,7 @@ export const BotsMyTab: React.FC<BotsMyTabProps> = ({
             <TouchableOpacity
               style={[
                 styles.secondaryBtn,
-                { backgroundColor: colors.surf, borderColor: colors.line },
+                { backgroundColor: colors.bg },
               ]}
               onPress={onCreateRoutineFromScratch}
             >
@@ -191,7 +191,7 @@ export const BotsMyTab: React.FC<BotsMyTabProps> = ({
         <>
           <View style={styles.sectionHeaderRow}>
             <Text style={[styles.sectionLabel, { color: colors.muted }]}>
-              ATIVOS {activeBots.length} DE {bots.length}
+              Ativas · {activeBots.length} de {bots.length}
             </Text>
           </View>
           {activeBots.map((bot) => (
@@ -208,7 +208,7 @@ export const BotsMyTab: React.FC<BotsMyTabProps> = ({
           {pausedBots.length > 0 && (
             <View style={styles.pausedBlock}>
               <Text style={[styles.sectionLabel, { color: colors.muted }]}>
-                PAUSADOS ({pausedBots.length})
+                Pausadas · {pausedBots.length}
               </Text>
               {pausedBots.map((bot) => (
                 <BotCard
@@ -239,7 +239,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 16,
     borderRadius: 20,
-    borderWidth: 1,
     marginBottom: 12,
     gap: 12,
   },
@@ -270,11 +269,13 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   centerTitle: {
+    fontFamily: 'Geist_600SemiBold',
     fontSize: 17,
-    fontWeight: '700',
+    fontWeight: '600',
     textAlign: 'center',
   },
   centerSub: {
+    fontFamily: 'Geist',
     fontSize: 13,
     textAlign: 'center',
     lineHeight: 19,
@@ -284,14 +285,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
-    borderWidth: 1,
+    paddingVertical: 10,
+    borderRadius: 14,
     marginBottom: 12,
   },
   offlineText: {
+    fontFamily: 'Geist_500Medium',
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '500',
     flex: 1,
   },
   sectionBlock: {
@@ -301,9 +302,11 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   sectionLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.7,
+    fontFamily: 'Geist_500Medium',
+    fontSize: 13,
+    fontWeight: '500',
+    letterSpacing: 0,
+    fontVariant: ['tabular-nums'],
     marginBottom: 8,
   },
   askLabel: {
@@ -331,18 +334,19 @@ const styles = StyleSheet.create({
   },
   emptyCard: {
     borderRadius: 24,
-    borderWidth: 1,
     padding: 24,
     alignItems: 'center',
     gap: 10,
     marginTop: 8,
   },
   emptyTitle: {
+    fontFamily: 'Geist_600SemiBold',
     fontSize: 17,
-    fontWeight: '700',
+    fontWeight: '600',
     textAlign: 'center',
   },
   emptySub: {
+    fontFamily: 'Geist',
     fontSize: 13,
     textAlign: 'center',
     lineHeight: 19,
@@ -358,18 +362,19 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   primaryBtnText: {
+    fontFamily: 'Geist_600SemiBold',
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   secondaryBtn: {
     paddingHorizontal: 18,
     paddingVertical: 11,
     borderRadius: 999,
-    borderWidth: 1,
   },
   secondaryBtnText: {
+    fontFamily: 'Geist_500Medium',
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '500',
   },
   pausedBlock: {
     marginTop: 8,

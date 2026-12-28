@@ -1,9 +1,8 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
-import { VitoGlassSurface } from '../../../components/glass';
 import { useTheme } from '../../../context/ThemeContext';
-import { tokens, v5Radii } from '../../../theme/tokens';
+import { tokens, v6Radii } from '../../../theme/tokens';
 import type { AIProviderKey, UserAIProvider } from '../../../types/aiProviders';
 import { summarizeOwnProviders } from '../../../services/ai/aiProviderCatalog';
 import { AiProviderLogoStack } from './ai/AiProviderLogo';
@@ -30,7 +29,7 @@ export const AiSection: React.FC<AiSectionProps> = ({
   return (
     <>
       <Text style={[styles.lbl, { color: colors.muted }]}>Inteligência artificial</Text>
-      <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.lst}>
+      <View style={[styles.lst, { backgroundColor: colors.surfaceContainerLow }]}>
         <TouchableOpacity
           style={styles.li}
           onPress={onPressProviders}
@@ -38,7 +37,7 @@ export const AiSection: React.FC<AiSectionProps> = ({
           accessibilityLabel="Provedores de IA"
         >
           <View style={styles.stackBox}>
-            <AiProviderLogoStack providerKeys={activeKeys} borderColor={colors.surf} />
+            <AiProviderLogoStack providerKeys={activeKeys} borderColor={colors.surfaceContainerLow} />
           </View>
           <View style={styles.textCol}>
             <Text style={[styles.liTitle, { color: colors.ink }]}>Provedores de IA</Text>
@@ -57,8 +56,8 @@ export const AiSection: React.FC<AiSectionProps> = ({
           activeOpacity={0.7}
           accessibilityLabel="Modelo padrão"
         >
-          <View style={[styles.liIconBox, { backgroundColor: colors.bg }]}>
-            <ProtoUiIcon name="memory" size={18} color={colors.ink} />
+          <View style={styles.liIconSlot}>
+            <ProtoUiIcon name="memory" size={19} color={colors.muted} />
           </View>
           <View style={styles.textCol}>
             <Text style={[styles.liTitle, { color: colors.ink }]}>Modelo padrão</Text>
@@ -68,7 +67,7 @@ export const AiSection: React.FC<AiSectionProps> = ({
           </View>
           <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
         </TouchableOpacity>
-      </VitoGlassSurface>
+      </View>
     </>
   );
 };
@@ -76,49 +75,49 @@ export const AiSection: React.FC<AiSectionProps> = ({
 const styles = StyleSheet.create({
   lbl: {
     fontFamily: 'Geist_500Medium',
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '500',
-    letterSpacing: 0,
-    marginTop: 22,
+    letterSpacing: 0.1,
+    marginTop: 26,
     marginBottom: 8,
-    marginHorizontal: 2,
+    marginHorizontal: 4,
   },
   lst: {
-    borderRadius: 22,
-    marginBottom: 6,
+    borderRadius: v6Radii.lg,
+    overflow: 'hidden',
   },
   li: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    minHeight: 58,
+    gap: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    minHeight: 56,
   },
   stackBox: {
-    minWidth: 34,
+    minWidth: 24,
     alignItems: 'flex-start',
     justifyContent: 'center',
   },
-  liIconBox: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
+  liIconSlot: {
+    width: 24,
+    height: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },
   textCol: { flex: 1 },
   liTitle: {
-    fontSize: 14.5,
+    fontSize: 15,
     fontWeight: '500',
     fontFamily: tokens.typography.family.medium,
   },
   liSub: {
-    fontSize: 12.5,
-    marginTop: 2,
+    fontFamily: 'Geist',
+    fontSize: 13,
+    marginTop: 1,
   },
   divider: {
-    height: 1,
-    marginLeft: 60,
+    height: StyleSheet.hairlineWidth,
+    marginLeft: 54,
   },
 });

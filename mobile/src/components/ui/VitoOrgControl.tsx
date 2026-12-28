@@ -149,6 +149,7 @@ export function VitoOrgControl<T extends string>({
               numberOfLines={1}
             >
               {opt.label}
+              {typeof opt.badge === 'number' && opt.badge > 0 ? ` · ${opt.badge}` : ''}
             </Text>
           </Pressable>
         );

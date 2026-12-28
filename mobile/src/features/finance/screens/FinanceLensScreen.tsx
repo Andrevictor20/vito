@@ -1,6 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Header, HeaderRoundButton } from '../../../components/common/Header';
+import { VitoOrgControl } from '../../../components/ui/VitoOrgControl';
+import {
+  FinanceBanksTab,
+  FinanceCardsTab,
+  FinanceGoalsTab,
+  FinanceStatementTab,
+} from '../components/lens/FinanceLensTabs';
 import { v5Radii } from '../../../theme/tokens';
 import { useTheme } from '../../../context/ThemeContext';
 import { hapticFeedback } from '../../../theme/motion';
@@ -66,6 +73,7 @@ export const FinanceLensScreen: React.FC = () => {
   const [calendarSyncVisible, setCalendarSyncVisible] = useState(false);
   const [canIBuyVisible, setCanIBuyVisible] = useState(false);
   const [addRecurringVisible, setAddRecurringVisible] = useState(false);
+  const [financeTab, setFinanceTab] = useState<'geral' | 'cartoes' | 'extrato' | 'metas' | 'bancos'>('geral');
   const [recurringItems, setRecurringItems] = useState<RecurringBillItem[]>([]);
   const [recurringTotalCents, setRecurringTotalCents] = useState(0);
 
@@ -238,51 +246,101 @@ export const FinanceLensScreen: React.FC = () => {
           <FinanceLensEmptyCard onConnect={() => setConnectModalVisible(true)} />
         ) : (
           <>
-            <FinanceLensPulseBlock
-              freeBalance={freeBalance}
-              bankTotal={bankTotal}
-              billsTotal={billsTotal}
-              dailyPace={dailyPace}
-              flowRatio={flowRatio}
-              paceColor={paceColor}
-              isPrivacyHidden={isPrivacyHidden}
+            <VitoOrgControl
+              variant="underline"
+              value={financeTab}
+              onChange={setFinanceTab}
+              options={[
+                { key: 'geral', label: 'Geral' },
+                { key: 'cartoes', label: 'Cartões' },
+                { key: 'extrato', label: 'Extrato' },
+                { key: 'metas', label: 'Metas' },
+                { key: 'bancos', label: 'Bancos', badge: connectedCount },
+              ]}
             />
 
-            <FinanceMonthAndCards
-              summary={summary}
-              accounts={accounts}
-              isPrivacyHidden={isPrivacyHidden}
-              onOpenSubScreen={(k) => setSubScreenKey(k)}
-              onPressSafeToSpend={() => setCanIBuyVisible(true)}
-            />
+            {financeTab === 'geral' ? (
+              <>
+                <FinanceLensPulseBlock
+                  freeBalance={freeBalance}
+                  bankTotal={bankTotal}
+                  billsTotal={billsTotal}
+                  dailyPace={dailyPace}
+                  flowRatio={flowRatio}
+                  paceColor={paceColor}
+                  isPrivacyHidden={isPrivacyHidden}
+                />
 
-            <RecurringBillsHubCard
-              items={recurringItems}
-              monthlyTotalCents={recurringTotalCents}
-              isPrivacyHidden={isPrivacyHidden}
-              onAddPress={() => setAddRecurringVisible(true)}
-              onConfirm={(id) => {
-                void updateRecurringBillStatus(id, 'active').then(() => loadAllFinanceData());
-              }}
-              onDismiss={(id) => {
-                void updateRecurringBillStatus(id, 'dismissed').then(() => loadAllFinanceData());
-              }}
-            />
+                <FinanceMonthAndCards
+                  summary={summary}
+                  accounts={accounts}
+                  isPrivacyHidden={isPrivacyHidden}
+                  onOpenSubScreen={(k) => setSubScreenKey(k)}
+                  onPressSafeToSpend={() => setCanIBuyVisible(true)}
+                />
 
-            <FinanceLensAttentionList items={attentionItems} />
+                <FinanceLensAttentionList items={attentionItems} />
 
-            <FinanceLensLatestTransactionsCard
-              transactions={latestTransactions}
-              isPrivacyHidden={isPrivacyHidden}
-              onViewStatement={() => setSubScreenKey('ext')}
-              onSelectTransaction={setSelectedTx}
-            />
+                <FinanceLensLatestTransactionsCard
+                  transactions={latestTransactions}
+                  isPrivacyHidden={isPrivacyHidden}
+                  onViewStatement={() => setFinanceTab('extrato')}
+                  onSelectTransaction={setSelectedTx}
+                />
 
-            <FinanceLensQuickChips
-              onOpenCanIBuy={() => setCanIBuyVisible(true)}
-              onAskSummary={() => sendPromptToVito('@financas Faça o resumo do meu mês')}
-              onOpenCards={() => setBanksSheetVisible(true)}
-            />
+                <FinanceLensQuickChips
+                  onOpenCanIBuy={() => setCanIBuyVisible(true)}
+                  onAskSummary={() => sendPromptToVito('@financas Faça o resumo do meu mês')}
+                  onOpenCards={() => setFinanceTab('cartoes')}
+                />
+              </>
+            ) : null}
+
+            {financeTab === 'cartoes' ? (
+              <FinanceCardsTab
+                accounts={accounts}
+                recurringItems={recurringItems}
+                recurringTotalCents={recurringTotalCents}
+                isPrivacyHidden={isPrivacyHidden}
+                onOpenBanksSheet={() => setBanksSheetVisible(true)}
+                onAddRecurring={() => setAddRecurringVisible(true)}
+                onConfirmRecurring={(id) => {
+                  void updateRecurringBillStatus(id, 'active').then(() => loadAllFinanceData());
+                }}
+                onDismissRecurring={(id) => {
+                  void updateRecurringBillStatus(id, 'dismissed').then(() => loadAllFinanceData());
+                }}
+              />
+            ) : null}
+
+            {financeTab === 'extrato' ? (
+              <FinanceStatementTab
+                transactions={transactions}
+                isPrivacyHidden={isPrivacyHidden}
+                onSelectTransaction={setSelectedTx}
+                onOpenFullStatement={() => setSubScreenKey('ext')}
+              />
+            ) : null}
+
+            {financeTab === 'metas' ? (
+              <FinanceGoalsTab
+                summary={summary}
+                isPrivacyHidden={isPrivacyHidden}
+                onOpenNewLimit={() => setNewLimitVisible(true)}
+                onOpenCanIBuy={() => setCanIBuyVisible(true)}
+              />
+            ) : null}
+
+            {financeTab === 'bancos' ? (
+              <FinanceBanksTab
+                connections={connections}
+                accounts={accounts}
+                isPrivacyHidden={isPrivacyHidden}
+                onConnectBank={() => setConnectModalVisible(true)}
+                onOpenBanksSheet={() => setBanksSheetVisible(true)}
+                onRefresh={() => void onRefresh()}
+              />
+            ) : null}
           </>
         )}
       </ScrollView>

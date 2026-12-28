@@ -182,7 +182,7 @@ export const AgendaWeekStrip: React.FC<AgendaWeekStripProps> = ({
         >
           <Text style={[styles.mhTitle, { color: colors.ink }]}>
             {capitalizedMonth}
-            <Text style={[styles.mhYear, { color: colors.muted }]}> {yearStr}</Text>
+            <Text style={[styles.mhYear, { color: colors.muted, fontVariant: ['tabular-nums'] }]}> {yearStr}</Text>
           </Text>
         </TouchableOpacity>
 
@@ -259,7 +259,12 @@ export const AgendaWeekStrip: React.FC<AgendaWeekStripProps> = ({
                 accessibilityLabel={`${DN[d.getDay()]}, dia ${d.getDate()}`}
                 accessibilityRole="button"
               >
-                <Text style={[styles.dayLabel, { color: colors.muted }]}>
+                <Text
+                  style={[
+                    styles.dayLabel,
+                    { color: colors.muted, textTransform: 'none', letterSpacing: 0, fontWeight: '500' },
+                  ]}
+                >
                   {DN[d.getDay()]}
                 </Text>
 
@@ -272,7 +277,7 @@ export const AgendaWeekStrip: React.FC<AgendaWeekStripProps> = ({
                     isSelected && dayPopAnimatedStyle,
                     !isSelected && isToday && {
                       borderWidth: 1.5,
-                      borderColor: colors.blue,
+                      borderColor: colors.ink,
                     },
                   ]}
                 >
@@ -281,7 +286,8 @@ export const AgendaWeekStrip: React.FC<AgendaWeekStripProps> = ({
                       styles.dayNumber,
                       {
                         color: isSelected ? colors.bg : colors.ink,
-                        fontWeight: isSelected || isToday ? '700' : '600',
+                        fontWeight: isSelected || isToday ? '600' : '400',
+                        fontVariant: ['tabular-nums'],
                       },
                     ]}
                   >
@@ -309,7 +315,14 @@ export const AgendaWeekStrip: React.FC<AgendaWeekStripProps> = ({
           <View style={styles.gridWeekdayHeader}>
             {DN.map((weekday, idx) => (
               <View key={idx} style={styles.gridWeekdayCol}>
-                <Text style={[styles.dayLabel, { color: colors.muted }]}>{weekday}</Text>
+                <Text
+                  style={[
+                    styles.dayLabel,
+                    { color: colors.muted, textTransform: 'none', letterSpacing: 0, fontWeight: '500' },
+                  ]}
+                >
+                  {weekday}
+                </Text>
               </View>
             ))}
           </View>
@@ -343,7 +356,7 @@ export const AgendaWeekStrip: React.FC<AgendaWeekStripProps> = ({
                       isSelected && dayPopAnimatedStyle,
                       !isSelected && isToday && {
                         borderWidth: 1.5,
-                        borderColor: colors.blue,
+                        borderColor: colors.ink,
                       },
                     ]}
                   >
@@ -357,7 +370,8 @@ export const AgendaWeekStrip: React.FC<AgendaWeekStripProps> = ({
                             ? colors.muted
                             : colors.ink,
                           opacity: isDim && !isSelected ? 0.45 : 1,
-                          fontWeight: isSelected || isToday ? '700' : '500',
+                          fontWeight: isSelected || isToday ? '600' : '400',
+                          fontVariant: ['tabular-nums'],
                         },
                       ]}
                     >
