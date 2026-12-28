@@ -11,7 +11,6 @@ import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
 import { VitoGlassSurface } from '../../../components/glass';
 import { PressableScale } from '../../../theme/vitoMotion';
-import { navigateToIntegrations } from '../../../navigation/navigationRef';
 import { withHexAlpha } from '../../finance/utils/financeHelpers';
 import {
   ActionPolicy,
@@ -19,11 +18,8 @@ import {
   BotTriggerRule,
   UpdateBotPayload,
 } from '../types/bots';
-import {
-  getAvailablePoliciesForAction,
-  getPolicyLabel,
-} from '../utils/botsHelpers';
 import { VitoSwitch } from '../../../components/ui/VitoSwitch';
+import { BotConfigCapabilitiesCard } from './BotConfigCapabilitiesCard';
 
 const SCHEDULE_PRESETS: readonly BotTriggerRule[] = [
   { kind: 'schedule', label: 'Todo dia de manhã', cron: '0 8 * * *' },
@@ -231,111 +227,14 @@ export const BotConfigTab: React.FC<BotConfigTabProps> = ({
       </VitoGlassSurface>
 
       {/* Habilidades e Ações */}
-      <VitoGlassSurface variant="card" borderRadius={22} style={styles.card}>
-        <Text style={[styles.sectionLabel, { color: colors.muted }]}>
-          HABILIDADES ({(bot.skills ?? []).length}) E INTEGRAÇÕES ({(bot.actions ?? []).length})
-        </Text>
-
-        {(bot.skills ?? []).map((skill) => (
-          <View
-            key={skill.skill_key}
-            style={[styles.skillRow, { backgroundColor: withHexAlpha(colors.ink, 0.04) }]}
-          >
-            <View style={styles.rowCol}>
-              <Text style={[styles.itemTitle, { color: colors.ink }]}>
-                {skill.name} (v{skill.version})
-              </Text>
-              {skill.description ? (
-                <Text style={[styles.rowSub, { color: colors.muted }]} numberOfLines={2}>
-                  {skill.description}
-                </Text>
-              ) : null}
-              {skill.upgrade_available && (
-                <TouchableOpacity
-                  style={[styles.upgradeBtn, { backgroundColor: colors.acc }]}
-                  onPress={() => onUpgradeSkill(skill.skill_key)}
-                >
-                  <Text style={styles.upgradeText}>
-                    Atualizar para v{skill.upgrade_available.new_version}
-                  </Text>
-                </TouchableOpacity>
-              )}
-            </View>
-            <TouchableOpacity onPress={() => onRemoveSkill(skill.skill_key)}>
-              <ProtoUiIcon name="close" size={18} color={colors.muted} />
-            </TouchableOpacity>
-          </View>
-        ))}
-
-        {(bot.actions ?? []).map((act) => {
-          const policies = getAvailablePoliciesForAction(act.action_key, act.always_ask);
-          return (
-            <View
-              key={act.action_key}
-              style={[styles.actionRow, { borderTopColor: colors.hairline }]}
-            >
-              <View style={styles.actionHead}>
-                <Text style={[styles.itemTitle, { color: colors.ink }]}>{act.label}</Text>
-                {act.app_connected === false && (
-                  <TouchableOpacity
-                    style={[styles.connectBadge, { borderColor: colors.orange }]}
-                    onPress={navigateToIntegrations}
-                  >
-                    <Text style={[styles.connectBadgeText, { color: colors.orange }]}>
-                      Conectar {act.app_name || act.app_key}
-                    </Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-              <View style={styles.policyRow}>
-                {policies.map((pol) => {
-                  const selected = act.policy === pol;
-                  return (
-                    <PressableScale
-                      key={pol}
-                      style={[
-                        styles.policyChip,
-                        {
-                          backgroundColor: selected ? colors.ink : withHexAlpha(colors.ink, 0.06),
-                        },
-                      ]}
-                      onPress={() => onUpdateActionPolicy(act.action_key, pol, act.always_ask)}
-                    >
-                      <Text
-                        style={[
-                          styles.policyText,
-                          { color: selected ? colors.bg : colors.muted },
-                        ]}
-                      >
-                        {getPolicyLabel(pol)}
-                      </Text>
-                    </PressableScale>
-                  );
-                })}
-              </View>
-            </View>
-          );
-        })}
-
-        <View style={styles.addBtnsRow}>
-          <PressableScale
-            containerStyle={{ flex: 1 }}
-            style={[styles.addBtn, { backgroundColor: withHexAlpha(colors.ink, 0.05) }]}
-            onPress={onOpenAddSkill}
-          >
-            <ProtoUiIcon name="add" size={16} color={colors.ink} />
-            <Text style={[styles.addBtnText, { color: colors.ink }]}>Habilidade</Text>
-          </PressableScale>
-          <PressableScale
-            containerStyle={{ flex: 1 }}
-            style={[styles.addBtn, { backgroundColor: withHexAlpha(colors.ink, 0.05) }]}
-            onPress={onOpenAddAction}
-          >
-            <ProtoUiIcon name="add" size={16} color={colors.ink} />
-            <Text style={[styles.addBtnText, { color: colors.ink }]}>Ação</Text>
-          </PressableScale>
-        </View>
-      </VitoGlassSurface>
+      <BotConfigCapabilitiesCard
+        bot={bot}
+        onOpenAddSkill={onOpenAddSkill}
+        onOpenAddAction={onOpenAddAction}
+        onUpdateActionPolicy={onUpdateActionPolicy}
+        onRemoveSkill={onRemoveSkill}
+        onUpgradeSkill={onUpgradeSkill}
+      />
 
       {/* Memória e Regras */}
       <VitoGlassSurface variant="card" borderRadius={22} style={styles.card}>
@@ -442,19 +341,6 @@ const styles = StyleSheet.create({
   rowCol: { flex: 1, gap: 2 },
   rowSub: { fontSize: 12, lineHeight: 17 },
   itemTitle: { fontSize: 13, fontWeight: '700' },
-  skillRow: { flexDirection: 'row', alignItems: 'center', padding: 10, borderRadius: 14, gap: 8 },
-  upgradeBtn: { alignSelf: 'flex-start', marginTop: 4, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
-  upgradeText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
-  actionRow: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10, gap: 6 },
-  actionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  connectBadge: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
-  connectBadgeText: { fontSize: 11, fontWeight: '700' },
-  policyRow: { flexDirection: 'row', gap: 6 },
-  policyChip: { paddingHorizontal: 11, paddingVertical: 6, borderRadius: 999 },
-  policyText: { fontSize: 11, fontWeight: '700' },
-  addBtnsRow: { flexDirection: 'row', gap: 8, marginTop: 4 },
-  addBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingVertical: 10, borderRadius: 999 },
-  addBtnText: { fontSize: 13, fontWeight: '700' },
   memoryLine: { fontSize: 13, lineHeight: 18 },
   teachBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 10, borderRadius: 999 },
   teachBtnText: { fontSize: 12.5, fontWeight: '600' },

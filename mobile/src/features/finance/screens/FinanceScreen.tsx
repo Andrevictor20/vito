@@ -25,17 +25,8 @@ import { useTheme } from '../../../context/ThemeContext';
 import { MOTION_CURVES, hapticFeedback } from '../../../theme/motion';
 import { StaggerItem, useReduceMotion } from '../../../theme/vitoMotion';
 import { getCenteredContentStyle, useResponsiveLayout } from '../../../utils/device/responsiveLayout';
-import { api } from '../../../services/api';
-import { chatPromptBus, dataSync, tabNavigationBus } from '../../../services/dataSync';
-import type {
-  BestCardTodayResponse,
-  FinanceAccount,
-  FinanceConnection,
-  FinanceSubScreenKey,
-  FinanceTransaction,
-  FinanceWealthSummary,
-  FinancialSummary,
-} from '../types/finance';
+import { chatPromptBus, tabNavigationBus } from '../../../services/dataSync';
+import type { FinanceSubScreenKey, FinanceTransaction } from '../types/finance';
 import { FinanceHeroAndRail } from '../components/dashboard/FinanceHeroAndRail';
 import { FinanceAccountsTab } from '../components/dashboard/FinanceAccountsTab';
 import { FinanceMonthAndCards } from '../components/dashboard/FinanceMonthAndCards';
@@ -46,18 +37,12 @@ import {
   FinanceAskChipsBar,
   FinanceEmptyConnectCard,
   FinancePlanningActionsCard,
-  mergeLimitsIntoSummary,
 } from '../components/dashboard/FinancePromptChipsBar';
 import { FinanceModalsHost } from '../components/FinanceModalsHost';
 import { FinanceReviewQueueCard } from '../components/overview/FinanceReviewQueueCard';
-import { FinanceUpcomingWeekCard, type UpcomingFinanceItem } from '../components/overview/FinanceUpcomingWeekCard';
-import {
-  EMPTY_FINANCIAL_SUMMARY,
-  formatBRL,
-  normalizeSummary,
-} from '../utils/financeHelpers';
-import { syncAllUserConnections } from '../services/financeSyncRunner';
-import { useFinanceAutoSync } from '../hooks/useFinanceAutoSync';
+import { FinanceUpcomingWeekCard } from '../components/overview/FinanceUpcomingWeekCard';
+import { formatBRL } from '../utils/financeHelpers';
+import { useFinanceScreenData } from '../hooks/useFinanceScreenData';
 
 export type FinanceSubTab = 'overview' | 'transactions' | 'accounts' | 'planning';
 
@@ -73,14 +58,6 @@ export const FinanceScreen: React.FC = () => {
   const reduceMotion = useReduceMotion();
   const layout = useResponsiveLayout();
   const [activeSubTab, setActiveSubTab] = useState<FinanceSubTab>('overview');
-  const [summary, setSummary] = useState<FinancialSummary>(EMPTY_FINANCIAL_SUMMARY);
-  const [accounts, setAccounts] = useState<FinanceAccount[]>([]);
-  const [transactions, setTransactions] = useState<FinanceTransaction[]>([]);
-  const [connections, setConnections] = useState<FinanceConnection[]>([]);
-  const [wealthSummary, setWealthSummary] = useState<FinanceWealthSummary | null>(null);
-  const [bestCard, setBestCard] = useState<BestCardTodayResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [connectModalVisible, setConnectModalVisible] = useState(false);
   const [askSheetVisible, setAskSheetVisible] = useState(false);
   const [subScreenKey, setSubScreenKey] = useState<FinanceSubScreenKey | null>(null);
@@ -93,6 +70,22 @@ export const FinanceScreen: React.FC = () => {
   const [newLimitVisible, setNewLimitVisible] = useState(false);
   const [calendarSyncVisible, setCalendarSyncVisible] = useState(false);
   const [canIBuyVisible, setCanIBuyVisible] = useState(false);
+
+  const {
+    summary,
+    accounts,
+    transactions,
+    connections,
+    wealthSummary,
+    bestCard,
+    loading,
+    refreshing,
+    connectedCount,
+    hasConnectedData,
+    upcomingWeekItems,
+    loadAllFinanceData,
+    onRefresh,
+  } = useFinanceScreenData();
 
   const subTabFade = useSharedValue(1);
   const firstSubTabRender = useRef(true);
@@ -125,73 +118,6 @@ export const FinanceScreen: React.FC = () => {
     transform: [{ translateY: interpolate(subTabFade.value, [0, 1], [8, 0], Extrapolation.CLAMP) }],
   }));
 
-  const loadAllFinanceData = useCallback(async () => {
-    try {
-      const [sumRes, accRes, txRes, connRes, limitsRes, wealthRes, bestCardRes] = await Promise.allSettled([
-        api.finance.getSummary(),
-        api.finance.getAccounts(),
-        api.finance.getTransactions(100, 0),
-        api.finance.getConnections(),
-        api.finance.getLimits(),
-        api.finance.getWealthSummary(),
-        api.finance.getBestCardToday(),
-      ]);
-
-      const baseSummary =
-        sumRes.status === 'fulfilled' && sumRes.value
-          ? normalizeSummary(sumRes.value)
-          : sumRes.status === 'rejected'
-            ? EMPTY_FINANCIAL_SUMMARY
-            : null;
-
-      if (baseSummary) {
-        if (limitsRes.status === 'fulfilled' && Array.isArray(limitsRes.value)) {
-          setSummary(mergeLimitsIntoSummary(baseSummary, limitsRes.value));
-        } else {
-          setSummary(baseSummary);
-        }
-      }
-
-      if (accRes.status === 'fulfilled' && Array.isArray(accRes.value)) {
-        setAccounts(accRes.value);
-      }
-      if (txRes.status === 'fulfilled' && Array.isArray(txRes.value)) {
-        setTransactions(txRes.value);
-      }
-      if (connRes.status === 'fulfilled' && Array.isArray(connRes.value)) {
-        setConnections(connRes.value);
-      }
-      if (wealthRes.status === 'fulfilled' && wealthRes.value) {
-        setWealthSummary(wealthRes.value);
-      }
-      if (bestCardRes.status === 'fulfilled') {
-        setBestCard(bestCardRes.value);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadAllFinanceData();
-    const unsub = dataSync.subscribe('refresh_finance', loadAllFinanceData);
-
-  return () => unsub();
-  }, [loadAllFinanceData]);
-
-  useFinanceAutoSync({
-    connections,
-    enabled: !loading && connections.length > 0,
-  });
-
-  const onRefresh = useCallback(async () => {
-    setRefreshing(true);
-    hapticFeedback.light();
-    await syncAllUserConnections();
-    await loadAllFinanceData();
-    setRefreshing(false);
-  }, [loadAllFinanceData]);
-
   const sendPromptToVito = useCallback((prompt: string) => {
     hapticFeedback.selection();
     chatPromptBus.notify(prompt);
@@ -202,34 +128,10 @@ export const FinanceScreen: React.FC = () => {
     setIsPrivacyHidden((prev) => !prev);
   }, []);
 
-  const connectedCount = Math.max(
-    summary.connected_institutions_count,
-    connections.length
-  );
-  const hasConnectedData =
-    connectedCount > 0 || accounts.length > 0 || transactions.length > 0;
-
   const headerSubtitle =
     connectedCount > 0
       ? `${connectedCount} ${connectedCount === 1 ? 'banco conectado' : 'bancos conectados'}`
       : 'Conecte seus bancos';
-
-  const upcomingWeekItems: UpcomingFinanceItem[] = [
-    ...accounts
-      .filter((a) => a.account_type === 'CREDIT' && Math.abs(a.balance) > 0 && a.due_day)
-      .map((a) => ({
-        id: `card_${a.id}`,
-        title: `Fatura ${a.name || a.institution_name || 'Cartão'}`,
-        dateLabel: `Vence dia ${a.due_day}`,
-        amount: Math.abs(a.balance),
-      })),
-    ...summary.subscriptions.slice(0, 3).map((s, idx) => ({
-      id: `sub_${idx}_${s.merchant_name || 'sub'}`,
-      title: s.merchant_name || 'Assinatura',
-      dateLabel: 'Assinatura mensal',
-      amount: s.amount || 0,
-    })),
-  ].slice(0, 4);
 
   return (
     <View style={[styles.container, { backgroundColor: 'transparent' }]}>

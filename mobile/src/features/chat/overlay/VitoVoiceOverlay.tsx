@@ -1,23 +1,20 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { NativeModules, Animated, Easing, DeviceEventEmitter, BackHandler, PermissionsAndroid, Platform } from 'react-native';
+import { NativeModules, BackHandler } from 'react-native';
+import { useSharedValue } from 'react-native-reanimated';
 import { ThemeProvider } from '../../../context/ThemeContext';
 import api from '../../../services/api';
 import {
   ConversationState,
   OverlayActionCardData,
-  calculateCompact5BarHeights,
-  extractWhatsAppCardData,
-  extractOverlayActionCard,
   splitReplyWordsForHighlight,
-  cleanVoiceText,
-  isGoodbyeUtterance,
 } from './voiceOverlayHelpers';
-import { undoOverlayEntitySafe, undoLatestVoiceAction, isUndoVoiceCommand, openMainAppForThread, playOverlayTtsReply, confirmOverlayWhatsApp, prefetchOverlayTts } from './voiceOverlayUndo';
-import { LiveVoiceSession, startOverlayLiveSession } from './liveVoiceSession';
+import { openMainAppForThread, playOverlayTtsReply } from './voiceOverlayUndo';
+import { LiveVoiceSession } from './liveVoiceSession';
 import { VoiceFullscreenView } from './VoiceFullscreenView';
 import { VoiceCompactView } from './VoiceCompactView';
+import { useVoiceOverlayLifecycle } from './useVoiceOverlayLifecycle';
+import { useVoiceOverlayTurnActions } from './useVoiceOverlayTurnActions';
 import type { UIBlockRecord } from '../components/blocks/BlockRenderer';
-import { voiceLensBus } from '../../../services/voiceLensBus';
 import type { ChatWhatsAppMessage } from '../../../types';
 import type { ChatHistoryItem } from '../../../services/api/types';
 
@@ -60,8 +57,8 @@ export function VitoVoiceOverlay({
   const [preferredVoice, setPreferredVoice] = useState<string>('puck');
   const [barHeights5, setBarHeights5] = useState<number[]>([4, 8, 12, 8, 4]);
 
-  const slideAnim = useRef(new Animated.Value(80)).current;
-  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useSharedValue(80);
+  const fadeAnim = useSharedValue(0);
   const phaseRef = useRef<number>(0);
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -183,136 +180,45 @@ export function VitoVoiceOverlay({
     [preferredVoice]
   );
 
-  const handleAssistantTurnResult = useCallback(
-    async (userText: string, rawReply: string, resPayload: any) => {
-      const cleanReply = cleanVoiceText(rawReply || 'Pronto.');
-      if (!resPayload?.tts_audio_b64 && VitoDuplexAudioModule?.playTtsAudio) setTranscript('Sintetizando voz...');
-      const audioB64 = await prefetchOverlayTts(cleanReply, preferredVoice, resPayload?.tts_audio_b64);
-
-      setUserTranscript(userText);
-      setReplyText(cleanReply);
-      setTranscript(cleanReply);
-      onMessageExchange?.(userText || 'Áudio enviado', cleanReply);
-      if (userText) conversationHistoryRef.current.push({ role: 'user', content: userText });
-      conversationHistoryRef.current.push({ role: 'assistant', content: cleanReply });
-      setWhatsappCard(extractWhatsAppCardData(resPayload));
-      setActionCard(extractOverlayActionCard(resPayload));
-      setHasSources(Boolean(resPayload?.sources?.length));
-
-      setState('SPEAKING');
-      startWordHighlightProgress(cleanReply);
-      const isGoodbye = isGoodbyeUtterance(userText) || isGoodbyeUtterance(cleanReply);
-      await playNeuralVoiceReply(cleanReply, audioB64);
-      clearWordTimer();
-      setHighlightedWordCount(splitReplyWordsForHighlight(cleanReply).length);
-      if (isClosingRef.current) return;
-      if (isGoodbye) { setTimeout(() => handleClose(), 900); return; }
-
-      await new Promise((r) => setTimeout(r, 120));
-      setState('LISTENING');
-      setTranscript('Pode falar…');
-      resetInactivityTimer('LISTENING');
-      if (!isMutedRef.current && VitoDuplexAudioModule?.startRecording) {
-        await VitoDuplexAudioModule.startRecording().catch(() => {});
-      }
-    },
-    [preferredVoice, onMessageExchange, startWordHighlightProgress, playNeuralVoiceReply, clearWordTimer, handleClose, resetInactivityTimer]
-  );
-
-  const finishRecordingAndProcess = useCallback(async () => {
-    if ((stateRef.current !== 'LISTENING' && stateRef.current !== 'IDLE') || isClosingRef.current || isMutedRef.current) {
-      return;
-    }
-    if (inactivityTimerRef.current) clearTimeout(inactivityTimerRef.current);
-    setState('THINKING');
-    setTranscript('Pensando...');
-    setReplyText('');
-    setActionCard(null);
-    setWhatsappCard(null);
-    setHasSources(false);
-
-    if (abortControllerRef.current) abortControllerRef.current.abort();
-    const currentAbort = new AbortController();
-    abortControllerRef.current = currentAbort;
-
-    try {
-      const wavPath = (await VitoDuplexAudioModule?.stopRecording?.()) || '';
-      if (!wavPath || isClosingRef.current || currentAbort.signal.aborted) {
-        if (!isClosingRef.current && !currentAbort.signal.aborted) {
-          setState('LISTENING');
-          resetInactivityTimer('LISTENING');
-          VitoDuplexAudioModule?.startRecording?.().catch(() => {});
-        }
-        return;
-      }
-
-      const res = await api.assistantAudio(wavPath, 'audio.wav', {
-        thread_id: voiceSessionIdRef.current,
-        channel: 'voice',
-        history: conversationHistoryRef.current,
-        screen_context: screenContextVisible ? screenContext : undefined,
-        voice: preferredVoice,
-        include_tts: true,
-        signal: currentAbort.signal,
-      });
-
-      if (isClosingRef.current || currentAbort.signal.aborted) return;
-
-      const spokenUser = (res.transcript || '').trim();
-      let spokenReply = (res.reply || res.message || 'Comando executado.').trim();
-      if (isUndoVoiceCommand(spokenUser)) {
-        const undone = await undoLatestVoiceAction();
-        spokenReply = undone.message;
-      }
-      await handleAssistantTurnResult(spokenUser, spokenReply, res);
-    } catch (err: any) {
-      if (isClosingRef.current || currentAbort.signal.aborted) return;
-      const errMsg = cleanVoiceText(err?.message || 'Não consegui processar o áudio agora. Pode repetir?');
-      setReplyText(errMsg);
-      setTranscript(errMsg);
-      setState('SPEAKING');
-      startWordHighlightProgress(errMsg);
-      await playNeuralVoiceReply(errMsg);
-      clearWordTimer();
-      setHighlightedWordCount(splitReplyWordsForHighlight(errMsg).length);
-
-      if (!isClosingRef.current && !currentAbort.signal.aborted) {
-        await new Promise((r) => setTimeout(r, 120));
-        setState('LISTENING');
-        resetInactivityTimer('LISTENING');
-        if (!isMutedRef.current) VitoDuplexAudioModule?.startRecording?.().catch(() => {});
-      }
-    }
-  }, [screenContext, screenContextVisible, preferredVoice, handleAssistantTurnResult, startWordHighlightProgress, playNeuralVoiceReply, clearWordTimer, resetInactivityTimer]);
-
-  const handleSelectSuggestion = useCallback(async (promptText: string) => {
-    if (isClosingRef.current) return;
-    if (useLiveModeRef.current && liveSessionRef.current) {
-      if (inactivityTimerRef.current) {
-        clearTimeout(inactivityTimerRef.current);
-        inactivityTimerRef.current = null;
-      }
-      setUserTranscript(promptText);
-      setState('THINKING');
-      setTranscript('Processando...');
-      liveSessionRef.current.sendText(promptText);
-      return;
-    }
-    VitoDuplexAudioModule?.stopRecording?.().catch(() => {});
-    VitoDuplexAudioModule?.stopSpeaking?.();
-    setUserTranscript(promptText);
-    setState('THINKING');
-    setTranscript(promptText);
-    try {
-      const res = await api.assistantChat(promptText, { history: conversationHistoryRef.current });
-      await handleAssistantTurnResult(promptText, (res.reply || res.message || 'Pronto.').trim(), res);
-    } catch (err: any) {
-      const errMsg = err?.message || 'Não consegui responder agora.';
-      setReplyText(errMsg);
-      setTranscript(errMsg);
-      setState('IDLE');
-    }
-  }, [handleAssistantTurnResult]);
+  const {
+    finishRecordingAndProcess,
+    handleSelectSuggestion,
+    handleUndoAction,
+    handleConfirmWhatsApp,
+  } = useVoiceOverlayTurnActions({
+    screenContext,
+    screenContextVisible,
+    preferredVoice,
+    actionCard,
+    whatsappCard,
+    isSendingWhatsApp,
+    whatsAppSent,
+    stateRef,
+    isMutedRef,
+    isClosingRef,
+    useLiveModeRef,
+    liveSessionRef,
+    voiceSessionIdRef,
+    conversationHistoryRef,
+    inactivityTimerRef,
+    abortControllerRef,
+    setState,
+    setTranscript,
+    setUserTranscript,
+    setReplyText,
+    setHighlightedWordCount,
+    setActionCard,
+    setWhatsappCard,
+    setHasSources,
+    setIsSendingWhatsApp,
+    setWhatsAppSent,
+    onMessageExchange,
+    startWordHighlightProgress,
+    playNeuralVoiceReply,
+    clearWordTimer,
+    handleClose,
+    resetInactivityTimer,
+  });
 
   const handleTapOrb = useCallback(() => {
     const wasSpeaking = stateRef.current === 'SPEAKING';
@@ -353,184 +259,43 @@ export function VitoVoiceOverlay({
     openMainAppForThread(voiceSessionIdRef.current).then((opened) => { if (!opened) handleClose(); });
   }, [handleClose]);
 
-  const handleUndoAction = useCallback(async () => {
-    const { ok, message } = await undoOverlayEntitySafe(actionCard);
-    if (ok) { setActionCard(null); setWhatsappCard(null); }
-    setReplyText(message);
-    setHighlightedWordCount(message.split(/\s+/).length);
-  }, [actionCard]);
-
-  const handleConfirmWhatsApp = useCallback(async () => {
-    if (!whatsappCard || isSendingWhatsApp || whatsAppSent) return;
-    setIsSendingWhatsApp(true);
-    try {
-      const outcome = await confirmOverlayWhatsApp(whatsappCard, voiceSessionIdRef.current);
-      setWhatsAppSent(true);
-      if (outcome === 'sent') setReplyText('Mensagem enviada com sucesso!');
-      setTimeout(() => handleClose(), outcome === 'sent' ? 1600 : 1800);
-    } catch {
-      setIsSendingWhatsApp(false);
-    }
-  }, [whatsappCard, isSendingWhatsApp, whatsAppSent, handleClose]);
-
   const latestRef = useRef({ finishRecordingAndProcess, resetInactivityTimer, handleClose, onMessageExchange });
   latestRef.current = { finishRecordingAndProcess, resetInactivityTimer, handleClose, onMessageExchange };
 
-  useEffect(() => {
-    Animated.parallel([
-      Animated.timing(slideAnim, { toValue: 0, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-      Animated.timing(fadeAnim, { toValue: 1, duration: 220, useNativeDriver: true }),
-    ]).start();
-
-    let cancelled = false;
-    const startLive = (voice: string) => {
-      if (cancelled || isClosingRef.current) return;
-      liveSessionRef.current = startOverlayLiveSession({
-        triggerSource,
-        screenContext: initialScreenContext,
-        voice,
-        threadId: voiceSessionIdRef.current,
-        onReady: (tid) => {
-          voiceSessionIdRef.current = tid;
-          setTranscript('Ouvindo você...');
-          latestRef.current.resetInactivityTimer('LISTENING');
-        },
-        onStateChange: (next) => {
-          setState(next);
-          if (next === 'THINKING' || next === 'SPEAKING') {
-            if (inactivityTimerRef.current) {
-              clearTimeout(inactivityTimerRef.current);
-              inactivityTimerRef.current = null;
-            }
-          } else if (next === 'LISTENING') {
-            latestRef.current.resetInactivityTimer('LISTENING');
-          }
-        },
-        onUserTranscript: (txt) => { setUserTranscript(txt); if (inactivityTimerRef.current) clearTimeout(inactivityTimerRef.current); },
-        onBotDelta: (acc) => { setReplyText(acc); setTranscript(acc); setHighlightedWordCount(splitReplyWordsForHighlight(acc).length); },
-        onBotComplete: (uText, bText) => {
-          setReplyText(bText); setTranscript(bText); setHighlightedWordCount(splitReplyWordsForHighlight(bText).length);
-          latestRef.current.onMessageExchange?.(uText || 'Áudio enviado', bText);
-          if (isGoodbyeUtterance(uText) || isGoodbyeUtterance(bText)) setTimeout(() => latestRef.current.handleClose(), 900);
-        },
-        onToolProgress: (label) => { setToolProgressLabel(label); },
-        onTurnMetadata: (meta) => { setWhatsappCard(extractWhatsAppCardData(meta)); setActionCard(extractOverlayActionCard(meta)); setHasSources(Boolean(meta?.sources?.length)); setToolProgressLabel(undefined); if (Array.isArray(meta?.ui_blocks)) { setVoiceUIBlocks(meta.ui_blocks); } },
-        onFallback: (reason) => {
-          console.warn('[VitoVoiceOverlay] Modo Live indisponível, usando cascata:', reason || 'desconhecido');
-          useLiveModeRef.current = false;
-          liveSessionRef.current = null;
-          setTranscript('Modo voz padrão ativo · Pode falar...');
-          if (!isClosingRef.current && !isMutedRef.current) {
-            VitoDuplexAudioModule?.startRecording?.().catch(() => {});
-          }
-        },
-      });
-    };
-
-    const ensureMicPermissionAndStart = async () => {
-      if (Platform.OS === 'android') {
-        try {
-          const already = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO);
-          if (!already) {
-            const granted = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO);
-            if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
-              if (!cancelled) {
-                setTranscript('Permissão de microfone necessária para conversar por voz.');
-                setState('IDLE');
-              }
-              return;
-            }
-          }
-        } catch {
-          // Segue tentando caso módulo nativo trate a permissão
-        }
-      }
-      if (cancelled || isClosingRef.current) return;
-
-      if (LiveVoiceSession.isSupported()) {
-        useLiveModeRef.current = true;
-        api.init().catch(() => {})
-          .then(() => api.getAISettings())
-          .then((s) => s?.preferred_voice || 'Puck')
-          .catch(() => 'Puck')
-          .then(startLive);
-      } else {
-        VitoDuplexAudioModule?.startRecording?.().catch(() => {});
-      }
-    };
-
-    void ensureMicPermissionAndStart();
-    latestRef.current.resetInactivityTimer('LISTENING');
-
-    const durationInterval = setInterval(() => setDurationSeconds((d) => d + 1), 1000);
-    const levelSub = DeviceEventEmitter.addListener('onAudioLevel', (event: { level?: number }) => {
-      if (typeof event?.level === 'number') setAudioLevel(event.level);
-    });
-    const speechEndSub = DeviceEventEmitter.addListener('onSpeechEnd', () => {
-      if (!useLiveModeRef.current && (stateRef.current === 'LISTENING' || stateRef.current === 'IDLE')) {
-        latestRef.current.finishRecordingAndProcess();
-      }
-    });
-    const speechStartSub = DeviceEventEmitter.addListener('onSpeechStart', () => {
-      if (inactivityTimerRef.current) clearTimeout(inactivityTimerRef.current);
-      // No modo Live quem decide interrupção é o servidor (evento INTERRUPTED). O pico local de RMS
-      // pega o eco da própria fala do Vito e cortava a resposta, voltando a ouvir em loop.
-      if (useLiveModeRef.current) return;
-      if (stateRef.current === 'SPEAKING') {
-        clearWordTimer();
-        VitoDuplexAudioModule?.stopSpeaking?.();
-        VitoDuplexAudioModule?.interruptLivePlayback?.();
-      }
-      if (stateRef.current !== 'LISTENING') setState('LISTENING');
-    });
-    const lensSub = voiceLensBus.subscribe((payload) => {
-      if (!useLiveModeRef.current || !liveSessionRef.current) return;
-      const ctxStr = `${payload.scope}${payload.isPrivacyHidden ? ' privacy=hidden' : ''}`;
-      liveSessionRef.current.sendContextUpdate(ctxStr);
-    });
-    const newIntentSub = DeviceEventEmitter.addListener('onVitoOverlayNewIntent', (payload: { screenContext?: string }) => {
-      if (useLiveModeRef.current && liveSessionRef.current) {
-        if (payload?.screenContext !== undefined) {
-          setScreenContext(payload.screenContext);
-          setScreenContextVisible(Boolean(payload.screenContext));
-          liveSessionRef.current.sendContextUpdate(payload.screenContext);
-        }
-        latestRef.current.resetInactivityTimer('LISTENING');
-        return;
-      }
-      resetVoiceSession();
-      if (payload?.screenContext !== undefined) {
-        setScreenContext(payload.screenContext);
-        setScreenContextVisible(Boolean(payload.screenContext));
-      }
-      if (!isMutedRef.current) VitoDuplexAudioModule?.startRecording?.().catch(() => {});
-      latestRef.current.resetInactivityTimer('LISTENING');
-    });
-    const waveInterval = setInterval(() => {
-      phaseRef.current += 0.14;
-      setBarHeights5(calculateCompact5BarHeights(audioLevelRef.current, stateRef.current, isMutedRef.current, phaseRef.current));
-    }, 50);
-
-    return () => {
-      cancelled = true;
-      clearInterval(durationInterval);
-      clearInterval(waveInterval);
-      clearWordTimer();
-      levelSub.remove();
-      speechEndSub.remove();
-      speechStartSub.remove();
-      lensSub();
-      newIntentSub.remove();
-      if (inactivityTimerRef.current) clearTimeout(inactivityTimerRef.current);
-      if (abortControllerRef.current) abortControllerRef.current.abort();
-      liveSessionRef.current?.close();
-      liveSessionRef.current = null;
-      VitoDuplexAudioModule?.stopSpeaking?.();
-      VitoDuplexAudioModule?.releaseDuplexAudio?.();
-    };
-  // Efeito de montagem única: callbacks mutáveis ficam em latestRef (evita reiniciar a sessão Live a cada render).
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  useVoiceOverlayLifecycle({
+    triggerSource,
+    initialScreenContext,
+    slideAnim,
+    fadeAnim,
+    phaseRef,
+    stateRef,
+    isMutedRef,
+    audioLevelRef,
+    isClosingRef,
+    liveSessionRef,
+    useLiveModeRef,
+    voiceSessionIdRef,
+    inactivityTimerRef,
+    abortControllerRef,
+    latestRef,
+    setState,
+    setTranscript,
+    setUserTranscript,
+    setReplyText,
+    setHighlightedWordCount,
+    setAudioLevel,
+    setDurationSeconds,
+    setScreenContext,
+    setScreenContextVisible,
+    setActionCard,
+    setWhatsappCard,
+    setHasSources,
+    setToolProgressLabel,
+    setVoiceUIBlocks,
+    setBarHeights5,
+    clearWordTimer,
+    resetVoiceSession,
+  });
 
   if (isCompact) {
     return (

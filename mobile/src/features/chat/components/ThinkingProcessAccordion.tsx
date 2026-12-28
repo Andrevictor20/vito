@@ -21,6 +21,24 @@ export interface ThinkingProcessAccordionProps {
   isStreaming?: boolean;
 }
 
+function renderFormattedReasoning(text: string, baseColor: string, boldColor: string): React.ReactNode[] {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <Text key={idx} style={{ fontFamily: 'Geist_600SemiBold', color: boldColor }}>
+          {part.slice(2, -2)}
+        </Text>
+      );
+    }
+    return (
+      <Text key={idx} style={{ color: baseColor }}>
+        {part}
+      </Text>
+    );
+  });
+}
+
 /**
  * ThinkingProcessAccordion exibe o raciocínio e as etapas de execução
  * em um visual editorial minimalista (estilo Gemini / Claude / Antigravity):
@@ -118,7 +136,7 @@ export const ThinkingProcessAccordion: React.FC<ThinkingProcessAccordionProps> =
         <View style={[styles.guideBlock, { borderLeftColor: colors.hairline || colors.line }]} collapsable={false}>
           {hasReasoning && (
             <Text style={[styles.reasoningText, { color: colors.muted }]}>
-              {reasoning!.trim()}
+              {renderFormattedReasoning(reasoning!.trim(), colors.muted, colors.ink)}
             </Text>
           )}
           {steps.map((step, idx) => {

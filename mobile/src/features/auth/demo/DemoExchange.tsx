@@ -1,10 +1,15 @@
-import React, { useEffect, useRef } from 'react'
+import React, { useEffect } from 'react'
 import {
-  Animated,
   StyleSheet,
   View,
   type ViewStyle,
 } from 'react-native'
+import Animated, {
+  cancelAnimation,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated'
 import type { DemoScene } from './demoScenes'
 import type { DemoPhase } from './demoMachine'
 import { DemoUserBubble } from './DemoUserBubble'
@@ -42,19 +47,20 @@ export const DemoExchange: React.FC<DemoExchangeProps> = ({
   exiting = false,
   reduceMotion = false,
 }) => {
-  const opacity = useRef(new Animated.Value(1)).current
+  const opacity = useSharedValue(1)
 
   useEffect(() => {
+    cancelAnimation(opacity)
     if (exiting) {
-      Animated.timing(opacity, {
-        toValue: 0,
-        duration: 400,
-        useNativeDriver: true,
-      }).start()
+      opacity.value = withTiming(0, { duration: 400 })
     } else {
-      opacity.setValue(1)
+      opacity.value = 1
     }
   }, [exiting, opacity])
+
+  const containerAnimStyle = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+  }))
 
   const showUser = phase !== 'showing-user'
 
@@ -62,7 +68,7 @@ export const DemoExchange: React.FC<DemoExchangeProps> = ({
     <Animated.View
       style={[
         styles.container,
-        { opacity },
+        containerAnimStyle,
         exiting && { pointerEvents: 'none' as const },
       ]}
     >

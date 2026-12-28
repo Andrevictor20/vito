@@ -108,8 +108,8 @@ export const CalendarSyncSettingsModal: React.FC<CalendarSyncSettingsModalProps>
             >
               <View style={styles.cardHeader}>
                 <View style={styles.cardHeaderLeft}>
-                  <View style={[styles.providerIconBox, { backgroundColor: '#EA4335' + '1A' }]}>
-                    <ProtoUiIcon name="event" size={20} color="#EA4335" />
+                  <View style={[styles.providerIconBox, { backgroundColor: colors.errorContainer }]}>
+                    <ProtoUiIcon name="event" size={20} color={colors.error} />
                   </View>
                   <View>
                     <Text style={[styles.cardTitle, { color: colors.onSurface }]}>
@@ -124,9 +124,9 @@ export const CalendarSyncSettingsModal: React.FC<CalendarSyncSettingsModalProps>
                 </View>
 
                 {googleInteg && (
-                  <View style={[styles.badgeActive, { backgroundColor: '#10B981' + '20' }]}>
-                    <View style={[styles.statusDot, { backgroundColor: '#10B981' }]} />
-                    <Text style={[styles.badgeText, { color: '#10B981' }]}>Ativo</Text>
+                  <View style={[styles.badgeActive, { backgroundColor: colors.successContainer }]}>
+                    <View style={[styles.statusDot, { backgroundColor: colors.acc }]} />
+                    <Text style={[styles.badgeText, { color: colors.onSuccessContainer }]}>Ativo</Text>
                   </View>
                 )}
               </View>
@@ -152,11 +152,11 @@ export const CalendarSyncSettingsModal: React.FC<CalendarSyncSettingsModalProps>
                       activeOpacity={0.8}
                     >
                       {isSyncing ? (
-                        <ActivityIndicator size="small" color={isDark ? colors.onSurface : '#FFFFFF'} />
+                        <ActivityIndicator size="small" color={isDark ? colors.onSurface : colors.onPrimary} />
                       ) : (
                         <>
-                          <ProtoUiIcon name="refresh" size={16} color={isDark ? colors.onSurface : '#FFFFFF'} />
-                          <Text style={[styles.primaryActionText, { color: isDark ? colors.onSurface : '#FFFFFF' }]}>
+                          <ProtoUiIcon name="refresh" size={16} color={isDark ? colors.onSurface : colors.onPrimary} />
+                          <Text style={[styles.primaryActionText, { color: isDark ? colors.onSurface : colors.onPrimary }]}>
                             Sincronizar
                           </Text>
                         </>
@@ -200,11 +200,11 @@ export const CalendarSyncSettingsModal: React.FC<CalendarSyncSettingsModalProps>
                     activeOpacity={0.8}
                   >
                     {isLoading ? (
-                      <ActivityIndicator size="small" color={isDark ? colors.onSurface : '#FFFFFF'} />
+                      <ActivityIndicator size="small" color={isDark ? colors.onSurface : colors.onPrimary} />
                     ) : (
                       <>
-                        <ProtoUiIcon name="sync" size={16} color={isDark ? colors.onSurface : '#FFFFFF'} />
-                        <Text style={[styles.connectBtnText, { color: isDark ? colors.onSurface : '#FFFFFF' }]}>
+                        <ProtoUiIcon name="sync" size={16} color={isDark ? colors.onSurface : colors.onPrimary} />
+                        <Text style={[styles.connectBtnText, { color: isDark ? colors.onSurface : colors.onPrimary }]}>
                           Conectar Conta Google
                         </Text>
                       </>
@@ -306,7 +306,6 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   primaryActionText: {
-    color: '#FFFFFF',
     fontSize: 13,
     fontWeight: '600',
   },
@@ -332,7 +331,6 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   connectBtnText: {
-    color: '#FFFFFF',
     fontSize: 13,
     fontWeight: '600',
   },

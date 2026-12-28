@@ -1,5 +1,6 @@
 import React from 'react';
-import { Alert, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { VitoSheet } from '../../../components/ui/VitoSheet';
 import { useTheme } from '../../../context/ThemeContext';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { tokens, v5Radii } from '../../../theme/tokens';
@@ -79,101 +80,73 @@ export const ConnectionTierSheet: React.FC<ConnectionTierSheetProps> = ({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <View style={[styles.sheet, { backgroundColor: colors.bg, borderColor: colors.line }]}>
-          <View style={[styles.handle, { backgroundColor: colors.line }]} />
-          <View style={styles.header}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.title, { color: colors.ink }]}>
-                {connection.peer_name || `@${connection.peer_handle}`}
-              </Text>
-              <Text style={[styles.sub, { color: colors.muted }]}>@{connection.peer_handle}</Text>
-            </View>
-            <TouchableOpacity
-              onPress={onClose}
-              style={[styles.closeBtn, { backgroundColor: colors.surf }]}
-              accessibilityLabel="Fechar"
-            >
-              <ProtoUiIcon name="close" size={18} color={colors.ink} />
-            </TouchableOpacity>
-          </View>
+    <VitoSheet
+      visible={visible}
+      onClose={onClose}
+      title={connection.peer_name || `@${connection.peer_handle}`}
+      subtitle={`@${connection.peer_handle}`}
+    >
+      <View>
+        <TouchableOpacity
+          onPress={() => {
+            onClose();
+            onStartNeg(connection);
+          }}
+          style={[styles.primaryBtn, { backgroundColor: colors.ink }]}
+        >
+          <ProtoUiIcon name="calendar-today" size={16} color={colors.bg} />
+          <Text style={[styles.primaryBtnText, { color: colors.bg }]}>Marcar encontro</Text>
+        </TouchableOpacity>
 
+        <Text style={[styles.sectionLabel, { color: colors.muted }]}>Nível de confiança</Text>
+        {TIER_INFO.map((item) => {
+          const active = connection.my_tier === item.tier;
+          return (
+            <TouchableOpacity
+              key={item.tier}
+              onPress={() => {
+                onSelectTier(connection, item.tier);
+                onClose();
+              }}
+              style={[
+                styles.tierRow,
+                {
+                  backgroundColor: active ? colors.surf : colors.bg,
+                  borderColor: active ? colors.ink : colors.line,
+                },
+              ]}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.tierTitle, { color: colors.ink }]}>
+                  {TIER_LABELS[item.tier]}
+                </Text>
+                <Text style={[styles.tierDesc, { color: colors.muted }]}>{item.desc}</Text>
+              </View>
+              {active && <ProtoUiIcon name="check" size={18} color={colors.ink} />}
+            </TouchableOpacity>
+          );
+        })}
+
+        <View style={styles.dangerRow}>
           <TouchableOpacity
-            onPress={() => {
-              onClose();
-              onStartNeg(connection);
-            }}
-            style={[styles.primaryBtn, { backgroundColor: colors.ink }]}
+            onPress={confirmRemove}
+            style={[styles.dangerBtn, { backgroundColor: colors.surf }]}
           >
-            <ProtoUiIcon name="calendar-today" size={16} color={colors.bg} />
-            <Text style={[styles.primaryBtnText, { color: colors.bg }]}>Marcar encontro</Text>
+            <Text style={[styles.dangerText, { color: colors.red }]}>Remover conexão</Text>
           </TouchableOpacity>
-
-          <Text style={[styles.sectionLabel, { color: colors.muted }]}>Nível de confiança</Text>
-          {TIER_INFO.map((item) => {
-            const active = connection.my_tier === item.tier;
-            return (
-              <TouchableOpacity
-                key={item.tier}
-                onPress={() => {
-                  onSelectTier(connection, item.tier);
-                  onClose();
-                }}
-                style={[
-                  styles.tierRow,
-                  {
-                    backgroundColor: active ? colors.surf : colors.bg,
-                    borderColor: active ? colors.ink : colors.line,
-                  },
-                ]}
-              >
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.tierTitle, { color: colors.ink }]}>
-                    {TIER_LABELS[item.tier]}
-                  </Text>
-                  <Text style={[styles.tierDesc, { color: colors.muted }]}>{item.desc}</Text>
-                </View>
-                {active && <ProtoUiIcon name="check" size={18} color={colors.ink} />}
-              </TouchableOpacity>
-            );
-          })}
-
-          <View style={styles.dangerRow}>
-            <TouchableOpacity
-              onPress={confirmRemove}
-              style={[styles.dangerBtn, { backgroundColor: colors.surf }]}
-            >
-              <Text style={[styles.dangerText, { color: colors.red }]}>Remover conexão</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={confirmBlock}
-              style={[styles.dangerBtn, { backgroundColor: colors.redBg }]}
-            >
-              <Text style={[styles.dangerText, { color: colors.red }]}>Bloquear</Text>
-            </TouchableOpacity>
-          </View>
+          <TouchableOpacity
+            onPress={confirmBlock}
+            style={[styles.dangerBtn, { backgroundColor: colors.redBg }]}
+          >
+            <Text style={[styles.dangerText, { color: colors.red }]}>Bloquear</Text>
+          </TouchableOpacity>
         </View>
       </View>
-    </Modal>
+    </VitoSheet>
   );
 };
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
-  sheet: {
-    borderTopLeftRadius: v5Radii.sheet,
-    borderTopRightRadius: v5Radii.sheet,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: 26,
-  },
-  handle: { width: 36, height: 4, borderRadius: 999, alignSelf: 'center', marginBottom: 14 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
-  title: { fontFamily: tokens.typography.family.bold, fontSize: 18, letterSpacing: -0.4 },
-  sub: { fontFamily: tokens.typography.family.regular, fontSize: 13, marginTop: 2 },
-  closeBtn: { width: 32, height: 32, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   primaryBtn: {
     flexDirection: 'row',
     alignItems: 'center',

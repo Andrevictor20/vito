@@ -4,7 +4,6 @@ import {
   View,
   Text,
   TouchableOpacity,
-  Animated,
 } from 'react-native';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { tokens } from '../../../../theme/tokens';

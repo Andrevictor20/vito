@@ -3,9 +3,7 @@ import {
   type LayoutChangeEvent,
   Platform,
   Pressable,
-  StyleSheet,
   Text,
-  View,
 } from 'react-native';
 import Animated, {
   Easing,
@@ -23,12 +21,14 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import { getFloatingSurfaceShadow } from '../../theme/surfaces';
-import { MOTION_CURVES, MOTION_DURATIONS, PRESS_SCALE, hapticFeedback, springs } from '../../theme/motion';
+import { MOTION_CURVES, MOTION_DURATIONS, PRESS_SCALE, hapticFeedback } from '../../theme/motion';
 import { v5Radii } from '../../theme/tokens';
 import { useReduceMotion } from '../../theme/vitoMotion';
 import { ScrollEdgeFade, VitoGlassSurface } from '../glass';
 import { useResponsiveLayout } from '../../utils/device/responsiveLayout';
 import type { MainTabType } from '../../utils/navigation/pagerNavigation';
+import { floatingTabBarStyles as styles } from './FloatingTabBar.styles';
+import { useDockIndicator } from './useDockIndicator';
 
 export type DockTabType = 'chat' | 'calendar' | 'finance' | 'triggers';
 
@@ -287,89 +287,12 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
   const fade = useSharedValue(visible ? 1 : 0);
 
   // Pílula deslizante do item ativo na navbar (Reanimated 4 UI thread spring + drag sync)
-  const layoutsRef = useRef<Partial<Record<DockTabType, { x: number; width: number }>>>({});
-  const indicatorReadyRef = useRef(false);
-  const indicatorX = useSharedValue(8);
-  const indicatorW = useSharedValue(0);
-  const indicatorOpacity = useSharedValue(0);
-  const tabXsSV = useSharedValue<number[]>([0, 0, 0, 0]);
-  const tabWsSV = useSharedValue<number[]>([0, 0, 0, 0]);
-
-  const syncIndicator = useCallback(
-    (tabId: DockTabType, animate: boolean) => {
-      const m = layoutsRef.current[tabId];
-      if (!m || m.width <= 0) return;
-      if (!indicatorReadyRef.current || !animate || reduceMotion) {
-        indicatorReadyRef.current = true;
-        indicatorX.value = m.x;
-        indicatorW.value = m.width;
-        indicatorOpacity.value = 1;
-        return;
-      }
-      indicatorX.value =
-        Platform.OS === 'android'
-          ? withTiming(m.x, { duration: 180, easing: Easing.out(Easing.cubic) })
-          : withSpring(m.x, springs.liquidTab);
-      indicatorW.value =
-        Platform.OS === 'android'
-          ? withTiming(m.width, { duration: 180, easing: Easing.out(Easing.cubic) })
-          : withSpring(m.width, springs.liquidTab);
-      indicatorOpacity.value = 1;
-    },
-    [indicatorOpacity, indicatorW, indicatorX, reduceMotion],
+  const { handleMeasureTab, indicatorStyle } = useDockIndicator(
+    DOCK_TABS,
+    activeTab,
+    pagerProgress,
+    reduceMotion,
   );
-
-  const handleMeasureTab = useCallback(
-    (id: DockTabType, x: number, width: number) => {
-      layoutsRef.current[id] = { x, width };
-      const idx = DOCK_TABS.findIndex((t) => t.id === id);
-      if (idx >= 0) {
-        const nextXs = [...tabXsSV.value];
-        const nextWs = [...tabWsSV.value];
-        nextXs[idx] = x;
-        nextWs[idx] = width;
-        tabXsSV.value = nextXs;
-        tabWsSV.value = nextWs;
-      }
-      if (id === activeTab) {
-        syncIndicator(id, indicatorReadyRef.current);
-      }
-    },
-    [activeTab, syncIndicator, tabWsSV, tabXsSV],
-  );
-
-  useEffect(() => {
-    if (DOCK_TABS.some((t) => t.id === activeTab)) {
-      syncIndicator(activeTab as DockTabType, true);
-    }
-  }, [activeTab, syncIndicator]);
-
-  const indicatorStyle = useAnimatedStyle(() => {
-    if (Platform.OS !== 'android' && pagerProgress && indicatorOpacity.value > 0) {
-      const maxIdx = DOCK_TABS.length - 1;
-      const clamped = Math.max(0, Math.min(maxIdx, pagerProgress.value));
-      const nearest = Math.round(clamped);
-      if (Math.abs(clamped - nearest) >= 0.005) {
-        const baseIdx = Math.min(maxIdx - 1, Math.floor(clamped));
-        const nextIdx = baseIdx + 1;
-        const frac = clamped - baseIdx;
-        const xs = tabXsSV.value;
-        const ws = tabWsSV.value;
-        if (ws[baseIdx] > 0 && ws[nextIdx] > 0) {
-          return {
-            opacity: indicatorOpacity.value,
-            width: ws[baseIdx] + (ws[nextIdx] - ws[baseIdx]) * frac,
-            transform: [{ translateX: xs[baseIdx] + (xs[nextIdx] - xs[baseIdx]) * frac }],
-          };
-        }
-      }
-    }
-    return {
-      opacity: indicatorOpacity.value,
-      width: indicatorW.value,
-      transform: [{ translateX: indicatorX.value }],
-    };
-  });
 
   useEffect(() => {
     if (reduceMotion) {
@@ -413,7 +336,7 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
     <Animated.View
       style={[
         styles.dockContainer,
-        { paddingBottom: (insets.bottom || 8) + 8 },
+        { paddingTop: 18, paddingBottom: (insets.bottom || 8) + 8 },
         dockStyle,
       ]}
       pointerEvents={visible ? 'box-none' : 'none'}
@@ -471,48 +394,3 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
     </Animated.View>
   );
 };
-
-const styles = StyleSheet.create({
-  dockContainer: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    paddingTop: 18,
-    paddingHorizontal: 16,
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    zIndex: 99,
-  },
-  dockPill: {
-    position: 'relative',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 7,
-    paddingHorizontal: 8,
-    gap: 6,
-  },
-  slidingIndicator: {
-    position: 'absolute',
-    left: 0,
-    top: 7,
-    height: 46,
-    borderRadius: 23,
-  },
-  tabButton: {
-    minWidth: 46,
-    height: 46,
-    borderRadius: 23,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tabLabel: {
-    fontFamily: 'Geist_500Medium',
-    fontSize: 13,
-    fontWeight: '500',
-    letterSpacing: -0.1,
-    paddingRight: 2,
-  },
-});

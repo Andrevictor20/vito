@@ -1,7 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Modal,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -9,8 +7,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { VitoSheet } from '../../../../components/ui/VitoSheet';
 import { useTheme } from '../../../../context/ThemeContext';
-import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { v5Radii } from '../../../../theme/tokens';
 import type { RecurringBillKind } from '../../../../services/recurringBillsApi';
 
@@ -84,19 +82,8 @@ export const AddRecurringBillSheet: React.FC<AddRecurringBillSheetProps> = ({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={[styles.sheet, { backgroundColor: colors.surf, borderColor: colors.line }]}>
-          <View style={[styles.grabber, { backgroundColor: colors.line }]} />
-          <View style={styles.header}>
-            <Text style={[styles.title, { color: colors.ink }]}>Nova conta fixa</Text>
-            <TouchableOpacity onPress={onClose} accessibilityLabel="Fechar">
-              <ProtoUiIcon name="close" size={22} color={colors.muted} />
-            </TouchableOpacity>
-          </View>
-
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
+    <VitoSheet visible={visible} onClose={onClose} title="Nova conta fixa">
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
             <Text style={[styles.label, { color: colors.muted }]}>Atalhos rápidos</Text>
             <View style={styles.chipsWrap}>
               {QUICK_PRESETS.map((p) => (
@@ -185,27 +172,12 @@ export const AddRecurringBillSheet: React.FC<AddRecurringBillSheetProps> = ({
                 {saving ? 'Salvando...' : 'Salvar conta fixa'}
               </Text>
             </TouchableOpacity>
-          </ScrollView>
-        </View>
-      </View>
-    </Modal>
+      </ScrollView>
+    </VitoSheet>
   );
 };
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' },
-  sheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: 28,
-    maxHeight: '82%',
-  },
-  grabber: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, marginBottom: 14 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
-  title: { fontSize: 18, fontWeight: '700' },
   label: { fontSize: 12, fontWeight: '600' },
   chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   presetChip: {

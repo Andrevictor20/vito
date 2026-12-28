@@ -216,8 +216,6 @@ func (s *NotificationService) SendPushToUser(userID, title, body, priority strin
 			channelID = "vito_finance"
 		case "booking_appointment", "meeting_vote", "meeting_confirmed":
 			channelID = "vito_booking"
-		case "executive_summary", "daily_summary", "weekly_summary", "monthly_summary":
-			channelID = "vito_summaries"
 		}
 	}
 

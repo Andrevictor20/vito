@@ -1,15 +1,22 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
-  Animated,
   LayoutAnimation,
-  PanResponder,
   Platform,
-  StyleSheet,
   Text,
   TouchableOpacity,
   UIManager,
   View,
 } from 'react-native';
+import { styles } from './TaskRow.styles';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, {
+  useAnimatedReaction,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { tokens } from '../../../theme/tokens';
 import { useTheme } from '../../../context/ThemeContext';
@@ -81,7 +88,17 @@ export const TaskRow: React.FC<TaskRowProps> = React.memo(({
   const [vfxKey, setVfxKey] = useState(0);
   const [swipeSide, setSwipeSide] = useState<'none' | 'right' | 'left'>('none');
 
-  const translateX = useRef(new Animated.Value(0)).current;
+  const translateX = useSharedValue(0);
+  const swipeDir = useSharedValue<'none' | 'right' | 'left'>('none');
+
+  useAnimatedReaction(
+    () => swipeDir.value,
+    (curr, prev) => {
+      if (curr !== prev) {
+        scheduleOnRN(setSwipeSide, curr);
+      }
+    },
+  );
 
   const triggerCompleteWithBurst = () => {
     hapticFeedback.success();
@@ -91,43 +108,52 @@ export const TaskRow: React.FC<TaskRowProps> = React.memo(({
     }, 260);
   };
 
-  const panResponder = useMemo(
+  const triggerPostpone = () => {
+    hapticFeedback.selection();
+    onPostpone?.();
+  };
+
+  const panGesture = useMemo(
     () =>
-      PanResponder.create({
-        onMoveShouldSetPanResponder: (_evt, g) =>
-          !row.done && Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.3,
-        onPanResponderMove: (_evt, g) => {
-          const damp = Math.abs(g.dx) > 100 ? 100 + (Math.abs(g.dx) - 100) * 0.35 : Math.abs(g.dx);
-          const signed = g.dx < 0 ? -damp : damp;
-          translateX.setValue(signed);
-          setSwipeSide(g.dx > 12 ? 'right' : g.dx < -12 ? 'left' : 'none');
-        },
-        onPanResponderRelease: (_evt, g) => {
-          if (g.dx > SWIPE_THRESHOLD) {
-            Animated.timing(translateX, { toValue: 0, duration: 180, useNativeDriver: true }).start();
-            setSwipeSide('none');
-            triggerCompleteWithBurst();
+      Gesture.Pan()
+        .enabled(!row.done)
+        .activeOffsetX([-12, 12])
+        .failOffsetY([-10, 10])
+        .onUpdate((e) => {
+          const abs = Math.abs(e.translationX);
+          const damp = abs > 100 ? 100 + (abs - 100) * 0.35 : abs;
+          const signed = e.translationX < 0 ? -damp : damp;
+          translateX.value = signed;
+          swipeDir.value = e.translationX > 12 ? 'right' : e.translationX < -12 ? 'left' : 'none';
+        })
+        .onEnd((e) => {
+          if (e.translationX > SWIPE_THRESHOLD) {
+            translateX.value = withTiming(0, { duration: 180 });
+            swipeDir.value = 'none';
+            scheduleOnRN(triggerCompleteWithBurst);
             return;
           }
-          if (g.dx < -SWIPE_THRESHOLD && onPostpone) {
-            Animated.timing(translateX, { toValue: 0, duration: 180, useNativeDriver: true }).start();
-            setSwipeSide('none');
-            hapticFeedback.selection();
-            onPostpone();
+          if (e.translationX < -SWIPE_THRESHOLD && onPostpone) {
+            translateX.value = withTiming(0, { duration: 180 });
+            swipeDir.value = 'none';
+            scheduleOnRN(triggerPostpone);
             return;
           }
-          Animated.spring(translateX, { toValue: 0, useNativeDriver: true }).start(() =>
-            setSwipeSide('none')
-          );
-        },
-        onPanResponderTerminate: () => {
-          Animated.spring(translateX, { toValue: 0, useNativeDriver: true }).start(() =>
-            setSwipeSide('none')
-          );
-        },
-      }),
-    [row.done, onPostpone, translateX]
+          translateX.value = withSpring(0, undefined, (finished) => {
+            if (finished) swipeDir.value = 'none';
+          });
+        })
+        .onFinalize(() => {
+          translateX.value = withSpring(0, undefined, (finished) => {
+            if (finished) swipeDir.value = 'none';
+          });
+        }),
+    [row.done, onPostpone, translateX, swipeDir],
   );
+
+  const rowAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: translateX.value }],
+  }));
 
   const isTodo = row.kind === 'todo';
   const todo = row.sourceTodo;
@@ -182,14 +208,15 @@ export const TaskRow: React.FC<TaskRowProps> = React.memo(({
           </View>
         )}
 
-        <Animated.View
-          {...panResponder.panHandlers}
-          style={[
-            styles.row,
-            { backgroundColor: colors.bg, transform: [{ translateX }] },
-            !isFirst && { borderTopWidth: 1, borderTopColor: colors.line },
-          ]}
-        >
+        <GestureDetector gesture={panGesture}>
+          <Animated.View
+            style={[
+              styles.row,
+              { backgroundColor: colors.bg },
+              rowAnimatedStyle,
+              !isFirst && { borderTopWidth: 1, borderTopColor: colors.line },
+            ]}
+          >
           <TaskVfxBurst triggerKey={vfxKey} />
 
           <TouchableOpacity
@@ -364,7 +391,8 @@ export const TaskRow: React.FC<TaskRowProps> = React.memo(({
               <ProtoUiIcon name="delete-outline" size={18} color={colors.muted} />
             </TouchableOpacity>
           </View>
-        </Animated.View>
+          </Animated.View>
+        </GestureDetector>
       </View>
 
       <ConfirmDeleteModal
@@ -376,61 +404,4 @@ export const TaskRow: React.FC<TaskRowProps> = React.memo(({
       />
     </>
   );
-});
-
-const styles = StyleSheet.create({
-  swipeWrap: { position: 'relative', overflow: 'hidden' },
-  swipeBg: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 22,
-    gap: 8,
-  },
-  swipeBgText: { fontSize: 13, fontWeight: '700' },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    gap: 12,
-  },
-  chk: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 1,
-    flexShrink: 0,
-  },
-  body: { flex: 1, minWidth: 0 },
-  title: { fontSize: 15.5, fontWeight: '600', lineHeight: 21, letterSpacing: -0.1 },
-  struck: { textDecorationLine: 'line-through', opacity: 0.6 },
-  metaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 7 },
-  pill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingVertical: 3,
-    paddingHorizontal: 9,
-    borderRadius: 999,
-  },
-  listDot: { width: 7, height: 7, borderRadius: 3.5 },
-  bellPill: { paddingHorizontal: 7 },
-  pillText: { fontSize: 12, fontWeight: '600', lineHeight: 15 },
-  progContainer: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  progTrack: { width: 34, height: 4, borderRadius: 2, overflow: 'hidden' },
-  progBar: { height: '100%', borderRadius: 2 },
-  progText: { fontSize: 12, fontWeight: '600', lineHeight: 15, fontVariant: ['tabular-nums'] },
-  quickSchedule: { flexDirection: 'row', gap: 8, marginTop: 8 },
-  schedChip: { borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 4 },
-  schedChipText: { fontSize: 12, fontWeight: '600' },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 1 },
-  actionBtn: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
 });

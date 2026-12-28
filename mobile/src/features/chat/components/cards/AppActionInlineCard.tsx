@@ -214,13 +214,13 @@ export const AppActionInlineCard: React.FC<AppActionInlineCardProps> = ({ card, 
         onPress={() => void handlePress()}
         style={[
           styles.btn,
-          { backgroundColor: applied && action === 'set_theme' ? colors.greenBg || '#10b98122' : colors.ink },
+          { backgroundColor: applied && action === 'set_theme' ? colors.greenBg : colors.ink },
         ]}
       >
         <Text
           style={[
             styles.btnText,
-            { color: applied && action === 'set_theme' ? colors.acc || '#10b981' : colors.bg },
+            { color: applied && action === 'set_theme' ? colors.acc : colors.bg },
           ]}
         >
           {buttonLabel}

@@ -11,15 +11,15 @@ func PublicWebBaseURL() string {
 }
 
 // WebDesignSystemCSS contém os tokens CSS compartilhados entre /s/{slug} e /@{handle},
-// espelhando tokens.ts (Light + Dark automático via prefers-color-scheme, tipografia Geist).
+// espelhando tokens.ts (Light + Dark automático via prefers-color-scheme, tipografia Geist + Geist Mono).
 const WebDesignSystemCSS = `
 :root {
   --page: #efefef;
   --card: #ffffff;
-  --surf: #f4f4f4;
+  --surf: #f4f4f5;
   --ink: #0a0a0a;
-  --muted: #595959;
-  --line: #e6e6e6;
+  --muted: #52525b;
+  --line: #e4e4e7;
   --acc: #0aa55c;
   --acc-bg: #e3f6ec;
   --blue: #0a7cff;
@@ -27,12 +27,12 @@ const WebDesignSystemCSS = `
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #000000;
-    --card: #0a0a0a;
-    --surf: #171717;
+    --page: #0a0a0a;
+    --card: #171717;
+    --surf: #1f1f22;
     --ink: #f5f5f5;
-    --muted: #8c8c8c;
-    --line: #262626;
+    --muted: #a1a1aa;
+    --line: #27272a;
     --acc: #2dd17f;
     --acc-bg: #0f2f22;
     --blue: #3b93ff;
@@ -47,6 +47,10 @@ body {
   color: var(--ink);
   font-family: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+.vito-mono {
+  font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
 }
 .vito-shell {
   max-width: 640px;

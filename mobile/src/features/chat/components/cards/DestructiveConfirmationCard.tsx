@@ -79,8 +79,8 @@ export const DestructiveConfirmationCard: React.FC<DestructiveConfirmationCardPr
           accessibilityRole="button"
           accessibilityLabel="Confirmar exclusão em lote"
         >
-          <ProtoUiIcon name="delete-forever" size={16} color="#FFFFFF" />
-          <Text style={styles.confirmBtnText}>Confirmar Exclusão</Text>
+          <ProtoUiIcon name="delete-forever" size={16} color={colors.onError} />
+          <Text style={[styles.confirmBtnText, { color: colors.onError }]}>Confirmar Exclusão</Text>
         </PressableScale>
       </View>
     </View>
@@ -153,7 +153,6 @@ const styles = StyleSheet.create({
     fontFamily: 'Geist_500Medium',
     fontSize: 13,
     fontWeight: '500',
-    color: '#FFFFFF',
   },
   resolvedBox: {
     flexDirection: 'row',

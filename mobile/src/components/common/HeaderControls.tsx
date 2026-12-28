@@ -1,5 +1,17 @@
-import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import Animated, {
+  Easing,
+  Extrapolation,
+  cancelAnimation,
+  interpolate,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
 import { ProtoUiIcon } from '../../icons/ProtoUiIcons';
 import { tokens, v5Radii } from '../../theme/tokens';
 import { getFloatingSurfaceShadow } from '../../theme/surfaces';
@@ -39,42 +51,35 @@ export const HeaderRoundButton: React.FC<HeaderRoundButtonProps> = ({
 }) => {
   const { colors, isDark } = useTheme();
   const reduceMotion = useReduceMotion();
-  const ringAnim = useRef(new Animated.Value(0)).current;
+  const ringAnim = useSharedValue(0);
   const isPri = variant === 'primary';
 
   useEffect(() => {
+    cancelAnimation(ringAnim);
+    ringAnim.value = 0;
     if (badgeCount <= 0 || reduceMotion) {
-      ringAnim.setValue(0);
       return;
     }
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(ringAnim, {
-          toValue: 1,
+    ringAnim.value = withRepeat(
+      withSequence(
+        withTiming(1, {
           duration: 1680,
           easing: Easing.out(Easing.ease),
-          useNativeDriver: true,
         }),
-        Animated.delay(720),
-        Animated.timing(ringAnim, {
-          toValue: 0,
-          duration: 0,
-          useNativeDriver: true,
-        }),
-      ])
+        withDelay(720, withTiming(0, { duration: 0 })),
+      ),
+      -1,
+      false,
     );
-    loop.start();
-    return () => loop.stop();
+    return () => cancelAnimation(ringAnim);
   }, [badgeCount, reduceMotion, ringAnim]);
 
-  const ringScale = ringAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1, 2.1],
-  });
-  const ringOpacity = ringAnim.interpolate({
-    inputRange: [0, 0.7, 1],
-    outputRange: [0.55, 0, 0],
-  });
+  const ringAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(ringAnim.value, [0, 0.7, 1], [0.55, 0, 0], Extrapolation.CLAMP),
+    transform: [
+      { scale: interpolate(ringAnim.value, [0, 1], [1, 2.1], Extrapolation.CLAMP) },
+    ],
+  }));
 
   const glassRound = !isPri && !grouped;
 
@@ -119,11 +124,8 @@ export const HeaderRoundButton: React.FC<HeaderRoundButtonProps> = ({
               pointerEvents="none"
               style={[
                 controlStyles.bellBadgeRing,
-                {
-                  backgroundColor: colors.red,
-                  opacity: ringOpacity,
-                  transform: [{ scale: ringScale }],
-                },
+                { backgroundColor: colors.red },
+                ringAnimatedStyle,
               ]}
             />
           )}

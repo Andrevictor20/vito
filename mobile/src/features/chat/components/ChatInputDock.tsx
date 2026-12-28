@@ -1,6 +1,5 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import {
-  Image,
   StyleSheet,
   Text,
   TextInput,
@@ -15,7 +14,6 @@ import Animated, {
 } from 'react-native-reanimated';
 import {
   ChevronDownSvgIcon,
-  CloseSvgIcon,
   MicSvgIcon,
   PlusSvgIcon,
   ProtoUiIcon,
@@ -38,7 +36,7 @@ import {
   type ConnectorMentionItem,
 } from '../utils/chatConnectorMention';
 import { ChatConnectorPopover } from './ChatConnectorPopover';
-import { IntegrationAppIcon } from '../../profile/components/IntegrationAppIcon';
+import { ChatInputAttachments } from './ChatInputAttachments';
 import { chatInputDockStyles as styles } from './ChatInputDock.styles';
 
 export interface ChatInputDockRef {
@@ -217,70 +215,14 @@ export const ChatInputDock = forwardRef<ChatInputDockRef, ChatInputDockProps>(
           />
         )}
 
-        {(selectedImageUri || selectedFile || activeConnectors.length > 0) && (
-          <View style={styles.previewRow}>
-            {selectedImageUri && (
-              <View style={styles.imagePreviewContainer}>
-                <Image source={{ uri: selectedImageUri }} style={styles.previewImage} />
-                <TouchableOpacity
-                  style={[styles.removeImageButton, { backgroundColor: colors.ink }]}
-                  onPress={onClearImage}
-                  hitSlop={tokens.hitSlop.sm}
-                  accessibilityLabel="Remover foto anexada"
-                >
-                  <CloseSvgIcon size={13} color={colors.bg} />
-                </TouchableOpacity>
-              </View>
-            )}
-            {selectedFile && (
-              <View
-                style={[
-                  styles.filePill,
-                  { backgroundColor: colors.surf, borderColor: colors.line },
-                ]}
-              >
-                <ProtoUiIcon name="description" size={16} color={colors.acc} />
-                <Text style={[styles.filePillText, { color: colors.ink }]} numberOfLines={1}>
-                  {selectedFile.name}
-                </Text>
-                <TouchableOpacity
-                  onPress={onClearFile}
-                  hitSlop={tokens.hitSlop.sm}
-                  accessibilityLabel="Remover arquivo anexado"
-                >
-                  <CloseSvgIcon size={13} color={colors.muted} />
-                </TouchableOpacity>
-              </View>
-            )}
-            {activeConnectors.map((c) => (
-              <View
-                key={c.id}
-                style={[
-                  styles.connectorChip,
-                  { backgroundColor: colors.glassTintChip, borderColor: colors.glassStroke },
-                ]}
-              >
-                <IntegrationAppIcon
-                  id={c.id}
-                  name={c.name}
-                  logo={c.logo}
-                  color={c.color || colors.acc}
-                  size={14}
-                />
-                <Text style={[styles.filePillText, { color: colors.ink }]} numberOfLines={1}>
-                  @{c.name}
-                </Text>
-                <TouchableOpacity
-                  onPress={() => onRemoveConnector?.(c.id)}
-                  hitSlop={tokens.hitSlop.sm}
-                  accessibilityLabel={`Remover ${c.name}`}
-                >
-                  <CloseSvgIcon size={12} color={colors.muted} />
-                </TouchableOpacity>
-              </View>
-            ))}
-          </View>
-        )}
+        <ChatInputAttachments
+          selectedImageUri={selectedImageUri}
+          onClearImage={onClearImage}
+          selectedFile={selectedFile}
+          onClearFile={onClearFile}
+          activeConnectors={activeConnectors}
+          onRemoveConnector={onRemoveConnector}
+        />
 
         {/* Composer limpo de 2 linhas (.cmp) com Apple Liquid Glass */}
         <VitoGlassSurface

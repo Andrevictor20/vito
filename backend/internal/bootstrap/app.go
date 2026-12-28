@@ -135,9 +135,6 @@ func Run() {
 	// Worker em segundo plano para consolidação comportamental noturna (§8.4 ciclo 3)
 	behavioralWorker := service.NewBehavioralWorker(todoRepo, eventRepo, memoryRepo)
 
-	// Worker em segundo plano para resumos executivos (diário, semanal e mensal)
-	executiveSummaryWorker := service.NewExecutiveSummaryWorker(db, userRepo, notifSvc, 1*time.Minute)
-
 	googleAuthCfg := service.GoogleAuthConfig{
 		ClientID:       cfg.GoogleClientID,
 		ClientSecret:   cfg.GoogleClientSecret,
@@ -312,7 +309,7 @@ func Run() {
 	cognitiveRes := wireCognitiveRuntime(CognitiveRuntimeConfig{
 		DB: db, EventRepo: eventRepo, NotifSvc: notifSvc, PendingSvc: pendingSvc,
 		ReminderWorker: reminderWorker, TodoReminderWorker: todoReminderWorker,
-		PendingNudgeWorker: pendingNudgeWorker, ExecutiveSummaryWorker: executiveSummaryWorker,
+		PendingNudgeWorker: pendingNudgeWorker,
 		TriggerWorker: triggerWorker, MorningBriefingWorker: morningBriefingWorker,
 		BehavioralWorker: behavioralWorker, AgentSys: agentSys,
 		FinanceRepo: agentSys.FinanceRepo, FinanceSvc: agentSys.FinanceSvc,
@@ -356,8 +353,6 @@ func Run() {
 		return ids
 	})
 	defer behavioralWorker.Stop()
-	executiveSummaryWorker.Start()
-	defer executiveSummaryWorker.Stop()
 
 	// Handler de voz bidirecional conectado ao motor ADK, TTS e Gemini 4 Live
 	voiceStreamHandler := handler.NewVoiceStreamHandler()

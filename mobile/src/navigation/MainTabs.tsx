@@ -14,19 +14,14 @@ import { AdaptivePager, AdaptivePagerRef } from '../components/common/AdaptivePa
 import { ErrorBoundary } from '../components/common/ErrorBoundary';
 import { DOCK_TABS, FloatingTabBar, type DockTabType } from '../components/common/FloatingTabBar';
 import { AmbientGlassWash } from '../components/glass';
-import { HeaderRoundButton, SubScreenHeader } from '../components/common/Header';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { api } from '../services/api';
 import { notificationsInboxStore } from '../features/notifications/services/notificationsInboxStore';
 import { chatPromptBus, dataSync, pagerSwipeLockBus, tabNavigationBus } from '../services/dataSync';
-import { BookingScreen } from '../features/calendar/screens/BookingScreen';
 import { ChatScreenRef } from '../features/chat/screens/ChatScreen';
 import { FinanceLensScreen } from '../features/finance/screens/FinanceLensScreen';
-import { FeedScreen } from '../features/feed/screens/FeedScreen';
-import { ProfileScreen } from '../features/profile/screens/ProfileScreen';
 import { hapticFeedback } from '../theme/motion';
-import { SectionTransition } from '../components/common/SectionTransition';
 import {
   VfxCelebrationOverlay,
   useReduceMotion,
@@ -51,8 +46,7 @@ import {
   tryNavigateStackRoute,
   useRadarPushSync,
 } from './MainTabViews';
-
-type OverlaySubScreen = 'booking' | 'profile' | 'notifications' | null;
+import { MainTabOverlays, type OverlaySubScreen } from './MainTabOverlays';
 
 export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } }> = ({ route }) => {
   const { colors } = useTheme();
@@ -396,66 +390,17 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
         </View>
       </AdaptivePager>
 
-      {/* Sub-telas pushed fora da dock: Booking (#open-book), Perfil (AV) e Notificações */}
-      <SectionTransition
-        visible={overlaySubScreen === 'booking'}
-        mode="push"
+      <MainTabOverlays
+        overlaySubScreen={overlaySubScreen}
         reduceMotion={reduceMotion}
-        style={[styles.overlaySubScreen, { backgroundColor: colors.bg }]}
-      >
-        <SubScreenHeader
-          title="Agendamentos"
-          subtitle="Links e votações de horário"
-          onPressBack={() => setOverlaySubScreen(null)}
-          rightAction={
-            <HeaderRoundButton
-              icon="add"
-              variant="primary"
-              onPress={() => {
-                setOverlaySubScreen(null);
-                handleSelectTab('chat');
-              }}
-              accessibilityLabel="Novo link"
-              size={20}
-            />
-          }
-        />
-        <BookingScreen onSubViewChange={setInBookingSubView} />
-      </SectionTransition>
-
-      <SectionTransition
-        visible={overlaySubScreen === 'profile'}
-        mode="push"
-        reduceMotion={reduceMotion}
-        style={[styles.overlaySubScreen, { backgroundColor: colors.bg }]}
-      >
-        <SubScreenHeader
-          title="Perfil"
-          subtitle="Conta, autonomia e integrações"
-          onPressBack={() => setOverlaySubScreen(null)}
-        />
-        <ProfileScreen
-          refreshing={home.refreshing}
-          onRefresh={home.onRefresh}
-          onDataChanged={home.loadData}
-        />
-      </SectionTransition>
-
-      <SectionTransition
-        visible={overlaySubScreen === 'notifications'}
-        mode="push"
-        reduceMotion={reduceMotion}
-        style={[styles.overlaySubScreen, { backgroundColor: colors.bg }]}
-      >
-        <FeedScreen
-          client={api}
-          onBack={() => setOverlaySubScreen(null)}
-          onOpenChat={() => {
-            setOverlaySubScreen(null);
-            handleSelectTab('chat');
-          }}
-        />
-      </SectionTransition>
+        backgroundColor={colors.bg}
+        refreshing={home.refreshing}
+        onRefresh={home.onRefresh}
+        onDataChanged={home.loadData}
+        onClose={() => setOverlaySubScreen(null)}
+        onOpenChat={() => handleSelectTab('chat')}
+        onBookingSubViewChange={setInBookingSubView}
+      />
 
       <FloatingTabBar
         activeTab={activeTab}
@@ -479,9 +424,5 @@ const styles = StyleSheet.create({
   },
   pageWrapper: {
     flex: 1,
-  },
-  overlaySubScreen: {
-    ...StyleSheet.absoluteFill,
-    zIndex: 110,
   },
 });

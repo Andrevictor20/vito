@@ -1,7 +1,5 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
-  Animated,
-  PanResponder,
   Platform,
   StyleSheet,
   Text,
@@ -9,6 +7,13 @@ import {
   Vibration,
   View,
 } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import Svg, { Path } from 'react-native-svg';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { ConversationSession } from '../../../types';
@@ -43,23 +48,24 @@ export const SwipeableConversationRow: React.FC<SwipeableConversationRowProps> =
   onSwipeStateChange,
 }) => {
   const { colors } = useTheme();
-  const translateX = useRef(new Animated.Value(0)).current;
-  const openSideRef = useRef<'none' | 'left' | 'right'>('none');
+  const translateX = useSharedValue(0);
+  const openSide = useSharedValue<number>(0); // 0=none, 1=left, -1=right
   const [revealedSide, setRevealedSide] = useState<'none' | 'left' | 'right'>('none');
 
-  const animateTo = (toValue: number, nextSide: 'none' | 'left' | 'right' = 'none') => {
-    openSideRef.current = nextSide;
-    setRevealedSide(nextSide);
-    Animated.spring(translateX, {
-      toValue,
-      damping: 22,
-      stiffness: 240,
-      mass: 0.7,
-      useNativeDriver: true,
-    }).start();
-  };
+  const animateTo = useCallback(
+    (toValue: number, nextSide: 'none' | 'left' | 'right' = 'none') => {
+      openSide.value = nextSide === 'left' ? 1 : nextSide === 'right' ? -1 : 0;
+      setRevealedSide(nextSide);
+      translateX.value = withSpring(toValue, {
+        damping: 22,
+        stiffness: 240,
+        mass: 0.7,
+      });
+    },
+    [openSide, translateX],
+  );
 
-  const triggerHaptic = () => {
+  const triggerHaptic = useCallback(() => {
     if (Platform.OS !== 'web') {
       try {
         Vibration.vibrate(12);
@@ -67,85 +73,109 @@ export const SwipeableConversationRow: React.FC<SwipeableConversationRowProps> =
         // Ignora caso permissão de vibração não esteja disponível
       }
     }
-  };
+  }, []);
 
-  const panResponder = useMemo(
+  const notifySwipeChange = useCallback(
+    (swiping: boolean) => {
+      onSwipeStateChange?.(swiping);
+    },
+    [onSwipeStateChange],
+  );
+
+  const triggerPin = useCallback(() => {
+    triggerHaptic();
+    onTogglePin?.(conversation.id);
+  }, [conversation.id, onTogglePin, triggerHaptic]);
+
+  const triggerDelete = useCallback(() => {
+    triggerHaptic();
+    onDelete?.(conversation.id);
+  }, [conversation.id, onDelete, triggerHaptic]);
+
+  const panGesture = useMemo(
     () =>
-      PanResponder.create({
-        onMoveShouldSetPanResponder: (_, g) => {
-          const absDx = Math.abs(g.dx);
-          const absDy = Math.abs(g.dy);
-          return absDx > 8 && absDx > absDy * 1.25;
-        },
-        onPanResponderGrant: () => {
-          onSwipeStateChange?.(true);
-        },
-        onPanResponderMove: (_, g) => {
+      Gesture.Pan()
+        .activeOffsetX([-12, 12])
+        .failOffsetY([-10, 10])
+        .onStart(() => {
+          scheduleOnRN(notifySwipeChange, true);
+        })
+        .onUpdate((e) => {
           const baseOffset =
-            openSideRef.current === 'left'
+            openSide.value === 1
               ? SNAP_OPEN_OFFSET
-              : openSideRef.current === 'right'
+              : openSide.value === -1
                 ? -SNAP_OPEN_OFFSET
                 : 0;
-          let nextDx = baseOffset + g.dx;
+          let nextDx = baseOffset + e.translationX;
           if (!onTogglePin && nextDx > 0) nextDx = 0;
           if ((!canDelete || !onDelete) && nextDx < 0) nextDx = 0;
           const clamped = Math.max(-MAX_DRAG_OFFSET, Math.min(MAX_DRAG_OFFSET, nextDx));
-          if (clamped > 4 && revealedSide !== 'left') setRevealedSide('left');
-          else if (clamped < -4 && revealedSide !== 'right') setRevealedSide('right');
-          translateX.setValue(clamped);
-        },
-        onPanResponderRelease: (_, g) => {
-          onSwipeStateChange?.(false);
+          translateX.value = clamped;
+          if (clamped > 4) scheduleOnRN(setRevealedSide, 'left');
+          else if (clamped < -4) scheduleOnRN(setRevealedSide, 'right');
+        })
+        .onEnd((e) => {
+          scheduleOnRN(notifySwipeChange, false);
           const baseOffset =
-            openSideRef.current === 'left'
+            openSide.value === 1
               ? SNAP_OPEN_OFFSET
-              : openSideRef.current === 'right'
+              : openSide.value === -1
                 ? -SNAP_OPEN_OFFSET
                 : 0;
-          const totalDx = baseOffset + g.dx;
+          const totalDx = baseOffset + e.translationX;
           const action = resolveSwipeAction(totalDx);
 
           if (action === 'pin' && onTogglePin) {
-            triggerHaptic();
-            animateTo(0, 'none');
-            onTogglePin(conversation.id);
+            openSide.value = 0;
+            translateX.value = withSpring(0, { damping: 22, stiffness: 240, mass: 0.7 });
+            scheduleOnRN(setRevealedSide, 'none');
+            scheduleOnRN(triggerPin);
             return;
           }
 
           if (action === 'delete' && canDelete && onDelete) {
-            triggerHaptic();
-            animateTo(0, 'none');
-            onDelete(conversation.id);
+            openSide.value = 0;
+            translateX.value = withSpring(0, { damping: 22, stiffness: 240, mass: 0.7 });
+            scheduleOnRN(setRevealedSide, 'none');
+            scheduleOnRN(triggerDelete);
             return;
           }
 
           if (totalDx >= SNAP_REVEAL_MIN && onTogglePin) {
-            animateTo(SNAP_OPEN_OFFSET, 'left');
+            openSide.value = 1;
+            translateX.value = withSpring(SNAP_OPEN_OFFSET, { damping: 22, stiffness: 240, mass: 0.7 });
+            scheduleOnRN(setRevealedSide, 'left');
             return;
           }
 
           if (totalDx <= -SNAP_REVEAL_MIN && canDelete && onDelete) {
-            animateTo(-SNAP_OPEN_OFFSET, 'right');
+            openSide.value = -1;
+            translateX.value = withSpring(-SNAP_OPEN_OFFSET, { damping: 22, stiffness: 240, mass: 0.7 });
+            scheduleOnRN(setRevealedSide, 'right');
             return;
           }
 
-          animateTo(0, 'none');
-        },
-        onPanResponderTerminate: () => {
-          onSwipeStateChange?.(false);
-          animateTo(0, 'none');
-        },
-      }),
-    [canDelete, conversation.id, onDelete, onSwipeStateChange, onTogglePin, revealedSide, translateX],
+          openSide.value = 0;
+          translateX.value = withSpring(0, { damping: 22, stiffness: 240, mass: 0.7 });
+          scheduleOnRN(setRevealedSide, 'none');
+        })
+        .onFinalize(() => {
+          scheduleOnRN(notifySwipeChange, false);
+        }),
+    [canDelete, notifySwipeChange, onDelete, onTogglePin, openSide, translateX, triggerDelete, triggerPin],
   );
+
+  const rowAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: translateX.value }],
+  }));
 
   const isActive = !!conversation.active;
   const timeLabel = formatDrawerRowTime(conversation.timestamp);
   const previewText = humanizePreview(conversation.preview) || 'Nova conversa';
 
   const handleRowPress = () => {
-    if (openSideRef.current !== 'none') {
+    if (openSide.value !== 0) {
       animateTo(0, 'none');
       return;
     }
@@ -210,10 +240,8 @@ export const SwipeableConversationRow: React.FC<SwipeableConversationRowProps> =
       </View>
 
       {/* Linha deslizável (.cvr em vito-telas.html) */}
-      <Animated.View
-        style={{ transform: [{ translateX }] }}
-        {...panResponder.panHandlers}
-      >
+      <GestureDetector gesture={panGesture}>
+        <Animated.View style={rowAnimatedStyle}>
         <TouchableOpacity
           style={[
             styles.row,
@@ -269,7 +297,8 @@ export const SwipeableConversationRow: React.FC<SwipeableConversationRowProps> =
             <Text style={[styles.time, { color: colors.muted }]}>{timeLabel}</Text>
           </View>
         </TouchableOpacity>
-      </Animated.View>
+        </Animated.View>
+      </GestureDetector>
     </View>
   );
 };

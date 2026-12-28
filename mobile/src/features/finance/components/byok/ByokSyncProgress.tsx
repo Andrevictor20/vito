@@ -59,7 +59,7 @@ export const ByokSyncProgress: React.FC<Props> = ({
     return (
       <View style={styles.doneWrap}>
         <View style={[styles.sealBig, { backgroundColor: colors.acc }]}>
-          <ProtoUiIcon name="check" size={30} color="#FFFFFF" />
+          <ProtoUiIcon name="check" size={30} color={colors.onSuccess} />
         </View>
         <Text style={[styles.heading, { color: colors.ink, marginTop: 20 }]}>Bancos conectados</Text>
         <Text style={[styles.sub, { color: colors.muted }]}>
@@ -128,7 +128,7 @@ export const ByokSyncProgress: React.FC<Props> = ({
                   },
                 ]}
               >
-                {done ? <ProtoUiIcon name="check" size={14} color="#FFFFFF" /> : null}
+                {done ? <ProtoUiIcon name="check" size={14} color={colors.onSuccess} /> : null}
               </View>
               <View style={styles.ckBody}>
                 <Text style={[styles.ckTitle, { color: done ? colors.ink : colors.muted }]}>{cp.title}</Text>

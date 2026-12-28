@@ -9,6 +9,9 @@ import {
   registerVitoNotificationChannelsAndCategories,
   type VitoNotificationChannelId,
 } from './notificationDesign';
+import { createLogger } from '../../../utils/logger';
+
+const log = createLogger('notifications');
 
 const SETTINGS_STORAGE_KEY = '@vito_notification_settings';
 const PUSH_TOKEN_SECURE_KEY = '@vito_push_token';
@@ -142,7 +145,7 @@ export const notificationService = {
         await secureStorage.setItem(PUSH_TOKEN_SECURE_KEY, pushToken);
         if (api.getToken()) {
           await api.registerPushToken(pushToken, Platform.OS);
-          console.log('[NotificationService] Push token sincronizado com sucesso no backend Go');
+          log.info('Push token sincronizado com sucesso no backend Go');
         }
         return { success: true, pushToken };
       }
@@ -208,7 +211,7 @@ export const notificationService = {
       });
 
       if (decision.action === 'skip') {
-        console.log(`[NotificationService] Pedido de permissão dispensado (${decision.reason}).`);
+        log.info(`Pedido de permissão dispensado (${decision.reason}).`);
         return { granted: false, pushToken: null, canAskAgain };
       }
 

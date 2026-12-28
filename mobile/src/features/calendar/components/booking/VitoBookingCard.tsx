@@ -1,17 +1,16 @@
 import React, { useState } from 'react';
 import {
-  StyleSheet,
   View,
   Text,
   TouchableOpacity,
   Share,
 } from 'react-native';
+import { styles } from './VitoBookingCard.styles';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { VitoGlassSurface } from '../../../../components/glass';
 import { tokens } from '../../../../theme/tokens';
 import { useTheme } from '../../../../context/ThemeContext';
 import { BookingType, Meeting } from '../../../../types';
-import { meetingDisplayLink } from '../../../chat/utils/chatCards';
 import { buildMeetingShareMessage } from '../../utils/meetingPollUtils';
 
 export interface VitoBookingCardProps {
@@ -65,7 +64,7 @@ export const VitoBookingCard: React.FC<VitoBookingCardProps> = ({
     const slotsCount = Array.isArray(meeting.slots) ? meeting.slots.length : 0;
     meta = `Grupo · ${duration} min · ${participantsCount} participantes · ${slotsCount} horários`;
 
-    publicUrl = meetingDisplayLink(meeting as any);
+    publicUrl = meeting.short_url || meeting.public_url || '';
 
     if (isConfirmed && meeting.confirmed_slot_id && Array.isArray(meeting.slots)) {
       const slot = meeting.slots.find((s) => s.id === meeting.confirmed_slot_id);
@@ -101,8 +100,8 @@ export const VitoBookingCard: React.FC<VitoBookingCardProps> = ({
 
   const handleShare = async () => {
     try {
-      const message = isGroup
-        ? buildMeetingShareMessage(data as any, publicUrl)
+      const message = item.kind === 'group'
+        ? buildMeetingShareMessage(item.data, publicUrl)
         : `Agende uma reunião comigo (${title} - ${duration} min):\n${publicUrl}`;
       await Share.share({ message, url: publicUrl, title });
     } catch {}
@@ -330,124 +329,3 @@ export const VitoBookingCard: React.FC<VitoBookingCardProps> = ({
     </VitoGlassSurface>
   );
 };
-
-const styles = StyleSheet.create({
-  bcard: {
-    borderRadius: 18,
-    padding: 14,
-    marginBottom: 10,
-  },
-  rtop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  chip: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  titleWrap: {
-    flex: 1,
-  },
-  title: {
-    fontSize: 15.5,
-    lineHeight: 20,
-  },
-  pillst: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 10,
-  },
-  pillDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  pillstText: {
-    fontSize: 12,
-  },
-  meta: {
-    fontSize: 13,
-    marginTop: 10,
-    fontFamily: tokens.typography.family.regular,
-  },
-  bdesc: {
-    fontSize: 13.5,
-    marginTop: 6,
-    fontFamily: tokens.typography.family.regular,
-  },
-  okb: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 10,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-  },
-  okbText: {
-    fontSize: 13.5,
-  },
-  urlBox: {
-    marginTop: 10,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-  },
-  urlText: {
-    fontSize: 12.5,
-    fontFamily: tokens.typography.family.regular,
-  },
-  brow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 12,
-  },
-  rbs: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bbtn: {
-    flex: 1,
-    height: 42,
-    borderRadius: 21,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingHorizontal: 12,
-  },
-  bbtnPrimary: {},
-  bbtnGhost: {
-    borderWidth: 1.5,
-  },
-  bbtnText: {
-    fontSize: 14,
-  },
-  menu: {
-    marginTop: 8,
-    borderWidth: 1,
-    borderRadius: 14,
-    overflow: 'hidden',
-  },
-  menuItem: {
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderBottomWidth: 1,
-  },
-  menuItemText: {
-    fontSize: 14,
-    fontFamily: tokens.typography.family.medium,
-  },
-});

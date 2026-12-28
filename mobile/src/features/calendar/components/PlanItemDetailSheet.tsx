@@ -1,13 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Modal,
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { VitoSheet } from '../../../components/ui/VitoSheet';
 import { useTheme } from '../../../context/ThemeContext';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { v5Radii } from '../../../theme/tokens';
@@ -55,97 +54,80 @@ export const PlanItemDetailSheet: React.FC<PlanItemDetailSheetProps> = ({
     }
   };
 
+  const sheetTitle = isEvent
+    ? 'Editar evento'
+    : isRoutine
+      ? 'Rotina de lembrete'
+      : isDone
+        ? 'Tarefa concluída'
+        : 'Editar tarefa';
+
   return (
-    <Modal visible={Boolean(item)} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={[styles.sheet, { backgroundColor: colors.surf, borderColor: colors.line }]}>
-          <View style={[styles.grabber, { backgroundColor: colors.line }]} />
-          <View style={styles.header}>
-            <Text style={[styles.title, { color: colors.ink }]}>
-              {isEvent ? 'Editar evento' : isRoutine ? 'Rotina de lembrete' : isDone ? 'Tarefa concluída' : 'Editar tarefa'}
-            </Text>
-            <TouchableOpacity onPress={onClose} accessibilityLabel="Fechar">
-              <ProtoUiIcon name="close" size={22} color={colors.muted} />
-            </TouchableOpacity>
+    <VitoSheet visible={Boolean(item)} onClose={onClose} title={sheetTitle}>
+      <View style={styles.content}>
+        {!isRoutine && (
+          <View style={{ gap: 6 }}>
+            <Text style={[styles.label, { color: colors.muted }]}>Título</Text>
+            <TextInput
+              style={[styles.input, { color: colors.ink, backgroundColor: colors.btn, borderColor: colors.line }]}
+              value={title}
+              onChangeText={setTitle}
+              placeholder="Nome do item"
+              placeholderTextColor={colors.muted}
+            />
           </View>
+        )}
 
-          {!isRoutine && (
-            <View style={{ gap: 6 }}>
-              <Text style={[styles.label, { color: colors.muted }]}>Título</Text>
-              <TextInput
-                style={[styles.input, { color: colors.ink, backgroundColor: colors.btn, borderColor: colors.line }]}
-                value={title}
-                onChangeText={setTitle}
-                placeholder="Nome do item"
-                placeholderTextColor={colors.muted}
-              />
-            </View>
-          )}
+        {!isRoutine && (
+          <TouchableOpacity
+            style={[styles.primaryBtn, { backgroundColor: colors.ink, opacity: !title.trim() || busy ? 0.5 : 1 }]}
+            disabled={!title.trim() || busy}
+            onPress={() => void run(() => onSaveTitle(item, title.trim()))}
+          >
+            <Text style={[styles.primaryText, { color: colors.bg }]}>Salvar alteração</Text>
+          </TouchableOpacity>
+        )}
 
-          {!isRoutine && (
+        {!isEvent && !isRoutine && (
+          <View style={styles.rowActions}>
             <TouchableOpacity
-              style={[styles.primaryBtn, { backgroundColor: colors.ink, opacity: !title.trim() || busy ? 0.5 : 1 }]}
-              disabled={!title.trim() || busy}
-              onPress={() => void run(() => onSaveTitle(item, title.trim()))}
+              style={[styles.secondaryBtn, { backgroundColor: colors.btn, borderColor: colors.line }]}
+              disabled={busy}
+              onPress={() => void run(() => onToggleDone(item))}
             >
-              <Text style={[styles.primaryText, { color: colors.bg }]}>Salvar alteração</Text>
+              <Text style={[styles.secondaryText, { color: colors.ink }]}>
+                {isDone ? 'Reabrir tarefa' : 'Marcar pronta'}
+              </Text>
             </TouchableOpacity>
-          )}
-
-          {!isEvent && !isRoutine && (
-            <View style={styles.rowActions}>
+            {!isDone && (
               <TouchableOpacity
                 style={[styles.secondaryBtn, { backgroundColor: colors.btn, borderColor: colors.line }]}
                 disabled={busy}
-                onPress={() => void run(() => onToggleDone(item))}
+                onPress={() => void run(() => onRescheduleTomorrow(item))}
               >
-                <Text style={[styles.secondaryText, { color: colors.ink }]}>
-                  {isDone ? 'Reabrir tarefa' : 'Marcar pronta'}
-                </Text>
+                <Text style={[styles.secondaryText, { color: colors.ink }]}>Para amanhã</Text>
               </TouchableOpacity>
-              {!isDone && (
-                <TouchableOpacity
-                  style={[styles.secondaryBtn, { backgroundColor: colors.btn, borderColor: colors.line }]}
-                  disabled={busy}
-                  onPress={() => void run(() => onRescheduleTomorrow(item))}
-                >
-                  <Text style={[styles.secondaryText, { color: colors.ink }]}>Para amanhã</Text>
-                </TouchableOpacity>
-              )}
-            </View>
-          )}
+            )}
+          </View>
+        )}
 
-          {!isRoutine && (
-            <TouchableOpacity
-              style={[styles.deleteBtn, { borderColor: colors.red }]}
-              disabled={busy}
-              onPress={() => void run(() => onDelete(item))}
-            >
-              <ProtoUiIcon name="delete-outline" size={18} color={colors.red} />
-              <Text style={[styles.deleteText, { color: colors.red }]}>Apagar</Text>
-            </TouchableOpacity>
-          )}
-        </View>
+        {!isRoutine && (
+          <TouchableOpacity
+            style={[styles.deleteBtn, { borderColor: colors.red }]}
+            disabled={busy}
+            onPress={() => void run(() => onDelete(item))}
+          >
+            <ProtoUiIcon name="delete-outline" size={18} color={colors.red} />
+            <Text style={[styles.deleteText, { color: colors.red }]}>Apagar</Text>
+          </TouchableOpacity>
+        )}
       </View>
-    </Modal>
+    </VitoSheet>
   );
 };
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' },
-  sheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: 28,
-    gap: 12,
-  },
-  grabber: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  title: { fontSize: 17, fontWeight: '700' },
+  content: { gap: 12 },
   label: { fontSize: 12, fontWeight: '600' },
   input: {
     height: 44,

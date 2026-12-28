@@ -4,12 +4,11 @@ import { ProtoUiIcon, type ProtoUiIconName } from '../../../../icons/ProtoUiIcon
 import { useTheme } from '../../../../context/ThemeContext';
 import type { ThemeColors } from '../../../../theme/tokens';
 
-/** Resolve tokens `--fin` e `--fin-bg` de forma segura (compatível antes/depois de `tokens.ts`). */
-export function getFinTokens(colors: ThemeColors, isDark: boolean) {
-  const ext = colors as ThemeColors & { fin?: string; finBg?: string };
+/** Resolve tokens `--fin` e `--fin-bg` a partir do tema DS v6. */
+export function getFinTokens(colors: ThemeColors, _isDark: boolean) {
   return {
-    fin: ext.fin ?? (isDark ? '#f5b93d' : '#a8710a'),
-    finBg: ext.finBg ?? (isDark ? '#3a2b0b' : '#fbf0d8'),
+    fin: colors.fin,
+    finBg: colors.finBg,
   };
 }
 
@@ -88,9 +87,9 @@ export const StatusBanner: React.FC<{
       ) : (
         <View style={[styles.seal, { backgroundColor: kind === 'ok' ? colors.acc : colors.red }]}>
           {kind === 'ok' ? (
-            <ProtoUiIcon name="check" size={14} color="#FFFFFF" />
+            <ProtoUiIcon name="check" size={14} color={colors.onSuccess} />
           ) : (
-            <Text style={styles.sealBang}>!</Text>
+            <Text style={[styles.sealBang, { color: colors.onError }]}>!</Text>
           )}
         </View>
       )}
@@ -123,7 +122,7 @@ export const VerticalStep: React.FC<{
       <View style={styles.vn}>
         <View style={[styles.badge, badgeStyle]}>
           {state === 'done' ? (
-            <ProtoUiIcon name="check" size={16} color="#FFFFFF" />
+            <ProtoUiIcon name="check" size={16} color={colors.onSuccess} />
           ) : (
             <Text style={[styles.badgeNum, { color: state === 'active' ? colors.bg : colors.muted }]}>{index}</Text>
           )}
@@ -166,7 +165,7 @@ const styles = StyleSheet.create({
   sstTitle: { fontSize: 14, fontWeight: '600' },
   sstSub: { fontSize: 12.5, marginTop: 2, lineHeight: 17 },
   seal: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  sealBang: { color: '#FFFFFF', fontWeight: '700', fontSize: 14 },
+  sealBang: { fontWeight: '700', fontSize: 14 },
   vs: { flexDirection: 'row', gap: 14 },
   vn: { width: 32, alignItems: 'center' },
   badge: { width: 32, height: 32, borderRadius: 16, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },

@@ -19,7 +19,7 @@ import {
   isNeutralMovement,
   translateCategoryPtBr,
 } from '../../utils/transactionHygiene';
-import { MerchantBrandIcon } from '../shared/MerchantBrandIcon';
+import { TransactionSemanticBadge } from '../shared/FinanceSemanticIcons';
 
 export type TxQuickFilter = 'all' | 'out' | 'in' | 'card';
 
@@ -203,9 +203,13 @@ export const RecentTransactionsList: React.FC<RecentTransactionsListProps> = Rea
                     onPress={() => onSelectTransaction?.(tx)}
                     activeOpacity={0.75}
                   >
-                    <MerchantBrandIcon
-                      name={merchantName}
+                    <TransactionSemanticBadge
+                      merchant={merchantName}
                       category={categoryPtBr}
+                      isCredit={isCredit}
+                      isPix={merchantName.toLowerCase().includes('pix')}
+                      isDark={isDark}
+                      index={idx}
                       size={38}
                     />
 

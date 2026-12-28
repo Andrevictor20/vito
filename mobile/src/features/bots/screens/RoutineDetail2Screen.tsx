@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useTheme } from '../../../context/ThemeContext';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { ApiClient } from '../../../services/api/client';
 import { RoutineAdjustSheet } from '../components/RoutineAdjustSheet';
@@ -31,6 +32,7 @@ export function RoutineDetail2Screen({
   onBack,
   onInvalidate,
 }: RoutineDetail2ScreenProps) {
+  const { colors } = useTheme();
   const api = useMemo(() => new Routines2Api(client), [client]);
   const [tab, setTab] = useState<'overview' | 'config'>('overview');
   const [data, setData] = useState<RoutineOverviewResponse | null>(null);
@@ -58,42 +60,74 @@ export function RoutineDetail2Screen({
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.page }]} edges={['top', 'bottom']}>
       <View style={styles.header}>
         {onBack && (
           <TouchableOpacity onPress={onBack} style={styles.backBtn} accessibilityLabel="Voltar">
-            <ProtoUiIcon name="chevron-left" size={22} color="#18181B" />
+            <ProtoUiIcon name="chevron-left" size={22} color={colors.ink} />
           </TouchableOpacity>
         )}
       </View>
 
       {loading || !data ? (
         <View style={styles.center}>
-          <ActivityIndicator color="#18181B" />
+          <ActivityIndicator color={colors.ink} />
         </View>
       ) : (
         <>
           <View style={styles.titleBlock}>
-            <Text style={styles.title}>{data.routine.title}</Text>
-            <View style={[styles.statusBadge, !data.routine.enabled && styles.statusPaused]}>
-              <Text style={styles.statusText}>{data.routine.enabled ? 'Ativa' : 'Pausada'}</Text>
+            <Text style={[styles.title, { color: colors.ink }]}>{data.routine.title}</Text>
+            <View
+              style={[
+                styles.statusBadge,
+                {
+                  backgroundColor: data.routine.enabled
+                    ? colors.successContainer
+                    : colors.accents.amberContainer,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.statusText,
+                  {
+                    color: data.routine.enabled
+                      ? colors.onSuccessContainer
+                      : colors.accents.amberText,
+                  },
+                ]}
+              >
+                {data.routine.enabled ? 'Ativa' : 'Pausada'}
+              </Text>
             </View>
           </View>
 
-          <View style={styles.segmentWrap}>
+          <View style={[styles.segmentWrap, { backgroundColor: colors.line }]}>
             <TouchableOpacity
-              style={[styles.segmentBtn, tab === 'overview' && styles.segmentActive]}
+              style={[styles.segmentBtn, tab === 'overview' && { backgroundColor: colors.bg }]}
               onPress={() => setTab('overview')}
             >
-              <Text style={[styles.segmentText, tab === 'overview' && styles.segmentTextActive]}>
+              <Text
+                style={[
+                  styles.segmentText,
+                  { color: tab === 'overview' ? colors.ink : colors.muted },
+                  tab === 'overview' && styles.segmentTextActive,
+                ]}
+              >
                 Visão geral
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
-              style={[styles.segmentBtn, tab === 'config' && styles.segmentActive]}
+              style={[styles.segmentBtn, tab === 'config' && { backgroundColor: colors.bg }]}
               onPress={() => setTab('config')}
             >
-              <Text style={[styles.segmentText, tab === 'config' && styles.segmentTextActive]}>
+              <Text
+                style={[
+                  styles.segmentText,
+                  { color: tab === 'config' ? colors.ink : colors.muted },
+                  tab === 'config' && styles.segmentTextActive,
+                ]}
+              >
                 Configurar
               </Text>
             </TouchableOpacity>
@@ -130,13 +164,13 @@ export function RoutineDetail2Screen({
           </ScrollView>
 
           <TouchableOpacity
-            style={styles.bottomBar}
+            style={[styles.bottomBar, { backgroundColor: colors.bg, borderColor: colors.line }]}
             onPress={() => setSheetOpen(true)}
             accessibilityRole="button"
           >
-            <Text style={styles.bottomPlaceholder}>Pedir ajuste nesta rotina...</Text>
-            <View style={styles.micBadge}>
-              <ProtoUiIcon name="mic" size={16} color="#FFFFFF" />
+            <Text style={[styles.bottomPlaceholder, { color: colors.muted }]}>Pedir ajuste nesta rotina...</Text>
+            <View style={[styles.micBadge, { backgroundColor: colors.ink }]}>
+              <ProtoUiIcon name="mic" size={16} color={colors.bg} />
             </View>
           </TouchableOpacity>
 
@@ -159,33 +193,29 @@ export function RoutineDetail2Screen({
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F7F7F8' },
+  safe: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 4 },
   backBtn: { padding: 4, marginLeft: -4 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   titleBlock: { paddingHorizontal: 16, paddingTop: 8, gap: 6 },
-  title: { fontSize: 22, fontWeight: '700', color: '#18181B' },
+  title: { fontSize: 22, fontWeight: '700' },
   statusBadge: {
     alignSelf: 'flex-start',
-    backgroundColor: '#DCFCE7',
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 3,
   },
-  statusPaused: { backgroundColor: '#FEF3C7' },
-  statusText: { fontSize: 12, fontWeight: '600', color: '#166534' },
+  statusText: { fontSize: 12, fontWeight: '600' },
   segmentWrap: {
     flexDirection: 'row',
     marginHorizontal: 16,
     marginVertical: 14,
-    backgroundColor: '#E4E4E7',
     borderRadius: 999,
     padding: 3,
   },
   segmentBtn: { flex: 1, paddingVertical: 8, borderRadius: 999, alignItems: 'center' },
-  segmentActive: { backgroundColor: '#FFFFFF' },
-  segmentText: { fontSize: 14, fontWeight: '500', color: '#52525B' },
-  segmentTextActive: { color: '#18181B', fontWeight: '600' },
+  segmentText: { fontSize: 14, fontWeight: '500' },
+  segmentTextActive: { fontWeight: '600' },
   scrollContent: { paddingHorizontal: 16, paddingBottom: 24 },
   bottomBar: {
     flexDirection: 'row',
@@ -193,20 +223,17 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginHorizontal: 16,
     marginBottom: 10,
-    backgroundColor: '#FFFFFF',
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: '#E4E4E7',
     paddingLeft: 16,
     paddingRight: 6,
     paddingVertical: 6,
   },
-  bottomPlaceholder: { fontSize: 14, color: '#71717A' },
+  bottomPlaceholder: { fontSize: 14 },
   micBadge: {
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: '#18181B',
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -1,15 +1,13 @@
 import React, { useState } from 'react';
 import {
-  Modal,
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { VitoSheet } from '../../../components/ui/VitoSheet';
 import { useTheme } from '../../../context/ThemeContext';
-import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { v5Radii } from '../../../theme/tokens';
 
 interface QuickAddPlanSheetProps {
@@ -101,155 +99,132 @@ export const QuickAddPlanSheet: React.FC<QuickAddPlanSheetProps> = ({
   const dateLabel = `${String(defaultDate.getDate()).padStart(2, '0')}/${String(defaultDate.getMonth() + 1).padStart(2, '0')}`;
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={[styles.sheet, { backgroundColor: colors.surf, borderColor: colors.line }]}>
-          <View style={[styles.grabber, { backgroundColor: colors.line }]} />
-          <View style={styles.header}>
-            <Text style={[styles.title, { color: colors.ink }]}>Novo em Planos · {dateLabel}</Text>
-            <TouchableOpacity onPress={onClose} accessibilityLabel="Fechar">
-              <ProtoUiIcon name="close" size={22} color={colors.muted} />
-            </TouchableOpacity>
-          </View>
-
-          <View style={[styles.switchRow, { backgroundColor: colors.btn }]}>
-            <TouchableOpacity
-              style={[styles.switchBtn, mode === 'task' && { backgroundColor: colors.ink }]}
-              onPress={() => setMode('task')}
-            >
-              <Text style={[styles.switchText, { color: mode === 'task' ? colors.bg : colors.ink }]}>Tarefa</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.switchBtn, mode === 'reminder' && { backgroundColor: colors.ink }]}
-              onPress={() => setMode('reminder')}
-            >
-              <Text style={[styles.switchText, { color: mode === 'reminder' ? colors.bg : colors.ink }]}>Lembrete</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.switchBtn, mode === 'event' && { backgroundColor: colors.ink }]}
-              onPress={() => setMode('event')}
-            >
-              <Text style={[styles.switchText, { color: mode === 'event' ? colors.bg : colors.ink }]}>Evento</Text>
-            </TouchableOpacity>
-          </View>
-
-          <View style={{ gap: 6 }}>
-            <Text style={[styles.label, { color: colors.muted }]}>
-              {mode === 'task' ? 'O que precisa fazer?' : 'Título do compromisso'}
-            </Text>
-            <TextInput
-              style={[styles.input, { color: colors.ink, backgroundColor: colors.btn, borderColor: colors.line }]}
-              placeholder={mode === 'task' ? 'Ex.: Enviar documentos' : 'Ex.: Reunião com equipe'}
-              placeholderTextColor={colors.muted}
-              value={title}
-              onChangeText={setTitle}
-              autoFocus
-            />
-          </View>
-
-          {mode === 'reminder' ? (
-            <View style={{ gap: 6 }}>
-              <Text style={[styles.label, { color: colors.muted }]}>Repetir</Text>
-              <View style={[styles.chipsRow, { flexWrap: 'wrap' }]}>
-                {REPEAT_OPTIONS.map((opt) => {
-                  const active = opt.id === repeat;
-                  return (
-                    <TouchableOpacity
-                      key={opt.id}
-                      style={[
-                        styles.chip,
-                        {
-                          backgroundColor: active ? colors.ink : colors.btn,
-                          borderColor: active ? colors.ink : colors.line,
-                        },
-                      ]}
-                      onPress={() => setRepeat(opt.id)}
-                    >
-                      <Text style={[styles.chipText, { color: active ? colors.bg : colors.ink }]}>{opt.label}</Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </View>
-          ) : mode === 'task' ? (
-            <View style={{ gap: 6 }}>
-              <Text style={[styles.label, { color: colors.muted }]}>Prioridade</Text>
-              <View style={styles.chipsRow}>
-                {PRIORITY_OPTIONS.map((p) => {
-                  const active = p.id === priority;
-                  return (
-                    <TouchableOpacity
-                      key={p.id}
-                      style={[
-                        styles.chip,
-                        {
-                          backgroundColor: active ? colors.ink : colors.btn,
-                          borderColor: active ? colors.ink : colors.line,
-                        },
-                      ]}
-                      onPress={() => setPriority(p.id)}
-                    >
-                      <Text style={[styles.chipText, { color: active ? colors.bg : colors.ink }]}>{p.label}</Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </View>
-          ) : (
-            <View style={styles.rowInputs}>
-              <View style={{ width: 110, gap: 6 }}>
-                <Text style={[styles.label, { color: colors.muted }]}>Horário</Text>
-                <TextInput
-                  style={[styles.input, { color: colors.ink, backgroundColor: colors.btn, borderColor: colors.line }]}
-                  placeholder="14:00"
-                  placeholderTextColor={colors.muted}
-                  value={hourText}
-                  onChangeText={setHourText}
-                />
-              </View>
-              <View style={{ flex: 1, gap: 6 }}>
-                <Text style={[styles.label, { color: colors.muted }]}>Local (opcional)</Text>
-                <TextInput
-                  style={[styles.input, { color: colors.ink, backgroundColor: colors.btn, borderColor: colors.line }]}
-                  placeholder="Ex.: Online"
-                  placeholderTextColor={colors.muted}
-                  value={location}
-                  onChangeText={setLocation}
-                />
-              </View>
-            </View>
-          )}
-
+    <VitoSheet visible={visible} onClose={onClose} title={`Novo em Planos · ${dateLabel}`}>
+      <View style={styles.content}>
+        <View style={[styles.switchRow, { backgroundColor: colors.btn }]}>
           <TouchableOpacity
-            style={[styles.saveBtn, { backgroundColor: colors.ink, opacity: !title.trim() || saving ? 0.5 : 1 }]}
-            onPress={() => void handleSave()}
-            disabled={!title.trim() || saving}
+            style={[styles.switchBtn, mode === 'task' && { backgroundColor: colors.ink }]}
+            onPress={() => setMode('task')}
           >
-            <Text style={[styles.saveText, { color: colors.bg }]}>
-              {saving ? 'Salvando...' : mode === 'task' ? 'Adicionar tarefa' : mode === 'reminder' ? 'Salvar lembrete' : 'Adicionar evento'}
-            </Text>
+            <Text style={[styles.switchText, { color: mode === 'task' ? colors.bg : colors.ink }]}>Tarefa</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.switchBtn, mode === 'reminder' && { backgroundColor: colors.ink }]}
+            onPress={() => setMode('reminder')}
+          >
+            <Text style={[styles.switchText, { color: mode === 'reminder' ? colors.bg : colors.ink }]}>Lembrete</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.switchBtn, mode === 'event' && { backgroundColor: colors.ink }]}
+            onPress={() => setMode('event')}
+          >
+            <Text style={[styles.switchText, { color: mode === 'event' ? colors.bg : colors.ink }]}>Evento</Text>
           </TouchableOpacity>
         </View>
+
+        <View style={{ gap: 6 }}>
+          <Text style={[styles.label, { color: colors.muted }]}>
+            {mode === 'task' ? 'O que precisa fazer?' : 'Título do compromisso'}
+          </Text>
+          <TextInput
+            style={[styles.input, { color: colors.ink, backgroundColor: colors.btn, borderColor: colors.line }]}
+            placeholder={mode === 'task' ? 'Ex.: Enviar documentos' : 'Ex.: Reunião com equipe'}
+            placeholderTextColor={colors.muted}
+            value={title}
+            onChangeText={setTitle}
+            autoFocus
+          />
+        </View>
+
+        {mode === 'reminder' ? (
+          <View style={{ gap: 6 }}>
+            <Text style={[styles.label, { color: colors.muted }]}>Repetir</Text>
+            <View style={[styles.chipsRow, { flexWrap: 'wrap' }]}>
+              {REPEAT_OPTIONS.map((opt) => {
+                const active = opt.id === repeat;
+                return (
+                  <TouchableOpacity
+                    key={opt.id}
+                    style={[
+                      styles.chip,
+                      {
+                        backgroundColor: active ? colors.ink : colors.btn,
+                        borderColor: active ? colors.ink : colors.line,
+                      },
+                    ]}
+                    onPress={() => setRepeat(opt.id)}
+                  >
+                    <Text style={[styles.chipText, { color: active ? colors.bg : colors.ink }]}>{opt.label}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+        ) : mode === 'task' ? (
+          <View style={{ gap: 6 }}>
+            <Text style={[styles.label, { color: colors.muted }]}>Prioridade</Text>
+            <View style={styles.chipsRow}>
+              {PRIORITY_OPTIONS.map((p) => {
+                const active = p.id === priority;
+                return (
+                  <TouchableOpacity
+                    key={p.id}
+                    style={[
+                      styles.chip,
+                      {
+                        backgroundColor: active ? colors.ink : colors.btn,
+                        borderColor: active ? colors.ink : colors.line,
+                      },
+                    ]}
+                    onPress={() => setPriority(p.id)}
+                  >
+                    <Text style={[styles.chipText, { color: active ? colors.bg : colors.ink }]}>{p.label}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+        ) : (
+          <View style={styles.rowInputs}>
+            <View style={{ width: 110, gap: 6 }}>
+              <Text style={[styles.label, { color: colors.muted }]}>Horário</Text>
+              <TextInput
+                style={[styles.input, { color: colors.ink, backgroundColor: colors.btn, borderColor: colors.line }]}
+                placeholder="14:00"
+                placeholderTextColor={colors.muted}
+                value={hourText}
+                onChangeText={setHourText}
+              />
+            </View>
+            <View style={{ flex: 1, gap: 6 }}>
+              <Text style={[styles.label, { color: colors.muted }]}>Local (opcional)</Text>
+              <TextInput
+                style={[styles.input, { color: colors.ink, backgroundColor: colors.btn, borderColor: colors.line }]}
+                placeholder="Ex.: Online"
+                placeholderTextColor={colors.muted}
+                value={location}
+                onChangeText={setLocation}
+              />
+            </View>
+          </View>
+        )}
+
+        <TouchableOpacity
+          style={[styles.saveBtn, { backgroundColor: colors.ink, opacity: !title.trim() || saving ? 0.5 : 1 }]}
+          onPress={() => void handleSave()}
+          disabled={!title.trim() || saving}
+        >
+          <Text style={[styles.saveText, { color: colors.bg }]}>
+            {saving ? 'Salvando...' : mode === 'task' ? 'Adicionar tarefa' : mode === 'reminder' ? 'Salvar lembrete' : 'Adicionar evento'}
+          </Text>
+        </TouchableOpacity>
       </View>
-    </Modal>
+    </VitoSheet>
   );
 };
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' },
-  sheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: 28,
-    gap: 12,
-  },
-  grabber: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  title: { fontSize: 17, fontWeight: '700' },
+  content: { gap: 12 },
   switchRow: { flexDirection: 'row', borderRadius: v5Radii.pill, padding: 3, gap: 4 },
   switchBtn: { flex: 1, height: 36, borderRadius: v5Radii.pill, alignItems: 'center', justifyContent: 'center' },
   switchText: { fontSize: 13, fontWeight: '700' },

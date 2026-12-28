@@ -1,7 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import {
-  Animated,
-  Easing,
   StyleSheet,
   Text,
   View,
@@ -20,6 +18,7 @@ import Reanimated, {
   useSharedValue,
   withDelay,
   withRepeat,
+  withSequence,
   withTiming,
 } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
@@ -32,8 +31,8 @@ import {
   ONBOARDING_IN_MS,
 } from '../utils/onboardingMotion'
 
-export const EASE_Q = Easing.bezier(...MOTION_CURVES.q)
-const EASE_IO = Easing.inOut(Easing.ease)
+export const EASE_Q = ReanimatedEasing.bezier(...MOTION_CURVES.q)
+const EASE_IO = ReanimatedEasing.inOut(ReanimatedEasing.ease)
 
 /** obIn: translateX 26 + scale .96 + fade, visível só no slide ativo. */
 export const EnterItem: React.FC<{
@@ -43,40 +42,29 @@ export const EnterItem: React.FC<{
   style?: StyleProp<ViewStyle>
   children: React.ReactNode
 }> = ({ active, reduceMotion, delay = 0, style, children }) => {
-  const v = useRef(new Animated.Value(0)).current
+  const v = useSharedValue(0)
   useEffect(() => {
-    v.setValue(0)
+    cancelAnimation(v)
+    v.value = 0
     if (!active) return
     if (reduceMotion) {
-      v.setValue(1)
+      v.value = 1
       return
     }
-    const a = Animated.timing(v, {
-      toValue: 1,
-      duration: ONBOARDING_IN_MS,
+    v.value = withDelay(
       delay,
-      easing: EASE_Q,
-      useNativeDriver: true,
-    })
-    a.start()
-    return () => a.stop()
+      withTiming(1, { duration: ONBOARDING_IN_MS, easing: EASE_Q }),
+    )
+    return () => cancelAnimation(v)
   }, [active, reduceMotion, delay, v])
-  return (
-    <Animated.View
-      style={[
-        style,
-        {
-          opacity: v,
-          transform: [
-            { translateX: v.interpolate({ inputRange: [0, 1], outputRange: [26, 0] }) },
-            { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) },
-          ],
-        },
-      ]}
-    >
-      {children}
-    </Animated.View>
-  )
+  const animStyle = useAnimatedStyle(() => ({
+    opacity: v.value,
+    transform: [
+      { translateX: interpolate(v.value, [0, 1], [26, 0], Extrapolation.CLAMP) },
+      { scale: interpolate(v.value, [0, 1], [0.96, 1], Extrapolation.CLAMP) },
+    ],
+  }))
+  return <Reanimated.View style={[style, animStyle]}>{children}</Reanimated.View>
 }
 
 /** obFloat (loop, com fase inicial) + obFade opcional. */
@@ -89,82 +77,76 @@ export const Floaty: React.FC<{
   style?: StyleProp<ViewStyle>
   children?: React.ReactNode
 }> = ({ active, reduceMotion, ms, phase = 0, fade = false, style, children }) => {
-  const f = useRef(new Animated.Value(phase)).current
-  const o = useRef(new Animated.Value(fade ? 0 : 1)).current
+  const f = useSharedValue(phase)
+  const o = useSharedValue(fade ? 0 : 1)
   useEffect(() => {
-    f.setValue(phase)
-    if (fade) o.setValue(0)
+    cancelAnimation(f)
+    cancelAnimation(o)
+    f.value = phase
+    if (fade) o.value = 0
     if (!active || reduceMotion) {
-      if (fade && active) o.setValue(1)
+      if (fade && active) o.value = 1
       return
     }
-    const loop = Animated.sequence([
-      Animated.timing(f, { toValue: 1, duration: (1 - phase) * ms, easing: Easing.linear, useNativeDriver: true }),
-      Animated.loop(
-        Animated.timing(f, { toValue: 1, duration: ms, easing: Easing.linear, useNativeDriver: true }),
-        { resetBeforeIteration: true },
+    const remMs = Math.max(1, (1 - phase) * ms)
+    f.value = withSequence(
+      withTiming(1, { duration: remMs, easing: ReanimatedEasing.linear }),
+      withRepeat(
+        withSequence(
+          withTiming(0, { duration: 0 }),
+          withTiming(1, { duration: ms, easing: ReanimatedEasing.linear }),
+        ),
+        -1,
+        false,
       ),
-    ])
-    loop.start()
-    const fadeIn = fade
-      ? Animated.timing(o, {
-          toValue: 1,
-          duration: ONBOARDING_FADE_MS,
-          delay: ONBOARDING_FADE_DELAY_MS,
-          useNativeDriver: true,
-        })
-      : null
-    fadeIn?.start()
+    )
+    if (fade) {
+      o.value = withDelay(
+        ONBOARDING_FADE_DELAY_MS,
+        withTiming(1, { duration: ONBOARDING_FADE_MS }),
+      )
+    }
     return () => {
-      loop.stop()
-      fadeIn?.stop()
+      cancelAnimation(f)
+      cancelAnimation(o)
     }
   }, [active, reduceMotion, ms, phase, fade, f, o])
+  const animStyle = useAnimatedStyle(() => ({
+    opacity: o.value,
+    transform: [
+      { translateY: interpolate(f.value, [0, 0.5, 1], [0, -10, 0], Extrapolation.CLAMP) },
+    ],
+  }))
   return (
-    <Animated.View
-      pointerEvents="none"
-      style={[
-        style,
-        {
-          opacity: o,
-          transform: [
-            {
-              translateY: f.interpolate({
-                inputRange: [0, 0.5, 1],
-                outputRange: [0, -10, 0],
-                easing: EASE_IO,
-              }),
-            },
-          ],
-        },
-      ]}
-    >
+    <Reanimated.View pointerEvents="none" style={[style, animStyle]}>
       {children}
-    </Animated.View>
+    </Reanimated.View>
   )
 }
 
 /** obPulse: scale 1 -> 1.4 e opacity 1 -> .55 em 1.8s (900ms ida + 900ms volta). */
 export function usePulse(active: boolean, reduceMotion: boolean) {
-  const p = useRef(new Animated.Value(0)).current
+  const p = useSharedValue(0)
   useEffect(() => {
-    p.setValue(0)
+    cancelAnimation(p)
+    p.value = 0
     if (!active || reduceMotion) return
-    const l = Animated.loop(
-      Animated.sequence([
-        Animated.timing(p, { toValue: 1, duration: 900, easing: EASE_IO, useNativeDriver: true }),
-        Animated.timing(p, { toValue: 0, duration: 900, easing: EASE_IO, useNativeDriver: true }),
-      ]),
+    p.value = withRepeat(
+      withSequence(
+        withTiming(1, { duration: 900, easing: EASE_IO }),
+        withTiming(0, { duration: 900, easing: EASE_IO }),
+      ),
+      -1,
+      false,
     )
-    l.start()
-    return () => l.stop()
+    return () => cancelAnimation(p)
   }, [active, reduceMotion, p])
-  return {
-    opacity: p.interpolate({ inputRange: [0, 1], outputRange: [1, 0.55] }),
+  return useAnimatedStyle(() => ({
+    opacity: interpolate(p.value, [0, 1], [1, 0.55], Extrapolation.CLAMP),
     transform: [
-      { scale: p.interpolate({ inputRange: [0, 1], outputRange: [1, 1.4] }) },
+      { scale: interpolate(p.value, [0, 1], [1, 1.4], Extrapolation.CLAMP) },
     ],
-  }
+  }))
 }
 
 /** obCk / obCkI / obStr: ciclo de 4.2s com atraso inicial de 1.6s (Reanimated 4 UI thread). */
@@ -265,39 +247,33 @@ export const Bar: React.FC<{ active: boolean; reduceMotion: boolean; idx: number
   color,
 }) => {
   const target = (84 * pct) / 100
-  const k = useRef(new Animated.Value(0)).current
+  const k = useSharedValue(0)
   useEffect(() => {
-    k.setValue(0)
+    cancelAnimation(k)
+    k.value = 0
     if (!active) return
     if (reduceMotion) {
-      k.setValue(1)
+      k.value = 1
       return
     }
-    const a = Animated.sequence([
-      Animated.delay(350 + idx * 70),
-      Animated.timing(k, {
-        toValue: 1,
-        duration: 700,
-        easing: EASE_Q,
-        useNativeDriver: true,
-      }),
-    ])
-    a.start()
-    return () => a.stop()
+    k.value = withDelay(
+      350 + idx * 70,
+      withTiming(1, { duration: 700, easing: EASE_Q }),
+    )
+    return () => cancelAnimation(k)
   }, [active, reduceMotion, idx, k])
-  // scaleY com origem na base (transform-origin: bottom), 100% no driver nativo.
+  const animStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: interpolate(k.value, [0, 1], [target / 2, 0], Extrapolation.CLAMP) },
+      { scaleY: k.value },
+    ],
+  }))
   return (
-    <Animated.View
+    <Reanimated.View
       style={[
         styles.barItem,
-        {
-          height: target,
-          backgroundColor: color,
-          transform: [
-            { translateY: k.interpolate({ inputRange: [0, 1], outputRange: [target / 2, 0] }) },
-            { scaleY: k },
-          ],
-        },
+        { height: target, backgroundColor: color },
+        animStyle,
       ]}
     />
   )

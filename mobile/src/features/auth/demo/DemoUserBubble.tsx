@@ -1,12 +1,17 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import {
-  Animated,
   StyleSheet,
   View,
   Text,
   type ViewStyle,
   type TextStyle,
 } from 'react-native'
+import Animated, {
+  cancelAnimation,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated'
 import { useTheme } from '../../../context/ThemeContext'
 import { loginPalette } from '../utils/loginPalette'
 
@@ -39,34 +44,31 @@ export const DemoUserBubble: React.FC<DemoUserBubbleProps> = ({
   const { isDark } = useTheme()
   const palette = loginPalette(isDark)
 
-  const opacity = useRef(new Animated.Value(reduceMotion && visible ? 1 : 0)).current
-  const translateY = useRef(new Animated.Value(reduceMotion && visible ? 0 : 10)).current
+  const opacity = useSharedValue(reduceMotion && visible ? 1 : 0)
+  const translateY = useSharedValue(reduceMotion && visible ? 0 : 10)
   const [caretVisible, setCaretVisible] = useState(true)
 
   useEffect(() => {
+    cancelAnimation(opacity)
+    cancelAnimation(translateY)
     if (!visible) {
-      opacity.setValue(0)
-      translateY.setValue(10)
+      opacity.value = 0
+      translateY.value = 10
       return
     }
     if (reduceMotion) {
-      opacity.setValue(1)
-      translateY.setValue(0)
+      opacity.value = 1
+      translateY.value = 0
       return
     }
-    Animated.parallel([
-      Animated.timing(opacity, {
-        toValue: 1,
-        duration: 350,
-        useNativeDriver: true,
-      }),
-      Animated.timing(translateY, {
-        toValue: 0,
-        duration: 350,
-        useNativeDriver: true,
-      }),
-    ]).start()
+    opacity.value = withTiming(1, { duration: 350 })
+    translateY.value = withTiming(0, { duration: 350 })
   }, [visible, reduceMotion, opacity, translateY])
+
+  const bubbleAnimStyle = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+    transform: [{ translateY: translateY.value }],
+  }))
 
   // Caret piscando enquanto digita
   useEffect(() => {
@@ -85,11 +87,8 @@ export const DemoUserBubble: React.FC<DemoUserBubbleProps> = ({
     <Animated.View
       style={[
         styles.userBubble,
-        {
-          backgroundColor: palette.ink,
-          opacity,
-          transform: [{ translateY }],
-        },
+        { backgroundColor: palette.ink },
+        bubbleAnimStyle,
       ]}
     >
       {photo && (

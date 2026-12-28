@@ -63,7 +63,7 @@ export const ChatMessageActionBar: React.FC<ChatMessageActionBarProps> = ({
   };
 
   const iconColor = colors.onSurfaceVariant;
-  const activeColor = isDark ? '#A7F3D0' : '#065F46';
+  const activeColor = colors.accents.emeraldText;
   const formattedTime = new Date(timestamp).toLocaleTimeString('pt-BR', {
     hour: '2-digit',
     minute: '2-digit',
@@ -84,10 +84,10 @@ export const ChatMessageActionBar: React.FC<ChatMessageActionBarProps> = ({
           <ProtoUiIcon
             name={copied ? 'check' : 'content-copy'}
             size={15}
-            color={copied ? '#10B981' : iconColor}
+            color={copied ? colors.success : iconColor}
           />
           {copied && (
-            <Text style={[styles.microLabel, { color: '#10B981' }]}>Copiado</Text>
+            <Text style={[styles.microLabel, { color: colors.success }]}>Copiado</Text>
           )}
         </TouchableOpacity>
 
@@ -140,7 +140,7 @@ export const ChatMessageActionBar: React.FC<ChatMessageActionBarProps> = ({
           <ProtoUiIcon
             name={feedback === 'dislike' ? 'thumb-down' : 'thumb-down-off-alt'}
             size={15}
-            color={feedback === 'dislike' ? '#EF4444' : iconColor}
+            color={feedback === 'dislike' ? colors.danger : iconColor}
           />
         </TouchableOpacity>
 

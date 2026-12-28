@@ -1,12 +1,17 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  Animated,
-  Easing,
   StyleSheet,
   View,
   type StyleProp,
   type ViewStyle,
 } from 'react-native'
+import Animated, {
+  Easing,
+  cancelAnimation,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated'
 import { DEMO_SCENES, DemoScene } from './demoScenes'
 import { useDemoLoop, DemoLoopState } from './useDemoLoop'
 import { DemoExchange } from './DemoExchange'
@@ -54,7 +59,7 @@ export const DemoStage: React.FC<DemoStageProps> = ({
 
   const prevIndexRef = useRef<number>(state.sceneIndex)
   const [exitingScene, setExitingScene] = useState<DemoScene | null>(null)
-  const innerTranslateY = useRef(new Animated.Value(0)).current
+  const innerTranslateY = useSharedValue(0)
 
   const currentScene = DEMO_SCENES[state.sceneIndex]
   const prevScene = getWrappedScene(state.sceneIndex - 1)
@@ -65,15 +70,14 @@ export const DemoStage: React.FC<DemoStageProps> = ({
       setExitingScene(outgoing)
       prevIndexRef.current = state.sceneIndex
 
+      cancelAnimation(innerTranslateY)
       if (!reduceMotion) {
         const pushDistance = estimateSceneHeight(DEMO_SCENES[state.sceneIndex])
-        innerTranslateY.setValue(pushDistance)
-        Animated.timing(innerTranslateY, {
-          toValue: 0,
+        innerTranslateY.value = pushDistance
+        innerTranslateY.value = withTiming(0, {
           duration: 460,
           easing: Easing.bezier(0.2, 0.8, 0.2, 1),
-          useNativeDriver: true,
-        }).start()
+        })
       }
 
       const t = setTimeout(() => {
@@ -83,6 +87,10 @@ export const DemoStage: React.FC<DemoStageProps> = ({
       return () => clearTimeout(t)
     }
   }, [state.sceneIndex, reduceMotion, innerTranslateY])
+
+  const innerAnimStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: innerTranslateY.value }],
+  }))
 
   const handlePress = useCallback(() => {
     advanceScene()
@@ -128,12 +136,7 @@ export const DemoStage: React.FC<DemoStageProps> = ({
             />
           </View>
         ) : (
-          <Animated.View
-            style={[
-              styles.inner,
-              { transform: [{ translateY: innerTranslateY }] },
-            ]}
-          >
+          <Animated.View style={[styles.inner, innerAnimStyle]}>
             {exitingScene ? (
               <View style={styles.prevExchange}>
                 <DemoExchange

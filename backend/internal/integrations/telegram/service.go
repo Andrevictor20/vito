@@ -15,6 +15,7 @@ import (
 	"github.com/andrevmp/vito/backend/internal/domain"
 	"github.com/andrevmp/vito/backend/internal/integrations/vault"
 	"github.com/andrevmp/vito/backend/internal/service"
+	"github.com/andrevmp/vito/backend/internal/textformat"
 )
 
 var (
@@ -172,9 +173,10 @@ func (s *TelegramBotService) HandleWebhookUpdate(ctx context.Context, userID, se
 		replyText = "Pronto."
 	}
 
-	if err := s.client.SendMessage(ctx, cfg.BotToken, incomingChatID, replyText, "Markdown"); err != nil {
+	formattedReply := textformat.FormatTelegram(replyText)
+	if err := s.client.SendMessage(ctx, cfg.BotToken, incomingChatID, formattedReply, "Markdown"); err != nil {
 		// Fallback sem formatação caso algum caractere Markdown gere erro 400 na Bot API
-		return s.client.SendMessage(ctx, cfg.BotToken, incomingChatID, replyText, "")
+		return s.client.SendMessage(ctx, cfg.BotToken, incomingChatID, formattedReply, "")
 	}
 	return nil
 }
@@ -189,7 +191,11 @@ func (s *TelegramBotService) SendMessageForUser(ctx context.Context, userID, tar
 	if dest == "" {
 		dest = cfg.OwnerChatID
 	}
-	return s.client.SendMessage(ctx, cfg.BotToken, dest, text, "Markdown")
+	formatted := textformat.FormatTelegram(text)
+	if err := s.client.SendMessage(ctx, cfg.BotToken, dest, formatted, "Markdown"); err != nil {
+		return s.client.SendMessage(ctx, cfg.BotToken, dest, formatted, "")
+	}
+	return nil
 }
 
 // RegisterWebhook registra a URL de webhook oficial na Telegram Bot API para o usuário.

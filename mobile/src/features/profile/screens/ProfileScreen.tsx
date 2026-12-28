@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
   RefreshControl,
   SafeAreaView,
@@ -34,9 +33,11 @@ import {
   loadProfileBlocksProgressively,
 } from '../services/profileSummaryLoader';
 import { useProfileAiModel } from '../hooks/useProfileAiModel';
-import { navigateToScreen, navigateToStore } from '../../../navigation/screensNav';
+import { navigateToScreen } from '../../../navigation/screensNav';
 import { ProfileUserCard } from '../components/ProfileUserCard';
 import { AiSection } from '../components/AiSection';
+import { ProfileSystemSection } from '../components/sections/ProfileSystemSection';
+import { ProfileAccountSection } from '../components/sections/ProfileAccountSection';
 import { PhoneEditModal } from '../components/PhoneEditModal';
 import { ConnectedDevicesModal } from '../components/ConnectedDevicesModal';
 import { ModelPickerSheet } from '../components/ai/ModelPickerSheet';
@@ -334,82 +335,19 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       </StaggerItem>
 
       {/* Sistema */}
-      <StaggerItem index={5}>
-      <Text style={[styles.lbl, { color: colors.muted }]}>Sistema</Text>
-      <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.lst}>
-        <TouchableOpacity style={styles.li} onPress={() => setDevicesVisible(true)}>
-          <View style={[styles.liIconBox, { backgroundColor: colors.bg }]}>
-            <ProtoUiIcon name="devices" size={18} color={colors.ink} />
-          </View>
-          <Text style={[styles.liTitle, { color: colors.ink }]}>Dispositivos conectados</Text>
-          <Text style={[styles.liMeta, { color: colors.muted }]}>
-            {sessionsCount !== null ? `${sessionsCount} ${sessionsCount === 1 ? 'ativo' : 'ativos'}` : '1 ativo'}
-          </Text>
-          <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
-        </TouchableOpacity>
+      <ProfileSystemSection
+        sessionsCount={sessionsCount}
+        checking={checking}
+        onPressDevices={() => setDevicesVisible(true)}
+        onCheckUpdate={handleCheckUpdate}
+      />
 
-        <View style={[styles.divider, { backgroundColor: colors.line }]} />
-
-        <TouchableOpacity style={styles.li} onPress={handleCheckUpdate} disabled={checking}>
-          <View style={[styles.liIconBox, { backgroundColor: colors.bg }]}>
-            <ProtoUiIcon name="refresh" size={18} color={colors.ink} />
-          </View>
-          <Text style={[styles.liTitle, { color: colors.ink }]}>Atualizações</Text>
-          {checking ? (
-            <ActivityIndicator size="small" color={colors.ink} />
-          ) : (
-            <Text style={[styles.liMeta, { color: colors.muted }]}>Atualizado</Text>
-          )}
-          <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
-        </TouchableOpacity>
-      </VitoGlassSurface>
-      </StaggerItem>
-
-      {/* Conta e configurações -> #s-store */}
-      <StaggerItem index={6}>
-      <Text style={[styles.lbl, { color: colors.muted }]}>Conta e configurações</Text>
-      <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.lst}>
-        {[
-          { page: 'priv' as const, icon: 'verified-user' as const, title: 'Privacidade e dados', sub: 'Permissões, IA e exclusão de conta' },
-          { page: 'notif' as const, icon: 'notifications-none' as const, title: 'Notificações', sub: 'Escolha o que receber' },
-          { page: 'help' as const, icon: 'help-outline' as const, title: 'Ajuda e suporte', sub: 'FAQ, contato e denúncias' },
-          { page: 'about' as const, icon: 'info-outline' as const, title: 'Sobre o Vito', sub: `Versão ${appVersion} · termos e licenças` },
-        ].map((item, idx) => (
-          <React.Fragment key={item.page}>
-            {idx > 0 && <View style={[styles.divider, { backgroundColor: colors.line }]} />}
-            <TouchableOpacity style={styles.li} onPress={() => navigateToStore(item.page)}>
-              <View style={[styles.liIconBox, { backgroundColor: colors.bg }]}>
-                <ProtoUiIcon name={item.icon} size={18} color={colors.ink} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.liTitle, { color: colors.ink }]}>{item.title}</Text>
-                <Text style={[styles.liMeta, { color: colors.muted }]}>{item.sub}</Text>
-              </View>
-              <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
-            </TouchableOpacity>
-          </React.Fragment>
-        ))}
-      </VitoGlassSurface>
-      </StaggerItem>
-
-      {/* Rodapé: Trocar / Sair */}
-      <StaggerItem index={7}>
-      <View style={styles.out}>
-        <TouchableOpacity style={[styles.outBtn, { borderColor: colors.line }]} onPress={logout}>
-          <Text style={[styles.outBtnText, { color: colors.ink }]}>Trocar de conta</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.outBtn, styles.outBtnDanger, { borderColor: colors.red }]}
-          onPress={() => setLogoutSheetOpen(true)}
-        >
-          <Text style={[styles.outBtnText, { color: colors.red }]}>Encerrar sessão</Text>
-        </TouchableOpacity>
-      </View>
-
-      <Text style={[styles.ver, { color: colors.muted }]}>
-        Vito {appVersion}
-      </Text>
-      </StaggerItem>
+      {/* Conta e configurações -> #s-store & Rodapé */}
+      <ProfileAccountSection
+        appVersion={appVersion}
+        onLogout={logout}
+        onOpenLogoutSheet={() => setLogoutSheetOpen(true)}
+      />
 
       <PhoneEditModal
         visible={phoneVisible}
@@ -462,7 +400,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
               logout();
             }}
           >
-            <Text style={[styles.delBtnText, { color: '#fff' }]}>Encerrar sessão</Text>
+            <Text style={[styles.delBtnText, { color: colors.onError }]}>Encerrar sessão</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.outBtn, { borderColor: colors.line }]}

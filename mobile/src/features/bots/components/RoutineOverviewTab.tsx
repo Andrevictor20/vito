@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useTheme } from '../../../context/ThemeContext';
 import { RoutineRun } from '../services/routines2Api';
 
 export interface RoutineSeriesPoint {
@@ -45,6 +46,7 @@ export function RoutineOverviewTab({
   series = [],
   targetValue,
 }: RoutineOverviewTabProps) {
+  const { colors } = useTheme();
   const maxVal = Math.max(
     targetValue ?? 0,
     ...series.map((p) => p.value),
@@ -63,13 +65,13 @@ export function RoutineOverviewTab({
 
   return (
     <View style={styles.container}>
-      <View style={styles.chartCard}>
+      <View style={[styles.chartCard, { backgroundColor: colors.bg, borderColor: colors.line }]}>
         <View style={styles.chartHeader}>
-          <Text style={styles.chartTitle}>Acompanhamento</Text>
-          {targetLabel ? <Text style={styles.targetText}>Meta: {targetLabel}</Text> : null}
+          <Text style={[styles.chartTitle, { color: colors.ink }]}>Acompanhamento</Text>
+          {targetLabel ? <Text style={[styles.targetText, { color: colors.accents.emeraldText }]}>Meta: {targetLabel}</Text> : null}
         </View>
         <View style={styles.chartArea}>
-          <View style={[styles.targetLine, { bottom: `${targetPct}%` }]} />
+          <View style={[styles.targetLine, { bottom: `${targetPct}%`, borderBottomColor: colors.muted }]} />
           {series.length > 0 ? (
             <View style={styles.barsRow}>
               {series.slice(-8).map((pt, idx) => {
@@ -81,12 +83,14 @@ export function RoutineOverviewTab({
                       <View
                         style={[
                           styles.barFill,
-                          { height: `${hPct}%` },
-                          hit && styles.barFillHit,
+                          {
+                            height: `${hPct}%`,
+                            backgroundColor: hit ? colors.acc : colors.line,
+                          },
                         ]}
                       />
                     </View>
-                    <Text style={styles.barLabel} numberOfLines={1}>
+                    <Text style={[styles.barLabel, { color: colors.muted }]} numberOfLines={1}>
                       {pt.label}
                     </Text>
                   </View>
@@ -95,23 +99,23 @@ export function RoutineOverviewTab({
             </View>
           ) : null}
         </View>
-        <Text style={styles.budgetText}>{budgetSummaryPt}</Text>
+        <Text style={[styles.budgetText, { color: colors.muted }]}>{budgetSummaryPt}</Text>
       </View>
 
-      <View style={styles.historyCard}>
-        <Text style={styles.sectionTitle}>Execuções recentes</Text>
+      <View style={[styles.historyCard, { backgroundColor: colors.bg, borderColor: colors.line }]}>
+        <Text style={[styles.sectionTitle, { color: colors.ink }]}>Execuções recentes</Text>
         {runs.length === 0 ? (
-          <Text style={styles.empty}>Nenhuma execução registrada ainda.</Text>
+          <Text style={[styles.empty, { color: colors.muted }]}>Nenhuma execução registrada ainda.</Text>
         ) : (
           runs.map((run) => (
-            <View key={run.id} style={styles.runRow}>
+            <View key={run.id} style={[styles.runRow, { borderBottomColor: colors.line }]}>
               <View style={styles.runLeft}>
-                <Text style={styles.runOutcome}>{outcomeLabel(run.outcome)}</Text>
-                <Text style={styles.runSummary} numberOfLines={2}>
+                <Text style={[styles.runOutcome, { color: colors.ink }]}>{outcomeLabel(run.outcome)}</Text>
+                <Text style={[styles.runSummary, { color: colors.muted }]} numberOfLines={2}>
                   {run.summary}
                 </Text>
               </View>
-              <Text style={styles.runTime}>
+              <Text style={[styles.runTime, { color: colors.muted }]}>
                 {new Date(run.ran_at).toLocaleTimeString('pt-BR', {
                   hour: '2-digit',
                   minute: '2-digit',
@@ -128,15 +132,13 @@ export function RoutineOverviewTab({
 const styles = StyleSheet.create({
   container: { gap: 12 },
   chartCard: {
-    backgroundColor: '#FFFFFF',
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#E4E4E7',
   },
   chartHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  chartTitle: { fontSize: 15, fontWeight: '600', color: '#18181B' },
-  targetText: { fontSize: 12, color: '#177245', fontWeight: '600' },
+  chartTitle: { fontSize: 15, fontWeight: '600' },
+  targetText: { fontSize: 12, fontWeight: '600' },
   chartArea: { height: 112, marginVertical: 14, justifyContent: 'flex-end', position: 'relative' },
   targetLine: {
     position: 'absolute',
@@ -144,35 +146,30 @@ const styles = StyleSheet.create({
     right: 0,
     borderBottomWidth: 1,
     borderStyle: 'dashed',
-    borderBottomColor: '#71717A',
     zIndex: 1,
   },
   barsRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', height: '100%', gap: 6 },
   barCol: { flex: 1, alignItems: 'center', height: '100%', justifyContent: 'flex-end' },
   barTrack: { flex: 1, width: '70%', justifyContent: 'flex-end' },
-  barFill: { width: '100%', borderRadius: 4, backgroundColor: '#D4D4D8' },
-  barFillHit: { backgroundColor: '#16A34A' },
-  barLabel: { fontSize: 10, color: '#71717A', marginTop: 4 },
-  budgetText: { fontSize: 13, color: '#52525B' },
+  barFill: { width: '100%', borderRadius: 4 },
+  barLabel: { fontSize: 10, marginTop: 4 },
+  budgetText: { fontSize: 13 },
   historyCard: {
-    backgroundColor: '#FFFFFF',
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#E4E4E7',
   },
-  sectionTitle: { fontSize: 15, fontWeight: '600', color: '#18181B', marginBottom: 8 },
-  empty: { fontSize: 13, color: '#71717A', paddingVertical: 8 },
+  sectionTitle: { fontSize: 15, fontWeight: '600', marginBottom: 8 },
+  empty: { fontSize: 13, paddingVertical: 8 },
   runRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#F4F4F5',
     gap: 10,
   },
   runLeft: { flex: 1 },
-  runOutcome: { fontSize: 14, fontWeight: '600', color: '#18181B' },
-  runSummary: { fontSize: 12, color: '#52525B', marginTop: 2 },
-  runTime: { fontSize: 12, color: '#71717A' },
+  runOutcome: { fontSize: 14, fontWeight: '600' },
+  runSummary: { fontSize: 12, marginTop: 2 },
+  runTime: { fontSize: 12 },
 });

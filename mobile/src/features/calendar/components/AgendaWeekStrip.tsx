@@ -1,5 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, View, Text, TouchableOpacity } from 'react-native';
+import { View, Text, TouchableOpacity } from 'react-native';
+import Animated, {
+  Easing,
+  cancelAnimation,
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { GlassActionGroup } from '../../../components/glass';
 import { MOTION_CURVES, hapticFeedback } from '../../../theme/motion';
@@ -42,34 +50,29 @@ export const AgendaWeekStrip: React.FC<AgendaWeekStripProps> = ({
   const reduceMotion = useReduceMotion();
   const [isMonthView, setIsMonthView] = useState(false);
   const today = useMemo(() => new Date(), []);
-  const dayPopScale = useRef(new Animated.Value(1)).current;
+  const dayPopScale = useSharedValue(1);
   const selectedKey = `${selectedDate.getFullYear()}-${selectedDate.getMonth()}-${selectedDate.getDate()}`;
   const prevSelectedKeyRef = useRef(selectedKey);
 
   useEffect(() => {
     if (prevSelectedKeyRef.current === selectedKey) return;
     prevSelectedKeyRef.current = selectedKey;
+    cancelAnimation(dayPopScale);
     if (reduceMotion) {
-      dayPopScale.setValue(1);
+      dayPopScale.value = 1;
       return;
     }
-    dayPopScale.setValue(0.7);
+    dayPopScale.value = 0.7;
     const easeQ = Easing.bezier(...MOTION_CURVES.q);
-    Animated.sequence([
-      Animated.timing(dayPopScale, {
-        toValue: 1.12,
-        duration: 270,
-        easing: easeQ,
-        useNativeDriver: true,
-      }),
-      Animated.timing(dayPopScale, {
-        toValue: 1,
-        duration: 180,
-        easing: easeQ,
-        useNativeDriver: true,
-      }),
-    ]).start();
+    dayPopScale.value = withSequence(
+      withTiming(1.12, { duration: 270, easing: easeQ }),
+      withTiming(1, { duration: 180, easing: easeQ }),
+    );
   }, [selectedKey, reduceMotion, dayPopScale]);
+
+  const dayPopAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: dayPopScale.value }],
+  }));
 
   const isSameDay = (d1: Date, d2: Date) =>
     d1.getDate() === d2.getDate() &&
@@ -265,8 +268,8 @@ export const AgendaWeekStrip: React.FC<AgendaWeekStripProps> = ({
                     styles.dayCircle,
                     isSelected && {
                       backgroundColor: colors.ink,
-                      transform: [{ scale: dayPopScale }],
                     },
+                    isSelected && dayPopAnimatedStyle,
                     !isSelected && isToday && {
                       borderWidth: 1.5,
                       borderColor: colors.blue,
@@ -336,8 +339,8 @@ export const AgendaWeekStrip: React.FC<AgendaWeekStripProps> = ({
                       styles.monthDayCircle,
                       isSelected && {
                         backgroundColor: colors.ink,
-                        transform: [{ scale: dayPopScale }],
                       },
+                      isSelected && dayPopAnimatedStyle,
                       !isSelected && isToday && {
                         borderWidth: 1.5,
                         borderColor: colors.blue,

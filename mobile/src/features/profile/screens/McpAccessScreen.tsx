@@ -155,9 +155,9 @@ export const McpAccessScreen: React.FC = () => {
                   accessibilityRole="button"
                   disabled={revokingId === item.id}
                   onPress={() => handleRevoke(item)}
-                  style={[styles.revokeBtn, { borderColor: '#ef4444' }]}
+                  style={[styles.revokeBtn, { borderColor: colors.error }]}
                 >
-                  <Text style={styles.revokeText}>
+                  <Text style={[styles.revokeText, { color: colors.error }]}>
                     {revokingId === item.id ? 'Revogando...' : 'Revogar acesso'}
                   </Text>
                 </TouchableOpacity>
@@ -204,7 +204,7 @@ const styles = StyleSheet.create({
   chip: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth },
   chipText: { fontSize: 11, fontWeight: '600' },
   revokeBtn: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1 },
-  revokeText: { fontSize: 12, fontWeight: '600', color: '#ef4444' },
+  revokeText: { fontSize: 12, fontWeight: '600' },
   toast: { position: 'absolute', bottom: 24, left: 24, right: 24, borderRadius: 12, paddingVertical: 12, alignItems: 'center' },
   toastText: { fontSize: 13, fontWeight: '600' },
 });

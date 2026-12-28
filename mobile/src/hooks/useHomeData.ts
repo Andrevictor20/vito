@@ -4,6 +4,7 @@ import { Event, Todo, AssistantChatResponse } from '../types';
 import { api } from '../services/api';
 import { dataSync } from '../services/dataSync';
 import { readHomeCache, upsertHomeItem } from './homeDataCache';
+import { createSubtaskHandlers } from './homeDataSubtasks';
 
 import { toLocalDateString, parseSafeDate, isEventOnDate, getEventDays, getUpcomingGroupedEvents } from '../features/calendar/utils/calendarDateUtils';
 
@@ -24,6 +25,8 @@ export function useHomeData(currentUserId?: string) {
   const syncedRemoteUserRef = useRef<string | null>(null);
   const inFlightLoadRef = useRef<Promise<void> | null>(null);
   const queuedSilentLoadRef = useRef(false);
+  const todosRef = useRef<Todo[]>(todos);
+  todosRef.current = todos;
 
   const cacheKeys = useMemo(() => getHomeCacheKeys(currentUserId), [currentUserId]);
 
@@ -320,76 +323,15 @@ export function useHomeData(currentUserId?: string) {
     }
   };
 
-  const handleToggleSubtask = async (todoId: string, subtaskId: string) => {
-    const previousTodos = todos;
-    const nextTodos = todos.map((t) => {
-      if (t.id !== todoId) return t;
-      const subtasks = (t.subtasks || []).map((st) =>
-        st.id === subtaskId ? { ...st, completed: !st.completed } : st
-      );
-      return { ...t, subtasks };
-    });
-    setTodos(nextTodos);
-    AsyncStorage.setItem(cacheKeys.todosKey, JSON.stringify(nextTodos)).catch(() => {});
-
-    try {
-      const updated = await api.toggleSubtask(todoId, subtaskId);
-      setTodos((prev) => {
-        const confirmed = prev.map((t) => {
-          if (t.id !== todoId) return t;
-          const subtasks = (t.subtasks || []).map((st) =>
-            st.id === subtaskId ? { ...st, completed: updated.completed } : st
-          );
-          return { ...t, subtasks };
-        });
-        AsyncStorage.setItem(cacheKeys.todosKey, JSON.stringify(confirmed)).catch(() => {});
-        return confirmed;
-      });
-      dataSync.notify('refresh_todos');
-    } catch (e) {
-      console.error('Erro ao alternar subtarefa, revertendo:', e);
-      setTodos(previousTodos);
-      AsyncStorage.setItem(cacheKeys.todosKey, JSON.stringify(previousTodos)).catch(() => {});
-    }
-  };
-
-  const handleAddSubtask = async (todoId: string, title: string) => {
-    try {
-      const newSubtask = await api.addSubtask(todoId, title);
-      setTodos((prev) => {
-        const next = prev.map((t) => {
-          if (t.id !== todoId) return t;
-          const subtasks = [...(t.subtasks || []), newSubtask];
-          return { ...t, subtasks };
-        });
-        AsyncStorage.setItem(cacheKeys.todosKey, JSON.stringify(next)).catch(() => {});
-        return next;
-      });
-      dataSync.notify('refresh_todos');
-    } catch (e) {
-      console.error('Erro ao adicionar subtarefa:', e);
-    }
-  };
-
-  const handleDeleteSubtask = async (todoId: string, subtaskId: string) => {
-    const previousTodos = todos;
-    const nextTodos = todos.map((t) => {
-      if (t.id !== todoId) return t;
-      const subtasks = (t.subtasks || []).filter((st) => st.id !== subtaskId);
-      return { ...t, subtasks };
-    });
-    setTodos(nextTodos);
-    AsyncStorage.setItem(cacheKeys.todosKey, JSON.stringify(nextTodos)).catch(() => {});
-
-    try {
-      await api.deleteSubtask(todoId, subtaskId);
-      dataSync.notify('refresh_todos');
-    } catch (e) {
-      console.error('Erro ao excluir subtarefa, revertendo:', e);
-      setTodos(previousTodos);
-      AsyncStorage.setItem(cacheKeys.todosKey, JSON.stringify(previousTodos)).catch(() => {});
-    }
-  };
+  const { handleToggleSubtask, handleAddSubtask, handleDeleteSubtask } = useMemo(
+    () =>
+      createSubtaskHandlers({
+        getTodos: () => todosRef.current,
+        setTodos,
+        todosKey: cacheKeys.todosKey,
+      }),
+    [cacheKeys.todosKey]
+  );
 
   const handleAssistantSubmit = async (prompt: string) => {
     setAssistantLoading(true);

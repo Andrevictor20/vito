@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Modal,
   ScrollView,
   Share,
   StyleSheet,
@@ -11,6 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { VitoSheet } from '../../../components/ui/VitoSheet';
 import * as Clipboard from 'expo-clipboard';
 import { buildPublicHandleUrl } from '../../../config/publicUrl';
 import { useTheme } from '../../../context/ThemeContext';
@@ -101,156 +101,127 @@ export const MyLinkSheet: React.FC<MyLinkSheetProps> = ({ visible, onClose, onUp
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <View style={[styles.sheet, { backgroundColor: colors.bg, borderColor: colors.line }]}>
-          <View style={[styles.handle, { backgroundColor: colors.line }]} />
-          <View style={styles.header}>
-            <Text style={[styles.title, { color: colors.ink }]}>Meu link</Text>
-            <TouchableOpacity
-              onPress={onClose}
-              style={[styles.closeBtn, { backgroundColor: colors.surf }]}
-              accessibilityLabel="Fechar Meu link"
-            >
-              <ProtoUiIcon name="close" size={18} color={colors.ink} />
-            </TouchableOpacity>
+    <VitoSheet visible={visible} onClose={onClose} title="Meu link">
+      {loading ? (
+        <ActivityIndicator color={colors.ink} style={styles.loader} />
+      ) : (
+        <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
+          <View style={[styles.qrCard, { backgroundColor: colors.surf, borderColor: colors.line }]}>
+            <QrCodeSvg value={publicUrl} size={120} color={colors.ink} backgroundColor={colors.bg} />
+            <Text style={[styles.qrHandle, { color: colors.ink }]}>@{currentHandle}</Text>
+            <Text style={[styles.qrUrl, { color: colors.muted }]} numberOfLines={1}>
+              {publicUrl}
+            </Text>
+            <View style={styles.qrActions}>
+              <TouchableOpacity
+                onPress={() => void handleCopy()}
+                style={[styles.qrBtn, { backgroundColor: colors.bg, borderColor: colors.line }]}
+              >
+                <ProtoUiIcon name="content-copy" size={14} color={colors.ink} />
+                <Text style={[styles.qrBtnText, { color: colors.ink }]}>Copiar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => void handleShare()}
+                style={[styles.qrBtn, { backgroundColor: colors.ink, borderColor: colors.ink }]}
+              >
+                <ProtoUiIcon name="share" size={14} color={colors.bg} />
+                <Text style={[styles.qrBtnText, { color: colors.bg }]}>Compartilhar</Text>
+              </TouchableOpacity>
+            </View>
           </View>
 
-          {loading ? (
-            <ActivityIndicator color={colors.ink} style={styles.loader} />
-          ) : (
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
-              <View style={[styles.qrCard, { backgroundColor: colors.surf, borderColor: colors.line }]}>
-                <QrCodeSvg value={publicUrl} size={120} color={colors.ink} backgroundColor={colors.bg} />
-                <Text style={[styles.qrHandle, { color: colors.ink }]}>@{currentHandle}</Text>
-                <Text style={[styles.qrUrl, { color: colors.muted }]} numberOfLines={1}>
-                  {publicUrl}
-                </Text>
-                <View style={styles.qrActions}>
-                  <TouchableOpacity
-                    onPress={() => void handleCopy()}
-                    style={[styles.qrBtn, { backgroundColor: colors.bg, borderColor: colors.line }]}
-                  >
-                    <ProtoUiIcon name="content-copy" size={14} color={colors.ink} />
-                    <Text style={[styles.qrBtnText, { color: colors.ink }]}>Copiar</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={() => void handleShare()}
-                    style={[styles.qrBtn, { backgroundColor: colors.ink, borderColor: colors.ink }]}
-                  >
-                    <ProtoUiIcon name="share" size={14} color={colors.bg} />
-                    <Text style={[styles.qrBtnText, { color: colors.bg }]}>Compartilhar</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
+          <Text style={[styles.label, { color: colors.muted }]}>Seu @handle na Rede Vito</Text>
+          <View style={[styles.inputRow, { backgroundColor: colors.surf, borderColor: colors.line }]}>
+            <Text style={[styles.atPrefix, { color: colors.muted }]}>@</Text>
+            <TextInput
+              value={handle}
+              onChangeText={setHandle}
+              autoCapitalize="none"
+              autoCorrect={false}
+              style={[styles.input, { color: colors.ink }]}
+              placeholder="seu_nome"
+              placeholderTextColor={colors.muted}
+            />
+          </View>
 
-              <Text style={[styles.label, { color: colors.muted }]}>Seu @handle na Rede Vito</Text>
-              <View style={[styles.inputRow, { backgroundColor: colors.surf, borderColor: colors.line }]}>
-                <Text style={[styles.atPrefix, { color: colors.muted }]}>@</Text>
-                <TextInput
-                  value={handle}
-                  onChangeText={setHandle}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  style={[styles.input, { color: colors.ink }]}
-                  placeholder="seu_nome"
-                  placeholderTextColor={colors.muted}
-                />
-              </View>
+          <Text style={[styles.label, { color: colors.muted }]}>Nome exibido</Text>
+          <TextInput
+            value={displayName}
+            onChangeText={setDisplayName}
+            style={[
+              styles.fullInput,
+              { backgroundColor: colors.surf, borderColor: colors.line, color: colors.ink },
+            ]}
+            placeholder="Seu nome"
+            placeholderTextColor={colors.muted}
+          />
 
-              <Text style={[styles.label, { color: colors.muted }]}>Nome exibido</Text>
-              <TextInput
-                value={displayName}
-                onChangeText={setDisplayName}
-                style={[
-                  styles.fullInput,
-                  { backgroundColor: colors.surf, borderColor: colors.line, color: colors.ink },
-                ]}
-                placeholder="Seu nome"
-                placeholderTextColor={colors.muted}
-              />
+          <View style={styles.switchRow}>
+            <View style={styles.switchText}>
+              <Text style={[styles.switchTitle, { color: colors.ink }]}>Agendamento público</Text>
+              <Text style={[styles.switchSub, { color: colors.muted }]}>
+                Permite escolher horários livres na sua página pública
+              </Text>
+            </View>
+            <Switch
+              value={publicBooking}
+              onValueChange={setPublicBooking}
+              trackColor={{ false: colors.line, true: colors.ink }}
+              thumbColor={colors.bg}
+            />
+          </View>
 
-              <View style={styles.switchRow}>
-                <View style={styles.switchText}>
-                  <Text style={[styles.switchTitle, { color: colors.ink }]}>Agendamento público</Text>
-                  <Text style={[styles.switchSub, { color: colors.muted }]}>
-                    Permite escolher horários livres na sua página pública
-                  </Text>
-                </View>
-                <Switch
-                  value={publicBooking}
-                  onValueChange={setPublicBooking}
-                  trackColor={{ false: colors.line, true: colors.ink }}
-                  thumbColor={colors.bg}
-                />
-              </View>
+          <View style={styles.switchRow}>
+            <View style={styles.switchText}>
+              <Text style={[styles.switchTitle, { color: colors.ink }]}>Aparecer na busca global</Text>
+              <Text style={[styles.switchSub, { color: colors.muted }]}>
+                Desative para impedir que outros pesquisem seu @handle
+              </Text>
+            </View>
+            <Switch
+              value={globalSearchVisible}
+              onValueChange={setGlobalSearchVisible}
+              trackColor={{ false: colors.line, true: colors.ink }}
+              thumbColor={colors.bg}
+            />
+          </View>
 
-              <View style={styles.switchRow}>
-                <View style={styles.switchText}>
-                  <Text style={[styles.switchTitle, { color: colors.ink }]}>Aparecer na busca global</Text>
-                  <Text style={[styles.switchSub, { color: colors.muted }]}>
-                    Desative para impedir que outros pesquisem seu @handle
-                  </Text>
-                </View>
-                <Switch
-                  value={globalSearchVisible}
-                  onValueChange={setGlobalSearchVisible}
-                  trackColor={{ false: colors.line, true: colors.ink }}
-                  thumbColor={colors.bg}
-                />
-              </View>
+          <View style={styles.switchRow}>
+            <View style={styles.switchText}>
+              <Text style={[styles.switchTitle, { color: colors.ink }]}>Encontrar por contatos</Text>
+              <Text style={[styles.switchSub, { color: colors.muted }]}>
+                Matching opt-in usando hash SHA-256 privado
+              </Text>
+            </View>
+            <Switch
+              value={contactsHash}
+              onValueChange={setContactsHash}
+              trackColor={{ false: colors.line, true: colors.ink }}
+              thumbColor={colors.bg}
+            />
+          </View>
 
-              <View style={styles.switchRow}>
-                <View style={styles.switchText}>
-                  <Text style={[styles.switchTitle, { color: colors.ink }]}>Encontrar por contatos</Text>
-                  <Text style={[styles.switchSub, { color: colors.muted }]}>
-                    Matching opt-in usando hash SHA-256 privado
-                  </Text>
-                </View>
-                <Switch
-                  value={contactsHash}
-                  onValueChange={setContactsHash}
-                  trackColor={{ false: colors.line, true: colors.ink }}
-                  thumbColor={colors.bg}
-                />
-              </View>
-
-              {feedback && (
-                <Text style={[styles.feedback, { color: colors.ink }]}>{feedback}</Text>
-              )}
-
-              <TouchableOpacity
-                onPress={() => void handleSave()}
-                activeOpacity={0.85}
-                style={[styles.primaryBtn, { backgroundColor: colors.ink }]}
-              >
-                <Text style={[styles.primaryBtnText, { color: colors.bg }]}>
-                  {saving ? 'Salvando...' : 'Salvar alterações'}
-                </Text>
-              </TouchableOpacity>
-            </ScrollView>
+          {feedback && (
+            <Text style={[styles.feedback, { color: colors.ink }]}>{feedback}</Text>
           )}
-        </View>
-      </View>
-    </Modal>
+
+          <TouchableOpacity
+            onPress={() => void handleSave()}
+            activeOpacity={0.85}
+            style={[styles.primaryBtn, { backgroundColor: colors.ink }]}
+          >
+            <Text style={[styles.primaryBtnText, { color: colors.bg }]}>
+              {saving ? 'Salvando...' : 'Salvar alterações'}
+            </Text>
+          </TouchableOpacity>
+        </ScrollView>
+      )}
+    </VitoSheet>
   );
 };
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
-  sheet: {
-    borderTopLeftRadius: v5Radii.sheet,
-    borderTopRightRadius: v5Radii.sheet,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: 26,
-    maxHeight: '88%',
-  },
-  handle: { width: 36, height: 4, borderRadius: 999, alignSelf: 'center', marginBottom: 14 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
-  title: { fontFamily: tokens.typography.family.bold, fontSize: 18, letterSpacing: -0.4 },
-  closeBtn: { width: 32, height: 32, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  scroll: { maxHeight: 540 },
   loader: { paddingVertical: 32 },
   body: { gap: 10, paddingBottom: 8 },
   qrCard: {

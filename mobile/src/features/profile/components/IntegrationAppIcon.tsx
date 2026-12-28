@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path, Rect, SvgUri } from 'react-native-svg';
 import { BrandLogo } from '../../../icons/IconRegistry';
+import { useTheme } from '../../../context/ThemeContext';
 
 const CORE_BRAND_IDS = new Set(['gcal', 'gmail', 'wa', 'gdrive', 'telegram']);
+const RASTER_EXT_RE = /\.(png|jpe?g|webp)(\?.*)?$/i;
 
 interface IntegrationAppIconProps {
   id: string;
@@ -27,7 +29,13 @@ export const IntegrationAppIcon: React.FC<IntegrationAppIconProps> = ({
   color = '#2563eb',
   size = 22,
 }) => {
+  const { colors, isDark } = useTheme();
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const normalizedId = id.replace(/^composio_/, '');
+  const boxSize = size + 6;
+  const radius = Math.max(6, Math.round(size * 0.3));
+  const badgeBg = isDark ? colors.surfaceContainerHigh : colors.bg;
 
   if (id === 'composio_github' || id === 'github') {
     return (
@@ -61,30 +69,42 @@ export const IntegrationAppIcon: React.FC<IntegrationAppIconProps> = ({
     );
   }
 
-  if (logo && !failed) {
-    return (
-      <View style={[styles.badge, { width: size + 6, height: size + 6, borderRadius: Math.max(6, Math.round(size * 0.3)) }]}>
-        <SvgUri uri={logo} width={size} height={size} onError={() => setFailed(true)} />
-      </View>
-    );
+  // Prefer local vector BrandLogo for core apps (instant, never renders blank white box).
+  if (CORE_BRAND_IDS.has(id) || CORE_BRAND_IDS.has(normalizedId)) {
+    return <BrandLogo group="app" id={CORE_BRAND_IDS.has(id) ? id : normalizedId} size={size} color={color} />;
   }
 
-  if (CORE_BRAND_IDS.has(id)) {
-    return <BrandLogo group="app" id={id} size={size} color={color} />;
-  }
-
-  return (
-    <View
-      style={[
-        styles.mono,
-        { width: size + 2, height: size + 2, borderRadius: Math.max(6, size / 3), backgroundColor: `${color}1A` },
-      ]}
-    >
-      <Text style={[styles.monoText, { color, fontSize: Math.max(9, Math.round(size * 0.45)) }]}>
+  const fallback = (
+    <View style={[styles.mono, { width: boxSize, height: boxSize, borderRadius: radius, backgroundColor: `${color}22` }]}>
+      <Text style={[styles.monoText, { color, fontSize: Math.max(9, Math.round(size * 0.42)) }]}>
         {getInitials(name)}
       </Text>
     </View>
   );
+
+  if (logo && !failed) {
+    const isRaster = RASTER_EXT_RE.test(logo);
+    return (
+      <View style={[styles.badge, { width: boxSize, height: boxSize, borderRadius: radius, backgroundColor: loaded ? badgeBg : 'transparent' }]}>
+        {!loaded ? <View style={StyleSheet.absoluteFill}>{fallback}</View> : null}
+        {isRaster ? (
+          <Image
+            source={{ uri: logo }}
+            style={{ width: size, height: size, borderRadius: 4, opacity: loaded ? 1 : 0 }}
+            resizeMode="contain"
+            onLoad={() => setLoaded(true)}
+            onError={() => setFailed(true)}
+          />
+        ) : (
+          <View style={{ opacity: loaded ? 1 : 0 }}>
+            <SvgUri uri={logo} width={size} height={size} onLoad={() => setLoaded(true)} onError={() => setFailed(true)} />
+          </View>
+        )}
+      </View>
+    );
+  }
+
+  return fallback;
 };
 
 const styles = StyleSheet.create({

@@ -57,9 +57,9 @@ export const BotActivityTab: React.FC<BotActivityTabProps> = ({
   return (
     <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
       {isStale && (
-        <View style={styles.staleBanner}>
-          <ProtoUiIcon name="info-outline" size={16} color="#92400E" />
-          <Text style={styles.staleBannerText}>
+        <View style={[styles.staleBanner, { backgroundColor: colors.accents.amberContainer }]}>
+          <ProtoUiIcon name="info-outline" size={16} color={colors.accents.amberText} />
+          <Text style={[styles.staleBannerText, { color: colors.accents.amberText }]}>
             Sem dados novos há {Math.floor(staleHours / 24)}d. Toque em "Executar agora" para atualizar.
           </Text>
         </View>
@@ -184,12 +184,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#FEF3C7',
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
-  staleBannerText: { flex: 1, fontFamily: 'Geist', fontSize: 12.5, color: '#92400E', lineHeight: 17 },
+  staleBannerText: { flex: 1, fontFamily: 'Geist', fontSize: 12.5, lineHeight: 17 },
   heroActions: { flexDirection: 'row', gap: 8 },
   heroBtnFlex: { flex: 1 },
   primaryBtn: {

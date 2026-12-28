@@ -1,5 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   LayoutAnimation,
@@ -31,8 +30,10 @@ import { TaskGroupHeader } from '../components/TaskGroupHeader';
 import { CompletedAccordion } from '../components/CompletedAccordion';
 import { VitoMascot } from '../../../components/common/VitoMascot';
 import { usePendingItems } from '../hooks/usePendingItems';
+import { useTaskCustomLists } from '../hooks/useTaskCustomLists';
+import { TasksUndoToast } from '../components/TasksUndoToast';
 import { toUnifiedRows, sortUnifiedRows, TaskSort, UnifiedRow } from '../utils/unifiedTasks';
-import { DEFAULT_TASK_LISTS, formatIsoDate, TaskListDef } from '../utils/taskQuickAddParser';
+import { formatIsoDate } from '../utils/taskQuickAddParser';
 import {
   TaskBucket,
   TaskFilterType,
@@ -109,21 +110,8 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({
   const layout = useResponsiveLayout();
   const [activeFilter] = useState<TaskFilterType>('all');
   const [selectedListId, setSelectedListId] = useState<string>('all');
-  const [lists, setLists] = useState<TaskListDef[]>(DEFAULT_TASK_LISTS);
+  const { lists, addCustomList } = useTaskCustomLists();
   const [collapsedBuckets, setCollapsedBuckets] = useState<Record<string, boolean>>({});
-
-  useEffect(() => {
-    AsyncStorage.getItem('@vito_task_custom_lists')
-      .then((raw) => {
-        if (!raw) return;
-        const custom = JSON.parse(raw) as TaskListDef[];
-        if (Array.isArray(custom) && custom.length > 0) {
-          const defaultIds = new Set(DEFAULT_TASK_LISTS.map((l) => l.id));
-          setLists([...DEFAULT_TASK_LISTS, ...custom.filter((c) => !defaultIds.has(c.id))]);
-        }
-      })
-      .catch(() => {});
-  }, []);
   const [sort] = useState<TaskSort>('date');
   const [internalQuery, setInternalQuery] = useState('');
   const [detailRow, setDetailRow] = useState<UnifiedRow | null>(null);
@@ -286,15 +274,7 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({
           selectedListId={selectedListId}
           onSelectList={setSelectedListId}
           countsByList={countsByList}
-          onCreateList={(newList) => {
-            setLists((prev) => {
-              const next = [...prev, newList];
-              const defaultIds = new Set(DEFAULT_TASK_LISTS.map((l) => l.id));
-              const customOnly = next.filter((l) => !defaultIds.has(l.id));
-              void AsyncStorage.setItem('@vito_task_custom_lists', JSON.stringify(customOnly));
-              return next;
-            });
-          }}
+          onCreateList={addCustomList}
         />
       </StaggerItem>
 
@@ -415,21 +395,7 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({
         <PlusSvgIcon size={24} color={colors.bg} />
       </TouchableOpacity>
 
-      {undoToast && (
-        <View style={[styles.toast, { backgroundColor: colors.ink }]}>
-          <Text style={[styles.toastText, { color: colors.bg }]}>{undoToast.msg}</Text>
-          {undoToast.onUndo && (
-            <TouchableOpacity
-              onPress={() => {
-                undoToast.onUndo?.();
-                setUndoToast(null);
-              }}
-            >
-              <Text style={[styles.toastUndo, { color: colors.acc }]}>Desfazer</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-      )}
+      <TasksUndoToast toast={undoToast} onDismiss={() => setUndoToast(null)} />
 
       <TaskQuickAddSheet
         visible={quickAddOpen}

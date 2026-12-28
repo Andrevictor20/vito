@@ -1,5 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Animated, Easing, StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
+import Animated, {
+  Easing,
+  cancelAnimation,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated'
 import { DEMO_HEADLINES, DEMO_SCENES, headlineColor } from '../demo/demoScenes'
 import {
   buildReelItems,
@@ -25,39 +32,41 @@ export function HeadlineReel({
 }) {
   const [items, setItems] = useState<string[]>([word])
   const previous = useRef('')
-  const translate = useRef(new Animated.Value(0)).current
+  const translate = useSharedValue(0)
 
   useEffect(() => {
+    cancelAnimation(translate)
     if (reduceMotion) {
       setItems([word])
-      translate.setValue(0)
+      translate.value = 0
       previous.current = word
       return
     }
     const reel = buildReelItems(word, previous.current, DEMO_HEADLINES)
     setItems(reel)
-    translate.setValue(-((reel.length - 1) * LINE))
-    const anim = Animated.timing(translate, {
-      toValue: 0,
+    translate.value = -((reel.length - 1) * LINE)
+    translate.value = withTiming(0, {
       duration: REEL_DURATION_MS,
       easing: Easing.bezier(0.2, 0.85, 0.3, 1.08),
-      useNativeDriver: true,
     })
-    anim.start()
     const settle = setTimeout(() => {
       setItems([word])
-      translate.setValue(0)
+      translate.value = 0
     }, REEL_SETTLE_MS)
     previous.current = word
     return () => {
-      anim.stop()
+      cancelAnimation(translate)
       clearTimeout(settle)
     }
   }, [word, reduceMotion, translate])
 
+  const reelAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: translate.value }],
+  }))
+
   return (
     <View style={styles.reel} accessibilityElementsHidden>
-      <Animated.View style={{ transform: [{ translateY: translate }] }}>
+      <Animated.View style={reelAnimatedStyle}>
         {items.map((item, index) => {
           const filler = index > 0 && index < items.length - 1
           const scene = DEMO_SCENES.find((s) => s.headline === item)

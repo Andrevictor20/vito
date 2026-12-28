@@ -93,6 +93,4 @@ func TestAC04_AllReminderWorkersUseAttentionBudget(t *testing.T) {
 	budgetSvc.SetCategoryPreference(userID, "tarefas", true)
 	pendingWorker := tasks.NewPendingNudgeWorker(pendingRepo, userRepo, notifSvc, 1*time.Minute)
 	pendingWorker.SetAttentionBudget(budgetSvc)
-	summaryWorker := service.NewExecutiveSummaryWorker(db, userRepo, notifSvc, 1*time.Minute)
-	summaryWorker.SetAttentionBudget(budgetSvc)
 }

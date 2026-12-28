@@ -46,21 +46,21 @@ export const MeetingPollHeroCard: React.FC<MeetingPollHeroCardProps> = ({
           style={[
             styles.statusBadge,
             {
-              backgroundColor: isConfirmed ? 'rgba(46, 125, 50, 0.15)' : 'rgba(52, 211, 153, 0.12)',
-              borderColor: isConfirmed ? '#2e7d32' : colors.primary,
+              backgroundColor: isConfirmed ? colors.greenBg : colors.surfaceContainerHigh,
+              borderColor: isConfirmed ? colors.acc : colors.primary,
             },
           ]}
         >
           <View
             style={[
               styles.statusDot,
-              { backgroundColor: isConfirmed ? '#2e7d32' : colors.primary },
+              { backgroundColor: isConfirmed ? colors.acc : colors.primary },
             ]}
           />
           <Text
             style={[
               styles.statusText,
-              { color: isConfirmed ? '#2e7d32' : colors.onSurface },
+              { color: isConfirmed ? colors.acc : colors.onSurface },
             ]}
           >
             {isConfirmed ? 'Definitiva' : 'Votação Ao Vivo'}
@@ -103,7 +103,7 @@ export const MeetingPollHeroCard: React.FC<MeetingPollHeroCardProps> = ({
             </Text>
           </View>
           <TouchableOpacity
-            style={[styles.copyBtn, { backgroundColor: copied ? '#2e7d32' : colors.primary }]}
+            style={[styles.copyBtn, { backgroundColor: copied ? colors.acc : colors.primary }]}
             onPress={handleCopyLink}
             activeOpacity={0.8}
           >

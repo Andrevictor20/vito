@@ -1,13 +1,20 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect } from 'react';
 import {
   View,
   Text,
   TouchableOpacity,
-  Animated,
-  Easing,
   ActivityIndicator,
   useColorScheme,
 } from 'react-native';
+import Animated, {
+  cancelAnimation,
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated';
 import { useTheme } from '../../../context/ThemeContext';
 import { VitoMascot } from '../../../components/common/VitoMascot';
 import { voiceStateToMascotAnim } from '../../../components/mascot/mascotPalettes';
@@ -45,8 +52,8 @@ export interface VoiceCompactViewProps {
   screenContextVisible?: boolean;
   suggestions?: string[];
   actionCard?: OverlayActionCardData | null;
-  slideAnim: Animated.Value;
-  fadeAnim: Animated.Value;
+  slideAnim: SharedValue<number>;
+  fadeAnim: SharedValue<number>;
   onClose: () => void;
   onToggleMute: () => void;
   onTapAvatar: () => void;
@@ -118,26 +125,30 @@ export const VoiceCompactView: React.FC<VoiceCompactViewProps> = ({
     state === 'LISTENING' || state === 'THINKING' ? userTranscript || transcript : transcript
   );
 
-  const spinAnim = useRef(new Animated.Value(0)).current;
+  const spinAnim = useSharedValue(0);
 
   useEffect(() => {
-    spinAnim.setValue(0);
-    const loop = Animated.loop(
-      Animated.timing(spinAnim, {
-        toValue: 1,
+    cancelAnimation(spinAnim);
+    spinAnim.value = 0;
+    spinAnim.value = withRepeat(
+      withTiming(1, {
         duration: state === 'THINKING' ? 2200 : 8000,
         easing: Easing.linear,
-        useNativeDriver: true,
-      })
+      }),
+      -1,
+      false
     );
-    loop.start();
-    return () => loop.stop();
+    return () => cancelAnimation(spinAnim);
   }, [state, spinAnim]);
 
-  const spinInterpolate = spinAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0deg', '360deg'],
-  });
+  const spinStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${spinAnim.value * 360}deg` }],
+  }));
+
+  const dockStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: slideAnim.value }],
+    opacity: fadeAnim.value,
+  }));
 
   const edgeOpacity = isMuted
     ? 0
@@ -182,7 +193,7 @@ export const VoiceCompactView: React.FC<VoiceCompactViewProps> = ({
           onPress={onExpandFromMini || onTapAvatar}
           accessibilityLabel="Expandir Vito"
         >
-          <Animated.View style={[styles.pillGradientBg, { transform: [{ rotate: spinInterpolate }] }]}>
+          <Animated.View style={[styles.pillGradientBg, spinStyle]}>
             <MulticolorGradientSvg id="miniGrad" theme={theme} />
           </Animated.View>
           <View style={[styles.miniBubbleInner, { backgroundColor: theme.ov }]}>
@@ -206,12 +217,7 @@ export const VoiceCompactView: React.FC<VoiceCompactViewProps> = ({
         <EdgeGlowSvg theme={theme} accentColor={accentColor} />
       </View>
 
-      <Animated.View
-        style={[
-          styles.overlayDock,
-          { transform: [{ translateY: slideAnim }], opacity: fadeAnim },
-        ]}
-      >
+      <Animated.View style={[styles.overlayDock, dockStyle]}>
         {showSuggestions && (
           <View style={styles.suggestionRow}>
             {suggestions.map((promptText, idx) => (
@@ -369,10 +375,8 @@ export const VoiceCompactView: React.FC<VoiceCompactViewProps> = ({
             pointerEvents="none"
             style={[
               styles.pillGradientBg,
-              {
-                opacity: isMuted ? 0.25 : state === 'IDLE' ? 0.45 : 0.92,
-                transform: [{ rotate: spinInterpolate }],
-              },
+              { opacity: isMuted ? 0.25 : state === 'IDLE' ? 0.45 : 0.92 },
+              spinStyle,
             ]}
           >
             <MulticolorGradientSvg id="pillBorderGrad" theme={theme} />

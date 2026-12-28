@@ -7,6 +7,9 @@ import { api } from '../services/api';
 import { googleAuthService } from '../services/googleAuthService';
 import { parseGoogleOAuthCallback } from '../services/googleOAuthCallback';
 import { notificationService } from '../features/notifications/services/notificationService';
+import { createLogger } from '../utils/logger';
+
+const log = createLogger('auth');
 
 
 const USER_KEY = '@vito_user';
@@ -49,7 +52,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         try {
           const initialCallback = parseGoogleOAuthCallback(await Linking.getInitialURL());
           if (initialCallback?.kind === 'success') {
-            console.log('[AuthContext] Aplicando sessão do deep link OAuth de cold start.');
+            log.info('Aplicando sessão do deep link OAuth de cold start.');
             await api.setAuthTokens(
               initialCallback.accessToken,
               initialCallback.refreshToken ?? null,
@@ -72,7 +75,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           try {
             token = (await (api as any).ensureFreshToken?.()) || api.getToken();
           } catch (e) {
-            console.log('[AuthContext] Falha ao renovar token no bootstrap, prosseguindo com cache:', e);
+            log.info('Falha ao renovar token no bootstrap, prosseguindo com cache:', e);
           }
         }
 
@@ -130,7 +133,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               setUser(null);
             } else {
               // Erros transitórios de rede/timeout ou refresh pendente: mantém o usuário autenticado com cache local
-              console.log('[AuthContext] Mantendo sessão ativa com cache local offline:', errMsg);
+              log.info('Mantendo sessão ativa com cache local offline:', errMsg);
             }
           }
         }
@@ -160,7 +163,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (callback.kind !== 'success') return;
 
       try {
-        console.log('[AuthContext] Aplicando sessão do deep link OAuth em tempo real.');
+        log.info('Aplicando sessão do deep link OAuth em tempo real.');
         await api.setAuthTokens(
           callback.accessToken,
           callback.refreshToken ?? null,

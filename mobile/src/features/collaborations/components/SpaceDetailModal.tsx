@@ -8,19 +8,18 @@ import {
   ScrollView,
   Share,
   StatusBar,
-  StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { styles } from './SpaceDetailModal.styles';
 import * as Clipboard from 'expo-clipboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { buildPublicSpaceUrl } from '../../../config/publicUrl';
 import { useTheme } from '../../../context/ThemeContext';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
-import { tokens, v5Radii } from '../../../theme/tokens';
 import {
   Space,
   applySpaceOp,
@@ -383,111 +382,3 @@ export const SpaceDetailModal: React.FC<SpaceDetailModalProps> = ({
     </Modal>
   );
 };
-
-const styles = StyleSheet.create({
-  root: { flex: 1 },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 16,
-    paddingBottom: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  roundBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerCenter: { flex: 1 },
-  headerTitle: { fontFamily: tokens.typography.family.bold, fontSize: 17, letterSpacing: -0.3 },
-  liveRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
-  liveDot: { width: 7, height: 7, borderRadius: 999 },
-  headerSub: { fontFamily: tokens.typography.family.regular, fontSize: 12 },
-  webview: { flex: 1 },
-  loader: { marginTop: 40 },
-  body: { padding: 16, paddingBottom: 40, gap: 12 },
-  winnerBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 12,
-    borderRadius: v5Radii.md,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  winnerText: { fontFamily: tokens.typography.family.semibold, fontSize: 14 },
-  section: { gap: 10 },
-  pollCard: {
-    borderRadius: v5Radii.card,
-    borderWidth: 1,
-    padding: 14,
-    gap: 8,
-  },
-  pollTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  pollLabel: { fontFamily: tokens.typography.family.semibold, fontSize: 15, flex: 1 },
-  pollCount: { fontFamily: tokens.typography.family.medium, fontSize: 13 },
-  barTrack: { height: 7, borderRadius: 999, overflow: 'hidden' },
-  barFill: { height: 7, borderRadius: 999 },
-  primaryBtn: {
-    borderRadius: 999,
-    minHeight: 46,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 18,
-    marginTop: 4,
-  },
-  primaryBtnText: { fontFamily: tokens.typography.family.semibold, fontSize: 14 },
-  emptyBox: {
-    borderRadius: v5Radii.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 18,
-    alignItems: 'center',
-  },
-  emptyText: { fontFamily: tokens.typography.family.regular, fontSize: 13 },
-  checkCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    borderRadius: v5Radii.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 14,
-  },
-  checkTitle: { fontFamily: tokens.typography.family.medium, fontSize: 14, flex: 1 },
-  strike: { textDecorationLine: 'line-through' },
-  addRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingLeft: 16,
-    paddingRight: 6,
-    paddingVertical: 6,
-    gap: 8,
-  },
-  addInput: { flex: 1, fontFamily: tokens.typography.family.regular, fontSize: 14 },
-  addBtn: { width: 34, height: 34, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  quickRow: { flexDirection: 'row', gap: 10, marginTop: 4 },
-  secondaryBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
-    minHeight: 42,
-    paddingHorizontal: 14,
-  },
-  secondaryBtnText: { fontFamily: tokens.typography.family.medium, fontSize: 13 },
-  vitoBox: {
-    borderRadius: v5Radii.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 14,
-    gap: 4,
-  },
-  vitoLabel: { fontFamily: tokens.typography.family.semibold, fontSize: 11, textTransform: 'uppercase' },
-  vitoText: { fontFamily: tokens.typography.family.regular, fontSize: 14, lineHeight: 20 },
-});

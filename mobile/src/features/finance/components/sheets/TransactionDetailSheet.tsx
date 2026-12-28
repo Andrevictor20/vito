@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  Modal,
+  ScrollView,
   StyleSheet,
   Switch,
   Text,
@@ -9,8 +9,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
+import { VitoSheet } from '../../../../components/ui/VitoSheet';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../../context/ThemeContext';
 import { tabularNumbers } from '../../../../theme/tokens';
@@ -40,7 +40,6 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
   onAskVito,
 }) => {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
   const [saving, setSaving] = useState(false);
   const [categoryDraft, setCategoryDraft] = useState('');
   const [editingCat, setEditingCat] = useState(false);
@@ -59,7 +58,7 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
     );
   }, [visible, transaction]);
 
-  if (!visible || !transaction) return null;
+  if (!transaction) return null;
 
   const toggleTag = async (tagId: string) => {
     const next = txTagIds.includes(tagId) ? txTagIds.filter((id) => id !== tagId) : [...txTagIds, tagId];
@@ -137,28 +136,16 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose}>
-        <TouchableOpacity
-          activeOpacity={1}
-          style={[
-            styles.sheet,
-            { backgroundColor: colors.bg, borderColor: colors.hairline, paddingBottom: Math.max(20, insets.bottom + 12) },
-          ]}
-        >
-          <View style={styles.head}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.title, { color: colors.ink }]} numberOfLines={2}>
-                {title}
-              </Text>
-              <Text style={[styles.sub, { color: colors.muted }]}>
-                {formatShortTxDate(transaction.occurred_at)} · {transaction.category || 'Outros'}
-              </Text>
-            </View>
-            <Text style={[styles.amount, tabularNumbers, { color: isDebit ? colors.ink : colors.acc }]}>
-              {isPrivacyHidden ? maskBRL(true, '') : `${isDebit ? '−' : '+'}${formatBRL(transaction.amount)}`}
-            </Text>
-          </View>
+    <VitoSheet
+      visible={visible}
+      onClose={onClose}
+      title={title}
+      subtitle={`${formatShortTxDate(transaction.occurred_at)} · ${transaction.category || 'Outros'}`}
+    >
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+        <Text style={[styles.amount, tabularNumbers, { color: isDebit ? colors.ink : colors.acc }]}>
+          {isPrivacyHidden ? maskBRL(true, '') : `${isDebit ? '−' : '+'}${formatBRL(transaction.amount)}`}
+        </Text>
 
           {typeof transaction.net_amount === 'number' && transaction.reimbursed_amount ? (
             <View style={[styles.infoPill, { backgroundColor: colors.greenBg }]}>
@@ -311,29 +298,24 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
             </View>
           )}
 
-          <TouchableOpacity
-            style={[styles.askBtn, { backgroundColor: colors.ink }]}
-            onPress={() => {
-              onClose();
-              onAskVito(`Analise este lançamento: "${title}" (${formatBRL(transaction.amount)}).`);
-            }}
-          >
-            <ProtoUiIcon name="auto-awesome" size={16} color={colors.bg} />
-            <Text style={[styles.askBtnText, { color: colors.bg }]}>Perguntar ao Vito</Text>
-          </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.askBtn, { backgroundColor: colors.ink }]}
+          onPress={() => {
+            onClose();
+            onAskVito(`Analise este lançamento: "${title}" (${formatBRL(transaction.amount)}).`);
+          }}
+        >
+          <ProtoUiIcon name="auto-awesome" size={16} color={colors.bg} />
+          <Text style={[styles.askBtnText, { color: colors.bg }]}>Perguntar ao Vito</Text>
         </TouchableOpacity>
-      </TouchableOpacity>
-    </Modal>
+      </ScrollView>
+    </VitoSheet>
   );
 };
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
-  sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, borderTopWidth: 1, padding: 20, gap: 12 },
-  head: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
-  title: { fontSize: 18, fontWeight: '700' },
-  sub: { fontSize: 13, marginTop: 3 },
-  amount: { fontSize: 18, fontWeight: '700' },
+  content: { gap: 12 },
+  amount: { fontSize: 22, fontWeight: '700' },
   infoPill: { borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 },
   infoText: { fontSize: 12.5, fontWeight: '600' },
   rowCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, borderWidth: 1 },

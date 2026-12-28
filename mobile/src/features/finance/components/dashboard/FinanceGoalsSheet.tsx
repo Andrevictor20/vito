@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { VitoSheet } from '../../../../components/ui/VitoSheet';
+import { useTheme } from '../../../../context/ThemeContext';
 import {
   EmergencyFundSuggestion,
   FinanceGoalV3,
@@ -18,6 +20,7 @@ export const FinanceGoalsSheet: React.FC<FinanceGoalsSheetProps> = ({
   isPrivacyHidden = false,
   onClose,
 }) => {
+  const { colors } = useTheme();
   const [goals, setGoals] = useState<FinanceGoalV3[]>([]);
   const [suggestion, setSuggestion] = useState<EmergencyFundSuggestion | null>(null);
 
@@ -47,71 +50,57 @@ export const FinanceGoalsSheet: React.FC<FinanceGoalsSheetProps> = ({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <View style={styles.sheet}>
-          <View style={styles.header}>
-            <Text style={styles.title}>Metas Financeiras</Text>
-            <TouchableOpacity onPress={onClose} accessibilityRole="button">
-              <Text style={styles.closeText}>Fechar</Text>
+    <VitoSheet visible={visible} onClose={onClose} title="Metas Financeiras">
+      <ScrollView style={styles.list}>
+        {suggestion && suggestion.suggested_target_cents > 0 && goals.length === 0 ? (
+          <View style={[styles.suggestionCard, { backgroundColor: colors.blueBg }]}>
+            <Text style={[styles.suggestionTitle, { color: colors.accents.skyText }]}>Atalho: Reserva de emergência</Text>
+            <Text style={[styles.suggestionText, { color: colors.ink }]}>
+              {isPrivacyHidden ? '6 meses de gastos essenciais' : suggestion.message}
+            </Text>
+            <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: colors.blue }]} onPress={handleAcceptSuggestion}>
+              <Text style={[styles.primaryBtnText, { color: colors.onTertiary }]}>Criar meta sugerida</Text>
             </TouchableOpacity>
           </View>
-          <ScrollView>
-            {suggestion && suggestion.suggested_target_cents > 0 && goals.length === 0 ? (
-              <View style={styles.suggestionCard}>
-                <Text style={styles.suggestionTitle}>Atalho: Reserva de emergência</Text>
-                <Text style={styles.suggestionText}>
-                  {isPrivacyHidden ? '6 meses de gastos essenciais' : suggestion.message}
-                </Text>
-                <TouchableOpacity style={styles.primaryBtn} onPress={handleAcceptSuggestion}>
-                  <Text style={styles.primaryBtnText}>Criar meta sugerida</Text>
-                </TouchableOpacity>
+        ) : null}
+        {goals.length === 0 ? (
+          <Text style={[styles.muted, { color: colors.muted }]}>Nenhuma meta cadastrada ainda.</Text>
+        ) : (
+          goals.map((g) => (
+            <View key={g.id} style={[styles.goalCard, { backgroundColor: colors.surf }]}>
+              <View style={styles.row}>
+                <Text style={[styles.goalTitle, { color: colors.ink }]}>{g.title}</Text>
+                <Text style={[styles.pct, { color: colors.blue }]}>{g.progress_pct}%</Text>
               </View>
-            ) : null}
-            {goals.length === 0 ? (
-              <Text style={styles.muted}>Nenhuma meta cadastrada ainda.</Text>
-            ) : (
-              goals.map((g) => (
-                <View key={g.id} style={styles.goalCard}>
-                  <View style={styles.row}>
-                    <Text style={styles.goalTitle}>{g.title}</Text>
-                    <Text style={styles.pct}>{g.progress_pct}%</Text>
-                  </View>
-                  <View style={styles.track}>
-                    <View style={[styles.fill, { width: `${Math.min(100, g.progress_pct)}%` }]} />
-                  </View>
-                  <Text style={styles.sub}>
-                    {formatBRLFromCents(g.current_cents, isPrivacyHidden)} /{' '}
-                    {formatBRLFromCents(g.target_cents, isPrivacyHidden)}
-                    {g.projected_date ? ` · Previsão: ${g.projected_date}` : ''}
-                  </Text>
-                </View>
-              ))
-            )}
-          </ScrollView>
-        </View>
-      </View>
-    </Modal>
+              <View style={[styles.track, { backgroundColor: colors.line }]}>
+                <View style={[styles.fill, { width: `${Math.min(100, g.progress_pct)}%`, backgroundColor: colors.acc }]} />
+              </View>
+              <Text style={[styles.sub, { color: colors.muted }]}>
+                {formatBRLFromCents(g.current_cents, isPrivacyHidden)} /{' '}
+                {formatBRLFromCents(g.target_cents, isPrivacyHidden)}
+                {g.projected_date ? ` · Previsão: ${g.projected_date}` : ''}
+              </Text>
+            </View>
+          ))
+        )}
+      </ScrollView>
+    </VitoSheet>
   );
 };
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
-  sheet: { backgroundColor: '#12151C', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 18, maxHeight: '78%' },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
-  title: { color: '#F4F6FA', fontSize: 18, fontWeight: '700' },
-  closeText: { color: '#8AB4F8', fontSize: 14, fontWeight: '600' },
-  muted: { color: '#9AA3B2', fontSize: 14, paddingVertical: 14 },
-  suggestionCard: { backgroundColor: '#1D2534', borderRadius: 12, padding: 14, marginBottom: 12 },
-  suggestionTitle: { color: '#8AB4F8', fontSize: 13, fontWeight: '700', marginBottom: 4 },
-  suggestionText: { color: '#E2E7F0', fontSize: 13, marginBottom: 10 },
-  primaryBtn: { backgroundColor: '#8AB4F8', borderRadius: 8, paddingVertical: 8, paddingHorizontal: 12, alignSelf: 'flex-start' },
-  primaryBtnText: { color: '#0B1220', fontSize: 13, fontWeight: '700' },
-  goalCard: { backgroundColor: '#1A1F29', borderRadius: 12, padding: 12, marginBottom: 10 },
+  list: { maxHeight: 420 },
+  muted: { fontSize: 14, paddingVertical: 14 },
+  suggestionCard: { borderRadius: 12, padding: 14, marginBottom: 12 },
+  suggestionTitle: { fontSize: 13, fontWeight: '700', marginBottom: 4 },
+  suggestionText: { fontSize: 13, marginBottom: 10 },
+  primaryBtn: { borderRadius: 8, paddingVertical: 8, paddingHorizontal: 12, alignSelf: 'flex-start' },
+  primaryBtnText: { fontSize: 13, fontWeight: '700' },
+  goalCard: { borderRadius: 12, padding: 12, marginBottom: 10 },
   row: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
-  goalTitle: { color: '#F4F6FA', fontSize: 15, fontWeight: '600' },
-  pct: { color: '#8AB4F8', fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  track: { height: 6, backgroundColor: '#2A3140', borderRadius: 99, overflow: 'hidden', marginBottom: 6 },
-  fill: { height: 6, backgroundColor: '#6EE7B7', borderRadius: 99 },
-  sub: { color: '#9AA3B2', fontSize: 12, fontVariant: ['tabular-nums'] },
+  goalTitle: { fontSize: 15, fontWeight: '600' },
+  pct: { fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  track: { height: 6, borderRadius: 99, overflow: 'hidden', marginBottom: 6 },
+  fill: { height: 6, borderRadius: 99 },
+  sub: { fontSize: 12, fontVariant: ['tabular-nums'] },
 });

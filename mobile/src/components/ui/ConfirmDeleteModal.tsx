@@ -11,6 +11,7 @@ import {
 import { ProtoUiIcon } from '../../icons/ProtoUiIcons';
 import { useTheme } from '../../context/ThemeContext';
 import { hapticFeedback } from '../../theme/motion';
+import { VitoDialog } from './VitoDialog';
 
 export interface ConfirmDeleteModalProps {
   visible: boolean;
@@ -46,6 +47,24 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
   }, [visible, onClose]);
 
   if (!visible) return null;
+
+  if (!isRecurring) {
+    return (
+      <VitoDialog
+        visible={visible}
+        title={title}
+        message={message}
+        confirmLabel={confirmLabel}
+        cancelLabel="Cancelar"
+        destructive
+        onCancel={onClose}
+        onConfirm={() => {
+          onClose();
+          onConfirm(false);
+        }}
+      />
+    );
+  }
 
   const handleCancel = () => {
     hapticFeedback.light();

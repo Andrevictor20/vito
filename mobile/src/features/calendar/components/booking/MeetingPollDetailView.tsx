@@ -155,10 +155,10 @@ export const MeetingPollDetailView: React.FC<MeetingPollDetailViewProps> = ({
 
         {/* Resumo do Consenso / Destaque */}
         {isConfirmed ? (
-          <View style={[styles.alertBanner, { backgroundColor: 'rgba(46, 125, 50, 0.12)', borderColor: '#2e7d32' }]}>
-            <ProtoUiIcon name="check-circle" size={20} color="#2e7d32" />
+          <View style={[styles.alertBanner, { backgroundColor: colors.greenBg, borderColor: colors.acc }]}>
+            <ProtoUiIcon name="check-circle" size={20} color={colors.acc} />
             <View style={{ flex: 1 }}>
-              <Text style={[styles.alertBannerTitle, { color: '#2e7d32' }]}>Consenso Definido!</Text>
+              <Text style={[styles.alertBannerTitle, { color: colors.acc }]}>Consenso Definido!</Text>
               <Text style={[styles.alertBannerDesc, { color: colors.onSurface }]}>
                 A reunião já foi fechada no horário escolhido e o compromisso foi gravado na sua agenda.
               </Text>

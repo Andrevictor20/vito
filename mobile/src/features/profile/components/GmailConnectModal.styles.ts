@@ -88,7 +88,6 @@ export const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#16A34A',
   },
   badgeText: {
     fontSize: 12,
@@ -179,7 +178,6 @@ export const styles = StyleSheet.create({
     borderRadius: 4,
   },
   locatorText: {
-    color: '#1E40AF',
     fontSize: 11,
     fontWeight: '700',
   },

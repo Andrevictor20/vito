@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   Linking,
-  Modal,
   ScrollView,
   Share,
   StyleSheet,
@@ -10,6 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { VitoSheet } from '../../../components/ui/VitoSheet';
 import * as Clipboard from 'expo-clipboard';
 import { buildPublicSpaceUrl } from '../../../config/publicUrl';
 import { useTheme } from '../../../context/ThemeContext';
@@ -120,176 +120,138 @@ export const ShareSpaceSheet: React.FC<ShareSpaceSheetProps> = ({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <View style={[styles.sheet, { backgroundColor: colors.bg, borderColor: colors.line }]}>
-          <View style={[styles.handle, { backgroundColor: colors.line }]} />
-          <View style={styles.header}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.title, { color: colors.ink }]} numberOfLines={1}>
-                Compartilhar
-              </Text>
-              <Text style={[styles.subtitle, { color: colors.muted }]} numberOfLines={1}>
-                {space.title}
-              </Text>
-            </View>
-            <TouchableOpacity
-              onPress={onClose}
-              style={[styles.closeBtn, { backgroundColor: colors.surf }]}
-              accessibilityLabel="Fechar compartilhamento"
-            >
-              <ProtoUiIcon name="close" size={18} color={colors.ink} />
-            </TouchableOpacity>
-          </View>
+    <VitoSheet visible={visible} onClose={onClose} title="Compartilhar" subtitle={space.title}>
+      <ScrollView style={styles.list} showsVerticalScrollIndicator={false}>
+        <Text style={[styles.sectionLabel, { color: colors.muted }]}>Link & WhatsApp</Text>
+        <View style={styles.shareActions}>
+          <TouchableOpacity
+            onPress={() => void handleCopy()}
+            style={[styles.shareBtn, { backgroundColor: colors.surf }]}
+          >
+            <ProtoUiIcon name="content-copy" size={15} color={colors.ink} />
+            <Text style={[styles.shareBtnText, { color: colors.ink }]}>Copiar link</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => void handleWhatsApp()}
+            style={[styles.shareBtn, { backgroundColor: colors.ink }]}
+          >
+            <ProtoUiIcon name="send" size={15} color={colors.bg} />
+            <Text style={[styles.shareBtnText, { color: colors.bg }]}>WhatsApp</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => void handleNativeShare()}
+            style={[styles.iconBtn, { backgroundColor: colors.surf }]}
+            accessibilityLabel="Mais opções de compartilhamento"
+          >
+            <ProtoUiIcon name="share" size={16} color={colors.ink} />
+          </TouchableOpacity>
+        </View>
 
-          <ScrollView style={styles.list} showsVerticalScrollIndicator={false}>
-            <Text style={[styles.sectionLabel, { color: colors.muted }]}>Link & WhatsApp</Text>
-            <View style={styles.shareActions}>
-              <TouchableOpacity
-                onPress={() => void handleCopy()}
-                style={[styles.shareBtn, { backgroundColor: colors.surf }]}
-              >
-                <ProtoUiIcon name="content-copy" size={15} color={colors.ink} />
-                <Text style={[styles.shareBtnText, { color: colors.ink }]}>Copiar link</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => void handleWhatsApp()}
-                style={[styles.shareBtn, { backgroundColor: colors.ink }]}
-              >
-                <ProtoUiIcon name="send" size={15} color={colors.bg} />
-                <Text style={[styles.shareBtnText, { color: colors.bg }]}>WhatsApp</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => void handleNativeShare()}
-                style={[styles.iconBtn, { backgroundColor: colors.surf }]}
-                accessibilityLabel="Mais opções de compartilhamento"
-              >
-                <ProtoUiIcon name="share" size={16} color={colors.ink} />
-              </TouchableOpacity>
-            </View>
-
-            <Text style={[styles.sectionLabel, { color: colors.muted, marginTop: 16 }]}>
-              Convidar por @handle ou e-mail
+        <Text style={[styles.sectionLabel, { color: colors.muted, marginTop: 16 }]}>
+          Convidar por @handle ou e-mail
+        </Text>
+        <View style={[styles.inviteRow, { backgroundColor: colors.surf, borderColor: colors.line }]}>
+          <TextInput
+            value={inviteInput}
+            onChangeText={setInviteInput}
+            autoCapitalize="none"
+            autoCorrect={false}
+            placeholder="@amigo ou email@exemplo.com"
+            placeholderTextColor={colors.muted}
+            style={[styles.inviteInput, { color: colors.ink }]}
+            onSubmitEditing={() => void handleInviteDirect()}
+          />
+          <TouchableOpacity
+            disabled={busyId === 'direct' || !inviteInput.trim()}
+            onPress={() => void handleInviteDirect()}
+            style={[styles.inviteSendBtn, { backgroundColor: colors.ink }]}
+          >
+            <Text style={[styles.inviteSendText, { color: colors.bg }]}>
+              {busyId === 'direct' ? '...' : 'Enviar'}
             </Text>
-            <View style={[styles.inviteRow, { backgroundColor: colors.surf, borderColor: colors.line }]}>
-              <TextInput
-                value={inviteInput}
-                onChangeText={setInviteInput}
-                autoCapitalize="none"
-                autoCorrect={false}
-                placeholder="@amigo ou email@exemplo.com"
-                placeholderTextColor={colors.muted}
-                style={[styles.inviteInput, { color: colors.ink }]}
-                onSubmitEditing={() => void handleInviteDirect()}
-              />
+          </TouchableOpacity>
+        </View>
+
+        <Text style={[styles.sectionLabel, { color: colors.muted, marginTop: 16 }]}>
+          Papel do convidado
+        </Text>
+        <View style={styles.roleRow}>
+          {ROLE_OPTIONS.map((opt) => {
+            const active = role === opt.value;
+            return (
               <TouchableOpacity
-                disabled={busyId === 'direct' || !inviteInput.trim()}
-                onPress={() => void handleInviteDirect()}
-                style={[styles.inviteSendBtn, { backgroundColor: colors.ink }]}
+                key={opt.value}
+                onPress={() => setRole(opt.value)}
+                style={[
+                  styles.rolePill,
+                  {
+                    backgroundColor: active ? colors.ink : colors.surf,
+                    borderColor: active ? colors.ink : colors.line,
+                  },
+                ]}
               >
-                <Text style={[styles.inviteSendText, { color: colors.bg }]}>
-                  {busyId === 'direct' ? '...' : 'Enviar'}
+                <Text style={[styles.roleText, { color: active ? colors.bg : colors.ink }]}>
+                  {opt.label}
                 </Text>
               </TouchableOpacity>
-            </View>
+            );
+          })}
+        </View>
 
-            <Text style={[styles.sectionLabel, { color: colors.muted, marginTop: 16 }]}>
-              Papel do convidado
+        <Text style={[styles.sectionLabel, { color: colors.muted }]}>
+          Rede Vito ({connections.length})
+        </Text>
+        {connections.length === 0 ? (
+          <View style={[styles.emptyBox, { backgroundColor: colors.surf }]}>
+            <Text style={[styles.emptyText, { color: colors.muted }]}>
+              Nenhuma conexão aceita ainda. Use o link ou e-mail acima para convidar qualquer pessoa.
             </Text>
-            <View style={styles.roleRow}>
-              {ROLE_OPTIONS.map((opt) => {
-                const active = role === opt.value;
-                return (
+          </View>
+        ) : (
+          connections.map((conn) => {
+            const existing = memberByUserId.get(conn.peer_user_id);
+            const isBusy = busyId === conn.peer_user_id || (existing ? busyId === existing.id : false);
+            return (
+              <View key={conn.id} style={[styles.row, { backgroundColor: colors.surf }]}>
+                <View style={styles.rowInfo}>
+                  <Text style={[styles.rowTitle, { color: colors.ink }]} numberOfLines={1}>
+                    {conn.peer_name}
+                  </Text>
+                  <Text style={[styles.rowSub, { color: colors.muted }]} numberOfLines={1}>
+                    @{conn.peer_handle}{existing ? ` · ${existing.role}` : ''}
+                  </Text>
+                </View>
+                {existing ? (
                   <TouchableOpacity
-                    key={opt.value}
-                    onPress={() => setRole(opt.value)}
-                    style={[
-                      styles.rolePill,
-                      {
-                        backgroundColor: active ? colors.ink : colors.surf,
-                        borderColor: active ? colors.ink : colors.line,
-                      },
-                    ]}
+                    disabled={isBusy}
+                    onPress={() => void handleRemove(existing.id)}
+                    style={[styles.rowBtn, { backgroundColor: colors.redBg }]}
                   >
-                    <Text style={[styles.roleText, { color: active ? colors.bg : colors.ink }]}>
-                      {opt.label}
+                    <Text style={[styles.rowBtnText, { color: colors.red }]}>
+                      {isBusy ? '...' : 'Remover'}
                     </Text>
                   </TouchableOpacity>
-                );
-              })}
-            </View>
-
-            <Text style={[styles.sectionLabel, { color: colors.muted }]}>
-              Rede Vito ({connections.length})
-            </Text>
-            {connections.length === 0 ? (
-              <View style={[styles.emptyBox, { backgroundColor: colors.surf }]}>
-                <Text style={[styles.emptyText, { color: colors.muted }]}>
-                  Nenhuma conexão aceita ainda. Use o link ou e-mail acima para convidar qualquer pessoa.
-                </Text>
+                ) : (
+                  <TouchableOpacity
+                    disabled={isBusy}
+                    onPress={() => void handleAdd(conn)}
+                    style={[styles.rowBtn, { backgroundColor: colors.ink }]}
+                  >
+                    <Text style={[styles.rowBtnText, { color: colors.bg }]}>
+                      {isBusy ? '...' : 'Convidar'}
+                    </Text>
+                  </TouchableOpacity>
+                )}
               </View>
-            ) : (
-              connections.map((conn) => {
-                const existing = memberByUserId.get(conn.peer_user_id);
-                const isBusy = busyId === conn.peer_user_id || (existing ? busyId === existing.id : false);
-                return (
-                  <View key={conn.id} style={[styles.row, { backgroundColor: colors.surf }]}>
-                    <View style={styles.rowInfo}>
-                      <Text style={[styles.rowTitle, { color: colors.ink }]} numberOfLines={1}>
-                        {conn.peer_name}
-                      </Text>
-                      <Text style={[styles.rowSub, { color: colors.muted }]} numberOfLines={1}>
-                        @{conn.peer_handle}{existing ? ` · ${existing.role}` : ''}
-                      </Text>
-                    </View>
-                    {existing ? (
-                      <TouchableOpacity
-                        disabled={isBusy}
-                        onPress={() => void handleRemove(existing.id)}
-                        style={[styles.rowBtn, { backgroundColor: colors.redBg }]}
-                      >
-                        <Text style={[styles.rowBtnText, { color: colors.red }]}>
-                          {isBusy ? '...' : 'Remover'}
-                        </Text>
-                      </TouchableOpacity>
-                    ) : (
-                      <TouchableOpacity
-                        disabled={isBusy}
-                        onPress={() => void handleAdd(conn)}
-                        style={[styles.rowBtn, { backgroundColor: colors.ink }]}
-                      >
-                        <Text style={[styles.rowBtnText, { color: colors.bg }]}>
-                          {isBusy ? '...' : 'Convidar'}
-                        </Text>
-                      </TouchableOpacity>
-                    )}
-                  </View>
-                );
-              })
-            )}
-          </ScrollView>
-        </View>
-      </View>
-    </Modal>
+            );
+          })
+        )}
+      </ScrollView>
+    </VitoSheet>
   );
 };
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
-  sheet: {
-    borderTopLeftRadius: v5Radii.sheet,
-    borderTopRightRadius: v5Radii.sheet,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    maxHeight: '82%',
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: 26,
-  },
-  handle: { width: 36, height: 4, borderRadius: 999, alignSelf: 'center', marginBottom: 14 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
-  title: { fontFamily: tokens.typography.family.bold, fontSize: 18, letterSpacing: -0.4 },
-  subtitle: { fontFamily: tokens.typography.family.regular, fontSize: 13, marginTop: 2 },
-  closeBtn: { width: 32, height: 32, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   sectionLabel: {
     fontFamily: tokens.typography.family.semibold,
     fontSize: 11,

@@ -37,6 +37,7 @@ import {
   groupSessionsByDate,
 } from '../utils/chatHistoryGrouping';
 import { SwipeableConversationRow } from './SwipeableConversationRow';
+import { ChatHistoryBanners } from './ChatHistoryBanners';
 
 interface ChatHistoryDrawerProps {
   visible: boolean;
@@ -272,106 +273,17 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
                 )}
               </VitoGlassSurface>
 
-          {onOpenArtifacts && (
-            <PressableScale
-              onPress={() => {
-                onClose();
-                onOpenArtifacts();
-              }}
-              accessibilityLabel="Abrir Colaborações"
-              accessibilityRole="button"
-            >
-              <VitoGlassSurface variant="chip" borderRadius={16} style={styles.artifactsBtn}>
-                <ProtoUiIcon name="auto-awesome" size={18} color={colors.ink} />
-                <View style={styles.artifactsTextCol}>
-                  <Text style={[styles.artifactsTitle, { color: colors.ink }]}>Colaborações</Text>
-                  <Text style={[styles.artifactsSub, { color: colors.muted }]} numberOfLines={1}>
-                    Rede, negociações e artefatos
-                  </Text>
-                </View>
-                <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
-              </VitoGlassSurface>
-            </PressableScale>
-          )}
-
-          {showPending && (
-            <VitoGlassSurface
-              variant="card"
-              borderRadius={20}
-              style={styles.suggestionCard}
-            >
-              <View style={styles.suggestionBody}>
-                <Text style={[styles.suggestionText, { color: colors.ink }]}>
-                  Sincronização pendente ({pendingCount})
-                </Text>
-                {onRetrySync && (
-                  <View style={styles.suggestionActions}>
-                    <PressableScale
-                      style={[
-                        styles.suggestionBtnPrimary,
-                        { backgroundColor: colors.ink, borderColor: colors.ink },
-                      ]}
-                      onPress={onRetrySync}
-                      accessibilityRole="button"
-                      accessibilityLabel="Reenviar sincronização pendente"
-                    >
-                      <Text style={[styles.suggestionBtnPrimaryText, { color: colors.bg }]}>
-                        Reenviar
-                      </Text>
-                    </PressableScale>
-                  </View>
-                )}
-              </View>
-            </VitoGlassSurface>
-          )}
-
-          {showCleanupBanner && (
-            <VitoGlassSurface
-              variant="card"
-              borderRadius={20}
-              style={styles.suggestionCard}
-            >
-              <View style={[styles.vitoBadge, { backgroundColor: colors.ink }]}>
-                <Text style={[styles.vitoBadgeText, { color: colors.bg }]}>v</Text>
-              </View>
-              <View style={styles.suggestionBody}>
-                <Text style={[styles.suggestionText, { color: colors.ink }]}>
-                  <Text style={styles.suggestionBold}>
-                    {emptyOrErrorSessions.length}{' '}
-                    {emptyOrErrorSessions.length === 1
-                      ? 'conversa vazia ou com erro.'
-                      : 'conversas vazias ou com erro.'}
-                  </Text>{' '}
-                  Quer que eu limpe?
-                </Text>
-                <View style={styles.suggestionActions}>
-                  <PressableScale
-                    style={[
-                      styles.suggestionBtnPrimary,
-                      { backgroundColor: colors.ink, borderColor: colors.ink },
-                    ]}
-                    onPress={handleCleanEmptyConversations}
-                    accessibilityRole="button"
-                    accessibilityLabel="Limpar conversas vazias"
-                  >
-                    <Text style={[styles.suggestionBtnPrimaryText, { color: colors.bg }]}>
-                      Limpar
-                    </Text>
-                  </PressableScale>
-                  <PressableScale
-                    style={[styles.suggestionBtnSecondary, { borderColor: colors.line }]}
-                    onPress={() => setCleanupDismissed(true)}
-                    accessibilityRole="button"
-                    accessibilityLabel="Agora não"
-                  >
-                    <Text style={[styles.suggestionBtnSecondaryText, { color: colors.ink }]}>
-                      Agora não
-                    </Text>
-                  </PressableScale>
-                </View>
-              </View>
-            </VitoGlassSurface>
-          )}
+          <ChatHistoryBanners
+            onClose={onClose}
+            onOpenArtifacts={onOpenArtifacts}
+            showPending={showPending}
+            pendingCount={pendingCount}
+            onRetrySync={onRetrySync}
+            showCleanupBanner={showCleanupBanner}
+            emptyOrErrorCount={emptyOrErrorSessions.length}
+            onCleanEmptyConversations={handleCleanEmptyConversations}
+            onDismissCleanup={() => setCleanupDismissed(true)}
+          />
 
           <ScrollView
             style={styles.listScroll}

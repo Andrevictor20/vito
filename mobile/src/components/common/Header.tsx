@@ -4,20 +4,19 @@ import {
   Platform,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   UIManager,
   View,
 } from 'react-native';
-import { ProtoUiIcon } from '../../icons/ProtoUiIcons';
 import { tokens } from '../../theme/tokens';
 import { getFloatingSurfaceShadow } from '../../theme/surfaces';
 import { PressableScale } from '../../theme/vitoMotion';
 import { useTheme } from '../../context/ThemeContext';
-import { tabNavigationBus } from '../../services/dataSync';
 import { GlassActionGroup, VitoGlassSurface } from '../glass';
 import { useResponsiveLayout } from '../../utils/device/responsiveLayout';
 import type { MainTabType } from '../../utils/navigation/pagerNavigation';
+import { HeaderSearchBar } from './HeaderSearchBar';
+import { headerStyles as styles } from './Header.styles';
 import {
   HeaderIconButton,
   HeaderPill,
@@ -303,58 +302,13 @@ export const Header: React.FC<HeaderProps> = ({
       </View>
 
       {isSearching && (
-        <View style={styles.searchSection}>
-          <View
-            style={[
-              styles.searchBar,
-              getFloatingSurfaceShadow(isDark),
-              {
-                backgroundColor: colors.bg,
-                borderColor: colors.hairline,
-              },
-            ]}
-          >
-            <ProtoUiIcon name="search" size={20} color={colors.muted} />
-            <TextInput
-              style={[styles.searchInput, { color: colors.ink }]}
-              value={currentQuery}
-              onChangeText={handleQueryChange}
-              placeholder={searchPlaceholder ?? 'Pesquisar...'}
-              placeholderTextColor={colors.muted}
-              returnKeyType="search"
-              accessibilityLabel={searchPlaceholder ?? 'Pesquisar'}
-              autoFocus
-            />
-            {currentQuery.length > 0 && (
-              <TouchableOpacity
-                onPress={() => handleQueryChange('')}
-                hitSlop={tokens.hitSlop.sm}
-                accessibilityLabel="Limpar busca"
-                accessibilityRole="button"
-              >
-                <ProtoUiIcon name="close" size={18} color={colors.muted} />
-              </TouchableOpacity>
-            )}
-            {onPressFilter && (
-              <TouchableOpacity
-                onPress={onPressFilter}
-                style={[
-                  styles.filterTuneBtn,
-                  hasActiveFilters && { backgroundColor: colors.ink },
-                ]}
-                hitSlop={tokens.hitSlop.sm}
-                accessibilityLabel="Filtros avançados"
-                accessibilityRole="button"
-              >
-                <ProtoUiIcon
-                  name="tune"
-                  size={18}
-                  color={hasActiveFilters ? colors.bg : colors.ink}
-                />
-              </TouchableOpacity>
-            )}
-          </View>
-        </View>
+        <HeaderSearchBar
+          query={currentQuery}
+          onChangeText={handleQueryChange}
+          placeholder={searchPlaceholder}
+          onPressFilter={onPressFilter}
+          hasActiveFilters={hasActiveFilters}
+        />
       )}
     </>
   );
@@ -397,116 +351,3 @@ export const Header: React.FC<HeaderProps> = ({
 };
 
 export const TopAppBar = Header;
-
-const styles = StyleSheet.create({
-  headerWrapper: {
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: 8,
-    zIndex: 4,
-  },
-  head: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  headCentered: {
-    alignItems: 'center',
-  },
-  leftSlot: {
-    justifyContent: 'center',
-  },
-  chatTitleSlot: {
-    flex: 1,
-    minWidth: 0,
-    justifyContent: 'center',
-  },
-  chatHeaderLabel: {
-    fontFamily: 'Geist',
-    fontSize: 17,
-    lineHeight: 22,
-    fontWeight: '500',
-    letterSpacing: -0.34,
-  },
-  titleSlot: {
-    flex: 1,
-    minWidth: 0,
-    justifyContent: 'center',
-  },
-  titleSlotCenter: {
-    alignItems: 'center',
-  },
-  flexEmpty: {
-    flex: 1,
-  },
-  titleContainer: {
-    justifyContent: 'center',
-  },
-  h1Title: {
-    fontFamily: 'Geist_500Medium',
-    fontSize: 32,
-    lineHeight: 34,
-    letterSpacing: -0.96,
-    fontWeight: '500',
-  },
-  titleCenter: {
-    textAlign: 'center',
-  },
-  subtitle: {
-    fontFamily: 'Geist',
-    fontSize: 14,
-    lineHeight: 19,
-    marginTop: 4,
-    fontWeight: '400',
-  },
-  subtitleCenter: {
-    textAlign: 'center',
-  },
-  acts: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flexShrink: 0,
-  },
-  avatarBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarBtnText: {
-    fontFamily: 'Geist',
-    fontSize: 13,
-    fontWeight: '600',
-    letterSpacing: -0.26,
-  },
-  searchSection: {
-    marginTop: 12,
-  },
-  searchBar: {
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1,
-    paddingHorizontal: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  searchInput: {
-    flex: 1,
-    height: 44,
-    fontFamily: 'Geist',
-    fontSize: 15,
-    paddingVertical: 0,
-  },
-  filterTuneBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});

@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useTheme } from '../../../context/ThemeContext';
 import { Routine2 } from '../services/routines2Api';
 
 export interface RoutineConfigTabProps {
@@ -37,19 +38,20 @@ export function RoutineConfigTab({
   budgetSummaryPt,
   onQuickCommand,
 }: RoutineConfigTabProps) {
+  const { colors } = useTheme();
   return (
     <View style={styles.container}>
-      <View style={styles.card}>
-        <Text style={styles.label}>Onde avisar</Text>
-        <Text style={styles.value}>
+      <View style={[styles.card, { backgroundColor: colors.bg, borderColor: colors.line }]}>
+        <Text style={[styles.label, { color: colors.muted }]}>Onde avisar</Text>
+        <Text style={[styles.value, { color: colors.ink }]}>
           {routine.delivery_channel.toUpperCase()}
           {routine.critical_alarm ? ' · Alarme crítico ativo' : ''}
         </Text>
       </View>
 
-      <View style={styles.card}>
-        <Text style={styles.label}>Janela ativa</Text>
-        <Text style={styles.value}>
+      <View style={[styles.card, { backgroundColor: colors.bg, borderColor: colors.line }]}>
+        <Text style={[styles.label, { color: colors.muted }]}>Janela ativa</Text>
+        <Text style={[styles.value, { color: colors.ink }]}>
           {routine.active_hours_start && routine.active_hours_end
             ? `${routine.active_hours_start}–${routine.active_hours_end}`
             : 'Sem restrição extra'}{' '}
@@ -57,37 +59,37 @@ export function RoutineConfigTab({
         </Text>
       </View>
 
-      <View style={styles.card}>
-        <Text style={styles.label}>Se houver evento na agenda</Text>
-        <Text style={styles.value}>{conflictLabel(routine.calendar_conflict_policy)}</Text>
+      <View style={[styles.card, { backgroundColor: colors.bg, borderColor: colors.line }]}>
+        <Text style={[styles.label, { color: colors.muted }]}>Se houver evento na agenda</Text>
+        <Text style={[styles.value, { color: colors.ink }]}>{conflictLabel(routine.calendar_conflict_policy)}</Text>
       </View>
 
-      <View style={styles.card}>
-        <Text style={styles.label}>Orçamento & dados antigos</Text>
-        <Text style={styles.value}>{budgetSummaryPt}</Text>
-        <Text style={styles.subValue}>
+      <View style={[styles.card, { backgroundColor: colors.bg, borderColor: colors.line }]}>
+        <Text style={[styles.label, { color: colors.muted }]}>Orçamento & dados antigos</Text>
+        <Text style={[styles.value, { color: colors.ink }]}>{budgetSummaryPt}</Text>
+        <Text style={[styles.subValue, { color: colors.muted }]}>
           Aviso de fonte parada após {routine.stale_after_hours}h
         </Text>
       </View>
 
       <View style={styles.quickRow}>
         <TouchableOpacity
-          style={styles.quickChip}
+          style={[styles.quickChip, { backgroundColor: colors.surf }]}
           onPress={() => onQuickCommand('Pausa até segunda')}
         >
-          <Text style={styles.quickText}>Pausar até segunda</Text>
+          <Text style={[styles.quickText, { color: colors.ink }]}>Pausar até segunda</Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={styles.quickChip}
+          style={[styles.quickChip, { backgroundColor: colors.surf }]}
           onPress={() => onQuickCommand('Só dias úteis')}
         >
-          <Text style={styles.quickText}>Só dias úteis</Text>
+          <Text style={[styles.quickText, { color: colors.ink }]}>Só dias úteis</Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={styles.quickChip}
+          style={[styles.quickChip, { backgroundColor: colors.surf }]}
           onPress={() => onQuickCommand('Se for urgente toca alarme')}
         >
-          <Text style={styles.quickText}>Alarme crítico</Text>
+          <Text style={[styles.quickText, { color: colors.ink }]}>Alarme crítico</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -97,16 +99,14 @@ export function RoutineConfigTab({
 const styles = StyleSheet.create({
   container: { gap: 10 },
   card: {
-    backgroundColor: '#FFFFFF',
     borderRadius: 16,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#E4E4E7',
   },
-  label: { fontSize: 12, color: '#71717A', marginBottom: 4, fontWeight: '500' },
-  value: { fontSize: 15, color: '#18181B', fontWeight: '600' },
-  subValue: { fontSize: 12, color: '#52525B', marginTop: 4 },
+  label: { fontSize: 12, marginBottom: 4, fontWeight: '500' },
+  value: { fontSize: 15, fontWeight: '600' },
+  subValue: { fontSize: 12, marginTop: 4 },
   quickRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
-  quickChip: { backgroundColor: '#EFEFF1', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
-  quickText: { fontSize: 13, color: '#18181B', fontWeight: '500' },
+  quickChip: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
+  quickText: { fontSize: 13, fontWeight: '500' },
 });

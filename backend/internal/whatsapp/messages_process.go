@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/andrevmp/vito/backend/internal/domain"
+	"github.com/andrevmp/vito/backend/internal/textformat"
 )
 
 // pendingMessage carrega o que o processamento em background precisa.
@@ -138,7 +139,7 @@ func (s *WhatsAppService) processPendingMessage(pending *pendingMessage) error {
 	}
 
 	assinatura := VitoSignature(ctx, s.contextSvc, integration.UserID, msg.RemoteJID, msg.PushName)
-	formattedReply := fmt.Sprintf("%s\n\n%s", assinatura, replyText)
+	formattedReply := fmt.Sprintf("%s\n\n%s", assinatura, textformat.FormatWhatsApp(replyText))
 	targetJID := s.resolveTargetJIDForMessage(ctx, instanceName, msg, chatKind, ownerJID, integration.Phone)
 	canonicalOwnerJID := ResolveReplyJID(msg.RemoteJID, msg.RemoteJIDAlt, domain.WhatsAppChatKindSelf, ownerJID, integration.Phone)
 	s.markOutboundReply(formattedReply)

@@ -1,6 +1,5 @@
-import React, { useEffect, useRef } from 'react'
+import React, { useEffect } from 'react'
 import {
-  Animated,
   Platform,
   StyleSheet,
   View,
@@ -8,6 +7,12 @@ import {
   type ViewStyle,
   type TextStyle,
 } from 'react-native'
+import Animated, {
+  cancelAnimation,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated'
 import type { DemoScene } from './demoScenes'
 import { VitoGlassSurface } from '../../../components/glass'
 import { useTheme } from '../../../context/ThemeContext'
@@ -35,45 +40,34 @@ export const DemoActionCard: React.FC<DemoActionCardProps> = ({
   const palette = loginPalette(isDark)
   const card = scene.card
 
-  const opacity = useRef(new Animated.Value(visible && reduceMotion ? 1 : 0)).current
-  const translateY = useRef(new Animated.Value(visible && reduceMotion ? 0 : 10)).current
+  const opacity = useSharedValue(visible && reduceMotion ? 1 : 0)
+  const translateY = useSharedValue(visible && reduceMotion ? 0 : 10)
 
   useEffect(() => {
+    cancelAnimation(opacity)
+    cancelAnimation(translateY)
     if (!visible) {
-      opacity.setValue(0)
-      translateY.setValue(10)
+      opacity.value = 0
+      translateY.value = 10
       return
     }
     if (reduceMotion) {
-      opacity.setValue(1)
-      translateY.setValue(0)
+      opacity.value = 1
+      translateY.value = 0
       return
     }
-    Animated.parallel([
-      Animated.timing(opacity, {
-        toValue: 1,
-        duration: 420,
-        useNativeDriver: true,
-      }),
-      Animated.timing(translateY, {
-        toValue: 0,
-        duration: 420,
-        useNativeDriver: true,
-      }),
-    ]).start()
+    opacity.value = withTiming(1, { duration: 420 })
+    translateY.value = withTiming(0, { duration: 420 })
   }, [visible, reduceMotion, opacity, translateY])
+
+  const cardAnimStyle = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+    transform: [{ translateY: translateY.value }],
+  }))
 
   if (card.isCol) {
     return (
-      <Animated.View
-        style={[
-          styles.cardWrap,
-          {
-            opacity,
-            transform: [{ translateY }],
-          },
-        ]}
-      >
+      <Animated.View style={[styles.cardWrap, cardAnimStyle]}>
         <VitoGlassSurface variant="card" borderRadius={18} style={[styles.card, styles.cardCol]}>
           <Text style={[styles.colHeader, { color: palette.muted }]}>
             {card.title}
@@ -103,15 +97,7 @@ export const DemoActionCard: React.FC<DemoActionCardProps> = ({
   }
 
   return (
-    <Animated.View
-      style={[
-        styles.cardWrap,
-        {
-          opacity,
-          transform: [{ translateY }],
-        },
-      ]}
-    >
+    <Animated.View style={[styles.cardWrap, cardAnimStyle]}>
       <VitoGlassSurface variant="card" borderRadius={18} style={styles.card}>
         <View
           style={[

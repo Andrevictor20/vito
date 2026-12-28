@@ -1,18 +1,26 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect } from 'react';
 import {
   View,
   Text,
   TouchableOpacity,
-  Animated,
-  Easing,
   ActivityIndicator,
 } from 'react-native';
-import Svg, { Path, Rect } from 'react-native-svg';
+import Animated, {
+  cancelAnimation,
+  Easing,
+  interpolate,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
+import Svg, { Path } from 'react-native-svg';
 import { useTheme } from '../../../context/ThemeContext';
-import { VitoGlassSurface } from '../../../components/glass';
 import { VitoMascot } from '../../../components/common/VitoMascot';
-import { hapticFeedback } from '../../../theme/motion';
 import { voiceStateToMascotAnim } from '../../../components/mascot/mascotPalettes';
+import { VoiceFullscreenControls } from './VoiceFullscreenControls';
 import {
   ConversationState,
   formatVoiceDuration,
@@ -63,95 +71,107 @@ export const VoiceFullscreenView: React.FC<VoiceFullscreenViewProps> = ({
   const { colors, isDark } = useTheme();
   const stateColor = isMuted ? colors.muted : getPrototypeStateColor(state);
 
-  const spinAnim = useRef(new Animated.Value(0)).current;
-  const bobAnim = useRef(new Animated.Value(1)).current;
-  const ring1Anim = useRef(new Animated.Value(0)).current;
-  const ring2Anim = useRef(new Animated.Value(0)).current;
+  const spinAnim = useSharedValue(0);
+  const bobAnim = useSharedValue(1);
+  const ring1Anim = useSharedValue(0);
+  const ring2Anim = useSharedValue(0);
 
   useEffect(() => {
-    const spinLoop = Animated.loop(
-      Animated.timing(spinAnim, {
-        toValue: 1,
+    spinAnim.value = 0;
+    spinAnim.value = withRepeat(
+      withTiming(1, {
         duration: state === 'THINKING' ? 2200 : 9000,
         easing: Easing.linear,
-        useNativeDriver: true,
-      })
+      }),
+      -1,
+      false
     );
-    spinLoop.start();
 
-    const ringLoop = Animated.loop(
-      Animated.parallel([
-        Animated.sequence([
-          Animated.timing(ring1Anim, {
-            toValue: 1,
+    ring1Anim.value = 0;
+    ring1Anim.value = withRepeat(
+      withSequence(
+        withTiming(1, {
+          duration: 2200,
+          easing: Easing.out(Easing.quad),
+        }),
+        withTiming(0, { duration: 0 })
+      ),
+      -1,
+      false
+    );
+
+    ring2Anim.value = 0;
+    ring2Anim.value = withDelay(
+      900,
+      withRepeat(
+        withSequence(
+          withTiming(1, {
             duration: 2200,
             easing: Easing.out(Easing.quad),
-            useNativeDriver: true,
           }),
-          Animated.timing(ring1Anim, { toValue: 0, duration: 0, useNativeDriver: true }),
-        ]),
-        Animated.sequence([
-          Animated.delay(900),
-          Animated.timing(ring2Anim, {
-            toValue: 1,
-            duration: 2200,
-            easing: Easing.out(Easing.quad),
-            useNativeDriver: true,
-          }),
-          Animated.timing(ring2Anim, { toValue: 0, duration: 0, useNativeDriver: true }),
-        ]),
-      ])
+          withTiming(0, { duration: 0 })
+        ),
+        -1,
+        false
+      )
     );
-    ringLoop.start();
 
-    let bobLoop: Animated.CompositeAnimation | null = null;
     if (state === 'SPEAKING') {
-      bobLoop = Animated.loop(
-        Animated.sequence([
-          Animated.timing(bobAnim, {
-            toValue: 1.05,
+      bobAnim.value = withRepeat(
+        withSequence(
+          withTiming(1.05, {
             duration: 550,
             easing: Easing.inOut(Easing.quad),
-            useNativeDriver: true,
           }),
-          Animated.timing(bobAnim, {
-            toValue: 1.0,
+          withTiming(1.0, {
             duration: 550,
             easing: Easing.inOut(Easing.quad),
-            useNativeDriver: true,
-          }),
-        ])
+          })
+        ),
+        -1,
+        false
       );
-      bobLoop.start();
     } else {
-      bobAnim.setValue(1);
+      cancelAnimation(bobAnim);
+      bobAnim.value = withTiming(1, { duration: 150 });
     }
 
     return () => {
-      spinLoop.stop();
-      ringLoop.stop();
-      bobLoop?.stop();
+      cancelAnimation(spinAnim);
+      cancelAnimation(ring1Anim);
+      cancelAnimation(ring2Anim);
+      cancelAnimation(bobAnim);
     };
   }, [state, spinAnim, ring1Anim, ring2Anim, bobAnim]);
-
-  const spinInterpolate = spinAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0deg', '360deg'],
-  });
 
   const haloScale = 0.82 + Math.min(Math.max(audioLevel, 0), 1) * 0.35;
   const haloOpacity = isMuted ? 0.2 : state === 'THINKING' ? 0.85 : 0.65;
 
-  const ring1Scale = ring1Anim.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1.65] });
-  const ring1Opacity = ring1Anim.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0.55, 0.35, 0] });
+  const haloStyle = useAnimatedStyle(() => ({
+    transform: [
+      { scale: haloScale },
+      { rotate: `${spinAnim.value * 360}deg` },
+    ],
+  }));
 
-  const ring2Scale = ring2Anim.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1.65] });
-  const ring2Opacity = ring2Anim.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0.55, 0.35, 0] });
+  const ring1Style = useAnimatedStyle(() => ({
+    opacity: interpolate(ring1Anim.value, [0, 0.4, 1], [0.55, 0.35, 0]),
+    transform: [{ scale: interpolate(ring1Anim.value, [0, 1], [0.9, 1.65]) }],
+  }));
+
+  const ring2Style = useAnimatedStyle(() => ({
+    opacity: interpolate(ring2Anim.value, [0, 0.4, 1], [0.55, 0.35, 0]),
+    transform: [{ scale: interpolate(ring2Anim.value, [0, 1], [0.9, 1.65]) }],
+  }));
+
+  const orbStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: bobAnim.value }],
+  }));
 
   const eqDelays = [0.1, 0.45, 0.25, 0.6, 0.3, 0.7, 0.15];
 
   return (
-    <View style={[styles.container, { backgroundColor: isDark ? '#0D0F10' : '#FFFFFF' }]}>
+    <View style={[styles.container, { backgroundColor: colors.bg }]}>
       {/* Top Bar (.vtop) */}
       <View style={styles.vtop}>
         <TouchableOpacity
@@ -192,10 +212,8 @@ export const VoiceFullscreenView: React.FC<VoiceFullscreenViewProps> = ({
           <Animated.View
             style={[
               styles.haloContainer,
-              {
-                opacity: haloOpacity,
-                transform: [{ scale: haloScale }, { rotate: spinInterpolate }],
-              },
+              { opacity: haloOpacity },
+              haloStyle,
             ]}
           >
             <View
@@ -215,21 +233,15 @@ export const VoiceFullscreenView: React.FC<VoiceFullscreenViewProps> = ({
               <Animated.View
                 style={[
                   styles.pulseRing,
-                  {
-                    borderColor: stateColor,
-                    opacity: ring1Opacity,
-                    transform: [{ scale: ring1Scale }],
-                  },
+                  { borderColor: stateColor },
+                  ring1Style,
                 ]}
               />
               <Animated.View
                 style={[
                   styles.pulseRing,
-                  {
-                    borderColor: stateColor,
-                    opacity: ring2Opacity,
-                    transform: [{ scale: ring2Scale }],
-                  },
+                  { borderColor: stateColor },
+                  ring2Style,
                 ]}
               />
             </>
@@ -248,8 +260,8 @@ export const VoiceFullscreenView: React.FC<VoiceFullscreenViewProps> = ({
                   backgroundColor: colors.bg,
                   borderColor: stateColor,
                   shadowColor: stateColor,
-                  transform: [{ scale: bobAnim }],
                 },
+                orbStyle,
               ]}
             >
               <VitoMascot
@@ -327,7 +339,7 @@ export const VoiceFullscreenView: React.FC<VoiceFullscreenViewProps> = ({
               activeOpacity={0.8}
             >
               {isSendingWhatsApp ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
+                <ActivityIndicator size="small" color={colors.onPrimary} />
               ) : (
                 <Text style={styles.whatsAppBtnText}>
                   {whatsAppSent ? 'Enviado ✓' : 'Confirmar Envio'}
@@ -339,101 +351,12 @@ export const VoiceFullscreenView: React.FC<VoiceFullscreenViewProps> = ({
       </View>
 
       {/* Controles Inferiores (.vctl) */}
-      <View style={styles.vctl}>
-        {/* Botão Mudo */}
-        <View style={styles.vbCol}>
-          <VitoGlassSurface
-            variant="pill"
-            borderRadius={29}
-            opaqueFallback={isMuted}
-            style={[
-              styles.vbCircle,
-              isMuted && { backgroundColor: colors.ink, borderColor: colors.ink },
-            ]}
-          >
-            <TouchableOpacity
-              style={{ flex: 1, width: '100%', alignItems: 'center', justifyContent: 'center' }}
-              onPress={() => {
-                void hapticFeedback.selection();
-                onToggleMute();
-              }}
-              activeOpacity={0.7}
-              accessibilityLabel={isMuted ? 'Ativar microfone' : 'Desativar microfone'}
-            >
-              <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
-                {isMuted ? (
-                  <Path
-                    d="M1 1l22 22M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6M19 10v2a7 7 0 0 1-.5 2.6M12 19v4M8 23h8"
-                    stroke={colors.bg}
-                    strokeWidth={2.2}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                ) : (
-                  <>
-                    <Rect x={9} y={2} width={6} height={12} rx={3} stroke={colors.ink} strokeWidth={2.2} />
-                    <Path d="M5 10a7 7 0 0 0 14 0M12 18v4M8 22h8" stroke={colors.ink} strokeWidth={2.2} strokeLinecap="round" />
-                  </>
-                )}
-              </Svg>
-            </TouchableOpacity>
-          </VitoGlassSurface>
-          <Text style={[styles.vbLabel, { color: colors.muted }]}>
-            {isMuted ? 'Mudo' : 'Microfone'}
-          </Text>
-        </View>
-
-        {/* Botão Encerrar */}
-        <View style={styles.vbCol}>
-          <TouchableOpacity
-            style={styles.vbEndCircle}
-            onPress={() => {
-              void hapticFeedback.medium();
-              onClose();
-            }}
-            activeOpacity={0.8}
-            accessibilityLabel="Encerrar conversa por voz"
-          >
-            <Svg width={28} height={28} viewBox="0 0 24 24" fill="none">
-              <Path
-                d="M6 6l12 12M18 6L6 18"
-                stroke="#FFFFFF"
-                strokeWidth={2.8}
-                strokeLinecap="round"
-              />
-            </Svg>
-          </TouchableOpacity>
-          <Text style={[styles.vbLabel, { color: colors.red, fontWeight: '700' }]}>
-            Encerrar
-          </Text>
-        </View>
-
-        {/* Botão Texto */}
-        <View style={styles.vbCol}>
-          <VitoGlassSurface variant="pill" borderRadius={29} style={styles.vbCircle}>
-            <TouchableOpacity
-              style={{ flex: 1, width: '100%', alignItems: 'center', justifyContent: 'center' }}
-              onPress={() => {
-                void hapticFeedback.light();
-                onSwitchToText();
-              }}
-              activeOpacity={0.7}
-              accessibilityLabel="Voltar para digitação de texto"
-            >
-              <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
-                <Rect x={2} y={5} width={20} height={14} rx={3} stroke={colors.ink} strokeWidth={2.2} />
-                <Path
-                  d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 15h10"
-                  stroke={colors.ink}
-                  strokeWidth={2.2}
-                  strokeLinecap="round"
-                />
-              </Svg>
-            </TouchableOpacity>
-          </VitoGlassSurface>
-          <Text style={[styles.vbLabel, { color: colors.muted }]}>Texto</Text>
-        </View>
-      </View>
+      <VoiceFullscreenControls
+        isMuted={isMuted}
+        onToggleMute={onToggleMute}
+        onClose={onClose}
+        onSwitchToText={onSwitchToText}
+      />
     </View>
   );
 };

@@ -173,21 +173,21 @@ export const GmailConnectModal: React.FC<GmailConnectModalProps> = ({
 
             <View style={styles.featureList}>
               <View style={styles.featureItem}>
-                <ProtoUiIcon name="receipt-long" size={20} color="#0D9488" />
+                <ProtoUiIcon name="receipt-long" size={20} color={colors.teal} />
                 <Text style={[styles.featureText, { color: colors.onSurface }]}>
                   <Text style={{ fontWeight: '700' }}>Boletos a pagar:</Text> valor, vencimento e linha digitável pronta para copiar e pagar no banco.
                 </Text>
               </View>
 
               <View style={styles.featureItem}>
-                <ProtoUiIcon name="flight-takeoff" size={20} color="#2563EB" />
+                <ProtoUiIcon name="flight-takeoff" size={20} color={colors.blue} />
                 <Text style={[styles.featureText, { color: colors.onSurface }]}>
                   <Text style={{ fontWeight: '700' }}>Reservas de voos:</Text> código localizador, companhia aérea e horários de embarque.
                 </Text>
               </View>
 
               <View style={styles.featureItem}>
-                <ProtoUiIcon name="priority-high" size={20} color="#DC2626" />
+                <ProtoUiIcon name="priority-high" size={20} color={colors.error} />
                 <Text style={[styles.featureText, { color: colors.onSurface }]}>
                   <Text style={{ fontWeight: '700' }}>E-mails críticos:</Text> avisos urgentes resumidos para você não perder prazos.
                 </Text>
@@ -216,8 +216,8 @@ export const GmailConnectModal: React.FC<GmailConnectModalProps> = ({
               <View style={styles.statusRow}>
                 <View style={styles.statusEmailCol}>
                   <View style={styles.badgeRow}>
-                    <View style={styles.greenDot} />
-                    <Text style={[styles.badgeText, { color: '#16A34A' }]}>Conectado</Text>
+                    <View style={[styles.greenDot, { backgroundColor: colors.acc }]} />
+                    <Text style={[styles.badgeText, { color: colors.acc }]}>Conectado</Text>
                   </View>
                   <Text style={[styles.emailText, { color: colors.onSurface }]}>{status.email}</Text>
                 </View>
@@ -267,12 +267,12 @@ export const GmailConnectModal: React.FC<GmailConnectModalProps> = ({
                   >
                     <View style={styles.cardHeader}>
                       <View style={styles.cardIconTitle}>
-                        <ProtoUiIcon name="receipt" size={18} color="#0D9488" />
+                        <ProtoUiIcon name="receipt" size={18} color={colors.teal} />
                         <Text style={[styles.cardTitle, { color: colors.onSurface }]} numberOfLines={1}>
                           {bill.subject || 'Boleto'}
                         </Text>
                       </View>
-                      <Text style={[styles.amountTag, { color: '#0D9488' }]}>
+                      <Text style={[styles.amountTag, { color: colors.teal }]}>
                         {formatBRL(bill.amount)}
                       </Text>
                     </View>
@@ -295,12 +295,12 @@ export const GmailConnectModal: React.FC<GmailConnectModalProps> = ({
                           <ProtoUiIcon
                             name={copiedIndex === bill.id ? 'check' : 'content-copy'}
                             size={16}
-                            color={copiedIndex === bill.id ? '#16A34A' : colors.primary}
+                            color={copiedIndex === bill.id ? colors.acc : colors.primary}
                           />
                           <Text
                             style={[
                               styles.copyText,
-                              { color: copiedIndex === bill.id ? '#16A34A' : colors.primary },
+                              { color: copiedIndex === bill.id ? colors.acc : colors.primary },
                             ]}
                           >
                             {copiedIndex === bill.id ? 'Copiado!' : 'Copiar'}
@@ -319,13 +319,13 @@ export const GmailConnectModal: React.FC<GmailConnectModalProps> = ({
                   >
                     <View style={styles.cardHeader}>
                       <View style={styles.cardIconTitle}>
-                        <ProtoUiIcon name="flight" size={18} color="#2563EB" />
+                        <ProtoUiIcon name="flight" size={18} color={colors.blue} />
                         <Text style={[styles.cardTitle, { color: colors.onSurface }]}>
                           {flight.airline || 'Voo'} {flight.flight_number || ''}
                         </Text>
                       </View>
-                      <View style={[styles.locatorBadge, { backgroundColor: '#DBEAFE' }]}>
-                        <Text style={styles.locatorText}>Loc: {flight.booking_locator}</Text>
+                      <View style={[styles.locatorBadge, { backgroundColor: colors.blueBg }]}>
+                        <Text style={[styles.locatorText, { color: colors.accents.skyText }]}>Loc: {flight.booking_locator}</Text>
                       </View>
                     </View>
 
@@ -343,13 +343,13 @@ export const GmailConnectModal: React.FC<GmailConnectModalProps> = ({
                   >
                     <View style={styles.cardHeader}>
                       <View style={styles.cardIconTitle}>
-                        <ProtoUiIcon name="warning" size={18} color="#DC2626" />
+                        <ProtoUiIcon name="warning" size={18} color={colors.error} />
                         <Text style={[styles.cardTitle, { color: colors.onSurface }]} numberOfLines={1}>
                           {urgent.subject}
                         </Text>
                       </View>
                     </View>
-                    <Text style={[styles.urgentReasonText, { color: '#DC2626' }]}>
+                    <Text style={[styles.urgentReasonText, { color: colors.error }]}>
                       {urgent.urgency_reason}
                     </Text>
                     {urgent.snippet ? (

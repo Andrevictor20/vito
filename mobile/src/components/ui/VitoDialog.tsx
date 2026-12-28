@@ -1,0 +1,165 @@
+import React, { useEffect } from 'react';
+import { BackHandler, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import { useTheme } from '../../context/ThemeContext';
+import { hapticFeedback, motionTiming, springs } from '../../theme/motion';
+import { useReduceMotion } from '../../theme/useReduceMotion';
+
+export interface VitoDialogProps {
+  visible: boolean;
+  title: string;
+  message?: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  destructive?: boolean;
+  loading?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}
+
+/**
+ * VitoDialog — AlertDialog M3 DS v6 exclusivo para ações destrutivas ou irreversíveis.
+ */
+export const VitoDialog: React.FC<VitoDialogProps> = ({
+  visible,
+  title,
+  message,
+  confirmLabel = 'Confirmar',
+  cancelLabel = 'Cancelar',
+  destructive = false,
+  loading = false,
+  onConfirm,
+  onCancel,
+}) => {
+  const { colors } = useTheme();
+  const reduceMotion = useReduceMotion();
+  const progress = useSharedValue(visible ? 1 : 0);
+
+  useEffect(() => {
+    if (!visible) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!loading) onCancel();
+      return true;
+    });
+    return () => sub.remove();
+  }, [visible, loading, onCancel]);
+
+  useEffect(() => {
+    if (reduceMotion) {
+      progress.value = visible ? 1 : 0;
+      return;
+    }
+    progress.value = visible
+      ? withSpring(1, springs.snappy)
+      : withTiming(0, { duration: Math.round(180 * motionTiming.exitRatio) });
+  }, [visible, reduceMotion, progress]);
+
+  const cardStyle = useAnimatedStyle(() => ({
+    opacity: progress.value,
+    transform: [{ scale: 0.94 + progress.value * 0.06 }],
+  }));
+
+  const scrimStyle = useAnimatedStyle(() => ({
+    opacity: progress.value,
+  }));
+
+  if (!visible) return null;
+
+  const confirmBg = destructive ? colors.error : colors.primary;
+  const confirmFg = destructive ? colors.onError : colors.onPrimary;
+
+  return (
+    <Modal visible={visible} transparent animationType="none" statusBarTranslucent onRequestClose={onCancel}>
+      <View style={styles.root}>
+        <Animated.View style={[StyleSheet.absoluteFill, styles.scrim, scrimStyle]}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => !loading && onCancel()} />
+        </Animated.View>
+        <Animated.View
+          style={[
+            styles.card,
+            { backgroundColor: colors.surfaceContainerHigh, borderColor: colors.line },
+            cardStyle,
+          ]}
+        >
+          <Text style={[styles.title, { color: colors.ink }]}>{title}</Text>
+          {message ? <Text style={[styles.message, { color: colors.muted }]}>{message}</Text> : null}
+          <View style={styles.actions}>
+            <Pressable
+              disabled={loading}
+              onPress={() => {
+                hapticFeedback.light();
+                onCancel();
+              }}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.btn,
+                { backgroundColor: colors.surfaceContainer, opacity: pressed ? 0.78 : 1 },
+              ]}
+            >
+              <Text style={[styles.btnText, { color: colors.ink }]}>{cancelLabel}</Text>
+            </Pressable>
+            <Pressable
+              disabled={loading}
+              onPress={() => {
+                hapticFeedback.medium();
+                onConfirm();
+              }}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.btn,
+                { backgroundColor: confirmBg, opacity: pressed || loading ? 0.8 : 1 },
+              ]}
+            >
+              <Text style={[styles.btnText, { color: confirmFg }]}>{confirmLabel}</Text>
+            </Pressable>
+          </View>
+        </Animated.View>
+      </View>
+    </Modal>
+  );
+};
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+  },
+  scrim: {
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+  },
+  card: {
+    width: '100%',
+    maxWidth: 360,
+    borderRadius: 24,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 22,
+    gap: 12,
+  },
+  title: {
+    fontSize: 18,
+    fontWeight: '600',
+  },
+  message: {
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  actions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 10,
+    marginTop: 8,
+  },
+  btn: {
+    minHeight: 44,
+    paddingHorizontal: 18,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  btnText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+});

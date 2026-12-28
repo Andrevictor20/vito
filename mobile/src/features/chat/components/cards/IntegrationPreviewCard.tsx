@@ -103,7 +103,7 @@ export const IntegrationPreviewCard: React.FC<{ data: IntegrationPreviewData }> 
     orange: { fg: colors.orange, bg: colors.orangeBg },
     purple: { fg: colors.purple, bg: colors.purpleBg },
     teal: { fg: colors.teal || colors.blue, bg: colors.tealBg || colors.blueBg },
-    green: { fg: colors.accents?.emerald || '#0B7A53', bg: colors.greenBg || 'rgba(11,122,83,0.12)' },
+    green: { fg: colors.accents.emerald, bg: colors.greenBg },
   }[meta.colorKey];
 
   const officialAppId = OFFICIAL_APP_ID_MAP[key];

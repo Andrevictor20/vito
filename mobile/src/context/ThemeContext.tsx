@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useMemo, ReactNode } from 'react';
+import React, { createContext, useCallback, useContext, useState, useEffect, useMemo, ReactNode } from 'react';
 import { useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { tokens as staticTokens, getThemeTokens, ThemeTokens, ThemeColors } from '../theme/tokens';
@@ -53,7 +53,7 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     return themeMode === 'dark';
   }, [themeMode, systemColorScheme]);
 
-  const setThemeMode = async (mode: ThemeMode, origin?: ThemeRevealOrigin) => {
+  const setThemeMode = useCallback(async (mode: ThemeMode, origin?: ThemeRevealOrigin) => {
     const nextIsDark = mode === 'system' ? systemColorScheme === 'dark' : mode === 'dark';
     if (nextIsDark !== isDark) {
       triggerThemeReveal({
@@ -70,7 +70,7 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     } catch (err) {
       console.warn('[Theme] Falha ao salvar preferência de tema:', err);
     }
-  };
+  }, [isDark, systemColorScheme]);
 
   const activeTokens = useMemo(() => {
     const t = getThemeTokens(isDark);
@@ -79,9 +79,9 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     return t;
   }, [isDark]);
 
-  const toggleTheme = (origin?: ThemeRevealOrigin) => {
+  const toggleTheme = useCallback((origin?: ThemeRevealOrigin) => {
     void setThemeMode(isDark ? 'light' : 'dark', origin);
-  };
+  }, [isDark, setThemeMode]);
 
   const value = useMemo(
     () => ({
@@ -92,7 +92,7 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       toggleTheme,
       setThemeMode,
     }),
-    [themeMode, isDark, activeTokens]
+    [themeMode, isDark, activeTokens, toggleTheme, setThemeMode]
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

@@ -16,7 +16,7 @@ export const AttentionStrip: React.FC<AttentionStripProps> = ({
   updatedAgoLabel,
   onBlockAction,
 }) => {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const visibleCards = cards.filter((c) => c.status === 'pending').slice(0, 3);
 
   if (visibleCards.length === 0) {
@@ -26,8 +26,8 @@ export const AttentionStrip: React.FC<AttentionStripProps> = ({
           style={[
             styles.pulsePill,
             {
-              backgroundColor: isDark ? '#1A1A1A' : '#F7F7F7',
-              borderColor: isDark ? '#2A2A2A' : '#EBEBEB',
+              backgroundColor: colors.surf,
+              borderColor: colors.line,
             },
           ]}
         >

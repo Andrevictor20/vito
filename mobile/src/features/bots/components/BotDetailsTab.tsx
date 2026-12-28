@@ -135,7 +135,7 @@ export const BotDetailsTab: React.FC<BotDetailsTabProps> = ({
                       style={[styles.upgradeBtn, { backgroundColor: colors.acc }]}
                       onPress={() => onUpgradeSkill(skill.skill_key)}
                     >
-                      <Text style={styles.upgradeText}>
+                      <Text style={[styles.upgradeText, { color: colors.onSuccess }]}>
                         Atualizar para v{skill.upgrade_available.new_version}
                       </Text>
                     </TouchableOpacity>
@@ -366,7 +366,7 @@ const styles = StyleSheet.create({
   accBody: { paddingHorizontal: 14, paddingBottom: 14, gap: 10 },
   skillRow: { flexDirection: 'row', alignItems: 'center', padding: 10, borderRadius: 14, gap: 8 },
   upgradeBtn: { alignSelf: 'flex-start', marginTop: 4, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
-  upgradeText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
+  upgradeText: { fontSize: 11, fontWeight: '700' },
   actionRow: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10, gap: 6 },
   actionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   itemTitle: { fontSize: 13, fontWeight: '700' },

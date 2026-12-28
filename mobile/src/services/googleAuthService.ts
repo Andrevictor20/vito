@@ -2,10 +2,10 @@ import * as Linking from 'expo-linking';
 import { User } from '../types';
 import { getMobileDeviceName, IN_APP_BROWSER_OPTIONS, IN_APP_BROWSER_OPTIONS_WITH_PROXY } from '../utils/device/platformInfo';
 import {
-  isGoogleOAuthCallbackUrl,
   parseGoogleOAuthCallback,
   parseOAuthCallbackQuery,
 } from './googleOAuthCallback';
+import { openOAuthBrowserAndWait } from './googleOAuthBrowser';
 import {
   GoogleSignInCancelledError,
   isCancelledSignInResult,
@@ -15,6 +15,9 @@ import {
   normalizeGoogleSignInErrorCode,
 } from './googleSignInErrors';
 import { GOOGLE_SIGN_IN_OPTIONS } from './googleSignInOptions';
+import { createLogger } from '../utils/logger';
+
+const log = createLogger('googleAuth');
 
 export { getMobileDeviceName, IN_APP_BROWSER_OPTIONS, IN_APP_BROWSER_OPTIONS_WITH_PROXY };
 
@@ -32,7 +35,7 @@ try {
     // de consentimento a cada login (que gerava o e-mail do Google e mostrava só a última
     // conta). A sessão do Vito é emitida pelo backend a partir do ID token.
     GoogleSignin.configure(GOOGLE_SIGN_IN_OPTIONS);
-    console.log('[googleAuthService] GoogleSignin configurado com sucesso', { 
+    log.info('GoogleSignin configurado com sucesso', { 
       hasStatusCodes: !!statusCodes,
       statusCodesKeys: statusCodes ? Object.keys(statusCodes) : [],
     });
@@ -49,140 +52,11 @@ try {
   WebBrowser = require('expo-web-browser');
   if (WebBrowser && typeof WebBrowser.maybeCompleteAuthSession === 'function') {
     WebBrowser.maybeCompleteAuthSession();
-    console.log('[googleAuthService] WebBrowser.maybeCompleteAuthSession() chamado');
+    log.info('WebBrowser.maybeCompleteAuthSession() chamado');
   }
 } catch (e) {
   console.warn('[googleAuthService] expo-web-browser não disponível neste runtime:', e);
   WebBrowser = null;
-}
-
-// Janela de tolerância no Android: o `openAuthSessionAsync` resolve { type: 'dismiss' }
-// assim que o app volta a ficar ativo, potencialmente antes de o evento de deep link
-// ser despachado pelo sistema para o Linking.
-const OAUTH_REDIRECT_GRACE_MS = 2000;
-
-interface OAuthBrowserFlowMessages {
-  label: string;
-  cancel: string;
-  failure: string;
-}
-
-function waitForRedirectGracePeriod(): Promise<null> {
-  return new Promise((resolve) => {
-    setTimeout(() => resolve(null), OAUTH_REDIRECT_GRACE_MS);
-  });
-}
-
-function matchesOAuthRedirect(candidate: string, redirectUrl: string): boolean {
-  const expected = redirectUrl.replace(/\/+$/, '');
-  const withoutHash = candidate.split('#')[0];
-  if (
-    withoutHash === expected ||
-    withoutHash.startsWith(`${expected}?`) ||
-    withoutHash.startsWith(`${expected}/?`)
-  ) {
-    return true;
-  }
-  // O Android pode normalizar o scheme/URL do deep link; o path canônico
-  // /oauth/callback é o discriminante confiável.
-  return isGoogleOAuthCallbackUrl(candidate);
-}
-
-/**
- * Abre o navegador in-app e aguarda o callback OAuth por duas vias simultâneas:
- * 1. o retorno do `openAuthSessionAsync` (quando o expo-web-browser consegue
- *    capturar o redirect dentro da própria Custom Tab);
- * 2. o listener de `Linking` (quando o Android entrega o deep link ao MainActivity).
- *
- * A corrida evita a perda do callback quando o app volta a ficar ativo antes de
- * o evento de URL ser despachado, incluindo uma pequena janela de tolerância
- * após `dismiss`/`cancel`.
- */
-async function openOAuthBrowserAndWait(
-  authStartUrl: string,
-  redirectUrl: string,
-  browserOptions: Record<string, unknown>,
-  messages: OAuthBrowserFlowMessages
-): Promise<string> {
-  if (WebBrowser === null || typeof WebBrowser.openAuthSessionAsync !== 'function') {
-    throw new Error('Esta versão do aplicativo não suporta a autenticação com Google.');
-  }
-
-  let resolveRedirect: ((url: string) => void) | null = null;
-  const redirectPromise = new Promise<string>((resolve) => {
-    resolveRedirect = resolve;
-  });
-
-  const deliverRedirect = (url: string | null | undefined) => {
-    if (!url || !resolveRedirect || !matchesOAuthRedirect(url, redirectUrl)) return;
-    const resolve = resolveRedirect;
-    resolveRedirect = null;
-    resolve(url);
-  };
-
-  const subscription = Linking.addEventListener('url', (event: { url: string }) => {
-    deliverRedirect(event.url);
-  });
-
-  try {
-    console.log(`[googleAuthService] Abrindo navegador OAuth (${messages.label})`);
-    console.log(`[googleAuthService] URL de início (${messages.label}):`, authStartUrl);
-    console.log(`[googleAuthService] Redirect esperado (${messages.label}):`, redirectUrl);
-
-    const browserOutcome = WebBrowser.openAuthSessionAsync(
-      authStartUrl,
-      redirectUrl,
-      browserOptions
-    )
-      .then((result: any) => ({ source: 'browser' as const, result }))
-      .catch((error: unknown) => ({ source: 'browser-error' as const, error }));
-
-    const firstOutcome = await Promise.race([
-      browserOutcome,
-      redirectPromise.then((url) => ({ source: 'redirect' as const, url })),
-    ]);
-
-    if (firstOutcome.source === 'redirect') {
-      // O deep link chegou antes do WebBrowser concluir: fecha a aba para não
-      // deixar uma Custom Tab órfã na frente do app.
-      try {
-        await WebBrowser.dismissBrowser?.();
-      } catch {}
-      console.log(`[googleAuthService] Callback capturado via Linking (${messages.label})`);
-      return firstOutcome.url;
-    }
-
-    if (firstOutcome.source === 'browser-error') {
-      console.warn(`[googleAuthService] Navegador falhou (${messages.label}):`, firstOutcome.error);
-      throw firstOutcome.error;
-    }
-
-    const result = firstOutcome.result;
-    console.log(
-      `[googleAuthService] Resultado do navegador (${messages.label}):`,
-      JSON.stringify(result)
-    );
-
-    if (result?.type === 'success' && typeof result.url === 'string') {
-      return result.url;
-    }
-
-    if (result?.type === 'cancel' || result?.type === 'dismiss') {
-      // No Android, o app pode voltar a ficar ativo antes do evento de URL.
-      const lateRedirect = await Promise.race([redirectPromise, waitForRedirectGracePeriod()]);
-      if (lateRedirect) {
-        console.log(
-          `[googleAuthService] Callback capturado na janela de tolerância (${messages.label})`
-        );
-        return lateRedirect;
-      }
-      throw new Error(messages.cancel);
-    }
-
-    throw new Error(messages.failure);
-  } finally {
-    subscription.remove();
-  }
 }
 
 export interface GoogleLoginResult {
@@ -225,7 +99,7 @@ export const googleAuthService = {
     }
     try {
       await GoogleSignin.signOut();
-      console.log('[googleAuthService] Sessão do Google Play Services encerrada (seletor de contas será exibido).');
+      log.info('Sessão do Google Play Services encerrada (seletor de contas será exibido).');
     } catch (e) {
       console.warn('[googleAuthService] Falha ao encerrar sessão do Google Play Services:', e);
     }
@@ -239,27 +113,27 @@ export const googleAuthService = {
    */
   async loginWithGoogle(serverUrl: string): Promise<GoogleLoginResult> {
     const deviceName = getMobileDeviceName();
-    console.log('[googleAuthService] Iniciando loginWithGoogle, deviceName:', deviceName);
+    log.info('Iniciando loginWithGoogle, deviceName:', deviceName);
 
     // 1. Tenta fluxo nativo do Google Play Services (One Tap nativo sem abrir navegador)
     if (GoogleSignin && typeof GoogleSignin.hasPlayServices === 'function') {
       try {
-        console.log('[googleAuthService] Verificando Google Play Services...');
+        log.info('Verificando Google Play Services...');
         await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
-        console.log('[googleAuthService] Google Play Services disponível, iniciando signIn...');
+        log.info('Google Play Services disponível, iniciando signIn...');
         const signinResult = await GoogleSignin.signIn();
-        console.log('[googleAuthService] signIn resultado:', JSON.stringify(signinResult));
+        log.info('signIn resultado:', JSON.stringify(signinResult));
 
         // v16 do módulo retorna { type: 'cancelled' } ao fechar o seletor de contas,
         // sem lançar exceção. Tratar aqui evita o falso erro de "SHA-1" e o fallback web indevido.
         if (isCancelledSignInResult(signinResult)) {
-          console.log('[googleAuthService] Usuário fechou o seletor de contas do Google (type=cancelled)');
+          log.info('Usuário fechou o seletor de contas do Google (type=cancelled)');
           throw new GoogleSignInCancelledError();
         }
 
         const idToken = signinResult?.data?.idToken || signinResult?.idToken;
         if (idToken) {
-          console.log('[googleAuthService] idToken obtido, enviando para backend...');
+          log.info('idToken obtido, enviando para backend...');
           const resp = await fetch(`${serverUrl.replace(/\/+$/, '')}/api/v1/auth/google/native`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -274,7 +148,7 @@ export const googleAuthService = {
             const pair = json.data?.token_pair;
             const user = json.data?.user;
             if (pair?.access_token && user) {
-              console.log('[googleAuthService] Login nativo bem-sucedido');
+              log.info('Login nativo bem-sucedido');
               return {
                 token: pair.access_token,
                 accessToken: pair.access_token,
@@ -297,7 +171,7 @@ export const googleAuthService = {
         }
       } catch (err: any) {
         const normalizedCode = normalizeGoogleSignInErrorCode(err);
-        console.log('[googleAuthService] Erro no fluxo nativo:', { 
+        log.info('Erro no fluxo nativo:', { 
           originalCode: err?.code, 
           normalizedCode, 
           message: err?.message,
@@ -308,7 +182,7 @@ export const googleAuthService = {
 
         // Erros de cancelamento genuíno do usuário: propaga para a UI tratar silenciosamente
         if (isUserCancellation(err)) {
-          console.log('[googleAuthService] Usuário cancelou o login nativo');
+          log.info('Usuário cancelou o login nativo');
           throw new GoogleSignInCancelledError();
         }
 
@@ -359,12 +233,13 @@ export const googleAuthService = {
       throw new Error('A autenticação com Google requer a versão mais recente do aplicativo.');
     }
 
-    console.log('[googleAuthService] Iniciando fallback web com WebBrowser.openAuthSessionAsync');
+    log.info('Iniciando fallback web com WebBrowser.openAuthSessionAsync');
 
     const redirectUrl = Linking.createURL('oauth/callback');
     const authStartUrl = `${serverUrl.replace(/\/+$/, '')}/api/v1/auth/google/start?mode=login&redirect_scheme=${encodeURIComponent(redirectUrl)}&device_name=${encodeURIComponent(deviceName)}`;
 
     const callbackUrl = await openOAuthBrowserAndWait(
+      WebBrowser,
       authStartUrl,
       redirectUrl,
       IN_APP_BROWSER_OPTIONS_WITH_PROXY,
@@ -389,7 +264,7 @@ export const googleAuthService = {
       throw new Error(callback.reason);
     }
 
-    console.log('[googleAuthService] Login via fallback web bem-sucedido para:', callback.user.email);
+    log.info('Login via fallback web bem-sucedido para:', callback.user.email);
     return {
       token: callback.accessToken,
       accessToken: callback.accessToken,
@@ -411,6 +286,7 @@ export const googleAuthService = {
     const authStartUrl = `${serverUrl.replace(/\/+$/, '')}/api/v1/auth/google/start?mode=calendar&token=${encodeURIComponent(jwtToken)}&redirect_scheme=${encodeURIComponent(redirectUrl)}`;
 
     const callbackUrl = await openOAuthBrowserAndWait(
+      WebBrowser,
       authStartUrl,
       redirectUrl,
       IN_APP_BROWSER_OPTIONS_WITH_PROXY,
@@ -445,6 +321,7 @@ export const googleAuthService = {
     const authStartUrl = `${serverUrl.replace(/\/+$/, '')}/api/v1/auth/google/start?mode=gmail&token=${encodeURIComponent(jwtToken)}&redirect_scheme=${encodeURIComponent(redirectUrl)}`;
 
     const callbackUrl = await openOAuthBrowserAndWait(
+      WebBrowser,
       authStartUrl,
       redirectUrl,
       IN_APP_BROWSER_OPTIONS_WITH_PROXY,
@@ -479,6 +356,7 @@ export const googleAuthService = {
     const authStartUrl = `${serverUrl.replace(/\/+$/, '')}/api/v1/auth/google/start?mode=workspace&token=${encodeURIComponent(jwtToken)}&redirect_scheme=${encodeURIComponent(redirectUrl)}`;
 
     const callbackUrl = await openOAuthBrowserAndWait(
+      WebBrowser,
       authStartUrl,
       redirectUrl,
       IN_APP_BROWSER_OPTIONS_WITH_PROXY,

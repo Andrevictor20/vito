@@ -1,13 +1,12 @@
 import React from 'react';
 import {
-  Modal,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { VitoSheet } from '../../../../components/ui/VitoSheet';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../../context/ThemeContext';
 import { v5Radii } from '../../../../theme/tokens';
@@ -40,19 +39,8 @@ export const FinanceBanksAndCardsSheet: React.FC<FinanceBanksAndCardsSheetProps>
   const mask = (v: number) => (isPrivacyHidden ? 'R$ ••••' : formatBRL(v));
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={[styles.sheet, { backgroundColor: colors.surf, borderColor: colors.line }]}>
-          <View style={[styles.grabber, { backgroundColor: colors.line }]} />
-          <View style={styles.headerRow}>
-            <Text style={[styles.title, { color: colors.ink }]}>Bancos e Cartões</Text>
-            <TouchableOpacity onPress={onClose} accessibilityLabel="Fechar">
-              <ProtoUiIcon name="close" size={22} color={colors.muted} />
-            </TouchableOpacity>
-          </View>
-
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}>
+    <VitoSheet visible={visible} onClose={onClose} title="Bancos e Cartões">
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}>
             {bankAccounts.map((acc) => {
               const title = acc.institution_name || acc.name || 'Conta corrente';
               return (
@@ -118,50 +106,20 @@ export const FinanceBanksAndCardsSheet: React.FC<FinanceBanksAndCardsSheetProps>
             <Text style={[styles.primaryBtnText, { color: colors.bg }]}>Conectar banco</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity
-            style={[styles.secondaryBtn, { borderColor: colors.line }]}
-            onPress={() => {
-              onClose();
-              setTimeout(onOpenManualWallet, 80);
-            }}
-          >
-            <Text style={[styles.secondaryBtnText, { color: colors.ink }]}>Adicionar conta manual</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-    </Modal>
+      <TouchableOpacity
+        style={[styles.secondaryBtn, { borderColor: colors.line }]}
+        onPress={() => {
+          onClose();
+          setTimeout(onOpenManualWallet, 80);
+        }}
+      >
+        <Text style={[styles.secondaryBtnText, { color: colors.ink }]}>Adicionar conta manual</Text>
+      </TouchableOpacity>
+    </VitoSheet>
   );
 };
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.4)',
-  },
-  sheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: 28,
-    maxHeight: '78%',
-  },
-  grabber: {
-    alignSelf: 'center',
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    marginBottom: 14,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 10,
-  },
-  title: { fontSize: 18, fontWeight: '700' },
   list: { paddingBottom: 12 },
   row: {
     flexDirection: 'row',

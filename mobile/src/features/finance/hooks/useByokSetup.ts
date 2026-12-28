@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Linking, Platform } from 'react-native';
+import { AppState, Linking } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import * as WebBrowser from 'expo-web-browser';
 import {
   buildLimitRuleFromSuggestion,
-  buildPluggyConnectUrl,
   ByokStep,
   initialStep,
   isShortcutMode,
@@ -28,12 +26,11 @@ import * as store from '../services/byokStore';
 import {
   extractUniqueBankNames,
   formatByokError,
-  formatPluggyWidgetError,
   openExternalUrlSafe,
-  prepareConnectSession,
   readFilteredClipboardKeys,
   syncSavedConnections,
 } from './byokSetupHelpers';
+import { useByokConnectActions } from './useByokConnectActions';
 
 export const DASHBOARD_URL = 'https://dashboard.pluggy.ai';
 export const MEU_PLUGGY_URL = 'https://meu.pluggy.ai';
@@ -68,7 +65,6 @@ export function useByokSetup({ visible, isDark, onSynced }: Options) {
   const [syncCompletedCount, setSyncCompletedCount] = useState(0);
   const [syncedBanks, setSyncedBanks] = useState<string[]>([]);
   const [limitSuggestions, setLimitSuggestions] = useState<FinanceLimitSuggestion[]>([]);
-  const [widgetSession, setWidgetSession] = useState<{ connectToken: string; updateItemId?: string } | null>(null);
 
   const stepRef = useRef<ByokStep>('tutorial');
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -100,7 +96,6 @@ export function useByokSetup({ visible, isDark, onSynced }: Options) {
       setConnectionItemId('');
       setClipboardUuids([]);
       setLimitSuggestions([]);
-      setWidgetSession(null);
       setReady(false);
       return;
     }
@@ -389,84 +384,29 @@ export function useByokSetup({ visible, isDark, onSynced }: Options) {
     return () => sub.remove();
   }, [completeConnectSync]);
 
+  const connectActions = useByokConnectActions({
+    isDark,
+    clientId,
+    clientSecret,
+    pendingApiKeyRef,
+    apiKeyFromStore,
+    completeConnectSync,
+    setBusy,
+    setError,
+    setClipboardUuids,
+    setStep2Status,
+    setConnectionItemId,
+  });
+  const { setWidgetSession } = connectActions;
+
+  useEffect(() => {
+    if (!visible) setWidgetSession(null);
+  }, [visible, setWidgetSession]);
+
   const openDashboardExternal = useCallback(async () => {
     setError('');
     await openExternalUrlSafe(DASHBOARD_URL);
   }, []);
-
-  const launchConnectSession = useCallback(
-    async (reconnectItemId?: string) => {
-      setBusy(true);
-      setError('');
-      try {
-        const { apiKey, token } = await prepareConnectSession(apiKeyFromStore, reconnectItemId);
-        pendingApiKeyRef.current = apiKey;
-        const url = buildPluggyConnectUrl(token, isDark);
-        const authRes = await WebBrowser.openAuthSessionAsync(url, 'vito://pluggy-success');
-        if (authRes.type === 'success' && authRes.url) {
-          const callbackItemId = parseItemId(authRes.url);
-          if (callbackItemId || reconnectItemId) {
-            await completeConnectSync(callbackItemId || reconnectItemId);
-            return;
-          }
-        }
-        const found = await readFilteredClipboardKeys(clientId, clientSecret);
-        if (found.length > 0) setClipboardUuids(found);
-        setStep2Status('found');
-      } catch (e) {
-        setError(formatByokError(e, 'Falha ao abrir Pluggy Connect.'));
-      } finally {
-        setBusy(false);
-      }
-    },
-    [apiKeyFromStore, completeConnectSync, isDark, clientId, clientSecret],
-  );
-
-  const openConnectExternal = useCallback(() => launchConnectSession(), [launchConnectSession]);
-  const openReconnectExternal = useCallback((itemId: string) => launchConnectSession(itemId), [launchConnectSession]);
-
-  const openConnectWidget = useCallback(
-    async (reconnectItemId?: string) => {
-      if (Platform.OS === 'web') { await launchConnectSession(reconnectItemId); return; }
-      setBusy(true);
-      setError('');
-      try {
-        const { apiKey, token } = await prepareConnectSession(apiKeyFromStore, reconnectItemId);
-        pendingApiKeyRef.current = apiKey;
-        setWidgetSession({ connectToken: token, updateItemId: reconnectItemId });
-      } catch (e) {
-        setError(formatByokError(e, 'Falha ao iniciar o Pluggy Connect.'));
-      } finally {
-        setBusy(false);
-      }
-    },
-    [apiKeyFromStore, launchConnectSession],
-  );
-
-  const openReconnectWidget = useCallback((itemId: string) => openConnectWidget(itemId), [openConnectWidget]);
-  const closeConnectWidget = useCallback(() => setWidgetSession(null), []);
-  const handleWidgetSuccess = useCallback(
-    (itemId: string) => {
-      const targetId = normalizeKey(itemId || widgetSession?.updateItemId || '');
-      setWidgetSession(null);
-      if (targetId) setConnectionItemId(targetId);
-      void completeConnectSync(targetId);
-    },
-    [completeConnectSync, widgetSession],
-  );
-  const handleWidgetError = useCallback(
-    (err: { message?: string; code?: string; itemId?: string }) => {
-      setWidgetSession(null);
-      if (err.itemId) setConnectionItemId(normalizeKey(err.itemId));
-      setError(formatPluggyWidgetError(err));
-    },
-    [],
-  );
-  const fallbackWidgetToExternal = useCallback(() => {
-    const reconnectId = widgetSession?.updateItemId;
-    setWidgetSession(null);
-    void launchConnectSession(reconnectId);
-  }, [launchConnectSession, widgetSession]);
 
   const resetLocalFlow = useCallback((targetStep: ByokStep) => {
     clearPendingTimer();
@@ -477,7 +417,7 @@ export function useByokSetup({ visible, isDark, onSynced }: Options) {
     setStep2Status('idle'); setFoundBanks([]); setLimitSuggestions([]);
     setSyncPhase('idle'); setShortcut(false);
     goTo(targetStep);
-  }, [clearPendingTimer, goTo]);
+  }, [clearPendingTimer, goTo, setWidgetSession]);
 
   const changeKeys = useCallback(async () => { await store.clearKeys(); resetLocalFlow('1'); }, [resetLocalFlow]);
   const resetFromScratch = useCallback(async () => { await store.resetAllFromScratch(); resetLocalFlow('tutorial'); }, [resetLocalFlow]);
@@ -486,14 +426,24 @@ export function useByokSetup({ visible, isDark, onSynced }: Options) {
 
   return {
     ready, step, shortcut, clientId, clientSecret, validated, authStatus, validationNote, busy, error,
-    connectionItemId, updateConnectionItemId, pasteConnectionItemId, widgetSession,
+    connectionItemId, updateConnectionItemId, pasteConnectionItemId,
+    widgetSession: connectActions.widgetSession,
     clipboardUuids, clipboardSuggestion: clipboardUuids[0] ?? '',
     step2Status, foundBanks, syncPhase, syncCompletedCount, syncedBanks, limitSuggestions,
     finishTutorial, paste, applySuggestion, updateField, validateKeys, activateLimitSuggestion,
     clearDraftKeys, confirmBanks, syncNow, completeConnectSync,
-    openConnectWidget, openReconnectWidget, closeConnectWidget, handleWidgetSuccess, handleWidgetError, fallbackWidgetToExternal,
-    fallbackConnectExternal: openConnectExternal, openDashboard: openDashboardExternal,
-    openMeuPluggy: openConnectWidget, openReconnectExternal,
-    changeKeys, openDashboardExternal, openConnectExternal, resetFromScratch, showTutorial, resetSyncView,
+    openConnectWidget: connectActions.openConnectWidget,
+    openReconnectWidget: connectActions.openReconnectWidget,
+    closeConnectWidget: connectActions.closeConnectWidget,
+    handleWidgetSuccess: connectActions.handleWidgetSuccess,
+    handleWidgetError: connectActions.handleWidgetError,
+    fallbackWidgetToExternal: connectActions.fallbackWidgetToExternal,
+    fallbackConnectExternal: connectActions.openConnectExternal,
+    openDashboard: openDashboardExternal,
+    openMeuPluggy: connectActions.openConnectWidget,
+    openReconnectExternal: connectActions.openReconnectExternal,
+    changeKeys, openDashboardExternal,
+    openConnectExternal: connectActions.openConnectExternal,
+    resetFromScratch, showTutorial, resetSyncView,
   };
 }

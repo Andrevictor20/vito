@@ -61,7 +61,7 @@ export const RoutineCommuteWidget: React.FC<RoutineCommuteWidgetProps> = ({
           {!!commute.origin && (
             <View style={styles.stopRow}>
               <View style={styles.rail}>
-                <View style={[styles.originDot, { borderColor: m3.primary }]} />
+                <View style={[styles.originDot, { borderColor: m3.primary, backgroundColor: m3.surface }]} />
                 {!!commute.destination && (
                   <View style={[styles.railLine, { borderColor: m3.outline }]} />
                 )}
@@ -159,7 +159,6 @@ const styles = StyleSheet.create({
     height: 10,
     borderRadius: 5,
     borderWidth: 2.5,
-    backgroundColor: '#FFFFFF',
   },
   railLine: {
     position: 'absolute',

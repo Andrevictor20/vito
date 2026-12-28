@@ -225,9 +225,9 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
               ]}
             >
               <View style={styles.statusRow}>
-                <View style={[styles.statusBadge, { backgroundColor: '#E8F5E9' }]}>
-                  <ProtoUiIcon name="check-circle" size={16} color="#2E7D32" />
-                  <Text style={[styles.statusBadgeText, { color: '#1B5E20' }]}>CONECTADO</Text>
+                <View style={[styles.statusBadge, { backgroundColor: colors.successContainer }]}>
+                  <ProtoUiIcon name="check-circle" size={16} color={colors.acc} />
+                  <Text style={[styles.statusBadgeText, { color: colors.onSuccessContainer }]}>CONECTADO</Text>
                 </View>
                 <Text style={[styles.phoneLabel, { color: colors.onSurface }]}>
                   {formatPhoneNumber(connectedPhone || phone)}
@@ -370,7 +370,7 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
                 <TouchableOpacity
                   style={[
                     styles.copyBtn,
-                    { backgroundColor: copied ? '#E8F5E9' : colors.surfaceContainerHigh },
+                    { backgroundColor: copied ? colors.successContainer : colors.surfaceContainerHigh },
                   ]}
                   onPress={handleCopyCode}
                   accessibilityRole="button"
@@ -379,12 +379,12 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
                   <ProtoUiIcon
                     name={copied ? 'check' : 'content-copy'}
                     size={18}
-                    color={copied ? '#2E7D32' : colors.primary}
+                    color={copied ? colors.acc : colors.primary}
                   />
                   <Text
                     style={[
                       styles.copyBtnText,
-                      { color: copied ? '#1B5E20' : colors.primary },
+                      { color: copied ? colors.onSuccessContainer : colors.primary },
                     ]}
                   >
                     {copied ? 'Código Copiado!' : 'Copiar Código'}

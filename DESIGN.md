@@ -164,3 +164,17 @@ Sincronizado integralmente com [`Vito-telas-atualizadas.html`](file:///home/andr
 
 - **Divergência temporária com [`mobile/src/theme/tokens.ts`](file:///home/andrevmp/Downloads/vito/mobile/src/theme/tokens.ts) (`craft-sync` pendente):** O código React Native em `mobile/src/theme/tokens.ts` ainda utiliza o Design System anterior (paleta Sage/Paper `#DDE1DF`/`#D2D7D4` com bordas `1px`, fontes `Montserrat` + `Inter` e raios `MD3Shapes` `8/12/16/20/28`). A convergência para o **Vito Design System** (`Geist` + `Geist Mono`, superfícies `#efefef`/`#ffffff`/`#f4f4f4`/`#ececec` e `#000000`/`#0a0a0a`/`#171717`/`#262626`, cards sem borda `22px` e pílulas `999px`) será aplicada no código mobile na próxima execução de `craft-sync`.
 - **Sincronização automatizada pós-Penpot:** Definir se geraremos um manifesto `design-sync.json` no repositório para validar paridade contínua entre os Token Sets do Penpot (`Core`, `Light`, `Dark`) e `mobile/src/theme/tokens.ts`.
+
+---
+
+## 10. Emenda Design System v6 (Plano 08 — `0.2.0` / `0.2.1`)
+
+- **Tokens modularizados:** `mobile/src/theme/tokens.ts` agora é um barrel fino sobre `mobile/src/theme/tokens/` (`palette.ts`, `radii.ts`, `typography.ts`, `spacing.ts`, `elevation.ts`, `index.ts`), com pares `container / on-container` Light/Dark e `Geist` + `Geist Mono` (`tabular-nums`).
+- **Motion unificado (`Reanimated 4` + `Gesture Handler 2`):**
+  - `0` imports de `Animated` de `react-native` e `0` usos de `PanResponder` em `mobile/src/`.
+  - `mobile/src/theme/motion.ts` consolida os 6 springs nomeados (`press`, `snappy`, `suave`, `gesto`, `pop`, `ambiente`) + `motionTiming`.
+  - `mobile/src/theme/useReduceMotion.ts` expõe os 3 modos (`normal` | `reduced` | `instant`).
+- **Primitivos vivos DS v6 (`mobile/src/components/ui/`):** `VitoScreenShell`, `VitoOrgControl` (`segmented` / `underline`), `VitoListRow`, `VitoEmptyState`, `VitoSkeleton`, `VitoSplitButton`, `VitoArea` (*Voltar Preditivo*), `VitoFabMenu` (`+ → ×`), `VitoSelectionToolbar` e `VitoToast` (snackbar inverse com swipe-to-dismiss).
+- **Widget Android Mini Vito (Onda 2.5):** 20 tokens `vito_*` em `values/` e `values-night/`, layout responsivo `4×2` ↔ `4×4` sem sobreposição, troca de lentes (`Hoje · Finanças · Rotinas`) via `ACTION_SET_LENS` + `SharedPreferences` e `VitoOverlayActivity` translúcido.
+- **Web Pública & MCP OAuth (Onda 2.6):** `backend/internal/mcpserver/oauth_handlers.go` e `backend/internal/spaces/{web_styles,host_html}.go` alinhados ao DS v6 (`prefers-color-scheme`, `Geist` + `Geist Mono`, mascote SVG inline e checkboxes M3 ≥ 48 px).
+- **Higiene contínua:** `mobile/scripts/check-mobile-hygiene.mjs` monitora teto ≤ 450 LOC, hex hardcoded em `features/`, `<Modal>` nativos, `PanResponder` e `console.log` (`0` em produção via `mobile/src/utils/logger.ts`).

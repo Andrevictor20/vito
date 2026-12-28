@@ -1,16 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
+import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Header, HeaderRoundButton } from '../../../components/common/Header';
-import { VitoGlassSurface } from '../../../components/glass';
 import { v5Radii } from '../../../theme/tokens';
 import { useTheme } from '../../../context/ThemeContext';
 import { hapticFeedback } from '../../../theme/motion';
@@ -30,15 +20,22 @@ import { FinanceBanksAndCardsSheet } from '../components/sheets/FinanceBanksAndC
 import { AddRecurringBillSheet } from '../components/sheets/AddRecurringBillSheet';
 import { RecurringBillsHubCard } from '../components/overview/RecurringBillsHubCard';
 import { FinanceMonthAndCards } from '../components/dashboard/FinanceMonthAndCards';
-import { MerchantBrandIcon } from '../components/shared/MerchantBrandIcon';
+import {
+  FinanceLensAttentionList,
+  FinanceLensEmptyCard,
+  FinanceLensLatestTransactionsCard,
+  FinanceLensLoadingCard,
+  FinanceLensPulseBlock,
+  FinanceLensQuickChips,
+  type LensAttentionItem,
+} from '../components/lens/FinanceLensSections';
 import {
   createRecurringBill,
   fetchRecurringBills,
   updateRecurringBillStatus,
   type RecurringBillItem,
 } from '../../../services/recurringBillsApi';
-import { EMPTY_FINANCIAL_SUMMARY, formatBRL, normalizeSummary } from '../utils/financeHelpers';
-import { cleanMerchantName, formatCardDisplayName, translateCategoryPtBr } from '../utils/transactionHygiene';
+import { EMPTY_FINANCIAL_SUMMARY, normalizeSummary } from '../utils/financeHelpers';
 import { syncAllUserConnections } from '../services/financeSyncRunner';
 import { useFinanceAutoSync } from '../hooks/useFinanceAutoSync';
 import { mergeLimitsIntoSummary } from '../components/dashboard/FinancePromptChipsBar';
@@ -146,29 +143,18 @@ export const FinanceLensScreen: React.FC = () => {
     bankTotal > 0 || billsTotal > 0 ? bankTotal - billsTotal : summary.safe_to_spend_total || summary.total_balance;
   const connectedCount = Math.max(summary.connected_institutions_count, connections.length);
   const hasConnectedData = connectedCount > 0 || accounts.length > 0 || transactions.length > 0;
-  const mask = (v: number) => (isPrivacyHidden ? 'R$ ••••,••' : formatBRL(v));
-  const dailyPace = Math.max(0, Math.round((summary.month_expenses || 0) / Math.max(1, new Date().getDate())));
+  const dailyPace = Math.max(
+    0,
+    Math.round((summary.month_expenses || 0) / Math.max(1, new Date().getDate())),
+  );
   const flowRatio = Math.min(
     1,
-    Math.max(0, (summary.month_expenses || 0) / Math.max(1, summary.month_income || bankTotal || 1))
+    Math.max(0, (summary.month_expenses || 0) / Math.max(1, summary.month_income || bankTotal || 1)),
   );
   const paceColor = flowRatio >= 0.9 ? colors.red : flowRatio >= 0.7 ? colors.orange : colors.acc;
-  const flowLabels = useMemo(() => {
-    const mons = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
-    const cur = new Date().getMonth();
-    return [mons[(cur + 10) % 12], mons[(cur + 11) % 12], mons[cur]];
-  }, []);
-  const flowIncomeSeries = useMemo(() => {
-    const inc = Math.max(0, summary.month_income || 0);
-    return [Math.round(inc * 0.92), Math.round(inc * 0.96), inc];
-  }, [summary.month_income]);
-  const flowExpenseSeries = useMemo(() => {
-    const exp = Math.max(0, summary.month_expenses || 0);
-    return [Math.round(exp * 0.88), Math.round(exp * 1.05), exp];
-  }, [summary.month_expenses]);
 
-  const attentionItems = useMemo(() => {
-    const list: Array<{ id: string; title: string; cta: string; onPress: () => void }> = [];
+  const attentionItems = useMemo<LensAttentionItem[]>(() => {
+    const list: LensAttentionItem[] = [];
     for (const card of accounts.filter((a) => a.account_type === 'CREDIT' && Math.abs(a.balance) > 0)) {
       const inst = (card.institution_name || '').toLowerCase();
       const matchingBank = accounts
@@ -196,27 +182,7 @@ export const FinanceLensScreen: React.FC = () => {
     return list.slice(0, 2);
   }, [accounts, billsTotal, summary.subscriptions.length]);
 
-  const upcomingItems = useMemo(() => {
-    const cards = accounts
-      .filter((a) => a.account_type === 'CREDIT' && Math.abs(a.balance) > 0 && a.due_day)
-      .map((a) => ({
-        id: `card_${a.id}`,
-        title: formatCardDisplayName(a),
-        meta: `dia ${a.due_day}`,
-        amount: Math.abs(a.balance),
-        icon: 'credit-card' as const,
-      }));
-    const subs = summary.subscriptions.slice(0, 3).map((s, idx) => ({
-      id: `sub_${idx}_${s.merchant_name || 'sub'}`,
-      title: s.merchant_name || 'Assinatura',
-      meta: 'mensal',
-      amount: s.amount || 0,
-      icon: 'autorenew' as const,
-    }));
-    return [...cards, ...subs].slice(0, 4);
-  }, [accounts, summary.subscriptions]);
-
-  const latestFive = useMemo(() => transactions.slice(0, 3), [transactions]);
+  const latestTransactions = useMemo(() => transactions.slice(0, 3), [transactions]);
 
   return (
     <View style={[styles.container, { backgroundColor: 'transparent' }]}>
@@ -267,43 +233,20 @@ export const FinanceLensScreen: React.FC = () => {
         showsVerticalScrollIndicator={false}
       >
         {loading && !hasConnectedData ? (
-          <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.card}>
-            <ActivityIndicator size="small" color={colors.ink} />
-            <Text style={[styles.subText, { color: colors.muted, marginTop: 8 }]}>Carregando finanças...</Text>
-          </VitoGlassSurface>
+          <FinanceLensLoadingCard />
         ) : !hasConnectedData ? (
-          <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.card}>
-            <Text style={[styles.cardTitle, { color: colors.ink }]}>Conecte seus bancos</Text>
-            <Text style={[styles.subText, { color: colors.muted, marginTop: 4 }]}>
-              Sincronize via Pluggy BYOK para acompanhar saldo livre, faturas e alertas em tempo real.
-            </Text>
-            <TouchableOpacity
-              style={[styles.connectBtn, { backgroundColor: colors.ink }]}
-              onPress={() => setConnectModalVisible(true)}
-            >
-              <Text style={[styles.connectBtnText, { color: colors.bg }]}>Conectar banco</Text>
-            </TouchableOpacity>
-          </VitoGlassSurface>
+          <FinanceLensEmptyCard onConnect={() => setConnectModalVisible(true)} />
         ) : (
           <>
-            <View style={styles.pulseBlock}>
-              <Text style={[styles.pulseLabel, { color: colors.muted }]}>Saldo livre estimado</Text>
-              <Text style={[styles.pulseValue, { color: colors.ink }]}>{mask(freeBalance)}</Text>
-              <Text style={[styles.pulseComp, { color: colors.muted }]}>
-                {isPrivacyHidden
-                  ? 'Valores ocultos'
-                  : `Em conta ${formatBRL(bankTotal)} - Faturas ${formatBRL(billsTotal)}`}
-              </Text>
-              <View style={[styles.pacePill, { backgroundColor: colors.btn, borderColor: colors.line }]}>
-                <View style={[styles.paceDot, { backgroundColor: paceColor }]} />
-                <Text style={[styles.paceText, { color: colors.ink }]}>
-                  {isPrivacyHidden ? 'Ritmo diário protegido' : `Ritmo de ${formatBRL(dailyPace)}/dia`}
-                </Text>
-              </View>
-              <View style={[styles.progressTrack, { backgroundColor: colors.btn }]}>
-                <View style={[styles.progressFill, { width: `${Math.max(6, Math.round(flowRatio * 100))}%`, backgroundColor: paceColor }]} />
-              </View>
-            </View>
+            <FinanceLensPulseBlock
+              freeBalance={freeBalance}
+              bankTotal={bankTotal}
+              billsTotal={billsTotal}
+              dailyPace={dailyPace}
+              flowRatio={flowRatio}
+              paceColor={paceColor}
+              isPrivacyHidden={isPrivacyHidden}
+            />
 
             <FinanceMonthAndCards
               summary={summary}
@@ -326,84 +269,20 @@ export const FinanceLensScreen: React.FC = () => {
               }}
             />
 
-            {attentionItems.length > 0 && (
-              <View style={styles.sectionGap}>
-                {attentionItems.map((item) => (
-                  <VitoGlassSurface key={item.id} variant="card" borderRadius={v5Radii.card} style={styles.attentionRow}>
-                    <ProtoUiIcon name="warning-amber" size={20} color={colors.orange} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.attentionLabel, { color: colors.ink }]}>Atenção agora</Text>
-                      <Text style={[styles.attentionTitle, { color: colors.muted }]} numberOfLines={2}>
-                        {item.title}
-                      </Text>
-                    </View>
-                    <TouchableOpacity
-                      style={[styles.ctaChip, { borderColor: colors.line, backgroundColor: colors.btn }]}
-                      onPress={item.onPress}
-                    >
-                      <Text style={[styles.ctaChipText, { color: colors.ink }]}>{item.cta}</Text>
-                    </TouchableOpacity>
-                  </VitoGlassSurface>
-                ))}
-              </View>
-            )}
+            <FinanceLensAttentionList items={attentionItems} />
 
-            <VitoGlassSurface variant="card" borderRadius={v5Radii.card} style={styles.card}>
-              <View style={styles.cardHeaderRow}>
-                <Text style={[styles.cardTitle, { color: colors.ink }]}>Últimos lançamentos</Text>
-                <TouchableOpacity onPress={() => setSubScreenKey('ext')}>
-                  <Text style={[styles.linkText, { color: colors.muted }]}>Ver extrato ›</Text>
-                </TouchableOpacity>
-              </View>
-              {latestFive.map((tx) => {
-                const merchant = cleanMerchantName(tx.clean_merchant_name || tx.description);
-                const cat = translateCategoryPtBr(tx.category);
-                const isDebit = tx.transaction_type === 'DEBIT' || tx.amount < 0;
-                return (
-                  <TouchableOpacity
-                    key={tx.id}
-                    style={[styles.listRow, { borderTopColor: colors.line }]}
-                    onPress={() => setSelectedTx(tx)}
-                  >
-                    <MerchantBrandIcon name={merchant} category={cat} size={34} />
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text style={[styles.listTitle, { color: colors.ink }]} numberOfLines={1}>
-                        {merchant} · <Text style={{ color: colors.muted, fontWeight: '400' }}>{cat}</Text>
-                      </Text>
-                    </View>
-                    <Text style={[styles.listAmount, { color: isDebit ? colors.ink : colors.acc }]}>
-                      {isPrivacyHidden ? '••••' : `${isDebit ? '-' : '+'}${formatBRL(Math.abs(tx.amount))}`}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-              {latestFive.length === 0 && (
-                <Text style={[styles.subText, { color: colors.muted, paddingVertical: 8 }]}>
-                  Nenhum lançamento recente.
-                </Text>
-              )}
-            </VitoGlassSurface>
+            <FinanceLensLatestTransactionsCard
+              transactions={latestTransactions}
+              isPrivacyHidden={isPrivacyHidden}
+              onViewStatement={() => setSubScreenKey('ext')}
+              onSelectTransaction={setSelectedTx}
+            />
 
-            <View style={styles.chipsRow}>
-              <TouchableOpacity
-                style={[styles.quickChip, { backgroundColor: colors.surf, borderColor: colors.line }]}
-                onPress={() => setCanIBuyVisible(true)}
-              >
-                <Text style={[styles.quickChipText, { color: colors.ink }]}>Posso comprar?</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.quickChip, { backgroundColor: colors.surf, borderColor: colors.line }]}
-                onPress={() => sendPromptToVito('@financas Faça o resumo do meu mês')}
-              >
-                <Text style={[styles.quickChipText, { color: colors.ink }]}>Resumo do mês</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.quickChip, { backgroundColor: colors.surf, borderColor: colors.line }]}
-                onPress={() => setBanksSheetVisible(true)}
-              >
-                <Text style={[styles.quickChipText, { color: colors.ink }]}>Cartões</Text>
-              </TouchableOpacity>
-            </View>
+            <FinanceLensQuickChips
+              onOpenCanIBuy={() => setCanIBuyVisible(true)}
+              onAskSummary={() => sendPromptToVito('@financas Faça o resumo do meu mês')}
+              onOpenCards={() => setBanksSheetVisible(true)}
+            />
           </>
         )}
       </ScrollView>
@@ -474,73 +353,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   bankPillText: { fontSize: 13, fontWeight: '600' },
-  pulseBlock: { paddingHorizontal: 4, paddingVertical: 6, gap: 4 },
-  pulseLabel: { fontSize: 13, fontWeight: '500' },
-  pulseValue: { fontSize: 38, fontWeight: '700', letterSpacing: -1 },
-  pulseComp: { fontSize: 13 },
-  pacePill: {
-    alignSelf: 'flex-start',
-    marginTop: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: v5Radii.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  paceDot: { width: 7, height: 7, borderRadius: 4 },
-  paceText: { fontSize: 12, fontWeight: '600' },
-  progressTrack: {
-    height: 7,
-    borderRadius: 4,
-    overflow: 'hidden',
-    marginTop: 8,
-  },
-  progressFill: {
-    height: '100%',
-    borderRadius: 4,
-  },
-  sectionGap: { gap: 10 },
-  attentionRow: { padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  attentionLabel: { fontSize: 13, fontWeight: '700' },
-  attentionTitle: { fontSize: 12, marginTop: 2 },
-  ctaChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: v5Radii.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  ctaChipText: { fontSize: 12, fontWeight: '600' },
-  card: { padding: 14 },
-  cardHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
-  cardTitle: { fontSize: 15, fontWeight: '700' },
-  linkText: { fontSize: 12, fontWeight: '600' },
-  listRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  txDot: { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  listTitle: { flex: 1, fontSize: 14, fontWeight: '600' },
-  listAmount: { fontSize: 14, fontWeight: '600' },
-  subText: { fontSize: 13, lineHeight: 18 },
-  connectBtn: {
-    marginTop: 12,
-    height: 44,
-    borderRadius: v5Radii.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  connectBtnText: { fontSize: 14, fontWeight: '600' },
-  chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: 2 },
-  quickChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: v5Radii.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  quickChipText: { fontSize: 13, fontWeight: '600' },
 });

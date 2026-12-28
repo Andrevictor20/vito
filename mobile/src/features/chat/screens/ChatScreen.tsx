@@ -1,10 +1,7 @@
-import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import React, { forwardRef, useImperativeHandle, useRef, useState } from 'react';
 import {
-  Alert,
   FlatList,
-  Keyboard,
   KeyboardAvoidingView,
-  KeyboardEvent,
   Modal,
   Platform,
   Text,
@@ -12,8 +9,8 @@ import {
 } from 'react-native';
 import { ScrollToBottomFab } from '../components/ScrollToBottomFab';
 import { ChatAttachmentSheet } from '../components/ChatAttachmentSheet';
-import { buildPromptWithConnectors } from '../utils/chatConnectorMention';
 import { useChatAttachmentsAndConnectors } from '../hooks/useChatAttachmentsAndConnectors';
+import { useChatScreenController } from '../hooks/useChatScreenController';
 import { ChatEmptyWelcome } from '../components/ChatEmptyWelcome';
 import { ChatHistoryDrawer } from '../components/ChatHistoryDrawer';
 import { ArtifactsLibraryModal } from '../components/ArtifactsLibraryModal';
@@ -35,12 +32,7 @@ import { useChatModelSelection } from '../hooks/useChatModelSelection';
 import { useHomeAttention } from '../hooks/useHomeAttention';
 import { navigateToAiProviders, navigateToIntegrations } from '../../../navigation/navigationRef';
 import { VitoVoiceOverlay } from '../overlay/VitoVoiceOverlay';
-import { LiveVoiceSession, startChatDictationSession } from '../overlay/liveVoiceSession';
-import { SafeAudioRecorder } from '../services/audioRecorder';
-import { pagerSwipeLockBus } from '../../../services/dataSync';
-import type { ChatMessage, TimeSlot } from '../../../types';
 import { pickWelcomeGreeting } from '../utils/chatGreetings';
-import { resolveKeyboardHeight } from '../../../utils/device/keyboardHeight';
 import { useResponsiveLayout } from '../../../utils/device/responsiveLayout';
 import { getDeviceTierProfile } from '../../../utils/device/deviceTier';
 import { styles } from './ChatScreen.styles';
@@ -118,26 +110,48 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
     const [mascotStudioVisible, setMascotStudioVisible] = useState(false);
     const [thinkMore, setThinkMore] = useState(false);
     const [actionsSheetVisible, setActionsSheetVisible] = useState(false);
-    const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
     const pendingActionsState = useChatPendingActionsState(user?.id);
     const homeAttention = useHomeAttention(user?.id);
-    const [isRecording, setIsRecording] = useState(false);
     const [isVoiceModeActive, setIsVoiceModeActive] = useState(false);
-    const [keyboardHeight, setKeyboardHeight] = useState(0);
-    const [deckGestureActive, setDeckGestureActive] = useState(false);
     const [showScrollBottomBtn, setShowScrollBottomBtn] = useState(false);
     const { playingMessageId, togglePlayAudio } = useChatAudioPlayback();
 
-    useEffect(() => {
-      return pagerSwipeLockBus.subscribe((locked) => {
-        setDeckGestureActive(locked);
-      });
-    }, []);
-
     const flatListRef = useRef<FlatList>(null);
     const inputRef = useRef<ChatInputDockRef>(null);
-    const keyboardOpenRef = useRef(false);
-    const keyboardHeightRef = useRef(0);
+
+    const {
+      isKeyboardOpen,
+      keyboardHeight,
+      deckGestureActive,
+      isRecording,
+      activeFile,
+      activeImageUri,
+      handleSend,
+      handleQuickPrompt,
+      handleEditMessage,
+      handleSelectSlot,
+      handleToggleRecording,
+      handleLiveDictation,
+      handleCancelRecording,
+    } = useChatScreenController({
+      messagesLength: messages.length,
+      loading,
+      thinkMore,
+      pickedAttachment,
+      selectedImageUri,
+      selectedImageBase64,
+      selectedImageMime,
+      activeConnectors,
+      clearActiveConnectors,
+      clearAttachments,
+      sendMessage,
+      sendImage,
+      sendAudio,
+      onKeyboardStateChange,
+      onLoadingStateChange,
+      flatListRef,
+      inputRef,
+    });
 
     const welcomeGreeting = React.useMemo(
       () => pickWelcomeGreeting(firstName, new Date().getHours()),
@@ -179,155 +193,6 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
       }),
       [startNewConversation, sendMessage, setRoutineContext, appendAssistantMessage]
     );
-
-    useEffect(() => {
-      onLoadingStateChange?.(loading);
-    }, [loading, onLoadingStateChange]);
-
-    useEffect(() => {
-      const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-      const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-
-      const onShow = (e: KeyboardEvent) => {
-        const h = e?.endCoordinates?.height || 0;
-        const resolved = resolveKeyboardHeight(
-          keyboardHeightRef.current,
-          keyboardOpenRef.current,
-          h
-        );
-        if (resolved === null) return;
-        keyboardHeightRef.current = resolved;
-        keyboardOpenRef.current = true;
-        setKeyboardHeight(resolved);
-        setIsKeyboardOpen(true);
-        onKeyboardStateChange?.(true);
-        setTimeout(() => {
-          flatListRef.current?.scrollToEnd({ animated: true });
-        }, 60);
-      };
-
-      const onHide = () => {
-        keyboardHeightRef.current = 0;
-        keyboardOpenRef.current = false;
-        setKeyboardHeight(0);
-        setIsKeyboardOpen(false);
-        onKeyboardStateChange?.(false);
-      };
-
-      const subShow = Keyboard.addListener(showEvent, onShow);
-      const subHide = Keyboard.addListener(hideEvent, onHide);
-      return () => {
-        subShow.remove();
-        subHide.remove();
-      };
-    }, [onKeyboardStateChange]);
-
-    useEffect(() => {
-      setTimeout(() => {
-        flatListRef.current?.scrollToEnd({ animated: true });
-      }, 120);
-    }, [messages.length, loading]);
-
-    const activeFile = pickedAttachment?.kind === 'file' ? pickedAttachment : null;
-    const activeImageUri = pickedAttachment?.kind === 'file' ? null : (pickedAttachment?.uri ?? selectedImageUri);
-    const activeImageBase64 = pickedAttachment?.kind === 'file' ? null : (pickedAttachment?.base64 ?? selectedImageBase64);
-    const activeImageMime = pickedAttachment?.kind === 'file' ? null : (pickedAttachment?.mime ?? selectedImageMime);
-
-    const handleSend = (text: string) => {
-      const hasAttachment = Boolean(activeImageUri || activeFile);
-      if ((!text.trim() && !hasAttachment) || loading) return;
-
-      const finalPrompt = buildPromptWithConnectors(text, activeConnectors);
-      if (activeConnectors.length > 0) clearActiveConnectors();
-
-      if (activeFile) {
-        const target = activeFile;
-        clearAttachments();
-        void sendImage(
-          target.uri,
-          finalPrompt || undefined,
-          target.base64 || undefined,
-          target.mime || undefined,
-          target.name || 'documento',
-          'file'
-        );
-      } else if (activeImageUri) {
-        const uri = activeImageUri;
-        const b64 = activeImageBase64 || undefined;
-        const mime = activeImageMime || undefined;
-        clearAttachments();
-        void sendImage(uri, finalPrompt || undefined, b64, mime, undefined, 'image');
-      } else {
-        void sendMessage(finalPrompt, undefined, undefined, thinkMore ? 'high' : undefined);
-      }
-      requestAnimationFrame(() => inputRef.current?.focus());
-    };
-
-    const handleQuickPrompt = (prompt: string) => {
-      if (loading) return;
-      void sendMessage(prompt);
-    };
-
-    const handleEditMessage = (text: string) => {
-      inputRef.current?.setDraft(text);
-      setTimeout(() => {
-        flatListRef.current?.scrollToEnd({ animated: true });
-      }, 100);
-    };
-
-    const handleSelectSlot = (slot: TimeSlot, msg: ChatMessage) => {
-      if (loading) return;
-      const title = msg.event?.title || msg.conflict?.conflicting_title;
-      if (title) {
-        void sendMessage(`Reagendar "${title}" para ${slot.label}`);
-      } else {
-        void sendMessage(`Reagendar compromisso para ${slot.label}`);
-      }
-    };
-
-    const dictationRef = useRef<LiveVoiceSession | null>(null);
-    const handleToggleRecording = async () => {
-      if (dictationRef.current) { dictationRef.current.close(); dictationRef.current = null; setIsRecording(false); return; }
-      if (loading) return;
-      if (!isRecording) {
-        if (!SafeAudioRecorder.isAudioSupported()) {
-          Alert.alert('Gravação de Áudio', 'O módulo de gravação de áudio nativo não está disponível neste ambiente.');
-          return;
-        }
-        const granted = await SafeAudioRecorder.requestPermissions();
-        if (!granted) {
-          Alert.alert('Microfone Necessário', 'Por favor, conceda permissão de microfone para enviar mensagens de voz ao Vito.');
-          return;
-        }
-        const started = await SafeAudioRecorder.startRecording();
-        if (started) setIsRecording(true);
-        else Alert.alert('Gravação', 'Não foi possível iniciar a gravação de áudio no momento.');
-      } else {
-        setIsRecording(false);
-        const result = await SafeAudioRecorder.stopRecording();
-        if (result?.uri) await sendAudio(result.uri);
-      }
-    };
-
-    const handleLiveDictation = async () => {
-      if (loading || isRecording) return;
-      if (!(await SafeAudioRecorder.requestPermissions())) return;
-      const started = startChatDictationSession(
-        (txt, isFinal) => { if (isFinal) inputRef.current?.insertTranscript(txt); },
-        () => { dictationRef.current = null; setIsRecording(false); },
-      );
-      if (started) { dictationRef.current = started; setIsRecording(true); }
-    };
-
-    const handleCancelRecording = async () => {
-      if (!isRecording) return;
-      setIsRecording(false);
-      try {
-        await SafeAudioRecorder.stopRecording();
-      } catch {
-        // ignore
-      }
-    };
 
     return (
       <KeyboardAvoidingView
@@ -442,7 +307,7 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
             onPressAttach={() => setAttachSheetVisible(true)}
             selectedImageUri={activeImageUri}
             onClearImage={clearAttachments}
-            selectedFile={activeFile ? { name: activeFile.name || 'documento', mime: activeFile.mime } : null}
+            selectedFile={activeFile ? { name: activeFile.name || 'documento', mime: activeFile.mime ?? undefined } : null}
             onClearFile={clearAttachments}
             connectors={connectors}
             activeConnectors={activeConnectors}

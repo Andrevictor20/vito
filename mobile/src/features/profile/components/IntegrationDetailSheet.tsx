@@ -98,7 +98,7 @@ export const IntegrationDetailSheet: React.FC<IntegrationDetailSheetProps> = ({
                       ds.statusDot,
                       {
                         backgroundColor: activeApp.connected
-                          ? colors.accents?.emerald || '#10b981'
+                          ? colors.accents.emerald
                           : colors.muted,
                       },
                     ]}
@@ -108,7 +108,7 @@ export const IntegrationDetailSheet: React.FC<IntegrationDetailSheetProps> = ({
                       ds.statusBadgeText,
                       {
                         color: activeApp.connected
-                          ? colors.accents?.emerald || '#10b981'
+                          ? colors.accents.emerald
                           : colors.muted,
                       },
                     ]}
@@ -183,7 +183,7 @@ export const IntegrationDetailSheet: React.FC<IntegrationDetailSheetProps> = ({
                             <View
                               style={[
                                 ds.statusDot,
-                                { backgroundColor: colors.accents?.emerald || '#10b981' },
+                                { backgroundColor: colors.accents.emerald },
                               ]}
                             />
                             <Text style={[ds.accountSub, { color: colors.muted }]} numberOfLines={1}>

@@ -27,9 +27,8 @@ type CognitiveRuntimeConfig struct {
 	PendingSvc             *tasks.PendingService
 	ReminderWorker         *calendar.ReminderWorker
 	TodoReminderWorker     *tasks.TodoReminderWorker
-	PendingNudgeWorker     *tasks.PendingNudgeWorker
-	ExecutiveSummaryWorker *service.ExecutiveSummaryWorker
-	TriggerWorker          *bots.TriggerWorker
+	PendingNudgeWorker    *tasks.PendingNudgeWorker
+	TriggerWorker         *bots.TriggerWorker
 	MorningBriefingWorker  *service.MorningBriefingWorker
 	BehavioralWorker       *service.BehavioralWorker
 	AgentSys               *AgentSubsystem
@@ -107,12 +106,6 @@ func wireCognitiveRuntime(c CognitiveRuntimeConfig) CognitiveRuntimeResult {
 			c.PendingNudgeWorker.SetAttentionBudget(budgetSvc)
 		}
 		proactiveIntel := service.NewProactiveIntelService(c.DB)
-		correlator := service.NewCrossChannelCorrelator()
-		if c.ExecutiveSummaryWorker != nil {
-			c.ExecutiveSummaryWorker.SetAttentionBudget(budgetSvc)
-			c.ExecutiveSummaryWorker.SetProactiveIntel(proactiveIntel)
-			c.ExecutiveSummaryWorker.SetCorrelator(correlator)
-		}
 		if c.TriggerWorker != nil {
 			c.TriggerWorker.SetAttentionBudget(budgetSvc)
 		}

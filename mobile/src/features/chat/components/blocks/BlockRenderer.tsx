@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { RoutineContractCard } from '../../../bots/components/RoutineContractCard';
+import { useTheme } from '../../../../context/ThemeContext';
 
 export type UIBlockType =
   | 'action_proposal'
@@ -57,6 +58,7 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({
   isPrivacyHidden = false,
   onAction,
 }) => {
+  const { colors } = useTheme();
   const isPending = block.status === 'pending';
   const title = block.data.title ?? 'Ação pendente';
   const subtitle =
@@ -96,30 +98,48 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({
   }
 
   return (
-    <View style={[styles.card, compact && styles.cardCompact]} testID={`uiblock-${block.id}`}>
+    <View
+      style={[
+        styles.card,
+        compact && styles.cardCompact,
+        { backgroundColor: colors.bg, borderColor: colors.line },
+      ]}
+      testID={`uiblock-${block.id}`}
+    >
       <View style={styles.headerRow}>
-        <Text style={[styles.title, compact && styles.titleCompact]} numberOfLines={compact ? 1 : 2}>
+        <Text
+          style={[styles.title, compact && styles.titleCompact, { color: colors.ink }]}
+          numberOfLines={compact ? 1 : 2}
+        >
           {title}
         </Text>
         {!isPending && (
-          <Text style={styles.statusTag}>
+          <Text style={[styles.statusTag, { color: colors.muted, borderColor: colors.line }]}>
             {block.status === 'completed' ? 'Concluído' : block.status === 'dismissed' ? 'Dispensado' : block.status}
           </Text>
         )}
       </View>
 
       {subtitle ? (
-        <Text style={[styles.subtitle, compact && styles.subtitleCompact]} numberOfLines={compact ? 1 : 3}>
+        <Text
+          style={[styles.subtitle, compact && styles.subtitleCompact, { color: colors.muted }]}
+          numberOfLines={compact ? 1 : 3}
+        >
           {subtitle}
         </Text>
       ) : null}
 
       {compact && block.block_type === 'finance_chart' && isPrivacyHidden ? (
-        <Text style={[styles.subtitle, styles.subtitleCompact]}>Modo privacidade · valores ocultos</Text>
+        <Text style={[styles.subtitle, compact && styles.subtitleCompact, { color: colors.muted }]}>
+          Modo privacidade · valores ocultos
+        </Text>
       ) : null}
 
       {compact && block.block_type === 'schedule_summary' && block.data.summary_text ? (
-        <Text style={[styles.subtitle, styles.subtitleCompact]} numberOfLines={2}>
+        <Text
+          style={[styles.subtitle, compact && styles.subtitleCompact, { color: colors.muted }]}
+          numberOfLines={2}
+        >
           {block.data.summary_text}
         </Text>
       ) : null}
@@ -129,18 +149,18 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({
           {block.data.options.map((opt) => (
             <TouchableOpacity
               key={opt.id}
-              style={styles.secondaryPill}
+              style={[styles.secondaryPill, { backgroundColor: colors.bg, borderColor: colors.line }]}
               onPress={() => handlePress('select', opt.id)}
               accessibilityRole="button"
             >
-              <Text style={styles.secondaryPillText}>{opt.label}</Text>
+              <Text style={[styles.secondaryPillText, { color: colors.ink }]}>{opt.label}</Text>
             </TouchableOpacity>
           ))}
         </View>
       ) : null}
 
       {block.block_type === 'finance_simulation' ? (
-        <Text style={[styles.subtitle, compact && styles.subtitleCompact]}>
+        <Text style={[styles.subtitle, compact && styles.subtitleCompact, { color: colors.muted }]}>
           {isPrivacyHidden
             ? block.data.masked_value ?? 'Disponível hoje → Depois (valores ocultos)'
             : `${block.data.before_label ?? 'Antes'} → ${block.data.after_label ?? 'Depois'}`}
@@ -149,16 +169,16 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({
 
       {block.block_type === 'finance_edited' ? (
         <View style={styles.actionsRow}>
-          <Text style={[styles.subtitle, compact && styles.subtitleCompact]}>
+          <Text style={[styles.subtitle, compact && styles.subtitleCompact, { color: colors.muted }]}>
             ✓ Editado{block.data.before_label && block.data.after_label ? `: ${block.data.before_label} → ${block.data.after_label}` : ''}
           </Text>
           {isPending ? (
             <TouchableOpacity
-              style={styles.secondaryPill}
+              style={[styles.secondaryPill, { backgroundColor: colors.bg, borderColor: colors.line }]}
               onPress={() => handlePress('dismiss')}
               accessibilityRole="button"
             >
-              <Text style={styles.secondaryPillText}>Desfazer</Text>
+              <Text style={[styles.secondaryPillText, { color: colors.ink }]}>Desfazer</Text>
             </TouchableOpacity>
           ) : null}
         </View>
@@ -167,18 +187,22 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({
       {isPending && block.block_type !== 'choice_prompt' && block.block_type !== 'finance_edited' ? (
         <View style={styles.actionsRow}>
           <TouchableOpacity
-            style={styles.primaryPill}
+            style={[styles.primaryPill, { backgroundColor: colors.ink }]}
             onPress={() => handlePress('approve')}
             accessibilityRole="button"
           >
-            <Text style={styles.primaryPillText}>{block.data.primary_label ?? 'Aprovar'}</Text>
+            <Text style={[styles.primaryPillText, { color: colors.bg }]}>
+              {block.data.primary_label ?? 'Aprovar'}
+            </Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={styles.secondaryPill}
+            style={[styles.secondaryPill, { backgroundColor: colors.bg, borderColor: colors.line }]}
             onPress={() => handlePress('dismiss')}
             accessibilityRole="button"
           >
-            <Text style={styles.secondaryPillText}>{block.data.secondary_label ?? 'Cancelar'}</Text>
+            <Text style={[styles.secondaryPillText, { color: colors.ink }]}>
+              {block.data.secondary_label ?? 'Cancelar'}
+            </Text>
           </TouchableOpacity>
         </View>
       ) : null}
@@ -190,8 +214,6 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#EBEBEB',
-    backgroundColor: '#FFFFFF',
     padding: 14,
     gap: 8,
   },
@@ -210,7 +232,6 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14,
     fontWeight: '600',
-    color: '#0A0A0A',
   },
   titleCompact: {
     fontSize: 13,
@@ -218,7 +239,6 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 13,
     lineHeight: 18,
-    color: '#525252',
   },
   subtitleCompact: {
     fontSize: 12,
@@ -227,9 +247,7 @@ const styles = StyleSheet.create({
   statusTag: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#525252',
     borderWidth: 1,
-    borderColor: '#EBEBEB',
     borderRadius: 999,
     paddingHorizontal: 8,
     paddingVertical: 2,
@@ -241,26 +259,21 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   primaryPill: {
-    backgroundColor: '#0A0A0A',
     borderRadius: 999,
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
   primaryPillText: {
-    color: '#FFFFFF',
     fontSize: 12,
     fontWeight: '600',
   },
   secondaryPill: {
-    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#EBEBEB',
     borderRadius: 999,
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
   secondaryPillText: {
-    color: '#0A0A0A',
     fontSize: 12,
     fontWeight: '500',
   },

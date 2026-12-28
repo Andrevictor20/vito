@@ -182,7 +182,23 @@ export const springs = {
     stiffness: 260,
     mass: 0.85,
   },
+  // ── Plano 08 (v6) — 6 Springs Nomeados (calibrar em device real) ──────────
+  press: { stiffness: 520, damping: 26, mass: 0.8 },
+  snappy: { stiffness: 420, damping: 30, mass: 1 },
+  suave: { stiffness: 270, damping: 28, mass: 1 },
+  gesto: { stiffness: 340, damping: 30, mass: 1 },
+  pop: { stiffness: 400, damping: 17, mass: 0.9 },
+  ambiente: { durationMs: 4600 },
 };
+
+export const motionTiming = {
+  pressDownMs: 90,
+  staggerMs: 38,
+  staggerCapMs: 280,
+  countUpMs: 720,
+  exitRatio: 0.65,
+  reducedFadeMs: 120,
+} as const;
 
 export const hapticFeedback = {
   light: async () => {
