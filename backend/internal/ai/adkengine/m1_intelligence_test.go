@@ -229,24 +229,24 @@ func TestMLY13_AuditedPromptsContainAntiGuessRules(t *testing.T) {
 	}
 }
 
-func TestMLY09_MiniLayaEffortClassifierIntegration(t *testing.T) {
+func TestMLY09_SensoV4EffortClassifierIntegration(t *testing.T) {
 	binPath := filepath.Join("..", "..", "..", "configs", "models", "vito_minilaya.bin")
 	eng, err := minilaya.LoadFromFile(binPath)
 	if err != nil {
 		t.Fatalf("load minilaya: %v", err)
 	}
-	clf := adkengine.NewMiniLayaEffortClassifier(eng)
+	clf := adkengine.NewSensoV4EffortClassifier(eng)
 	adkengine.SetEffortClassifier(clf)
 	defer adkengine.SetEffortClassifier(nil)
 
 	decSimple := adkengine.ClassifyTurnEffort("Bom dia Vito, tudo bem por aí?", "app_mobile", "auto")
-	if decSimple.Source != "minilaya" || decSimple.ThinkingBudget != 0 {
-		t.Errorf("esperava minilaya off/0 para saudação, obteve %+v", decSimple)
+	if decSimple.Source != "senso_v4" || decSimple.ThinkingBudget != 0 {
+		t.Errorf("esperava senso_v4 off/0 para saudação, obteve %+v", decSimple)
 	}
 
 	decMulti := adkengine.ClassifyTurnEffort("Analise minha agenda, meus gastos no cartão e minhas mensagens do whatsapp", "app_mobile", "auto")
-	if decMulti.Source != "minilaya" || !decMulti.PreferReasoningModel || decMulti.ThinkingBudget < 1024 {
-		t.Errorf("esperava minilaya reasoning >= 1024 para multi-etapa, obteve %+v", decMulti)
+	if decMulti.Source != "senso_v4" || !decMulti.PreferReasoningModel || decMulti.ThinkingBudget < 1024 {
+		t.Errorf("esperava senso_v4 reasoning >= 1024 para multi-etapa, obteve %+v", decMulti)
 	}
 }
 

@@ -114,6 +114,9 @@ func inferRuleBasedIntent(lower string) TurnIntent {
 			break
 		}
 	}
+	// Nota: inferRelevantToolsets retorna pares do mesmo domínio (ex.: Calendar+MeetingBooking)
+	// e 3 toolsets padrão quando nenhum domínio é detectado; por isso a detecção de multi-step
+	// usa countMentionedDomains (>= 2) e conectores explícitos.
 	if domains >= 2 || hasConnector {
 		return IntentMultiStep
 	}

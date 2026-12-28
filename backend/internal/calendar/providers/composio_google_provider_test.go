@@ -1,0 +1,118 @@
+package providers_test
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/andrevmp/vito/backend/internal/calendar/providers"
+	"github.com/andrevmp/vito/backend/internal/domain"
+	"github.com/andrevmp/vito/backend/internal/integrations/composio"
+)
+
+func TestComposioCalendarProvider_CRUD(t *testing.T) {
+	var seenPaths []string
+	var seenAPIKey string
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seenAPIKey = r.Header.Get("x-api-key")
+		seenPaths = append(seenPaths, r.URL.Path)
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/GOOGLECALENDAR_EVENTS_LIST"):
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": map[string]any{
+					"nextSyncToken": "sync-tok-1",
+					"items": []map[string]any{
+						{
+							"id":      "evt-1",
+							"summary": "Reunião semanal",
+							"start":   map[string]any{"dateTime": "2026-12-29T14:00:00Z"},
+							"end":     map[string]any{"dateTime": "2026-12-29T15:00:00Z"},
+							"status":  "confirmed",
+						},
+					},
+				},
+			})
+		case strings.HasSuffix(r.URL.Path, "/GOOGLECALENDAR_CREATE_EVENT"):
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": map[string]any{
+					"id":          "evt-2",
+					"summary":     "Call produto",
+					"hangoutLink": "https://meet.google.com/abc-defg-hij",
+					"htmlLink":    "https://calendar.google.com/event?eid=2",
+				},
+			})
+		case strings.HasSuffix(r.URL.Path, "/GOOGLECALENDAR_PATCH_EVENT"):
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": map[string]any{
+					"id":      "evt-2",
+					"summary": "Call produto atualizada",
+				},
+			})
+		case strings.HasSuffix(r.URL.Path, "/GOOGLECALENDAR_DELETE_EVENT"):
+			_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"deleted": true}})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	client := composio.NewClient("test-composio-key", srv.Client())
+	client.SetBaseURL(srv.URL)
+	prov := providers.NewComposioCalendarProvider(client)
+
+	if prov.Name() != "composio_googlecalendar" {
+		t.Fatalf("nome inesperado: %s", prov.Name())
+	}
+
+	creds := `{"user_id":"u-1","connected_account_id":"ca-1"}`
+	ctx := context.Background()
+	from := time.Date(2026, 12, 28, 0, 0, 0, 0, time.UTC)
+	to := from.Add(48 * time.Hour)
+
+	res, err := prov.FetchEvents(ctx, creds, "primary", "", from, to)
+	if err != nil {
+		t.Fatalf("FetchEvents falhou: %v", err)
+	}
+	if len(res.Items) != 1 || res.Items[0].ExternalID != "evt-1" || res.NewSyncToken != "sync-tok-1" {
+		t.Fatalf("resultado inesperado de FetchEvents: %+v", res)
+	}
+
+	created, err := prov.CreateEvent(ctx, creds, "primary", &domain.Event{
+		ID:       "local-1",
+		Title:    "Call produto",
+		StartAt:  from,
+		EndAt:    from.Add(time.Hour),
+		Location: "Google Meet",
+	})
+	if err != nil {
+		t.Fatalf("CreateEvent falhou: %v", err)
+	}
+	if created.ExternalID != "evt-2" || !strings.Contains(created.Location, "meet.google.com") {
+		t.Fatalf("resultado inesperado de CreateEvent: %+v", created)
+	}
+
+	updated, err := prov.UpdateEvent(ctx, creds, "primary", "evt-2", &domain.Event{Title: "Call produto atualizada"})
+	if err != nil {
+		t.Fatalf("UpdateEvent falhou: %v", err)
+	}
+	if updated.Title != "Call produto atualizada" {
+		t.Fatalf("resultado inesperado de UpdateEvent: %+v", updated)
+	}
+
+	if err := prov.DeleteEvent(ctx, creds, "primary", "evt-2"); err != nil {
+		t.Fatalf("DeleteEvent falhou: %v", err)
+	}
+
+	if seenAPIKey != "test-composio-key" {
+		t.Fatalf("esperava header x-api-key, obteve %q", seenAPIKey)
+	}
+	if len(seenPaths) != 4 {
+		t.Fatalf("esperava 4 chamadas REST v3, obteve %d: %v", len(seenPaths), seenPaths)
+	}
+}

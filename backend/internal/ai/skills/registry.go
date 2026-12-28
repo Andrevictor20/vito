@@ -230,5 +230,77 @@ func builtinSkills() []Skill {
 				"tools_v3": "finance_get_future_commitments, finance_best_card_today, finance_set_card_prefs, finance_mark_transaction_owner, finance_queue_expense, finance_resolve_review, finance_edit_transaction, finance_upsert_budget_alert, finance_manage_goal, finance_get_retrospective.",
 			},
 		},
+		{
+			Toolkit:   "googlemeet",
+			Category:  "meetings",
+			Native:    false,
+			L1Summary: "reuniões em vídeo, links e participantes no Google Meet; NÃO usar para agenda sem vídeo (use googlecalendar).",
+			L2Doc: `# Google Meet Skill (L2)
+- Use para listar reuniões, obter links de chamada e conferir participantes.
+- Para criar eventos com horário, prefira googlecalendar com conferência Meet.`,
+		},
+		{
+			Toolkit:   "circleback_mcp",
+			Category:  "meetings",
+			Native:    false,
+			L1Summary: "gravações, atas, transcrições e action items de reuniões via Circleback.",
+			L2Doc: `# Circleback Skill (L2)
+- Busque reuniões recentes por título, data ou participante.
+- Extraia apenas decisões, pendências e trechos relevantes da transcrição.`,
+		},
+		{
+			Toolkit:   "fathom",
+			Category:  "meetings",
+			Native:    false,
+			L1Summary: "resumos, gravações e transcrições de calls no Fathom.",
+			L2Doc: `# Fathom Skill (L2)
+- Consulte reuniões gravadas para recuperar resumos, action items e decisões.
+- Evite despejar transcrições inteiras; sintetize em tópicos objetivos.`,
+		},
+		{
+			Toolkit:   "zoom",
+			Category:  "meetings",
+			Native:    false,
+			L1Summary: "reuniões, links de acesso e gravações no Zoom.",
+			L2Doc: `# Zoom Skill (L2)
+- Use para listar reuniões agendadas, consultar gravações ou criar links Zoom.
+- Confirme fuso horário antes de propor criação de nova reunião.`,
+		},
+		{
+			Toolkit:   "googledrive",
+			Category:  "files",
+			Native:    false,
+			L1Summary: "busca e organização de arquivos e pastas no Google Drive.",
+			L2Doc: `# Google Drive Skill (L2)
+- Pesquise por nome, tipo MIME ou pasta antes de tentar ler um arquivo.
+- Nunca altere permissões de compartilhamento sem confirmação explícita.`,
+		},
+		{
+			Toolkit:   "googledocs",
+			Category:  "notes",
+			Native:    false,
+			L1Summary: "leitura, criação e edição de documentos de texto no Google Docs.",
+			L2Doc: `# Google Docs Skill (L2)
+- Localize o document_id via Drive ou busca antes de ler ou editar.
+- Resuma documentos longos em vez de colar o texto bruto inteiro.`,
+		},
+		{
+			Toolkit:   "googlesheets",
+			Category:  "files",
+			Native:    false,
+			L1Summary: "leitura e atualização de planilhas e tabelas no Google Sheets.",
+			L2Doc: `# Google Sheets Skill (L2)
+- Informe sempre spreadsheet_id e intervalo (ex.: A1:D20).
+- Confirme antes de sobrescrever células existentes.`,
+		},
+		{
+			Toolkit:   "googleslides",
+			Category:  "files",
+			Native:    false,
+			L1Summary: "consulta e estruturação de apresentações no Google Slides.",
+			L2Doc: `# Google Slides Skill (L2)
+- Localize o presentation_id antes de ler slides ou notas do apresentador.
+- Estruture conteúdo novo em tópicos curtos por slide.`,
+		},
 	}
 }

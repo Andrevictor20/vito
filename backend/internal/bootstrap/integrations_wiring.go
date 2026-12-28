@@ -4,7 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"log"
+	"time"
 
+	"github.com/andrevmp/vito/backend/internal/calendar/providers"
+	calsync "github.com/andrevmp/vito/backend/internal/calendar/sync"
 	"github.com/andrevmp/vito/backend/internal/domain"
 	"github.com/andrevmp/vito/backend/internal/integrations/catalog/connectors"
 	"github.com/andrevmp/vito/backend/internal/integrations/composio"
@@ -112,6 +115,49 @@ func setupIntegrationsSubsystem(
 		ComposioClient:  composioClient,
 		ComposioHandler: composioHandler,
 	}
+}
+
+// StartOAuthKeepaliveWorker inicia um worker periódico leve (30m) que mantém
+// tokens OAuth2 do Vault aquecidos sem bloquear o boot e retorna a função de parada.
+func StartOAuthKeepaliveWorker(vaultSvc *vault.VaultService, interval time.Duration) func() {
+	if vaultSvc == nil {
+		return func() {}
+	}
+	if interval <= 0 {
+		interval = 30 * time.Minute
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() {
+		ticker := time.NewTicker(interval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				for _, providerKey := range []string{"microsoft", "notion", "slack"} {
+					accs, err := vaultSvc.ListActiveCredentialsByProvider(ctx, providerKey)
+					if err != nil {
+						continue
+					}
+					for _, acc := range accs {
+						_, _ = vaultSvc.GetDecryptedCredentialsByAccountID(ctx, acc.Account.ID, acc.UserID)
+					}
+				}
+			}
+		}
+	}()
+	return cancel
+}
+
+// wireComposioCalendarAndKeepalive registra o provedor de calendário do Composio
+// (quando configurado) e inicia o worker periódico de keepalive OAuth2 do Vault.
+func wireComposioCalendarAndKeepalive(syncSvc *calsync.CalendarSyncService, agentSys *AgentSubsystem) func() {
+	if agentSys.ComposioClient != nil {
+		syncSvc.SetComposioClient(agentSys.ComposioClient)
+		syncSvc.RegisterProvider(providers.NewComposioCalendarProvider(agentSys.ComposioClient))
+	}
+	return StartOAuthKeepaliveWorker(agentSys.VaultSvc, 30*time.Minute)
 }
 
 func checkConnectedBotApps(ctx context.Context, vaultSvc *vault.VaultService, userID string) map[string]bool {

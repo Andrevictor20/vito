@@ -133,20 +133,8 @@ func TestGoogleAuthHandler_StartGmail_WithAuth(t *testing.T) {
 
 	googleHandler.Start(rec, req)
 
-	if rec.Code != http.StatusTemporaryRedirect && rec.Code != http.StatusFound {
-		t.Fatalf("esperava redirect para Google OAuth no modo gmail, obteve status: %d", rec.Code)
-	}
-
-	loc := rec.Header().Get("Location")
-	if loc == "" {
-		t.Fatal("esperava Location no redirect")
-	}
-	parsed, err := url.Parse(loc)
-	if err != nil {
-		t.Fatalf("URL inválida: %v", err)
-	}
-	if parsed.Host != "accounts.google.com" {
-		t.Errorf("host esperado accounts.google.com, obteve %s", parsed.Host)
+	if rec.Code == http.StatusTemporaryRedirect || rec.Code == http.StatusFound {
+		t.Fatalf("não esperava redirect para Google OAuth no modo gmail (isolado para login), obteve status: %d Location=%s", rec.Code, rec.Header().Get("Location"))
 	}
 }
 

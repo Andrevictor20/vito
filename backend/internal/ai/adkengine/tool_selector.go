@@ -14,7 +14,7 @@ const (
 	// DefaultMaxToolsPerTurn limita o schema enviado ao modelo a 10 tools por turno (D4 / MLY-14).
 	DefaultMaxToolsPerTurn = 10
 	// HardMaxToolsPerTurn define o teto máximo permitido em seleção dinâmica.
-	HardMaxToolsPerTurn = 12
+	HardMaxToolsPerTurn = 16
 )
 
 // MacroToolSpec consolida operações atômicas de um domínio sob uma macro-tool com aliases legados.
@@ -339,7 +339,7 @@ func PruneLLMRequestTools(llmReq *model.LLMRequest, userText string, maxTools in
 
 func scoreToolDeclaration(name string, relevant map[domain.ToolsetName]bool) int {
 	n := strings.ToLower(strings.TrimSpace(name))
-	if n == "transfer_to_agent" || n == "load_memory" {
+	if n == "transfer_to_agent" || n == "load_memory" || n == "ask_user_options" {
 		return 2
 	}
 	if n == "sandbox_create_artifact" && relevant[domain.ToolsetCodeSandbox] {

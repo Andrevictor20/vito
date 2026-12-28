@@ -50,6 +50,14 @@ func ClassifyToolStep(toolName string) (domainName, label string) {
 		return "whatsapp", "Verificando WhatsApp"
 	case strings.Contains(n, "gmail") || strings.Contains(n, "email") || strings.Contains(n, "mail"):
 		return "gmail", "Verificando Gmail"
+	case strings.Contains(n, "googlemeet"):
+		return "calendar", "Criando sala no Google Meet"
+	case strings.Contains(n, "calendar_create_event"):
+		return "calendar", "Agendando compromisso"
+	case strings.Contains(n, "calendar_delete_event"):
+		return "calendar", "Removendo compromisso"
+	case strings.Contains(n, "calendar_list_events"):
+		return "calendar", "Consultando Agenda"
 	case strings.Contains(n, "calendar") || strings.Contains(n, "event") || strings.Contains(n, "agenda") || strings.Contains(n, "booking") || strings.Contains(n, "meeting"):
 		return "calendar", "Consultando Agenda"
 	case strings.Contains(n, "finance") || strings.Contains(n, "pluggy") || strings.Contains(n, "spending") || strings.Contains(n, "account") || strings.Contains(n, "transaction"):

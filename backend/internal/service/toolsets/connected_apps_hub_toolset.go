@@ -155,7 +155,16 @@ func (h *ConnectedAppsHubToolset) discoverActions(ctx context.Context, userID st
 		sort.Slice(composioFallback, func(i, j int) bool {
 			return composioFallback[i].ActionID < composioFallback[j].ActionID
 		})
+		const maxFallbackActions = 12
+		if len(composioFallback) > maxFallbackActions {
+			composioFallback = composioFallback[:maxFallbackActions]
+		}
 		out = composioFallback
+	}
+	for i := range out {
+		if len(out[i].Description) > 160 {
+			out[i].Description = out[i].Description[:157] + "..."
+		}
 	}
 	sort.Slice(out, func(i, j int) bool {
 		return out[i].ActionID < out[j].ActionID

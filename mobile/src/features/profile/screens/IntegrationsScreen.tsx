@@ -130,19 +130,31 @@ export const IntegrationsScreen: React.FC = () => {
     };
   }, [applySnapshot, loadStatuses]);
 
+  const hasComposioGCal = useMemo(
+    () =>
+      Boolean(composioCatalog.configured) &&
+      Array.isArray(composioCatalog.items) &&
+      composioCatalog.items.some((ci) => ci.slug === 'googlecalendar'),
+    [composioCatalog]
+  );
+
   const items = useMemo<IntegrationItem[]>(
     () => [
-      {
-        id: 'gcal',
-        name: 'Google Agenda',
-        desc: 'Eventos e horários livres',
-        category: 'Essenciais',
-        icon: 'calendar-today',
-        color: '#0a7cff',
-        connected: calConnected,
-        detailSub: calConnected ? 'Sincronização ativa' : 'Eventos e horários livres',
-        actions: ['Ver horários livres', 'Criar evento'],
-      },
+      ...(hasComposioGCal
+        ? []
+        : [
+            {
+              id: 'gcal',
+              name: 'Google Agenda',
+              desc: 'Eventos e horários livres',
+              category: 'Essenciais',
+              icon: 'calendar-today' as ProtoUiIconName,
+              color: '#0a7cff',
+              connected: calConnected,
+              detailSub: calConnected ? 'Sincronização ativa' : 'Eventos e horários livres',
+              actions: ['Ver horários livres', 'Criar evento'],
+            },
+          ]),
       {
         id: 'wa',
         name: 'WhatsApp',

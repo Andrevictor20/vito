@@ -41,3 +41,38 @@ func TestEvaluateSensoV4_UnifiedPrecedenceAndSlangFix(t *testing.T) {
 		t.Fatalf("urgência real deveria permanecer urgent, obteve %q", gotUrgent.UserRegister)
 	}
 }
+
+func TestEvaluateSensoV4_ReadOnlyQueryAndIntegrationMention(t *testing.T) {
+	baseReadOnly := TurnDecision{
+		Ready:      true,
+		ActionRisk: "reversible_write",
+		EffortTier: "fast_chat",
+	}
+	got := EvaluateSensoV4(baseReadOnly, SensoDecision{Ready: true, ModelTier: "fast"}, "só consulta, não cria nada, quais reuniões tenho hoje?")
+	if got.ActionRisk != "read_only" {
+		t.Fatalf("esperava ActionRisk=read_only para consulta explícita, obteve %q", got.ActionRisk)
+	}
+
+	gotMention := EvaluateSensoV4(
+		TurnDecision{Ready: true, EffortTier: "fast_chat", ActionRisk: "read_only"},
+		SensoDecision{Ready: true, ModelTier: "fast"},
+		"[Usar integração: Google Meet (googlemeet)] cria um link pra reunião",
+	)
+	if gotMention.EffortTier != "deep_reasoning" || gotMention.ModelTier != "reasoning" {
+		t.Fatalf("esperava promoção para deep_reasoning/reasoning com @menção explícita, obteve %s/%s", gotMention.EffortTier, gotMention.ModelTier)
+	}
+}
+
+func TestSensoV4Runtime_NilSensoEngine(t *testing.T) {
+	rt := NewSensoV4Runtime(nil, nil)
+	if rt.Ready() {
+		t.Fatalf("esperava Ready=false quando Base e Senso são nil")
+	}
+	dec := rt.Evaluate("só consulta, não cria nada, quais reuniões tenho hoje?", "app_mobile", MultiTurnContext{})
+	if dec.Ready {
+		t.Fatalf("esperava dec.Ready=false quando Base e Senso são nil")
+	}
+	if emb := rt.Embed("teste"); emb != nil {
+		t.Fatalf("esperava Embed=nil quando Base é nil, obteve len=%d", len(emb))
+	}
+}

@@ -170,7 +170,11 @@ func (s *VaultService) GetDecryptedCredentialsByAccountID(ctx context.Context, a
 	if err != nil {
 		return nil, err
 	}
-	return s.decryptAccountCredentials(acc)
+	creds, err := s.decryptAccountCredentials(acc)
+	if err != nil {
+		return nil, err
+	}
+	return s.ensureValidOAuthToken(ctx, acc, creds)
 }
 
 // ActiveProviderCredentials carrega credenciais decifradas de todas as contas ativas de um provedor (uso interno de listeners inbound).

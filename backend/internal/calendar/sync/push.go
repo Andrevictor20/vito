@@ -29,8 +29,8 @@ func isAuthError(err error) bool {
 
 // PushEvent propaga um evento do Vito para todas as integrações ativas do usuário.
 func (s *CalendarSyncService) PushEvent(ctx context.Context, userID string, event *domain.Event) error {
-	integrations, err := s.syncRepo.ListIntegrationsByUser(userID)
-	if err != nil || len(integrations) == 0 {
+	integrations := s.listEffectiveIntegrations(ctx, userID)
+	if len(integrations) == 0 {
 		return nil
 	}
 
@@ -50,7 +50,7 @@ func (s *CalendarSyncService) PushEvent(ctx context.Context, userID string, even
 			continue
 		}
 
-		creds, err := crypto.Decrypt(integ.EncryptedCredentials, s.encKey)
+		creds, err := s.resolveCreds(integ)
 		if err != nil {
 			lastErr = err
 			log.Printf("[CalendarSync] Falha ao descriptografar credenciais para %s (usuário %s): %v", integ.Provider, userID, err)
@@ -67,9 +67,11 @@ func (s *CalendarSyncService) PushEvent(ctx context.Context, userID string, even
 			if err != nil && isAuthError(err) {
 				if newCreds, rErr := p.RefreshToken(ctx, creds); rErr == nil && newCreds != "" {
 					creds = newCreds
-					if enc, encErr := crypto.Encrypt(newCreds, s.encKey); encErr == nil {
-						integ.EncryptedCredentials = enc
-						_ = s.syncRepo.UpsertIntegration(&integ)
+					if !isComposioIntegration(integ) {
+						if enc, encErr := crypto.Encrypt(newCreds, s.encKey); encErr == nil {
+							integ.EncryptedCredentials = enc
+							_ = s.syncRepo.UpsertIntegration(&integ)
+						}
 					}
 					updated, err = p.UpdateEvent(ctx, creds, integ.CalendarID, mapping.ExternalEventID, event)
 				}
@@ -89,9 +91,11 @@ func (s *CalendarSyncService) PushEvent(ctx context.Context, userID string, even
 			if err != nil && isAuthError(err) {
 				if newCreds, rErr := p.RefreshToken(ctx, creds); rErr == nil && newCreds != "" {
 					creds = newCreds
-					if enc, encErr := crypto.Encrypt(newCreds, s.encKey); encErr == nil {
-						integ.EncryptedCredentials = enc
-						_ = s.syncRepo.UpsertIntegration(&integ)
+					if !isComposioIntegration(integ) {
+						if enc, encErr := crypto.Encrypt(newCreds, s.encKey); encErr == nil {
+							integ.EncryptedCredentials = enc
+							_ = s.syncRepo.UpsertIntegration(&integ)
+						}
 					}
 					created, err = p.CreateEvent(ctx, creds, integ.CalendarID, event)
 				}
@@ -100,6 +104,10 @@ func (s *CalendarSyncService) PushEvent(ctx context.Context, userID string, even
 				lastErr = err
 				log.Printf("[CalendarSync] Falha ao propagar evento '%s' para %s (%s): %v", event.Title, integ.Provider, integ.AccountEmail, err)
 			} else if created != nil {
+				if strings.Contains(strings.ToLower(created.Location), "meet.google.com") && !strings.Contains(strings.ToLower(event.Location), "meet.google.com") {
+					event.Location = created.Location
+					_ = s.eventRepo.Update(event)
+				}
 				newMap := &domain.ExternalEventMapping{
 					ID:              uuid.New().String(),
 					EventID:         event.ID,
@@ -122,20 +130,18 @@ func (s *CalendarSyncService) PushEvent(ctx context.Context, userID string, even
 
 // DeleteEvent remove um evento do Vito e propaga a exclusão para as agendas remotas.
 func (s *CalendarSyncService) DeleteEvent(ctx context.Context, userID, eventID string) error {
-	integrations, err := s.syncRepo.ListIntegrationsByUser(userID)
-	if err == nil {
-		for _, integ := range integrations {
-			mapping, mErr := s.syncRepo.GetMappingByEventID(eventID, integ.Provider)
-			if mErr == nil && mapping != nil {
-				p, pErr := s.getProvider(integ.Provider)
-				if pErr == nil {
-					creds, cErr := crypto.Decrypt(integ.EncryptedCredentials, s.encKey)
-					if cErr == nil {
-						_ = p.DeleteEvent(ctx, creds, integ.CalendarID, mapping.ExternalEventID)
-					}
+	integrations := s.listEffectiveIntegrations(ctx, userID)
+	for _, integ := range integrations {
+		mapping, mErr := s.syncRepo.GetMappingByEventID(eventID, integ.Provider)
+		if mErr == nil && mapping != nil {
+			p, pErr := s.getProvider(integ.Provider)
+			if pErr == nil {
+				creds, cErr := s.resolveCreds(integ)
+				if cErr == nil {
+					_ = p.DeleteEvent(ctx, creds, integ.CalendarID, mapping.ExternalEventID)
 				}
-				_ = s.syncRepo.DeleteMapping(mapping.ID)
 			}
+			_ = s.syncRepo.DeleteMapping(mapping.ID)
 		}
 	}
 

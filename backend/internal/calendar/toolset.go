@@ -67,6 +67,17 @@ func (a *calendarServiceAdapter) CreateEventWithConflict(_ context.Context, even
 	return conflict, nil
 }
 
+func (a *calendarServiceAdapter) CreateEventSyncWithConflict(ctx context.Context, event *domain.Event, createMeet bool) (*domain.ConflictInfo, bool, error) {
+	created, conflict, remoteSynced, err := a.svc.CreateEventSync(ctx, event.UserID, event.Title, event.Description, event.Location, event.StartAt, event.EndAt, createMeet)
+	if err != nil {
+		return nil, false, err
+	}
+	if created != nil {
+		*event = *created
+	}
+	return conflict, remoteSynced, nil
+}
+
 func (a *calendarServiceAdapter) DeleteEvent(_ context.Context, id, userID string) error {
 	return a.svc.DeleteEvent(id, userID)
 }
@@ -95,15 +106,19 @@ func (t *CalendarToolset) IsWriteOperation(op string, rawParams json.RawMessage)
 
 func (t *CalendarToolset) Execute(ctx context.Context, execCtx *domain.ToolExecutionContext, op string, rawParams json.RawMessage) (*domain.ToolExecutionResult, error) {
 	var params struct {
-		Title       string `json:"title"`
-		Description string `json:"description"`
-		StartTime   string `json:"start_time"`
-		EndTime     string `json:"end_time"`
-		EventID     string `json:"event_id"`
+		Title       string   `json:"title"`
+		Description string   `json:"description"`
+		Location    string   `json:"location"`
+		StartTime   string   `json:"start_time"`
+		EndTime     string   `json:"end_time"`
+		CreateMeet  bool     `json:"create_meet"`
+		Attendees   []string `json:"attendees"`
+		EventID     string   `json:"event_id"`
 	}
 	if len(rawParams) > 0 {
 		_ = json.Unmarshal(rawParams, &params)
 	}
+	loc := timeutil.SaoPauloLocation()
 
 	switch op {
 	case "create_event":
@@ -124,6 +139,7 @@ func (t *CalendarToolset) Execute(ctx context.Context, execCtx *domain.ToolExecu
 			UserID:      execCtx.UserID,
 			Title:       title,
 			Description: params.Description,
+			Location:    strings.TrimSpace(params.Location),
 			StartAt:     start,
 			EndAt:       end,
 			CreatedAt:   time.Now().UTC(),
@@ -131,7 +147,19 @@ func (t *CalendarToolset) Execute(ctx context.Context, execCtx *domain.ToolExecu
 		}
 		var conflict *domain.ConflictInfo
 		if t.calService != nil {
-			if conflictAware, ok := t.calService.(interface {
+			if params.CreateMeet {
+				if syncAware, ok := t.calService.(interface {
+					CreateEventSyncWithConflict(ctx context.Context, event *domain.Event, createMeet bool) (*domain.ConflictInfo, bool, error)
+				}); ok {
+					var err error
+					conflict, _, err = syncAware.CreateEventSyncWithConflict(ctx, evt, true)
+					if err != nil {
+						return nil, err
+					}
+				} else if err := t.calService.CreateEvent(ctx, evt); err != nil {
+					return nil, err
+				}
+			} else if conflictAware, ok := t.calService.(interface {
 				CreateEventWithConflict(ctx context.Context, event *domain.Event) (*domain.ConflictInfo, error)
 			}); ok {
 				var err error
@@ -143,14 +171,19 @@ func (t *CalendarToolset) Execute(ctx context.Context, execCtx *domain.ToolExecu
 				return nil, err
 			}
 		}
-		summary := fmt.Sprintf("Evento '%s' agendado com sucesso para %s até %s.", evt.Title, evt.StartAt.Format("02/01 15:04"), evt.EndAt.Format("15:04"))
+		evStart, evEnd := evt.StartAt.In(loc), evt.EndAt.In(loc)
+		summary := fmt.Sprintf("Evento '%s' agendado com sucesso para %s até %s.", evt.Title, evStart.Format("02/01 15:04"), evEnd.Format("15:04"))
 		var data any = evt
 		if conflict != nil && conflict.HasConflict {
-			summary = fmt.Sprintf("Evento '%s' agendado para %s até %s, mas há conflito com '%s'.", evt.Title, evt.StartAt.Format("02/01 15:04"), evt.EndAt.Format("15:04"), conflict.ConflictingTitle)
+			summary = fmt.Sprintf("Evento '%s' agendado para %s até %s, mas há conflito com '%s'.", evt.Title, evStart.Format("02/01 15:04"), evEnd.Format("15:04"), conflict.ConflictingTitle)
 			data = map[string]any{
 				"event":    evt,
 				"conflict": conflict,
 			}
+		}
+		hasMeet := strings.Contains(strings.ToLower(evt.Location), "meet.google.com") || strings.Contains(strings.ToLower(evt.Description), "meet.google.com")
+		if params.CreateMeet && !hasMeet {
+			summary += " Atenção: evento criado sem link do Google Meet gerado (remote_synced: false)."
 		}
 		return &domain.ToolExecutionResult{
 			Status:        "COMPLETED",
@@ -160,7 +193,7 @@ func (t *CalendarToolset) Execute(ctx context.Context, execCtx *domain.ToolExecu
 				ID:          evt.ID,
 				Type:        "event",
 				Title:       evt.Title,
-				Subtitle:    fmt.Sprintf("%s - %s", evt.StartAt.Format("02/01 15:04"), evt.EndAt.Format("15:04")),
+				Subtitle:    fmt.Sprintf("%s - %s", evStart.Format("02/01 15:04"), evEnd.Format("15:04")),
 				ActionLabel: "Ver na Agenda",
 			}},
 		}, nil
@@ -196,9 +229,15 @@ func (t *CalendarToolset) Execute(ctx context.Context, execCtx *domain.ToolExecu
 		}, nil
 
 	default: // "list_events"
-		now := time.Now()
-		start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-		end := start.Add(7 * 24 * time.Hour)
+		now := time.Now().In(loc)
+		start := timeutil.ParseFlexibleDateTime(params.StartTime)
+		if start.IsZero() {
+			start = time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
+		}
+		end := timeutil.ParseFlexibleDateTime(params.EndTime)
+		if end.IsZero() || !end.After(start) {
+			end = start.Add(7 * 24 * time.Hour)
+		}
 		var evts []*domain.Event
 		if t.calService != nil {
 			evts, _ = t.calService.GetEvents(ctx, execCtx.UserID, start, end)
@@ -213,13 +252,28 @@ func (t *CalendarToolset) Execute(ctx context.Context, execCtx *domain.ToolExecu
 			userSb.WriteString(fmt.Sprintf("**Compromissos (%d)**\n", len(evts)))
 		}
 		for _, e := range evts {
-			sb.WriteString(fmt.Sprintf("- %s: %s às %s [ID: %s]\n", e.Title, e.StartAt.Format("02/01 15:04"), e.EndAt.Format("15:04"), e.ID))
-			userSb.WriteString(fmt.Sprintf("- **%s:** %s às %s\n", e.Title, e.StartAt.Format("02/01 15:04"), e.EndAt.Format("15:04")))
+			evStart, evEnd := e.StartAt.In(loc), e.EndAt.In(loc)
+			line := fmt.Sprintf("- %s: %s às %s [ID: %s]", e.Title, evStart.Format("02/01 15:04"), evEnd.Format("15:04"), e.ID)
+			if src := strings.TrimSpace(e.Source); src != "" {
+				line += fmt.Sprintf(" [Fonte: %s]", src)
+			}
+			if locStr := strings.TrimSpace(e.Location); locStr != "" {
+				line += fmt.Sprintf(" [Local: %s]", locStr)
+			}
+			if desc := strings.TrimSpace(e.Description); desc != "" {
+				descRunes := []rune(strings.Join(strings.Fields(desc), " "))
+				if len(descRunes) > 120 {
+					descRunes = append(descRunes[:117], '.', '.', '.')
+				}
+				line += fmt.Sprintf(" [Obs: %s]", string(descRunes))
+			}
+			sb.WriteString(line + "\n")
+			userSb.WriteString(fmt.Sprintf("- **%s:** %s às %s\n", e.Title, evStart.Format("02/01 15:04"), evEnd.Format("15:04")))
 			cards = append(cards, domain.ChatCard{
 				ID:          e.ID,
 				Type:        "event",
 				Title:       e.Title,
-				Subtitle:    e.StartAt.Format("02/01 15:04"),
+				Subtitle:    evStart.Format("02/01 15:04"),
 				ActionLabel: "Abrir Evento",
 			})
 		}

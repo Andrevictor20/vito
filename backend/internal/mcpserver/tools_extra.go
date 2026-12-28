@@ -27,7 +27,7 @@ func (s *Server) callExtraTool(ctx context.Context, tok *AuthTokenInfo, name str
 		if args.Limit <= 0 || args.Limit > 50 {
 			args.Limit = 20
 		}
-		res := s.querySimpleRows(ctx, `SELECT id, role, content, created_at FROM chat_messages WHERE user_id = ? AND thread_id = ? ORDER BY created_at DESC LIMIT ?`, tok.UserID, args.ThreadID, args.Limit)
+		res := s.querySimpleRows(ctx, `SELECT id, role, content, created_at FROM conversation_turns WHERE user_id = ? AND thread_id = ? ORDER BY created_at DESC LIMIT ?`, tok.UserID, args.ThreadID, args.Limit)
 		return res, false, true
 
 	case "vito_chat_cancel":
@@ -74,7 +74,7 @@ func (s *Server) callExtraTool(ctx context.Context, tok *AuthTokenInfo, name str
 		if endTime == "" {
 			endTime = args.StartTime
 		}
-		_, err := s.cfg.WriteDB.ExecContext(ctx, `INSERT INTO calendar_events (id, user_id, title, start_time, end_time, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		_, err := s.cfg.WriteDB.ExecContext(ctx, `INSERT INTO events (id, user_id, title, start_at, end_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
 			id, tok.UserID, strings.TrimSpace(args.Title), args.StartTime, endTime, nowStr, nowStr)
 		if err != nil {
 			return map[string]any{"error": err.Error()}, true, true
@@ -96,7 +96,7 @@ func (s *Server) callExtraTool(ctx context.Context, tok *AuthTokenInfo, name str
 			return map[string]any{"error": "id obrigatório"}, true, true
 		}
 		nowStr := time.Now().UTC().Format(time.RFC3339)
-		_, err := s.cfg.WriteDB.ExecContext(ctx, `UPDATE calendar_events SET title = COALESCE(NULLIF(?,''), title), start_time = COALESCE(NULLIF(?,''), start_time), end_time = COALESCE(NULLIF(?,''), end_time), updated_at = ? WHERE id = ? AND user_id = ?`,
+		_, err := s.cfg.WriteDB.ExecContext(ctx, `UPDATE events SET title = COALESCE(NULLIF(?,''), title), start_at = COALESCE(NULLIF(?,''), start_at), end_at = COALESCE(NULLIF(?,''), end_at), updated_at = ? WHERE id = ? AND user_id = ?`,
 			args.Title, args.StartTime, args.EndTime, nowStr, args.ID, tok.UserID)
 		if err != nil {
 			return map[string]any{"error": err.Error()}, true, true

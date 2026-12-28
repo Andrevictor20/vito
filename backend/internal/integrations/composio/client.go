@@ -212,6 +212,27 @@ func (c *Client) DisconnectAccount(ctx context.Context, accountID string) error 
 	return c.doJSON(ctx, http.MethodDelete, path, nil, nil)
 }
 
+// ExecuteTool executa uma ação de toolkit via POST /api/v3/tools/execute/{tool_slug}.
+func (c *Client) ExecuteTool(ctx context.Context, userID, connectedAccountID, toolSlug string, arguments map[string]any) (map[string]any, error) {
+	slug := strings.TrimSpace(toolSlug)
+	if slug == "" {
+		return nil, fmt.Errorf("toolSlug obrigatório")
+	}
+	body := map[string]any{
+		"user_id":   strings.TrimSpace(userID),
+		"arguments": arguments,
+	}
+	if accID := strings.TrimSpace(connectedAccountID); accID != "" {
+		body["connected_account_id"] = accID
+	}
+	var out map[string]any
+	path := "/api/v3/tools/execute/" + url.PathEscape(slug)
+	if err := c.doJSON(ctx, http.MethodPost, path, body, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // CreateToolRouterSession cria uma sessão Tool Router escopada por usuário (sem Instant Tools).
 // Vincula explicitamente auth_configs do catálogo curado para evitar que o Tool Router selecione
 // auth_configs duplicados sem contas ativas, e habilita multi_account.

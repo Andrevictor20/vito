@@ -19,12 +19,12 @@ import (
 )
 
 func TestCuratedCatalog_Integrity(t *testing.T) {
-	if len(CuratedCatalog) != 42 {
-		t.Fatalf("esperava 42 toolkits curados, encontrei %d", len(CuratedCatalog))
+	if len(CuratedCatalog) != 43 {
+		t.Fatalf("esperava 43 toolkits curados, encontrei %d", len(CuratedCatalog))
 	}
 	seen := make(map[string]bool, len(CuratedCatalog))
 	for _, tk := range CuratedCatalog {
-		if tk.Slug == "" || tk.AuthConfigID == "" || tk.Category == "" || tk.DisplayName == "" {
+		if tk.Slug == "" || tk.AuthConfigID == "" || !strings.HasPrefix(tk.AuthConfigID, "ac_") || tk.Category == "" || tk.DisplayName == "" {
 			t.Fatalf("toolkit incompleto: %#v", tk)
 		}
 		if seen[tk.Slug] {
@@ -110,7 +110,7 @@ func TestComposioHandlers_EndToEnd(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &catResp); err != nil {
 		t.Fatal(err)
 	}
-	if !catResp.Configured || len(catResp.Categories) != 5 || len(catResp.Items) != 42 {
+	if !catResp.Configured || len(catResp.Categories) != 5 || len(catResp.Items) != 43 {
 		t.Fatalf("resposta catálogo inesperada: configured=%v cats=%d items=%d", catResp.Configured, len(catResp.Categories), len(catResp.Items))
 	}
 	var fathomFound bool

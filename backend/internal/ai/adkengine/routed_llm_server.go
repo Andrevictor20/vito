@@ -56,6 +56,7 @@ func (r *RoutedLLM) generateFromServerPool(
 			yieldedAny = true
 			yield(resp, nil)
 		})
+		stepDuration := time.Since(started)
 		if cancelStep != nil {
 			cancelStep()
 		}
@@ -67,14 +68,16 @@ func (r *RoutedLLM) generateFromServerPool(
 				}
 			} else {
 				escalatedFromWeak = true
-				r.markProviderCooldown(entry.ProviderKey)
-				log.Printf("⚠️ [ADK Server Pool] %s (%s) retornou resposta vazia/baixa confiança em %dms; escalonando", entry.DisplayName, entry.ModelID, time.Since(started).Milliseconds())
+				if ctx.Err() == nil {
+					r.markProviderCooldown(entry.ProviderKey)
+				}
+				log.Printf("⚠️ [ADK Server Pool] %s (%s) retornou resposta vazia/baixa confiança em %dms; escalonando", entry.DisplayName, entry.ModelID, stepDuration.Milliseconds())
 				lastErr = fmt.Errorf("%s (%s): resposta vazia", entry.DisplayName, entry.ModelID)
 				continue
 			}
 		}
 		if stepErr == nil {
-			log.Printf("⏱️ [ADK Server Pool] %s (%s) ok em %dms", entry.DisplayName, entry.ModelID, time.Since(started).Milliseconds())
+			log.Printf("⏱️ [ADK Server Pool] %s (%s) ok em %dms", entry.DisplayName, entry.ModelID, stepDuration.Milliseconds())
 			r.clearProviderCooldown(entry.ProviderKey)
 			if idx > 0 && meta != nil {
 				meta.Mu.Lock()
@@ -93,12 +96,14 @@ func (r *RoutedLLM) generateFromServerPool(
 			return
 		}
 		if yieldedAny {
-			log.Printf("⚠️ [ADK Server Pool] %s (%s) falhou após stream parcial em %dms: %v", entry.DisplayName, entry.ModelID, time.Since(started).Milliseconds(), stepErr)
+			log.Printf("⚠️ [ADK Server Pool] %s (%s) falhou após stream parcial em %dms: %v", entry.DisplayName, entry.ModelID, stepDuration.Milliseconds(), stepErr)
 			yield(nil, stepErr)
 			return
 		}
-		r.markProviderCooldown(entry.ProviderKey)
-		log.Printf("⚠️ [ADK Server Pool] %s (%s) falhou em %dms, tentando próximo provedor: %v", entry.DisplayName, entry.ModelID, time.Since(started).Milliseconds(), stepErr)
+		if ctx.Err() == nil {
+			r.markProviderCooldown(entry.ProviderKey)
+		}
+		log.Printf("⚠️ [ADK Server Pool] %s (%s) falhou em %dms, tentando próximo provedor: %v", entry.DisplayName, entry.ModelID, stepDuration.Milliseconds(), stepErr)
 		lastErr = fmt.Errorf("%s (%s): %w", entry.DisplayName, entry.ModelID, stepErr)
 	}
 
@@ -213,7 +218,7 @@ func (r *RoutedLLM) orderServerPoolForTurn(meta *TurnExecutionMeta) []ServerPool
 	r.stickyMu.RLock()
 	stickyKey := r.stickyThreads[meta.ThreadID]
 	r.stickyMu.RUnlock()
-	if stickyKey == "" {
+	if stickyKey == "" || strings.EqualFold(stickyKey, "freeai") {
 		return r.deprioritizeCooldown(r.serverPool)
 	}
 	out := make([]ServerPoolEntry, 0, len(r.serverPool))
@@ -231,7 +236,7 @@ func (r *RoutedLLM) orderServerPoolForTurn(meta *TurnExecutionMeta) []ServerPool
 }
 
 func (r *RoutedLLM) rememberStickyProvider(meta *TurnExecutionMeta, providerKey string) {
-	if r == nil || meta == nil || strings.TrimSpace(meta.ThreadID) == "" || providerKey == "" {
+	if r == nil || meta == nil || strings.TrimSpace(meta.ThreadID) == "" || providerKey == "" || strings.EqualFold(providerKey, "freeai") {
 		return
 	}
 	r.stickyMu.Lock()

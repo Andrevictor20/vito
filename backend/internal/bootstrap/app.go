@@ -270,6 +270,7 @@ func Run() {
 
 	// 5.5 Inteligência Conversacional v2 (Loop de Agente, Toolsets e Memória Hierárquica)
 	agentSys := setupAgentSubsystem(cfg, db, calSvc, todoSvc, waSvc, gmailSvc, userRepo, aiSettingsRepo, triggerSvc, bookingSvc, memoryRepo, waWiring.Directory)
+	defer wireComposioCalendarAndKeepalive(syncSvc, agentSys)()
 	if agentSys.FinanceSvc != nil {
 		agentSys.FinanceSvc.SetCalendarPusher(syncSvc)
 		gmailSvc.SetOnBillsScanned(func(scanCtx context.Context, uid string, bills []domain.ScannedBill) {
@@ -310,7 +311,7 @@ func Run() {
 		DB: db, EventRepo: eventRepo, NotifSvc: notifSvc, PendingSvc: pendingSvc,
 		ReminderWorker: reminderWorker, TodoReminderWorker: todoReminderWorker,
 		PendingNudgeWorker: pendingNudgeWorker,
-		TriggerWorker: triggerWorker, MorningBriefingWorker: morningBriefingWorker,
+		TriggerWorker:      triggerWorker, MorningBriefingWorker: morningBriefingWorker,
 		BehavioralWorker: behavioralWorker, AgentSys: agentSys,
 		FinanceRepo: agentSys.FinanceRepo, FinanceSvc: agentSys.FinanceSvc,
 		SpendingLimitEval: spendingLimitEval, WhatsAppSvc: waSvc,
@@ -380,11 +381,11 @@ func Run() {
 
 	// Plano 03 (Vito 2.0): Grafo Leve, EventBus, LoopCloser SSE, AttentionGatekeeper, Feed do Vito e Rotinas 2.0
 	registerProactiveRoutes := wireProactiveRuntime(ProactiveRuntimeConfig{
-		DB:          db,
-		EventRepo:   eventRepo,
-		BudgetSvc:   cognitiveRes.BudgetSvc,
-		NotifSvc:    notifSvc,
-		WARepo:      waRepo,
+		DB:             db,
+		EventRepo:      eventRepo,
+		BudgetSvc:      cognitiveRes.BudgetSvc,
+		NotifSvc:       notifSvc,
+		WARepo:         waRepo,
 		HasTelegram:    agentSys.TelegramSvc != nil,
 		HasGmail:       gmailSvc != nil,
 		SandboxToolset: agentSys.SandboxToolset,
@@ -401,11 +402,11 @@ func Run() {
 		agentSys.SandboxToolset.SetLinkShortener(linkShortener)
 	}
 	registerCollabPublic, registerCollabProtected := wireCollabRuntime(CollabRuntimeConfig{
-		ReadDB:        dbPair.Read,
-		WriteDB:       dbPair.Write,
-		EventRepo:     eventRepo,
-		UIBlocksStore: uiBlocksStore,
-		AuthSvc:       authSvc,
+		ReadDB:           dbPair.Read,
+		WriteDB:          dbPair.Write,
+		EventRepo:        eventRepo,
+		UIBlocksStore:    uiBlocksStore,
+		AuthSvc:          authSvc,
 		SpacesStore:      agentSys.SpacesStore,
 		Turnstile:        turnstileValidator,
 		TurnstileSiteKey: cfg.TurnstileSiteKey,
@@ -435,7 +436,7 @@ func Run() {
 		P2PHandler:             p2pHandler,
 		ChatHandler:            chatHandler,
 		UIBlocksHandler:        uiBlocksHandler,
-		PlansOverviewHandler: calendar.PlansOverviewHandler(db),
+		PlansOverviewHandler:   calendar.PlansOverviewHandler(db),
 		RegisterRecurringRoutes: func(r chi.Router) {
 			finance.RegisterRecurringBillsRoutes(r, db)
 		},
@@ -444,8 +445,8 @@ func Run() {
 		RegisterCollabProtectedRoutes: registerCollabProtected,
 		RegisterMCPPublicRoutes:       regMCPPublic,
 		RegisterMCPProtectedRoutes:    regMCPProtected,
-		TurnsHandler:           turnsHandler,
-		WhatsAppHandler:        whatsappHandler,
+		TurnsHandler:                  turnsHandler,
+		WhatsAppHandler:               whatsappHandler,
 		// Gmail e Google Drive/Docs/Sheets migrados 100% para Composio (handlers nativos desligados).
 		VaultHandler:            agentSys.VaultHandler,
 		ComposioHandler:         agentSys.ComposioHandler,

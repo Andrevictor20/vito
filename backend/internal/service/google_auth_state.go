@@ -133,15 +133,12 @@ func (s *GoogleAuthService) GetAuthURLWithDevice(mode, userID, redirectScheme, d
 		return "", err
 	}
 
-	// Solicita perfil, identificação e escopos específicos por modo (Princípio do Menor Privilégio)
-	scope := "openid email profile"
-	if mode == "calendar" {
-		scope = "openid email profile https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events"
-	} else if mode == "gmail" {
-		scope = "openid email profile https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/gmail.compose"
-	} else if mode == "workspace" {
-		scope = WorkspaceOAuthScopes()
+	if mode == "calendar" || mode == "gmail" || mode == "workspace" {
+		return "", errors.New("a integração de Google Agenda, Gmail e Workspace agora é realizada via Composio")
 	}
+
+	// Fluxo GCP direto isolado exclusivamente para login/cadastro (openid email profile)
+	scope := "openid email profile"
 
 	params := url.Values{}
 	params.Set("client_id", s.cfg.ClientID)
@@ -151,17 +148,8 @@ func (s *GoogleAuthService) GetAuthURLWithDevice(mode, userID, redirectScheme, d
 	params.Set("access_type", "offline")
 
 	// `prompt=select_account` (nunca `consent`): o Google reaproveita as concessões já feitas
-	// e só exibe a tela de consentimento quando entra um escopo novo. Com `prompt=consent`
-	// o usuário recebia o e-mail "você compartilhou alguns dados" do Google toda vez que
-	// conectava/reconectava a Agenda ou o Gmail.
-	prompt := "select_account"
-	params.Set("prompt", prompt)
-
-	// Nos modos com escopos extras (calendar/gmail), incluímos as concessões anteriores:
-	// assim o Google não reconsente o que já foi autorizado.
-	if mode == "calendar" || mode == "gmail" || mode == "workspace" {
-		params.Set("include_granted_scopes", "true")
-	}
+	// e só exibe a tela de consentimento quando entra um escopo novo.
+	params.Set("prompt", "select_account")
 
 	params.Set("state", state)
 

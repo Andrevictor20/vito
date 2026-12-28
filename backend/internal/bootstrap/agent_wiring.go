@@ -257,13 +257,20 @@ func setupAgentSubsystem(
 	if mlyErr != nil {
 		log.Printf("⚠️ [Mini-Laya Go] Binário ausente/inválido (%s): %v — mantendo fluxo ADK padrão (MLY-04)", miniLayaPath, mlyErr)
 	} else if miniLayaEng.Ready() {
-		adkengine.SetEffortClassifier(adkengine.NewMiniLayaEffortClassifier(miniLayaEng))
-		log.Printf("⚡ [Mini-Laya Go] Motor System 1 carregado (%s)", miniLayaPath)
+		adkengine.SetEffortClassifier(adkengine.NewSensoV4EffortClassifier(miniLayaEng))
+		log.Printf("⚡ [VITO SENSO v4] Motor System 1 carregado (%s)", miniLayaPath)
 	}
-	for _, sensoPath := range []string{"./data/models/vito_senso.bin", "./configs/models/vito_senso.bin", "/app/models/vito_senso.bin"} {
+	for _, sensoPath := range []string{
+		"./data/models/vito_senso_v4.bin",
+		"./configs/models/vito_senso_v4.bin",
+		"/app/models/vito_senso_v4.bin",
+		"./data/models/vito_senso.bin",
+		"./configs/models/vito_senso.bin",
+		"/app/models/vito_senso.bin",
+	} {
 		if sensoEng, sErr := minilaya.LoadSensoV3File(sensoPath); sErr == nil && sensoEng.Ready() {
 			adkengine.SetSensoEngine(sensoEng)
-			log.Printf("🧠 [Vito Senso v3] Motor neural MLP (0-CGO) carregado (%s)", sensoPath)
+			log.Printf("🧠 [VITO SENSO v4] Motor neural MLP (0-CGO) carregado (%s)", sensoPath)
 			break
 		}
 	}

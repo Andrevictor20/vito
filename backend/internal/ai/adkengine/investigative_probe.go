@@ -29,30 +29,6 @@ type InvestigativeProbeResult struct {
 	ProgressLabel string
 }
 
-// FormatForContext serializa os achados e a política pós-investigação (Caminhos A/B/C) para o bloco volátil.
-func (r InvestigativeProbeResult) FormatForContext() string {
-	if !r.Decision.Ready {
-		return ""
-	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "### DECISÃO LOCAL DO TURNO (Mini-Laya v2)\n")
-	fmt.Fprintf(&b, "- Registro do usuário: %s | Risco estimado: %s | Ambiguidade: %.2f/4\n",
-		r.Decision.UserRegister, r.Decision.ActionRisk, r.Decision.AmbiguityScore)
-	if len(r.Findings) > 0 {
-		b.WriteString("### INVESTIGAÇÃO PRÉVIA (LEITURA SEGURA)\n")
-		for _, f := range r.Findings {
-			fmt.Fprintf(&b, "- %s\n", f)
-		}
-	}
-	if r.Decision.AmbiguityScore >= 2.5 || len(r.Findings) > 0 {
-		b.WriteString("Política pós-investigação:\n")
-		b.WriteString("- Caminho A (lacuna resolvida + seguro/reversível): resolva direto e avise com naturalidade.\n")
-		b.WriteString("- Caminho B (lacuna resolvida + externo/financeiro): traga a proposta pronta para confirmação em 1 toque.\n")
-		b.WriteString("- Caminho C (ainda ambíguo): NUNCA pergunte aberto ('do que você está falando?'); chame `ask_user_options` com 2-4 hipóteses curtas.\n")
-	}
-	return strings.TrimSpace(b.String())
-}
-
 // RunInvestigativeProbe executa leituras 100% read-only em paralelo com timeout curto (~1,2 s).
 func RunInvestigativeProbe(
 	ctx context.Context,

@@ -66,6 +66,18 @@ func VerifyTurnOutcome(
 	requiresConf bool,
 	finalAnswer string,
 ) VerificationResult {
+	return VerifyTurnOutcomeWithEvidence(req, plan, executedTools, nil, requiresConf, finalAnswer)
+}
+
+// VerifyTurnOutcomeWithEvidence audita a resposta final usando as ferramentas executadas e as evidências (resumos) retornadas por elas.
+func VerifyTurnOutcomeWithEvidence(
+	req domain.UnifiedAssistantRequest,
+	plan *ExecutionPlan,
+	executedTools []domain.ExecutedTool,
+	toolSummaries []string,
+	requiresConf bool,
+	finalAnswer string,
+) VerificationResult {
 	if requiresConf {
 		return VerificationResult{Passed: true}
 	}
@@ -119,6 +131,14 @@ func VerifyTurnOutcome(
 		discrepancies = append(discrepancies, fmt.Sprintf("Ferramenta(s) com falha durante a execução: %s.", strings.Join(failedTools, ", ")))
 	}
 
+	if claimsMeetLink(lowerAnswer) && !hasRealMeetURLInTools(executedTools, toolSummaries) {
+		discrepancies = append(discrepancies, "Resposta mencionou link do Google Meet, mas nenhuma ferramenta do turno retornou URL meet.google.com real.")
+	}
+
+	if isMostlyEnglish(lowerAnswer) {
+		discrepancies = append(discrepancies, "Resposta gerada majoritariamente em inglês; o idioma obrigatório do Vito é Português (PT-BR).")
+	}
+
 	if plan != nil && plan.MultiStep && len(executedTools) == 0 && len(missingWrites) > 0 {
 		discrepancies = append(discrepancies, "Plano multi-etapa exigia execução de ferramenta antes da confirmação.")
 	}
@@ -155,6 +175,19 @@ func SelfCorrectVerifiedAnswer(
 	llm model.LLM,
 	req domain.UnifiedAssistantRequest,
 	executedTools []domain.ExecutedTool,
+	verRes VerificationResult,
+	originalAnswer string,
+) string {
+	return SelfCorrectVerifiedAnswerWithEvidence(ctx, llm, req, executedTools, nil, verRes, originalAnswer)
+}
+
+// SelfCorrectVerifiedAnswerWithEvidence tenta 1 reescrita factual curta validando a nova resposta com as evidências das tools.
+func SelfCorrectVerifiedAnswerWithEvidence(
+	ctx context.Context,
+	llm model.LLM,
+	req domain.UnifiedAssistantRequest,
+	executedTools []domain.ExecutedTool,
+	toolSummaries []string,
 	verRes VerificationResult,
 	originalAnswer string,
 ) string {
@@ -209,11 +242,55 @@ func SelfCorrectVerifiedAnswer(
 	if candidate == "" {
 		return fallback
 	}
-	recheck := VerifyTurnOutcome(req, nil, executedTools, false, candidate)
+	recheck := VerifyTurnOutcomeWithEvidence(req, nil, executedTools, toolSummaries, false, candidate)
 	if !recheck.Passed {
 		return fallback
 	}
 	return candidate
+}
+
+func claimsMeetLink(lower string) bool {
+	return containsUnnegatedCue(lower, []string{"meet.google.com", "link do meet", "link gerado"})
+}
+
+func hasRealMeetURLInTools(_ []domain.ExecutedTool, toolSummaries []string) bool {
+	for _, s := range toolSummaries {
+		if strings.Contains(strings.ToLower(s), "meet.google.com/") {
+			return true
+		}
+	}
+	return false
+}
+
+func isMostlyEnglish(lower string) bool {
+	words := strings.FieldsFunc(lower, func(r rune) bool {
+		return (r < 'a' || r > 'z') && (r < 'à' || r > 'ÿ')
+	})
+	if len(words) < 6 {
+		return false
+	}
+	enStops := map[string]bool{
+		"the": true, "and": true, "you": true, "your": true, "have": true,
+		"with": true, "that": true, "this": true, "from": true, "will": true,
+		"would": true, "could": true, "should": true, "here": true, "please": true,
+		"can": true, "for": true, "are": true, "is": true, "was": true,
+	}
+	ptStops := map[string]bool{
+		"que": true, "para": true, "com": true, "uma": true, "por": true,
+		"não": true, "nao": true, "você": true, "voce": true, "seu": true,
+		"sua": true, "isso": true, "está": true, "esta": true, "foi": true,
+		"mas": true, "como": true, "mais": true, "dos": true, "das": true,
+	}
+	enCount, ptCount := 0, 0
+	for _, w := range words {
+		if enStops[w] {
+			enCount++
+		}
+		if ptStops[w] {
+			ptCount++
+		}
+	}
+	return enCount >= 3 && enCount > ptCount*2
 }
 
 func containsUnnegatedCue(lower string, cues []string) bool {

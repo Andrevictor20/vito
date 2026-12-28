@@ -1,0 +1,74 @@
+package adkengine
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/andrevmp/vito/backend/internal/domain"
+)
+
+func TestVerifyTurnOutcome_RejectsUnverifiedMeetLink(t *testing.T) {
+	req := domain.UnifiedAssistantRequest{Message: "marca reunião com link do meet"}
+	res := VerifyTurnOutcome(req, nil, nil, false, "Pronto, aqui está o link do meet: https://meet.google.com/abc-defg-hij")
+	if res.Passed {
+		t.Fatalf("esperava falha para URL do Meet não retornada por tool")
+	}
+	found := false
+	for _, d := range res.Discrepancies {
+		if strings.Contains(strings.ToLower(d), "meet") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("esperava discrepância sobre Meet, obteve %v", res.Discrepancies)
+	}
+}
+
+func TestVerifyTurnOutcome_AllowsRealMeetLinkFromTool(t *testing.T) {
+	req := domain.UnifiedAssistantRequest{Message: "marca reunião com link do meet"}
+	tools := []domain.ExecutedTool{
+		{Tool: "calendar", Operation: "create_event", Status: "COMPLETED"},
+	}
+	toolSummaries := []string{"Reunião criada com link https://meet.google.com/xyz-uvwx-rst"}
+	res := VerifyTurnOutcomeWithEvidence(req, nil, tools, toolSummaries, false, "Pronto! Segue o link do meet: https://meet.google.com/xyz-uvwx-rst")
+	if !res.Passed {
+		t.Fatalf("esperava aprovação quando tool retornou Meet URL real, obteve %v", res.Discrepancies)
+	}
+}
+
+func TestVerifyTurnOutcome_RejectsMeetLinkWhenCreateEventHasNoURL(t *testing.T) {
+	req := domain.UnifiedAssistantRequest{Message: "marca reunião com link do meet"}
+	tools := []domain.ExecutedTool{
+		{Tool: "calendar", Operation: "create_event", Status: "COMPLETED"},
+	}
+	res := VerifyTurnOutcomeWithEvidence(req, nil, tools, []string{"Evento criado sem link de vídeo"}, false, "Pronto! Segue o link do meet: https://meet.google.com/fake-abc-def")
+	if res.Passed {
+		t.Fatalf("esperava falha quando create_event concluiu sem URL meet.google.com real")
+	}
+	found := false
+	for _, d := range res.Discrepancies {
+		if strings.Contains(strings.ToLower(d), "meet") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("esperava discrepância sobre Meet, obteve %v", res.Discrepancies)
+	}
+}
+
+func TestVerifyTurnOutcome_RejectsMostlyEnglishResponse(t *testing.T) {
+	req := domain.UnifiedAssistantRequest{Message: "qual minha agenda?"}
+	res := VerifyTurnOutcome(req, nil, nil, false, "Here is your schedule for today and you have a meeting with the team.")
+	if res.Passed {
+		t.Fatalf("esperava falha para resposta majoritariamente em inglês")
+	}
+	found := false
+	for _, d := range res.Discrepancies {
+		if strings.Contains(strings.ToLower(d), "inglês") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("esperava discrepância de idioma PT-BR, obteve %v", res.Discrepancies)
+	}
+}

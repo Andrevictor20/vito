@@ -23,7 +23,7 @@ func loadMiniLayaV2ForEval(t *testing.T) *minilaya.Engine {
 
 func TestPlano06_ClarifyBench_AmbiguityNeverZeroBudget(t *testing.T) {
 	eng := loadMiniLayaV2ForEval(t)
-	clf := adkengine.NewMiniLayaEffortClassifier(eng)
+	clf := adkengine.NewSensoV4EffortClassifier(eng)
 
 	vagueCases := []string{
 		"vê aquele esquema com o Carlos",

@@ -20,6 +20,7 @@ WORKDIR /app
 
 COPY --chown=vito:vito --chmod=0755 vito-server /app/vito-server
 COPY --chown=vito:vito --chmod=0644 vito_minilaya.bin /app/models/vito_minilaya.bin
+COPY --chown=vito:vito --chmod=0644 vito_senso.bin /app/models/vito_senso.bin
 
 USER vito
 

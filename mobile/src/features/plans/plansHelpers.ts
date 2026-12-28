@@ -57,7 +57,10 @@ export function getPlanItemVisual(it: PlansItem, colors: PlanVisualPalette): { a
   if (tl.includes('aula') || tl.includes('estudo') || tl.includes('inglês') || tl.includes('ingles') || tl.includes('curso')) {
     return { accent: colors.purple, tag: 'Estudo' };
   }
-  if (tl.includes('foco') || tl.includes('reunião') || tl.includes('reuniao') || tl.includes('trabalho')) {
+  if (tl.includes('reunião') || tl.includes('reuniao') || tl.includes('call') || tl.includes('alinhamento')) {
+    return { accent: colors.blue, tag: 'Reunião' };
+  }
+  if (tl.includes('foco') || tl.includes('trabalho')) {
     return { accent: colors.blue, tag: 'Foco' };
   }
   if (tl.includes('feriado') || tl.includes('ano novo') || tl.includes('natal')) {

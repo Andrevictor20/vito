@@ -47,15 +47,46 @@ type RouteDecision struct {
 }
 
 var (
-	reTagPrefix   = regexp.MustCompile(`(?i)(?:^|\s)([#!/])([a-z0-9_]+)\b`)
-	reVoicePhrase = regexp.MustCompile(`(?i)\b(?:no|na|pelo|pela|via|usando\s+o|usando\s+a)\s+(notion|linear|trello|gmail|slack|jira|github|todoist|clickup|asana|outlook|whatsapp|telegram|google\s*agenda|google\s*calendar)\b`)
+	reTagPrefix          = regexp.MustCompile(`(?i)(?:^|\s)([#!/])([a-z0-9_]+)\b`)
+	reVoicePhrase        = regexp.MustCompile(`(?i)\b(?:no|na|pelo|pela|via|usando\s+o|usando\s+a)\s+(notion|linear|trello|gmail|slack|jira|github|todoist|clickup|asana|outlook|whatsapp|telegram|google\s*agenda|google\s*calendar)\b`)
+	reIntegrationBracket = regexp.MustCompile(`(?i)\[Usar\s+integra[cç][aã]o:\s*([^\]]+)\]`)
+	reIntegrationSlug    = regexp.MustCompile(`\(([a-zA-Z0-9_\-\s]+)\)`)
 )
+
+// ParseIntegrationMentions extrai chips @ de menção a partir do formato
+// "[Usar integração: Nome (slug), ...]" injetado pelo composer.
+func ParseIntegrationMentions(text string) []Mention {
+	matches := reIntegrationBracket.FindAllStringSubmatch(text, -1)
+	if len(matches) == 0 {
+		return nil
+	}
+	seen := make(map[string]bool)
+	var out []Mention
+	for _, m := range matches {
+		if len(m) < 2 {
+			continue
+		}
+		for _, sm := range reIntegrationSlug.FindAllStringSubmatch(m[1], -1) {
+			if len(sm) < 2 {
+				continue
+			}
+			slug := normalizeToolkit(sm[1])
+			if slug == "" || seen[slug] {
+				continue
+			}
+			seen[slug] = true
+			out = append(out, Mention{Kind: "app", Value: slug})
+		}
+	}
+	return out
+}
 
 var toolkitCategories = map[string]string{
 	"gmail": "email", "outlook": "email",
 	"linear": "tasks", "trello": "tasks", "todoist": "tasks", "clickup": "tasks", "asana": "tasks", "jira": "tasks", "monday": "tasks", "googletasks": "tasks",
-	"notion": "notes", "googledocs": "notes",
+	"notion": "notes", "googledocs": "notes", "googlesheets": "files", "googleslides": "files",
 	"googlecalendar": "calendar", "cal": "calendar", "calendly": "calendar",
+	"googlemeet": "meetings", "circleback_mcp": "meetings", "fathom": "meetings", "zoom": "meetings", "microsoft_teams": "meetings",
 	"slack": "messaging", "whatsapp": "messaging", "telegram": "messaging", "discord": "messaging",
 	"github": "code", "gitlab": "code", "sentry": "code", "supabase": "code",
 	"googledrive": "files", "dropbox": "files", "one_drive": "files",

@@ -91,7 +91,7 @@ func buildADKServerPool(cfg *config.Config) []adkengine.ServerPoolEntry {
 	if cfg.OpenRouterAPIKey != "" {
 		openRouterModel := cfg.OpenRouterModel
 		if openRouterModel == "" {
-			openRouterModel = "nvidia/nemotron-3.5-lightning:free"
+			openRouterModel = "meta-llama/llama-3.3-70b-instruct:free"
 		}
 		orURL := "https://openrouter.ai/api/v1/chat/completions"
 		if gw != "" {
@@ -121,6 +121,30 @@ func buildADKServerPool(cfg *config.Config) []adkengine.ServerPoolEntry {
 			LLM:         orLLM,
 		})
 		log.Printf("🤖 [ADK Server Pool] Provedor OpenRouter ADK registrado (%s, Tier 3)", openRouterModel)
+	}
+
+	if cfg.MistralAPIKey != "" {
+		mistralModel := cfg.MistralModel
+		if mistralModel == "" {
+			mistralModel = "ministral-8b-latest"
+		}
+		mistralLLM := adkengine.NewOpenAICompatLLM(
+			"mistral",
+			mistralModel,
+			"https://api.mistral.ai/v1",
+			cfg.MistralAPIKey,
+			adkengine.WithOpenAISupportsReasoning(false),
+			adkengine.WithOpenAISupportsTools(true),
+		)
+		serverPool = append(serverPool, adkengine.ServerPoolEntry{
+			ProviderKey: "mistral",
+			DisplayName: "Mistral",
+			ModelID:     mistralModel,
+			Role:        service.ModelRoleFast,
+			Tier:        2,
+			LLM:         mistralLLM,
+		})
+		log.Printf("🌀 [ADK Server Pool] Provedor Mistral ADK registrado (%s, Tier 2)", mistralModel)
 	}
 
 	if cfg.FreeAIAPIKey != "" {

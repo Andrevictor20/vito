@@ -230,6 +230,7 @@ func resolveOpenAIReasoningEffort(ctx context.Context, req *model.LLMRequest) st
 
 func buildOpenAICompatMessages(contents []*genai.Content) []oaiCompatMessage {
 	var msgs []oaiCompatMessage
+	pendingCallIDs := make(map[string][]string)
 	for _, c := range contents {
 		if c == nil {
 			continue
@@ -249,7 +250,9 @@ func buildOpenAICompatMessages(contents []*genai.Content) []oaiCompatMessage {
 					if len(argsBytes) == 0 || string(argsBytes) == "null" {
 						argsBytes = []byte("{}")
 					}
-					tc := oaiCompatToolCall{ID: firstNonEmpty(p.FunctionCall.ID, fmt.Sprintf("call_%s_%d", p.FunctionCall.Name, i+1)), Type: "function"}
+					callID := firstNonEmpty(p.FunctionCall.ID, fmt.Sprintf("call_%s_%d", p.FunctionCall.Name, i+1))
+					pendingCallIDs[p.FunctionCall.Name] = append(pendingCallIDs[p.FunctionCall.Name], callID)
+					tc := oaiCompatToolCall{ID: callID, Type: "function"}
 					tc.Function.Name, tc.Function.Arguments = p.FunctionCall.Name, string(argsBytes)
 					toolCalls = append(toolCalls, tc)
 				}
@@ -266,13 +269,22 @@ func buildOpenAICompatMessages(contents []*genai.Content) []oaiCompatMessage {
 		}
 		var textParts []string
 		var imageParts []map[string]any
-		for _, p := range c.Parts {
+		for i, p := range c.Parts {
 			if p == nil {
 				continue
 			}
 			if p.FunctionResponse != nil {
 				resText, _ := extractToolResultString(p.FunctionResponse.Response)
-				msgs = append(msgs, oaiCompatMessage{Role: "tool", ToolCallID: p.FunctionResponse.ID, Name: p.FunctionResponse.Name, Content: resText})
+				toolCallID := p.FunctionResponse.ID
+				if toolCallID == "" {
+					if q := pendingCallIDs[p.FunctionResponse.Name]; len(q) > 0 {
+						toolCallID = q[0]
+						pendingCallIDs[p.FunctionResponse.Name] = q[1:]
+					} else {
+						toolCallID = fmt.Sprintf("call_%s_%d", p.FunctionResponse.Name, i+1)
+					}
+				}
+				msgs = append(msgs, oaiCompatMessage{Role: "tool", ToolCallID: toolCallID, Name: p.FunctionResponse.Name, Content: resText})
 				continue
 			}
 			if p.Text != "" {

@@ -1,6 +1,7 @@
 package adkengine
 
 import (
+	"encoding/json"
 	"strings"
 	"time"
 
@@ -105,6 +106,23 @@ func (g *GuardrailPlugin) AfterTool(ctx agent.Context, t tool.Tool, args, result
 	}
 	delete(result, "_entity_data")
 	delete(result, "_action_performed")
+
+	// Poda determinística de payloads JSON extensos de ferramentas externas antes de entrarem no histórico.
+	if rawData, ok := result["data"]; ok && rawData != nil {
+		if encoded, marshalErr := json.Marshal(rawData); marshalErr == nil && len(encoded) > 2048 {
+			statusCode := 200
+			if status == "ERROR" {
+				statusCode = 500
+			}
+			after := ProcessAfterToolV2(toolsetName, statusCode, encoded)
+			if len(after.PrunedJSON) > 0 && len(after.PrunedJSON) < len(encoded) {
+				var pruned any
+				if unmarshalErr := json.Unmarshal(after.PrunedJSON, &pruned); unmarshalErr == nil {
+					result["data"] = pruned
+				}
+			}
+		}
+	}
 
 	if g.traceRecorder != nil {
 		meta := TurnExecutionMetaFromContext(ctx)

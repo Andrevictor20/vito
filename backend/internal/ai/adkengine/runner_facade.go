@@ -72,10 +72,12 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 	volatileContext := f.buildVolatileTurnContext(ctx, req, userID, threadID, activeBotID, startTime, autonomyMode, autoFocusBlocks)
 
 	// 3b. Roteamento multi-canal 0-tokens (ChannelRouter) + Via Expressa SkillToolset L2
+	mentions := routing.ParseIntegrationMentions(req.Message)
 	routeDec := routing.Route(routing.RouteRequest{
-		UserID:  userID,
-		Channel: req.Channel,
-		Text:    req.Message,
+		UserID:   userID,
+		Channel:  req.Channel,
+		Text:     req.Message,
+		Mentions: mentions,
 	})
 	var expressL2 string
 	if routeDec.ExpressLane && routeDec.ForcedToolkit != "" {
@@ -95,7 +97,7 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 	// 4. Sincronização de histórico enviado pelo cliente (ou reset explícito ao editar/reenviar)
 	f.seedClientHistoryIfPresent(ctx, userID, threadID, req.History, req.ResetHistory)
 
-	// 5. Preparação do contexto, investigação prévia (Mini-Laya v2), plano multi-etapa (Planner) e collector do turno
+	// 5. Preparação do contexto, investigação prévia (Senso v4), plano multi-etapa (Planner) e collector do turno
 	collector := &TurnCollector{}
 	if routeDec.NeedsClarify && len(routeDec.ClarifyOptions) >= 2 {
 		opts := make([]ClarifyOption, 0, len(routeDec.ClarifyOptions))
@@ -116,7 +118,7 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 		Channel:   req.Channel,
 		FocusMode: req.FocusMode,
 	}, req.Message, req.Channel, onDelta)
-	sensoDec, _ := EvaluateAndFormatSensoV3(req)
+	sensoDec, _ := EvaluateAndFormatSensoV4(req)
 	v4Dec := minilaya.EvaluateSensoV4(probeRes.Decision, sensoDec, req.Message)
 	if v4Dec.Ready {
 		volatileContext = strings.TrimSpace(volatileContext + "\n\n" + ai.BuildRegisterMirroringHint(v4Dec.UserRegister, personaStyle, nil))
@@ -262,6 +264,7 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 	pendingID := collector.PendingConfirmationID
 	suspendedText := collector.SuspendedPromptText
 	executedTools := collector.ExecutedTools
+	toolSummaries := append([]string(nil), collector.ToolSummaries...)
 	collectedCards := collector.Cards
 	collectedSources := collector.Sources
 	collectedReasoning := collector.Reasoning
@@ -293,12 +296,12 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 	if strings.TrimSpace(finalAnswer) == "" {
 		finalAnswer = f.synthesizeFallbackAnswer(runCtx, req, threadID, staticPrompt, volatileContext, executedTools)
 	}
-	if !requiresConf && (execPlan != nil || len(executedTools) > 0) {
+	if !requiresConf && strings.TrimSpace(finalAnswer) != "" {
 		if onDelta != nil {
 			_ = onDelta(ai.StreamDelta{Type: "status", ToolName: "verifier", Label: "Verificando resultado..."})
 		}
-		if verRes := VerifyTurnOutcome(req, execPlan, executedTools, requiresConf, finalAnswer); !verRes.Passed {
-			finalAnswer = SelfCorrectVerifiedAnswer(runCtx, f.routedLLM, req, executedTools, verRes, finalAnswer)
+		if verRes := VerifyTurnOutcomeWithEvidence(req, execPlan, executedTools, toolSummaries, requiresConf, finalAnswer); !verRes.Passed {
+			finalAnswer = SelfCorrectVerifiedAnswerWithEvidence(runCtx, f.routedLLM, req, executedTools, toolSummaries, verRes, finalAnswer)
 		}
 	}
 	finalAnswer = domain.SanitizeUserFacingText(finalAnswer)

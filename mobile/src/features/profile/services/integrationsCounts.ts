@@ -39,17 +39,25 @@ export function computeIntegrationsCounts({
   vaultProviders,
   composioCatalog,
 }: ComputeIntegrationsInput): ComputedIntegrationsCounts {
+  const hasComposioGCal =
+    Boolean(composioCatalog.configured) &&
+    Array.isArray(composioCatalog.items) &&
+    composioCatalog.items.some((ci) => ci.slug === 'googlecalendar');
   const connectors: ConnectorSummaryItem[] = [
-    {
-      id: 'gcal',
-      slug: 'google_calendar',
-      name: 'Google Agenda',
-      category: 'Essenciais',
-      description: 'Eventos e horários livres',
-      connected: Boolean(calConnected),
-      icon: 'calendar-today',
-      color: '#0a7cff',
-    },
+    ...(hasComposioGCal
+      ? []
+      : [
+          {
+            id: 'gcal',
+            slug: 'google_calendar',
+            name: 'Google Agenda',
+            category: 'Essenciais',
+            description: 'Eventos e horários livres',
+            connected: Boolean(calConnected),
+            icon: 'calendar-today',
+            color: '#0a7cff',
+          },
+        ]),
     {
       id: 'wa',
       slug: 'whatsapp',

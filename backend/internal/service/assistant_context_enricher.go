@@ -13,6 +13,9 @@ import (
 
 // FormatScheduleLine formata um compromisso da agenda em uma linha legível para o contexto Nível 1.
 func FormatScheduleLine(ev domain.Event, loc *time.Location) string {
+	if loc == nil {
+		loc = timeutil.SaoPauloLocation()
+	}
 	evStart, evEnd := ev.StartAt.In(loc), ev.EndAt.In(loc)
 	line := fmt.Sprintf("%s (%s, das %s às %s): %s",
 		evStart.Format("02/01/2006"),
@@ -21,6 +24,9 @@ func FormatScheduleLine(ev domain.Event, loc *time.Location) string {
 		evEnd.Format("15:04"),
 		ev.Title,
 	)
+	if location := strings.TrimSpace(ev.Location); location != "" {
+		line += fmt.Sprintf(" — Local: %s", location)
+	}
 	if strings.TrimSpace(ev.ID) != "" {
 		line += fmt.Sprintf(" [ID: %s]", strings.TrimSpace(ev.ID))
 	}

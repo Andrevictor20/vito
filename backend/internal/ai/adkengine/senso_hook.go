@@ -65,8 +65,8 @@ func BuildSensoMultiTurnContext(req domain.UnifiedAssistantRequest) minilaya.Mul
 	return ctx
 }
 
-// EvaluateAndFormatSensoV3 executa o Vito Senso v3 e formata diretrizes enxutas de alto sinal para o bloco volátil.
-func EvaluateAndFormatSensoV3(req domain.UnifiedAssistantRequest) (minilaya.SensoDecision, string) {
+// EvaluateAndFormatSensoV4 executa o Vito Senso v4 e formata diretrizes enxutas de alto sinal para o bloco volátil.
+func EvaluateAndFormatSensoV4(req domain.UnifiedAssistantRequest) (minilaya.SensoDecision, string) {
 	eng := GetSensoEngine()
 	if eng == nil || !eng.Ready() {
 		return minilaya.SensoDecision{}, ""
@@ -94,5 +94,5 @@ func EvaluateAndFormatSensoV3(req domain.UnifiedAssistantRequest) (minilaya.Sens
 	if len(notes) == 0 {
 		return dec, ""
 	}
-	return dec, fmt.Sprintf("### VITO SENSO v3 (DECISÃO LOCAL · tier=%s)\n%s", dec.ModelTier, strings.Join(notes, "\n"))
+	return dec, fmt.Sprintf("### VITO SENSO v4 (DECISÃO LOCAL · tier=%s)\n%s", dec.ModelTier, strings.Join(notes, "\n"))
 }

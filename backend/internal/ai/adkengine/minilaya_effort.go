@@ -6,20 +6,20 @@ import (
 	"github.com/andrevmp/vito/backend/internal/ai/minilaya"
 )
 
-const minMiniLayaEffortConfidence = float32(0.70)
+const minSensoV4EffortConfidence = float32(0.70)
 
-// MiniLayaEffortClassifier implementa EffortClassifier sobre o cabeçote calibrado "effort" (< 1ms).
-type MiniLayaEffortClassifier struct {
+// SensoV4EffortClassifier implementa EffortClassifier sobre o cabeçote calibrado "effort" do Senso v4 (< 1ms).
+type SensoV4EffortClassifier struct {
 	engine minilaya.DecisionEngine
 }
 
-// NewMiniLayaEffortClassifier instancia o classificador de esforço local para substituir keywords rígidas.
-func NewMiniLayaEffortClassifier(eng minilaya.DecisionEngine) *MiniLayaEffortClassifier {
-	return &MiniLayaEffortClassifier{engine: eng}
+// NewSensoV4EffortClassifier instancia o classificador de esforço local para substituir keywords rígidas.
+func NewSensoV4EffortClassifier(eng minilaya.DecisionEngine) *SensoV4EffortClassifier {
+	return &SensoV4EffortClassifier{engine: eng}
 }
 
 // Classify infere o orçamento de raciocínio e se deve usar modelo forte; nunca derruba pedidos ambíguos/investigáveis em budget 0.
-func (c *MiniLayaEffortClassifier) Classify(text, channel string) (EffortDecision, bool) {
+func (c *SensoV4EffortClassifier) Classify(text, channel string) (EffortDecision, bool) {
 	if c == nil || c.engine == nil || !c.engine.Ready() || strings.TrimSpace(text) == "" {
 		return EffortDecision{}, false
 	}
@@ -39,11 +39,11 @@ func (c *MiniLayaEffortClassifier) Classify(text, channel string) (EffortDecisio
 			Intent:               IntentAnalysis,
 			ThinkingBudget:       budget,
 			PreferReasoningModel: !isFastChannel && (turnDec.AmbiguityScore >= 3.0 || turnDec.EffortTier == "deep_reasoning" || turnDec.ActionRisk == "external_or_financial"),
-			Source:               "minilaya_v2_investigate",
+			Source:               "senso_v4_investigate",
 		}, true
 	}
 
-	if res.Label == "" || res.Confidence < minMiniLayaEffortConfidence {
+	if res.Label == "" || res.Confidence < minSensoV4EffortConfidence {
 		return EffortDecision{}, false
 	}
 
@@ -52,7 +52,7 @@ func (c *MiniLayaEffortClassifier) Classify(text, channel string) (EffortDecisio
 		return EffortDecision{
 			Intent:         IntentSimple,
 			ThinkingBudget: 0,
-			Source:         "minilaya",
+			Source:         "senso_v4",
 		}, true
 	case "low":
 		budget := int32(512)
@@ -62,7 +62,7 @@ func (c *MiniLayaEffortClassifier) Classify(text, channel string) (EffortDecisio
 		return EffortDecision{
 			Intent:         IntentAction,
 			ThinkingBudget: budget,
-			Source:         "minilaya",
+			Source:         "senso_v4",
 		}, true
 	case "med":
 		budget := int32(1024)
@@ -73,7 +73,7 @@ func (c *MiniLayaEffortClassifier) Classify(text, channel string) (EffortDecisio
 			Intent:               IntentAnalysis,
 			ThinkingBudget:       budget,
 			PreferReasoningModel: !isFastChannel,
-			Source:               "minilaya",
+			Source:               "senso_v4",
 		}, true
 	case "high":
 		budget := int32(2048)
@@ -85,7 +85,7 @@ func (c *MiniLayaEffortClassifier) Classify(text, channel string) (EffortDecisio
 			ThinkingBudget:       budget,
 			PreferReasoningModel: true,
 			NeedsPlanner:         !isFastChannel,
-			Source:               "minilaya",
+			Source:               "senso_v4",
 		}, true
 	default:
 		return EffortDecision{}, false

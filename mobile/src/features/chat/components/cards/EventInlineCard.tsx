@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Linking } from 'react-native';
 import { useTheme } from '../../../../context/ThemeContext';
 import { Event } from '../../../../types';
 import { formatEventDuration } from '../../utils/chatCards';
@@ -26,11 +27,14 @@ export const EventInlineCard: React.FC<EventInlineCardProps> = ({ event, onPress
   const startTime = startDate.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   const duration = formatEventDuration(event.start_at, event.end_at);
 
-  const metaPills = [formattedDate, startTime, duration || null, 'Google Agenda'].filter(Boolean) as string[];
+  const sourceLabel = event.source === 'google' ? 'Google Agenda' : 'Agenda do Vito';
+  const metaPills = [formattedDate, startTime, duration || null, sourceLabel].filter(Boolean) as string[];
+  const locationUrlMatch = (event.location || '').match(/https?:\/\/\S+/i);
+  const meetOrLinkUrl = locationUrlMatch ? locationUrlMatch[0] : null;
 
   return (
     <BaseInlineCard
-      icon={<IntegrationAppIcon id="gcal" name="Google Agenda" color={colors.blue} size={20} />}
+      icon={<IntegrationAppIcon id="gcal" name={sourceLabel} color={colors.blue} size={20} />}
       chipBg="#FFFFFF"
       eyebrow={undone ? 'AGENDA · REMOVIDO' : 'AGENDA · ADICIONADO'}
       eyebrowColor={colors.blue}
@@ -51,10 +55,14 @@ export const EventInlineCard: React.FC<EventInlineCardProps> = ({ event, onPress
         },
       }}
       primaryAction={{
-        label: 'Abrir dia',
-        accessibilityLabel: 'Abrir dia na agenda',
+        label: meetOrLinkUrl ? 'Abrir link' : 'Abrir dia',
+        accessibilityLabel: meetOrLinkUrl ? 'Abrir link da reunião' : 'Abrir dia na agenda',
         onPress: () => {
           hapticFeedback.selection();
+          if (meetOrLinkUrl) {
+            Linking.openURL(meetOrLinkUrl).catch(() => {});
+            return;
+          }
           if (onPressDetail) onPressDetail();
           else tabNavigationBus.notify('calendar');
         },

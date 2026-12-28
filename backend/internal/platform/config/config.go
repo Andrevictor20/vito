@@ -26,6 +26,8 @@ type Config struct {
 	GroqModel                    string
 	FreeAIAPIKey                 string
 	FreeAIModel                  string
+	MistralAPIKey                string
+	MistralModel                 string
 	GoogleClientID               string
 	GoogleClientSecret           string
 	GoogleRedirectURL            string
@@ -129,15 +131,19 @@ func Load() *Config {
 	// Default Groq: qwen/qwen3.8-27b (alta capacidade em JSON, multilingue pt-BR e tier livre).
 	groqModel := os.Getenv("GROQ_MODEL")
 	if groqModel == "" {
-		groqModel = "qwen/qwen3.8-27b"
+		groqModel = "llama-3.3-70b-versatile"
 	}
 	openRouterModel := os.Getenv("OPENROUTER_MODEL")
 	if openRouterModel == "" {
-		openRouterModel = "nvidia/nemotron-3.5-lightning:free"
+		openRouterModel = "meta-llama/llama-3.3-70b-instruct:free"
 	}
 	freeAIModel := os.Getenv("FREEAI_MODEL")
 	if freeAIModel == "" {
 		freeAIModel = "auto/chat:free"
+	}
+	mistralModel := os.Getenv("MISTRAL_MODEL")
+	if mistralModel == "" {
+		mistralModel = "ministral-8b-latest"
 	}
 
 	dataKey := os.Getenv("DATA_ENCRYPTION_KEY")
@@ -188,6 +194,8 @@ func Load() *Config {
 		GroqModel:                    groqModel,
 		FreeAIAPIKey:                 os.Getenv("FREEAI_API_KEY"),
 		FreeAIModel:                  freeAIModel,
+		MistralAPIKey:                os.Getenv("MISTRAL_API_KEY"),
+		MistralModel:                 mistralModel,
 		GoogleClientID:               os.Getenv("GOOGLE_CLIENT_ID"),
 		GoogleClientSecret:           os.Getenv("GOOGLE_CLIENT_SECRET"),
 		GoogleRedirectURL:            googleRedirectURL,

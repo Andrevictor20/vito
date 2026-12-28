@@ -88,6 +88,69 @@ func (s *CalendarService) CreateEvent(userID, title, description, location strin
 	return event, conflict, nil
 }
 
+// CreateEventSync persiste o evento e, quando há syncPusher configurado, propaga
+// sincronamente (timeout 5s) para obter o link real do Google Meet quando solicitado.
+func (s *CalendarService) CreateEventSync(ctx context.Context, userID, title, description, location string, startAt, endAt time.Time, createMeet bool) (*domain.Event, *domain.ConflictInfo, bool, error) {
+	if title == "" {
+		return nil, nil, false, errors.New("o título do evento é obrigatório")
+	}
+	if endAt.IsZero() || endAt.Before(startAt) || endAt.Equal(startAt) {
+		endAt = startAt.Add(1 * time.Hour)
+	}
+
+	conflict, err := s.eventRepo.CheckConflict(userID, startAt, endAt, "")
+	if err != nil {
+		return nil, nil, false, err
+	}
+	if conflict != nil && conflict.HasConflict {
+		conflict.SuggestedSlots = s.FindAlternativeSlots(userID, startAt, endAt, conflict)
+	}
+
+	now := time.Now().UTC()
+	cat, col := providers.ClassifyEvent(title, description)
+	event := &domain.Event{
+		ID:          uuid.New().String(),
+		UserID:      userID,
+		Title:       title,
+		Description: description,
+		Location:    location,
+		StartAt:     startAt,
+		EndAt:       endAt,
+		Category:    cat,
+		Color:       col,
+		CreatedAt:   now,
+		UpdatedAt:   now,
+	}
+
+	if err := s.eventRepo.Create(event); err != nil {
+		return nil, nil, false, err
+	}
+	s.linkEventEntity(event)
+
+	remoteSynced := false
+	if s.syncPusher != nil {
+		pushCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+		pushEvt := *event
+		if createMeet && !strings.Contains(strings.ToLower(pushEvt.Location), "meet") {
+			pushEvt.Location = "Google Meet"
+		}
+		if pErr := s.syncPusher.PushEvent(pushCtx, userID, &pushEvt); pErr != nil {
+			log.Printf("[CalendarService] Falha ao sincronizar evento '%s' na agenda remota: %v", event.Title, pErr)
+		} else {
+			if strings.Contains(strings.ToLower(pushEvt.Location), "meet.google.com") {
+				event.Location = pushEvt.Location
+				remoteSynced = true
+			} else if stored, getErr := s.eventRepo.GetByID(event.ID, userID); getErr == nil && stored != nil && strings.Contains(strings.ToLower(stored.Location), "meet.google.com") {
+				event.Location = stored.Location
+				remoteSynced = true
+			}
+		}
+	}
+
+	return event, conflict, remoteSynced, nil
+}
+
 // DeleteEvent remove um evento pertencente ao usuário.
 func (s *CalendarService) DeleteEvent(id, userID string) error {
 	if stored, err := s.eventRepo.GetByID(id, userID); err == nil {

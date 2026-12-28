@@ -260,44 +260,16 @@ func TestGoogleAuthService_GetAuthURL(t *testing.T) {
 		t.Errorf("prompt esperado 'select_account' no modo login, obteve: %s", q.Get("prompt"))
 	}
 
-	// Teste URL para calendário
-	calURL, err := svc.GetAuthURL("calendar", "user-uuid-1", "vito://oauth/callback")
-	if err != nil {
-		t.Fatalf("falha ao obter URL de calendário: %v", err)
+	// Fluxo GCP direto é exclusivo para login; calendar e gmail devem retornar erro indicando uso do Composio.
+	if _, err := svc.GetAuthURL("calendar", "user-uuid-1", "vito://oauth/callback"); err == nil {
+		t.Error("esperava erro ao solicitar mode=calendar no fluxo GCP direto")
 	}
-	parsedCal, _ := url.Parse(calURL)
-	qCal := parsedCal.Query()
-	expectedCalScope := "openid email profile https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events"
-	if qCal.Get("scope") != expectedCalScope {
-		t.Errorf("scope de calendário esperado '%s', obteve: '%s'", expectedCalScope, qCal.Get("scope"))
-	}
-	if qCal.Get("prompt") != "select_account" {
-		t.Errorf("prompt esperado 'select_account' no modo calendar, obteve: %s", qCal.Get("prompt"))
-	}
-	if qCal.Get("include_granted_scopes") != "true" {
-		t.Errorf("include_granted_scopes esperado 'true' no modo calendar, obteve: %q", qCal.Get("include_granted_scopes"))
+	if _, err := svc.GetAuthURL("gmail", "user-uuid-1", "vito://oauth/callback"); err == nil {
+		t.Error("esperava erro ao solicitar mode=gmail no fluxo GCP direto")
 	}
 	// O modo login não deve reaproveitar escopos amplos (Princípio do Menor Privilégio)
 	if q.Get("include_granted_scopes") != "" {
 		t.Errorf("modo login não deve enviar include_granted_scopes, obteve: %q", q.Get("include_granted_scopes"))
-	}
-
-	// Teste URL para gmail
-	gmailURL, err := svc.GetAuthURL("gmail", "user-uuid-1", "vito://oauth/callback")
-	if err != nil {
-		t.Fatalf("falha ao obter URL de gmail: %v", err)
-	}
-	parsedGmail, _ := url.Parse(gmailURL)
-	qGmail := parsedGmail.Query()
-	expectedGmailScope := "openid email profile https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/gmail.compose"
-	if qGmail.Get("scope") != expectedGmailScope {
-		t.Errorf("scope de gmail esperado '%s', obteve: '%s'", expectedGmailScope, qGmail.Get("scope"))
-	}
-	if qGmail.Get("prompt") != "select_account" {
-		t.Errorf("prompt esperado 'select_account' no modo gmail, obteve: %s", qGmail.Get("prompt"))
-	}
-	if qGmail.Get("include_granted_scopes") != "true" {
-		t.Errorf("include_granted_scopes esperado 'true' no modo gmail, obteve: %q", qGmail.Get("include_granted_scopes"))
 	}
 }
 

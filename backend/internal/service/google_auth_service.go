@@ -280,26 +280,6 @@ func (s *GoogleAuthService) HandleCallback(ctx context.Context, code, stateStr s
 		}
 	}
 
-	// Auto-vincula e sincroniza o calendário se o serviço de sincronização estiver disponível
-	if s.syncSvc != nil && tokens.AccessToken != "" {
-		credsPayload, _ := json.Marshal(map[string]interface{}{
-			"access_token":  tokens.AccessToken,
-			"refresh_token": tokens.RefreshToken,
-			"expires_in":    tokens.ExpiresIn,
-		})
-		_, _ = s.syncSvc.ConnectIntegration(
-			ctx,
-			user.ID,
-			domain.ProviderGoogle,
-			userInfo.Email,
-			string(credsPayload),
-			"primary",
-			"Google Calendar",
-		)
-		// Dispara a sincronização de forma resiliente: falha de sync no login não cancela a autenticação do usuário
-		_ = s.syncSvc.SyncIntegration(context.Background(), user.ID, domain.ProviderGoogle)
-	}
-
 	userJSON, _ := json.Marshal(user)
 
 	sep := "?"

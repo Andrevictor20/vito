@@ -15,16 +15,18 @@ import (
 
 	"github.com/andrevmp/vito/backend/internal/calendar/providers"
 	"github.com/andrevmp/vito/backend/internal/domain"
+	"github.com/andrevmp/vito/backend/internal/integrations/composio"
 	"github.com/andrevmp/vito/backend/internal/platform/crypto"
 )
 
 // CalendarSyncService orquestra integrações bidirecionais com calendários remotos.
 type CalendarSyncService struct {
-	syncRepo  domain.CalendarSyncRepository
-	eventRepo domain.EventRepository
-	encKey    string
-	providers map[string]providers.Provider
-	mu        sync.RWMutex
+	syncRepo       domain.CalendarSyncRepository
+	eventRepo      domain.EventRepository
+	encKey         string
+	composioClient *composio.Client
+	providers      map[string]providers.Provider
+	mu             sync.RWMutex
 }
 
 // NewCalendarSyncService instancia o serviço de sincronização.
@@ -125,7 +127,7 @@ func (s *CalendarSyncService) DisconnectIntegration(ctx context.Context, userID,
 
 // ListIntegrations lista as contas ativas do usuário.
 func (s *CalendarSyncService) ListIntegrations(ctx context.Context, userID string) ([]domain.CalendarIntegration, error) {
-	return s.syncRepo.ListIntegrationsByUser(userID)
+	return s.listEffectiveIntegrations(ctx, userID), nil
 }
 
 // GetIntegration busca uma integração específica.
@@ -135,17 +137,38 @@ func (s *CalendarSyncService) GetIntegration(ctx context.Context, userID, provid
 
 // SyncIntegration executa o ciclo de sincronização Inbound e Outbound para um provedor específico.
 func (s *CalendarSyncService) SyncIntegration(ctx context.Context, userID, providerName string) error {
-	integration, err := s.syncRepo.GetIntegration(userID, providerName)
-	if err != nil {
-		return err
+	var integration *domain.CalendarIntegration
+	var err error
+	if providerName == composioGCalProviderName {
+		accounts := s.listComposioGoogleIntegrations(ctx, userID)
+		if len(accounts) == 0 {
+			return domain.ErrInvalidProvider
+		}
+		acc := accounts[0]
+		integration = &acc
+	} else {
+		integration, err = s.syncRepo.GetIntegration(userID, providerName)
+		if err != nil && providerName == "google" {
+			accounts := s.listComposioGoogleIntegrations(ctx, userID)
+			if len(accounts) > 0 {
+				acc := accounts[0]
+				integration = &acc
+				providerName = composioGCalProviderName
+				err = nil
+			}
+		}
+		if err != nil {
+			return err
+		}
 	}
+	isSynthetic := isComposioIntegration(*integration)
 
 	p, err := s.getProvider(providerName)
 	if err != nil {
 		return err
 	}
 
-	creds, err := crypto.Decrypt(integration.EncryptedCredentials, s.encKey)
+	creds, err := s.resolveCreds(*integration)
 	if err != nil {
 		return fmt.Errorf("falha ao descriptografar credenciais para sync: %w", err)
 	}
@@ -175,9 +198,11 @@ func (s *CalendarSyncService) SyncIntegration(ctx context.Context, userID, provi
 		newCreds, refreshErr := p.RefreshToken(ctx, creds)
 		if refreshErr == nil && newCreds != "" {
 			creds = newCreds
-			if enc, encErr := crypto.Encrypt(newCreds, s.encKey); encErr == nil {
-				integration.EncryptedCredentials = enc
-				_ = s.syncRepo.UpsertIntegration(integration)
+			if !isSynthetic {
+				if enc, encErr := crypto.Encrypt(newCreds, s.encKey); encErr == nil {
+					integration.EncryptedCredentials = enc
+					_ = s.syncRepo.UpsertIntegration(integration)
+				}
 			}
 			res, err = p.FetchEvents(ctx, creds, integration.CalendarID, "", from, to)
 		}
@@ -311,9 +336,11 @@ func (s *CalendarSyncService) SyncIntegration(ctx context.Context, userID, provi
 			if cErr != nil && isAuthError(cErr) {
 				if newCreds, rErr := p.RefreshToken(ctx, creds); rErr == nil && newCreds != "" {
 					creds = newCreds
-					if enc, encErr := crypto.Encrypt(newCreds, s.encKey); encErr == nil {
-						integration.EncryptedCredentials = enc
-						_ = s.syncRepo.UpsertIntegration(integration)
+					if !isSynthetic {
+						if enc, encErr := crypto.Encrypt(newCreds, s.encKey); encErr == nil {
+							integration.EncryptedCredentials = enc
+							_ = s.syncRepo.UpsertIntegration(integration)
+						}
 					}
 					created, cErr = p.CreateEvent(ctx, creds, integration.CalendarID, &le)
 				}
@@ -337,6 +364,9 @@ func (s *CalendarSyncService) SyncIntegration(ctx context.Context, userID, provi
 	}
 
 	// 3. Atualiza estado da integração
+	if isSynthetic {
+		return nil
+	}
 	if res.NewSyncToken != "" {
 		integration.SyncToken = res.NewSyncToken
 	}

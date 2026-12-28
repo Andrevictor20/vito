@@ -18,10 +18,13 @@ type CalendarListEventsArgs struct {
 }
 
 type CalendarCreateEventArgs struct {
-	Title       string `json:"title" jsonschema:"Título do compromisso ou reunião."`
-	Description string `json:"description,omitempty" jsonschema:"Descrição ou pauta opcional do evento."`
-	StartTime   string `json:"start_time" jsonschema:"Data e hora de início (ISO 8601 com fuso horário, ex.: 2026-11-24T15:00:00-03:00)."`
-	EndTime     string `json:"end_time,omitempty" jsonschema:"Data e hora de término opcional (ISO 8601)."`
+	Title       string   `json:"title" jsonschema:"Título do compromisso ou reunião."`
+	Description string   `json:"description,omitempty" jsonschema:"Descrição ou pauta opcional do evento."`
+	Location    string   `json:"location,omitempty" jsonschema:"Local físico ou URL da reunião (ex.: link do Google Meet)."`
+	StartTime   string   `json:"start_time" jsonschema:"Data e hora de início (ISO 8601 com fuso horário, ex.: 2026-11-24T15:00:00-03:00)."`
+	EndTime     string   `json:"end_time,omitempty" jsonschema:"Data e hora de término opcional (ISO 8601)."`
+	CreateMeet  bool     `json:"create_meet,omitempty" jsonschema:"Solicita geração de sala do Google Meet quando suportado."`
+	Attendees   []string `json:"attendees,omitempty" jsonschema:"Lista opcional de e-mails dos participantes."`
 }
 
 type CalendarDeleteEventArgs struct {

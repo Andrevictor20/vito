@@ -1,6 +1,8 @@
 package composio
 
-import "strings"
+import (
+	"strings"
+)
 
 // CuratedToolkit representa um aplicativo curado exposto pelo Vito via Composio.
 type CuratedToolkit struct {
@@ -27,7 +29,8 @@ var CuratedCatalog = []CuratedToolkit{
 	{Slug: "fathom", DisplayName: "Fathom", Category: "Reuniões & Agenda", Description: "Gravações, resumos e transcrições de reuniões com alertas automáticos.", AuthConfigID: "ac_pUFUolTZdEhh", AuthType: "oauth2"},
 	{Slug: "circleback_mcp", DisplayName: "Circleback", Category: "Reuniões & Agenda", Description: "Notas e transcrições de reuniões online e presenciais sem bot.", AuthConfigID: "ac_HMMQaLfiYrsK", AuthType: "dcr_oauth"},
 
-	// Agendamento & Vídeo (5)
+	// Agendamento & Vídeo (6)
+	{Slug: "googlecalendar", DisplayName: "Google Agenda", Category: "Reuniões & Agenda", Description: "Eventos, convites e horários livres da sua agenda Google.", AuthConfigID: "ac_wdqjeGJUEe0-", AuthType: "oauth2"},
 	{Slug: "calendly", DisplayName: "Calendly", Category: "Reuniões & Agenda", Description: "Links de agendamento, convites e eventos marcados.", AuthConfigID: "ac_zmJF_RLYKeW0", AuthType: "oauth2"},
 	{Slug: "cal", DisplayName: "Cal.com", Category: "Reuniões & Agenda", Description: "Disponibilidade, tipos de evento e reservas.", AuthConfigID: "ac_7y1qRwem1sL4", AuthType: "oauth2"},
 	{Slug: "zoom", DisplayName: "Zoom", Category: "Reuniões & Agenda", Description: "Reuniões, gravações e transcrições na nuvem.", AuthConfigID: "ac_El6SI0x2j-3R", AuthType: "oauth2"},

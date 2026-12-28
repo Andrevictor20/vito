@@ -75,7 +75,68 @@ func EvaluateSensoV4(base TurnDecision, senso SensoDecision, text string) SensoV
 	if out.UserRegister == "urgent" && hasCasualSlangPTBR(lower) && !hasRealUrgencyPTBR(lower) {
 		out.UserRegister = "slang"
 	}
+	// Pós-calibração PT-BR: consultas explícitas somente-leitura sem verbo imperativo de escrita
+	// nunca podem retornar ActionRisk == "reversible_write".
+	if out.ActionRisk == "reversible_write" && isExplicitReadOnlyQueryPTBR(lower) && !hasImperativeWriteVerbPTBR(lower) {
+		out.ActionRisk = "read_only"
+	}
+	// Pós-calibração PT-BR: sinais de @menção explícita ([Usar integração: ou múltiplos domínios via vírgula)
+	// promovem deterministicamente EffortTier="deep_reasoning" e ModelTier="reasoning".
+	if hasExplicitIntegrationMention(text) {
+		out.EffortTier = "deep_reasoning"
+		out.ModelTier = "reasoning"
+	}
 	return out
+}
+
+// SensoV4Runtime unifica o motor base (DecisionEngine) e o MLP Senso (opcional/nil-safe)
+// em um único ponto de entrada para avaliação cognitiva e geração de embeddings locais.
+type SensoV4Runtime struct {
+	Base  DecisionEngine
+	Senso *SensoEngine
+}
+
+// NewSensoV4Runtime cria um runtime unificado Senso v4.
+func NewSensoV4Runtime(base DecisionEngine, senso *SensoEngine) *SensoV4Runtime {
+	return &SensoV4Runtime{Base: base, Senso: senso}
+}
+
+// Ready informa se pelo menos um dos motores locais está disponível.
+func (r *SensoV4Runtime) Ready() bool {
+	if r == nil {
+		return false
+	}
+	if r.Base != nil && r.Base.Ready() {
+		return true
+	}
+	if r.Senso != nil && r.Senso.Ready() {
+		return true
+	}
+	return false
+}
+
+// Evaluate executa base + senso (se disponível) e devolve uma decisão SensoV4Decision calibrada.
+func (r *SensoV4Runtime) Evaluate(text, channel string, multiTurnCtx MultiTurnContext) SensoV4Decision {
+	if r == nil {
+		return SensoV4Decision{}
+	}
+	var baseDec TurnDecision
+	if r.Base != nil && r.Base.Ready() {
+		baseDec = EvaluateTurn(r.Base, TurnSignal{Text: text, Channel: channel})
+	}
+	var sensoDec SensoDecision
+	if r.Senso != nil && r.Senso.Ready() {
+		sensoDec = r.Senso.Evaluate(text, channel, multiTurnCtx)
+	}
+	return EvaluateSensoV4(baseDec, sensoDec, text)
+}
+
+// Embed gera o embedding local usando o motor base quando disponível e nil-safe.
+func (r *SensoV4Runtime) Embed(text string) []float32 {
+	if r == nil || r.Base == nil || !r.Base.Ready() {
+		return nil
+	}
+	return r.Base.Embed(text)
 }
 
 // FormatUnifiedBlock gera UM ÚNICO bloco compacto para o contexto volátil do turno.
@@ -129,4 +190,62 @@ func hasRealUrgencyPTBR(s string) bool {
 		}
 	}
 	return false
+}
+
+func isExplicitReadOnlyQueryPTBR(s string) bool {
+	for _, tok := range []string{
+		"só consulta", "so consulta",
+		"não cria nada", "nao cria nada",
+		"verifica se", "quais", "me diz",
+	} {
+		if strings.Contains(s, tok) {
+			return true
+		}
+	}
+	return false
+}
+
+func hasImperativeWriteVerbPTBR(s string) bool {
+	cleaned := s
+	for _, neg := range []string{
+		"não cria", "nao cria", "não crie", "nao crie", "sem criar",
+		"não agenda", "nao agenda", "não agende", "nao agende",
+		"não marca", "nao marca", "não marque", "nao marque",
+		"não envia", "nao envia", "não envie", "nao envie",
+		"não manda", "nao manda", "não mande", "nao mande",
+		"não apaga", "nao apaga", "não apague", "nao apague",
+		"não remove", "nao remove", "não remova", "nao remova",
+		"não altera", "nao altera", "não altere", "nao altere",
+		"não cancela", "nao cancela", "não cancele", "nao cancele",
+		"não paga", "nao paga", "não pague", "nao pague",
+	} {
+		cleaned = strings.ReplaceAll(cleaned, neg, "")
+	}
+	for _, tok := range []string{
+		"crie ", "cria ", "agende ", "agenda ", "marque ", "marca ",
+		"envie ", "mande ", "manda ", "apague ", "delete ", "remova ",
+		"atualize ", "altere ", "cancele ", "pague ", "transfira ",
+	} {
+		if strings.Contains(cleaned, tok) {
+			return true
+		}
+	}
+	return false
+}
+
+func hasExplicitIntegrationMention(text string) bool {
+	if strings.Contains(text, "[Usar integração:") {
+		return true
+	}
+	lower := strings.ToLower(text)
+	if !strings.Contains(lower, ",") || !strings.Contains(lower, "@") {
+		return false
+	}
+	mentions := 0
+	for _, part := range strings.Split(lower, ",") {
+		if strings.Contains(strings.TrimSpace(part), "@") {
+			mentions++
+		}
+	}
+	return mentions >= 2
 }

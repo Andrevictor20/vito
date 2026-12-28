@@ -162,7 +162,7 @@ func (s *Server) callTool(ctx context.Context, tok *AuthTokenInfo, name string, 
 		if !needScope("read") {
 			return deny("read")
 		}
-		return s.querySimpleRows(ctx, `SELECT id, title, start_time, end_time FROM calendar_events WHERE user_id = ? ORDER BY start_time ASC LIMIT 25`, tok.UserID), false
+		return s.querySimpleRows(ctx, `SELECT id, title, start_at, end_at, COALESCE(location,''), COALESCE(source,'') FROM events WHERE user_id = ? ORDER BY start_at ASC LIMIT 25`, tok.UserID), false
 
 	case "vito_tasks_list":
 		if !needScope("read") {
@@ -359,7 +359,7 @@ func (s *Server) readResource(ctx context.Context, tok *AuthTokenInfo, uri strin
 		b, _ := json.Marshal(map[string]any{"user_id": tok.UserID, "client": tok.ClientName, "scopes": tok.Scopes})
 		return string(b), nil
 	case "vito://agenda/today":
-		b, _ := json.Marshal(s.querySimpleRows(ctx, `SELECT id, title, start_time FROM calendar_events WHERE user_id = ? LIMIT 15`, tok.UserID))
+		b, _ := json.Marshal(s.querySimpleRows(ctx, `SELECT id, title, start_at, end_at, COALESCE(location,''), COALESCE(source,'') FROM events WHERE user_id = ? LIMIT 15`, tok.UserID))
 		return string(b), nil
 	case "vito://finance/summary":
 		b, _ := json.Marshal(s.querySimpleRows(ctx, `SELECT COUNT(*) AS tx_count FROM finance_transactions WHERE user_id = ?`, tok.UserID))
