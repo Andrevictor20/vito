@@ -34,6 +34,7 @@ type Config struct {
 	CloudflareShortenerURL       string
 	CloudflareShortenerToken     string
 	CloudflareAIGatewayURL       string
+	CloudflareAIGatewayToken     string
 	R2AccountID                  string
 	R2Bucket                     string
 	R2AccessKeyID                string
@@ -195,6 +196,7 @@ func Load() *Config {
 		CloudflareShortenerURL:       strings.TrimSpace(os.Getenv("CLOUDFLARE_SHORTENER_URL")),
 		CloudflareShortenerToken:     strings.TrimSpace(os.Getenv("CLOUDFLARE_SHORTENER_TOKEN")),
 		CloudflareAIGatewayURL:       strings.TrimRight(strings.TrimSpace(os.Getenv("CLOUDFLARE_AI_GATEWAY_URL")), "/"),
+		CloudflareAIGatewayToken:     strings.TrimSpace(os.Getenv("CLOUDFLARE_AI_GATEWAY_TOKEN")),
 		R2AccountID:                  strings.TrimSpace(os.Getenv("R2_ACCOUNT_ID")),
 		R2Bucket:                     getEnvOrDefault("R2_BUCKET", "vito-backups"),
 		R2AccessKeyID:                strings.TrimSpace(os.Getenv("R2_ACCESS_KEY_ID")),

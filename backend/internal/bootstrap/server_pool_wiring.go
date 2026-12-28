@@ -13,8 +13,9 @@ import (
 // buildADKServerPool monta o pool de modelos ADK v2 do servidor (fast + reasoning + Groq + OpenRouter + FreeAI).
 func buildADKServerPool(cfg *config.Config) []adkengine.ServerPoolEntry {
 	gw := strings.TrimRight(strings.TrimSpace(cfg.CloudflareAIGatewayURL), "/")
+	gwToken := strings.TrimSpace(cfg.CloudflareAIGatewayToken)
 	if gw != "" {
-		log.Printf("🌐 [ADK Server Pool] Cloudflare AI Gateway ativo (%s)", gw)
+		log.Printf("🌐 [ADK Server Pool] Cloudflare AI Gateway ativo (%s, auth=%v)", gw, gwToken != "")
 	}
 	var serverPool []adkengine.ServerPoolEntry
 	if cfg.GeminiAPIKey != "" {
@@ -66,14 +67,16 @@ func buildADKServerPool(cfg *config.Config) []adkengine.ServerPoolEntry {
 		if gw != "" {
 			groqURL = gw + "/groq/openai/v1/chat/completions"
 		}
-		groqLLM := adkengine.NewOpenAICompatLLM(
-			"groq",
-			groqModel,
-			groqURL,
-			cfg.GroqAPIKey,
+		groqOpts := []adkengine.OpenAICompatOption{
 			adkengine.WithOpenAISupportsReasoning(false),
 			adkengine.WithOpenAISupportsTools(true),
-		)
+		}
+		if gw != "" && gwToken != "" {
+			groqOpts = append(groqOpts, adkengine.WithOpenAIHeaders(map[string]string{
+				"cf-aig-authorization": "Bearer " + gwToken,
+			}))
+		}
+		groqLLM := adkengine.NewOpenAICompatLLM("groq", groqModel, groqURL, cfg.GroqAPIKey, groqOpts...)
 		serverPool = append(serverPool, adkengine.ServerPoolEntry{
 			ProviderKey: "groq",
 			DisplayName: "Groq",
@@ -94,6 +97,13 @@ func buildADKServerPool(cfg *config.Config) []adkengine.ServerPoolEntry {
 		if gw != "" {
 			orURL = gw + "/openrouter/api/v1/chat/completions"
 		}
+		orHeaders := map[string]string{
+			"HTTP-Referer": "https://vito.app",
+			"X-Title":      "Vito Assistant",
+		}
+		if gw != "" && gwToken != "" {
+			orHeaders["cf-aig-authorization"] = "Bearer " + gwToken
+		}
 		orLLM := adkengine.NewOpenAICompatLLM(
 			"openrouter",
 			openRouterModel,
@@ -101,10 +111,7 @@ func buildADKServerPool(cfg *config.Config) []adkengine.ServerPoolEntry {
 			cfg.OpenRouterAPIKey,
 			adkengine.WithOpenAISupportsReasoning(true),
 			adkengine.WithOpenAISupportsTools(true),
-			adkengine.WithOpenAIHeaders(map[string]string{
-				"HTTP-Referer": "https://vito.app",
-				"X-Title":      "Vito Assistant",
-			}),
+			adkengine.WithOpenAIHeaders(orHeaders),
 		)
 		serverPool = append(serverPool, adkengine.ServerPoolEntry{
 			ProviderKey: "openrouter",
