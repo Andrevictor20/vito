@@ -15,6 +15,7 @@ export interface DesktopIntegrationRow {
 
 const POPULAR_IDS = [
   'gcal',
+  'composio_googlecalendar',
   'composio_gmail',
   'wa',
   'composio_fathom',

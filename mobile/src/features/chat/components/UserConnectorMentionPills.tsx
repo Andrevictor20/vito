@@ -24,7 +24,7 @@ function resolveMentionVisual(mention: ParsedConnectorMention) {
       color: match.color || '#2563eb',
     };
   }
-  if (slugLower === 'google_calendar' || slugLower === 'gcal') {
+  if (slugLower === 'google_calendar' || slugLower === 'googlecalendar' || slugLower === 'gcal') {
     return { id: 'gcal', logo: undefined, color: '#0a7cff' };
   }
   if (slugLower === 'whatsapp' || slugLower === 'wa') {

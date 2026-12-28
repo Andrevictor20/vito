@@ -55,6 +55,15 @@ type Server struct {
 
 // NewServer cria o servidor MCP pronto para montar no router chi/v5.
 func NewServer(cfg Config) *Server {
+	if cfg.WriteDB != nil {
+		_, _ = cfg.WriteDB.Exec(`
+			CREATE TABLE IF NOT EXISTS mcp_turn_traces (
+				turn_id TEXT PRIMARY KEY,
+				user_id TEXT NOT NULL,
+				payload_json TEXT NOT NULL,
+				created_at TEXT NOT NULL
+			)`)
+	}
 	return &Server{
 		cfg:    cfg,
 		oauth:  NewOAuthStore(cfg.ReadDB, cfg.WriteDB),
@@ -67,7 +76,6 @@ func (s *Server) OAuth() *OAuthStore { return s.oauth }
 
 func (s *Server) recordTrace(tr TurnTrace) {
 	s.traceMu.Lock()
-	defer s.traceMu.Unlock()
 	if len(s.traces) > 200 {
 		for k := range s.traces {
 			delete(s.traces, k)
@@ -77,16 +85,44 @@ func (s *Server) recordTrace(tr TurnTrace) {
 		}
 	}
 	s.traces[tr.TurnID] = tr
+	s.traceMu.Unlock()
+
+	if s.cfg.WriteDB != nil && tr.TurnID != "" {
+		if raw, err := json.Marshal(tr); err == nil {
+			createdAt := tr.CreatedAt
+			if createdAt == "" {
+				createdAt = time.Now().UTC().Format(time.RFC3339)
+			}
+			_, _ = s.cfg.WriteDB.Exec(
+				`INSERT OR REPLACE INTO mcp_turn_traces (turn_id, user_id, payload_json, created_at) VALUES (?, ?, ?, ?)`,
+				tr.TurnID, tr.UserID, string(raw), createdAt,
+			)
+		}
+	}
 }
 
 func (s *Server) getTrace(userID, turnID string) (TurnTrace, bool) {
 	s.traceMu.RLock()
-	defer s.traceMu.RUnlock()
 	tr, ok := s.traces[turnID]
-	if !ok || tr.UserID != userID {
-		return TurnTrace{}, false
+	s.traceMu.RUnlock()
+	if ok && tr.UserID == userID {
+		return tr, true
 	}
-	return tr, true
+
+	if s.cfg.ReadDB != nil && turnID != "" {
+		var payload string
+		err := s.cfg.ReadDB.QueryRow(
+			`SELECT payload_json FROM mcp_turn_traces WHERE turn_id = ? AND user_id = ?`,
+			turnID, userID,
+		).Scan(&payload)
+		if err == nil {
+			var persisted TurnTrace
+			if json.Unmarshal([]byte(payload), &persisted) == nil && persisted.UserID == userID {
+				return persisted, true
+			}
+		}
+	}
+	return TurnTrace{}, false
 }
 
 func (s *Server) authenticateMCP(w http.ResponseWriter, r *http.Request) (*AuthTokenInfo, bool) {

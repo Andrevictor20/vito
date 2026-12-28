@@ -23,7 +23,7 @@ export function useHomeAttention(userId?: string) {
   const refresh = useCallback(async () => {
     if (!userId) return;
     try {
-      const data = await api.get<HomeAttentionPayload>('/home/attention');
+      const data = await api.get<HomeAttentionPayload>('/api/v1/home/attention');
       if (data && Array.isArray(data.cards)) {
         setCards(data.cards);
         if (typeof data.pulse === 'string' && data.pulse.trim()) {

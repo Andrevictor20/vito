@@ -75,8 +75,14 @@ export const IntegrationsSettingsTab: React.FC<IntegrationsSettingsTabProps> = (
     }
   };
 
+  const hasComposioGCal =
+    Boolean(composioCatalog.configured) &&
+    composioCatalog.items.some((c) => c.slug === 'googlecalendar');
+
   const coreItems: DesktopIntegrationRow[] = [
-    { id: 'gcal', name: 'Google Agenda', desc: 'Eventos e horários livres', category: 'Essenciais', connected: true },
+    ...(hasComposioGCal
+      ? []
+      : [{ id: 'gcal', name: 'Google Agenda', desc: 'Eventos e horários livres', category: 'Essenciais', connected: true }]),
     { id: 'wa', name: 'WhatsApp', desc: 'Mensagens e avisos', category: 'Essenciais', connected: Boolean(waStatus?.connected) },
   ];
 

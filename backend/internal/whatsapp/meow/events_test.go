@@ -152,3 +152,35 @@ func TestEventBridge_NormalizesLiveTextMediaLIDAndIgnoresHistorySync(t *testing.
 		t.Fatalf("edição encapsulada em DeviceSentMessage deveria ser desembrulhada, obteve: %+v", received)
 	}
 }
+
+func TestEventBridge_IgnoresNewsletterAndBroadcast(t *testing.T) {
+	var received []meow.InboundEventMessage
+	bridge := meow.NewEventBridge(nil, func(_ context.Context, _ string, msg meow.InboundEventMessage) {
+		received = append(received, msg)
+	})
+
+	ignoredChats := []types.JID{
+		types.NewJID("120363123456789", types.NewsletterServer),
+		types.NewJID("status", types.BroadcastServer),
+		types.NewJID("123456789", types.BroadcastServer),
+	}
+
+	for _, chat := range ignoredChats {
+		bridge.HandleEvent("vito_inst", &events.Message{
+			Info: types.MessageInfo{
+				MessageSource: types.MessageSource{
+					Chat:     chat,
+					Sender:   types.NewJID("559884097322", types.DefaultUserServer),
+					IsFromMe: false,
+				},
+				ID:        "IGNORED-" + chat.User,
+				Timestamp: time.Now().UTC(),
+			},
+			Message: &waE2E.Message{Conversation: proto.String("deve ser ignorado")},
+		})
+	}
+
+	if len(received) != 0 {
+		t.Fatalf("mensagens @newsletter e @broadcast não devem disparar onMessage, obteve %d: %+v", len(received), received)
+	}
+}

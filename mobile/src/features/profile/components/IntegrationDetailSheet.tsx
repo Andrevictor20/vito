@@ -228,6 +228,24 @@ export const IntegrationDetailSheet: React.FC<IntegrationDetailSheetProps> = ({
                 placeholder="Apelido opcional (ex.: Pessoal, Trabalho)"
                 placeholderTextColor={colors.muted}
               />
+              {activeApp.composioSlug === 'googlecalendar' && accounts.length > 0 && (
+                <TouchableOpacity
+                  style={[ds.ctaPrimary, { backgroundColor: colors.ink, marginBottom: 10 }]}
+                  onPress={async () => {
+                    try {
+                      await api.syncCalendar('composio_googlecalendar');
+                      await onReload();
+                      onClose();
+                      showToast('Google Agenda sincronizado agora');
+                    } catch {
+                      showToast('Falha ao sincronizar Google Agenda');
+                    }
+                  }}
+                >
+                  <ProtoUiIcon name="refresh" size={17} color={colors.bg} />
+                  <Text style={[ds.ctaText, { color: colors.bg }]}>Sincronizar</Text>
+                </TouchableOpacity>
+              )}
               <TouchableOpacity
                 style={[ds.ctaPrimary, { backgroundColor: colors.ink }]}
                 onPress={() => {

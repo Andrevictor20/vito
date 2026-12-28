@@ -81,7 +81,11 @@ func (b *EventBridge) HandleEvent(instanceName string, rawEvt interface{}) {
 			instanceName, evt.Info.Chat.String(), evt.Info.ID, evt.IsUnavailable, evt.UnavailableType)
 		return
 	case *events.Message:
-		if b.onMessage == nil {
+		if evt == nil || b.onMessage == nil {
+			return
+		}
+		chat := strings.ToLower(strings.TrimSpace(evt.Info.Chat.String()))
+		if strings.HasSuffix(chat, "@newsletter") || strings.HasSuffix(chat, "@broadcast") || chat == "status@broadcast" {
 			return
 		}
 		ctx := context.Background()

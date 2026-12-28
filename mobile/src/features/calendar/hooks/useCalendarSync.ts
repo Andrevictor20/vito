@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
+import { Linking } from 'react-native';
 import { calendarSyncService, CalendarIntegration } from '../services/calendarApi';
 import { nativeCalendarService } from '../services/nativeCalendarService';
-import { googleAuthService } from '../../../services/googleAuthService';
 import { api } from '../../../services/api';
 
 export function useCalendarSync() {
@@ -52,11 +52,12 @@ export function useCalendarSync() {
     try {
       setIsLoading(true);
       setError(null);
-      const token = api.getToken() || '';
-      const baseUrl = api.getBaseUrl();
-      const res = await googleAuthService.connectGoogleCalendar(baseUrl, token);
-      await loadIntegrations();
-      return res;
+      const res = await api.connectComposioApp('googlecalendar');
+      if (!res?.redirect_url) {
+        throw new Error('Não foi possível iniciar a autorização do Google Agenda via Composio.');
+      }
+      await Linking.openURL(res.redirect_url);
+      return { status: 'pending', email: '' };
     } catch (err: any) {
       setError(err?.message || 'Falha ao conectar com o Google Calendar');
       throw err;

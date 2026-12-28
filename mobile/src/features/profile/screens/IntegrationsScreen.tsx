@@ -202,7 +202,7 @@ export const IntegrationsScreen: React.FC = () => {
           }))
         : []),
     ],
-    [calConnected, waConnected, vaultProviders, composioCatalog]
+    [calConnected, waConnected, vaultProviders, composioCatalog, hasComposioGCal]
   );
 
   const totalConnected = items.filter((i) => i.connected).length;

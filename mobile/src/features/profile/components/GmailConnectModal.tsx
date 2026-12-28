@@ -6,6 +6,7 @@ import {
   ScrollView,
   ActivityIndicator,
   Alert,
+  Linking,
 } from 'react-native';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { copyToClipboard } from '../../../utils/device/clipboard';
@@ -13,7 +14,6 @@ import { useTheme } from '../../../context/ThemeContext';
 import { VitoSheet } from '../../../components/ui/VitoSheet';
 import { Button } from '../../../components/ui/Button';
 import { api } from '../../../services/api';
-import { googleAuthService } from '../../../services/googleAuthService';
 import { tokens } from '../../../theme/tokens';
 import { formatBRL } from '../../../utils/formatting/currency';
 import { styles } from './GmailConnectModal.styles';
@@ -66,15 +66,15 @@ export const GmailConnectModal: React.FC<GmailConnectModalProps> = ({
 
   const handleConnect = async () => {
     try {
-      const token = api.getToken();
-      if (!token) {
-        Alert.alert('Erro', 'Sessão expirada. Faça login novamente.');
-        return;
+      const res = await api.connectComposioApp('gmail');
+      if (!res?.redirect_url) {
+        throw new Error('Link de autorização do Gmail não retornado pelo servidor.');
       }
-      const res = await googleAuthService.connectGmail(api.getBaseUrl(), token);
-      await fetchStatus();
-      onStatusChanged?.();
-      Alert.alert('Sucesso', `Gmail (${res.email}) conectado com sucesso! O Vito agora pode escanear boletos e voos.`);
+      await Linking.openURL(res.redirect_url);
+      Alert.alert(
+        'Autorização Aberta',
+        'Conclua a autorização do Gmail no navegador e volte ao Vito para atualizar o status.'
+      );
     } catch (err: any) {
       if (err?.message?.includes('cancelad')) {
         return;

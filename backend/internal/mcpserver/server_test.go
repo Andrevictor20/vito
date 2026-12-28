@@ -191,3 +191,30 @@ func TestPlano65_MCPTools_Scopes_Chat_Inspect_And_Revoke(t *testing.T) {
 		t.Fatalf("esperava 401 imediato após revogação, obteve %d", recAfter.Code)
 	}
 }
+
+func TestTurnTracePersistsAcrossServerRestart(t *testing.T) {
+	srv1, _, db := setupTestMCPServer(t)
+	srv1.recordTrace(TurnTrace{
+		TurnID:    "tu-persist-1",
+		ThreadID:  "th-1",
+		UserID:    "user-1",
+		Channel:   "mcp",
+		Message:   "oi vito",
+		Reply:     "olá",
+		ModelUsed: "stub-v2",
+		CreatedAt: "2026-12-28T21:00:00Z",
+	})
+
+	// Simula reinício criando um novo Server sobre o mesmo banco SQLite (memória vazia)
+	srv2 := NewServer(Config{ReadDB: db, WriteDB: db, Engine: stubEngine{}})
+	got, ok := srv2.getTrace("user-1", "tu-persist-1")
+	if !ok {
+		t.Fatalf("esperava recuperar trace persistido após reinício")
+	}
+	if got.TurnID != "tu-persist-1" || got.Reply != "olá" {
+		t.Fatalf("trace recuperado inesperado: %+v", got)
+	}
+	if _, ok := srv2.getTrace("other-user", "tu-persist-1"); ok {
+		t.Fatalf("não deveria retornar trace de outro usuário")
+	}
+}
