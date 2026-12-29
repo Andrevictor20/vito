@@ -131,9 +131,16 @@ $all("[data-topic]").forEach(function(btn){
   });
 });
 $("#heroMic").addEventListener("click", function(){
-  showToast("No app, você pede por voz — aqui, escreve do seu jeito.");
+  showToast("No app, você conversa por voz ao vivo ou manda áudio e foto — aqui, escreva do seu jeito.");
   $("#heroInput").focus();
 });
+
+/* data dinâmica em Planos para nunca parecer defasado */
+var planosDateEl = $("#planosDate");
+if(planosDateEl){
+  var dNow = new Date().toLocaleDateString("pt-BR", { weekday:"long", day:"numeric", month:"long" });
+  planosDateEl.textContent = dNow.charAt(0).toUpperCase() + dNow.slice(1);
+}
 
 /* votação do plano em grupo */
 var votes = {praia:68, serra:32}, myVote = null, voteShown = {praia:68, serra:32}, voteRaf = null;
@@ -179,7 +186,7 @@ function resetVote(){
   if(myVote) return; /* seu voto fica: a demo não apaga nem vota por você */
   votes = {praia:68, serra:32};
   renderVote(true);
-  $("#voteFoot").textContent = "Seu voto entra na hora. O Vito de cada um avisa o dono.";
+  if($(".vote-foot")) $("#voteFoot").textContent = "Seu voto entra na hora. A rede entre Vitos avisa o grupo sem expor sua agenda.";
 }
 function demoGroupVote(){
   if(myVote) return;
@@ -619,7 +626,7 @@ async function planosSeq(d){
 }
 async function rotinasSeq(d){
   await d.wait(650);
-  var monitor = $('.toggle[aria-label="Monitor de preços"]');
+  var monitor = $('.toggle[aria-label="Caçador de ofertas"]');
   await d.tap(monitor, function(){ setToggle(monitor, true); }, {react:true});
   await d.wait(1100);
   if($all("#routineList .row").length <= 4){

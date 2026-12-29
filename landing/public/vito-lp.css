@@ -473,7 +473,7 @@ footer{padding:40px 0 48px}
 @media(max-width:1180px){
   .chip-agenda{left:-72px}.chip-fatura{right:-76px}
   .escape-polaroid{left:-92px}.escape-presence{right:-84px}.escape-meta{right:-92px}
-  .orbit-chip[data-routine="Urgências do e-mail"],.orbit-chip[data-routine="Monitor de preços"]{display:none}
+  .orbit-chip[data-routine="Urgências do e-mail"],.orbit-chip[data-routine="Caçador de ofertas"]{display:none}
 }
 @media(max-width:920px){
   .top nav a:not(.btn){display:none}
@@ -578,7 +578,7 @@ footer{padding:40px 0 48px}
 .orbit-chip[data-routine="Resumo da manhã"]{top:-24px;left:50%;margin-left:-73px}
 .orbit-chip[data-routine="Urgências do e-mail"]{right:-126px;top:36%;animation-delay:.7s}
 .orbit-chip[data-routine="Controle de gastos"]{bottom:-24px;left:50%;margin-left:-73px;animation-delay:1.3s}
-.orbit-chip[data-routine="Monitor de preços"]{left:-126px;top:36%;animation-delay:1.9s}
+.orbit-chip[data-routine="Caçador de ofertas"]{left:-126px;top:36%;animation-delay:1.9s}
 /* finanças: fatura e meta escapando do palco escuro + scrub */
 .escape-fin{position:absolute;z-index:4;background:var(--dark-2);color:var(--dark-text);
   border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:14px 16px;
@@ -682,7 +682,7 @@ footer{padding:40px 0 48px}
   .orbit-chip[data-routine="Resumo da manhã"]{top:-22px;left:6px;margin-left:0}
   .orbit-chip[data-routine="Urgências do e-mail"]{top:-22px;right:6px}
   .orbit-chip[data-routine="Controle de gastos"]{bottom:-22px;left:6px;margin-left:0}
-  .orbit-chip[data-routine="Monitor de preços"]{bottom:-22px;right:6px;left:auto;top:auto}
+  .orbit-chip[data-routine="Caçador de ofertas"]{bottom:-22px;right:6px;left:auto;top:auto}
   .escape-fatura{display:none}
   .escape-meta{right:8px;bottom:-72px;width:148px;padding:10px 13px}
   #confirmacao .surface{height:600px}
@@ -790,7 +790,7 @@ footer{padding:40px 0 48px}
 .orbit-chip[data-routine="Resumo da manhã"]{top:-24px}
 .orbit-chip[data-routine="Urgências do e-mail"]{right:-34px;top:30%}
 .orbit-chip[data-routine="Controle de gastos"]{bottom:-24px}
-.orbit-chip[data-routine="Monitor de preços"]{left:-34px;top:30%}
+.orbit-chip[data-routine="Caçador de ofertas"]{left:-34px;top:30%}
 
 /* finanças: palco escuro, janela dashboard larga */
 #financas .beat-grid{grid-template-columns:1fr;gap:40px}
@@ -822,7 +822,7 @@ footer{padding:40px 0 48px}
 
 @media(max-width:1180px){
   .chip-agenda{left:-8px}.chip-fatura{right:-8px}
-  .orbit-chip[data-routine="Urgências do e-mail"],.orbit-chip[data-routine="Monitor de preços"]{display:flex}
+  .orbit-chip[data-routine="Urgências do e-mail"],.orbit-chip[data-routine="Caçador de ofertas"]{display:flex}
   .escape-meta{right:8px}
 }
 @media(max-width:920px){
@@ -857,7 +857,7 @@ footer{padding:40px 0 48px}
   .orbit-chip[data-routine="Resumo da manhã"]{top:-22px;left:4px;margin-left:0}
   .orbit-chip[data-routine="Urgências do e-mail"]{top:-22px;right:4px;display:flex}
   .orbit-chip[data-routine="Controle de gastos"]{bottom:-22px;left:4px;margin-left:0}
-  .orbit-chip[data-routine="Monitor de preços"]{bottom:-22px;right:4px;left:auto;top:auto;display:flex}
+  .orbit-chip[data-routine="Caçador de ofertas"]{bottom:-22px;right:4px;left:auto;top:auto;display:flex}
   .geral-cols{grid-template-columns:1fr;gap:26px}
   .fin-pane[data-pane="cartoes"] .rows,.fin-pane[data-pane="bancos"] .rows{grid-template-columns:1fr}
   .escape-fatura{display:none}
@@ -881,7 +881,7 @@ footer{padding:40px 0 48px}
 #rotinas .surface{order:2}
 .rotinas-cols{grid-template-columns:1.25fr .75fr;gap:40px}
 .orbit-chip[data-routine="Urgências do e-mail"]{right:-16px}
-.orbit-chip[data-routine="Monitor de preços"]{left:-16px}
+.orbit-chip[data-routine="Caçador de ofertas"]{left:-16px}
 #financas{padding-bottom:212px}
 .escape-fatura{left:36px;right:auto;top:auto;bottom:-104px}
 .escape-meta{right:36px;bottom:-104px}
@@ -901,13 +901,13 @@ footer{padding:40px 0 48px}
 .orbit-chip[data-routine="Resumo da manhã"]{top:-24px;left:36px;margin-left:0}
 .orbit-chip[data-routine="Urgências do e-mail"]{top:-24px;right:36px;left:auto}
 .orbit-chip[data-routine="Controle de gastos"]{bottom:-24px;left:36px;margin-left:0;top:auto}
-.orbit-chip[data-routine="Monitor de preços"]{bottom:-24px;right:36px;left:auto;top:auto}
+.orbit-chip[data-routine="Caçador de ofertas"]{bottom:-24px;right:36px;left:auto;top:auto}
 #rotinas{padding-bottom:128px}
 @media(max-width:640px){
   .orbit-chip[data-routine="Resumo da manhã"]{left:4px}
   .orbit-chip[data-routine="Urgências do e-mail"]{right:4px}
   .orbit-chip[data-routine="Controle de gastos"]{left:4px}
-  .orbit-chip[data-routine="Monitor de preços"]{right:4px}
+  .orbit-chip[data-routine="Caçador de ofertas"]{right:4px}
 }
 
 /* hero alinhado no topo, conversa centrada na janela */
