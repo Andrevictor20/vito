@@ -1,0 +1,71 @@
+---
+const features = [
+  {
+    span: 'md:col-span-2',
+    kicker: 'Rotinas',
+    title: 'Briefings no seu horário',
+    description:
+      'Receba um resumo matinal da agenda, tarefas prioritárias e alertas financeiros sem precisar abrir cinco aplicativos diferentes.',
+  },
+  {
+    span: 'md:col-span-1',
+    kicker: 'Memória',
+    title: 'Contexto persistente',
+    description:
+      'Suas decisões, contatos e preferências ficam no seu próprio banco local, com reset total a qualquer momento.',
+  },
+  {
+    span: 'md:col-span-1',
+    kicker: 'Colaborações',
+    title: 'Rascunhos prontos',
+    description:
+      'Prepare respostas para WhatsApp e e-mail com base no histórico e aprove antes de qualquer envio.',
+  },
+  {
+    span: 'md:col-span-1',
+    kicker: 'Resumos',
+    title: 'Menos leitura longa',
+    description:
+      'Transforme reuniões e threads em listas curtas de decisões, donos e prazos objetivos.',
+  },
+  {
+    span: 'md:col-span-1',
+    kicker: 'Atalhos',
+    title: 'Paleta ⌘K',
+    description:
+      'Navegue entre conversa, planos, finanças e configurações em um toque — feito para teclado e desktop.',
+  },
+];
+---
+
+<section class="px-4 py-16 sm:px-6 sm:py-24 border-t border-hairline">
+  <div class="mx-auto max-w-6xl space-y-10">
+    <div class="max-w-2xl space-y-3">
+      <p class="font-mono text-xs uppercase tracking-wider text-ink-muted">No dia a dia</p>
+      <h2 class="text-2xl font-semibold tracking-tight text-ink sm:text-4xl">
+        Tudo no lugar, sem excesso visual.
+      </h2>
+    </div>
+
+    <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+      {features.map((item) => (
+        <article
+          class={`flex flex-col justify-between gap-4 rounded-card border border-hairline bg-surface p-6 shadow-soft ${item.span}`}
+        >
+          <div class="space-y-2">
+            <p class="font-mono text-[11px] uppercase tracking-wider text-ink-muted">{item.kicker}</p>
+            <h3 class="text-lg font-semibold tracking-tight text-ink">{item.title}</h3>
+            <p class="text-sm leading-relaxed text-ink-secondary">{item.description}</p>
+          </div>
+          {item.kicker === 'Atalhos' && (
+            <div class="inline-flex w-fit items-center gap-1.5 rounded-md border border-hairline bg-surface-alt px-2.5 py-1 font-mono text-xs text-ink-secondary">
+              <kbd>⌘</kbd>
+              <span>+</span>
+              <kbd>K</kbd>
+            </div>
+          )}
+        </article>
+      ))}
+    </div>
+  </div>
+</section>

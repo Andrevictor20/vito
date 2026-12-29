@@ -1,5 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+  future: { hoverOnlyWhenSupported: true },
   content: [
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
@@ -8,94 +9,84 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Canônico Vito Design System (vito-telas.html e tokens.ts)
-        page: {
-          light: '#dde1df',
-          dark: '#050606',
-        },
-        canvas: {
-          light: '#ffffff',
-          dark: '#0d0f10',
-        },
-        surf: {
-          DEFAULT: '#14171C',
-          light: '#f2f4f3',
-          dark: '#191c1e',
-          elevated: '#1f2328',
-          overlay: '#282d33',
-        },
-        line: {
-          light: '#e1e5e3',
-          dark: '#2c3134',
-        },
-        ink: {
-          light: '#17191b',
-          dark: '#f1f3f2',
-        },
-        muted: {
-          light: '#6d7471',
-          dark: '#8b928f',
-        },
-        acc: {
-          DEFAULT: '#00E599',
-          light: '#0b9a5f',
-          dark: '#34d399',
-          emerald: '#059669',
-        },
-        blue: {
-          DEFAULT: '#2563EB',
-          light: '#2563EB',
-          dark: '#3B82F6',
-          bgLight: '#EFF6FF',
-          bgDark: 'rgba(59, 130, 246, 0.16)',
-        },
-        red: {
-          DEFAULT: '#DC2626',
-          light: '#DC2626',
-          dark: '#EF4444',
-          bgLight: '#FEF2F2',
-          bgDark: 'rgba(239, 68, 68, 0.16)',
-        },
-        purple: {
-          DEFAULT: '#7C3AED',
-          light: '#7C3AED',
-          dark: '#8B5CF6',
-          bgLight: '#F5F3FF',
-          bgDark: 'rgba(139, 92, 246, 0.16)',
-        },
-        amber: {
-          DEFAULT: '#D97706',
-          light: '#D97706',
-          dark: '#F59E0B',
-        },
-        background: '#0B0D10',
+        canvas: 'var(--bg-canvas)',
         surface: {
-          DEFAULT: '#14171C',
-          elevated: '#1C2026',
-          overlay: '#262B33',
-          highest: '#313742',
+          DEFAULT: 'var(--bg-surface)',
+          alt: 'var(--bg-surface-alt)',
+          hover: 'var(--bg-surface-hover)',
+          elevated: 'var(--bg-surface-alt)',
         },
-        hairline: 'rgba(255, 255, 255, 0.08)',
-        brand: {
-          primary: '#00E599',
-          primaryLight: '#34D399',
-          emerald: '#10B981',
-          emeraldLight: '#34D399',
-          rose: '#F43F5E',
-          amber: '#F59E0B',
+        surf: 'var(--bg-surface-alt)',
+        ink: 'var(--text-primary)',
+        muted: 'var(--text-secondary)',
+        line: 'var(--border-hairline)',
+        border: 'var(--border-hairline)',
+        acc: 'var(--emerald)',
+        primary: {
+          DEFAULT: 'var(--accent-primary)',
+          foreground: 'var(--on-accent-primary)',
+        },
+        sidebar: {
+          DEFAULT: 'var(--sidebar-bg)',
+          foreground: 'var(--sidebar-fg)',
+          border: 'var(--sidebar-border)',
+        },
+        tone: {
+          emerald: {
+            DEFAULT: 'var(--emerald)',
+            bg: 'var(--emerald-bg)',
+            fg: 'var(--emerald-fg)',
+          },
+          sky: {
+            DEFAULT: 'var(--sky)',
+            bg: 'var(--sky-bg)',
+            fg: 'var(--sky-fg)',
+          },
+          coral: {
+            DEFAULT: 'var(--coral)',
+            bg: 'var(--coral-bg)',
+            fg: 'var(--coral-fg)',
+          },
+          amber: {
+            DEFAULT: 'var(--amber)',
+            bg: 'var(--amber-bg)',
+            fg: 'var(--amber-fg)',
+          },
+          mint: {
+            DEFAULT: 'var(--mint)',
+            bg: 'var(--mint-bg)',
+            fg: 'var(--mint-fg)',
+          },
+          orange: {
+            DEFAULT: 'var(--orange-accent)',
+            bg: 'var(--orange-accent-bg)',
+            fg: 'var(--orange-accent-fg)',
+          },
+          violet: {
+            DEFAULT: 'var(--violet)',
+            bg: 'var(--violet-bg)',
+            fg: 'var(--violet-fg)',
+          },
         },
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-        display: ['Montserrat', 'Inter', 'sans-serif'],
-        mono: ['JetBrains Mono', 'Menlo', 'monospace'],
+        sans: ['Geist', 'system-ui', '-apple-system', 'sans-serif'],
+        display: ['Geist', 'system-ui', '-apple-system', 'sans-serif'],
+        mono: ['Geist Mono', 'ui-monospace', 'Menlo', 'monospace'],
+      },
+      borderRadius: {
+        xs: 'var(--radius-xs)',
+        sm: 'var(--radius-sm)',
+        md: 'var(--radius-md)',
+        lg: 'var(--radius-lg)',
+        card: 'var(--radius-card)',
+        sheet: 'var(--radius-sheet)',
+        pill: 'var(--radius-pill)',
       },
       boxShadow: {
-        'glow-primary': '0 0 24px -4px rgba(0, 229, 153, 0.25)',
-        'glow-emerald': '0 0 24px -4px rgba(16, 185, 129, 0.25)',
-        'modal': '0 20px 40px -15px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.08)',
-        'vito-card': '0 6px 22px rgba(20, 25, 22, 0.14)',
-        'vito-elevated': '0 20px 48px -10px rgba(0, 0, 0, 0.35)',
+        floating: 'var(--shadow-floating)',
+        'vito-card': 'var(--shadow)',
+        'vito-elevated': 'var(--shadow-floating)',
       },
     },
   },

@@ -39,7 +39,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             } catch {}
           }
           // Limpa tokens da barra de endereços para segurança e UX impecável
-          const cleanPath = window.location.pathname === '/auth/callback' ? '/' : window.location.pathname;
+          const cleanPath = window.location.pathname === '/auth/callback' ? '/app/conversa' : window.location.pathname;
           window.history.replaceState({}, document.title, cleanPath);
         }
       }

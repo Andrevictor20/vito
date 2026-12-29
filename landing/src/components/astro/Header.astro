@@ -1,0 +1,30 @@
+---
+import ThemeToggle from '../islands/ThemeToggle';
+---
+
+<header class="sticky top-0 z-40 border-b border-hairline bg-canvas/85 backdrop-blur-md">
+  <div class="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+    <a href="/" class="inline-flex items-center gap-2 text-ink font-semibold tracking-tight">
+      <span class="inline-flex h-7 w-7 items-center justify-center rounded-md bg-accent text-on-accent text-sm font-bold leading-none">
+        v
+      </span>
+      <span>vito</span>
+    </a>
+
+    <nav aria-label="Navegação principal" class="hidden md:flex items-center gap-6 text-sm text-ink-secondary">
+      <a href="/#recursos" class="transition-colors duration-150 hover:text-ink">Recursos</a>
+      <a href="/security" class="transition-colors duration-150 hover:text-ink">Segurança</a>
+      <a href="/#self-hosted" class="transition-colors duration-150 hover:text-ink">Self-hosted</a>
+    </nav>
+
+    <div class="flex items-center gap-2">
+      <ThemeToggle client:load />
+      <a
+        href="/app/login"
+        class="inline-flex h-9 items-center justify-center rounded-full bg-accent px-3.5 text-xs sm:text-sm font-medium text-on-accent whitespace-nowrap transition-opacity duration-150 hover:opacity-90"
+      >
+        Entrar na Web
+      </a>
+    </div>
+  </div>
+</header>

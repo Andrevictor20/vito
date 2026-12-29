@@ -1,19 +1,29 @@
-# Estágio 1: Build da aplicação React SPA (roda na plataforma do runner e serve
-# para as duas arquiteturas — o Vite não emite binário nativo por alvo).
-FROM --platform=$BUILDPLATFORM node:22-alpine AS builder
-WORKDIR /app
-COPY package*.json ./
+# Build multi-stage a partir da raiz do repositório:
+#   docker build -f desktop/Dockerfile .
+#
+# Estágio 1: Build da aplicação React SPA (desktop)
+FROM --platform=$BUILDPLATFORM node:22-alpine AS desktop-builder
+WORKDIR /src/desktop
+COPY desktop/package*.json ./
 RUN npm ci
-COPY . .
+COPY desktop/ .
 RUN npm run build
 
-# Estágio 2: Nginx SLIM. A variante completa (nginx:1.27-alpine) traz 31,6 MB de
-# base (arm64) contra 5,8 MB da slim — e o nginx.conf só usa proxy_pass/gzip,
-# módulos presentes no slim. Corta ~26 MB de cada pull no Raspberry Pi.
+# Estágio 2: Build da landing estática (Astro)
+FROM --platform=$BUILDPLATFORM node:22-alpine AS landing-builder
+WORKDIR /src/landing
+COPY landing/package*.json ./
+RUN npm ci
+COPY landing/ .
+RUN npm run build
+
+# Estágio 3: Nginx SLIM (zero Node em produção). A variante completa
+# (nginx:1.27-alpine) traz 31,6 MB de base (arm64) contra 5,8 MB da slim.
 FROM nginx:1.27.5-alpine-slim
 
-COPY --from=builder /app/dist /usr/share/nginx/html
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=landing-builder /src/landing/dist /usr/share/nginx/html
+COPY --from=desktop-builder /src/desktop/dist /usr/share/nginx/html/app
+COPY desktop/nginx.conf /etc/nginx/conf.d/default.conf
 
 EXPOSE 80
 

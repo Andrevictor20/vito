@@ -1,9 +1,11 @@
 # ==============================================================================
 # Dockerfile.ci — Vito Desktop (Empacotamento Nginx mínimo no CI)
 # ==============================================================================
-# O bundle estático (dist/) já é compilado no runner do GitHub Actions durante o
-# step de build/validação, evitando reconstrução Node dentro do container.
-# Para build completo autocontido em máquina local, use desktop/Dockerfile.
+# Os bundles estáticos (landing/dist na raiz e desktop/dist em dist/app/) já são
+# compilados no runner do GitHub Actions durante o step de build/validação,
+# evitando reconstrução Node dentro do container (zero Node em produção).
+# Para build completo autocontido em máquina local, use:
+#   docker build -f desktop/Dockerfile .
 # ==============================================================================
 
 FROM nginx:1.27.5-alpine-slim

@@ -1,0 +1,108 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Header from '../components/astro/Header.astro';
+import Footer from '../components/astro/Footer.astro';
+
+const pillars = [
+  {
+    id: 'self-hosted',
+    kicker: 'Infraestrutura',
+    title: 'Self-hosted por padrão',
+    body: 'O Vito foi desenhado para rodar no seu próprio Raspberry Pi ou servidor Docker, com arquivos estáticos em produção (zero Node em runtime) e acesso externo por túnel seguro.',
+  },
+  {
+    id: 'pluggy',
+    kicker: 'Finanças',
+    title: 'Pluggy BYOK somente leitura',
+    body: 'Você conecta suas próprias chaves (BYOK) apenas com permissão de leitura. O Vito nunca executa transferências, PIX, pagamentos ou alterações bancárias.',
+  },
+  {
+    id: 'hitl',
+    kicker: 'Controle humano',
+    title: 'Aprovação explícita (HITL)',
+    body: 'O Vito nunca envia WhatsApp ou e-mail sem sua confirmação. Todo envio externo aparece antes como rascunho para você revisar, editar ou cancelar.',
+  },
+  {
+    id: 'voz',
+    kicker: 'Microfone',
+    title: 'Início manual de voz',
+    body: 'A captura de voz só começa quando você toca no botão. Não há escuta passiva, palavra de ativação contínua nem gravação oculta em segundo plano.',
+  },
+  {
+    id: 'ia',
+    kicker: 'Modelos',
+    title: 'Sem treino com seus dados',
+    body: 'Suas conversas, notas e resumos financeiros não são usados para treinar modelos de inteligência artificial. A memória fica sob sua guarda no servidor local.',
+  },
+  {
+    id: 'lgpd',
+    kicker: 'LGPD',
+    title: 'Exportação e exclusão total',
+    body: 'Você pode exportar seus dados, executar reset completo da memória local e revogar sessões ativas a qualquer momento diretamente na sua instância.',
+  },
+];
+---
+
+<BaseLayout
+  title="Segurança e Privacidade — Vito"
+  description="Entenda como o Vito protege seus dados: self-hosted, Pluggy BYOK somente leitura, HITL obrigatório, voz manual, sem treino de IA e controle LGPD."
+>
+  <Header />
+  <main class="px-4 py-14 sm:px-6 sm:py-20">
+    <div class="mx-auto max-w-4xl space-y-12">
+      <div class="space-y-4">
+        <a
+          href="/"
+          class="inline-flex items-center gap-1.5 text-sm text-ink-secondary transition-colors duration-150 hover:text-ink"
+        >
+          ← Voltar para o início
+        </a>
+        <p class="font-mono text-xs uppercase tracking-wider text-ink-muted">Segurança & Privacidade</p>
+        <h1 class="text-3xl font-semibold tracking-tight text-ink sm:text-5xl leading-[1.1]">
+          Privacidade explicada em linguagem simples.
+        </h1>
+        <p class="max-w-2xl text-base leading-relaxed text-ink-secondary">
+          Um assistente pessoal só é útil quando você confia no que ele acessa. Estes são os
+          compromissos técnicos e de produto do Vito.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {pillars.map((pillar) => (
+          <article
+            id={pillar.id}
+            class="rounded-card border border-hairline bg-surface p-6 shadow-soft space-y-2.5"
+          >
+            <p class="font-mono text-[11px] uppercase tracking-wider text-ink-muted">
+              {pillar.kicker}
+            </p>
+            <h2 class="text-lg font-semibold tracking-tight text-ink">{pillar.title}</h2>
+            <p class="text-sm leading-relaxed text-ink-secondary">{pillar.body}</p>
+          </article>
+        ))}
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-4 rounded-card border border-hairline bg-surface p-6 shadow-soft">
+        <div class="space-y-1">
+          <p class="text-sm font-semibold text-ink">Pronto para acessar seu workspace?</p>
+          <p class="text-xs text-ink-secondary">Entre na versão Web ou volte para a página inicial.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+          <a
+            href="/"
+            class="inline-flex h-10 items-center justify-center rounded-full border border-hairline bg-surface-alt px-5 text-sm font-medium text-ink transition-colors duration-150 hover:bg-surface-hover"
+          >
+            Voltar ao início
+          </a>
+          <a
+            href="/app/login"
+            class="inline-flex h-10 items-center justify-center rounded-full bg-accent px-5 text-sm font-medium text-on-accent transition-opacity duration-150 hover:opacity-90"
+          >
+            Entrar na Web
+          </a>
+        </div>
+      </div>
+    </div>
+  </main>
+  <Footer />
+</BaseLayout>

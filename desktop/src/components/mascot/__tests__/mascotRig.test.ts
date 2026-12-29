@@ -97,7 +97,7 @@ describe('Plano 07 — Unified Mascot Rig Desktop', () => {
     const rigSrc = fs.readFileSync(path.join(MASCOT_DIR, 'MascotVectorRig.tsx'), 'utf8');
     const cssSrc = fs.readFileSync(path.join(MASCOT_DIR, 'mascotAnimations.css'), 'utf8');
     const vitoSrc = fs.readFileSync(path.join(DESKTOP_COMPONENTS, 'common/VitoMascot.tsx'), 'utf8');
-    const studioSrc = fs.readFileSync(path.join(DESKTOP_COMPONENTS, 'bots/BotMascotStudio.tsx'), 'utf8');
+    const studioSrc = fs.readFileSync(path.join(DESKTOP_COMPONENTS, '../features/routines/components/RoutineMascotStudio.tsx'), 'utf8');
 
     expect(vitoSrc).not.toContain('mascot-body.png');
     expect(vitoSrc).not.toContain('mascot-body-dark.png');

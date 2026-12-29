@@ -1,0 +1,127 @@
+/* FullCalendar MIT — Theme DS v6 (sem hexes hardcoded, sem transições genéricas) */
+.vito-fc .fc {
+  --fc-border-color: var(--line);
+  --fc-page-bg-color: var(--bg);
+  --fc-neutral-bg-color: var(--surf);
+  --fc-list-event-hover-bg-color: var(--surf);
+  --fc-today-bg-color: var(--blue-bg);
+  --fc-highlight-color: var(--blue-bg);
+  --fc-now-indicator-color: var(--red);
+  --fc-event-border-color: transparent;
+  font-family: inherit;
+  color: var(--ink);
+  height: 100%;
+}
+
+.vito-fc .fc .fc-scrollgrid {
+  border-color: var(--line);
+}
+
+.vito-fc .fc .fc-col-header-cell {
+  background: var(--surf);
+  padding: 8px 0;
+}
+
+.vito-fc .fc .fc-col-header-cell-cushion {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: capitalize;
+  text-decoration: none;
+}
+
+.vito-fc .fc .fc-daygrid-day-number {
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: 6px 8px;
+  text-decoration: none;
+}
+
+.vito-fc .fc .fc-day-today .fc-daygrid-day-number {
+  background: var(--ink);
+  color: var(--bg);
+  border-radius: 9999px;
+  min-width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 4px;
+  padding: 0 6px;
+}
+
+.vito-fc .fc .fc-timegrid-slot-label-cushion {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.vito-fc .fc .fc-event {
+  border-radius: 8px;
+  padding: 2px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: var(--surf);
+  color: var(--ink);
+  transition: opacity 150ms ease, background-color 150ms ease, border-color 150ms ease;
+}
+
+.vito-fc .fc .fc-event:hover {
+  opacity: 0.92;
+}
+
+.vito-fc .fc .fc-event-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.vito-fc .fc .fc-event.vito-ev-meeting {
+  background: var(--blue-bg);
+  color: var(--blue);
+  border-color: var(--blue);
+}
+
+.vito-fc .fc .fc-event.vito-ev-study {
+  background: var(--purple-bg);
+  color: var(--purple);
+  border-color: var(--purple);
+}
+
+.vito-fc .fc .fc-event.vito-ev-holiday {
+  background: var(--orange-bg);
+  color: var(--orange);
+  border-color: var(--orange);
+}
+
+.vito-fc .fc .fc-event.vito-ev-default {
+  background: var(--green-bg);
+  color: var(--acc);
+  border-color: var(--acc);
+}
+
+.vito-fc .fc .fc-list-day-cushion {
+  background: var(--surf);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.vito-fc .fc .fc-list-event-title,
+.vito-fc .fc .fc-list-event-time {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.vito-fc .fc .fc-timegrid-now-indicator-line {
+  border-color: var(--red);
+  border-width: 2px;
+}
+
+.vito-fc .fc .fc-timegrid-now-indicator-arrow {
+  border-color: var(--red);
+}

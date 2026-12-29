@@ -7,7 +7,7 @@ import {
   LEGAL_DOCS,
   NOTIFICATION_CATEGORY_ROWS,
   STORE_PLANS,
-} from '../../components/store/StoreCatalogData';
+} from '@/features/integrations/components/store/StoreCatalogData';
 
 describe('Onda V5 qaParse (desktop)', () => {
   const ref = new Date(2026, 3, 20, 10, 0, 0); // Monday 20/04/2026

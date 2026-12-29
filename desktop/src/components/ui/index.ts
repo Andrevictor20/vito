@@ -7,8 +7,16 @@ export * from './Button';
 export * from './Card';
 export * from './TextInput';
 export * from './SelectableChip';
-export * from './VitoSwitch';
-export * from './M3Switch';
-export * from './M3Badge';
-export * from './M3ProgressRing';
 export * from './Drawer';
+
+// Primitivos DS v6 (Tailwind v3.4.17 + Radix)
+export * from './Badge';
+export * from './ProgressRing';
+export * from './Switch';
+export * from './Dialog';
+export * from './Popover';
+export * from './Tooltip';
+export * from './Tabs';
+export * from './Separator';
+export * from './Skeleton';
+export * from './CurrencyValue';

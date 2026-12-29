@@ -30,7 +30,7 @@ export const SelectableChip = forwardRef<HTMLButtonElement, SelectableChipProps>
         aria-checked={active}
         disabled={disabled}
         className={clsx(
-          'inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-full border transition-all select-none',
+          'inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-full border transition-[color,background-color,border-color,opacity] select-none',
           'focus-visible:outline-2 focus-visible:outline-[var(--blue)] focus-visible:outline-offset-2 active:scale-[0.97]',
           'disabled:opacity-50 disabled:pointer-events-none',
           !active && 'bg-[var(--bg)] text-[var(--muted)] border-[var(--line)] hover:bg-[var(--surf)] hover:text-[var(--ink)]',

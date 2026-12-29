@@ -54,7 +54,7 @@ class NotificationsInboxStore {
 
     try {
       const [bots, todos, meetings] = await Promise.all([
-        api.botsApi.getBots().catch(() => []),
+        api.routinesApi.getRoutines().catch(() => []),
         api.getTodos('pending').catch(() => [] as Todo[]),
         api.getMeetings().catch(() => [] as Meeting[]),
       ]);

@@ -49,7 +49,7 @@ describe('Paridade Arquitetural Desktop ↔ Mobile (Plano 13)', () => {
   // =========================================================================
   it('AC-05: todos os 11 cartões estruturados de chat do mobile devem existir no desktop', () => {
     const mobileCardsDir = path.resolve(mobileSrcDir, 'features/chat/components/cards');
-    const desktopCardsDir = path.resolve(desktopSrcDir, 'components/chat/cards');
+    const desktopCardsDir = path.resolve(desktopSrcDir, 'features/chat/components/cards');
 
     expect(
       fs.existsSync(desktopCardsDir),
@@ -66,6 +66,7 @@ describe('Paridade Arquitetural Desktop ↔ Mobile (Plano 13)', () => {
     const nameAliases: Record<string, string[]> = {
       'WhatsAppMessageInlineCard.tsx': ['WhatsAppMessageInlineCard.tsx', 'WhatsAppMessageCard.tsx'],
       'GmailMessageInlineCard.tsx': ['GmailMessageInlineCard.tsx', 'GmailMessageCard.tsx'],
+      'TriggerInlineCard.tsx': ['TriggerInlineCard.tsx', 'RoutineInlineCard.tsx'],
     };
     const groupedEquivalents: Record<string, string[]> = {
       'FinanceInlineCards.tsx': ['FinanceSummaryCard.tsx', 'SpendingLimitAlertCard.tsx'],
@@ -90,7 +91,7 @@ describe('Paridade Arquitetural Desktop ↔ Mobile (Plano 13)', () => {
 
     expect(
       missingCards,
-      `Cartões estruturados do mobile ausentes em desktop/src/components/chat/cards/:\n${missingCards
+      `Cartões estruturados do mobile ausentes em desktop/src/features/chat/components/cards/:\n${missingCards
         .map((c) => ` - ${c}`)
         .join('\n')}`
     ).toEqual([]);
@@ -150,13 +151,15 @@ describe('Paridade Arquitetural Desktop ↔ Mobile (Plano 13)', () => {
       'useHomeData.ts',
       'useCalendarSync.ts',
       'usePendingItems.ts',
-      'useBots.ts',
       'useNotifications.ts',
       'chatMessageEffects.ts',
     ];
 
     const existingHooks = fs.existsSync(hooksDir) ? fs.readdirSync(hooksDir) : [];
     const missingHooks = canonicalHooks.filter((hook) => !existingHooks.includes(hook));
+    if (!fs.existsSync(path.resolve(desktopSrcDir, 'features/routines/hooks/useRoutines.ts'))) {
+      missingHooks.push('features/routines/hooks/useRoutines.ts');
+    }
 
     expect(
       missingHooks,
@@ -167,10 +170,10 @@ describe('Paridade Arquitetural Desktop ↔ Mobile (Plano 13)', () => {
 
     // 2. Views não devem ter importação direta de services/api
     const viewsToAudit = [
-      'components/chat/ChatView.tsx',
-      'components/calendar/CalendarView.tsx',
-      'components/tasks/TasksView.tsx',
-      'components/bots/BotsView.tsx',
+      'features/chat/components/ChatView.tsx',
+      'features/plans/components/calendar/CalendarView.tsx',
+      'features/plans/components/tasks/TasksView.tsx',
+      'features/routines/components/RoutinesView.tsx',
     ];
 
     const violatingViews: string[] = [];
@@ -179,12 +182,10 @@ describe('Paridade Arquitetural Desktop ↔ Mobile (Plano 13)', () => {
       const fullPath = path.resolve(desktopSrcDir, relativePath);
       if (fs.existsSync(fullPath)) {
         const content = fs.readFileSync(fullPath, 'utf8');
-        // Verifica se há import direto do cliente api
+        // Verifica se há import direto do cliente api em qualquer profundidade
         if (
-          content.includes("from '../../services/api'") ||
-          content.includes('from "../services/api"') ||
-          content.includes("from '../services/api'") ||
-          content.includes("from '@/services/api'")
+          /from\s+['"](?:\.\.\/)+services\/api['"]/.test(content) ||
+          /from\s+['"]@\/services\/api['"]/.test(content)
         ) {
           violatingViews.push(relativePath);
         }

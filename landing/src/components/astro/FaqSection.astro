@@ -1,0 +1,49 @@
+---
+const faqs = [
+  {
+    q: 'O Vito envia mensagens no WhatsApp ou e-mail sozinho?',
+    a: 'Não. Toda ação externa passa por confirmação humana (HITL). O Vito prepara rascunhos e aguarda sua aprovação explícita antes de enviar qualquer mensagem.',
+  },
+  {
+    q: 'Como funciona a integração financeira com a Pluggy?',
+    a: 'Você usa suas próprias credenciais (BYOK) em modo somente leitura. O Vito consulta saldos, extratos e faturas para gerar resumos, mas não tem permissão para movimentar dinheiro.',
+  },
+  {
+    q: 'Meus dados são usados para treinar modelos de IA?',
+    a: 'Não. O Vito não treina modelos com os seus dados, e toda a sua memória operacional permanece armazenada no seu próprio servidor local.',
+  },
+  {
+    q: 'Preciso abrir portas no roteador para rodar self-hosted?',
+    a: 'Não. A arquitetura recomendada usa um túnel seguro (como Cloudflare Tunnel) ligando HTTPS ao seu localhost, seja em um Raspberry Pi ou servidor Docker.',
+  },
+  {
+    q: 'Posso exportar ou apagar meus dados?',
+    a: 'Sim. Seguindo a LGPD, você pode resetar a memória local, revogar sessões ativas e remover seus dados diretamente do seu servidor a qualquer momento.',
+  },
+];
+---
+
+<section class="px-4 py-16 sm:px-6 sm:py-24 border-t border-hairline">
+  <div class="mx-auto max-w-3xl space-y-8">
+    <div class="space-y-2 text-center">
+      <p class="font-mono text-xs uppercase tracking-wider text-ink-muted">Perguntas frequentes</p>
+      <h2 class="text-2xl font-semibold tracking-tight text-ink sm:text-4xl">
+        Privacidade, controle e instalação.
+      </h2>
+    </div>
+
+    <div class="space-y-3">
+      {faqs.map((item) => (
+        <details class="group rounded-card border border-hairline bg-surface px-5 py-4 shadow-soft">
+          <summary class="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-medium text-ink sm:text-base">
+            <span>{item.q}</span>
+            <span class="font-mono text-lg leading-none text-ink-muted group-open:rotate-45 transition-transform duration-150">
+              +
+            </span>
+          </summary>
+          <p class="mt-3 text-sm leading-relaxed text-ink-secondary">{item.a}</p>
+        </details>
+      ))}
+    </div>
+  </div>
+</section>

@@ -15,8 +15,8 @@ import {
   getResolvedModelDisplay,
   mergeProvidersWithCatalog,
   resolveModelRef,
-} from '../components/ai/aiProvidersCatalog';
-import { ConnectAiProviderInput, TestAiProviderResponse } from '../services/api/bots/aiProvidersApi';
+} from '@/features/settings/components/ai/aiProvidersCatalog';
+import { ConnectAiProviderInput, TestAiProviderResponse } from '../services/api/aiProvidersApi';
 
 export function useAiProviders() {
   const [rawProviders, setRawProviders] = useState<AiProviderInfo[]>([]);

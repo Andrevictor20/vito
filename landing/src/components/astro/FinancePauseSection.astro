@@ -1,0 +1,67 @@
+---
+const kpis = [
+  { label: 'Entradas do mês', value: 'R$ 8.420', cents: ',50', positive: true },
+  { label: 'Saídas previstas', value: 'R$ 3.190', cents: ',00', positive: false },
+  { label: 'Saldo projetado', value: 'R$ 5.230', cents: ',50', positive: false },
+];
+---
+
+<section id="financas" class="px-4 py-16 sm:px-6 sm:py-24">
+  <div class="mx-auto max-w-6xl rounded-sheet border border-white/10 bg-[#0a0a0a] dark:bg-[#171717] p-6 sm:p-10 lg:p-12 text-[#f5f5f7] shadow-floating">
+    <div class="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-end">
+      <div class="lg:col-span-6 space-y-3">
+        <p class="font-mono text-xs uppercase tracking-wider text-[#b8b8be]">
+          Finanças · Somente leitura
+        </p>
+        <h2 class="text-2xl font-semibold tracking-tight text-[#f5f5f7] sm:text-4xl">
+          Clareza sobre o seu dinheiro, sem permissão de movimentação.
+        </h2>
+        <p class="text-sm leading-relaxed text-[#b8b8be] sm:text-base">
+          Conecte suas contas via Pluggy BYOK em modo somente leitura. O Vito analisa entradas,
+          recorrências e faturas localmente — sem nunca executar transferências ou pagamentos.
+        </p>
+      </div>
+
+      <div class="lg:col-span-6">
+        <div class="rounded-card border border-white/10 bg-white/[0.03] p-5">
+          <div class="flex items-center justify-between text-xs text-[#b8b8be] mb-3">
+            <span class="font-mono">Evolução mensal</span>
+            <span class="font-mono tabular-nums">últimos 6 meses</span>
+          </div>
+          <svg
+            viewBox="0 0 360 72"
+            fill="none"
+            class="w-full h-16"
+            role="img"
+            aria-label="Sparkline ilustrativa de saldo mensal"
+          >
+            <path
+              d="M4 58 L64 49 L124 52 L184 34 L244 38 L304 20 L356 14"
+              stroke="rgba(245,245,247,0.85)"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <circle cx="356" cy="14" r="3.5" fill="#2dd17f" />
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
+      {kpis.map((kpi) => (
+        <div class="rounded-card border border-white/10 bg-white/[0.03] p-5">
+          <p class="text-xs text-[#b8b8be]">{kpi.label}</p>
+          <p
+            class={`mt-2 text-2xl sm:text-3xl font-semibold tracking-tight tabular-nums ${
+              kpi.positive ? 'text-[#2dd17f]' : 'text-[#f5f5f7]'
+            }`}
+          >
+            {kpi.value}
+            <sup class="ml-0.5 text-sm font-normal opacity-80">{kpi.cents}</sup>
+          </p>
+        </div>
+      ))}
+    </div>
+  </div>
+</section>

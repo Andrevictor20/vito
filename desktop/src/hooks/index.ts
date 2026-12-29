@@ -5,7 +5,7 @@ export * from './useChat';
 export * from './useHomeData';
 export * from './useCalendarSync';
 export * from './usePendingItems';
-export * from './useBots';
+export { useRoutines } from '../features/routines/hooks/useRoutines';
 export * from './useNotifications';
 export * from './useTasks';
 export * from './useAiProviders';

@@ -56,18 +56,18 @@ describe('Design System v5 & vito-motion (Desktop)', () => {
   it('Onda V2 + Plano 13 Desktop: 4 abas na Sidebar, Chat v5 limpo sem Foco em e sem .vfab', () => {
     const desktopSrc = path.resolve(__dirname, '../..');
     const sidebarSrc = fs.readFileSync(
-      path.join(desktopSrc, 'components/layout/Sidebar.tsx'),
+      path.join(desktopSrc, 'app/shell/AppSidebar.tsx'),
       'utf8'
     );
     const chatInputSrc = fs.readFileSync(
-      path.join(desktopSrc, 'components/chat/ChatInputDock.tsx'),
+      path.join(desktopSrc, 'features/chat/components/ChatInputDock.tsx'),
       'utf8'
     );
     const chatViewSrc = fs.readFileSync(
-      path.join(desktopSrc, 'components/chat/ChatView.tsx'),
+      path.join(desktopSrc, 'features/chat/components/ChatView.tsx'),
       'utf8'
     );
-    const indexCss = fs.readFileSync(path.join(desktopSrc, 'index.css'), 'utf8');
+    const indexCss = fs.readFileSync(path.join(desktopSrc, 'styles/globals.css'), 'utf8');
 
     expect(sidebarSrc).toContain("label: 'Vito'");
     expect(sidebarSrc).toContain("label: 'Planos'");

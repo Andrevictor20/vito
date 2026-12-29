@@ -1,0 +1,32 @@
+---
+const integrations = [
+  'Gmail',
+  'WhatsApp',
+  'Google Agenda',
+  'Pluggy',
+  'Notion',
+  'Slack',
+  'GitHub',
+  'Drive',
+  'Linear',
+  'Telegram',
+  'MCP',
+];
+---
+
+<section aria-label="Integrações suportadas" class="border-y border-hairline bg-surface/60 py-8 overflow-hidden">
+  <div class="mx-auto max-w-6xl px-4 sm:px-6 mb-4 text-center">
+    <p class="font-mono text-xs uppercase tracking-wider text-ink-muted">
+      Conecta com as ferramentas que você já usa
+    </p>
+  </div>
+  <div class="marquee-wrapper relative w-full overflow-hidden">
+    <div class="animate-marquee flex w-max items-center gap-3 pr-3">
+      {[...integrations, ...integrations].map((name) => (
+        <span class="inline-flex items-center rounded-full border border-hairline bg-surface-alt px-4 py-1.5 text-xs font-medium text-ink-secondary whitespace-nowrap">
+          {name}
+        </span>
+      ))}
+    </div>
+  </div>
+</section>

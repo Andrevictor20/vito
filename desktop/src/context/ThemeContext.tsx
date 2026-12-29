@@ -38,27 +38,37 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         return saved;
       }
     }
-    return 'dark';
+    return 'system';
   });
 
-  const isDark = useMemo(() => {
-    if (themeMode === 'system') {
-      return typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
-    }
-    return themeMode === 'dark';
+  const [systemIsDark, setSystemIsDark] = useState<boolean>(() =>
+    typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || themeMode !== 'system') return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    setSystemIsDark(mq.matches);
+    const onChange = (e: MediaQueryListEvent) => setSystemIsDark(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
   }, [themeMode]);
 
-  // Sincroniza a classe 'dark' no <html> e salva preferência
+  const isDark = themeMode === 'system' ? systemIsDark : themeMode === 'dark';
+
   useEffect(() => {
     if (typeof document !== 'undefined') {
+      const root = document.documentElement;
       if (isDark) {
-        document.documentElement.classList.add('dark');
-        document.documentElement.classList.remove('light');
-        document.documentElement.style.colorScheme = 'dark';
+        root.classList.add('dark');
+        root.classList.remove('light');
+        root.dataset.theme = 'dark';
+        root.style.colorScheme = 'dark';
       } else {
-        document.documentElement.classList.remove('dark');
-        document.documentElement.classList.add('light');
-        document.documentElement.style.colorScheme = 'light';
+        root.classList.remove('dark');
+        root.classList.add('light');
+        root.dataset.theme = 'light';
+        root.style.colorScheme = 'light';
       }
     }
     if (typeof localStorage !== 'undefined') {
@@ -77,35 +87,35 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const colors: ThemeColors = useMemo(() => {
     if (isDark) {
       return {
-        bg: '#0B0D10',
-        surface: '#0B0D10',
-        surfaceContainer: '#14171C',
-        surfaceContainerHigh: '#1C2026',
-        onSurface: '#FAFAFA',
-        onSurfaceVariant: '#A1A1AA',
-        outlineVariant: '#222730',
-        outline: '#71717A',
-        primary: '#FFFFFF',
-        onPrimary: '#09090B',
-        error: '#EF4444',
-        errorContainer: 'rgba(239, 68, 68, 0.16)',
-        onErrorContainer: '#FECDD3',
+        bg: '#000000',
+        surface: '#0a0a0a',
+        surfaceContainer: '#171717',
+        surfaceContainerHigh: '#232325',
+        onSurface: '#f5f5f7',
+        onSurfaceVariant: '#b8b8be',
+        outlineVariant: 'rgba(255, 255, 255, 0.10)',
+        outline: '#5c5c63',
+        primary: '#f5f5f7',
+        onPrimary: '#111113',
+        error: '#ff5468',
+        errorContainer: '#3a1219',
+        onErrorContainer: '#fecdd3',
       };
     } else {
       return {
-        bg: '#F8F9FA',
-        surface: '#F8F9FA',
-        surfaceContainer: '#FFFFFF',
-        surfaceContainerHigh: '#F4F4F5',
-        onSurface: '#09090B',
-        onSurfaceVariant: '#52525B',
-        outlineVariant: '#EAECEF',
-        outline: '#D4D4D8',
-        primary: '#18181B',
-        onPrimary: '#FFFFFF',
-        error: '#EF4444',
-        errorContainer: '#FEE2E2',
-        onErrorContainer: '#7F1D1D',
+        bg: '#efefef',
+        surface: '#ffffff',
+        surfaceContainer: '#f4f4f5',
+        surfaceContainerHigh: '#eeeef0',
+        onSurface: '#111113',
+        onSurfaceVariant: '#55555c',
+        outlineVariant: '#dcdce0',
+        outline: '#76767e',
+        primary: '#111113',
+        onPrimary: '#ffffff',
+        error: '#ff2d46',
+        errorContainer: '#ffe8ec',
+        onErrorContainer: '#9f1239',
       };
     }
   }, [isDark]);

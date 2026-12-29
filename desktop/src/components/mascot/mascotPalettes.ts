@@ -1,4 +1,4 @@
-import { Bot, BotAnimState, BotSkin } from '../../types/bot';
+import { Bot, BotAnimState, BotSkin } from '../../features/routines/types/routine';
 
 export type MascotAnimationState =
   | 'blink'

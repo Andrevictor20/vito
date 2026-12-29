@@ -1,0 +1,41 @@
+---
+import HeroAppDemo from '../islands/HeroAppDemo';
+---
+
+<section class="px-4 pt-14 pb-16 sm:px-6 sm:pt-20 sm:pb-24">
+  <div class="mx-auto max-w-6xl text-center">
+    <p class="inline-flex items-center gap-2 rounded-full border border-hairline bg-surface px-3 py-1 font-mono text-xs text-ink-secondary">
+      Self-hosted · Privado · Feito em português
+    </p>
+    <h1 class="mx-auto mt-6 max-w-3xl text-3xl font-semibold tracking-tight text-ink sm:text-5xl lg:text-6xl leading-[1.08]">
+      Seu assistente pessoal que roda no seu próprio servidor.
+    </h1>
+    <p class="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-ink-secondary sm:text-lg">
+      Converse, planeje sua semana, acompanhe rotinas e consulte finanças em modo leitura — sem
+      entregar seus dados para a nuvem de terceiros e sem enviar mensagens sem sua confirmação.
+    </p>
+
+    <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
+      <a
+        href="/app/login"
+        class="inline-flex h-11 items-center justify-center rounded-full bg-accent px-6 text-sm font-medium text-on-accent transition-opacity duration-150 hover:opacity-90"
+      >
+        Entrar na Web
+      </a>
+      <a
+        href="#self-hosted"
+        class="inline-flex h-11 items-center justify-center rounded-full border border-hairline bg-surface px-6 text-sm font-medium text-ink transition-colors duration-150 hover:bg-surface-hover"
+      >
+        Baixar Android APK
+      </a>
+      <a
+        href="#self-hosted"
+        class="inline-flex h-11 items-center justify-center rounded-full px-4 text-sm font-medium text-ink-secondary transition-colors duration-150 hover:text-ink"
+      >
+        Rodar no seu servidor →
+      </a>
+    </div>
+
+    <HeroAppDemo client:load />
+  </div>
+</section>

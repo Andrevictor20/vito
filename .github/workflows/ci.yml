@@ -44,6 +44,7 @@ jobs:
               - 'mobile/**'
             desktop:
               - 'desktop/**'
+              - 'landing/**'
             compose:
               - 'docker-compose.yml'
 
@@ -179,9 +180,11 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: 'npm'
-          cache-dependency-path: desktop/package-lock.json
+          cache-dependency-path: |
+            desktop/package-lock.json
+            landing/package-lock.json
 
       - name: Install Desktop Dependencies & Build
         run: |
@@ -189,11 +192,19 @@ jobs:
           npm ci
           npm run build
 
+      - name: Install Landing Dependencies & Build
+        run: |
+          cd landing
+          npm ci
+          npm run build
+
       - name: Prepare Desktop OCI Context
         if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.diagnostics)) }}
         run: |
-          mkdir -p desktop/.ci-context
-          cp -r desktop/dist desktop/.ci-context/dist
+          rm -rf desktop/.ci-context
+          mkdir -p desktop/.ci-context/dist/app
+          cp -r landing/dist/* desktop/.ci-context/dist/
+          cp -r desktop/dist/* desktop/.ci-context/dist/app/
           cp desktop/nginx.conf desktop/.ci-context/nginx.conf
 
       - name: Set up Docker Buildx

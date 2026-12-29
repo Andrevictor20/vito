@@ -35,7 +35,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         disabled={disabled || loading}
         aria-busy={loading}
         className={clsx(
-          'inline-flex items-center justify-center gap-2 font-semibold transition-all select-none',
+          'inline-flex items-center justify-center gap-2 font-semibold transition-[color,background-color,border-color,opacity] select-none',
           'focus-visible:outline-2 focus-visible:outline-[var(--blue)] focus-visible:outline-offset-2',
           'active:scale-[0.97] disabled:opacity-50 disabled:pointer-events-none',
           pill ? 'rounded-full' : 'rounded-xl',

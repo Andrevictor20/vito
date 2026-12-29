@@ -97,6 +97,19 @@ export function useChat(options?: UseChatOptions) {
     return api.syncChatSession(session, chatMessages);
   }, []);
 
+  const sendMessageFeedback = useCallback(
+    async (payload: {
+      message_id: string;
+      session_id?: string;
+      rating: 'like' | 'dislike';
+      content?: string;
+      model_name?: string;
+    }) => {
+      return api.sendMessageFeedback(payload);
+    },
+    []
+  );
+
   useEffect(() => {
     if (activeSessionId) {
       const current = sessions.find((s) => s.id === activeSessionId);
@@ -134,5 +147,6 @@ export function useChat(options?: UseChatOptions) {
     askAssistant,
     confirmAssistantAction,
     syncChatSession,
+    sendMessageFeedback,
   };
 }

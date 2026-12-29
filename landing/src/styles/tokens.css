@@ -1,0 +1,115 @@
+:root {
+  /* Camada semântica canônica — DS v6 Light */
+  --bg-canvas: #efefef;
+  --bg-surface: #ffffff;
+  --bg-surface-alt: #f4f4f5;
+  --bg-surface-hover: #eeeef0;
+  --text-primary: #111113;
+  --text-secondary: #55555c;
+  --text-muted: #6e6e76;
+  --border-hairline: #dcdce0;
+  --accent-primary: #111113;
+  --on-accent-primary: #ffffff;
+  --outline: #76767e;
+
+  /* Acentos harmônicos — DS v6 Light */
+  --emerald: #0aa55c;
+  --emerald-bg: #e3f6ec;
+  --emerald-fg: #065f46;
+
+  --sky: #0a7cff;
+  --sky-bg: #e6f1ff;
+  --sky-fg: #075985;
+
+  --coral: #ff2d46;
+  --coral-bg: #ffe8ec;
+  --coral-fg: #9f1239;
+
+  --amber: #d98a00;
+  --amber-bg: #fff2d6;
+  --amber-fg: #92400e;
+
+  --mint: #0aa5b5;
+  --mint-bg: #dff4f6;
+  --mint-fg: #115e59;
+
+  --orange-accent: #f08300;
+  --orange-accent-bg: #fff0d9;
+  --orange-accent-fg: #9a3412;
+
+  --violet: #ff2fa0;
+  --violet-bg: #ffe6f4;
+  --violet-fg: #831843;
+
+  /* Raios e densidade */
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-card: 22px;
+  --radius-sheet: 28px;
+  --radius-pill: 999px;
+
+  /* Sombras e movimento */
+  --shadow: 0 4px 24px rgba(0, 0, 0, 0.08), 0 0 0 1px rgba(0, 0, 0, 0.035);
+  --shadow-floating: 0 10px 32px rgba(0, 0, 0, 0.11), 0 2px 6px rgba(0, 0, 0, 0.05);
+  --dur-1: 150ms;
+  --dur-2: 220ms;
+  --dur-3: 300ms;
+  --dur-4: 400ms;
+  --ease-std: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-q: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Tipografia */
+  --font-sans: 'Geist', system-ui, -apple-system, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, Menlo, monospace;
+}
+
+.dark,
+:root[data-theme='dark'] {
+  /* Camada semântica canônica — DS v6 Dark */
+  --bg-canvas: #000000;
+  --bg-surface: #0a0a0a;
+  --bg-surface-alt: #171717;
+  --bg-surface-hover: #232325;
+  --text-primary: #f5f5f7;
+  --text-secondary: #b8b8be;
+  --text-muted: #8e8e96;
+  --border-hairline: rgba(255, 255, 255, 0.10);
+  --accent-primary: #f5f5f7;
+  --on-accent-primary: #111113;
+  --outline: #5c5c63;
+
+  /* Acentos harmônicos — DS v6 Dark */
+  --emerald: #2dd17f;
+  --emerald-bg: #0f2f22;
+  --emerald-fg: #a7f3d0;
+
+  --sky: #3b93ff;
+  --sky-bg: #0f2540;
+  --sky-fg: #bae6fd;
+
+  --coral: #ff5468;
+  --coral-bg: #3a1219;
+  --coral-fg: #fecdd3;
+
+  --amber: #ffb938;
+  --amber-bg: #3a2b0b;
+  --amber-fg: #fde68a;
+
+  --mint: #3cc4d0;
+  --mint-bg: #10343a;
+  --mint-fg: #99f6e4;
+
+  --orange-accent: #ffa733;
+  --orange-accent-bg: #35230f;
+  --orange-accent-fg: #fed7aa;
+
+  --violet: #ff55b0;
+  --violet-bg: #3a1229;
+  --violet-fg: #fbcfe8;
+
+  /* Sombras */
+  --shadow: 0 4px 24px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --shadow-floating: 0 12px 36px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}

@@ -1,0 +1,52 @@
+---
+const stages = [
+  {
+    phase: 'Antes',
+    title: 'Briefing objetivo',
+    body: 'Puxa contexto de notas e tarefas anteriores para você entrar na conversa preparado.',
+    chip: 'Contexto local',
+  },
+  {
+    phase: 'Durante',
+    title: 'Voz sob demanda',
+    body: 'Você toca para iniciar a captura. Zero escuta passiva e zero microfone aberto em segundo plano.',
+    chip: 'Início manual',
+  },
+  {
+    phase: 'Depois',
+    title: 'Ações com aprovação',
+    body: 'Gera resumo, tarefas e rascunhos de resposta — nunca envia WhatsApp ou e-mail sem sua confirmação.',
+    chip: 'HITL obrigatório',
+  },
+];
+---
+
+<section class="px-4 py-16 sm:px-6 sm:py-24 border-t border-hairline">
+  <div class="mx-auto max-w-6xl space-y-10">
+    <div class="max-w-2xl space-y-3">
+      <p class="font-mono text-xs uppercase tracking-wider text-ink-muted">Conversa e voz</p>
+      <h2 class="text-2xl font-semibold tracking-tight text-ink sm:text-4xl">
+        Antes, durante e depois — sempre sob seu controle.
+      </h2>
+      <p class="text-sm leading-relaxed text-ink-secondary sm:text-base">
+        O Vito transforma conversas em planos claros sem agir pelas suas costas: ele nunca envia
+        WhatsApp ou e-mail sem sua confirmação explícita.
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+      {stages.map((stage) => (
+        <article class="flex flex-col justify-between gap-6 rounded-card border border-hairline bg-surface p-6 shadow-soft">
+          <div class="space-y-2.5">
+            <span class="font-mono text-xs uppercase tracking-wider text-ink-muted">{stage.phase}</span>
+            <h3 class="text-lg font-semibold tracking-tight text-ink">{stage.title}</h3>
+            <p class="text-sm leading-relaxed text-ink-secondary">{stage.body}</p>
+          </div>
+          <span class="inline-flex w-fit items-center rounded-full border border-hairline bg-surface-alt px-3 py-1 font-mono text-[11px] text-ink-secondary">
+            {stage.chip}
+          </span>
+        </article>
+      ))}
+    </div>
+  </div>
+</section>

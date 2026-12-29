@@ -1,0 +1,21 @@
+---
+import DayJourneyIsland from '../islands/DayJourneyIsland';
+---
+
+<section id="recursos" class="px-4 py-16 sm:px-6 sm:py-24">
+  <div class="mx-auto max-w-6xl space-y-8">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div class="max-w-2xl space-y-2">
+        <p class="font-mono text-xs uppercase tracking-wider text-ink-muted">Planos e agenda</p>
+        <h2 class="text-2xl font-semibold tracking-tight text-ink sm:text-4xl">
+          Do primeiro dia à rotina organizada.
+        </h2>
+      </div>
+      <span class="inline-flex w-fit items-center rounded-full border border-hairline bg-surface px-3.5 py-1.5 text-xs font-medium text-ink-secondary">
+        Sim, suportamos português
+      </span>
+    </div>
+
+    <DayJourneyIsland client:visible />
+  </div>
+</section>

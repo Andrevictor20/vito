@@ -54,7 +54,7 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(
             aria-invalid={Boolean(errorMessage)}
             aria-describedby={errorId || helperId}
             className={clsx(
-              'w-full bg-[var(--surf)] text-[var(--ink)] border border-[var(--line)] rounded-xl py-2 px-3 text-sm transition-all',
+              'w-full bg-[var(--surf)] text-[var(--ink)] border border-[var(--line)] rounded-xl py-2 px-3 text-sm transition-[color,background-color,border-color,opacity]',
               'placeholder:text-[var(--muted)] placeholder:opacity-75',
               'focus-visible:outline-2 focus-visible:outline-[var(--blue)] focus-visible:outline-offset-2 focus:border-[var(--blue)]',
               'disabled:opacity-50 disabled:cursor-not-allowed',

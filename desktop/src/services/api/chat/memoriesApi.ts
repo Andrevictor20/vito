@@ -42,6 +42,19 @@ export interface MemoriesResponse {
   facts: UserMemoryFact[];
 }
 
+export interface MemoryResetCounts {
+  [key: string]: number;
+}
+
+export interface ResetMemoriesResponse {
+  success: boolean;
+  deleted: MemoryResetCounts;
+}
+
+export function isResetConfirmationValid(value: string): boolean {
+  return value.trim().toUpperCase() === 'RESETAR';
+}
+
 export class MemoriesApi {
   constructor(private client: ApiClient) {}
 
@@ -59,5 +72,12 @@ export class MemoriesApi {
 
   async deleteFact(id: string): Promise<void> {
     await this.client.request(`/api/v1/memories/facts/${id}`, { method: 'DELETE' });
+  }
+
+  async resetAllMemories(confirmation: string): Promise<ResetMemoriesResponse> {
+    return this.client.request<ResetMemoriesResponse>('/api/v1/memories/reset', {
+      method: 'POST',
+      body: JSON.stringify({ confirmation: confirmation.trim() }),
+    });
   }
 }

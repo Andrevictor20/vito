@@ -1,0 +1,95 @@
+---
+const nodes = [
+  { label: 'Visitantes', sub: 'Web / Android' },
+  { label: 'Rede', sub: 'HTTPS TLS' },
+  { label: 'Túnel seguro', sub: 'Cloudflare' },
+  { label: 'Localhost', sub: 'Seu servidor' },
+];
+---
+
+<section id="self-hosted" class="px-4 py-16 sm:px-6 sm:py-24 border-t border-hairline">
+  <div class="mx-auto max-w-6xl space-y-10">
+    <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+      <div class="max-w-2xl space-y-3">
+        <p class="font-mono text-xs uppercase tracking-wider text-ink-muted">Self-hosted</p>
+        <h2 class="text-2xl font-semibold tracking-tight text-ink sm:text-4xl">
+          Roda no seu Raspberry Pi ou servidor Docker.
+        </h2>
+        <p class="text-sm leading-relaxed text-ink-secondary sm:text-base">
+          Seus dados ficam na sua rede local. O acesso externo acontece por um túnel seguro sem abrir
+          portas no roteador e sem depender de Node.js em produção.
+        </p>
+      </div>
+      <a
+        href="/security"
+        class="inline-flex w-fit h-10 items-center justify-center rounded-full border border-hairline bg-surface px-5 text-sm font-medium text-ink transition-colors duration-150 hover:bg-surface-hover"
+      >
+        Ler sobre segurança →
+      </a>
+    </div>
+
+    <div class="rounded-card border border-hairline bg-surface p-6 sm:p-8 shadow-soft">
+      <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+        {nodes.map((node, index) => (
+          <div class="relative rounded-xl border border-hairline bg-surface-alt p-4 text-center">
+            <p class="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
+              0{index + 1}
+            </p>
+            <p class="mt-1 text-sm font-semibold text-ink">{node.label}</p>
+            <p class="mt-0.5 font-mono text-[11px] text-ink-secondary">{node.sub}</p>
+          </div>
+        ))}
+      </div>
+
+      <!-- Animated Beam SVG monocromático (respeita prefers-reduced-motion) -->
+      <div class="mt-5 hidden sm:block" aria-hidden="true">
+        <svg viewBox="0 0 800 24" fill="none" class="w-full h-6">
+          <line
+            x1="80"
+            y1="12"
+            x2="720"
+            y2="12"
+            stroke="var(--border-hairline)"
+            stroke-width="2"
+            stroke-linecap="round"
+          />
+          <line
+            x1="80"
+            y1="12"
+            x2="720"
+            y2="12"
+            stroke="var(--text-primary)"
+            stroke-width="2"
+            stroke-linecap="round"
+            class="animate-beam"
+          />
+          <circle cx="80" cy="12" r="4" fill="var(--text-primary)" />
+          <circle cx="293" cy="12" r="4" fill="var(--text-primary)" />
+          <circle cx="506" cy="12" r="4" fill="var(--text-primary)" />
+          <circle cx="720" cy="12" r="4" fill="var(--text-primary)" />
+        </svg>
+      </div>
+
+      <div class="mt-6 grid grid-cols-1 gap-4 border-t border-hairline pt-6 sm:grid-cols-3 text-sm">
+        <div>
+          <p class="font-medium text-ink">Raspberry Pi / Docker</p>
+          <p class="mt-1 text-ink-secondary">
+            Backend leve com banco local e deploy enxuto via container.
+          </p>
+        </div>
+        <div>
+          <p class="font-medium text-ink">Zero Node em produção</p>
+          <p class="mt-1 text-ink-secondary">
+            Build estático servido junto ao proxy, sem runtime extra desnecessário.
+          </p>
+        </div>
+        <div>
+          <p class="font-medium text-ink">Web e Android APK</p>
+          <p class="mt-1 text-ink-secondary">
+            Acesse o mesmo workspace pela Web ou pelo aplicativo Android conectado ao seu servidor.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
