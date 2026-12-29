@@ -615,7 +615,7 @@ footer{padding:40px 0 48px}
 #voce .surface{width:min(540px,94vw);height:724px;background:transparent;border:0;box-shadow:none;
   border-radius:0;padding:0}
 .beams{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
-.beams path{fill:none;stroke:rgba(17,17,19,.34);stroke-width:2.4;stroke-dasharray:2 9;stroke-linecap:round;
+.beams path{fill:none;stroke:rgba(17,17,19,.34);stroke-width:2.4;stroke-dasharray:2 9;stroke-linecap:round;vector-effect:non-scaling-stroke;
   animation:dashMove 1.3s linear infinite;transition:opacity .35s var(--ease)}
 .beams path.dim{opacity:.1;animation:none}
 .conn-card{position:absolute;z-index:2;width:212px;background:#fff;border:1px solid var(--border);
