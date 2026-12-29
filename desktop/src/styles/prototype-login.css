@@ -1,24 +1,47 @@
 /* Replicação 1:1 dos estilos e animações de Login (#loginView) e Desktop (#appView) do protótipo Vito */
 
 /* ---------- LOGIN (#loginView) ---------- */
+@property --lg-wash-top {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: rgba(29, 111, 224, 0.035);
+}
+@property --lg-wash-bot {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: rgba(29, 111, 224, 0.085);
+}
+
 .vito-login-view {
   min-height: 100dvh;
   width: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: #eaf2fe;
+  background-color: #ffffff;
+  background-image: linear-gradient(
+    180deg,
+    #ffffff 0%,
+    var(--lg-wash-top) 48%,
+    var(--lg-wash-bot) 100%
+  );
   color: #111113;
-  transition: background-color 0.9s cubic-bezier(0.2, 0, 0, 1);
+  color-scheme: light;
+  transition: --lg-wash-top 0.8s ease, --lg-wash-bot 0.8s ease;
   display: flex;
   flex-direction: column;
 }
-.vito-login-view[data-scene='1'] { background: #fdf0f5; }
-.vito-login-view[data-scene='2'] { background: #eaf7ef; }
-.vito-login-view[data-scene='3'] { background: #fff3e0; }
-.dark .vito-login-view { background: #0c1322; color: #f5f5f7; }
-.dark .vito-login-view[data-scene='1'] { background: #210e17; }
-.dark .vito-login-view[data-scene='2'] { background: #0b1e14; }
-.dark .vito-login-view[data-scene='3'] { background: #211608; }
+.vito-login-view[data-scene='1'] {
+  --lg-wash-top: rgba(194, 24, 91, 0.03);
+  --lg-wash-bot: rgba(194, 24, 91, 0.075);
+}
+.vito-login-view[data-scene='2'] {
+  --lg-wash-top: rgba(11, 122, 67, 0.032);
+  --lg-wash-bot: rgba(11, 122, 67, 0.08);
+}
+.vito-login-view[data-scene='3'] {
+  --lg-wash-top: rgba(168, 94, 0, 0.032);
+  --lg-wash-bot: rgba(168, 94, 0, 0.085);
+}
 
 .vito-login-view.opening {
   animation: vitoLoginIn 0.55s var(--spring-suave) both;
@@ -55,7 +78,6 @@
   font-size: 15px;
   font-weight: 520;
 }
-.dark .lg-top-note { color: #b8b8be; }
 
 .lg-btn {
   display: inline-flex;
@@ -76,8 +98,6 @@
   color: #111113;
 }
 .lg-soft:hover { background: #f4f4f5; }
-.dark .lg-soft { background: #161618; border-color: rgba(255, 255, 255, 0.14); color: #f5f5f7; }
-.dark .lg-soft:hover { background: #222226; }
 
 .lg-grid {
   max-width: 1240px;
@@ -116,7 +136,6 @@
   letter-spacing: -0.025em;
   color: #55555c;
 }
-.dark .lg-scene h2 { color: #b8b8be; }
 
 .lg-rotator {
   display: block;
@@ -211,7 +230,6 @@
   font-weight: 500;
   box-shadow: 0 14px 28px -20px rgba(17, 17, 19, 0.4);
 }
-.dark .lg-talk .lg-reply { background: #161618; border-color: rgba(255, 255, 255, 0.14); color: #f5f5f7; }
 
 .lg-talk .swap,
 .lg-proof .swap {
@@ -247,10 +265,8 @@
   color: #111113;
   box-shadow: 0 24px 42px -30px rgba(17, 17, 19, 0.45);
 }
-.dark .lg-proof { background: #161618; border-color: rgba(255, 255, 255, 0.14); color: #f5f5f7; }
 .lg-proof b { display: block; font-size: 16px; font-weight: 640; line-height: 1.3; }
 .lg-proof small { display: block; font-size: 13.5px; color: #55555c; margin-top: 2px; line-height: 1.35; }
-.dark .lg-proof small { color: #b8b8be; }
 .lg-proof .val { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 .lg-tile {
@@ -306,7 +322,6 @@
 .lg-chip[data-lg-scene='2'][aria-pressed='true'] { background: #0b7a43; }
 .lg-chip[data-lg-scene='3'][aria-pressed='true'] { background: #a85e00; }
 .lg-chip[aria-pressed='true'] .lg-tile { background: rgba(255, 255, 255, 0.2); color: #ffffff; }
-.dark .lg-chip:not([aria-pressed='true']) { background: #161618; border-color: rgba(255, 255, 255, 0.14); color: #b8b8be; }
 
 .lg-panel {
   position: relative;
@@ -331,7 +346,6 @@
   margin-top: 12px;
   font-weight: 500;
 }
-.dark .lg-sub { color: #b8b8be; }
 
 .lg-actions { margin-top: 28px; display: grid; gap: 12px; }
 .lg-google {
@@ -352,7 +366,6 @@
   width: 100%;
 }
 .lg-wa:hover { border-color: #0b7a43; }
-.dark .lg-wa { background: #161618; border-color: rgba(255, 255, 255, 0.16); color: #f5f5f7; }
 
 .lg-divider {
   display: flex;
@@ -370,6 +383,4 @@
   height: 1px;
   background: #dedee2;
 }
-.dark .lg-divider::before,
-.dark .lg-divider::after { background: rgba(255, 255, 255, 0.14); }
 

@@ -16,11 +16,6 @@
   color: #111113;
   transition: border-color 0.2s, box-shadow 0.2s;
 }
-.dark .lg-input input {
-  background: #161618;
-  border-color: rgba(255, 255, 255, 0.16);
-  color: #f5f5f7;
-}
 .lg-input input::placeholder { color: #6e6e76; font-weight: 500; }
 .lg-input input:focus { border-color: #1d6fe0; box-shadow: 0 0 0 4px rgba(29, 111, 224, 0.16); }
 .vito-login-view[data-scene='1'] .lg-input input:focus { border-color: #c2185b; box-shadow: 0 0 0 4px rgba(194, 24, 91, 0.16); }
