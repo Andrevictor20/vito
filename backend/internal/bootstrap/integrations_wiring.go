@@ -65,6 +65,7 @@ func setupIntegrationsSubsystem(
 
 	mcpAdapter := mcp.NewGenericRemoteMCPAdapter()
 	hubToolset := toolsets.NewConnectedAppsHubToolset(vaultSvc, mcpAdapter, manifests, scopeGuard)
+	hubToolset.SetMacroDB(db)
 	registry.Register(hubToolset)
 
 	// Bloco 1: Telegram

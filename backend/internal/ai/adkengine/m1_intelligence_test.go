@@ -14,7 +14,7 @@ import (
 	"google.golang.org/genai"
 
 	"github.com/andrevmp/vito/backend/internal/ai/adkengine"
-	"github.com/andrevmp/vito/backend/internal/ai/minilaya"
+	"github.com/andrevmp/vito/backend/internal/ai/senso"
 	"github.com/andrevmp/vito/backend/internal/service"
 )
 
@@ -229,24 +229,24 @@ func TestMLY13_AuditedPromptsContainAntiGuessRules(t *testing.T) {
 	}
 }
 
-func TestMLY09_SensoV4EffortClassifierIntegration(t *testing.T) {
-	binPath := filepath.Join("..", "..", "..", "configs", "models", "vito_minilaya.bin")
-	eng, err := minilaya.LoadFromFile(binPath)
+func TestMLY09_SensoV5EffortClassifierIntegration(t *testing.T) {
+	binPath := filepath.Join("..", "..", "..", "configs", "models", "vito_senso_v5.bin")
+	eng, err := senso.LoadFromFile(binPath)
 	if err != nil {
-		t.Fatalf("load minilaya: %v", err)
+		t.Fatalf("load senso v5: %v", err)
 	}
-	clf := adkengine.NewSensoV4EffortClassifier(eng)
+	clf := adkengine.NewSensoEffortClassifier(eng)
 	adkengine.SetEffortClassifier(clf)
 	defer adkengine.SetEffortClassifier(nil)
 
 	decSimple := adkengine.ClassifyTurnEffort("Bom dia Vito, tudo bem por aí?", "app_mobile", "auto")
-	if decSimple.Source != "senso_v4" || decSimple.ThinkingBudget != 0 {
-		t.Errorf("esperava senso_v4 off/0 para saudação, obteve %+v", decSimple)
+	if decSimple.Source != "senso_v5" || decSimple.ThinkingBudget != 0 {
+		t.Errorf("esperava senso_v5 off/0 para saudação, obteve %+v", decSimple)
 	}
 
 	decMulti := adkengine.ClassifyTurnEffort("Analise minha agenda, meus gastos no cartão e minhas mensagens do whatsapp", "app_mobile", "auto")
-	if decMulti.Source != "senso_v4" || !decMulti.PreferReasoningModel || decMulti.ThinkingBudget < 1024 {
-		t.Errorf("esperava senso_v4 reasoning >= 1024 para multi-etapa, obteve %+v", decMulti)
+	if decMulti.Source != "senso_v5" || !decMulti.PreferReasoningModel || decMulti.ThinkingBudget < 1024 {
+		t.Errorf("esperava senso_v5 reasoning >= 1024 para multi-etapa, obteve %+v", decMulti)
 	}
 }
 

@@ -4,22 +4,22 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/andrevmp/vito/backend/internal/ai/minilaya"
+	"github.com/andrevmp/vito/backend/internal/ai/senso"
 	bots "github.com/andrevmp/vito/backend/internal/routines"
 )
 
 func TestMLY09_SemanticNoiseGateFiltersNoiseAndDegradesGracefully(t *testing.T) {
 	// 1. Degradação graciosa sem binário
-	noopGate := bots.NewSemanticNoiseGate(minilaya.NoopEngine{}, 0)
+	noopGate := bots.NewSemanticNoiseGate(senso.NoopEngine{}, 0)
 	if wake, _, _ := noopGate.ShouldWakeLLM("Monitorar passagens para Recife", "qualquer texto"); !wake {
 		t.Fatalf("esperava wake=true em degradação graciosa com NoopEngine")
 	}
 
-	// 2. Com Mini-Laya real carregado
-	binPath := filepath.Join("..", "..", "configs", "models", "vito_minilaya.bin")
-	eng, err := minilaya.LoadFromFile(binPath)
+	// 2. Com Vito Senso v5 real carregado
+	binPath := filepath.Join("..", "..", "configs", "models", "vito_senso_v5.bin")
+	eng, err := senso.LoadFromFile(binPath)
 	if err != nil {
-		t.Fatalf("load minilaya: %v", err)
+		t.Fatalf("load senso: %v", err)
 	}
 	gate := bots.NewSemanticNoiseGate(eng, 0.30)
 

@@ -40,6 +40,7 @@ type TurnExecutionMeta struct {
 	FallbackNotice    string
 	FallbackReason    string
 	TokensIn          int
+	CachedTokensIn    int
 	TokensOut         int
 	FallbackUsed      bool
 }

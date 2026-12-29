@@ -1,4 +1,4 @@
-package minilaya
+package senso
 
 import (
 	"regexp"
@@ -118,7 +118,6 @@ func ExtractFeaturesPTBR(text, channel string) [NumFeatures]float32 {
 	if strings.Contains(chLower, "voice") || strings.Contains(chLower, "whatsapp") {
 		feats[23] = 1
 	}
-	// Normaliza pontuação para que gírias/vocativos seguidos de vírgula ("mano,", "cara,") casem com precisão.
 	punctNorm := " " + strings.NewReplacer(",", " ", ".", " ", "!", " ", "?", " ", ";", " ", ":", " ").Replace(strings.ToLower(trimmed)) + " "
 	if containsAnySubstr(punctNorm, ellipsisCues) {
 		feats[24] = 1

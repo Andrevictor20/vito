@@ -15,7 +15,7 @@ import (
 	"google.golang.org/adk/v2/session"
 	"google.golang.org/genai"
 
-	"github.com/andrevmp/vito/backend/internal/ai/minilaya"
+	"github.com/andrevmp/vito/backend/internal/ai/senso"
 	"github.com/andrevmp/vito/backend/internal/domain"
 	"github.com/andrevmp/vito/backend/internal/repository"
 	"github.com/andrevmp/vito/backend/internal/service"
@@ -53,13 +53,13 @@ func NewSQLiteMemoryService(
 	}
 }
 
-// UseMiniLayaEmbedder ativa embeddings locais 256d do Mini-Laya com model_id versionado (ML-03 / MLY-09).
-func (s *SQLiteMemoryService) UseMiniLayaEmbedder(eng minilaya.DecisionEngine) {
+// UseSensoEmbedder ativa embeddings locais 256d do Vito Senso v5 com model_id versionado (ML-03).
+func (s *SQLiteMemoryService) UseSensoEmbedder(eng senso.DecisionEngine) {
 	if s == nil || eng == nil || !eng.Ready() {
 		return
 	}
-	s.embeddingModelID = MiniLayaEmbeddingModelID
-	s.SetEmbedder(NewMiniLayaEmbedder(eng))
+	s.embeddingModelID = SensoEmbeddingModelID
+	s.SetEmbedder(NewSensoEmbedder(eng))
 }
 
 // SetEmbedder substitui a função de embedding (ex.: cliente genai gemini-embedding-001 ou embedder de teste).

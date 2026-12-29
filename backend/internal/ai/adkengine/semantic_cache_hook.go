@@ -7,11 +7,11 @@ import (
 	"github.com/andrevmp/vito/backend/internal/ai"
 	"github.com/andrevmp/vito/backend/internal/ai/fastpath"
 	aimemory "github.com/andrevmp/vito/backend/internal/ai/memory"
-	"github.com/andrevmp/vito/backend/internal/ai/minilaya"
+	"github.com/andrevmp/vito/backend/internal/ai/senso"
 	"github.com/andrevmp/vito/backend/internal/domain"
 )
 
-func buildMiniLayaSemanticCache(eng minilaya.DecisionEngine) *aimemory.SemanticCache {
+func buildSensoSemanticCache(eng senso.DecisionEngine) *aimemory.SemanticCache {
 	if eng == nil || !eng.Ready() {
 		return nil
 	}
@@ -66,10 +66,10 @@ func trySemanticCacheHit(
 		Text:      cached,
 		Reply:     cached,
 		Message:   cached,
-		ModelUsed: "minilaya-semantic-cache",
+		ModelUsed: "senso-v5-semantic-cache",
 		Telemetry: domain.TurnTelemetry{
-			ProviderUsed: "minilaya_cache",
-			ModelUsed:    "minilaya-semantic-cache",
+			ProviderUsed: "senso_v5_cache",
+			ModelUsed:    "senso-v5-semantic-cache",
 			LatencyMs:    time.Since(startTime).Milliseconds(),
 		},
 	}, true

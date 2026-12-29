@@ -5,14 +5,15 @@ import (
 	"fmt"
 	"time"
 
+	"google.golang.org/adk/v2/agent"
 	"google.golang.org/adk/v2/runner"
 	"google.golang.org/adk/v2/session/compaction"
 
 	"github.com/andrevmp/vito/backend/internal/ai"
 	"github.com/andrevmp/vito/backend/internal/ai/fastpath"
 	aimemory "github.com/andrevmp/vito/backend/internal/ai/memory"
-	"github.com/andrevmp/vito/backend/internal/ai/minilaya"
 	"github.com/andrevmp/vito/backend/internal/ai/sandbox"
+	"github.com/andrevmp/vito/backend/internal/ai/senso"
 	"github.com/andrevmp/vito/backend/internal/domain"
 	"github.com/andrevmp/vito/backend/internal/repository"
 	"github.com/andrevmp/vito/backend/internal/service"
@@ -69,7 +70,7 @@ type FacadeConfig struct {
 	ModelResolver       *service.ModelResolver
 	AIProviderRepo      domain.AIProviderRepository
 	UserRegistry        *service.UserProviderRegistry
-	MiniLaya            minilaya.DecisionEngine
+	Senso               senso.DecisionEngine
 	BackgroundTasks     *BackgroundTaskManager
 	ProactiveBridge     ProactiveContextProvider
 	ArtifactStore       *sandbox.ArtifactStore
@@ -86,6 +87,7 @@ type ADKLoopFacade struct {
 	guardrail           *GuardrailPlugin
 	topology            *AgentTopology
 	adkRunner           *runner.Runner
+	directRunners       map[string]*runner.Runner
 	fastPath            *fastpath.Router
 	semanticCache       *aimemory.SemanticCache
 	backgroundTasks     *BackgroundTaskManager
@@ -141,11 +143,32 @@ func NewADKLoopFacade(cfg FacadeConfig) (*ADKLoopFacade, error) {
 		return nil, fmt.Errorf("falha ao inicializar adk/v2/runner.Runner: %w", err)
 	}
 
+	directRunners := make(map[string]*runner.Runner, 4)
+	directTargets := []struct {
+		name string
+		ag   agent.Agent
+	}{
+		{"vito_routine_agent", topology.RoutineAgent},
+		{"vito_comms_agent", topology.CommsAgent},
+		{"vito_finance_agent", topology.FinanceAgent},
+		{"vito_workspace_agent", topology.WorkspaceAgent},
+	}
+	for _, target := range directTargets {
+		if target.ag == nil {
+			continue
+		}
+		dCfg := runnerCfg
+		dCfg.Agent = target.ag
+		if dr, drErr := runner.New(dCfg); drErr == nil {
+			directRunners[target.name] = dr
+		}
+	}
+
 	var fpRouter *fastpath.Router
 	var semCache *aimemory.SemanticCache
-	if cfg.MiniLaya != nil && cfg.MiniLaya.Ready() {
-		fpRouter = fastpath.NewRouter(cfg.MiniLaya, cfg.Registry, cfg.ScopeGuard)
-		semCache = buildMiniLayaSemanticCache(cfg.MiniLaya)
+	if cfg.Senso != nil && cfg.Senso.Ready() {
+		fpRouter = fastpath.NewRouter(cfg.Senso, cfg.Registry, cfg.ScopeGuard)
+		semCache = buildSensoSemanticCache(cfg.Senso)
 	}
 
 	return &ADKLoopFacade{
@@ -157,6 +180,7 @@ func NewADKLoopFacade(cfg FacadeConfig) (*ADKLoopFacade, error) {
 		guardrail:           guardrail,
 		topology:            topology,
 		adkRunner:           r,
+		directRunners:       directRunners,
 		fastPath:            fpRouter,
 		semanticCache:       semCache,
 		backgroundTasks:     cfg.BackgroundTasks,
@@ -191,15 +215,15 @@ func (f *ADKLoopFacade) SetContextEnricher(enricher ContextEnricherProvider) {
 	f.contextEnricher = enricher
 }
 
-// SetMiniLaya conecta ou atualiza o motor System 1 Mini-Laya Go e ativa o Fast-Path 0-LLM.
-func (f *ADKLoopFacade) SetMiniLaya(engine minilaya.DecisionEngine) {
+// SetSenso conecta ou atualiza o motor unificado Vito Senso v5 e ativa o Fast-Path 0-LLM.
+func (f *ADKLoopFacade) SetSenso(engine senso.DecisionEngine) {
 	if f == nil {
 		return
 	}
-	f.cfg.MiniLaya = engine
+	f.cfg.Senso = engine
 	if engine != nil && engine.Ready() {
 		f.fastPath = fastpath.NewRouter(engine, f.cfg.Registry, f.cfg.ScopeGuard)
-		f.semanticCache = buildMiniLayaSemanticCache(engine)
+		f.semanticCache = buildSensoSemanticCache(engine)
 	} else {
 		f.fastPath = nil
 		f.semanticCache = nil

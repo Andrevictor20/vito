@@ -155,8 +155,13 @@ export const formatDesktopModelLabel = (raw?: string): string | undefined => {
   if (!raw) return undefined;
   const trimmed = raw.trim();
   const normalized = trimmed.toLowerCase();
-  if (!trimmed || normalized === 'minilaya-fastpath' || normalized.startsWith('minilaya')) {
-    return undefined;
+  if (!trimmed) return undefined;
+  if (
+    normalized === 'senso-v5-fastpath' ||
+    normalized === 'senso-v5-semantic-cache' ||
+    normalized.startsWith('senso-')
+  ) {
+    return 'Vito Senso';
   }
   return trimmed;
 };

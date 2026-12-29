@@ -69,6 +69,7 @@ func updateMetaFromResponse(meta *TurnExecutionMeta, provider, modelName string,
 	meta.ProviderUsed, meta.ModelUsed = provider, modelName
 	if resp.UsageMetadata != nil {
 		meta.TokensIn += int(resp.UsageMetadata.PromptTokenCount)
+		meta.CachedTokensIn += int(resp.UsageMetadata.CachedContentTokenCount)
 		meta.TokensOut += int(resp.UsageMetadata.CandidatesTokenCount)
 	}
 }

@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/andrevmp/vito/backend/internal/ai/fastpath"
-	"github.com/andrevmp/vito/backend/internal/ai/minilaya"
+	"github.com/andrevmp/vito/backend/internal/ai/senso"
 	"github.com/andrevmp/vito/backend/internal/domain"
 	"github.com/andrevmp/vito/backend/internal/service"
 	"github.com/andrevmp/vito/backend/internal/service/toolsets"
@@ -48,18 +48,18 @@ func (blockingScopeGuard) CanExecute(_ context.Context, _ *domain.ToolExecutionC
 func (blockingScopeGuard) MarkTainted(_ context.Context, _ string, _ string) {}
 func (blockingScopeGuard) IsTainted(_ context.Context, _ string) bool        { return false }
 
-func loadMiniLayaForFastPathTest(t *testing.T) minilaya.DecisionEngine {
+func loadSensoForFastPathTest(t *testing.T) senso.DecisionEngine {
 	t.Helper()
-	binPath := filepath.Join("..", "..", "..", "configs", "models", "vito_minilaya.bin")
-	eng, err := minilaya.LoadFromFile(binPath)
+	binPath := filepath.Join("..", "..", "..", "configs", "models", "vito_senso_v5.bin")
+	eng, err := senso.LoadFromFile(binPath)
 	if err != nil {
-		t.Fatalf("falha ao carregar vito_minilaya.bin: %v", err)
+		t.Fatalf("falha ao carregar vito_senso_v5.bin: %v", err)
 	}
 	return eng
 }
 
 func TestMLY05_FastPathZeroLLMAgendaTodosFinanceAndCalc(t *testing.T) {
-	eng := loadMiniLayaForFastPathTest(t)
+	eng := loadSensoForFastPathTest(t)
 	var calls []string
 	reg := toolsets.NewToolsetsRegistry()
 	reg.Register(&stubFastToolset{name: domain.ToolsetCalendar, calls: &calls})
@@ -91,7 +91,7 @@ func TestMLY05_FastPathZeroLLMAgendaTodosFinanceAndCalc(t *testing.T) {
 		if resp.Telemetry.LatencyMs >= 30 {
 			t.Errorf("latência esperada < 30ms para %q, obteve %dms", p, resp.Telemetry.LatencyMs)
 		}
-		if resp.ModelUsed != "senso-v4-fastpath" {
+		if resp.ModelUsed != "senso-v5-fastpath" {
 			t.Errorf("ModelUsed inesperado: %q", resp.ModelUsed)
 		}
 	}
@@ -109,7 +109,7 @@ func TestMLY05_FastPathZeroLLMAgendaTodosFinanceAndCalc(t *testing.T) {
 }
 
 func TestMLY06_HardNegativesAndAmbiguousFallBackToADK(t *testing.T) {
-	eng := loadMiniLayaForFastPathTest(t)
+	eng := loadSensoForFastPathTest(t)
 	var calls []string
 	reg := toolsets.NewToolsetsRegistry()
 	reg.Register(&stubFastToolset{name: domain.ToolsetCalendar, calls: &calls})

@@ -23,8 +23,9 @@ type anthropicSSEEvent struct {
 	Message struct {
 		Model string `json:"model"`
 		Usage struct {
-			InputTokens  int `json:"input_tokens"`
-			OutputTokens int `json:"output_tokens"`
+			InputTokens          int `json:"input_tokens"`
+			OutputTokens         int `json:"output_tokens"`
+			CacheReadInputTokens int `json:"cache_read_input_tokens"`
 		} `json:"usage"`
 	} `json:"message"`
 	ContentBlock struct {
@@ -52,7 +53,7 @@ func (a *AnthropicLLM) consumeStream(body io.Reader, meta *TurnExecutionMeta, yi
 	scanner := newSSEScanner(body)
 	blocks := make(map[int]*anthropicStreamBlock)
 	var modelVersion, stopReason, eventName string
-	var inTokens, outTokens int
+	var inTokens, outTokens, cachedTokens int
 
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
@@ -83,7 +84,7 @@ func (a *AnthropicLLM) consumeStream(body io.Reader, meta *TurnExecutionMeta, yi
 			yield(nil, &ProviderHTTPError{Provider: "anthropic", StatusCode: 502, Body: byok.RedactSecrets(ev.Error.Message)})
 			return
 		case "message_start":
-			modelVersion, inTokens = ev.Message.Model, ev.Message.Usage.InputTokens
+			modelVersion, inTokens, cachedTokens = ev.Message.Model, ev.Message.Usage.InputTokens, ev.Message.Usage.CacheReadInputTokens
 			if ev.Message.Usage.OutputTokens > 0 {
 				outTokens = ev.Message.Usage.OutputTokens
 			}
@@ -125,7 +126,7 @@ func (a *AnthropicLLM) consumeStream(body io.Reader, meta *TurnExecutionMeta, yi
 		return
 	}
 	modelVer := firstNonEmpty(modelVersion, a.modelID)
-	finalResp := buildModelLLMResponse(modelVer, mapAnthropicStopReason(stopReason), finalizeAnthropicBlocks(blocks), inTokens, outTokens, inTokens+outTokens)
+	finalResp := buildModelLLMResponseWithCache(modelVer, mapAnthropicStopReason(stopReason), finalizeAnthropicBlocks(blocks), inTokens, outTokens, inTokens+outTokens, cachedTokens)
 	updateMetaFromResponse(meta, "anthropic", modelVer, finalResp)
 	yield(finalResp, nil)
 }

@@ -134,6 +134,11 @@ func (f *ADKLoopFacade) buildVolatileTurnContext(
 			volatileParts = append(volatileParts, lvl1)
 		}
 	}
+	if f.sessionService != nil && threadID != "" {
+		if summary := f.sessionService.GetRollingSummary(ctx, userID, threadID); summary != "" {
+			volatileParts = append(volatileParts, "### RESUMO ROLANTE DA CONVERSA\n"+summary)
+		}
+	}
 	if f.proactiveBridge != nil && userID != "" {
 		if nudgeCtx := f.proactiveBridge.GetRecentProactiveContext(ctx, userID, threadID, 6*time.Hour); nudgeCtx != "" {
 			volatileParts = append(volatileParts, nudgeCtx)

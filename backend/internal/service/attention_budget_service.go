@@ -72,7 +72,7 @@ func (s *AttentionBudgetService) SetGatekeeperFunc(fn func(cand AttentionCandida
 	s.gatekeeperFn = fn
 }
 
-// SetUrgencyScorer conecta um scorer semântico (ex.: Mini-Laya Score("urgency")) para urgência automática.
+// SetUrgencyScorer conecta um scorer semântico (ex.: Vito Senso v5 Score("urgency")) para urgência automática.
 func (s *AttentionBudgetService) SetUrgencyScorer(fn func(text, channel string) (float32, float32)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

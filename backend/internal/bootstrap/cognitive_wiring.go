@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/andrevmp/vito/backend/internal/ai/adkengine"
-	"github.com/andrevmp/vito/backend/internal/ai/minilaya"
+	"github.com/andrevmp/vito/backend/internal/ai/senso"
 	"github.com/andrevmp/vito/backend/internal/calendar"
 	"github.com/andrevmp/vito/backend/internal/domain"
 	"github.com/andrevmp/vito/backend/internal/finance"
@@ -89,10 +89,10 @@ func wireCognitiveRuntime(c CognitiveRuntimeConfig) CognitiveRuntimeResult {
 
 	if c.DB != nil && c.EventRepo != nil {
 		budgetSvc := service.NewAttentionBudgetService(c.DB, c.EventRepo)
-		if c.AgentSys != nil && c.AgentSys.MiniLaya != nil && c.AgentSys.MiniLaya.Ready() {
-			mly := c.AgentSys.MiniLaya
+		if c.AgentSys != nil && c.AgentSys.Senso != nil && c.AgentSys.Senso.Ready() {
+			sEng := c.AgentSys.Senso
 			budgetSvc.SetUrgencyScorer(func(text, channel string) (float32, float32) {
-				return mly.Score("urgency", text, minilaya.MetaFeatures{Channel: channel})
+				return sEng.Score("urgency", text, senso.MetaFeatures{Channel: channel})
 			})
 		}
 		res.BudgetSvc = budgetSvc

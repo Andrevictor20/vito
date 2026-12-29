@@ -29,8 +29,11 @@ type oaiStreamChunk struct {
 		} `json:"delta"`
 	} `json:"choices"`
 	Usage *struct {
-		PromptTokens     int `json:"prompt_tokens"`
-		CompletionTokens int `json:"completion_tokens"`
+		PromptTokens        int `json:"prompt_tokens"`
+		CompletionTokens    int `json:"completion_tokens"`
+		PromptTokensDetails *struct {
+			CachedTokens int `json:"cached_tokens"`
+		} `json:"prompt_tokens_details"`
 	} `json:"usage"`
 }
 
@@ -39,7 +42,7 @@ func (o *OpenAICompatLLM) consumeStream(body io.Reader, meta *TurnExecutionMeta,
 	var textBuf, reasoningBuf strings.Builder
 	toolCalls := make(map[int]*oaiCompatToolCall)
 	var modelVersion, finishReason string
-	var inTokens, outTokens int
+	var inTokens, outTokens, cachedTokens int
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
 		if !strings.HasPrefix(line, "data:") {
@@ -58,6 +61,9 @@ func (o *OpenAICompatLLM) consumeStream(body io.Reader, meta *TurnExecutionMeta,
 		}
 		if chunk.Usage != nil {
 			inTokens, outTokens = chunk.Usage.PromptTokens, chunk.Usage.CompletionTokens
+			if chunk.Usage.PromptTokensDetails != nil {
+				cachedTokens = chunk.Usage.PromptTokensDetails.CachedTokens
+			}
 		}
 		if len(chunk.Choices) == 0 {
 			continue
@@ -109,7 +115,7 @@ func (o *OpenAICompatLLM) consumeStream(body io.Reader, meta *TurnExecutionMeta,
 	}
 	finalParts = append(finalParts, convertOpenAIToolCalls(ordered)...)
 	modelVer := firstNonEmpty(modelVersion, fallbackModel)
-	finalResp := buildModelLLMResponse(modelVer, mapOpenAIFinishReason(finishReason), finalParts, inTokens, outTokens, inTokens+outTokens)
+	finalResp := buildModelLLMResponseWithCache(modelVer, mapOpenAIFinishReason(finishReason), finalParts, inTokens, outTokens, inTokens+outTokens, cachedTokens)
 	updateMetaFromResponse(meta, o.providerKey, modelVer, finalResp)
 	yield(finalResp, nil)
 }

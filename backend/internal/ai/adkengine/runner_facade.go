@@ -13,8 +13,8 @@ import (
 	"google.golang.org/genai"
 
 	"github.com/andrevmp/vito/backend/internal/ai"
-	"github.com/andrevmp/vito/backend/internal/ai/minilaya"
 	"github.com/andrevmp/vito/backend/internal/ai/routing"
+	"github.com/andrevmp/vito/backend/internal/ai/senso"
 	"github.com/andrevmp/vito/backend/internal/domain"
 )
 
@@ -101,7 +101,7 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 	// 4. Sincronização de histórico enviado pelo cliente (ou reset explícito ao editar/reenviar)
 	f.seedClientHistoryIfPresent(ctx, userID, threadID, req.History, req.ResetHistory)
 
-	// 5. Preparação do contexto, investigação prévia (Senso v4), plano multi-etapa (Planner) e collector do turno
+	// 5. Preparação do contexto, investigação prévia (Senso v5 - 1 única chamada), plano multi-etapa (Planner) e collector do turno
 	collector := &TurnCollector{}
 	if routeDec.NeedsClarify && len(routeDec.ClarifyOptions) >= 2 {
 		opts := make([]ClarifyOption, 0, len(routeDec.ClarifyOptions))
@@ -114,19 +114,21 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 			true,
 		))
 	}
-	probeRes := RunInvestigativeProbe(ctx, f.cfg.MiniLaya, f.cfg.Registry, &domain.ToolExecutionContext{
+	sensoDec := senso.Decision{}
+	if f.cfg.Senso != nil && f.cfg.Senso.Ready() {
+		sensoDec = f.cfg.Senso.Evaluate(req.Message, req.Channel, BuildSensoMultiTurnContext(req))
+	}
+	probeRes := RunInvestigativeProbeWithDecision(ctx, sensoDec, f.cfg.Registry, &domain.ToolExecutionContext{
 		UserID:    userID,
 		ThreadID:  threadID,
 		TurnID:    turnID,
 		BotID:     activeBotID,
 		Channel:   req.Channel,
 		FocusMode: req.FocusMode,
-	}, req.Message, req.Channel, onDelta)
-	sensoDec, _ := EvaluateAndFormatSensoV4(req)
-	v4Dec := minilaya.EvaluateSensoV4(probeRes.Decision, sensoDec, req.Message)
-	if v4Dec.Ready {
-		volatileContext = strings.TrimSpace(volatileContext + "\n\n" + ai.BuildRegisterMirroringHint(v4Dec.UserRegister, personaStyle, nil))
-		if unifiedBlock := v4Dec.FormatUnifiedBlock(probeRes.Findings); unifiedBlock != "" {
+	}, req.Message, onDelta)
+	if sensoDec.Ready {
+		volatileContext = strings.TrimSpace(volatileContext + "\n\n" + ai.BuildRegisterMirroringHint(sensoDec.UserRegister, personaStyle, nil))
+		if unifiedBlock := sensoDec.FormatUnifiedBlock(probeRes.Findings); unifiedBlock != "" {
 			volatileContext = strings.TrimSpace(volatileContext + "\n\n" + unifiedBlock)
 		}
 	}
@@ -154,7 +156,7 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 	if strings.TrimSpace(req.EffortOverride) != "" {
 		initialEffort = strings.ToLower(strings.TrimSpace(req.EffortOverride))
 	}
-	effortDecision := ClassifyTurnEffort(req.Message, req.Channel, initialEffort)
+	effortDecision := ClassifyTurnEffortWithDecision(req.Message, req.Channel, initialEffort, sensoDec)
 	execPlan := BuildExecutionPlan(req.Message, effortDecision)
 	if execPlan != nil {
 		if planText := execPlan.FormatPlanForContext(); planText != "" {
@@ -203,11 +205,19 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 		stateDelta["vault_connected"] = vc.ListConnectedVaultProviders(ctx, userID)
 	}
 
-	// 6. Execução do grafo de agentes via adk/v2/runner.Runner
+	// 6. Execução do grafo de agentes via adk/v2/runner.Runner (ou via direta sem transfer_to_agent)
+	activeRunner := f.adkRunner
+	if len(mentions) <= 1 && f.directRunners != nil {
+		if directName := ResolveDirectAgentName(routeDec, sensoDec, req.Message); directName != "" {
+			if dr, ok := f.directRunners[directName]; ok && dr != nil {
+				activeRunner = dr
+			}
+		}
+	}
 	var finalAnswerParts []string
 	emittedThinkingStatus := false
 	streamedText := false
-	for event, err := range f.adkRunner.Run(
+	for event, err := range activeRunner.Run(
 		runCtx,
 		userID,
 		threadID,
@@ -251,6 +261,9 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 			continue
 		}
 		if event.Content != nil && event.Content.Role == genai.RoleModel {
+			if eventContainsFunctionCall(event.Content.Parts) {
+				finalAnswerParts = nil
+			}
 			for _, p := range event.Content.Parts {
 				if p == nil {
 					continue
@@ -259,8 +272,11 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 					collector.Mu.Lock()
 					collector.Reasoning = append(collector.Reasoning, p.Text)
 					collector.Mu.Unlock()
-				} else if !p.Thought && strings.TrimSpace(p.Text) != "" {
-					finalAnswerParts = append(finalAnswerParts, p.Text)
+				}
+			}
+			if !eventContainsFunctionCall(event.Content.Parts) {
+				if txt := collectFinalModelText(event.Content.Parts); txt != "" {
+					finalAnswerParts = append(finalAnswerParts, txt)
 				}
 			}
 		}
@@ -287,6 +303,7 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 	fallbackNotice := meta.FallbackNotice
 	tokensIn := meta.TokensIn
 	tokensOut := meta.TokensOut
+	cachedTokensIn := meta.CachedTokensIn
 	meta.Mu.Unlock()
 	if modelDisplay == "" {
 		modelDisplay = modelUsed
@@ -296,7 +313,7 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 	if requiresConf && suspendedText != "" {
 		finalAnswer = suspendedText
 	} else if len(finalAnswerParts) > 0 {
-		finalAnswer = strings.TrimSpace(finalAnswerParts[len(finalAnswerParts)-1])
+		finalAnswer = strings.TrimSpace(strings.Join(finalAnswerParts, ""))
 	}
 
 	// 7. Garantia de Síntese Final Factual e Verificação pós-execução (Verifier)
@@ -352,9 +369,30 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 			FallbackNotice: fallbackNotice,
 			TokensIn:       tokensIn,
 			TokensOut:      tokensOut,
+			CachedTokensIn: cachedTokensIn,
 			LatencyMs:      time.Since(startTime).Milliseconds(),
 		},
 	}
 	collectedEntities.ApplyToResponse(out)
 	return out, nil
+}
+
+func eventContainsFunctionCall(parts []*genai.Part) bool {
+	for _, p := range parts {
+		if p != nil && p.FunctionCall != nil {
+			return true
+		}
+	}
+	return false
+}
+
+func collectFinalModelText(parts []*genai.Part) string {
+	var b strings.Builder
+	for _, p := range parts {
+		if p == nil || p.Thought || p.Text == "" {
+			continue
+		}
+		b.WriteString(p.Text)
+	}
+	return b.String()
 }

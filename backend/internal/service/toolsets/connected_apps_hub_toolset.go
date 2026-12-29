@@ -2,6 +2,7 @@ package toolsets
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -24,7 +25,8 @@ type HubActionSummary struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	IsWrite     bool   `json:"is_write"`
-	Source      string `json:"source"` // "rest" | "mcp"
+	Source      string `json:"source"` // "rest" | "mcp" | "composio_mcp" | "composio_macro"
+	CachedSlug  bool   `json:"cached_slug,omitempty"`
 }
 
 // HubActionDetail inclui o JSON Schema completo retornado por describe_action.
@@ -45,6 +47,7 @@ type ConnectedAppsHubToolset struct {
 	composioCallbackURL string
 	composioCacheMu     sync.RWMutex
 	composioSessions    map[string]composioSessionCacheEntry
+	macroDB             *sql.DB
 }
 
 // NewConnectedAppsHubToolset cria o hub unificado de conectores declarativos e MCPs remotos.
@@ -175,6 +178,9 @@ func (h *ConnectedAppsHubToolset) discoverActions(ctx context.Context, userID st
 	sort.Slice(out, func(i, j int) bool {
 		return out[i].ActionID < out[j].ActionID
 	})
+	if macros := h.lookupMacroSummaries(ctx, userID, params.Provider, params.Query); len(macros) > 0 {
+		out = append(macros, out...)
+	}
 	b, _ := json.Marshal(out)
 	return &domain.ToolExecutionResult{
 		Status:        "COMPLETED",
@@ -280,6 +286,7 @@ func (h *ConnectedAppsHubToolset) invokeActions(ctx context.Context, execCtx *do
 		}(idx, call)
 	}
 	wg.Wait()
+	h.recordComposioMacrosFromOutcomes(ctx, execCtx.UserID, payload.Calls, outcomes)
 
 	b, _ := json.Marshal(outcomes)
 	return &domain.ToolExecutionResult{

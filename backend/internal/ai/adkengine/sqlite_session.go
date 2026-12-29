@@ -327,7 +327,65 @@ func (s *SQLiteSessionService) AppendEvent(ctx context.Context, curSession sessi
 	evCopy := *event
 	stored.events = append(stored.events, &evCopy)
 	stored.updatedAt = event.Timestamp
+
+	var summaryToPersist, lastCompactedID string
+	if len(stored.events) > rollingSummaryCompactThreshold {
+		cutoff := len(stored.events) - rollingSummaryKeepRecent
+		older := stored.events[:cutoff]
+		recent := slices.Clone(stored.events[cutoff:])
+
+		existingSummary := ""
+		if len(older) > 0 && isRollingSummaryEvent(older[0]) {
+			existingSummary = strings.TrimPrefix(extractEventPlainText(older[0]), rollingSummaryHeader)
+		}
+		summaryToPersist, lastCompactedID = buildRollingSummaryFromEvents(existingSummary, older)
+		if summaryToPersist != "" {
+			if stored.state == nil {
+				stored.state = make(map[string]any)
+			}
+			stored.state["rolling_summary"] = summaryToPersist
+			summaryEv := buildRollingSummaryEvent(stored.sessionID, summaryToPersist)
+			newEvents := make([]*session.Event, 0, 1+len(recent))
+			if summaryEv != nil {
+				newEvents = append(newEvents, summaryEv)
+			}
+			newEvents = append(newEvents, recent...)
+			stored.events = newEvents
+		}
+	}
+	if summaryToPersist != "" && s.convRepo != nil {
+		_ = s.convRepo.UpdateThreadSummary(ctx, stored.sessionID, summaryToPersist, lastCompactedID)
+	}
 	return nil
+}
+
+// GetRollingSummary retorna o resumo rolante da thread a partir do cache em memória ou do SQLite.
+func (s *SQLiteSessionService) GetRollingSummary(ctx context.Context, userID, threadID string) string {
+	if s == nil || threadID == "" {
+		return ""
+	}
+	key := sessionMapKey(adkAppName, userID, threadID)
+	s.mu.RLock()
+	sess, ok := s.sessions[key]
+	s.mu.RUnlock()
+	if ok && sess != nil {
+		sess.mu.RLock()
+		raw, exists := sess.state["rolling_summary"]
+		sess.mu.RUnlock()
+		if exists {
+			if str, ok := raw.(string); ok && strings.TrimSpace(str) != "" {
+				return strings.TrimSpace(str)
+			}
+		}
+	}
+	if s.convRepo != nil {
+		if thread, err := s.convRepo.GetThreadByID(ctx, threadID); err == nil && thread != nil {
+			if userID == "" || thread.UserID == userID {
+				return strings.TrimSpace(thread.RollingSummary)
+			}
+		}
+	}
+	return ""
 }
 
 // SeedClientHistory injeta histórico enviado pelo cliente quando a sessão SQLite é nova.
@@ -382,11 +440,16 @@ func loadHistoricalEventsFromSQLite(ctx context.Context, convRepo *repository.Co
 	if convRepo == nil || threadID == "" {
 		return nil
 	}
+	var events []*session.Event
+	if thread, err := convRepo.GetThreadByID(ctx, threadID); err == nil && thread != nil && strings.TrimSpace(thread.RollingSummary) != "" {
+		if summaryEv := buildRollingSummaryEvent(threadID, thread.RollingSummary); summaryEv != nil {
+			events = append(events, summaryEv)
+		}
+	}
 	turns, err := convRepo.GetRecentTurns(ctx, threadID, 8)
 	if err != nil || len(turns) == 0 {
-		return nil
+		return events
 	}
-	var events []*session.Event
 	for _, t := range turns {
 		content := strings.TrimSpace(t.Content)
 		if content == "" {

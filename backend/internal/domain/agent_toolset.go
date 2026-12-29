@@ -243,6 +243,7 @@ type TurnTelemetry struct {
 	ModelUsed      string `json:"model_used"`
 	FallbackNotice string `json:"fallback_notice,omitempty"`
 	TokensIn       int    `json:"tokens_in"`
+	CachedTokensIn int    `json:"cached_tokens_in,omitempty"`
 	TokensOut      int    `json:"tokens_out"`
 	LatencyMs      int64  `json:"latency_ms"`
 }

@@ -23,6 +23,10 @@ func newSSEScanner(body io.Reader) *bufio.Scanner {
 }
 
 func buildModelLLMResponse(modelVer string, finish genai.FinishReason, parts []*genai.Part, inTok, outTok, totalTok int) *model.LLMResponse {
+	return buildModelLLMResponseWithCache(modelVer, finish, parts, inTok, outTok, totalTok, 0)
+}
+
+func buildModelLLMResponseWithCache(modelVer string, finish genai.FinishReason, parts []*genai.Part, inTok, outTok, totalTok, cachedTok int) *model.LLMResponse {
 	if totalTok == 0 {
 		totalTok = inTok + outTok
 	}
@@ -32,9 +36,10 @@ func buildModelLLMResponse(modelVer string, finish genai.FinishReason, parts []*
 		FinishReason: finish,
 		Content:      &genai.Content{Role: genai.RoleModel, Parts: parts},
 		UsageMetadata: &genai.GenerateContentResponseUsageMetadata{
-			PromptTokenCount:     int32(inTok),
-			CandidatesTokenCount: int32(outTok),
-			TotalTokenCount:      int32(totalTok),
+			PromptTokenCount:        int32(inTok),
+			CachedContentTokenCount: int32(cachedTok),
+			CandidatesTokenCount:    int32(outTok),
+			TotalTokenCount:         int32(totalTok),
 		},
 	}
 }

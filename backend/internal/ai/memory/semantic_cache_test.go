@@ -7,19 +7,19 @@ import (
 	"time"
 
 	aimemory "github.com/andrevmp/vito/backend/internal/ai/memory"
-	"github.com/andrevmp/vito/backend/internal/ai/minilaya"
+	"github.com/andrevmp/vito/backend/internal/ai/senso"
 )
 
-func TestMLY09_MiniLayaEmbedder256dAndSemanticCache(t *testing.T) {
-	binPath := filepath.Join("..", "..", "..", "configs", "models", "vito_minilaya.bin")
-	eng, err := minilaya.LoadFromFile(binPath)
+func TestMLY09_SensoEmbedder256dAndSemanticCache(t *testing.T) {
+	binPath := filepath.Join("..", "..", "..", "configs", "models", "vito_senso_v5.bin")
+	eng, err := senso.LoadFromFile(binPath)
 	if err != nil {
-		t.Fatalf("load minilaya: %v", err)
+		t.Fatalf("load senso v5: %v", err)
 	}
 
-	embedder := aimemory.NewMiniLayaEmbedder(eng)
+	embedder := aimemory.NewSensoEmbedder(eng)
 	vec, err := embedder(context.Background(), "Resumo financeiro do mês")
-	if err != nil || len(vec) != minilaya.EmbedDim {
+	if err != nil || len(vec) != senso.EmbedDim {
 		t.Fatalf("esperava embedding 256d sem erro, obteve len=%d err=%v", len(vec), err)
 	}
 

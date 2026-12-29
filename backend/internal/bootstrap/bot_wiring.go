@@ -132,8 +132,8 @@ func setupBotSubsystem(
 			return checkAllConnectedBotApps(checkCtx, vaultSvc, composioClient, userID)
 		})
 	}
-	if agentSys != nil && agentSys.MiniLaya != nil && agentSys.MiniLaya.Ready() {
-		botRunner.SetSemanticGate(bots.NewSemanticNoiseGate(agentSys.MiniLaya, 0))
+	if agentSys != nil && agentSys.Senso != nil && agentSys.Senso.Ready() {
+		botRunner.SetSemanticGate(bots.NewSemanticNoiseGate(agentSys.Senso, 0))
 	}
 	if triggerRepo != nil {
 		botRunner.SetDeltaFetcher(func(fetchCtx context.Context, b *domain.Bot) ([]string, []string, error) {

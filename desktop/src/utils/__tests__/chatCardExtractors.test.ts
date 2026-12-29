@@ -6,8 +6,10 @@ import {
 } from '../chatCardExtractors';
 
 describe('chatCardExtractors polimento de UI e sanitização', () => {
-  it('oculta minilaya-fastpath como model_used', () => {
-    expect(formatDesktopModelLabel('minilaya-fastpath')).toBeUndefined();
+  it('exibe Vito Senso para identificadores internos do motor Senso v5 como model_used', () => {
+    expect(formatDesktopModelLabel('senso-v5-fastpath')).toBe('Vito Senso');
+    expect(formatDesktopModelLabel('senso-v5-semantic-cache')).toBe('Vito Senso');
+    expect(formatDesktopModelLabel('senso-v5')).toBe('Vito Senso');
     expect(formatDesktopModelLabel('Gemini 2.5 Flash')).toBe('Gemini 2.5 Flash');
   });
 

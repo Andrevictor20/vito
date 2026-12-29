@@ -321,9 +321,12 @@ func (o *OpenAICompatLLM) parseSyncResponse(body io.Reader, fallbackModel string
 			} `json:"message"`
 		} `json:"choices"`
 		Usage struct {
-			PromptTokens     int `json:"prompt_tokens"`
-			CompletionTokens int `json:"completion_tokens"`
-			TotalTokens      int `json:"total_tokens"`
+			PromptTokens        int `json:"prompt_tokens"`
+			CompletionTokens    int `json:"completion_tokens"`
+			TotalTokens         int `json:"total_tokens"`
+			PromptTokensDetails *struct {
+				CachedTokens int `json:"cached_tokens"`
+			} `json:"prompt_tokens_details"`
 		} `json:"usage"`
 	}
 	if err := json.NewDecoder(body).Decode(&parsed); err != nil {
@@ -343,5 +346,9 @@ func (o *OpenAICompatLLM) parseSyncResponse(body io.Reader, fallbackModel string
 		parts = append(parts, convertOpenAIToolCalls(ch.Message.ToolCalls)...)
 	}
 	modelVer := firstNonEmpty(parsed.Model, fallbackModel)
-	return buildModelLLMResponse(modelVer, finishReason, parts, parsed.Usage.PromptTokens, parsed.Usage.CompletionTokens, parsed.Usage.TotalTokens), nil
+	cachedTok := 0
+	if parsed.Usage.PromptTokensDetails != nil {
+		cachedTok = parsed.Usage.PromptTokensDetails.CachedTokens
+	}
+	return buildModelLLMResponseWithCache(modelVer, finishReason, parts, parsed.Usage.PromptTokens, parsed.Usage.CompletionTokens, parsed.Usage.TotalTokens, cachedTok), nil
 }

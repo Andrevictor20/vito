@@ -120,8 +120,13 @@ func (a *AnthropicLLM) buildRequestPayload(ctx context.Context, req *model.LLMRe
 	maxToks := defaultAnthropicMaxToks
 	payload := map[string]any{"model": effectiveModelName(req, a.modelID), "stream": stream}
 	if req != nil && req.Config != nil {
+		var sysBlocks []map[string]any
 		if sys := joinSystemInstruction(req.Config.SystemInstruction); sys != "" {
-			payload["system"] = sys
+			sysBlocks = append(sysBlocks, map[string]any{
+				"type":          "text",
+				"text":          sys,
+				"cache_control": map[string]string{"type": "ephemeral"},
+			})
 		}
 		if req.Config.MaxOutputTokens > 0 {
 			maxToks = int(req.Config.MaxOutputTokens)
@@ -132,19 +137,13 @@ func (a *AnthropicLLM) buildRequestPayload(ctx context.Context, req *model.LLMRe
 		if req.Config.ResponseSchema != nil {
 			if b, err := json.Marshal(req.Config.ResponseSchema); err == nil && len(b) > 0 {
 				sysSuffix := fmt.Sprintf("Responda EXCLUSIVAMENTE em JSON válido compatível com o seguinte JSON Schema:\n%s", string(b))
-				if existing, ok := payload["system"].(string); ok && existing != "" {
-					payload["system"] = existing + "\n\n" + sysSuffix
-				} else {
-					payload["system"] = sysSuffix
-				}
+				sysBlocks = append(sysBlocks, map[string]any{"type": "text", "text": sysSuffix})
 			}
 		} else if strings.EqualFold(strings.TrimSpace(req.Config.ResponseMIMEType), "application/json") {
-			sysSuffix := "Responda EXCLUSIVAMENTE em JSON válido."
-			if existing, ok := payload["system"].(string); ok && existing != "" {
-				payload["system"] = existing + "\n\n" + sysSuffix
-			} else {
-				payload["system"] = sysSuffix
-			}
+			sysBlocks = append(sysBlocks, map[string]any{"type": "text", "text": "Responda EXCLUSIVAMENTE em JSON válido."})
+		}
+		if len(sysBlocks) > 0 {
+			payload["system"] = sysBlocks
 		}
 		var tools []map[string]any
 		for _, gt := range req.Config.Tools {
@@ -158,6 +157,7 @@ func (a *AnthropicLLM) buildRequestPayload(ctx context.Context, req *model.LLMRe
 			}
 		}
 		if len(tools) > 0 {
+			tools[len(tools)-1]["cache_control"] = map[string]string{"type": "ephemeral"}
 			payload["tools"] = tools
 		}
 	}
@@ -267,8 +267,9 @@ func (a *AnthropicLLM) parseSyncResponse(body io.Reader) (*model.LLMResponse, er
 		StopReason string           `json:"stop_reason"`
 		Content    []anthropicBlock `json:"content"`
 		Usage      struct {
-			InputTokens  int `json:"input_tokens"`
-			OutputTokens int `json:"output_tokens"`
+			InputTokens          int `json:"input_tokens"`
+			OutputTokens         int `json:"output_tokens"`
+			CacheReadInputTokens int `json:"cache_read_input_tokens"`
 		} `json:"usage"`
 	}
 	if err := json.NewDecoder(body).Decode(&parsed); err != nil {
@@ -293,5 +294,5 @@ func (a *AnthropicLLM) parseSyncResponse(body io.Reader) (*model.LLMResponse, er
 			parts = append(parts, &genai.Part{FunctionCall: &genai.FunctionCall{ID: blk.ID, Name: blk.Name, Args: argsMap}})
 		}
 	}
-	return buildModelLLMResponse(parsed.Model, mapAnthropicStopReason(parsed.StopReason), parts, parsed.Usage.InputTokens, parsed.Usage.OutputTokens, parsed.Usage.InputTokens+parsed.Usage.OutputTokens), nil
+	return buildModelLLMResponseWithCache(parsed.Model, mapAnthropicStopReason(parsed.StopReason), parts, parsed.Usage.InputTokens, parsed.Usage.OutputTokens, parsed.Usage.InputTokens+parsed.Usage.OutputTokens, parsed.Usage.CacheReadInputTokens), nil
 }

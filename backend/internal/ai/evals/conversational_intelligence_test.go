@@ -8,22 +8,22 @@ import (
 
 	"github.com/andrevmp/vito/backend/internal/ai"
 	"github.com/andrevmp/vito/backend/internal/ai/adkengine"
-	"github.com/andrevmp/vito/backend/internal/ai/minilaya"
+	"github.com/andrevmp/vito/backend/internal/ai/senso"
 )
 
-func loadMiniLayaV2ForEval(t *testing.T) *minilaya.Engine {
+func loadSensoV5ForEval(t *testing.T) *senso.Engine {
 	t.Helper()
-	binPath := filepath.Join("..", "..", "..", "configs", "models", "vito_minilaya.bin")
-	eng, err := minilaya.LoadFromFile(binPath)
+	binPath := filepath.Join("..", "..", "..", "configs", "models", "vito_senso_v5.bin")
+	eng, err := senso.LoadFromFile(binPath)
 	if err != nil {
-		t.Fatalf("falha ao carregar vito_minilaya.bin v2: %v", err)
+		t.Fatalf("falha ao carregar vito_senso_v5.bin: %v", err)
 	}
 	return eng
 }
 
 func TestPlano06_ClarifyBench_AmbiguityNeverZeroBudget(t *testing.T) {
-	eng := loadMiniLayaV2ForEval(t)
-	clf := adkengine.NewSensoV4EffortClassifier(eng)
+	eng := loadSensoV5ForEval(t)
+	clf := adkengine.NewSensoEffortClassifier(eng)
 
 	vagueCases := []string{
 		"vê aquele esquema com o Carlos",
@@ -35,11 +35,11 @@ func TestPlano06_ClarifyBench_AmbiguityNeverZeroBudget(t *testing.T) {
 	}
 
 	for _, msg := range vagueCases {
-		dec := minilaya.EvaluateTurn(eng, minilaya.TurnSignal{Text: msg, Channel: "app_mobile"})
+		dec := eng.Evaluate(msg, "app_mobile", senso.MultiTurnContext{})
 		if !dec.Ready {
-			t.Fatalf("EvaluateTurn não pronto para %q", msg)
+			t.Fatalf("Evaluate não pronto para %q", msg)
 		}
-		if dec.AmbiguityScore < 2.5 && !dec.NeedsInvestigation(minilaya.DefaultInvestigateThreshold) {
+		if dec.AmbiguityScore < 2.5 && !dec.NeedsInvestigation(senso.DefaultInvestigateThreshold) {
 			t.Errorf("pedido vago %q deveria exigir investigação/ambiguidade (amb=%.2f, inv=%v)", msg, dec.AmbiguityScore, dec.InvestigateSources)
 		}
 		eff, ok := clf.Classify(msg, "app_mobile")
@@ -50,7 +50,7 @@ func TestPlano06_ClarifyBench_AmbiguityNeverZeroBudget(t *testing.T) {
 }
 
 func TestPlano06_RegisterMirroringAndNoCliches(t *testing.T) {
-	eng := loadMiniLayaV2ForEval(t)
+	eng := loadSensoV5ForEval(t)
 	cases := []struct {
 		text string
 		want string
@@ -61,7 +61,7 @@ func TestPlano06_RegisterMirroringAndNoCliches(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		dec := minilaya.EvaluateTurn(eng, minilaya.TurnSignal{Text: tc.text, Channel: "app_mobile"})
+		dec := eng.Evaluate(tc.text, "app_mobile", senso.MultiTurnContext{})
 		if dec.UserRegister != tc.want {
 			t.Errorf("register para %q: want=%q got=%q (conf=%.2f)", tc.text, tc.want, dec.UserRegister, dec.RegisterConfidence)
 		}
@@ -73,7 +73,7 @@ func TestPlano06_RegisterMirroringAndNoCliches(t *testing.T) {
 }
 
 func TestPlano06_AskUserOptionsMultiChannelAndSafety(t *testing.T) {
-	eng := loadMiniLayaV2ForEval(t)
+	eng := loadSensoV5ForEval(t)
 	opts := []adkengine.ClarifyOption{
 		{ID: "cafe", Label: "Café com o Carlos", Recommended: true},
 		{ID: "obra", Label: "Orçamento da obra"},
@@ -92,27 +92,24 @@ func TestPlano06_AskUserOptionsMultiChannelAndSafety(t *testing.T) {
 		t.Errorf("esperava card type choice_prompt, obteve %q", card.Type)
 	}
 
-	riskDec := minilaya.EvaluateTurn(eng, minilaya.TurnSignal{Text: "cara, manda pra ele que atraso 10 min", Channel: "app_mobile"})
+	riskDec := eng.Evaluate("cara, manda pra ele que atraso 10 min", "app_mobile", senso.MultiTurnContext{})
 	if riskDec.ActionRisk != "external_or_financial" {
 		t.Errorf("envio externo deve ser classificado como external_or_financial, obteve %q", riskDec.ActionRisk)
 	}
 }
 
-func TestPlano06_MiniLayaV2LatencyUnder1ms(t *testing.T) {
-	eng := loadMiniLayaV2ForEval(t)
+func TestPlano06_SensoV5LatencyUnder1ms(t *testing.T) {
+	eng := loadSensoV5ForEval(t)
 	const iters = 200
 	start := time.Now()
 	for i := 0; i < iters; i++ {
-		_ = minilaya.EvaluateTurn(eng, minilaya.TurnSignal{
-			Text:    "mano, vê aquele esquema com o Carlos na agenda e no WhatsApp",
-			Channel: "app_mobile",
-		})
+		_ = eng.Evaluate("mano, vê aquele esquema com o Carlos na agenda e no WhatsApp", "app_mobile", senso.MultiTurnContext{})
 	}
 	avgMs := float64(time.Since(start).Microseconds()) / float64(iters) / 1000.0
 	if avgMs >= 1.0 {
-		t.Errorf("latência média EvaluateTurn acima de 1 ms: %.3f ms", avgMs)
+		t.Errorf("latência média Evaluate acima de 1 ms: %.3f ms", avgMs)
 	}
-	t.Logf("Mini-Laya v2 EvaluateTurn latência média: %.4f ms/op", avgMs)
+	t.Logf("Vito Senso v5 Evaluate latência média: %.4f ms/op", avgMs)
 }
 
 func TestPlano06_DistillerImplicitCorrectionAndRollingSummary(t *testing.T) {

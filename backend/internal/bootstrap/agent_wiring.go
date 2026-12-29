@@ -26,7 +26,7 @@ import (
 
 	"github.com/andrevmp/vito/backend/internal/ai"
 	"github.com/andrevmp/vito/backend/internal/ai/adkengine"
-	"github.com/andrevmp/vito/backend/internal/ai/minilaya"
+	"github.com/andrevmp/vito/backend/internal/ai/senso"
 	"github.com/andrevmp/vito/backend/internal/domain"
 	"github.com/andrevmp/vito/backend/internal/handler"
 	"github.com/andrevmp/vito/backend/internal/platform/config"
@@ -61,7 +61,7 @@ type AgentSubsystem struct {
 	FinanceLimitRepo    finance.FinanceLimitRepository
 	FinanceSvc          *finance.FinanceService
 	FinanceLimitSvc     *finance.FinanceLimitService
-	MiniLaya            minilaya.DecisionEngine
+	Senso               senso.DecisionEngine
 	VaultSvc            *vault.VaultService
 	VaultHandler        *vault.IntegrationsVaultHandler
 	TelegramSvc         *telegram.TelegramBotService
@@ -237,48 +237,18 @@ func setupAgentSubsystem(
 	}
 
 	// 6. Worker de Consolidação com debounce de 150s + aimemory.SQLiteMemoryService Híbrido (FTS5 + Embeddings 036)
-	miniLayaPath := os.Getenv("MINILAYA_MODEL_PATH")
-	if miniLayaPath == "" {
-		for _, cand := range []string{
-			"./data/models/vito_minilaya.bin",
-			"./configs/models/vito_minilaya.bin",
-			"/app/models/vito_minilaya.bin",
-		} {
-			if _, statErr := os.Stat(cand); statErr == nil {
-				miniLayaPath = cand
-				break
-			}
-		}
-		if miniLayaPath == "" {
-			miniLayaPath = "./data/models/vito_minilaya.bin"
-		}
-	}
-	miniLayaEng, mlyErr := minilaya.LoadOrNoop(miniLayaPath)
-	if mlyErr != nil {
-		log.Printf("⚠️ [Mini-Laya Go] Binário ausente/inválido (%s): %v — mantendo fluxo ADK padrão (MLY-04)", miniLayaPath, mlyErr)
-	} else if miniLayaEng.Ready() {
-		adkengine.SetEffortClassifier(adkengine.NewSensoV4EffortClassifier(miniLayaEng))
-		log.Printf("⚡ [VITO SENSO v4] Motor System 1 carregado (%s)", miniLayaPath)
-	}
-	for _, sensoPath := range []string{
-		"./data/models/vito_senso_v4.bin",
-		"./configs/models/vito_senso_v4.bin",
-		"/app/models/vito_senso_v4.bin",
-		"./data/models/vito_senso.bin",
-		"./configs/models/vito_senso.bin",
-		"/app/models/vito_senso.bin",
-	} {
-		if sensoEng, sErr := minilaya.LoadSensoV3File(sensoPath); sErr == nil && sensoEng.Ready() {
-			adkengine.SetSensoEngine(sensoEng)
-			log.Printf("🧠 [VITO SENSO v4] Motor neural MLP (0-CGO) carregado (%s)", sensoPath)
-			break
-		}
+	sensoEng, sensoErr := senso.LoadOrNoop(os.Getenv("SENSO_MODEL_PATH"))
+	if sensoErr != nil {
+		log.Printf("⚠️ [VITO SENSO v5] Binário ausente/inválido: %v — mantendo fluxo ADK padrão", sensoErr)
+	} else if sensoEng.Ready() {
+		adkengine.SetEffortClassifier(adkengine.NewSensoEffortClassifier(sensoEng))
+		log.Printf("⚡ [VITO SENSO v5] Motor único carregado com sucesso")
 	}
 
 	embedder := aimemory.BuildGenaiEmbedder(cfg.GeminiAPIKey)
 	sqliteMemorySvc := aimemory.NewSQLiteMemoryService(memoryRepo, memRepo, embedder)
-	if miniLayaEng != nil && miniLayaEng.Ready() {
-		sqliteMemorySvc.UseMiniLayaEmbedder(miniLayaEng)
+	if sensoEng != nil && sensoEng.Ready() {
+		sqliteMemorySvc.UseSensoEmbedder(sensoEng)
 	}
 	consolidationWorker := service.NewMemoryConsolidationWorker(convRepo, memRepo, 150*time.Second)
 	consolidationWorker.SetFactRepository(memoryRepo, embedder)
@@ -324,7 +294,7 @@ func setupAgentSubsystem(
 		ModelResolver:       aiProviderRT.Resolver,
 		AIProviderRepo:      aiProviderRT.Repo,
 		UserRegistry:        aiProviderRT.Registry,
-		MiniLaya:            miniLayaEng,
+		Senso:               sensoEng,
 		BackgroundTasks:     bgTasks,
 		ProactiveBridge:     proactiveBridge,
 		ArtifactStore:       artifactStore,
@@ -376,7 +346,7 @@ func setupAgentSubsystem(
 		FinanceLimitRepo:    finLimitRepo,
 		FinanceSvc:          finSvc,
 		FinanceLimitSvc:     finLimitSvc,
-		MiniLaya:            miniLayaEng,
+		Senso:               sensoEng,
 		VaultSvc:            intRT.VaultSvc,
 		VaultHandler:        intRT.VaultHandler,
 		TelegramSvc:         intRT.TelegramSvc,

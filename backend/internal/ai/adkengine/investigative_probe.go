@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/andrevmp/vito/backend/internal/ai"
-	"github.com/andrevmp/vito/backend/internal/ai/minilaya"
+	"github.com/andrevmp/vito/backend/internal/ai/senso"
 	"github.com/andrevmp/vito/backend/internal/domain"
 	"github.com/andrevmp/vito/backend/internal/service/toolsets"
 )
@@ -23,29 +23,44 @@ var reBRLAmount = regexp.MustCompile(`(?i)(?:r\$\s*)?(\d{1,3}(?:\.\d{3})*(?:,\d{
 
 // InvestigativeProbeResult reúne os sinais pré-coletados em leitura segura antes da resposta do LLM.
 type InvestigativeProbeResult struct {
-	Decision      minilaya.TurnDecision
+	Decision       senso.Decision
 	SourcesQueried []string
-	Findings      []string
-	ProgressLabel string
+	Findings       []string
+	ProgressLabel  string
 }
 
-// RunInvestigativeProbe executa leituras 100% read-only em paralelo com timeout curto (~1,2 s).
+// RunInvestigativeProbe executa leituras 100% read-only em paralelo com timeout curto (~800ms).
 func RunInvestigativeProbe(
 	ctx context.Context,
-	eng minilaya.DecisionEngine,
+	eng senso.DecisionEngine,
 	reg *toolsets.ToolsetsRegistry,
 	execCtx *domain.ToolExecutionContext,
 	text string,
 	channel string,
 	onDelta func(ai.StreamDelta) error,
 ) InvestigativeProbeResult {
-	dec := minilaya.EvaluateTurn(eng, minilaya.TurnSignal{Text: text, Channel: channel})
+	var dec senso.Decision
+	if eng != nil && eng.Ready() {
+		dec = eng.Evaluate(text, channel, senso.MultiTurnContext{})
+	}
+	return RunInvestigativeProbeWithDecision(ctx, dec, reg, execCtx, text, onDelta)
+}
+
+// RunInvestigativeProbeWithDecision executa leituras 100% read-only usando uma senso.Decision já calculada no turno.
+func RunInvestigativeProbeWithDecision(
+	ctx context.Context,
+	dec senso.Decision,
+	reg *toolsets.ToolsetsRegistry,
+	execCtx *domain.ToolExecutionContext,
+	text string,
+	onDelta func(ai.StreamDelta) error,
+) InvestigativeProbeResult {
 	res := InvestigativeProbeResult{Decision: dec}
 	if !dec.Ready {
 		return res
 	}
 
-	sources := dec.TopInvestigateSources(minilaya.DefaultInvestigateThreshold)
+	sources := dec.TopInvestigateSources(senso.DefaultInvestigateThreshold)
 	if len(sources) == 0 || reg == nil || execCtx == nil {
 		return res
 	}

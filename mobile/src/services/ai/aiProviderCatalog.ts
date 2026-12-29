@@ -263,8 +263,12 @@ export function formatModelDisplayName(
 ): string {
   if (!rawModelUsed) return '';
   const normalized = rawModelUsed.trim().toLowerCase();
-  if (normalized === 'minilaya-fastpath' || normalized.startsWith('minilaya')) {
-    return '';
+  if (
+    normalized === 'senso-v5-fastpath' ||
+    normalized === 'senso-v5-semantic-cache' ||
+    normalized.startsWith('senso-')
+  ) {
+    return 'Vito Senso';
   }
   const found = findModelInGroups(groups, rawModelUsed);
   if (found) return found.model.name;

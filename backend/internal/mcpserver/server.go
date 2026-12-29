@@ -12,7 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/andrevmp/vito/backend/internal/ai/minilaya"
+	"github.com/andrevmp/vito/backend/internal/ai/senso"
 	"github.com/andrevmp/vito/backend/internal/domain"
 	"github.com/andrevmp/vito/backend/internal/service"
 )
@@ -23,7 +23,7 @@ type Config struct {
 	WriteDB   *sql.DB
 	AuthSvc   *service.AuthService
 	Engine    service.AssistantEngine
-	MiniLaya  minilaya.DecisionEngine
+	Senso     senso.DecisionEngine
 	UndoSvc   *service.AutonomousLogService
 }
 
@@ -36,10 +36,11 @@ type TurnTrace struct {
 	Message      string                `json:"message"`
 	Reply        string                `json:"reply"`
 	LatencyMs    int64                     `json:"latency_ms"`
-	SensoV4      minilaya.SensoV4Decision  `json:"senso_v4"`
-	ModelUsed    string                    `json:"model_used,omitempty"`
-	TokensIn     int                   `json:"tokens_in,omitempty"`
-	TokensOut    int                   `json:"tokens_out,omitempty"`
+	Senso        senso.Decision            `json:"senso_v5"`
+	ModelUsed      string                `json:"model_used,omitempty"`
+	TokensIn       int                   `json:"tokens_in,omitempty"`
+	CachedTokensIn int                   `json:"cached_tokens_in,omitempty"`
+	TokensOut      int                   `json:"tokens_out,omitempty"`
 	ToolsCalled  []domain.ExecutedTool `json:"tools_called,omitempty"`
 	Cards        []domain.ChatCard     `json:"ui_blocks,omitempty"`
 	CreatedAt    string                `json:"created_at"`

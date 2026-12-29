@@ -2,6 +2,7 @@ package adkengine
 
 import (
 	"fmt"
+	"strings"
 
 	"google.golang.org/adk/v2/agent"
 	"google.golang.org/adk/v2/agent/llmagent"
@@ -9,6 +10,8 @@ import (
 	"google.golang.org/adk/v2/tool"
 	"google.golang.org/adk/v2/tool/loadmemorytool"
 
+	"github.com/andrevmp/vito/backend/internal/ai/routing"
+	"github.com/andrevmp/vito/backend/internal/ai/senso"
 	"github.com/andrevmp/vito/backend/internal/domain"
 )
 
@@ -221,4 +224,58 @@ func BuildAgentTopologyWithOptions(llm model.LLM, bridge *ToolsetBridge, opts To
 			"vito_research_agent": researchInstruction,
 		},
 	}, nil
+}
+
+var directRoutineToolkits = map[string]bool{
+	"googlecalendar": true, "cal": true, "calendly": true, "googlemeet": true,
+	"circleback_mcp": true, "fathom": true, "zoom": true, "microsoft_teams": true,
+	"todoist": true, "clickup": true, "asana": true, "jira": true, "monday": true,
+	"googletasks": true,
+}
+
+var directCommsToolkits = map[string]bool{
+	"gmail": true, "outlook": true, "slack": true,
+	"whatsapp": true, "telegram": true, "discord": true,
+}
+
+var directWorkspaceToolkits = map[string]bool{
+	"trello": true, "github": true, "gitlab": true, "notion": true, "linear": true,
+	"googledrive": true, "googledocs": true, "googlesheets": true, "googleslides": true,
+	"dropbox": true, "one_drive": true, "canva": true, "figma": true, "miro": true,
+	"airtable": true, "sentry": true, "supabase": true, "youtube": true, "linkedin": true, "reddit": true,
+}
+
+// ResolveDirectAgentName seleciona um sub-agente especialista para execução direta sem transfer_to_agent
+// quando a intenção é inequivocamente de domínio único. Retorna "" para usar o coordenador vito_executive.
+func ResolveDirectAgentName(routeDec routing.RouteDecision, sensoDec senso.Decision, msg string) string {
+	if routeDec.ExpressLane && routeDec.ForcedToolkit != "" {
+		tk := strings.ToLower(strings.TrimSpace(routeDec.ForcedToolkit))
+		switch {
+		case directRoutineToolkits[tk]:
+			return "vito_routine_agent"
+		case directCommsToolkits[tk]:
+			return "vito_comms_agent"
+		case directWorkspaceToolkits[tk]:
+			return "vito_workspace_agent"
+		}
+	}
+	if routeDec.ForcedToolkit == "" && sensoDec.Ready {
+		if sensoDec.EffortTier == "deep_reasoning" {
+			return ""
+		}
+		if sensoDec.InvestigateSources["finance"] >= 0.85 {
+			otherHigh := false
+			for src, score := range sensoDec.InvestigateSources {
+				if src != "finance" && score >= 0.55 {
+					otherHigh = true
+					break
+				}
+			}
+			if !otherHigh {
+				return "vito_finance_agent"
+			}
+		}
+	}
+	_ = msg
+	return ""
 }

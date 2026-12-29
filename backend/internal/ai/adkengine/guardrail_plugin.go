@@ -84,8 +84,8 @@ func ApplyBeforeModelConfig(
 		llmReq.Config = &genai.GenerateContentConfig{}
 	}
 
-	// 1. Separação de Prefixo Estático Cacheável + Instrução do Sub-Agente ADK + Sufixo Dinâmico
-	if staticPrompt != "" || volatileContext != "" || (llmReq.Config.SystemInstruction != nil && len(llmReq.Config.SystemInstruction.Parts) > 0) {
+	// 1. Separação de Prefixo Estático Cacheável (SystemInstruction imutável) + Contexto Volátil no fim de Contents
+	if staticPrompt != "" || (llmReq.Config.SystemInstruction != nil && len(llmReq.Config.SystemInstruction.Parts) > 0) {
 		var parts []*genai.Part
 		if staticPrompt != "" {
 			parts = append(parts, genai.NewPartFromText(staticPrompt))
@@ -97,17 +97,30 @@ func ApplyBeforeModelConfig(
 				}
 			}
 		}
-		if volatileContext != "" {
-			parts = append(parts, genai.NewPartFromText(volatileContext))
-		}
 		llmReq.Config.SystemInstruction = &genai.Content{
 			Role:  "system",
 			Parts: parts,
 		}
 	}
+	lastUserText := extractLastUserText(llmReq)
+	if volatileContext != "" {
+		const volatileHeader = "[CONTEXTO DO TURNO]\n"
+		block := genai.NewContentFromText(volatileHeader+volatileContext, genai.RoleUser)
+		replaced := false
+		for i := len(llmReq.Contents) - 1; i >= 0; i-- {
+			c := llmReq.Contents[i]
+			if c != nil && c.Role == genai.RoleUser && len(c.Parts) == 1 && c.Parts[0] != nil && strings.HasPrefix(c.Parts[0].Text, volatileHeader) {
+				llmReq.Contents[i] = block
+				replaced = true
+				break
+			}
+		}
+		if !replaced {
+			llmReq.Contents = append(llmReq.Contents, block)
+		}
+	}
 
 	isVoice := strings.Contains(strings.ToLower(channel), "voice")
-	lastUserText := extractLastUserText(llmReq)
 	decision := ClassifyTurnEffort(lastUserText, channel, effort)
 
 	if isVoice {

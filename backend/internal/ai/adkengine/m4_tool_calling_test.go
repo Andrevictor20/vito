@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/andrevmp/vito/backend/internal/ai/adkengine"
-	"github.com/andrevmp/vito/backend/internal/ai/minilaya"
+	"github.com/andrevmp/vito/backend/internal/ai/senso"
 	"github.com/andrevmp/vito/backend/internal/domain"
 	"github.com/andrevmp/vito/backend/internal/service"
 	"github.com/andrevmp/vito/backend/internal/service/toolsets"
@@ -129,10 +129,10 @@ func TestMLY14_ToolValidationAutoRepairAndDisambiguation(t *testing.T) {
 }
 
 func TestMLY05_FacadeUsesFastPathWithoutCallingLLM(t *testing.T) {
-	binPath := filepath.Join("..", "..", "..", "configs", "models", "vito_minilaya.bin")
-	eng, err := minilaya.LoadFromFile(binPath)
+	binPath := filepath.Join("..", "..", "..", "configs", "models", "vito_senso_v5.bin")
+	eng, err := senso.LoadFromFile(binPath)
 	if err != nil {
-		t.Fatalf("load minilaya: %v", err)
+		t.Fatalf("load senso v5: %v", err)
 	}
 
 	var llmCalls []string
@@ -144,7 +144,7 @@ func TestMLY05_FacadeUsesFastPathWithoutCallingLLM(t *testing.T) {
 		}},
 		Registry:   buildFullM4Registry(),
 		ScopeGuard: service.NewMemoryScopeGuard(),
-		MiniLaya:   eng,
+		Senso:      eng,
 	})
 	if err != nil {
 		t.Fatalf("erro ao criar facade: %v", err)
@@ -161,7 +161,7 @@ func TestMLY05_FacadeUsesFastPathWithoutCallingLLM(t *testing.T) {
 	if len(llmCalls) != 0 {
 		t.Fatalf("esperava 0 chamadas ao LLM via Fast-Path, obteve %v", llmCalls)
 	}
-	if resp.Telemetry.TokensIn != 0 || resp.ModelUsed != "senso-v4-fastpath" {
+	if resp.Telemetry.TokensIn != 0 || resp.ModelUsed != "senso-v5-fastpath" {
 		t.Errorf("telemetria Fast-Path incorreta: model=%q tokens_in=%d", resp.ModelUsed, resp.Telemetry.TokensIn)
 	}
 }

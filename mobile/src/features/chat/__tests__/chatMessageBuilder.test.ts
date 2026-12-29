@@ -7,9 +7,10 @@ import {
 } from '../utils/chatMessageBuilder';
 
 describe('chatMessageBuilder sanitização e labels amigáveis', () => {
-  it('oculta o identificador interno minilaya-fastpath em formatModelDisplayName', () => {
-    assert.equal(formatModelDisplayName('minilaya-fastpath'), '');
-    assert.equal(formatModelDisplayName('minilaya'), '');
+  it('exibe Vito Senso para identificadores internos do motor Senso v5 em formatModelDisplayName', () => {
+    assert.equal(formatModelDisplayName('senso-v5-fastpath'), 'Vito Senso');
+    assert.equal(formatModelDisplayName('senso-v5-semantic-cache'), 'Vito Senso');
+    assert.equal(formatModelDisplayName('senso-v5'), 'Vito Senso');
     assert.equal(formatModelDisplayName('google/gemini-2.5-flash'), 'gemini-2.5-flash');
   });
 

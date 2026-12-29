@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/andrevmp/vito/backend/internal/ai"
-	"github.com/andrevmp/vito/backend/internal/ai/minilaya"
+	"github.com/andrevmp/vito/backend/internal/ai/senso"
 	"github.com/andrevmp/vito/backend/internal/domain"
 	"github.com/andrevmp/vito/backend/internal/platform/timeutil"
 	"github.com/andrevmp/vito/backend/internal/service/toolsets"
@@ -15,17 +15,17 @@ import (
 // DefaultConfidenceThreshold define o piso conservador calibrado (ECE < 0.06) para ativar o Fast-Path.
 const DefaultConfidenceThreshold = float32(0.88)
 
-// Router intercepta comandos diretos e seguros via Mini-Laya Go sem acionar LLM (0 tokens).
+// Router intercepta comandos diretos e seguros via Vito Senso v5 sem acionar LLM (0 tokens).
 type Router struct {
-	engine     minilaya.DecisionEngine
+	engine     senso.DecisionEngine
 	registry   *toolsets.ToolsetsRegistry
 	scopeGuard domain.ScopeGuard
 	threshold  float32
 	nowFunc    func() time.Time
 }
 
-// NewRouter cria um roteador Fast-Path determinístico sobre Mini-Laya Go e DomainToolsets.
-func NewRouter(engine minilaya.DecisionEngine, registry *toolsets.ToolsetsRegistry, scopeGuard domain.ScopeGuard) *Router {
+// NewRouter cria um roteador Fast-Path determinístico sobre Vito Senso v5 e DomainToolsets.
+func NewRouter(engine senso.DecisionEngine, registry *toolsets.ToolsetsRegistry, scopeGuard domain.ScopeGuard) *Router {
 	return &Router{
 		engine:     engine,
 		registry:   registry,
@@ -54,13 +54,13 @@ func (r *Router) TryHandle(
 		return nil, false
 	}
 
-	choice := r.engine.Choose("route", msg, minilaya.MetaFeatures{Channel: req.Channel})
+	choice := r.engine.Choose("route", msg, senso.MetaFeatures{Channel: req.Channel})
 	if !strings.HasPrefix(choice.Label, "fast_") || choice.Confidence < r.threshold {
 		return nil, false
 	}
 
 	// Trava dura anti-falso-positivo (ML-01 / MLY-06): negação, análise, multi-etapa, anáfora ou integração externa sempre vão para o ADK.
-	feats := minilaya.ExtractFeaturesPTBR(msg, req.Channel)
+	feats := senso.ExtractFeaturesPTBR(msg, req.Channel)
 	if feats[0] > 0 || feats[14] > 0 || feats[15] > 0 || HasContextualReference(msg) || HasExternalIntegrationMention(msg) {
 		return nil, false
 	}
@@ -98,10 +98,10 @@ func (r *Router) TryHandle(
 	resp.TurnID = turnID
 	resp.Reply = resp.Text
 	resp.Message = resp.Text
-	resp.ModelUsed = "senso-v4-fastpath"
+	resp.ModelUsed = "senso-v5-fastpath"
 	resp.Telemetry = domain.TurnTelemetry{
-		ProviderUsed: "minilaya",
-		ModelUsed:    "senso-v4-fastpath",
+		ProviderUsed: "senso_v5",
+		ModelUsed:    "senso-v5-fastpath",
 		TokensIn:     0,
 		TokensOut:    0,
 		LatencyMs:    time.Since(started).Milliseconds(),
@@ -204,7 +204,7 @@ func HasExternalIntegrationMention(msg string) bool {
 	return false
 }
 
-func matchesRouteDomainGuard(label, msg string, feats [minilaya.NumFeatures]float32) bool {
+func matchesRouteDomainGuard(label, msg string, feats [senso.NumFeatures]float32) bool {
 	switch label {
 	case "fast_finance_summary", "fast_finance_cards", "fast_finance_limits":
 		return feats[16] > 0

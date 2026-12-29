@@ -1,6 +1,7 @@
 package adkengine
 
 import (
+	"sort"
 	"strings"
 
 	"google.golang.org/adk/v2/model"
@@ -26,36 +27,11 @@ type MacroToolSpec struct {
 }
 
 var domainMacroSpecs = []MacroToolSpec{
-	{
-		MacroName:   "calendar_manager",
-		ToolsetName: domain.ToolsetCalendar,
-		Actions:     []string{"list_events", "create_event", "delete_event"},
-		Description: "Gerencia agenda: listar, criar e remover compromissos.",
-	},
-	{
-		MacroName:   "task_manager",
-		ToolsetName: domain.ToolsetTaskPending,
-		Actions:     []string{"list_todos", "create_todo", "complete_todo", "delete_todo"},
-		Description: "Gerencia tarefas e pendências do usuário.",
-	},
-	{
-		MacroName:   "finance_query",
-		ToolsetName: domain.ToolsetFinance,
-		Actions:     []string{"get_summary", "get_accounts", "list_transactions", "get_budgets", "get_cards", "get_spending_by_category", "detect_subscriptions_and_recurring", "simulate_savings_plan", "get_spending_limits_status"},
-		Description: "Consulta e analisa finanças, Safe-to-Spend, faturas, limites e assinaturas.",
-	},
-	{
-		MacroName:   "comms_manager",
-		ToolsetName: domain.ToolsetWhatsApp,
-		Actions:     []string{"search_messages", "recent_chats", "send_message", "search_emails", "create_draft", "send_email"},
-		Description: "Gerencia mensagens de WhatsApp e e-mails do Gmail sob HITL.",
-	},
-	{
-		MacroName:   "bots_manager",
-		ToolsetName: domain.ToolsetBots,
-		Actions:     []string{"list_triggers", "create_trigger", "delete_trigger", "save_routine_memory", "update_routine"},
-		Description: "Gerencia rotinas, bots e vigílias proativas.",
-	},
+	{MacroName: "calendar_manager", ToolsetName: domain.ToolsetCalendar, Actions: []string{"list_events", "create_event", "delete_event"}, Description: "Gerencia agenda: listar, criar e remover compromissos."},
+	{MacroName: "task_manager", ToolsetName: domain.ToolsetTaskPending, Actions: []string{"list_todos", "create_todo", "complete_todo", "delete_todo"}, Description: "Gerencia tarefas e pendências do usuário."},
+	{MacroName: "finance_query", ToolsetName: domain.ToolsetFinance, Actions: []string{"get_summary", "get_accounts", "list_transactions", "get_budgets", "get_cards", "get_spending_by_category", "detect_subscriptions_and_recurring", "simulate_savings_plan", "get_spending_limits_status"}, Description: "Consulta e analisa finanças, Safe-to-Spend, faturas, limites e assinaturas."},
+	{MacroName: "comms_manager", ToolsetName: domain.ToolsetWhatsApp, Actions: []string{"search_messages", "recent_chats", "send_message", "search_emails", "create_draft", "send_email"}, Description: "Gerencia mensagens de WhatsApp e e-mails do Gmail sob HITL."},
+	{MacroName: "bots_manager", ToolsetName: domain.ToolsetBots, Actions: []string{"list_triggers", "create_trigger", "delete_trigger", "save_routine_memory", "update_routine"}, Description: "Gerencia rotinas, bots e vigílias proativas."},
 }
 
 // SelectToolsForTurn seleciona dinamicamente apenas as tools dos domínios da intenção (<= 12).
@@ -274,10 +250,6 @@ func PruneLLMRequestTools(llmReq *model.LLMRequest, userText string, maxTools in
 			total += len(gt.FunctionDeclarations)
 		}
 	}
-	if total <= maxTools {
-		return
-	}
-
 	lowerText := strings.ToLower(strings.TrimSpace(userText))
 	recurringFinance := hasFinanceRecurringCue(lowerText)
 	relevantList := inferRelevantToolsets(lowerText)
@@ -289,6 +261,7 @@ func PruneLLMRequestTools(llmReq *model.LLMRequest, userText string, maxTools in
 	type indexedDecl struct {
 		toolIdx int
 		decl    *genai.FunctionDeclaration
+		layer   int
 		score   int
 	}
 
@@ -305,27 +278,47 @@ func PruneLLMRequestTools(llmReq *model.LLMRequest, userText string, maxTools in
 			if recurringFinance && strings.EqualFold(strings.TrimSpace(fd.Name), "finance_detect_subscriptions") {
 				score = 2
 			}
-			candidates = append(candidates, indexedDecl{toolIdx: ti, decl: fd, score: score})
+			layer := toolDeclarationLayer(fd.Name, relevantSet)
+			candidates = append(candidates, indexedDecl{toolIdx: ti, decl: fd, layer: layer, score: score})
 		}
 	}
 
-	// Mantém ordem estável por prioridade: estruturais (2) -> domínio relevante (1) -> demais (0).
-	// Quando o turno pede controle do app (app_settings) sem pedir memória, evita preencher
-	// vagas residuais com memory_* para que o modelo não confunda tema/tela com preferência em memória.
-	avoidMemoryNoise := relevantSet[domain.ToolsetAppSettings] && !relevantSet[domain.ToolsetMemoryProfile]
-	selected := make([]indexedDecl, 0, maxTools)
-	for prio := 2; prio >= 0 && len(selected) < maxTools; prio-- {
-		for _, c := range candidates {
-			if c.score == prio {
-				if prio == 0 && avoidMemoryNoise && strings.HasPrefix(strings.ToLower(c.decl.Name), "memory_") {
-					continue
-				}
-				selected = append(selected, c)
-				if len(selected) >= maxTools {
-					break
+	// Ordenação determinística estável append-only mesmo quando total <= maxTools:
+	// Camada 0: estruturais (ask_user_options, load_memory, transfer_to_agent) em ordem alfabética.
+	// Camada 1: domínio relevante em ordem alfabética.
+	// Camada 2: descobertas / hub_* / demais em ordem alfabética no final.
+	sort.SliceStable(candidates, func(i, j int) bool {
+		if candidates[i].layer != candidates[j].layer {
+			return candidates[i].layer < candidates[j].layer
+		}
+		return strings.ToLower(candidates[i].decl.Name) < strings.ToLower(candidates[j].decl.Name)
+	})
+
+	selected := candidates
+	if total > maxTools {
+		// Quando o turno pede controle do app (app_settings) sem pedir memória, evita preencher
+		// vagas residuais com memory_* para que o modelo não confunda tema/tela com preferência em memória.
+		avoidMemoryNoise := relevantSet[domain.ToolsetAppSettings] && !relevantSet[domain.ToolsetMemoryProfile]
+		selected = make([]indexedDecl, 0, maxTools)
+		for prio := 2; prio >= 0 && len(selected) < maxTools; prio-- {
+			for _, c := range candidates {
+				if c.score == prio {
+					if prio == 0 && avoidMemoryNoise && strings.HasPrefix(strings.ToLower(c.decl.Name), "memory_") {
+						continue
+					}
+					selected = append(selected, c)
+					if len(selected) >= maxTools {
+						break
+					}
 				}
 			}
 		}
+		sort.SliceStable(selected, func(i, j int) bool {
+			if selected[i].layer != selected[j].layer {
+				return selected[i].layer < selected[j].layer
+			}
+			return strings.ToLower(selected[i].decl.Name) < strings.ToLower(selected[j].decl.Name)
+		})
 	}
 
 	byTool := make(map[int][]*genai.FunctionDeclaration, len(llmReq.Config.Tools))
@@ -340,6 +333,21 @@ func PruneLLMRequestTools(llmReq *model.LLMRequest, userText string, maxTools in
 			gt.FunctionDeclarations = byTool[ti]
 		}
 	}
+}
+
+func toolDeclarationLayer(name string, relevant map[domain.ToolsetName]bool) int {
+	n := strings.ToLower(strings.TrimSpace(name))
+	if n == "ask_user_options" || n == "load_memory" || n == "transfer_to_agent" {
+		return 0
+	}
+	if strings.HasPrefix(n, "hub_") {
+		return 2
+	}
+	ts := inferToolsetFromDeclName(n)
+	if ts != "" && relevant[ts] {
+		return 1
+	}
+	return 2
 }
 
 func hasFinanceRecurringCue(lower string) bool {
@@ -415,53 +423,43 @@ func scoreToolDeclaration(name string, relevant map[domain.ToolsetName]bool) int
 	return 0
 }
 
+var toolPrefixMap = []struct {
+	prefix string
+	ts     domain.ToolsetName
+}{
+	{"calendar_", domain.ToolsetCalendar},
+	{"todo_", domain.ToolsetTaskPending},
+	{"task_", domain.ToolsetTaskPending},
+	{"booking_", domain.ToolsetMeetingBooking},
+	{"meeting_", domain.ToolsetMeetingBooking},
+	{"whatsapp_", domain.ToolsetWhatsApp},
+	{"gmail_", domain.ToolsetGmail},
+	{"finance_", domain.ToolsetFinance},
+	{"web_", domain.ToolsetWebSearch},
+	{"browser_", domain.ToolsetBrowserAutomation},
+	{"gdrive_", domain.ToolsetGoogleWorkspace},
+	{"gdocs_", domain.ToolsetGoogleWorkspace},
+	{"gsheets_", domain.ToolsetGoogleWorkspace},
+	{"util_", domain.ToolsetDailyUtilities},
+	{"sandbox_", domain.ToolsetCodeSandbox},
+	{"hub_", domain.ToolsetConnectedAppsHub},
+	{"bot_", domain.ToolsetBots},
+	{"memory_", domain.ToolsetMemoryProfile},
+	{"telegram_", domain.ToolsetTelegram},
+	{"notion_", domain.ToolsetNotion},
+	{"linear_", domain.ToolsetLinear},
+	{"slack_", domain.ToolsetSlack},
+	{"maps_", domain.ToolsetMapsCommute},
+	{"outlook_", domain.ToolsetOutlook},
+	{"trello_", domain.ToolsetTrello},
+	{"app_", domain.ToolsetAppSettings},
+}
+
 func inferToolsetFromDeclName(n string) domain.ToolsetName {
-	switch {
-	case strings.HasPrefix(n, "calendar_"):
-		return domain.ToolsetCalendar
-	case strings.HasPrefix(n, "todo_"), strings.HasPrefix(n, "task_"):
-		return domain.ToolsetTaskPending
-	case strings.HasPrefix(n, "booking_"), strings.HasPrefix(n, "meeting_"):
-		return domain.ToolsetMeetingBooking
-	case strings.HasPrefix(n, "whatsapp_"):
-		return domain.ToolsetWhatsApp
-	case strings.HasPrefix(n, "gmail_"):
-		return domain.ToolsetGmail
-	case strings.HasPrefix(n, "finance_"):
-		return domain.ToolsetFinance
-	case strings.HasPrefix(n, "web_"):
-		return domain.ToolsetWebSearch
-	case strings.HasPrefix(n, "browser_"):
-		return domain.ToolsetBrowserAutomation
-	case strings.HasPrefix(n, "gdrive_"), strings.HasPrefix(n, "gdocs_"), strings.HasPrefix(n, "gsheets_"):
-		return domain.ToolsetGoogleWorkspace
-	case strings.HasPrefix(n, "util_"):
-		return domain.ToolsetDailyUtilities
-	case strings.HasPrefix(n, "sandbox_"):
-		return domain.ToolsetCodeSandbox
-	case strings.HasPrefix(n, "hub_"):
-		return domain.ToolsetConnectedAppsHub
-	case strings.HasPrefix(n, "bot_"):
-		return domain.ToolsetBots
-	case strings.HasPrefix(n, "memory_"):
-		return domain.ToolsetMemoryProfile
-	case strings.HasPrefix(n, "telegram_"):
-		return domain.ToolsetTelegram
-	case strings.HasPrefix(n, "notion_"):
-		return domain.ToolsetNotion
-	case strings.HasPrefix(n, "linear_"):
-		return domain.ToolsetLinear
-	case strings.HasPrefix(n, "slack_"):
-		return domain.ToolsetSlack
-	case strings.HasPrefix(n, "maps_"):
-		return domain.ToolsetMapsCommute
-	case strings.HasPrefix(n, "outlook_"):
-		return domain.ToolsetOutlook
-	case strings.HasPrefix(n, "trello_"):
-		return domain.ToolsetTrello
-	case strings.HasPrefix(n, "app_"):
-		return domain.ToolsetAppSettings
-	default:
-		return ""
+	for _, entry := range toolPrefixMap {
+		if strings.HasPrefix(n, entry.prefix) {
+			return entry.ts
+		}
 	}
+	return ""
 }

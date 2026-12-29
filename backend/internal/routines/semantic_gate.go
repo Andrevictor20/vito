@@ -3,19 +3,19 @@ package routines
 import (
 	"strings"
 
-	"github.com/andrevmp/vito/backend/internal/ai/minilaya"
+	"github.com/andrevmp/vito/backend/internal/ai/senso"
 )
 
 const DefaultSemanticGateMinSimilarity = float32(0.25)
 
 // SemanticNoiseGate filtra ruído antes de acionar o LLM em execuções de rotinas/bots (MLY-09).
 type SemanticNoiseGate struct {
-	engine        minilaya.DecisionEngine
+	engine        senso.DecisionEngine
 	minSimilarity float32
 }
 
 // NewSemanticNoiseGate cria um gate local 0-LLM baseado em similaridade cosseno 256d + detector "rotina".
-func NewSemanticNoiseGate(engine minilaya.DecisionEngine, minSimilarity float32) *SemanticNoiseGate {
+func NewSemanticNoiseGate(engine senso.DecisionEngine, minSimilarity float32) *SemanticNoiseGate {
 	if minSimilarity <= 0 {
 		minSimilarity = DefaultSemanticGateMinSimilarity
 	}
@@ -40,9 +40,9 @@ func (g *SemanticNoiseGate) ShouldWakeLLM(goal, newItem string) (wake bool, simi
 
 	goalVec := g.engine.Embed(goal)
 	itemVec := g.engine.Embed(newItem)
-	similarity = minilaya.CosineSimilarity(goalVec, itemVec)
+	similarity = senso.CosineSimilarity(goalVec, itemVec)
 
-	isRoutine, prob := g.engine.Decide("rotina", newItem, minilaya.MetaFeatures{Channel: "bot"})
+	isRoutine, prob := g.engine.Decide("rotina", newItem, senso.MetaFeatures{Channel: "bot"})
 	routineProb = prob
 	wake = similarity >= g.minSimilarity || isRoutine || prob >= 0.45
 	return wake, similarity, routineProb

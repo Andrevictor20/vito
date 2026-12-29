@@ -19,8 +19,7 @@ RUN apk add --no-cache ca-certificates \
 WORKDIR /app
 
 COPY --chown=vito:vito --chmod=0755 vito-server /app/vito-server
-COPY --chown=vito:vito --chmod=0644 vito_minilaya.bin /app/models/vito_minilaya.bin
-COPY --chown=vito:vito --chmod=0644 vito_senso.bin /app/models/vito_senso.bin
+COPY --chown=vito:vito --chmod=0644 vito_senso_v5.bin /app/models/vito_senso_v5.bin
 
 USER vito
 
@@ -29,7 +28,7 @@ EXPOSE 8080 8180
 ENV PORT=8080 \
     APP_ENV=production \
     DB_PATH=/app/data/vito.db \
-    MINILAYA_MODEL_PATH=/app/models/vito_minilaya.bin
+    SENSO_MODEL_PATH=/app/models/vito_senso_v5.bin
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=6 \
     CMD wget -qO- --timeout=4 http://localhost:${PORT:-8080}/healthz || exit 1

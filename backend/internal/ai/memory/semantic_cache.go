@@ -6,20 +6,20 @@ import (
 	"sync"
 	"time"
 
-	"github.com/andrevmp/vito/backend/internal/ai/minilaya"
+	"github.com/andrevmp/vito/backend/internal/ai/senso"
 	"github.com/andrevmp/vito/backend/internal/repository"
 )
 
 const (
-	// MiniLayaEmbeddingModelID versiona os vetores 256d locais em memory_embeddings (ML-03).
-	MiniLayaEmbeddingModelID       = "minilaya-256d-v1"
+	// SensoEmbeddingModelID versiona os vetores 256d locais em memory_embeddings (ML-03).
+	SensoEmbeddingModelID          = senso.EmbeddingModelID
 	DefaultSemanticCacheThreshold  = float32(0.94)
 	defaultSemanticCacheTTL        = 15 * time.Minute
 	defaultSemanticCacheMaxEntries = 256
 )
 
-// NewMiniLayaEmbedder adapta o Mini-Laya Go (256d local, 0ms rede) como EmbedderFunc do SQLiteMemoryService.
-func NewMiniLayaEmbedder(eng minilaya.DecisionEngine) repository.EmbedderFunc {
+// NewSensoEmbedder adapta o Vito Senso v5 (256d local, 0ms rede) como EmbedderFunc do SQLiteMemoryService.
+func NewSensoEmbedder(eng senso.DecisionEngine) repository.EmbedderFunc {
 	return func(ctx context.Context, text string) ([]float32, error) {
 		if eng != nil && eng.Ready() {
 			return eng.Embed(text), nil
@@ -35,10 +35,10 @@ type cacheEntry struct {
 	expiresAt time.Time
 }
 
-// SemanticCache armazena respostas recentes indexadas pelos embeddings 256d locais do Mini-Laya.
+// SemanticCache armazena respostas recentes indexadas pelos embeddings 256d locais do Vito Senso v5.
 type SemanticCache struct {
 	mu        sync.RWMutex
-	engine    minilaya.DecisionEngine
+	engine    senso.DecisionEngine
 	threshold float32
 	ttl       time.Duration
 	maxItems  int
@@ -46,7 +46,7 @@ type SemanticCache struct {
 }
 
 // NewSemanticCache instancia o cache semântico local de respostas.
-func NewSemanticCache(eng minilaya.DecisionEngine, threshold float32, ttl time.Duration, maxItems int) *SemanticCache {
+func NewSemanticCache(eng senso.DecisionEngine, threshold float32, ttl time.Duration, maxItems int) *SemanticCache {
 	if threshold <= 0 {
 		threshold = DefaultSemanticCacheThreshold
 	}
@@ -105,7 +105,7 @@ func (c *SemanticCache) Lookup(userID, query string) (string, float32, bool) {
 		if item.userID != userID || now.After(item.expiresAt) {
 			continue
 		}
-		sim := minilaya.CosineSimilarity(qVec, item.vec)
+		sim := senso.CosineSimilarity(qVec, item.vec)
 		if sim >= c.threshold && sim > bestSim {
 			bestSim = sim
 			bestResp = item.response

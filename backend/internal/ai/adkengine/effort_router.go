@@ -3,6 +3,7 @@ package adkengine
 import (
 	"strings"
 
+	"github.com/andrevmp/vito/backend/internal/ai/senso"
 	"google.golang.org/adk/v2/agent"
 	"google.golang.org/adk/v2/model"
 	"google.golang.org/genai"
@@ -27,20 +28,25 @@ type EffortDecision struct {
 	Source               string
 }
 
-// EffortClassifier permite plugar classificadores locais (ex.: Mini-Laya Go na Onda M5) antes do fallback por regras.
+// EffortClassifier permite plugar classificadores locais (ex.: Vito Senso v5) antes do fallback por regras.
 type EffortClassifier interface {
 	Classify(text, channel string) (EffortDecision, bool)
 }
 
 var activeEffortClassifier EffortClassifier
 
-// SetEffortClassifier registra um classificador primário opcional (ex.: Mini-Laya Go).
+// SetEffortClassifier registra um classificador primário opcional (ex.: Vito Senso v5).
 func SetEffortClassifier(c EffortClassifier) {
 	activeEffortClassifier = c
 }
 
 // ClassifyTurnEffort decide a intenção, o ThinkingBudget e se o turno requer modelo de raciocínio.
 func ClassifyTurnEffort(text, channel, effortOverride string) EffortDecision {
+	return ClassifyTurnEffortWithDecision(text, channel, effortOverride, senso.Decision{})
+}
+
+// ClassifyTurnEffortWithDecision reutiliza uma senso.Decision já calculada no turno sem re-inferência.
+func ClassifyTurnEffortWithDecision(text, channel, effortOverride string, dec senso.Decision) EffortDecision {
 	lowerChannel := strings.ToLower(strings.TrimSpace(channel))
 	isFastChannel := strings.Contains(lowerChannel, "voice") || lowerChannel == "whatsapp"
 	override := strings.ToLower(strings.TrimSpace(effortOverride))
@@ -66,6 +72,12 @@ func ClassifyTurnEffort(text, channel, effortOverride string) EffortDecision {
 			budget = 512
 		}
 		return EffortDecision{Intent: IntentMultiStep, ThinkingBudget: budget, PreferReasoningModel: true, Source: "override"}
+	}
+
+	if dec.Ready {
+		if d, ok := EffortDecisionFromSensoDecision(dec, channel); ok {
+			return d
+		}
 	}
 
 	if activeEffortClassifier != nil {

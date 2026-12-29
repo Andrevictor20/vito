@@ -101,9 +101,26 @@ func TestAutonomyModeAndAutoFocusBlocks_InjectedIntoVolatileContext(t *testing.T
 				t.Fatalf("Run falhou: %v", err)
 			}
 			sys := collectSystemInstructionText(prov.capturedReqs[0])
+			contents := prov.capturedReqs[0].Contents
+			if len(contents) == 0 {
+				t.Fatalf("esperava Contents não vazio para verificar [CONTEXTO DO TURNO]")
+			}
+			var lastContent strings.Builder
+			for _, p := range contents[len(contents)-1].Parts {
+				if p != nil {
+					lastContent.WriteString(p.Text)
+				}
+			}
+			volatile := lastContent.String()
+			if !strings.Contains(volatile, "[CONTEXTO DO TURNO]") {
+				t.Errorf("esperava [CONTEXTO DO TURNO] no final de Contents, obteve:\n%s", volatile)
+			}
 			for _, token := range tc.wantContains {
-				if !strings.Contains(sys, token) {
-					t.Errorf("esperava %q no SystemInstruction, obteve:\n%s", token, sys)
+				if !strings.Contains(volatile, token) {
+					t.Errorf("esperava %q no contexto volátil [CONTEXTO DO TURNO], obteve:\n%s", token, volatile)
+				}
+				if strings.Contains(sys, token) {
+					t.Errorf("NÃO esperava %q no SystemInstruction (prefix cache estático), obteve:\n%s", token, sys)
 				}
 			}
 		})

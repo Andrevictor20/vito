@@ -37,7 +37,7 @@ type BotRunner struct {
 	semanticGate    *SemanticNoiseGate
 }
 
-// SetSemanticGate conecta o gate semântico local (Mini-Laya Go) para filtrar ruído antes de acordar o LLM.
+// SetSemanticGate conecta o gate semântico local (Vito Senso v5) para filtrar ruído antes de acordar o LLM.
 func (r *BotRunner) SetSemanticGate(g *SemanticNoiseGate) {
 	if r != nil {
 		r.semanticGate = g

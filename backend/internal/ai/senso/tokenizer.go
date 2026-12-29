@@ -1,4 +1,4 @@
-package minilaya
+package senso
 
 import (
 	"regexp"
@@ -8,7 +8,7 @@ import (
 
 var wordTokenRE = regexp.MustCompile(`r\$|\d+(?:[.,:/-]\d+)*|[a-záéíóúâêôãõçü0-9]+|[%?]`)
 
-// TokenizePTBR replica exatamente a tokenização subword determinística do pipeline Python M2.
+// TokenizePTBR executa a tokenização subword determinística para PT-BR.
 func TokenizePTBR(text string) []string {
 	lower := strings.ToLower(strings.TrimSpace(text))
 	if lower == "" {

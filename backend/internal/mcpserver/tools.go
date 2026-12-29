@@ -9,8 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/andrevmp/vito/backend/internal/ai/adkengine"
-	"github.com/andrevmp/vito/backend/internal/ai/minilaya"
+	"github.com/andrevmp/vito/backend/internal/ai/senso"
 	"github.com/andrevmp/vito/backend/internal/domain"
 )
 
@@ -31,7 +30,7 @@ func (s *Server) listToolDefinitions() []toolDef {
 	return []toolDef{
 		{Name: "vito_chat", Description: "Envia um turno real para o motor do Vito e retorna resposta, ui_blocks e turn_id (escopo: chat).", InputSchema: obj(map[string]any{"message": map[string]any{"type": "string"}, "thread_id": map[string]any{"type": "string"}, "channel": map[string]any{"type": "string"}, "effort_override": map[string]any{"type": "string"}}, "message")},
 		{Name: "vito_chat_history", Description: "Lê últimas mensagens de uma thread (escopo: chat).", InputSchema: obj(map[string]any{"thread_id": map[string]any{"type": "string"}, "limit": map[string]any{"type": "integer"}}, "thread_id")},
-		{Name: "vito_inspect_turn", Description: "Inspeciona telemetria completa de um turno: Mini-Laya v2, tools chamadas, latência e ui_blocks (escopo: inspect:ai).", InputSchema: obj(map[string]any{"turn_id": map[string]any{"type": "string"}}, "turn_id")},
+		{Name: "vito_inspect_turn", Description: "Inspeciona telemetria completa de um turno: Vito Senso v5, tools chamadas, latência e ui_blocks (escopo: inspect:ai).", InputSchema: obj(map[string]any{"turn_id": map[string]any{"type": "string"}}, "turn_id")},
 		{Name: "vito_list_pending_blocks", Description: "Lista UIBlocks pendentes (choice_prompt / action_proposal) (escopo: read).", InputSchema: obj(map[string]any{})},
 		{Name: "vito_respond_block", Description: "Responde um UIBlock pendente explicitamente (escopo: confirm:explicit).", InputSchema: obj(map[string]any{"block_id": map[string]any{"type": "string"}, "option_id": map[string]any{"type": "string"}, "decision": map[string]any{"type": "string"}}, "block_id")},
 		{Name: "vito_undo_action", Description: "Executa Undo idempotente de uma ação recente (escopo: write:reversible).", InputSchema: obj(map[string]any{"action_id": map[string]any{"type": "string"}}, "action_id")},
@@ -91,7 +90,6 @@ func (s *Server) callTool(ctx context.Context, tok *AuthTokenInfo, name string, 
 			ch = "app_mobile"
 		}
 		start := time.Now()
-		miniDec := minilaya.EvaluateTurn(s.cfg.MiniLaya, minilaya.TurnSignal{Text: args.Message, Channel: ch})
 		resp, err := s.cfg.Engine.Run(ctx, domain.UnifiedAssistantRequest{
 			UserID:         tok.UserID,
 			ThreadID:       args.ThreadID,
@@ -107,11 +105,10 @@ func (s *Server) callTool(ctx context.Context, tok *AuthTokenInfo, name string, 
 			turnID = uuid.NewString()
 		}
 		latency := time.Since(start).Milliseconds()
-		var sensoRaw minilaya.SensoDecision
-		if eng := adkengine.GetSensoEngine(); eng != nil && eng.Ready() {
-			sensoRaw = eng.Evaluate(args.Message, ch, minilaya.MultiTurnContext{})
+		var sensoDec senso.Decision
+		if s.cfg.Senso != nil && s.cfg.Senso.Ready() {
+			sensoDec = s.cfg.Senso.Evaluate(args.Message, ch, senso.MultiTurnContext{})
 		}
-		sensoV4 := minilaya.EvaluateSensoV4(miniDec, sensoRaw, args.Message)
 		s.recordTrace(TurnTrace{
 			TurnID:      turnID,
 			ThreadID:    resp.ThreadID,
@@ -120,10 +117,11 @@ func (s *Server) callTool(ctx context.Context, tok *AuthTokenInfo, name string, 
 			Message:     args.Message,
 			Reply:       resp.Reply,
 			LatencyMs:   latency,
-			SensoV4:     sensoV4,
-			ModelUsed:   resp.ModelUsed,
-			TokensIn:    resp.Telemetry.TokensIn,
-			TokensOut:   resp.Telemetry.TokensOut,
+			Senso:       sensoDec,
+			ModelUsed:      resp.ModelUsed,
+			TokensIn:       resp.Telemetry.TokensIn,
+			CachedTokensIn: resp.Telemetry.CachedTokensIn,
+			TokensOut:      resp.Telemetry.TokensOut,
 			ToolsCalled: resp.ToolCalls,
 			Cards:       resp.Cards,
 			CreatedAt:   time.Now().UTC().Format(time.RFC3339),
@@ -416,7 +414,7 @@ func getPromptContent(name string) map[string]any {
 	var text string
 	switch name {
 	case "test_chat_intelligence":
-		text = "Use vito_chat para testar frases vagas, gírias PT-BR e pedidos sensíveis, e depois chame vito_inspect_turn em cada turn_id para auditar Mini-Laya v2, ui_blocks e latência."
+		text = "Use vito_chat para testar frases vagas, gírias PT-BR e pedidos sensíveis, e depois chame vito_inspect_turn em cada turn_id para auditar Vito Senso v5, ui_blocks e latência."
 	case "daily_briefing":
 		text = "Consulte vito_agenda_list, vito_tasks_list, vito_feed_list e vito_finance_summary e monte um resumo objetivo do dia em PT-BR."
 	case "audit_turn":

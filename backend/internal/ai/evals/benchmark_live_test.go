@@ -14,7 +14,7 @@ import (
 
 	"github.com/andrevmp/vito/backend/internal/ai"
 	"github.com/andrevmp/vito/backend/internal/ai/adkengine"
-	"github.com/andrevmp/vito/backend/internal/ai/minilaya"
+	"github.com/andrevmp/vito/backend/internal/ai/senso"
 	"github.com/andrevmp/vito/backend/internal/domain"
 	"github.com/andrevmp/vito/backend/internal/platform/config"
 	"github.com/andrevmp/vito/backend/internal/platform/database"
@@ -73,11 +73,11 @@ func TestMLY11_LiveABIntelligenceComparison(t *testing.T) {
 		t.Fatalf("falha ao inicializar provedor %s: %v", provider, err)
 	}
 
-	binPath := filepath.Join("..", "..", "..", "configs", "models", "vito_minilaya.bin")
-	mlyEng, _ := minilaya.LoadOrNoop(binPath)
+	binPath := filepath.Join("..", "..", "..", "configs", "models", "vito_senso_v5.bin")
+	sensoEng, _ := senso.LoadOrNoop(binPath)
 
 	repA, fpA := runLiveProfile(ctx, t, "legacy_"+provider, modelA, llmA, nil, sample)
-	repB, fpB := runLiveProfile(ctx, t, "plan16_dual_process", modelB, llmB, mlyEng, sample)
+	repB, fpB := runLiveProfile(ctx, t, "plan16_dual_process", modelB, llmB, sensoEng, sample)
 
 	md := RenderBenchmarkMarkdown([]ModelBenchmarkReport{repA, repB})
 	t.Logf("\nProvedor: %s | Fast-Path 0-LLM: A=%d/%d B=%d/%d\n%s\nDelta Plano 16 vs Legado: %+.2f pontos",
@@ -150,7 +150,7 @@ func runLiveProfile(
 	mode string,
 	modelName string,
 	llm model.LLM,
-	mlyEng minilaya.DecisionEngine,
+	sensoEng senso.DecisionEngine,
 	cases []PTBRPromptCase,
 ) (ModelBenchmarkReport, int) {
 	t.Helper()
@@ -175,7 +175,7 @@ func runLiveProfile(
 		ScopeGuard:       service.NewMemoryScopeGuard(),
 		ConfirmationGate: service.NewConfirmationGateService(db),
 		ConvRepo:         repository.NewConversationStoreRepository(db),
-		MiniLaya:         mlyEng,
+		Senso:            sensoEng,
 	})
 	if err != nil {
 		t.Fatalf("facade %s: %v", mode, err)
@@ -202,7 +202,7 @@ func runLiveProfile(
 		if runErr != nil || resp == nil {
 			continue
 		}
-		if resp.ModelUsed == "senso-v4-fastpath" {
+		if resp.ModelUsed == "senso-v5-fastpath" {
 			fastPathHits++
 		}
 
