@@ -16,6 +16,8 @@ export interface VitoMascotProps {
   skin?: MascotSkin;
   isNotification?: boolean;
   interactiveParts?: boolean;
+  shy?: boolean;
+  peek?: boolean;
   cycleOnTap?: boolean;
   darkStage?: boolean;
   className?: string;
@@ -31,6 +33,8 @@ export const VitoMascot: React.FC<VitoMascotProps> = ({
   skin,
   isNotification = false,
   interactiveParts = false,
+  shy = false,
+  peek = false,
   cycleOnTap = false,
   darkStage,
   className = '',
@@ -70,6 +74,8 @@ export const VitoMascot: React.FC<VitoMascotProps> = ({
         darkStage={darkStage}
         isNotification={isNotification}
         interactiveParts={interactiveParts}
+        shy={shy}
+        peek={peek}
       />
     </div>
   );

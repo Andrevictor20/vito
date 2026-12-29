@@ -1,45 +1,45 @@
 :root {
-  /* Camada semântica canônica — DS v6 Light */
-  --bg-canvas: #efefef;
+  /* Camada semântica canônica — Protótipo Light Minimal */
+  --bg-canvas: #fbfbfc;
   --bg-surface: #ffffff;
   --bg-surface-alt: #f4f4f5;
   --bg-surface-hover: #eeeef0;
   --text-primary: #111113;
   --text-secondary: #55555c;
   --text-muted: #6e6e76;
-  --border-hairline: #dcdce0;
+  --border-hairline: #dedee2;
   --accent-primary: #111113;
   --on-accent-primary: #ffffff;
-  --outline: #76767e;
+  --outline: #6e6e76;
 
-  /* Acentos harmônicos — DS v6 Light */
-  --emerald: #0aa55c;
-  --emerald-bg: #e3f6ec;
+  /* Acentos semânticos — Protótipo Vito */
+  --emerald: #0b7a43;
+  --emerald-bg: #d9f2e3;
   --emerald-fg: #065f46;
 
-  --sky: #0a7cff;
-  --sky-bg: #e6f1ff;
+  --sky: #1d6fe0;
+  --sky-bg: #e1edfd;
   --sky-fg: #075985;
 
-  --coral: #ff2d46;
-  --coral-bg: #ffe8ec;
+  --coral: #c2185b;
+  --coral-bg: #fce4ee;
   --coral-fg: #9f1239;
 
-  --amber: #d98a00;
-  --amber-bg: #fff2d6;
+  --amber: #a85e00;
+  --amber-bg: #fdebd0;
   --amber-fg: #92400e;
 
-  --mint: #0aa5b5;
-  --mint-bg: #dff4f6;
+  --mint: #0e7490;
+  --mint-bg: #d9f0f7;
   --mint-fg: #115e59;
 
-  --orange-accent: #f08300;
-  --orange-accent-bg: #fff0d9;
+  --orange-accent: #c62828;
+  --orange-accent-bg: #fde8e8;
   --orange-accent-fg: #9a3412;
 
-  --violet: #ff2fa0;
-  --violet-bg: #ffe6f4;
-  --violet-fg: #831843;
+  --violet: #6d28d9;
+  --violet-bg: #ece4fb;
+  --violet-fg: #4c1d95;
 
   /* Aliases de compatibilidade para CSS existente */
   --page: var(--bg-canvas);
@@ -91,9 +91,10 @@
   --radius-pill: 999px;
   --density-scale: 1;
 
-  /* Sombras e movimento */
-  --shadow: 0 4px 24px rgba(0, 0, 0, 0.08), 0 0 0 1px rgba(0, 0, 0, 0.035);
-  --shadow-floating: 0 10px 32px rgba(0, 0, 0, 0.11), 0 2px 6px rgba(0, 0, 0, 0.05);
+  /* Sombras e movimento do protótipo */
+  --shadow: 0 2px 6px rgba(17, 17, 19, 0.05), 0 24px 48px -24px rgba(17, 17, 19, 0.28);
+  --shadow-sm: 0 1px 2px rgba(17, 17, 19, 0.06), 0 10px 24px -14px rgba(17, 17, 19, 0.25);
+  --shadow-floating: 0 2px 6px rgba(17, 17, 19, 0.08), 0 36px 72px -32px rgba(17, 17, 19, 0.42);
   --dur-1: 150ms;
   --dur-2: 220ms;
   --dur-3: 300ms;
@@ -102,9 +103,12 @@
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
   --ease-out: cubic-bezier(0, 0, 0.2, 1);
   --ease-q: cubic-bezier(0.22, 1, 0.36, 1);
+  --spring-snappy: cubic-bezier(0.22, 1.18, 0.32, 1);
+  --spring-suave: cubic-bezier(0.24, 1.06, 0.32, 1);
+  --spring-pop: cubic-bezier(0.2, 1.42, 0.32, 1);
 
   /* Tipografia */
-  --font-sans: 'Geist', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'Geist Mono', ui-monospace, Menlo, monospace;
 }
 

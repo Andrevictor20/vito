@@ -73,45 +73,38 @@ export const RoutinesView: React.FC<RoutinesViewProps> = ({ onOpenChatWithPrompt
   const subtitle = getBotsHeaderSubtitle(bots);
 
   return (
-    <div className="h-full flex flex-col bg-[var(--page)]/20">
-      {/* Cabeçalho */}
-      <header className="px-6 py-4 border-b border-[var(--line)] bg-[var(--bg)] flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-extrabold text-[var(--ink)] tracking-tight">Rotinas</h1>
-          <p className="text-xs font-medium text-[var(--muted)] mt-0.5">{subtitle}</p>
-        </div>
-
-        <div className="flex items-center gap-3">
-          {/* Segmento 2 abas: Minhas rotinas · Catálogo */}
-          <div className="inline-flex rounded-xl bg-[var(--surf)] p-1 border border-[var(--line)]">
-            <button
-              type="button"
-              onClick={() => setMainTab('mine')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${
-                mainTab === 'mine'
-                  ? 'bg-[var(--bg)] text-[var(--ink)] shadow-2xs'
-                  : 'text-[var(--muted)] hover:text-[var(--ink)]'
-              }`}
-            >
-              Minhas rotinas ({bots.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setMainTab('catalog')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${
-                mainTab === 'catalog'
-                  ? 'bg-[var(--bg)] text-[var(--ink)] shadow-2xs'
-                  : 'text-[var(--muted)] hover:text-[var(--ink)]'
-              }`}
-            >
-              Catálogo
-            </button>
+    <div className="h-full flex flex-col bg-[var(--bg-surface)]">
+      {/* Subbar protótipo: tabs segmentadas + ação */}
+      <header className="px-6 lg:px-8 pt-5 pb-3 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] shrink-0">
+        <div className="max-w-[1120px] mx-auto flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="vito-seg-tabs" role="tablist" aria-label="Rotinas">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mainTab === 'mine'}
+                onClick={() => setMainTab('mine')}
+                className={mainTab === 'mine' ? 'on' : ''}
+              >
+                Minhas rotinas ({bots.length})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mainTab === 'catalog'}
+                onClick={() => setMainTab('catalog')}
+                className={mainTab === 'catalog' ? 'on' : ''}
+              >
+                Catálogo
+              </button>
+            </div>
+            <p className="text-xs font-medium text-[var(--text-muted)]">{subtitle}</p>
           </div>
 
           <button
             type="button"
             onClick={() => setShowNewBotSheet(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--ink)] text-[var(--bg)] text-xs font-bold hover:opacity-90 transition-opacity"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--text-primary)] text-[var(--on-accent-primary)] text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
           >
             <Sparkles size={14} />
             Nova rotina

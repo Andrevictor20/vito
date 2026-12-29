@@ -112,40 +112,64 @@ export const SettingsView: React.FC = () => {
   ];
 
   return (
-    <div className="flex-1 h-full flex min-h-0 bg-[var(--bg)] text-[var(--ink)] overflow-hidden select-none">
-      <aside className="w-[260px] shrink-0 border-r border-[var(--border-hairline)] overflow-y-auto p-3.5 space-y-1.5 bg-[var(--bg)]">
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const active = activeTab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setActiveTab(item.id)}
-              className={`w-full flex items-center gap-3 p-3 rounded-2xl text-left transition-[color,background-color,border-color,opacity] ${
-                active
-                  ? 'bg-[var(--surf)] border border-[var(--ink)]'
-                  : 'border border-transparent hover:bg-[var(--surf)] text-[var(--muted)] hover:text-[var(--ink)]'
-              }`}
-            >
-              <div
-                className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                  active ? 'bg-[var(--ink)] text-[var(--bg)]' : 'bg-[var(--surf)] text-[var(--muted)]'
+    <div className="flex-1 h-full flex min-h-0 bg-[var(--bg-surface)] text-[var(--text-primary)] overflow-hidden select-none">
+      <aside className="w-[252px] shrink-0 border-r border-[var(--border-hairline)] flex flex-col justify-between p-4 bg-[var(--bg-canvas)]/70">
+        <div className="space-y-1 overflow-y-auto pr-1">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveTab(item.id)}
+                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-[13px] text-left transition-[color,background-color,transform] duration-150 cursor-pointer ${
+                  active
+                    ? 'bg-[var(--text-primary)] text-[var(--on-accent-primary)] shadow-2xs'
+                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                <Icon size={17} />
-              </div>
-              <div className="flex-1 min-w-0">
-                <b className={`text-sm block truncate ${active ? 'text-[var(--ink)]' : ''}`}>{item.label}</b>
-                <span className="text-[11px] text-[var(--muted)] block truncate">{item.desc}</span>
-              </div>
-            </button>
-          );
-        })}
+                <div
+                  className={`w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0 ${
+                    active
+                      ? 'bg-white/15 text-[var(--on-accent-primary)]'
+                      : 'bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--text-muted)]'
+                  }`}
+                >
+                  <Icon size={16} />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <b className={`text-[13px] font-semibold block truncate ${active ? 'text-[var(--on-accent-primary)]' : ''}`}>
+                    {item.label}
+                  </b>
+                  <span
+                    className={`text-[11px] block truncate ${
+                      active ? 'text-[var(--on-accent-primary)]/75' : 'text-[var(--text-muted)]'
+                    }`}
+                  >
+                    {item.desc}
+                  </span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="pt-3 mt-3 border-t border-[var(--border-hairline)] space-y-2 shrink-0">
+          <button
+            type="button"
+            id="voce-logout-btn"
+            onClick={logout}
+            className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-[12px] border border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C] hover:bg-[#FEE2E2] text-xs font-semibold transition-colors cursor-pointer"
+          >
+            <LogOut size={15} />
+            <span>Encerrar sessão</span>
+          </button>
+        </div>
       </aside>
 
-      <div className="flex-1 overflow-y-auto p-6 md:p-8 bg-[var(--surf)]">
-        <div className="max-w-3xl space-y-6">
+      <div className="flex-1 overflow-y-auto px-6 lg:px-10 py-7 bg-[var(--bg-surface)]">
+        <div className="max-w-[780px] space-y-6">
           {activeTab === 'meu-vito' && (
             <SettingsMyVitoTab
               userName={user?.name}

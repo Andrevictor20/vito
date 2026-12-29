@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Download, Plus } from 'lucide-react';
 import { api } from '@/services/api';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/Tabs';
+import { Tabs, TabsContent } from '@/components/ui/Tabs';
 import { FinanceOverviewTab } from './FinanceOverviewTab';
 import { FinanceCardsTab } from './FinanceCardsTab';
 import { FinanceStatementTab } from './FinanceStatementTab';
@@ -88,43 +88,58 @@ export const FinanceView: React.FC = () => {
   };
 
   return (
-    <div className="flex-1 overflow-y-auto p-6 bg-[var(--bg)] text-[var(--ink)] space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">Finanças</h1>
-          <p className="text-sm text-[var(--text-secondary)]">
-            {summary?.connected_institutions_count ?? 0} instituição(ões) conectada(s) · Open Finance BYOK
-          </p>
+    <div className="flex-1 overflow-y-auto px-6 lg:px-8 py-5 bg-[var(--bg-surface)] text-[var(--text-primary)]">
+      <div className="max-w-[1120px] mx-auto space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border-hairline)]">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="vito-seg-tabs" role="tablist" aria-label="Seções de Finanças">
+              {(
+                [
+                  { id: 'geral', label: 'Geral' },
+                  { id: 'cartoes', label: 'Cartões' },
+                  { id: 'extrato', label: 'Extrato' },
+                  { id: 'metas', label: 'Metas' },
+                  { id: 'bancos', label: 'Bancos' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={activeTab === tab.id ? 'on' : ''}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+            <span className="text-xs font-medium text-[var(--text-muted)]">
+              {summary?.connected_institutions_count ?? 0} instituição(ões) · Open Finance BYOK
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="px-3.5 py-2 rounded-full border border-[var(--border-hairline)] text-xs font-semibold flex items-center gap-1.5 hover:bg-[var(--bg-surface-alt)] transition-colors cursor-pointer"
+            >
+              <Download size={14} /> Exportar CSV
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('metas');
+                setShowNewLimit((v) => (activeTab === 'metas' ? !v : true));
+              }}
+              className="px-4 py-2 rounded-full bg-[var(--emerald)] text-white text-xs font-semibold flex items-center gap-1.5 hover:opacity-90 transition-opacity cursor-pointer"
+            >
+              <Plus size={14} /> Novo limite
+            </button>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            className="px-3 py-2 rounded-xl border border-[var(--border-hairline)] text-xs font-medium flex items-center gap-1.5 hover:bg-[var(--bg-surface-alt)] transition-colors"
-          >
-            <Download size={14} /> Exportar CSV
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('metas');
-              setShowNewLimit((v) => (activeTab === 'metas' ? !v : true));
-            }}
-            className="px-3.5 py-2 rounded-xl bg-[var(--fin)] text-[var(--bg-surface)] text-xs font-semibold flex items-center gap-1.5 hover:opacity-90 transition-opacity"
-          >
-            <Plus size={14} /> Novo limite
-          </button>
-        </div>
-      </div>
 
-      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as FinanceTab)} className="space-y-4">
-        <TabsList aria-label="Seções de Finanças" className="flex-wrap h-auto">
-          <TabsTrigger value="geral">Geral</TabsTrigger>
-          <TabsTrigger value="cartoes">Cartões</TabsTrigger>
-          <TabsTrigger value="extrato">Extrato</TabsTrigger>
-          <TabsTrigger value="metas">Metas</TabsTrigger>
-          <TabsTrigger value="bancos">Bancos</TabsTrigger>
-        </TabsList>
+        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as FinanceTab)} className="space-y-4">
 
         <TabsContent value="geral">
           <FinanceOverviewTab summary={summary} transactions={transactions} />
@@ -173,6 +188,7 @@ export const FinanceView: React.FC = () => {
           <FinanceBanksTab summary={summary} />
         </TabsContent>
       </Tabs>
+      </div>
     </div>
   );
 };

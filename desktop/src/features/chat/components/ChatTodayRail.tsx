@@ -78,21 +78,21 @@ export const ChatTodayRail: React.FC<ChatTodayRailProps> = ({
   return (
     <aside
       aria-label="Para hoje"
-      className="w-[280px] hidden xl:flex flex-col h-full shrink-0 border-l border-[var(--line)] bg-[var(--bg)]/80 select-none"
+      className="w-[296px] hidden xl:flex flex-col h-full shrink-0 border-l border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 select-none"
     >
-      <div className="h-16 px-4 border-b border-[var(--line)] flex items-center justify-between shrink-0">
-        <div>
-          <h2 className="text-[14px] font-semibold text-[var(--ink)] leading-tight">
+      <div className="h-12 px-4 border-b border-[var(--border-hairline)] flex items-center justify-between shrink-0">
+        <div className="flex items-baseline gap-2 min-w-0">
+          <h2 className="text-[13px] font-bold tracking-[-0.01em] text-[var(--text-primary)] leading-tight">
             Para hoje
           </h2>
-          <p className="text-[11px] text-[var(--ink-3)] capitalize leading-tight mt-0.5">
+          <p className="text-[11px] text-[var(--text-muted)] capitalize leading-tight truncate">
             {todayLabel}
           </p>
         </div>
         <button
           type="button"
           onClick={() => onNavigateTab?.('plans')}
-          className="v5-press inline-flex items-center gap-0.5 text-[11px] font-medium text-[var(--ink-2)] hover:text-[var(--ink)] px-2 py-1 rounded-lg hover:bg-[var(--bg-soft)] transition-colors"
+          className="v5-press inline-flex items-center gap-0.5 text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] px-2 py-1 rounded-lg hover:bg-[var(--bg-surface)] transition-colors"
         >
           Planos
           <ChevronRight size={13} />

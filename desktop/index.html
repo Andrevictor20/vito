@@ -7,17 +7,16 @@
     <title>Vito — Assistente Executivo com Inteligência Artificial</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
     <script>
       (function () {
         try {
           var saved = localStorage.getItem('@vito_theme_mode');
-          var mode = (saved === 'light' || saved === 'dark' || saved === 'system') ? saved : 'system';
-          var isDark = mode === 'dark' || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var isDark = saved === 'dark';
           var root = document.documentElement;
           root.classList.add(isDark ? 'dark' : 'light');
           root.classList.remove(isDark ? 'light' : 'dark');
-          root.setAttribute('data-theme', isDark ? 'dark' : 'light');
+          root.dataset.theme = isDark ? 'dark' : 'light';
           root.style.colorScheme = isDark ? 'dark' : 'light';
         } catch (e) {}
       })();

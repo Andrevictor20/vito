@@ -113,30 +113,33 @@ const PlansShellPage: React.FC = () => {
   };
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
-      <div className="px-6 py-2.5 border-b border-[var(--border-hairline)] flex items-center gap-4 shrink-0">
-        <div className="inline-flex rounded-full bg-[var(--bg-surface-alt)] border border-[var(--border-hairline)] p-0.5 gap-0.5">
-          {(
-            [
-              { id: 'dia', label: 'Dia' },
-              { id: 'tarefas', label: 'Tarefas' },
-              { id: 'booking', label: 'Booking' },
-              { id: 'resumos', label: 'Resumos' },
-            ] as const
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setTab(tab.id)}
-              className={`px-3.5 py-1 rounded-full text-xs font-medium ${
-                activeTab === tab.id
-                  ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xs'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+    <div className="flex-1 flex flex-col min-h-0 overflow-hidden bg-[var(--bg-surface)]">
+      <div className="px-6 lg:px-8 pt-5 pb-3 border-b border-[var(--border-hairline)] shrink-0">
+        <div className="max-w-[1120px] mx-auto flex flex-wrap items-center justify-between gap-4">
+          <div className="vito-seg-tabs" role="tablist" aria-label="Planos">
+            {(
+              [
+                { id: 'dia', label: 'Dia' },
+                { id: 'tarefas', label: 'Tarefas' },
+                { id: 'booking', label: 'Booking' },
+                { id: 'resumos', label: 'Resumos' },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === tab.id}
+                onClick={() => setTab(tab.id)}
+                className={activeTab === tab.id ? 'on' : ''}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+          <span className="text-xs font-medium text-[var(--text-muted)]">
+            Agenda, tarefas, agendamentos e resumos
+          </span>
         </div>
       </div>
 

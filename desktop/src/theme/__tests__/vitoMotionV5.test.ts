@@ -59,6 +59,10 @@ describe('Design System v5 & vito-motion (Desktop)', () => {
       path.join(desktopSrc, 'app/shell/AppSidebar.tsx'),
       'utf8'
     );
+    const sidebarFooterSrc = fs.readFileSync(
+      path.join(desktopSrc, 'app/shell/SidebarFooter.tsx'),
+      'utf8'
+    );
     const chatInputSrc = fs.readFileSync(
       path.join(desktopSrc, 'features/chat/components/ChatInputDock.tsx'),
       'utf8'
@@ -69,12 +73,18 @@ describe('Design System v5 & vito-motion (Desktop)', () => {
     );
     const indexCss = fs.readFileSync(path.join(desktopSrc, 'styles/globals.css'), 'utf8');
 
+    const layoutSrc = fs.readFileSync(
+      path.join(desktopSrc, 'app/shell/DesktopLayout.tsx'),
+      'utf8'
+    );
+
     expect(sidebarSrc).toContain("label: 'Vito'");
     expect(sidebarSrc).toContain("label: 'Planos'");
     expect(sidebarSrc).toContain("label: 'Finanças'");
     expect(sidebarSrc).toContain("label: 'Rotinas'");
     expect(sidebarSrc).not.toContain("label: 'Bots'");
-    expect(sidebarSrc).toContain('triggerCircularThemeReveal');
+    expect(sidebarFooterSrc).toContain('triggerCircularThemeReveal');
+    expect(sidebarFooterSrc).toContain('Encerrar sessão');
 
     expect(chatInputSrc).not.toContain('Foco em');
     expect(chatInputSrc).toContain('c-attach');
@@ -83,9 +93,9 @@ describe('Design System v5 & vito-motion (Desktop)', () => {
     expect(chatInputSrc).toContain('c-send');
     expect(chatInputSrc).toContain('c-voice');
 
-    expect(chatViewSrc).toContain('c-notifs');
-    expect(chatViewSrc).toContain('c-new');
-    expect(chatViewSrc).toContain('data-go-perfil');
+    expect(layoutSrc).toContain('c-notifs');
+    expect(layoutSrc).toContain('c-new');
+    expect(layoutSrc).toContain('data-go-perfil');
     expect(chatViewSrc).toContain('chero-rig');
 
     expect(indexCss).toContain('.vfab { display: none !important; }');

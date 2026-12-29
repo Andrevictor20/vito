@@ -45,17 +45,57 @@ const CATEGORY_ORDER = [
   'Design, Vendas & Dev',
 ];
 
-const AppLogo: React.FC<{ item: DesktopIntegrationRow; size?: number }> = ({ item, size = 18 }) => {
+const LOCAL_SVG_ICONS: Array<[string[], string]> = [
+  [['whatsapp', 'wa'], 'whatsapp'],
+  [['telegram'], 'telegram'],
+  [['slack'], 'slack'],
+  [['teams'], 'teams'],
+  [['outlook'], 'outlook'],
+  [['linkedin'], 'linkedin'],
+  [['google_meet', 'google meet', 'gmeet'], 'google-meet'],
+  [['zoom'], 'zoom'],
+  [['fathom'], 'fathom'],
+  [['cal.com', 'calcom'], 'calcom'],
+  [['google_tasks', 'google tasks'], 'google-tasks'],
+  [['todoist'], 'todoist'],
+  [['trello'], 'trello'],
+  [['notion'], 'notion'],
+  [['linear'], 'linear'],
+  [['attio'], 'attio'],
+  [['onedrive'], 'onedrive'],
+  [['figma'], 'figma'],
+  [['miro'], 'miro'],
+  [['github'], 'github'],
+  [['gitlab'], 'gitlab'],
+  [['sentry'], 'sentry'],
+  [['stripe'], 'stripe'],
+  [['supabase'], 'supabase'],
+];
+
+const resolveLocalIconUrl = (item: DesktopIntegrationRow): string | null => {
+  const key = `${item.id} ${item.name}`.toLowerCase();
+  for (const [tokens, slug] of LOCAL_SVG_ICONS) {
+    if (tokens.some((tok) => key === tok || key.includes(tok))) {
+      const base = (import.meta as { env?: Record<string, string> }).env?.BASE_URL || '/app/';
+      return `${base.replace(/\/$/, '')}/icons/${slug}.svg`;
+    }
+  }
+  return null;
+};
+
+const AppLogo: React.FC<{ item: DesktopIntegrationRow; size?: number }> = ({ item, size = 22 }) => {
   const [failed, setFailed] = useState(false);
-  const iconSize = Math.max(12, size - 2);
-  if (item.logo && !failed) {
+  const iconSize = Math.max(14, size - 2);
+  const localSrc = resolveLocalIconUrl(item);
+  const src = localSrc || (!failed && item.logo ? item.logo : null);
+  if (src && !failed) {
     return (
       <img
-        src={item.logo}
+        src={src}
         alt={item.name}
         onError={() => setFailed(true)}
         style={{ width: size, height: size }}
-        className="rounded object-contain shrink-0"
+        className="rounded-md object-contain shrink-0"
       />
     );
   }
@@ -64,16 +104,16 @@ const AppLogo: React.FC<{ item: DesktopIntegrationRow; size?: number }> = ({ ite
     return <MessageCircle size={iconSize} className="text-[var(--emerald)] shrink-0" />;
   }
   if (key.includes('gmail') || key.includes('mail') || key.includes('e-mail')) {
-    return <Mail size={iconSize} className="text-[var(--emerald)] shrink-0" />;
+    return <Mail size={iconSize} className="text-[var(--coral)] shrink-0" />;
   }
   if (key.includes('gcal') || key.includes('calendar') || key.includes('agenda')) {
-    return <Calendar size={iconSize} className="text-[var(--emerald)] shrink-0" />;
+    return <Calendar size={iconSize} className="text-[var(--sky)] shrink-0" />;
   }
   if (key.includes('drive') || key.includes('arquiv') || key.includes('dropbox') || key.includes('onedrive')) {
-    return <FolderOpen size={iconSize} className="text-[var(--emerald)] shrink-0" />;
+    return <FolderOpen size={iconSize} className="text-[var(--sky)] shrink-0" />;
   }
   if (key.includes('github') || key.includes('gitlab') || key.includes('linear') || key.includes('dev')) {
-    return <Code2 size={iconSize} className="text-[var(--emerald)] shrink-0" />;
+    return <Code2 size={iconSize} className="text-[var(--text-primary)] shrink-0" />;
   }
   if (item.provider || item.composio) {
     return <Link2 size={iconSize} className="text-[var(--text-secondary)] shrink-0" />;
@@ -119,17 +159,17 @@ export const IntegrationsDirectoryDesktop: React.FC<IntegrationsDirectoryDesktop
   const renderCard = (it: DesktopIntegrationRow) => (
     <div
       key={it.id}
-      className="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] flex flex-col gap-2 transition-[color,background-color,transform] duration-200 motion-reduce:transition-none"
+      className="vito-card !p-4 flex flex-col gap-2.5 transition-[color,background-color,transform] duration-200 motion-reduce:transition-none hover:-translate-y-0.5"
     >
       <div className="flex items-center justify-between gap-2">
-        <div className="w-8 h-8 rounded-xl bg-[var(--bg-surface-alt)] border border-[var(--border-hairline)] flex items-center justify-center shrink-0">
-          <AppLogo item={it} size={18} />
+        <div className="w-11 h-11 rounded-[12px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] flex items-center justify-center shrink-0">
+          <AppLogo item={it} size={22} />
         </div>
         {renderAction(it)}
       </div>
       <div className="min-w-0">
-        <b className="text-sm text-[var(--text-primary)] block truncate">{it.name}</b>
-        <span className="text-xs text-[var(--text-secondary)] line-clamp-2">{it.desc}</span>
+        <b className="text-[13.5px] font-semibold text-[var(--text-primary)] block truncate">{it.name}</b>
+        <span className="text-xs text-[var(--text-secondary)] line-clamp-2 leading-relaxed">{it.desc}</span>
       </div>
     </div>
   );

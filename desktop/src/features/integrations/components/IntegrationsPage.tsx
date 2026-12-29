@@ -39,13 +39,15 @@ export const IntegrationsPage: React.FC = () => {
   }, [loadAll]);
 
   return (
-    <div className="flex-1 overflow-y-auto p-6">
-      <div className="max-w-4xl mx-auto space-y-5">
-        <div>
-          <h1 className="text-lg font-semibold text-[var(--text-primary)]">Integrações</h1>
-          <p className="text-xs text-[var(--text-secondary)]">
-            Conecte canais, calendários, serviços externos e servidores MCP.
+    <div className="flex-1 overflow-y-auto px-6 lg:px-8 py-6 bg-[var(--bg-surface)]">
+      <div className="max-w-[1120px] mx-auto space-y-5">
+        <div className="pb-3 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs font-medium text-[var(--text-muted)]">
+            Conecte canais, calendários, arquivos, serviços externos e servidores MCP.
           </p>
+          <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[var(--text-secondary)]">
+            Permissões granulares por app
+          </span>
         </div>
 
         {loading ? (

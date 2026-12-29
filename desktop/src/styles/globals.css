@@ -1,5 +1,7 @@
-@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=Geist+Mono:wght@400;500;600&display=swap');
 @import './tokens.css';
+@import './prototype-login.css';
+@import './prototype-theme.css';
 
 @tailwind base;
 @tailwind components;

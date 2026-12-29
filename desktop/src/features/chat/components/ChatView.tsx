@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, PanelLeft, PanelLeftClose, Plus } from 'lucide-react';
+import { History } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { useUIStore } from '@/store/uiStore';
 import { useAiProviders, useChat } from '@/hooks';
 import type { AiReasoningEffort, ChatMessage, ConversationSession } from '@/types';
 import {
@@ -9,7 +10,6 @@ import {
   mergeDesktopSessionMessages,
   saveDesktopSessionMessages,
 } from '@/utils/chatCardExtractors';
-import { getInitials } from '@/utils/userInitials';
 import { handleAssistantSideEffects } from '@/hooks/chatMessageEffects';
 import { getResolvedModelDisplay, resolveModelRef } from '@/features/settings/components/ai/aiProvidersCatalog';
 import { ModelPickerModal } from '@/features/settings/components/ai/ModelPickerModal';
@@ -46,6 +46,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ initialPrompt, initialBotId,
     togglePinConversation,
   } = useChat({ currentUserId: user?.id });
 
+  const todayRailOpen = useUIStore((s) => s.todayRailOpen);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(false);
@@ -55,7 +56,6 @@ export const ChatView: React.FC<ChatViewProps> = ({ initialPrompt, initialBotId,
   const [threadEffortPref, setThreadEffortPref] = useState<AiReasoningEffort>('auto');
   const [modelToast, setModelToast] = useState('');
   const [heroIndex, setHeroIndex] = useState(0);
-  const [unreadCount] = useState(0);
   const activeBotIdRef = useRef<string | undefined>(initialBotId);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -238,19 +238,30 @@ export const ChatView: React.FC<ChatViewProps> = ({ initialPrompt, initialBotId,
     handleAssistantSideEffects(res);
   };
 
-  const handleStartNewChat = () => {
+  const handleStartNewChat = useCallback(() => {
     activeBotIdRef.current = undefined;
     setActiveSessionId('');
     setMessages([]);
     setThreadModelPref(null);
     setThreadEffortPref(preferences.default_effort);
-  };
+  }, [preferences.default_effort, setActiveSessionId]);
 
-  const initials = getInitials(user?.name);
+  useEffect(() => {
+    const onNew = () => handleStartNewChat();
+    window.addEventListener('vito:new-chat', onNew);
+    return () => window.removeEventListener('vito:new-chat', onNew);
+  }, [handleStartNewChat]);
+
+  const firstName = (user?.name || 'você').trim().split(/\s+/)[0].toLowerCase();
+  const todaySummary = new Intl.DateTimeFormat('pt-BR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  }).format(new Date());
   const currentHeroState = loading ? 'thinking' : HERO_STATES[heroIndex];
 
   return (
-    <div className="flex-1 h-screen flex bg-[var(--bg)] text-[var(--ink)] overflow-hidden select-none">
+    <div className="flex-1 h-full flex bg-[var(--bg-surface)] text-[var(--ink)] overflow-hidden select-none">
       {historyOpen && (
         <ChatHistoryPanel
           conversations={conversations}
@@ -263,96 +274,46 @@ export const ChatView: React.FC<ChatViewProps> = ({ initialPrompt, initialBotId,
       )}
 
       <div className="flex-1 flex flex-col h-full overflow-hidden relative min-w-0">
-        {/* Header v5 "Conversas": Menu, Sino #c-notifs, + #c-new, Avatar AV */}
-        <header className="sbar h-16 px-6 border-b border-[var(--line)] flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3">
-            <button
-              id="c-menu"
-              type="button"
-              onClick={() => setHistoryOpen((prev) => !prev)}
-              className="v5-press w-11 h-11 rounded-full bg-[var(--bg)] border border-[var(--line)] shadow-[var(--shadow)] flex items-center justify-center text-[var(--ink)]"
-              title={historyOpen ? 'Ocultar histórico' : 'Conversas'}
-              aria-label="Conversas"
-            >
-              {historyOpen ? <PanelLeftClose size={18} /> : <PanelLeft size={18} />}
-            </button>
-            <h1 className="text-[17px] font-medium tracking-tight text-[var(--ink)]">
-              Conversas
-            </h1>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              id="c-notifs"
-              type="button"
-              onClick={() => {
-                window.dispatchEvent(new CustomEvent('vito:open-notifications'));
-                onNavigateTab?.('notifications');
-              }}
-              className="v5-press relative w-11 h-11 rounded-full bg-[var(--bg)] border border-[var(--line)] shadow-[var(--shadow)] flex items-center justify-center text-[var(--ink)]"
-              aria-label="Notificações"
-              title="Notificações"
-            >
-              <Bell size={18} />
-              {unreadCount > 0 && (
-                <span
-                  id="c-notifs-n"
-                  className="absolute top-2.5 right-2.5 w-2.5 h-2.5 rounded-full bg-[var(--red)] border-2 border-[var(--bg)]"
-                />
-              )}
-            </button>
-
-            <button
-              id="c-new"
-              type="button"
-              onClick={handleStartNewChat}
-              className="v5-press w-11 h-11 rounded-full bg-[var(--bg)] border border-[var(--line)] shadow-[var(--shadow)] flex items-center justify-center text-[var(--ink)]"
-              aria-label="Nova conversa"
-              title="Nova conversa"
-            >
-              <Plus size={18} />
-            </button>
-
-            <button
-              type="button"
-              data-go-perfil
-              onClick={() => {
-                window.dispatchEvent(new CustomEvent('vito:open-profile'));
-                onNavigateTab?.('settings');
-              }}
-              className="v5-press w-11 h-11 rounded-full bg-[var(--ink)] text-[var(--bg)] border border-[var(--line)] text-[13px] font-semibold flex items-center justify-center tracking-tight"
-              aria-label="Perfil e configurações"
-              title="Perfil"
-            >
-              {initials}
-            </button>
-          </div>
-        </header>
-
         <div className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-6 scroll-smooth flex flex-col">
           {messages.length === 0 ? (
-            <div className="max-w-3xl mx-auto my-auto w-full flex flex-col items-center justify-center text-center space-y-4 py-4 vito-hero-in">
-              <button
-                id="chero-rig"
-                type="button"
-                onClick={() => setHeroIndex((prev) => (prev + 1) % HERO_STATES.length)}
-                className="v5-press p-2 rounded-[26px] focus-visible:outline-2 focus-visible:outline-[var(--blue)]"
-                aria-label="Interagir com o mascote Vito"
-              >
-                {React.createElement(
-                  VitoMascot as unknown as React.ComponentType<Record<string, unknown>>,
-                  {
-                    size: 72,
-                    animated: true,
-                    state: currentHeroState,
-                    interactiveParts: false,
-                  }
-                )}
-              </button>
-
-              <h2 className="text-2xl sm:text-3xl font-medium tracking-[-0.025em] text-[var(--ink)] max-w-xl leading-tight">
-                Como posso ajudar hoje?
-              </h2>
+            <div className="max-w-[760px] mx-auto my-auto w-full flex flex-col gap-6 py-4 vito-hero-in">
+              <div className="flex items-center gap-4">
+                <button
+                  id="chero-rig"
+                  type="button"
+                  onClick={() => setHeroIndex((prev) => (prev + 1) % HERO_STATES.length)}
+                  className="v5-press p-1 rounded-[22px] focus-visible:outline-2 focus-visible:outline-[var(--blue)]"
+                  aria-label="Interagir com o mascote Vito"
+                >
+                  {React.createElement(
+                    VitoMascot as unknown as React.ComponentType<Record<string, unknown>>,
+                    {
+                      size: 72,
+                      animated: true,
+                      state: currentHeroState,
+                      interactiveParts: false,
+                    }
+                  )}
+                </button>
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-[28px] sm:text-[30px] font-extrabold tracking-[-0.025em] leading-[1.12] text-[var(--text-primary)]">
+                    Oi, {firstName}.
+                  </h2>
+                  <p className="text-[15px] text-[var(--text-secondary)] mt-1 capitalize">
+                    {todaySummary} · Como posso ajudar hoje?
+                  </p>
+                </div>
+                <button
+                  id="c-menu"
+                  type="button"
+                  onClick={() => setHistoryOpen((prev) => !prev)}
+                  className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-[11px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-alt)]"
+                  title={historyOpen ? 'Ocultar histórico' : 'Ver histórico'}
+                >
+                  <History size={14} />
+                  <span>{historyOpen ? 'Ocultar' : 'Histórico'}</span>
+                </button>
+              </div>
 
               <ChatIdeasDeck
                 onUseIdea={(prompt) => void handleSendPrompt(prompt, null)}
@@ -360,24 +321,37 @@ export const ChatView: React.FC<ChatViewProps> = ({ initialPrompt, initialBotId,
               />
             </div>
           ) : (
-            <ChatMessagesStream
-              messages={messages}
-              loading={loading}
-              activeSessionId={activeSessionId}
-              messagesEndRef={messagesEndRef}
-              onNavigateTab={onNavigateTab}
-              onConfirmWhatsApp={handleConfirmWhatsApp}
-              onConfirmEmail={handleConfirmEmail}
-              onConfirmAction={(pendingID) => void handleSendPrompt(`confirmar ${pendingID}`)}
-              onResolveConfirmation={handleResolveConfirmation}
-              onOpenManageProviders={openManageProviders}
-              onSendFeedback={(payload) => void sendMessageFeedback(payload).catch(() => {})}
-            />
+            <div className="max-w-[760px] mx-auto w-full flex-1 flex flex-col">
+              <div className="flex justify-end mb-2">
+                <button
+                  id="c-menu"
+                  type="button"
+                  onClick={() => setHistoryOpen((prev) => !prev)}
+                  className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                >
+                  <History size={13} />
+                  <span>Histórico</span>
+                </button>
+              </div>
+              <ChatMessagesStream
+                messages={messages}
+                loading={loading}
+                activeSessionId={activeSessionId}
+                messagesEndRef={messagesEndRef}
+                onNavigateTab={onNavigateTab}
+                onConfirmWhatsApp={handleConfirmWhatsApp}
+                onConfirmEmail={handleConfirmEmail}
+                onConfirmAction={(pendingID) => void handleSendPrompt(`confirmar ${pendingID}`)}
+                onResolveConfirmation={handleResolveConfirmation}
+                onOpenManageProviders={openManageProviders}
+                onSendFeedback={(payload) => void sendMessageFeedback(payload).catch(() => {})}
+              />
+            </div>
           )}
         </div>
 
         <div className="p-4 sm:p-5 bg-transparent shrink-0">
-          <div className="max-w-3xl mx-auto w-full">
+          <div className="max-w-[760px] mx-auto w-full">
             {modelToast && (
               <div className="mb-2 px-3.5 py-1.5 rounded-full bg-[var(--ink)] text-[var(--bg)] text-xs font-medium inline-block">
                 {modelToast}
@@ -396,10 +370,12 @@ export const ChatView: React.FC<ChatViewProps> = ({ initialPrompt, initialBotId,
         </div>
       </div>
 
-      <ChatTodayRail
-        onAskVito={(prompt) => void handleSendPrompt(prompt, null)}
-        onNavigateTab={onNavigateTab}
-      />
+      {todayRailOpen && (
+        <ChatTodayRail
+          onAskVito={(prompt) => void handleSendPrompt(prompt, null)}
+          onNavigateTab={onNavigateTab}
+        />
+      )}
 
       <ModelPickerModal
         isOpen={modelPickerOpen}

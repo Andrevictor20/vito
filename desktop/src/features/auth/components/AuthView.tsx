@@ -1,221 +1,457 @@
-import React, { useState } from 'react';
-import { useTheme } from '@/context/ThemeContext';
-import { VitoAnimatedLogo } from './VitoAnimatedLogo';
-import { HeadlineReel } from './HeadlineReel';
-import { DemoStage } from './DemoStage';
-import { AuthEmailModal } from './AuthEmailModal';
-import { WhatsAppAuthModal } from './WhatsAppAuthModal';
-import { LegalDocModal, type LegalDocKind } from './LegalDocModal';
-import {
-  OnboardingView,
-  hasSeenDesktopOnboarding,
-} from './OnboardingView';
-import { DEMO_SCENES, getToneColor } from './demoScenes';
-import { loginPalette } from './loginPalette';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AlertCircle, Loader2 } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
+import { VitoMascot } from '@/components/common/VitoMascot';
+import { MASCOT_PRESETS } from '@/components/mascot/mascotPalettes';
 import { GoogleIcon } from '@/components/common/GoogleIcon';
-import { Mail, Sun, Moon, AlertCircle } from 'lucide-react';
-import { getDesktopDeviceName } from '@/services/api';
+import { api, getDesktopDeviceName } from '@/services/api';
+import { LegalDocModal, type LegalDocKind } from './LegalDocModal';
+import { LoginEmailForm } from './LoginEmailForm';
+import { LOGIN_SCENES, LoginSceneStage } from './LoginSceneStage';
+import { LoginSecondaryModes } from './LoginSecondaryModes';
+
+type PanelMode = 'auth' | 'whatsapp' | 'forgot' | 'sent';
 
 export const AuthView: React.FC = () => {
-  const { isDark, toggleTheme } = useTheme();
-  const palette = loginPalette(isDark);
+  const { login, register, loginWithWhatsApp } = useAuth();
 
-  const [showOnboarding, setShowOnboarding] = useState<boolean>(() => !hasSeenDesktopOnboarding());
-  const [currentSceneIndex, setCurrentSceneIndex] = useState(0);
-  const [showEmailModal, setShowEmailModal] = useState(false);
-  const [showWhatsAppAuth, setShowWhatsAppAuth] = useState(false);
+  const [sceneIndex, setSceneIndex] = useState(0);
+  const [prevSceneIndex, setPrevSceneIndex] = useState<number | null>(null);
+  const [swapping, setSwapping] = useState(false);
+  const [paused, setPaused] = useState(false);
+
+  const [mode, setMode] = useState<PanelMode>('auth');
+  const [creating, setCreating] = useState(false);
   const [legalDoc, setLegalDoc] = useState<LegalDocKind | null>(null);
-  const [oauthError, setOauthError] = useState<string | null>(null);
 
-  React.useEffect(() => {
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(true);
+  const [showPassword, setShowPassword] = useState(false);
+  const [capsLockOn, setCapsLockOn] = useState(false);
+  const [passFocused, setPassFocused] = useState(false);
+  const [peekTemp, setPeekTemp] = useState(false);
+
+  const [waStep, setWaStep] = useState<'phone' | 'otp'>('phone');
+  const [waPhone, setWaPhone] = useState('');
+  const [waCode, setWaCode] = useState('');
+  const [forgotEmail, setForgotEmail] = useState('');
+
+  const [nameErr, setNameErr] = useState(false);
+  const [emailErr, setEmailErr] = useState(false);
+  const [passErr, setPassErr] = useState<string | null>(null);
+  const [forgotErr, setForgotErr] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [loadingKind, setLoadingKind] = useState<null | 'google' | 'submit' | 'wa' | 'forgot'>(null);
+  const [shaking, setShaking] = useState(false);
+  const [mascotReacting, setMascotReacting] = useState(false);
+
+  const passInputRef = useRef<HTMLInputElement>(null);
+  const peekTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const swapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const err = params.get('error') || params.get('err');
       if (err) {
-        setOauthError(`Falha na autenticação: ${decodeURIComponent(err)}`);
+        setFormError(`Falha na autenticação: ${decodeURIComponent(err)}`);
       }
     }
+    return () => {
+      if (peekTimerRef.current) clearTimeout(peekTimerRef.current);
+      if (swapTimerRef.current) clearTimeout(swapTimerRef.current);
+    };
   }, []);
 
-  if (showOnboarding) {
-    return <OnboardingView onComplete={() => setShowOnboarding(false)} />;
-  }
+  const triggerReact = useCallback(() => {
+    setMascotReacting(true);
+    setTimeout(() => setMascotReacting(false), 720);
+  }, []);
 
-  const currentScene = DEMO_SCENES[currentSceneIndex] || DEMO_SCENES[0];
-  const activeGlowColor = getToneColor(currentScene.tone, isDark);
+  const goScene = useCallback(
+    (next: number) => {
+      if (next === sceneIndex || swapping) return;
+      setSwapping(true);
+      setPrevSceneIndex(sceneIndex);
+      setSceneIndex(next);
+      if (swapTimerRef.current) clearTimeout(swapTimerRef.current);
+      swapTimerRef.current = setTimeout(() => {
+        setSwapping(false);
+        setTimeout(() => setPrevSceneIndex(null), 600);
+      }, 280);
+    },
+    [sceneIndex, swapping]
+  );
+
+  useEffect(() => {
+    if (paused || mode !== 'auth') return;
+    const id = setInterval(() => {
+      if (!document.hidden) {
+        goScene((sceneIndex + 1) % LOGIN_SCENES.length);
+      }
+    }, 4600);
+    return () => clearInterval(id);
+  }, [goScene, mode, paused, sceneIndex]);
+
+  const triggerShake = () => {
+    setShaking(false);
+    requestAnimationFrame(() => setShaking(true));
+    setTimeout(() => setShaking(false), 400);
+  };
+
+  const validEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());
+
+  const clearErrors = () => {
+    setNameErr(false);
+    setEmailErr(false);
+    setPassErr(null);
+    setForgotErr(false);
+    setFormError(null);
+  };
+
+  const handleGoBackLanding = () => {
+    window.location.assign('/');
+  };
 
   const handleGoogleLogin = () => {
-    setOauthError(null);
+    if (loadingKind) return;
+    setFormError(null);
+    setLoadingKind('google');
+    triggerReact();
     const redirectUrl = encodeURIComponent(`${window.location.origin}/auth/callback`);
     const deviceName = encodeURIComponent(getDesktopDeviceName());
     const apiBase = (import.meta as { env?: Record<string, string> }).env?.VITE_API_URL || '';
     window.location.href = `${apiBase}/api/v1/auth/google/start?mode=login&redirect_scheme=${redirectUrl}&device_name=${deviceName}`;
   };
 
+  const handleAuthSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (loadingKind) return;
+    clearErrors();
+
+    const cleanName = name.trim();
+    const cleanEmail = email.trim().toLowerCase();
+    const nErr = creating && !cleanName;
+    const eErr = !validEmail(cleanEmail);
+    const pMsg = creating
+      ? password.length < 8
+        ? 'Use pelo menos 8 caracteres.'
+        : null
+      : !password
+        ? 'Digite sua senha.'
+        : null;
+
+    setNameErr(nErr);
+    setEmailErr(eErr);
+    setPassErr(pMsg);
+
+    if (nErr || eErr || pMsg) {
+      triggerShake();
+      return;
+    }
+
+    setLoadingKind('submit');
+    try {
+      if (creating) {
+        await register(cleanName, cleanEmail, password);
+      } else {
+        await login(cleanEmail, password);
+      }
+      if (!rememberMe && typeof window !== 'undefined') {
+        sessionStorage.setItem('@vito_ephemeral_session', '1');
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : '';
+      setFormError(msg || 'Não foi possível entrar. Confira seus dados e tente de novo.');
+      triggerShake();
+    } finally {
+      setLoadingKind(null);
+    }
+  };
+
+  const handleWhatsAppSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (loadingKind) return;
+    setFormError(null);
+    const cleanPhone = waPhone.replace(/[^\d+]/g, '');
+
+    if (waStep === 'phone') {
+      if (!cleanPhone || cleanPhone.length < 10) {
+        setFormError('Informe um número de WhatsApp válido com DDD.');
+        triggerShake();
+        return;
+      }
+      setLoadingKind('wa');
+      try {
+        await api.requestWhatsAppOTP(cleanPhone);
+        setWaStep('otp');
+        triggerReact();
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : '';
+        setFormError(msg || 'Falha ao enviar o código no WhatsApp.');
+        triggerShake();
+      } finally {
+        setLoadingKind(null);
+      }
+      return;
+    }
+
+    const cleanCode = waCode.trim();
+    if (cleanCode.length !== 6) {
+      setFormError('O código de verificação tem 6 dígitos.');
+      triggerShake();
+      return;
+    }
+
+    setLoadingKind('wa');
+    try {
+      await loginWithWhatsApp(cleanPhone, cleanCode);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : '';
+      setFormError(msg || 'Código incorreto ou expirado. Tente novamente.');
+      triggerShake();
+    } finally {
+      setLoadingKind(null);
+    }
+  };
+
+  const handleForgotSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const bad = !validEmail(forgotEmail);
+    setForgotErr(bad);
+    if (bad) {
+      triggerShake();
+      return;
+    }
+    setLoadingKind('forgot');
+    setTimeout(() => {
+      setLoadingKind(null);
+      setMode('sent');
+      triggerReact();
+    }, 550);
+  };
+
+  const handleEyeToggle = () => {
+    const next = !showPassword;
+    setShowPassword(next);
+    if (peekTimerRef.current) clearTimeout(peekTimerRef.current);
+    if (next) {
+      setPeekTemp(true);
+      peekTimerRef.current = setTimeout(() => setPeekTemp(false), 1400);
+    } else {
+      setPeekTemp(false);
+    }
+    passInputRef.current?.focus();
+  };
+
   return (
-    <main
-      id="s-login"
-      style={{ backgroundColor: palette.page, color: palette.ink }}
-      className="min-h-screen w-full flex items-center justify-center p-4 sm:p-6 lg:p-10 transition-colors duration-200"
+    <div
+      className="vito-login-view opening"
+      data-scene={sceneIndex}
+      role="main"
+      aria-label="Entrar no Vito"
     >
-      <div
-        style={{ backgroundColor: palette.bg, borderColor: palette.hairline }}
-        className="relative w-full max-w-[1160px] min-h-[640px] rounded-[32px] border shadow-2xl grid grid-cols-1 lg:grid-cols-12 overflow-hidden"
-      >
-        <div
-          aria-hidden="true"
-          style={{
-            backgroundColor: activeGlowColor,
-            opacity: isDark ? 0.18 : 0.13,
+      <header className="lg-top">
+        <button
+          type="button"
+          className="lg-brand"
+          onClick={handleGoBackLanding}
+          aria-label="Vito, voltar para a página inicial"
+        >
+          <VitoMascot size={36} skin={MASCOT_PRESETS[0]} darkStage={false} state="blink" />
+          <span>vito</span>
+        </button>
+
+        <div className="lg-top-right">
+          <span className="lg-top-note">
+            {creating ? 'Já tem conta?' : 'Ainda não tem conta?'}
+          </span>
+          <button
+            type="button"
+            className="lg-btn lg-soft"
+            id="lgModeToggle"
+            onClick={() => {
+              setCreating((c) => !c);
+              setMode('auth');
+              clearErrors();
+              triggerReact();
+            }}
+          >
+            {creating ? 'Entrar' : 'Criar conta'}
+          </button>
+          <button type="button" className="lg-btn lg-soft" onClick={handleGoBackLanding}>
+            Voltar
+          </button>
+        </div>
+      </header>
+
+      <div className="lg-grid">
+        <LoginSceneStage
+          sceneIndex={sceneIndex}
+          prevSceneIndex={prevSceneIndex}
+          swapping={swapping}
+          mascotShy={!showPassword && passFocused}
+          mascotPeek={showPassword && peekTemp}
+          mascotReacting={mascotReacting}
+          onSelectScene={(idx) => {
+            goScene(idx);
+            triggerReact();
           }}
-          className="pointer-events-none absolute top-[12%] left-[35%] w-[360px] h-[360px] rounded-full blur-[72px] transition-colors duration-700 z-0"
+          onPauseChange={setPaused}
+          onMascotTap={() => {
+            goScene((sceneIndex + 1) % LOGIN_SCENES.length);
+            triggerReact();
+          }}
         />
 
         <section
-          style={{ borderColor: palette.hairline }}
-          className="relative z-10 lg:col-span-5 p-7 sm:p-9 lg:p-11 flex flex-col justify-between border-b lg:border-b-0 lg:border-r"
+          className="lg-panel"
+          aria-label="Acesso à conta"
+          onFocusCapture={() => setPaused(true)}
+          onBlurCapture={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+              setPaused(false);
+            }
+          }}
         >
-          <div className="flex items-center justify-between">
-            <VitoAnimatedLogo size={38} state="blink" showWordmark />
-
-            <button
-              type="button"
-              id="lg-th-tgl"
-              onClick={toggleTheme}
-              style={{
-                backgroundColor: palette.surf,
-                borderColor: palette.line,
-                color: palette.ink,
-              }}
-              className="w-10 h-10 rounded-full border flex items-center justify-center hover:scale-105 transition-[color,background-color,border-color,transform,opacity]"
-              title={isDark ? 'Alternar para tema claro' : 'Alternar para tema escuro'}
-              aria-label="Alternar tema claro ou escuro"
-            >
-              {isDark ? <Sun className="w-[18px] h-[18px]" /> : <Moon className="w-[18px] h-[18px]" />}
-            </button>
-          </div>
-
-          <div className="my-8 lg:my-auto">
-            <div className="select-none">
-              <span
-                style={{ color: palette.muted }}
-                className="block font-medium text-[21px] sm:text-[23px] mb-1"
-              >
-                Seu assistente para
-              </span>
-              <h1 className="text-[28px] sm:text-[34px] lg:text-[36px] leading-[1.2] font-bold tracking-[-0.035em]">
-                <HeadlineReel currentIndex={currentSceneIndex} />
+          {mode === 'auth' && (
+            <div className={`lg-mode-enter ${shaking ? 'lg-shake' : ''}`}>
+              <h1>
+                {creating ? (
+                  <>
+                    Prazer,
+                    <br />
+                    eu sou o Vito.
+                  </>
+                ) : (
+                  <>
+                    Que bom te ver
+                    <br />
+                    de novo.
+                  </>
+                )}
               </h1>
-            </div>
+              <p className="lg-sub">
+                {creating
+                  ? 'Crie sua conta e o Vito já começa organizando seu dia — agenda, e-mails, finanças e rotinas numa conversa só.'
+                  : 'Entre e o Vito retoma seu dia de onde parou — agenda, e-mails, finanças e rotinas numa conversa só.'}
+              </p>
 
-            {oauthError && (
-              <div
-                style={{ backgroundColor: palette.redBg, color: palette.red }}
-                className="mt-5 flex items-center gap-2 p-3 rounded-xl text-xs font-medium"
-              >
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>{oauthError}</span>
-              </div>
-            )}
+              {formError && (
+                <div className="mt-4 flex items-center gap-2 rounded-2xl bg-[#FDE8E8] text-[#C62828] px-4 py-3 text-[13.5px] font-semibold">
+                  <AlertCircle size={17} className="shrink-0" />
+                  <span>{formError}</span>
+                </div>
+              )}
 
-            <div className="mt-8 flex flex-col gap-2.5">
-              <button
-                type="button"
-                id="lg-google"
-                onClick={handleGoogleLogin}
-                style={{ backgroundColor: palette.ink, color: palette.bg }}
-                className="w-full h-[52px] rounded-full font-semibold text-[15px] tracking-[-0.01em] flex items-center justify-center gap-2.5 shadow-[0_6px_20px_rgba(0,0,0,0.14)] hover:opacity-90 active:scale-[0.985] transition-[transform,opacity]"
-              >
-                <span className="w-6 h-6 rounded-full bg-white flex items-center justify-center shrink-0">
-                  <GoogleIcon size={15} />
-                </span>
-                <span>Continuar com Google</span>
-              </button>
+              <div className="lg-actions">
+                <button
+                  type="button"
+                  id="lg-google"
+                  className="lg-btn lg-google"
+                  disabled={loadingKind !== null}
+                  onClick={handleGoogleLogin}
+                >
+                  {loadingKind === 'google' ? (
+                    <Loader2 size={20} className="animate-spin" />
+                  ) : (
+                    <span className="w-6 h-6 rounded-full bg-white flex items-center justify-center shrink-0">
+                      <GoogleIcon size={16} />
+                    </span>
+                  )}
+                  <span>
+                    {creating ? 'Criar conta com Google' : 'Continuar com Google'}
+                  </span>
+                </button>
 
-              <div className="flex gap-2.5">
                 <button
                   type="button"
                   id="lg-wa"
-                  onClick={() => setShowWhatsAppAuth(true)}
-                  style={{
-                    backgroundColor: palette.surf,
-                    borderColor: palette.hairline,
-                    color: palette.ink,
-                  }}
-                  className="flex-1 h-12 rounded-full border font-medium text-sm flex items-center justify-center gap-2 hover:opacity-85 active:scale-[0.985] transition-[transform,opacity]"
+                  className="lg-btn lg-wa"
+                  disabled={loadingKind !== null}
+                  onClick={() => { clearErrors(); setWaStep('phone'); setMode('whatsapp'); }}
                 >
-                  <svg className="w-[18px] h-[18px] shrink-0" viewBox="0 0 24 24" fill="#25d366">
-                    <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm4.5 12.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1-1.4-.7-2.4-1.3-3.3-2.9-.2-.3.2-.3.7-1.1.1-.2 0-.3 0-.5l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.8.8-1 1.7-.9 2.7.2 1.1.7 2.1 1.4 3 1.2 1.7 2.7 2.8 4.5 3.5 1.6.6 2.2.5 3 .4.9-.1 1.8-.8 2-1.5.2-.6.2-1.2.1-1.3-.1-.1-.2-.2-.5-.3z" />
+                  <svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10" fill="#25D366" />
+                    <path fill="#fff" d="M12 5.2a6.8 6.8 0 0 0-5.8 10.3L5.2 19l3.6-1A6.8 6.8 0 1 0 12 5.2z" />
+                    <path fill="#25D366" d="M9.3 8.6c.2-.5.5-.5.8-.5h.6c.2 0 .4 0 .6.5l.7 1.7c.1.2 0 .4-.1.6l-.5.6c.6 1.1 1.5 2 2.7 2.6l.6-.5c.2-.2.4-.2.6-.1l1.7.8c.4.2.5.4.4.7-.2.8-1 1.4-1.9 1.3-3.6-.4-6.5-3.3-6.9-6.9-.1-.8.3-1.5.7-1.8z" />
                   </svg>
                   <span>WhatsApp</span>
                 </button>
-
-                <button
-                  type="button"
-                  id="lg-mail"
-                  onClick={() => setShowEmailModal(true)}
-                  style={{
-                    backgroundColor: palette.surf,
-                    borderColor: palette.hairline,
-                    color: palette.ink,
-                  }}
-                  className="flex-1 h-12 rounded-full border font-medium text-sm flex items-center justify-center gap-2 hover:opacity-85 active:scale-[0.985] transition-[transform,opacity]"
-                >
-                  <Mail className="w-[18px] h-[18px]" />
-                  <span>E-mail</span>
-                </button>
               </div>
+
+              <div className="lg-divider" aria-label="Entrar com E-mail">
+                ou com e-mail
+              </div>
+
+              <LoginEmailForm
+                creating={creating}
+                name={name}
+                email={email}
+                password={password}
+                rememberMe={rememberMe}
+                showPassword={showPassword}
+                capsLockOn={capsLockOn}
+                nameErr={nameErr}
+                emailErr={emailErr}
+                passErr={passErr}
+                loading={loadingKind !== null}
+                passInputRef={passInputRef}
+                onNameChange={(v) => { setName(v); setNameErr(false); }}
+                onEmailChange={(v) => { setEmail(v); setEmailErr(false); setFormError(null); }}
+                onPasswordChange={(v) => { setPassword(v); setPassErr(null); setFormError(null); }}
+                onRememberChange={setRememberMe}
+                onPassFocus={() => setPassFocused(true)}
+                onPassBlur={() => { setPassFocused(false); setCapsLockOn(false); }}
+                onCapsCheck={setCapsLockOn}
+                onEyeToggle={handleEyeToggle}
+                onForgotClick={() => { setForgotEmail(email); clearErrors(); setMode('forgot'); }}
+                onSubmit={handleAuthSubmit}
+              />
+
+              <p className="lg-terms">
+                Ao continuar, você concorda com os{' '}
+                <button type="button" onClick={() => setLegalDoc('terms')}>Termos de Uso</button>{' '}
+                e a{' '}
+                <button type="button" onClick={() => setLegalDoc('priv')}>Política de Privacidade</button>
+                . Uso a partir de 13 anos.
+              </p>
             </div>
-          </div>
+          )}
 
-          <p style={{ color: palette.muted }} className="text-[11.5px] leading-relaxed text-center lg:text-left">
-            Ao continuar, você concorda com os{' '}
-            <button
-              type="button"
-              onClick={() => setLegalDoc('terms')}
-              style={{ color: palette.ink }}
-              className="font-semibold underline underline-offset-2"
-            >
-              Termos de Uso
-            </button>{' '}
-            e a{' '}
-            <button
-              type="button"
-              onClick={() => setLegalDoc('priv')}
-              style={{ color: palette.ink }}
-              className="font-semibold underline underline-offset-2"
-            >
-              Política de Privacidade
-            </button>
-            . Uso a partir de 13 anos.
-          </p>
-        </section>
-
-        <section
-          style={{ backgroundColor: palette.surf }}
-          className="relative z-10 lg:col-span-7 p-6 sm:p-9 lg:p-10 flex items-center justify-center"
-        >
-          <div className="w-full max-w-[520px]">
-            <DemoStage
-              currentIndex={currentSceneIndex}
-              onSceneChange={setCurrentSceneIndex}
+          {mode !== 'auth' && (
+            <LoginSecondaryModes
+              mode={mode}
+              shaking={shaking}
+              formError={formError}
+              loadingKind={loadingKind}
+              waStep={waStep}
+              waPhone={waPhone}
+              waCode={waCode}
+              forgotEmail={forgotEmail}
+              forgotErr={forgotErr}
+              onBack={() => { clearErrors(); setMode('auth'); }}
+              onWaPhoneChange={(v) => { setWaPhone(v); setFormError(null); }}
+              onWaCodeChange={(v) => { setWaCode(v); setFormError(null); }}
+              onWhatsAppSubmit={handleWhatsAppSubmit}
+              onForgotEmailChange={(v) => { setForgotEmail(v); setForgotErr(false); }}
+              onForgotSubmit={handleForgotSubmit}
             />
-          </div>
+          )}
         </section>
       </div>
 
-      <AuthEmailModal
-        isOpen={showEmailModal}
-        onClose={() => setShowEmailModal(false)}
-        initialRegisterMode={false}
-      />
-
-      <WhatsAppAuthModal
-        isOpen={showWhatsAppAuth}
-        onClose={() => setShowWhatsAppAuth(false)}
-      />
+      <footer className="lg-foot">
+        <span>© {new Date().getFullYear()} Vito</span>
+        <button type="button" onClick={() => setLegalDoc('terms')}>Termos</button>
+        <button type="button" onClick={() => setLegalDoc('priv')}>Privacidade</button>
+        <span className="spacer" />
+        <span>Feito para o seu dia inteiro</span>
+      </footer>
 
       <LegalDocModal doc={legalDoc} onClose={() => setLegalDoc(null)} />
-    </main>
+    </div>
   );
 };

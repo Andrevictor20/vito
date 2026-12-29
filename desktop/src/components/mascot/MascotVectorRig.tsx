@@ -19,6 +19,8 @@ export interface MascotVectorRigProps {
   isNotification?: boolean;
   reaction?: MascotPart | null;
   interactiveParts?: boolean;
+  shy?: boolean;
+  peek?: boolean;
   className?: string;
   onClick?: () => void;
   onPartClick?: (part: MascotPart) => void;
@@ -39,6 +41,8 @@ export const MascotVectorRig: React.FC<MascotVectorRigProps> = ({
   isNotification = false,
   reaction = null,
   interactiveParts = false,
+  shy = false,
+  peek = false,
   className = '',
   onClick,
   onPartClick,
@@ -145,6 +149,8 @@ export const MascotVectorRig: React.FC<MascotVectorRigProps> = ({
     `state-${resolvedState}`,
     pauseAnimations ? 'mascot-paused' : '',
     isCompact ? 'mascot-compact' : '',
+    shy ? 'rig-shy' : '',
+    peek ? 'rig-peek' : '',
     reactClass,
     className,
   ]

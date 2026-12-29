@@ -11,8 +11,6 @@ import {
   DialogTitle,
   Tabs,
   TabsContent,
-  TabsList,
-  TabsTrigger,
   TextInput,
 } from '../../../components/ui';
 import {
@@ -156,59 +154,75 @@ export const CollaborationsView: React.FC = () => {
     summary?.connections_count ?? connections.filter((c) => c.status === 'accepted').length;
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-6">
-      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-            Colaborações
-          </h1>
-          <p className="text-sm text-[var(--text-secondary)]">
-            {formatSummarySubtitle(summary)}
-          </p>
+    <div className="flex-1 overflow-y-auto px-6 lg:px-8 py-5 bg-[var(--bg-surface)]">
+      <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-5">
+        <header className="flex flex-wrap items-center justify-between gap-4 pb-3 border-b border-[var(--border-hairline)]">
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="vito-seg-tabs" role="tablist" aria-label="Colaborações">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'ativas'}
+                onClick={() => setTab('ativas')}
+                className={tab === 'ativas' ? 'on' : ''}
+              >
+                Ativas ({activeSpacesCount})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'rede'}
+                onClick={() => setTab('rede')}
+                className={tab === 'rede' ? 'on' : ''}
+              >
+                Rede ({connectionsCount})
+              </button>
+            </div>
+            <p className="text-xs font-medium text-[var(--text-muted)]">
+              {formatSummarySubtitle(summary)}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="gh"
+              size="sm"
+              pill
+              leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+              onClick={() => void loadAll()}
+            >
+              Atualizar
+            </Button>
+            <Button
+              variant="pri"
+              size="sm"
+              pill
+              leftIcon={<Plus className="h-3.5 w-3.5" />}
+              onClick={() => setCreateOpen(true)}
+            >
+              Novo espaço
+            </Button>
+          </div>
+        </header>
+
+        <div className="grid grid-cols-2 gap-3 sm:max-w-md">
+          <div className="vito-card px-4 py-3">
+            <p className="text-xs text-[var(--text-secondary)]">Espaços ativos</p>
+            <p className="mt-1 text-xl font-bold text-[var(--text-primary)]">{activeSpacesCount}</p>
+          </div>
+          <div className="vito-card px-4 py-3">
+            <p className="text-xs text-[var(--text-secondary)]">Conexões</p>
+            <p className="mt-1 text-xl font-bold text-[var(--text-primary)]">{connectionsCount}</p>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="gh"
-            size="sm"
-            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
-            onClick={() => void loadAll()}
-          >
-            Atualizar
-          </Button>
-          <Button
-            variant="pri"
-            size="sm"
-            leftIcon={<Plus className="h-3.5 w-3.5" />}
-            onClick={() => setCreateOpen(true)}
-          >
-            Novo espaço
-          </Button>
-        </div>
-      </header>
+        {error && (
+          <div className="rounded-2xl border border-[var(--coral)] bg-[var(--coral-bg)] px-4 py-3 text-sm text-[var(--coral)]">
+            {error}
+          </div>
+        )}
 
-      <div className="grid grid-cols-2 gap-3 sm:max-w-md">
-        <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3">
-          <p className="text-xs text-[var(--text-secondary)]">Espaços ativos</p>
-          <p className="mt-1 text-xl font-bold text-[var(--text-primary)]">{activeSpacesCount}</p>
-        </div>
-        <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3">
-          <p className="text-xs text-[var(--text-secondary)]">Conexões</p>
-          <p className="mt-1 text-xl font-bold text-[var(--text-primary)]">{connectionsCount}</p>
-        </div>
-      </div>
-
-      {error && (
-        <div className="rounded-2xl border border-[var(--coral)] bg-[var(--coral-bg)] px-4 py-3 text-sm text-[var(--coral)]">
-          {error}
-        </div>
-      )}
-
-      <Tabs value={tab} onValueChange={(v) => setTab(v as TabKey)} className="w-full space-y-4">
-        <TabsList>
-          <TabsTrigger value="ativas">Ativas</TabsTrigger>
-          <TabsTrigger value="rede">Rede</TabsTrigger>
-        </TabsList>
+        <Tabs value={tab} onValueChange={(v) => setTab(v as TabKey)} className="w-full space-y-4">
 
         <TabsContent value="ativas">
           <ActiveSpacesTab
@@ -305,6 +319,7 @@ export const CollaborationsView: React.FC = () => {
           </form>
         </DialogContent>
       </Dialog>
+      </div>
     </div>
   );
 };

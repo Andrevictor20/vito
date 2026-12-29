@@ -24,6 +24,8 @@ export interface UIState {
   commandPaletteOpen: boolean;
   miniChatOpen: boolean;
   shortcutsOpen: boolean;
+  todayRailOpen: boolean;
+  compactDensity: boolean;
   unreadCount: number;
   pendingChatPrompt: string | null;
   pendingChatBotId: string | null;
@@ -36,6 +38,8 @@ export interface UIState {
   setMiniChatOpen: (open: boolean) => void;
   toggleMiniChat: () => void;
   setShortcutsOpen: (open: boolean) => void;
+  toggleTodayRail: () => void;
+  toggleCompactDensity: () => void;
   setUnreadCount: (count: number) => void;
   queueChatPrompt: (prompt: string, botId?: string | null) => void;
   clearChatQueue: () => void;
@@ -48,6 +52,8 @@ export const useUIStore = create<UIState>((set) => ({
   commandPaletteOpen: false,
   miniChatOpen: false,
   shortcutsOpen: false,
+  todayRailOpen: true,
+  compactDensity: false,
   unreadCount: 0,
   pendingChatPrompt: null,
   pendingChatBotId: null,
@@ -72,6 +78,8 @@ export const useUIStore = create<UIState>((set) => ({
   setMiniChatOpen: (open) => set({ miniChatOpen: open }),
   toggleMiniChat: () => set((state) => ({ miniChatOpen: !state.miniChatOpen })),
   setShortcutsOpen: (open) => set({ shortcutsOpen: open }),
+  toggleTodayRail: () => set((state) => ({ todayRailOpen: !state.todayRailOpen })),
+  toggleCompactDensity: () => set((state) => ({ compactDensity: !state.compactDensity })),
   setUnreadCount: (count) => set({ unreadCount: Math.max(0, count) }),
 
   queueChatPrompt: (prompt, botId = null) =>

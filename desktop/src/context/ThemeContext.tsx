@@ -34,11 +34,11 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const [themeMode, setThemeModeState] = useState<ThemeMode>(() => {
     if (typeof window !== 'undefined') {
       const saved = localStorage.getItem(THEME_STORAGE_KEY) as ThemeMode;
-      if (saved === 'light' || saved === 'dark' || saved === 'system') {
+      if (saved === 'light' || saved === 'dark') {
         return saved;
       }
     }
-    return 'system';
+    return 'light';
   });
 
   const [systemIsDark, setSystemIsDark] = useState<boolean>(() =>
@@ -103,19 +103,19 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       };
     } else {
       return {
-        bg: '#efefef',
-        surface: '#ffffff',
-        surfaceContainer: '#f4f4f5',
-        surfaceContainerHigh: '#eeeef0',
+        bg: '#FBFBFC',
+        surface: '#FFFFFF',
+        surfaceContainer: '#F4F4F5',
+        surfaceContainerHigh: '#EEEEF0',
         onSurface: '#111113',
-        onSurfaceVariant: '#55555c',
-        outlineVariant: '#dcdce0',
-        outline: '#76767e',
+        onSurfaceVariant: '#55555C',
+        outlineVariant: '#DEDEE2',
+        outline: '#6E6E76',
         primary: '#111113',
-        onPrimary: '#ffffff',
-        error: '#ff2d46',
-        errorContainer: '#ffe8ec',
-        onErrorContainer: '#9f1239',
+        onPrimary: '#FFFFFF',
+        error: '#C62828',
+        errorContainer: '#FDE8E8',
+        onErrorContainer: '#9F1239',
       };
     }
   }, [isDark]);
