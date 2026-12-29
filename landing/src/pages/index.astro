@@ -1,28 +1,42 @@
 ---
-import BaseLayout from '../layouts/BaseLayout.astro';
-import Header from '../components/astro/Header.astro';
-import HeroSection from '../components/astro/HeroSection.astro';
-import IntegrationsMarquee from '../components/astro/IntegrationsMarquee.astro';
-import PlansJourney from '../components/astro/PlansJourney.astro';
-import ConversationVoiceSection from '../components/astro/ConversationVoiceSection.astro';
-import FinancePauseSection from '../components/astro/FinancePauseSection.astro';
-import FeaturesBento from '../components/astro/FeaturesBento.astro';
-import SelfHostedSection from '../components/astro/SelfHostedSection.astro';
-import FaqSection from '../components/astro/FaqSection.astro';
-import Footer from '../components/astro/Footer.astro';
----
+import fs from 'node:fs';
+import path from 'node:path';
 
-<BaseLayout>
-  <Header />
-  <main>
-    <HeroSection />
-    <IntegrationsMarquee />
-    <PlansJourney />
-    <ConversationVoiceSection />
-    <FinancePauseSection />
-    <FeaturesBento />
-    <SelfHostedSection />
-    <FaqSection />
-  </main>
-  <Footer />
-</BaseLayout>
+const prototypeBody = fs.readFileSync(
+  path.resolve(process.cwd(), 'src/data/prototype-body.html'),
+  'utf-8'
+);
+---
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <meta
+      name="description"
+      content="O Vito é seu assistente pessoal para o dia inteiro: organiza agenda, e-mails, finanças e rotinas em um só lugar."
+    />
+    <meta property="og:title" content="Vito — Seu assistente para o dia inteiro" />
+    <meta
+      property="og:description"
+      content="Organize agenda, e-mails, finanças e rotinas em um só lugar com o Vito."
+    />
+    <meta property="og:type" content="website" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Vito — Seu assistente para o dia inteiro</title>
+    <script is:inline>document.documentElement.classList.add("js")</script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/vito-lp.css?v=proto2" />
+  </head>
+  <body>
+    <Fragment set:html={prototypeBody} />
+    <script defer src="/vito-lp.js?v=proto2"></script>
+    <script defer src="/vito-lp-polish.js?v=proto2"></script>
+  </body>
+</html>
