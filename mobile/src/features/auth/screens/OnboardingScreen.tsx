@@ -40,6 +40,7 @@ import {
 } from '../utils/onboardingMotion'
 import { ONBOARDING_SLIDES } from '../utils/onboardingSlides'
 import { plano05Api } from '../../../services/plano05Api'
+import { api } from '../../../services/api'
 import {
   OB_ANCHOR,
   OnboardingProgressSeg,
@@ -138,7 +139,9 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
   }, [activeSV, last, reduceMotion, slideProgress])
 
   const finish = useCallback(() => {
-    void plano05Api.runOnboardingBootstrapScan().catch(() => {})
+    if (api.getToken()) {
+      void plano05Api.runOnboardingBootstrapScan().catch(() => {})
+    }
     if (reduceMotion) {
       outV.value = 1
       onComplete()

@@ -23,23 +23,21 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { BlurView } from 'expo-blur';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { VitoMascot } from '../../../components/common/VitoMascot';
+import { VitoOrgControl } from '../../../components/ui/VitoOrgControl';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../context/ThemeContext';
-import { useAuth } from '../../../context/AuthContext';
 import { MOTION_CURVES, springs } from '../../../theme/motion';
 import { PressableScale, useReduceMotion } from '../../../theme/vitoMotion';
 import { chatHistoryDrawerStyles as styles } from './ChatHistoryDrawer.styles';
 import type { ConversationSession } from '../../../types';
 import {
-  filterSessionsByQuery,
+  type ChatDrawerFilter,
+  filterSessionsByDrawer,
   findEmptyOrErrorSessions,
   groupSessionsByDate,
 } from '../utils/chatHistoryGrouping';
 import { ChatHistoryBanners } from './ChatHistoryBanners';
-import {
-  ChatHistoryConversationList,
-  ChatHistoryDrawerFooter,
-} from './ChatHistoryDrawerSections';
+import { ChatHistoryConversationList } from './ChatHistoryDrawerSections';
 
 interface ChatHistoryDrawerProps {
   visible: boolean;
@@ -49,10 +47,9 @@ interface ChatHistoryDrawerProps {
   onSelectConversation: (id: string) => void;
   onDeleteConversation?: (id: string) => void;
   onTogglePin?: (id: string) => void;
+  onToggleArchive?: (id: string) => void;
   pendingCount?: number;
   onRetrySync?: () => void;
-  onOpenArtifacts?: () => void;
-  onOpenProfile?: () => void;
   activeConversationId?: string;
 }
 
@@ -64,16 +61,14 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
   onSelectConversation,
   onDeleteConversation,
   onTogglePin,
+  onToggleArchive,
   pendingCount,
   onRetrySync,
-  onOpenArtifacts,
-  onOpenProfile,
   activeConversationId,
 }) => {
   const { width: windowWidth } = useWindowDimensions();
   const panelWidth = Math.min(windowWidth * 0.84, 330);
   const { colors, isDark } = useTheme();
-  const { user } = useAuth();
   const reduceMotion = useReduceMotion();
   const insets = useSafeAreaInsets();
   const [mounted, setMounted] = useState(visible);
@@ -81,6 +76,7 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
   const backdropOpacity = useSharedValue(visible ? 1 : 0);
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [drawerFilter, setDrawerFilter] = useState<ChatDrawerFilter>('all');
   const [cleanupDismissed, setCleanupDismissed] = useState(false);
   const [rowSwiping, setRowSwiping] = useState(false);
 
@@ -89,7 +85,9 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
     cancelAnimation(backdropOpacity);
 
     if (visible) {
-      setMounted(true);
+      if (!mounted) {
+        setMounted(true);
+      }
       if (reduceMotion) {
         slide.value = 0;
         backdropOpacity.value = 1;
@@ -97,8 +95,8 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
       }
       slide.value = withSpring(0, springs.drawer);
       backdropOpacity.value = withTiming(1, {
-        duration: 280,
-        easing: Easing.bezier(...MOTION_CURVES.std),
+        duration: 240,
+        easing: Easing.bezier(0.22, 1, 0.36, 1),
       });
       return;
     }
@@ -112,14 +110,14 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
     }
 
     backdropOpacity.value = withTiming(0, {
-      duration: 220,
-      easing: Easing.bezier(...MOTION_CURVES.in),
+      duration: 200,
+      easing: Easing.bezier(0.32, 0.72, 0, 1),
     });
     slide.value = withTiming(
       -panelWidth,
       {
-        duration: 240,
-        easing: Easing.bezier(...MOTION_CURVES.in),
+        duration: 210,
+        easing: Easing.bezier(0.32, 0.72, 0, 1),
       },
       (finished) => {
         if (finished) {
@@ -160,12 +158,18 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
   }));
 
   const filteredConversations = useMemo(
-    () => filterSessionsByQuery(conversations, searchQuery),
-    [conversations, searchQuery]
+    () => filterSessionsByDrawer(conversations, searchQuery, drawerFilter),
+    [conversations, searchQuery, drawerFilter]
   );
 
-  const pinnedConversations = useMemo(() => filteredConversations.filter((c) => c.pinned), [filteredConversations]);
-  const unpinnedConversations = useMemo(() => filteredConversations.filter((c) => !c.pinned), [filteredConversations]);
+  const pinnedConversations = useMemo(
+    () => (drawerFilter === 'all' ? filteredConversations.filter((c) => c.pinned) : []),
+    [filteredConversations, drawerFilter]
+  );
+  const unpinnedConversations = useMemo(
+    () => (drawerFilter === 'all' ? filteredConversations.filter((c) => !c.pinned) : filteredConversations),
+    [filteredConversations, drawerFilter]
+  );
   const unpinnedGroups = useMemo(() => groupSessionsByDate(unpinnedConversations), [unpinnedConversations]);
   const emptyOrErrorSessions = useMemo(() => findEmptyOrErrorSessions(conversations), [conversations]);
 
@@ -192,7 +196,7 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
 
   return (
     <Modal visible={mounted} transparent animationType="none" statusBarTranslucent onRequestClose={onClose}>
-      <View style={styles.root}>
+      <View style={styles.root} pointerEvents={visible ? 'box-none' : 'none'}>
         <Animated.View style={[StyleSheet.absoluteFill, backdropStyle]}>
           {Platform.OS === 'ios' ? (
             <BlurView
@@ -225,9 +229,9 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
               ]}
             >
               <View style={[styles.headerRow, { alignItems: 'center' }]}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  <VitoMascot size={36} state="idle" animated />
-                  <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 24, letterSpacing: -0.48, color: colors.ink }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <VitoMascot size={28} state="idle" animated />
+                  <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 20, letterSpacing: -0.4, color: colors.ink }}>
                     vito
                   </Text>
                 </View>
@@ -235,64 +239,83 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
                   onPress={onClose}
                   accessibilityLabel="Fechar conversas"
                   accessibilityRole="button"
-                  style={[styles.closeBtn, { borderRadius: 999, borderWidth: 0, backgroundColor: 'transparent' }]}
+                  style={[styles.closeBtn, { borderRadius: 999, borderWidth: 0, backgroundColor: 'transparent', width: 34, height: 34 }]}
                 >
-                  <ProtoUiIcon name="close" size={20} color={colors.ink} />
+                  <ProtoUiIcon name="close" size={18} color={colors.muted} />
                 </PressableScale>
               </View>
 
-              <PressableScale
-                containerStyle={{ marginTop: 14 }}
-                style={{
-                  width: '100%', height: 52, borderRadius: 16, paddingHorizontal: 16, backgroundColor: colors.ink,
-                  flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 12,
-                }}
-                onPress={() => { onClose(); onNewChat(); }}
-                accessibilityLabel="Iniciar nova conversa"
-                accessibilityRole="button"
-              >
-                <ProtoUiIcon name="edit" size={20} color={colors.onPrimary} />
-                <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 16, color: colors.onPrimary }}>
-                  Nova conversa
-                </Text>
-              </PressableScale>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 }}>
+                <View
+                  style={[
+                    styles.searchBox,
+                    {
+                      flex: 1,
+                      marginTop: 0,
+                      height: 40,
+                      paddingHorizontal: 12,
+                      borderRadius: 999,
+                      borderBottomWidth: 0,
+                      borderWidth: 0,
+                      backgroundColor: colors.surfaceContainerHigh,
+                    },
+                  ]}
+                >
+                  <ProtoUiIcon name="search" size={16} color={colors.muted} />
+                  <TextInput
+                    value={searchQuery}
+                    onChangeText={setSearchQuery}
+                    placeholder="Pesquisar..."
+                    placeholderTextColor={colors.muted}
+                    style={[styles.searchInput, { color: colors.ink, fontSize: 14 }]}
+                    returnKeyType="search"
+                    autoCorrect={false}
+                    accessibilityLabel="Pesquisar conversas"
+                  />
+                  {searchQuery.length > 0 && (
+                    <TouchableOpacity
+                      onPress={() => setSearchQuery('')}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      accessibilityLabel="Limpar busca"
+                      accessibilityRole="button"
+                    >
+                      <ProtoUiIcon name="close" size={15} color={colors.muted} />
+                    </TouchableOpacity>
+                  )}
+                </View>
 
-              <View
-                style={[
-                  styles.searchBox,
-                  {
-                    marginTop: 10, height: 48, paddingHorizontal: 16,
-                    borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line,
-                    backgroundColor: colors.surfaceContainerLow,
-                  },
-                ]}
-              >
-                <ProtoUiIcon name="search" size={19} color={colors.muted} />
-                <TextInput
-                  value={searchQuery}
-                  onChangeText={setSearchQuery}
-                  placeholder="Pesquisar conversas"
-                  placeholderTextColor={colors.muted}
-                  style={[styles.searchInput, { color: colors.ink }]}
-                  returnKeyType="search"
-                  autoCorrect={false}
-                  accessibilityLabel="Pesquisar conversas"
+                <PressableScale
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: 20,
+                    backgroundColor: colors.ink,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                  onPress={() => { onClose(); onNewChat(); }}
+                  accessibilityLabel="Iniciar nova conversa"
+                  accessibilityRole="button"
+                >
+                  <ProtoUiIcon name="edit" size={17} color={colors.onPrimary} />
+                </PressableScale>
+              </View>
+
+              <View style={{ marginTop: 10 }}>
+                <VitoOrgControl<ChatDrawerFilter>
+                  variant="segmented"
+                  fullWidth
+                  value={drawerFilter}
+                  onChange={setDrawerFilter}
+                  options={[
+                    { key: 'all', label: 'Todas' },
+                    { key: 'pinned', label: 'Fixadas' },
+                    { key: 'archived', label: 'Arquivadas' },
+                  ]}
                 />
-                {searchQuery.length > 0 && (
-                  <TouchableOpacity
-                    onPress={() => setSearchQuery('')}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    accessibilityLabel="Limpar busca"
-                    accessibilityRole="button"
-                  >
-                    <ProtoUiIcon name="close" size={16} color={colors.muted} />
-                  </TouchableOpacity>
-                )}
               </View>
 
           <ChatHistoryBanners
-            onClose={onClose}
-            onOpenArtifacts={onOpenArtifacts}
             showPending={showPending}
             pendingCount={pendingCount}
             onRetrySync={onRetrySync}
@@ -304,6 +327,7 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
 
           <ChatHistoryConversationList
             searchQuery={searchQuery}
+            filter={drawerFilter}
             filteredCount={filteredConversations.length}
             pinnedConversations={pinnedConversations}
             unpinnedGroups={unpinnedGroups}
@@ -313,18 +337,9 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
             onSelectConversation={onSelectConversation}
             onClose={onClose}
             onTogglePin={onTogglePin}
+            onToggleArchive={onToggleArchive}
             onDeleteConversation={onDeleteConversation}
             onSwipeStateChange={setRowSwiping}
-          />
-
-          <ChatHistoryDrawerFooter
-            name={user?.name}
-            email={user?.email}
-            onPressSettings={() => {
-              onClose();
-              if (onOpenProfile) onOpenProfile();
-              else if (onOpenArtifacts) onOpenArtifacts();
-            }}
           />
             </View>
           </Animated.View>

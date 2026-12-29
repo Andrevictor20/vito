@@ -29,6 +29,7 @@ interface SwipeableConversationRowProps {
   canDelete: boolean;
   onSelect: (id: string) => void;
   onTogglePin?: (id: string) => void;
+  onToggleArchive?: (id: string) => void;
   onDelete?: (id: string) => void;
   onSwipeStateChange?: (swiping: boolean) => void;
 }
@@ -42,6 +43,7 @@ export const SwipeableConversationRow: React.FC<SwipeableConversationRowProps> =
   canDelete,
   onSelect,
   onTogglePin,
+  onToggleArchive,
   onDelete,
   onSwipeStateChange,
 }) => {
@@ -49,6 +51,7 @@ export const SwipeableConversationRow: React.FC<SwipeableConversationRowProps> =
   const translateX = useSharedValue(0);
   const openSide = useSharedValue<number>(0); // 0=none, 1=left, -1=right
   const [revealedSide, setRevealedSide] = useState<'none' | 'left' | 'right'>('none');
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const animateTo = useCallback(
     (toValue: number, nextSide: 'none' | 'left' | 'right' = 'none') => {
@@ -240,42 +243,104 @@ export const SwipeableConversationRow: React.FC<SwipeableConversationRowProps> =
       {/* Linha deslizável (.cvr em vito-telas.html) */}
       <GestureDetector gesture={panGesture}>
         <Animated.View style={rowAnimatedStyle}>
-        <TouchableOpacity
+        <View
           style={[
             styles.row,
             {
               backgroundColor: isActive ? colors.surfaceContainer : 'transparent',
             },
           ]}
-          activeOpacity={0.82}
-          onPress={handleRowPress}
-          accessibilityRole="button"
-          accessibilityLabel={`Abrir conversa ${conversation.title || 'Conversa'}`}
         >
-          <View style={styles.textCol}>
-            <Text
-              style={[styles.title, { color: colors.ink }]}
-              numberOfLines={1}
-            >
-              {conversation.title || 'Conversa'}
-            </Text>
-            <Text
-              style={[styles.preview, { color: colors.muted }]}
-              numberOfLines={1}
-            >
-              {previewText}
-            </Text>
-          </View>
+          <TouchableOpacity
+            style={styles.rowMainPress}
+            activeOpacity={0.82}
+            onPress={handleRowPress}
+            accessibilityRole="button"
+            accessibilityLabel={`Abrir conversa ${conversation.title || 'Conversa'}`}
+          >
+            <View style={styles.textCol}>
+              <Text
+                style={[styles.title, { color: colors.ink }]}
+                numberOfLines={1}
+              >
+                {conversation.title || 'Conversa'}
+              </Text>
+              <Text
+                style={[styles.preview, { color: colors.muted }]}
+                numberOfLines={1}
+              >
+                {previewText}
+              </Text>
+            </View>
 
-          <View style={styles.metaCol}>
-            {conversation.pinned && (
-              <View style={styles.pinBadge}>
-                <ProtoUiIcon name="bookmark" size={12} color={colors.muted} />
-              </View>
+            <View style={styles.metaCol}>
+              {conversation.pinned && !conversation.archived && (
+                <View style={styles.pinBadge}>
+                  <ProtoUiIcon name="bookmark" size={12} color={colors.muted} />
+                </View>
+              )}
+              <Text style={[styles.time, { color: colors.muted }]}>{timeLabel}</Text>
+            </View>
+          </TouchableOpacity>
+          {(onTogglePin || onToggleArchive || (canDelete && onDelete)) && (
+            <TouchableOpacity
+              onPress={() => setMenuOpen((v) => !v)}
+              hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+              accessibilityRole="button"
+              accessibilityLabel={`Ações da conversa ${conversation.title || 'Conversa'}`}
+              style={styles.moreBtn}
+            >
+              <ProtoUiIcon name="more-horiz" size={15} color={colors.muted} />
+            </TouchableOpacity>
+          )}
+        </View>
+        {menuOpen && (
+          <View style={[styles.quickActionsBar, { borderTopColor: colors.hairline }]}>
+            {!conversation.archived && onTogglePin && (
+              <TouchableOpacity
+                style={[styles.quickActionPill, { backgroundColor: colors.surfaceContainerHigh }]}
+                onPress={() => {
+                  setMenuOpen(false);
+                  onTogglePin(conversation.id);
+                }}
+                accessibilityRole="button"
+              >
+                <ProtoUiIcon name={conversation.pinned ? 'push-pin' : 'bookmark'} size={13} color={colors.ink} />
+                <Text style={[styles.quickActionText, { color: colors.ink }]}>
+                  {conversation.pinned ? 'Desfixar' : 'Fixar'}
+                </Text>
+              </TouchableOpacity>
             )}
-            <Text style={[styles.time, { color: colors.muted }]}>{timeLabel}</Text>
+            {onToggleArchive && (
+              <TouchableOpacity
+                style={[styles.quickActionPill, { backgroundColor: colors.surfaceContainerHigh }]}
+                onPress={() => {
+                  setMenuOpen(false);
+                  onToggleArchive(conversation.id);
+                }}
+                accessibilityRole="button"
+              >
+                <ProtoUiIcon name="archive" size={13} color={colors.ink} />
+                <Text style={[styles.quickActionText, { color: colors.ink }]}>
+                  {conversation.archived ? 'Desarquivar' : 'Arquivar'}
+                </Text>
+              </TouchableOpacity>
+            )}
+            {canDelete && onDelete && (
+              <TouchableOpacity
+                style={[styles.quickActionPill, { backgroundColor: colors.redBg }]}
+                onPress={() => {
+                  setMenuOpen(false);
+                  onDelete(conversation.id);
+                }}
+                accessibilityRole="button"
+              >
+                <ProtoUiIcon name="delete-outline" size={13} color={colors.red} />
+                <Text style={[styles.quickActionText, { color: colors.red }]}>Excluir</Text>
+              </TouchableOpacity>
+            )}
           </View>
-        </TouchableOpacity>
+        )}
         </Animated.View>
       </GestureDetector>
     </View>
@@ -325,11 +390,18 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 6,
     minHeight: 56,
     paddingVertical: 10,
     paddingHorizontal: 12,
     borderRadius: 16,
+  },
+  rowMainPress: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
   textCol: {
     flex: 1,
@@ -355,6 +427,33 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   time: {
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 12,
+  },
+  moreBtn: {
+    width: 24,
+    height: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+  },
+  quickActionsBar: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  quickActionPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    height: 28,
+    borderRadius: 999,
+  },
+  quickActionText: {
     fontFamily: 'Inter_600SemiBold',
     fontSize: 12,
   },

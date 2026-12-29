@@ -1,10 +1,10 @@
 import React, { createContext, useCallback, useContext, useState, useEffect, useMemo, ReactNode } from 'react';
-import { useColorScheme } from 'react-native';
+import { NativeModules, useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { tokens as staticTokens, getThemeTokens, ThemeTokens, ThemeColors } from '../theme/tokens';
+import { tokens as staticTokens, getThemeTokens, ThemeTokens, ThemeColors, ThemeVariant } from '../theme/tokens';
 import { triggerThemeReveal } from '../theme/vitoMotion';
 
-export type ThemeMode = 'light' | 'dark' | 'system';
+export type ThemeMode = 'light' | 'dark' | 'graphite' | 'system';
 
 export interface ThemeRevealOrigin {
   x: number;
@@ -13,6 +13,7 @@ export interface ThemeRevealOrigin {
 
 interface ThemeContextType {
   themeMode: ThemeMode;
+  resolvedTheme: ThemeVariant;
   isDark: boolean;
   tokens: ThemeTokens;
   colors: ThemeColors;
@@ -34,7 +35,7 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const loadSavedTheme = async () => {
       try {
         const saved = await AsyncStorage.getItem(THEME_STORAGE_KEY);
-        if (saved === 'light' || saved === 'dark' || saved === 'system') {
+        if (saved === 'light' || saved === 'dark' || saved === 'graphite' || saved === 'system') {
           setThemeModeState(saved);
         }
       } catch (err) {
@@ -46,20 +47,35 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     loadSavedTheme();
   }, []);
 
-  const isDark = useMemo(() => {
+  const resolvedTheme = useMemo<ThemeVariant>(() => {
     if (themeMode === 'system') {
-      return systemColorScheme === 'dark';
+      return systemColorScheme === 'dark' ? 'dark' : 'light';
     }
-    return themeMode === 'dark';
+    return themeMode;
   }, [themeMode, systemColorScheme]);
 
+  const isDark = resolvedTheme !== 'light';
+
+  useEffect(() => {
+    if (!loaded) return;
+    try {
+      (NativeModules as { VitoWidgetModule?: { setThemeMode?: (m: string) => void } })?.VitoWidgetModule?.setThemeMode?.(
+        resolvedTheme,
+      );
+    } catch {
+      // Ambiente sem bridge nativa Android
+    }
+  }, [loaded, resolvedTheme]);
+
   const setThemeMode = useCallback(async (mode: ThemeMode, origin?: ThemeRevealOrigin) => {
-    const nextIsDark = mode === 'system' ? systemColorScheme === 'dark' : mode === 'dark';
-    if (nextIsDark !== isDark) {
+    const nextResolved: ThemeVariant =
+      mode === 'system' ? (systemColorScheme === 'dark' ? 'dark' : 'light') : mode;
+    if (nextResolved !== resolvedTheme) {
       triggerThemeReveal({
         x: origin?.x,
         y: origin?.y,
-        backgroundColor: nextIsDark ? '#0a0a0a' : '#ffffff',
+        backgroundColor:
+          nextResolved === 'graphite' ? '#212121' : nextResolved === 'dark' ? '#0a0a0a' : '#ffffff',
         applyTheme: () => setThemeModeState(mode),
       });
     } else {
@@ -70,14 +86,14 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     } catch (err) {
       console.warn('[Theme] Falha ao salvar preferência de tema:', err);
     }
-  }, [isDark, systemColorScheme]);
+  }, [resolvedTheme, systemColorScheme]);
 
   const activeTokens = useMemo(() => {
-    const t = getThemeTokens(isDark);
+    const t = getThemeTokens(resolvedTheme);
     // Sincroniza em tempo real o objeto estático tokens.colors para compatibilidade
     Object.assign(staticTokens.colors, t.colors);
     return t;
-  }, [isDark]);
+  }, [resolvedTheme]);
 
   const toggleTheme = useCallback((origin?: ThemeRevealOrigin) => {
     void setThemeMode(isDark ? 'light' : 'dark', origin);
@@ -86,13 +102,14 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const value = useMemo(
     () => ({
       themeMode,
+      resolvedTheme,
       isDark,
       tokens: activeTokens,
       colors: activeTokens.colors,
       toggleTheme,
       setThemeMode,
     }),
-    [themeMode, isDark, activeTokens, toggleTheme, setThemeMode]
+    [themeMode, resolvedTheme, isDark, activeTokens, toggleTheme, setThemeMode]
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

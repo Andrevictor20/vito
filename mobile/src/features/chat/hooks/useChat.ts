@@ -22,6 +22,7 @@ export function useChat(onDataChanged?: () => void, currentUserId?: string) {
     switchConversation: switchSession,
     deleteConversation: deleteSession,
     togglePinConversation,
+    toggleArchiveConversation: toggleArchiveSession,
   } = useChatSessions(currentUserId);
 
   const {
@@ -85,6 +86,15 @@ export function useChat(onDataChanged?: () => void, currentUserId?: string) {
     setMessages(nextMessages);
   }, [setRoutineContext, deleteSession, setMessages, activeSessionIdRef]);
 
+  const toggleArchiveConversation = useCallback((id: string) => {
+    const nextMessages = toggleArchiveSession(id);
+    if (nextMessages !== null) {
+      setRoutineContext(undefined);
+      lastSyncedActiveRef.current = activeSessionIdRef.current;
+      setMessages(nextMessages);
+    }
+  }, [toggleArchiveSession, setRoutineContext, setMessages, activeSessionIdRef]);
+
   return {
     messages,
     loading,
@@ -105,5 +115,6 @@ export function useChat(onDataChanged?: () => void, currentUserId?: string) {
     switchConversation,
     deleteConversation,
     togglePinConversation,
+    toggleArchiveConversation,
   };
 }

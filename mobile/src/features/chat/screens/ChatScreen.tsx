@@ -85,6 +85,7 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
       switchConversation,
       deleteConversation,
       togglePinConversation,
+      toggleArchiveConversation,
     } = useChat(onDataChanged, user?.id);
 
     const chatModel = useChatModelSelection(activeSessionId, sessions);
@@ -357,8 +358,8 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
           onSelectConversation={switchConversation}
           onDeleteConversation={deleteConversation}
           onTogglePin={togglePinConversation}
-          onOpenArtifacts={() => setArtifactsModalVisible(true)}
-          onOpenProfile={() => navigateToTab('profile')}
+          onToggleArchive={toggleArchiveConversation}
+          activeConversationId={activeSessionId}
         />
 
         <CollaborationsModal

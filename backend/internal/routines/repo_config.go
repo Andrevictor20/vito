@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"github.com/andrevmp/vito/backend/internal/platform/database"
+	"strings"
 	"time"
 
 	"github.com/andrevmp/vito/backend/internal/domain"
@@ -36,6 +37,43 @@ func (r *BotRepositorySQLite) ListActions(ctx context.Context, botID, userID str
 		actions = append(actions, a)
 	}
 	return actions, rows.Err()
+}
+
+// ListActionsByBotIDs carrega em lote as ações de múltiplos bots do usuário.
+func (r *BotRepositorySQLite) ListActionsByBotIDs(ctx context.Context, botIDs []string, userID string) (map[string][]domain.BotAction, error) {
+	out := make(map[string][]domain.BotAction, len(botIDs))
+	if len(botIDs) == 0 {
+		return out, nil
+	}
+	placeholders := make([]string, len(botIDs))
+	args := make([]any, 0, len(botIDs)+1)
+	for i, id := range botIDs {
+		placeholders[i] = "?"
+		args = append(args, id)
+	}
+	args = append(args, userID)
+	query := `
+		SELECT id, bot_id, user_id, action_key, policy, config_json, created_at, updated_at
+		FROM bot_actions
+		WHERE bot_id IN (` + strings.Join(placeholders, ",") + `) AND user_id = ?
+		ORDER BY created_at ASC, action_key ASC
+	`
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var a domain.BotAction
+		var pol string
+		if err := rows.Scan(&a.ID, &a.BotID, &a.UserID, &a.ActionKey, &pol, &a.ConfigJSON, &a.CreatedAt, &a.UpdatedAt); err != nil {
+			return nil, err
+		}
+		a.Policy = domain.ActionPolicy(pol)
+		out[a.BotID] = append(out[a.BotID], a)
+	}
+	return out, rows.Err()
 }
 
 // UpsertAction cria ou atualiza uma ação do bot validando ALWAYS.
@@ -119,6 +157,41 @@ func (r *BotRepositorySQLite) ListSkills(ctx context.Context, botID, userID stri
 		skills = append(skills, s)
 	}
 	return skills, rows.Err()
+}
+
+// ListSkillsByBotIDs carrega em lote as habilidades de múltiplos bots do usuário.
+func (r *BotRepositorySQLite) ListSkillsByBotIDs(ctx context.Context, botIDs []string, userID string) (map[string][]domain.BotSkill, error) {
+	out := make(map[string][]domain.BotSkill, len(botIDs))
+	if len(botIDs) == 0 {
+		return out, nil
+	}
+	placeholders := make([]string, len(botIDs))
+	args := make([]any, 0, len(botIDs)+1)
+	for i, id := range botIDs {
+		placeholders[i] = "?"
+		args = append(args, id)
+	}
+	args = append(args, userID)
+	query := `
+		SELECT id, bot_id, user_id, skill_key, version, created_at
+		FROM bot_skills
+		WHERE bot_id IN (` + strings.Join(placeholders, ",") + `) AND user_id = ?
+		ORDER BY created_at ASC
+	`
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var s domain.BotSkill
+		if err := rows.Scan(&s.ID, &s.BotID, &s.UserID, &s.SkillKey, &s.Version, &s.CreatedAt); err != nil {
+			return nil, err
+		}
+		out[s.BotID] = append(out[s.BotID], s)
+	}
+	return out, rows.Err()
 }
 
 // AttachSkill anexa um pacote de habilidade ao bot e adiciona apenas as ações faltantes

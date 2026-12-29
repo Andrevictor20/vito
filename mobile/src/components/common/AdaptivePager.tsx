@@ -77,11 +77,11 @@ const PagerPage: React.FC<PagerPageProps> = ({
     const jp = jumpProgress.value;
 
     // Salto não-adjacente via clique na dock (ex.: 0 -> 2): evita expor a página intermediária.
-    if (jp < 0.999) {
+    if (jp < 0.99) {
       const dir = jumpDir.value;
       if (index === jumpToIndex.value) {
         return {
-          opacity: interpolate(jp, [0, 0.28, 1], [0, 0.88, 1], Extrapolation.CLAMP),
+          opacity: interpolate(jp, [0, 0.28, 1], [0, 0.92, 1], Extrapolation.CLAMP),
           zIndex: 3,
           transform: [
             { translateX: interpolate(jp, [0, 1], [dir * TAB_SLIDE_X, 0], Extrapolation.CLAMP) },
@@ -92,7 +92,7 @@ const PagerPage: React.FC<PagerPageProps> = ({
       }
       if (index === jumpFromIndex.value) {
         return {
-          opacity: interpolate(jp, [0, 1], [1, 0], Extrapolation.CLAMP),
+          opacity: interpolate(jp, [0, 0.72, 1], [1, 0.15, 0], Extrapolation.CLAMP),
           zIndex: 2,
           transform: [
             { translateX: interpolate(jp, [0, 1], [0, -dir * TAB_LEAVE_X], Extrapolation.CLAMP) },
@@ -103,8 +103,8 @@ const PagerPage: React.FC<PagerPageProps> = ({
       }
       return {
         opacity: 0,
-        zIndex: 0,
-        transform: [{ translateX: width * 2 }],
+        zIndex: -1,
+        transform: [{ translateX: width * 2 + 24 }],
       };
     }
 
@@ -112,16 +112,16 @@ const PagerPage: React.FC<PagerPageProps> = ({
     const offset = index - pageProgress.value;
     const absOffset = Math.abs(offset);
 
-    if (absOffset >= 1.02) {
+    if (absOffset >= 0.998) {
       return {
         opacity: 0,
-        zIndex: 0,
-        transform: [{ translateX: offset > 0 ? width : -width }],
+        zIndex: -1,
+        transform: [{ translateX: offset > 0 ? width + 16 : -(width + 16) }],
       };
     }
 
     return {
-      opacity: interpolate(absOffset, [0, 0.85, 1], [1, 0.95, 0.9], Extrapolation.CLAMP),
+      opacity: interpolate(absOffset, [0, 0.85, 1], [1, 0.95, 0], Extrapolation.CLAMP),
       zIndex: absOffset < 0.5 ? 2 : 1,
       transform: [
         { translateX: offset * width },
@@ -239,10 +239,12 @@ export const AdaptivePager = forwardRef<AdaptivePagerRef, AdaptivePagerProps>(
         jumpProgress.value = 0;
         pageProgress.value = nextIndex;
 
-        const [qx1, qy1, qx2, qy2] = MOTION_CURVES.q;
-        jumpProgress.value = withTiming(1, {
-          duration: 210,
-          easing: Easing.bezier(qx1, qy1, qx2, qy2),
+        jumpProgress.value = withSpring(1, {
+          damping: 28,
+          stiffness: 420,
+          mass: 0.8,
+          overshootClamping: true,
+          energyThreshold: 0.005,
         });
       },
       [

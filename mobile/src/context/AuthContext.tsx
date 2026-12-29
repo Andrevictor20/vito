@@ -1,9 +1,15 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { AppState, Linking, type AppStateStatus } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { secureStorage } from '../services/secureStore';
 import { User } from '../types';
 import { api } from '../services/api';
+import { isJwtExpiringSoon } from '../services/api/client';
+import {
+  canRestoreCachedSession,
+  hasValidAuthSessionPayload,
+  sharedOAuthCallbackTracker,
+} from '../services/authSessionGuard';
 import { googleAuthService } from '../services/googleAuthService';
 import { GoogleSignInCancelledError } from '../services/googleSignInErrors';
 import { parseGoogleOAuthCallback, parseOAuthCallbackQuery } from '../services/googleOAuthCallback';
@@ -48,12 +54,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const isGoogleLoginInFlightRef = useRef(false);
+  const isAuthActionInFlightRef = useRef(false);
 
   const clearAuthError = () => setAuthError(null);
 
   const applyOAuthCallbackUrl = async (rawUrl: string | null, isDisposed?: () => boolean): Promise<boolean> => {
     const callback = parseGoogleOAuthCallback(rawUrl);
     if (!callback || isDisposed?.()) return false;
+
+    const claimed = await sharedOAuthCallbackTracker.claim(rawUrl, AsyncStorage);
+    if (!claimed) {
+      log.info('Callback OAuth duplicado/rejogado ignorado.');
+      return false;
+    }
 
     if (callback.kind === 'error') {
       console.warn('[AuthContext] Callback OAuth retornou erro:', callback.error);
@@ -75,6 +89,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       console.warn('[AuthContext] Callback OAuth inválido:', callback.reason);
       setAuthError(callback.reason);
+      cleanWebOAuthLocation('/auth');
+      return true;
+    }
+
+    if (!hasValidAuthSessionPayload({ user: callback.user, accessToken: callback.accessToken })) {
+      console.warn('[AuthContext] Callback OAuth sem usuário ou token válido.');
+      setAuthError('Sessão Google incompleta. Tente entrar novamente.');
       cleanWebOAuthLocation('/auth');
       return true;
     }
@@ -118,16 +139,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
 
         let token = api.getToken();
-        const refreshToken = api.getRefreshToken();
+        const initialRefreshToken = api.getRefreshToken();
 
         // Se houver refresh token e o token de acesso estiver ausente ou prestes a expirar, renova proativamente
-        if (refreshToken && (!token || (api as any).isTokenExpiringSoon?.())) {
+        if (initialRefreshToken && (!token || (api as any).isTokenExpiringSoon?.())) {
           try {
             token = (await (api as any).ensureFreshToken?.()) || api.getToken();
           } catch (e) {
             log.info('Falha ao renovar token no bootstrap, prosseguindo com cache:', e);
           }
         }
+
+        // Re-lê os tokens após ensureFreshToken (pode ter sido invalidado em 401/403).
+        const currentToken = api.getToken();
+        const currentRefreshToken = api.getRefreshToken();
 
         const cachedUser = await secureStorage.getItem(USER_KEY);
         if (cachedUser) {
@@ -146,11 +171,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             console.warn('[AuthContext] Cache de usuário corrompido, descartando.');
             await secureStorage.removeItem(USER_KEY);
             setUser(null);
-          } else if (token || refreshToken) {
+          } else if (
+            canRestoreCachedSession({
+              cachedUser: parsedUser,
+              currentAccessToken: currentToken,
+              currentRefreshToken,
+              accessTokenExpired: isJwtExpiringSoon(currentToken, 0),
+            })
+          ) {
             setUser(parsedUser);
             setIsInitialLoading(false);
           } else {
-            console.warn('[AuthContext] Usuário em cache sem token válido. Limpando sessão inconsistente.');
+            console.warn('[AuthContext] Usuário em cache sem token/refresh válido. Limpando sessão inconsistente.');
+            await api.setAuthTokens(null, null, null);
             await secureStorage.removeItem(USER_KEY);
             setUser(null);
           }
@@ -204,6 +237,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     let disposed = false;
 
     const subscription = Linking.addEventListener('url', (event) => {
+      if (isGoogleLoginInFlightRef.current) {
+        // loginWithGoogle/openOAuthBrowserAndWait já consome e aplica o callback ativo sem corrida.
+        return;
+      }
       void applyOAuthCallbackUrl(event.url, () => disposed).catch((error) => {
         console.warn('[AuthContext] Falha ao aplicar sessão do deep link OAuth:', error);
       });
@@ -216,41 +253,60 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const login = async (email: string, pass: string) => {
+    if (isAuthActionInFlightRef.current) return;
+    isAuthActionInFlightRef.current = true;
     setAuthError(null);
     setIsLoading(true);
     try {
       const res = await api.login(email, pass);
+      if (!hasValidAuthSessionPayload({ user: res?.user, accessToken: res?.access_token, token: res?.token })) {
+        throw new Error('Sessão inválida retornada no login. Tente novamente.');
+      }
       setUser(res.user);
       await secureStorage.setItem(USER_KEY, JSON.stringify(res.user));
       notificationService.syncPushTokenWithBackend().catch(() => {});
     } finally {
+      isAuthActionInFlightRef.current = false;
       setIsLoading(false);
     }
   };
 
   const register = async (name: string, email: string, pass: string) => {
+    if (isAuthActionInFlightRef.current) return;
+    isAuthActionInFlightRef.current = true;
     setAuthError(null);
     setIsLoading(true);
     try {
       const res = await api.register(name, email, pass);
+      if (!hasValidAuthSessionPayload({ user: res?.user, accessToken: res?.access_token, token: res?.token })) {
+        throw new Error('Sessão inválida retornada no cadastro. Tente novamente.');
+      }
       setUser(res.user);
       await secureStorage.setItem(USER_KEY, JSON.stringify(res.user));
       notificationService.syncPushTokenWithBackend().catch(() => {});
     } finally {
+      isAuthActionInFlightRef.current = false;
       setIsLoading(false);
     }
   };
 
   const loginWithGoogle = async () => {
+    if (isAuthActionInFlightRef.current) return;
+    isAuthActionInFlightRef.current = true;
+    isGoogleLoginInFlightRef.current = true;
     setAuthError(null);
     setIsLoading(true);
     try {
       const res = await googleAuthService.loginWithGoogle(api.getBaseUrl());
+      if (!hasValidAuthSessionPayload({ user: res?.user, accessToken: res?.accessToken, token: res?.token })) {
+        throw new Error('Não foi possível validar os dados da sua conta Google. Tente novamente.');
+      }
       if (typeof (api as any).setAuthTokens === 'function') {
         await (api as any).setAuthTokens(res.accessToken || res.token, res.refreshToken, res.sessionId);
       } else {
         await api.setToken(res.accessToken || res.token);
       }
+      setAuthError(null);
       setUser(res.user);
       await secureStorage.setItem(USER_KEY, JSON.stringify(res.user));
       notificationService.syncPushTokenWithBackend().catch(() => {});
@@ -261,24 +317,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       throw error;
     } finally {
+      isGoogleLoginInFlightRef.current = false;
+      isAuthActionInFlightRef.current = false;
       setIsLoading(false);
     }
   };
 
   const loginWithWhatsApp = async (phone: string, code: string) => {
+    if (isAuthActionInFlightRef.current) return;
+    isAuthActionInFlightRef.current = true;
     setAuthError(null);
     setIsLoading(true);
     try {
       const res = await api.verifyWhatsAppOTP(phone, code);
       // Guardrail: nunca persistir usuário ausente/inválido (gravava "undefined" no storage
       // e deixava o app travado em loading até o usuário limpar o cache).
-      if (!res?.user?.id) {
+      if (!hasValidAuthSessionPayload({ user: res?.user, accessToken: res?.access_token })) {
         throw new Error('Login do WhatsApp não devolveu o usuário. Tente novamente.');
       }
       setUser(res.user);
       await secureStorage.setItem(USER_KEY, JSON.stringify(res.user));
       notificationService.syncPushTokenWithBackend().catch(() => {});
     } finally {
+      isAuthActionInFlightRef.current = false;
       setIsLoading(false);
     }
   };

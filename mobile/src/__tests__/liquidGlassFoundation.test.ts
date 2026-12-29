@@ -3,7 +3,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { concentricRadius, darkColors, lightColors } from '../theme/tokens';
+import { concentricRadius, darkColors, graphiteColors, lightColors } from '../theme/tokens';
 import { getLiquidGlassTokens, type GlassVariant } from '../theme/surfaces';
 import { springs } from '../theme/motion';
 
@@ -38,6 +38,8 @@ describe('Liquid Glass & Apple HIG Foundation (Fases 1 e 2)', () => {
       assert.ok(lightColors[token].length > 0, `lightColors.${token} vazio`);
       assert.strictEqual(typeof darkColors[token], 'string', `darkColors.${token} ausente`);
       assert.ok(darkColors[token].length > 0, `darkColors.${token} vazio`);
+      assert.strictEqual(typeof graphiteColors[token], 'string', `graphiteColors.${token} ausente`);
+      assert.ok(graphiteColors[token].length > 0, `graphiteColors.${token} vazio`);
     }
   });
 

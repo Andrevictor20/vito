@@ -52,7 +52,7 @@ export {
   type VfxBurstEvent,
 } from './vitoOverlays';
 
-/** Entrada escalonada (70ms + 45ms por bloco, 520ms --ease-q) na UI thread (Reanimated 4). */
+/** Entrada escalonada fluida na UI thread (cap <= 160ms, interrompível via Reanimated 4). */
 export function useStaggeredEntrance(index: number, enabled = true, replayKey = 0) {
   const reduceMotion = useReduceMotion();
   const { active, enterCount } = useScreenFocus();
@@ -65,27 +65,17 @@ export function useStaggeredEntrance(index: number, enabled = true, replayKey = 
       return;
     }
     if (!active) {
-      // Mantém visível ao sair de foco para evitar flash branco ao retornar (Plano 15 — F5)
       cancelAnimation(progress);
       return;
     }
     cancelAnimation(progress);
-    const isAndroid = Platform.OS === 'android';
-    const rawDelay = enterCount <= 1 ? getStaggerDelayMs(index) : 0;
-    const delayMs = isAndroid ? Math.min(rawDelay, 60) : rawDelay;
-    progress.value = enterCount <= 1 ? (isAndroid ? 0.86 : 0) : 0.92;
-    const anim =
-      enterCount <= 1 && !isAndroid
-        ? withSpring(1, springs.entrance)
-        : withTiming(1, {
-            duration: isAndroid ? 160 : 180,
-            easing: Easing.bezier(
-              MOTION_CURVES.q[0],
-              MOTION_CURVES.q[1],
-              MOTION_CURVES.q[2],
-              MOTION_CURVES.q[3]
-            ),
-          });
+    const isInitial = enterCount <= 1;
+    const clampedIdx = Math.max(0, Math.min(5, Math.floor(index)));
+    const delayMs = isInitial ? clampedIdx * 28 : clampedIdx * 14;
+    if (progress.value < 0.05) {
+      progress.value = isInitial ? 0 : 0.88;
+    }
+    const anim = withSpring(1, isInitial ? springs.snappy : { ...springs.press, stiffness: 460 });
     progress.value = delayMs > 0 ? withDelay(delayMs, anim) : anim;
     return () => cancelAnimation(progress);
   }, [index, enabled, reduceMotion, active, enterCount, replayKey, progress]);
@@ -94,10 +84,10 @@ export function useStaggeredEntrance(index: number, enabled = true, replayKey = 
     opacity: progress.value,
     transform: [
       {
-        translateY: interpolate(progress.value, [0, 1], [12, 0], Extrapolation.CLAMP),
+        translateY: interpolate(progress.value, [0, 1], [10, 0], Extrapolation.CLAMP),
       },
       {
-        scale: interpolate(progress.value, [0, 1], [0.98, 1], Extrapolation.CLAMP),
+        scale: interpolate(progress.value, [0, 1], [0.985, 1], Extrapolation.CLAMP),
       },
     ],
   }));
@@ -150,12 +140,11 @@ export function useCountUp(
       return;
     }
 
-    const isAndroid = Platform.OS === 'android';
-    const effDuration = isAndroid ? Math.min(durationMs, 420) : durationMs;
+    const effDuration = Platform.OS === 'android' ? Math.min(durationMs, 520) : Math.min(durationMs, 720);
     let rafId = 0;
     let timerId: ReturnType<typeof setTimeout> | null = null;
     let lastEmit = 0;
-    setDisplay(formatCountUpValue(isAndroid ? absTarget * 0.5 : 0, decimals, locale));
+    setDisplay(formatCountUpValue(0, decimals, locale));
 
     const startAnimation = () => {
       const start = Date.now();
@@ -163,7 +152,7 @@ export function useCountUp(
         const now = Date.now();
         const elapsed = now - start;
         const p = Math.min(1, elapsed / effDuration);
-        if (p >= 1 || now - lastEmit >= 32) {
+        if (p >= 1 || now - lastEmit >= 16) {
           lastEmit = now;
           setDisplay(formatCountUpValue(computeCountUpValue(absTarget, p), decimals, locale));
         }
@@ -174,8 +163,9 @@ export function useCountUp(
       rafId = requestAnimationFrame(tick);
     };
 
-    if (delayMs > 0) {
-      timerId = setTimeout(startAnimation, delayMs);
+    const effDelay = Math.min(delayMs, 60);
+    if (effDelay > 0) {
+      timerId = setTimeout(startAnimation, effDelay);
     } else {
       startAnimation();
     }
@@ -246,35 +236,24 @@ export const CountUpText: React.FC<{
   );
 };
 
-/** Micro-compressão tátil (:active scale(0.965) em 130ms) na UI thread (Reanimated 4). */
+/** Micro-compressão tátil com rebote em mola (UI thread · interrompível). */
 export function usePressScale(targetScale = PRESS_SCALE) {
   const reduceMotion = useReduceMotion();
   const scale = useSharedValue(1);
 
   const onPressIn = useCallback(() => {
     if (reduceMotion) return;
+    cancelAnimation(scale);
     scale.value = withTiming(targetScale, {
-      duration: MOTION_DURATIONS.press,
-      easing: Easing.bezier(
-        MOTION_CURVES.std[0],
-        MOTION_CURVES.std[1],
-        MOTION_CURVES.std[2],
-        MOTION_CURVES.std[3]
-      ),
+      duration: 85,
+      easing: Easing.out(Easing.quad),
     });
   }, [reduceMotion, scale, targetScale]);
 
   const onPressOut = useCallback(() => {
     if (reduceMotion) return;
-    scale.value = withTiming(1, {
-      duration: MOTION_DURATIONS.press,
-      easing: Easing.bezier(
-        MOTION_CURVES.std[0],
-        MOTION_CURVES.std[1],
-        MOTION_CURVES.std[2],
-        MOTION_CURVES.std[3]
-      ),
-    });
+    cancelAnimation(scale);
+    scale.value = withSpring(1, springs.press);
   }, [reduceMotion, scale]);
 
   const animatedStyle = useAnimatedStyle(() => ({

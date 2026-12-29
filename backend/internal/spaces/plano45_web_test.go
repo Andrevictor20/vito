@@ -79,7 +79,9 @@ func TestRenderHostHTML_TripNoWhiteBoxAndDarkColorScheme(t *testing.T) {
 		`background:var(--surf)`,
 		`vito-brand-pill`,
 		`vito-actions-row`,
-		`Exportar agenda`,
+		`data-theme="graphite"`,
+		`data-theme-set="graphite"`,
+		`vito:theme`,
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("RenderHostHTML(Trip) deveria conter %q", want)

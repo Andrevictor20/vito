@@ -64,6 +64,8 @@ export const BotsScreen: React.FC<BotsScreenProps> = ({
     refreshing,
     error,
     isOfflineCache,
+    syncStatus,
+    syncWarning,
     onRefresh,
     retry,
     createBot,
@@ -274,6 +276,8 @@ export const BotsScreen: React.FC<BotsScreenProps> = ({
             refreshing={refreshing}
             error={error}
             isOfflineCache={isOfflineCache}
+            syncStatus={syncStatus}
+            syncWarning={syncWarning}
             onRefresh={onRefresh}
             onRetry={retry}
             onOpenBot={(b: Bot) => {
@@ -284,6 +288,9 @@ export const BotsScreen: React.FC<BotsScreenProps> = ({
               toggleBot(b).catch(() => {
                 Alert.alert('Erro', 'Não foi possível alterar o status da rotina.');
               });
+            }}
+            onRunBot={(b: Bot) => {
+              void runBot(b.id);
             }}
             onResolvePending={handleResolvePending}
             onResolvePendingItemWithVito={(item) =>

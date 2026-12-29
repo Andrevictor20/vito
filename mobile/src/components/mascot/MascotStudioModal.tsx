@@ -212,13 +212,14 @@ export const MascotStudioModal: React.FC<MascotStudioModalProps> = ({
 
         <Text style={[styles.label, { color: colors.muted }]}>Tema</Text>
         <View style={styles.themeWrap}>
-          <VitoOrgControl<'light' | 'dark' | 'system'>
+          <VitoOrgControl<'light' | 'dark' | 'graphite' | 'system'>
             variant="segmented"
             value={themeMode}
             onChange={(nextMode) => setThemeMode(nextMode)}
             options={[
               { key: 'light', label: 'Claro' },
               { key: 'dark', label: 'Escuro' },
+              { key: 'graphite', label: 'Cinza' },
               { key: 'system', label: 'Sistema' },
             ]}
           />

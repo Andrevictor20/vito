@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import {
   StyleSheet,
   Text,
@@ -303,16 +303,20 @@ export const CountUpText: React.FC<{
   style?: StyleProp<TextStyle>
 }> = ({ active, reduceMotion, target, durationMs, style }) => {
   const progress = useSharedValue(reduceMotion ? 1 : 0)
-  const [display, setDisplay] = useState(formatBrlCurrency(reduceMotion ? target : target))
+  const [display, setDisplay] = useState(formatBrlCurrency(reduceMotion || !active ? target : 0))
+
+  const commitDisplay = useCallback((value: number) => {
+    setDisplay(formatBrlCurrency(value))
+  }, [])
 
   useAnimatedReaction(
     () => Math.round(progress.value * target * 100) / 100,
     (curr, prev) => {
       if (curr !== prev) {
-        scheduleOnRN(setDisplay, formatBrlCurrency(curr))
+        scheduleOnRN(commitDisplay, curr)
       }
     },
-    [target],
+    [target, commitDisplay],
   )
 
   useEffect(() => {

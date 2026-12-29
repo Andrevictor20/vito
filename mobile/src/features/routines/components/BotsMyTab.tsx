@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { PressableScale } from '../../../theme/vitoMotion';
 import { useTheme } from '../../../context/ThemeContext';
@@ -17,33 +18,18 @@ import { BotCard } from './BotCard';
 import { DayRingCard } from './DayRingCard';
 import { RoutineIconBadge } from './RoutineIconBadge';
 import { VitoSwipeRow } from '../../../components/ui/VitoSwipeRow';
+import {
+  BotsSyncStatus,
+  computeDayRingCopy,
+  getSyncBannerCopy,
+  isCompletedToday,
+  isPassiveMonitorBot,
+} from '../utils/routinesOnda1Helpers';
 
-function isSameLocalDay(iso: string | undefined, ref: Date): boolean {
-  if (!iso) return false;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return false;
-  return (
-    d.getFullYear() === ref.getFullYear() &&
-    d.getMonth() === ref.getMonth() &&
-    d.getDate() === ref.getDate()
-  );
-}
-
-function hasIncompleteProgress(bot: Bot): boolean {
-  const line = bot.last_line ?? '';
-  const match = line.match(/(\d+)\s*(?:de|\/)\s*(\d+)/i);
-  if (!match) return false;
-  const done = Number(match[1]);
-  const goal = Number(match[2]);
-  return Number.isFinite(done) && Number.isFinite(goal) && goal > 0 && done < goal;
-}
-
-function isCompletedToday(bot: Bot, ref: Date): boolean {
-  if (!isSameLocalDay(bot.last_run_at, ref)) return false;
-  return !hasIncompleteProgress(bot);
-}
 function computeWeekValues(bots: Bot[]): number[] {
-  const active = bots.filter((b) => b.status === 'active');
+  const trackable = bots.filter(
+    (b) => b.status === 'active' && !isPassiveMonitorBot(b)
+  );
   const now = new Date();
   const idx = (now.getDay() + 6) % 7;
   const monday = new Date(now);
@@ -52,15 +38,15 @@ function computeWeekValues(bots: Bot[]): number[] {
   return Array.from({ length: 7 }, (_, i) => {
     const start = new Date(monday);
     start.setDate(monday.getDate() + i);
-    if (start.getTime() > now.getTime() || active.length === 0) return 0;
+    if (start.getTime() > now.getTime() || trackable.length === 0) return 0;
     const end = new Date(start);
     end.setDate(start.getDate() + 1);
-    const ran = active.filter((b) => {
+    const ran = trackable.filter((b) => {
       if (!b.last_run_at) return false;
       const t = new Date(b.last_run_at).getTime();
       return !Number.isNaN(t) && t >= start.getTime() && t < end.getTime();
     }).length;
-    return Math.min(1, ran / active.length);
+    return Math.min(1, ran / trackable.length);
   });
 }
 
@@ -71,10 +57,13 @@ export interface BotsMyTabProps {
   refreshing: boolean;
   error: string | null;
   isOfflineCache: boolean;
+  syncStatus?: BotsSyncStatus;
+  syncWarning?: string | null;
   onRefresh: () => void;
   onRetry: () => void;
   onOpenBot: (bot: Bot) => void;
   onToggleBot: (bot: Bot) => void;
+  onRunBot?: (bot: Bot) => void;
   onResolvePending: (
     botId: string,
     pending: BotPendingApproval,
@@ -95,10 +84,13 @@ export const BotsMyTab: React.FC<BotsMyTabProps> = ({
   refreshing,
   error,
   isOfflineCache,
+  syncStatus,
+  syncWarning,
   onRefresh,
   onRetry,
   onOpenBot,
   onToggleBot,
+  onRunBot,
   onResolvePending,
   onResolvePendingItemWithVito,
   onDismissPendingItem,
@@ -108,11 +100,19 @@ export const BotsMyTab: React.FC<BotsMyTabProps> = ({
   resolvingId,
 }) => {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const activeBots = bots.filter((b) => b.status === 'active');
   const pausedBots = bots.filter((b) => b.status !== 'active');
+  const trackableBots = activeBots.filter((b) => !isPassiveMonitorBot(b));
+  const passiveBots = activeBots.filter((b) => isPassiveMonitorBot(b));
   const today = new Date();
-  const doneToday = activeBots.filter((b) => isCompletedToday(b, today)).length;
+  const doneToday = trackableBots.filter((b) => isCompletedToday(b, today)).length;
+  const ringCopy = computeDayRingCopy(doneToday, trackableBots.length, passiveBots.length);
   const weekValues = computeWeekValues(bots);
+  const effectiveSyncStatus: BotsSyncStatus =
+    syncStatus ?? (isOfflineCache ? 'offline' : 'ok');
+  const bannerCopy = syncWarning ?? getSyncBannerCopy(effectiveSyncStatus);
+  const scrollPaddingBottom = 156 + insets.bottom;
 
   if (loading && bots.length === 0) {
     return (
@@ -156,31 +156,41 @@ export const BotsMyTab: React.FC<BotsMyTabProps> = ({
 
   return (
     <ScrollView
-      contentContainerStyle={styles.scrollContent}
+      contentContainerStyle={[styles.scrollContent, { paddingBottom: scrollPaddingBottom }]}
       showsVerticalScrollIndicator={false}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.ink} />
       }
     >
-      {isOfflineCache && (
+      {effectiveSyncStatus !== 'ok' && bannerCopy && (
         <View
           style={[
             styles.offlineBanner,
             { backgroundColor: colors.finBg },
           ]}
         >
-          <ProtoUiIcon name="wifi-off" size={16} color={colors.fin} />
+          <ProtoUiIcon
+            name={effectiveSyncStatus === 'offline' ? 'wifi-off' : 'refresh'}
+            size={16}
+            color={colors.fin}
+          />
           <Text style={[styles.offlineText, { color: colors.ink }]}>
-            Sem conexão · exibindo cache local das suas rotinas
+            {bannerCopy}
           </Text>
+          {effectiveSyncStatus === 'stale_error' && (
+            <TouchableOpacity onPress={onRetry} accessibilityRole="button">
+              <Text style={[styles.retryLink, { color: colors.fin }]}>Atualizar</Text>
+            </TouchableOpacity>
+          )}
         </View>
       )}
 
       {bots.length > 0 && (
         <DayRingCard
           completed={doneToday}
-          total={activeBots.length}
-          title="Rotinas de hoje"
+          total={trackableBots.length}
+          title={ringCopy.title}
+          subtitle={ringCopy.subtitle}
           weekValues={weekValues}
         />
       )}
@@ -238,10 +248,10 @@ export const BotsMyTab: React.FC<BotsMyTabProps> = ({
           {activeBots.map((bot) => (
             <VitoSwipeRow
               key={bot.id}
-              completeLabel="Feito"
-              deferLabel="Pular"
-              onComplete={() => onToggleBot(bot)}
-              onDefer={() => onOpenBot(bot)}
+              completeLabel="Executar"
+              deferLabel="Pausar"
+              onComplete={() => (onRunBot ? onRunBot(bot) : onOpenBot(bot))}
+              onDefer={() => onToggleBot(bot)}
             >
               <BotCard
                 bot={bot}
@@ -287,7 +297,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 16,
     paddingTop: 10,
-    paddingBottom: 136,
+    paddingBottom: 156,
   },
   skeletonCard: {
     flexDirection: 'row',
@@ -350,6 +360,11 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '500',
     flex: 1,
+  },
+  retryLink: {
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 12,
+    fontWeight: '600',
   },
   sectionBlock: {
     marginBottom: 14,

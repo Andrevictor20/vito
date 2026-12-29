@@ -149,10 +149,14 @@ func setupBotSubsystem(
 	botHandler.SetBotRunner(botRunner)
 	botHandler.SetBotChatService(botChatSvc.AsHandlerService())
 	if agentSys != nil && (agentSys.VaultSvc != nil || agentSys.ComposioClient != nil) {
-		botHandler.MergeAppConnectionChecker(vaultAppConnectionChecker{
-			vaultSvc:       agentSys.VaultSvc,
-			composioClient: agentSys.ComposioClient,
-		})
+		botHandler.SetAppConnectionChecker(bots.NewAppConnectionCache(
+			bots.NewDBAppConnectionChecker(db),
+			vaultAppConnectionChecker{
+				vaultSvc:       agentSys.VaultSvc,
+				composioClient: agentSys.ComposioClient,
+			},
+			10*time.Minute,
+		))
 	}
 	if agentSys != nil {
 		if agentSys.ConfGate != nil {

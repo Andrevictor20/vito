@@ -1,5 +1,7 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Linking from 'expo-linking';
 import { User } from '../types';
+import { sharedOAuthCallbackTracker } from './authSessionGuard';
 import {
   getMobileDeviceName,
   IN_APP_BROWSER_OPTIONS,
@@ -303,6 +305,8 @@ export const googleAuthService = {
         failure: 'Falha ao abrir autenticação Google.',
       }
     );
+
+    sharedOAuthCallbackTracker.claimSync(callbackUrl, AsyncStorage);
 
     const callback = parseGoogleOAuthCallback(callbackUrl);
     if (!callback) {

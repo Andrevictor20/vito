@@ -106,6 +106,24 @@ export function filterSessionsByQuery(
   });
 }
 
+export type ChatDrawerFilter = 'all' | 'pinned' | 'archived';
+
+/**
+ * Filtra conversas pelo recorte da gaveta ('all' | 'pinned' | 'archived') e termo de busca.
+ */
+export function filterSessionsByDrawer(
+  sessions: ConversationSession[],
+  query: string,
+  filter: ChatDrawerFilter = 'all',
+): ConversationSession[] {
+  const byTab = sessions.filter((s) => {
+    if (filter === 'archived') return !!s.archived;
+    if (filter === 'pinned') return !s.archived && !!s.pinned;
+    return !s.archived;
+  });
+  return filterSessionsByQuery(byTab, query);
+}
+
 /**
  * Determina a ação de swipe horizontal de uma linha de conversa:
  * - Arrastar para a direita (>= +threshold) -> 'pin' (fixar/desfixar)

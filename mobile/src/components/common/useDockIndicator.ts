@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import {
   Easing,
   type SharedValue,
+  cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
@@ -13,7 +14,7 @@ const ACTIVE_FLEX = 2.2;
 const INACTIVE_FLEX = 1;
 const DOCK_PILL_PADDING = 6;
 const DOCK_PILL_GAP = 2;
-const INDICATOR_SPRING = { damping: 22, stiffness: 260, mass: 1 };
+const INDICATOR_SPRING = { damping: 24, stiffness: 340, mass: 0.85 };
 
 function computeSlotGeometry(
   pillWidth: number,
@@ -69,9 +70,12 @@ export function useDockIndicator<T extends string>(
         return;
       }
 
+      cancelAnimation(indicatorX);
+      cancelAnimation(indicatorW);
+      cancelAnimation(indicatorOpacity);
       indicatorX.value = withSpring(x, INDICATOR_SPRING);
       indicatorW.value = withSpring(width, INDICATOR_SPRING);
-      indicatorOpacity.value = withTiming(1, { duration: 140, easing: Easing.out(Easing.cubic) });
+      indicatorOpacity.value = withTiming(1, { duration: 120, easing: Easing.out(Easing.cubic) });
     },
     [indicatorOpacity, indicatorW, indicatorX, reduceMotion, tabs],
   );

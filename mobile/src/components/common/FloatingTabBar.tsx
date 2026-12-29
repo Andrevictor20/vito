@@ -94,8 +94,9 @@ const DockSvgIcon: React.FC<{ id: DockTabType; color: string; size: number }> = 
   }
 };
 
-const DOCK_SPRING = { damping: 22, stiffness: 260, mass: 1 };
-const ICON_SPRING = { damping: 14, stiffness: 320, mass: 1 };
+const DOCK_SPRING = { damping: 24, stiffness: 340, mass: 0.85 };
+const ICON_SPRING = { damping: 16, stiffness: 380, mass: 0.8 };
+const DOCK_PRESS_EASING = Easing.bezier(MOTION_CURVES.std[0], MOTION_CURVES.std[1], MOTION_CURVES.std[2], MOTION_CURVES.std[3]);
 
 const DockTabButton: React.FC<{
   tab: (typeof DOCK_TABS)[number];
@@ -129,16 +130,18 @@ const DockTabButton: React.FC<{
       return;
     }
 
+    cancelAnimation(expand);
     expand.value = withSpring(isActive ? 1 : 0, DOCK_SPRING);
 
     if (isActive && !prevActive.current) {
+      cancelAnimation(iconScale);
+      cancelAnimation(iconRotate);
       iconScale.value = withSequence(
-        withTiming(0.84, { duration: 70, easing: Easing.out(Easing.quad) }),
-        withSpring(1.1, ICON_SPRING),
+        withTiming(0.88, { duration: 60, easing: Easing.out(Easing.quad) }),
         withSpring(1, ICON_SPRING),
       );
       iconRotate.value = withSequence(
-        withTiming(-8, { duration: 70, easing: Easing.out(Easing.quad) }),
+        withTiming(-6, { duration: 60, easing: Easing.out(Easing.quad) }),
         withSpring(0, ICON_SPRING),
       );
     }
@@ -167,8 +170,6 @@ const DockTabButton: React.FC<{
     overflow: 'hidden',
   }));
 
-  const stdEase = Easing.bezier(MOTION_CURVES.std[0], MOTION_CURVES.std[1], MOTION_CURVES.std[2], MOTION_CURVES.std[3]);
-
   const renderIcon = (color: string) =>
     tab.id === 'profile' && avatarUrl ? (
       <Image
@@ -192,10 +193,12 @@ const DockTabButton: React.FC<{
         onPress={onPress}
         onPressIn={() => {
           if (reduceMotion) return;
-          pressScale.value = withTiming(PRESS_SCALE, { duration: MOTION_DURATIONS.press, easing: stdEase });
+          cancelAnimation(pressScale);
+          pressScale.value = withTiming(PRESS_SCALE, { duration: 85, easing: DOCK_PRESS_EASING });
         }}
         onPressOut={() => {
           if (reduceMotion) return;
+          cancelAnimation(pressScale);
           pressScale.value = withSpring(1, ICON_SPRING);
         }}
         accessibilityRole="tab"
@@ -204,7 +207,9 @@ const DockTabButton: React.FC<{
         style={styles.tabPressable}
       >
         <Animated.View style={[styles.tabButton, { height: tabHeight }, pressStyle]}>
-          <Animated.View style={iconStyle}>{renderIcon(isActive ? bg : muted)}</Animated.View>
+          <Animated.View style={[{ flexShrink: 0, minWidth: iconSize, alignItems: 'center' }, iconStyle]}>
+            {renderIcon(isActive ? bg : muted)}
+          </Animated.View>
           <Animated.View style={labelStyle}>
             <Text style={[styles.tabLabel, { color: bg, fontSize: labelFontSize }]} numberOfLines={1}>{tab.label}</Text>
           </Animated.View>
@@ -366,8 +371,8 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
             styles.dockPill,
             {
               height: dockH,
-              backgroundColor: isDark ? 'rgba(28, 28, 30, 0.94)' : 'rgba(244, 244, 245, 0.94)',
-              borderColor: isDark ? 'rgba(255,255,255,0.09)' : 'rgba(17,17,19,0.09)',
+              backgroundColor: colors.glassTintDock ?? (isDark ? 'rgba(28, 28, 30, 0.94)' : 'rgba(244, 244, 245, 0.94)'),
+              borderColor: colors.hairline,
             },
           ]}
         >
@@ -405,10 +410,12 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
           onPress={() => handleTabPress('chat')}
           onPressIn={() => {
             if (reduceMotion) return;
-            chatPressScale.value = withTiming(0.94, { duration: MOTION_DURATIONS.press, easing: stdEase });
+            cancelAnimation(chatPressScale);
+            chatPressScale.value = withTiming(0.94, { duration: 85, easing: DOCK_PRESS_EASING });
           }}
           onPressOut={() => {
             if (reduceMotion) return;
+            cancelAnimation(chatPressScale);
             chatPressScale.value = withSpring(1, ICON_SPRING);
           }}
           accessibilityRole="tab"
@@ -420,8 +427,8 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
               styles.chatFab,
               {
                 height: dockH,
-                backgroundColor: isDark ? 'rgba(245, 245, 247, 0.97)' : 'rgba(17, 17, 19, 0.97)',
-                borderColor: isDark ? 'rgba(255,255,255,0.09)' : 'rgba(17,17,19,0.09)',
+                backgroundColor: colors.primary,
+                borderColor: colors.hairline,
               },
               chatFabAnimStyle,
             ]}

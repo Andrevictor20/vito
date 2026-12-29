@@ -1,7 +1,17 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { View, Text, Image, TouchableOpacity, TextInput } from 'react-native';
+import Animated, {
+  Extrapolation,
+  cancelAnimation,
+  interpolate,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { tokens } from '../../../theme/tokens';
+import { springs } from '../../../theme/motion';
+import { useReduceMotion } from '../../../theme/useReduceMotion';
 import { ChatMessage, TimeSlot } from '../../../types';
 import { useTheme } from '../../../context/ThemeContext';
 import { ChatStructuredCards } from './cards/ChatStructuredCards';
@@ -41,9 +51,41 @@ const ChatMessageBubbleComponent: React.FC<ChatMessageBubbleProps> = ({
   disabled = false,
 }) => {
   const { colors, isDark } = useTheme();
+  const reduceMotion = useReduceMotion();
   const [isEditing, setIsEditing] = React.useState(false);
   const [draftText, setDraftText] = React.useState(message.text);
   const isUser = message.sender === 'user';
+
+  const isRecentMessage = React.useMemo(() => {
+    if (message.id.startsWith('vito-stream-') || message.id.startsWith('temp-')) return true;
+    const raw = message.timestamp;
+    if (typeof raw === 'number') return Date.now() - raw < 6000;
+    if (typeof raw === 'string' && raw.includes('T')) {
+      const parsed = Date.parse(raw);
+      return Number.isFinite(parsed) && Date.now() - parsed < 6000;
+    }
+    return false;
+  }, [message.id, message.timestamp]);
+
+  const enterProgress = useSharedValue(reduceMotion || !isRecentMessage ? 1 : 0);
+
+  useEffect(() => {
+    if (reduceMotion || !isRecentMessage) {
+      enterProgress.value = 1;
+      return;
+    }
+    cancelAnimation(enterProgress);
+    enterProgress.value = withSpring(1, springs.snappy);
+    return () => cancelAnimation(enterProgress);
+  }, [enterProgress, isRecentMessage, reduceMotion]);
+
+  const enterStyle = useAnimatedStyle(() => ({
+    opacity: enterProgress.value,
+    transform: [
+      { translateY: interpolate(enterProgress.value, [0, 1], [10, 0], Extrapolation.CLAMP) },
+      { scale: interpolate(enterProgress.value, [0, 1], [0.985, 1], Extrapolation.CLAMP) },
+    ],
+  }));
 
   const parsedMentions = React.useMemo(
     () => (isUser ? parseConnectorMentionsFromMessage(message.text) : { connectors: [], body: message.text }),
@@ -94,7 +136,7 @@ const ChatMessageBubbleComponent: React.FC<ChatMessageBubbleProps> = ({
   };
 
   return (
-    <View style={[styles.messageRow, isUser ? styles.messageRowUser : styles.messageRowVito]}>
+    <Animated.View style={[styles.messageRow, isUser ? styles.messageRowUser : styles.messageRowVito, enterStyle]}>
       {isUser ? (
         // BALÃO DO USUÁRIO (.bubble): superfície tonal --bubble, texto ink, borda arredondada 20/4
         <View
@@ -305,7 +347,7 @@ const ChatMessageBubbleComponent: React.FC<ChatMessageBubbleProps> = ({
           )}
         </View>
       )}
-    </View>
+    </Animated.View>
   );
 };
 

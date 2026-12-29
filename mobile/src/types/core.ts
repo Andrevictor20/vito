@@ -298,6 +298,7 @@ export interface ConversationSession {
   messages: ChatMessage[];
   active?: boolean;
   pinned?: boolean;
+  archived?: boolean;
   model_pref?: string;
   effort_pref?: string;
 }

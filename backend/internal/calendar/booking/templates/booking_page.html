@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
   <title>{{.Title}} · Vito Booking</title>
+  <script>(function(){var t=new URLSearchParams(location.search).get('theme')||localStorage.getItem('vito_web_theme');if(t==='graphite'||t==='dark'||t==='light')document.documentElement.dataset.theme=t;})();</script>
   <style>
     :root {
       color-scheme: light dark;
@@ -34,6 +35,19 @@
         --accent: #10B981;
         --error: #F87171;
       }
+    }
+    html[data-theme="graphite"] {
+      --primary: #ECECEC;
+      --on-primary: #212121;
+      --bg: #212121;
+      --surface: #2F2F2F;
+      --surface-high: #353535;
+      --text: #ECECEC;
+      --text-subtle: #B4B4B4;
+      --text-muted: #8E8E8E;
+      --border: rgba(255, 255, 255, 0.09);
+      --accent: #2DD17F;
+      --error: #FF5468;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Geist', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
     body { background-color: var(--bg); color: var(--text); display: flex; justify-content: center; min-height: 100vh; padding: 24px 16px; -webkit-font-smoothing: antialiased; }

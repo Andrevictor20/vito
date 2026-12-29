@@ -5,8 +5,8 @@ import { useTheme } from '../../../context/ThemeContext';
 import { hapticFeedback } from '../../../theme/motion';
 import { profileStyles as styles } from '../screens/ProfileScreen.styles';
 
-const THEME_LABELS = { light: 'Claro', dark: 'Escuro', system: 'Sistema' } as const;
-const THEME_MODES = ['light', 'dark', 'system'] as const;
+const THEME_LABELS = { light: 'Claro', dark: 'Escuro', graphite: 'Cinza', system: 'Sistema' } as const;
+const THEME_MODES = ['light', 'dark', 'graphite', 'system'] as const;
 
 export const ProfileThemeRow: React.FC = () => {
   const { colors, themeMode, setThemeMode } = useTheme();

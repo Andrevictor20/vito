@@ -3,11 +3,38 @@ package routines
 import (
 	"context"
 	"encoding/json"
+	"strings"
 
 	"github.com/andrevmp/vito/backend/internal/domain"
 )
 
 func (h *BotHandler) buildBotResponse(ctx context.Context, userID string, b *domain.Bot, connMap map[string]bool, includeDetails bool) BotResponse {
+	return h.buildBotResponseWithData(
+		ctx,
+		userID,
+		b,
+		connMap,
+		includeDetails,
+		h.loadPendingForBot(ctx, userID, b.ThreadID),
+		h.loadLogsForBot(ctx, b.ID, 10),
+	)
+}
+
+func (h *BotHandler) buildBotResponseWithData(
+	ctx context.Context,
+	userID string,
+	b *domain.Bot,
+	connMap map[string]bool,
+	includeDetails bool,
+	pending []BotPendingConfirmationDTO,
+	logs []BotRunLogDTO,
+) BotResponse {
+	if pending == nil {
+		pending = []BotPendingConfirmationDTO{}
+	}
+	if logs == nil {
+		logs = []BotRunLogDTO{}
+	}
 	resp := BotResponse{
 		ID:                  b.ID,
 		UserID:              b.UserID,
@@ -36,7 +63,7 @@ func (h *BotHandler) buildBotResponse(ctx context.Context, userID string, b *dom
 		UpdatedAt:           b.UpdatedAt,
 		Actions:             make([]BotActionDTO, 0, len(b.Actions)),
 		Skills:              make([]BotSkillDTO, 0, len(b.Skills)),
-		Pending:             h.loadPendingForBot(ctx, userID, b.ThreadID),
+		Pending:             pending,
 		Apps:                make([]BotAppStatusDTO, 0),
 	}
 	if resp.Rules == nil {
@@ -96,14 +123,21 @@ func (h *BotHandler) buildBotResponse(ctx context.Context, userID string, b *dom
 				dto.LatestVersion = manifest.Version
 				if manifest.Version > sk.Version {
 					dto.HasUpgrade = true
-					dto.UpgradeNewActions, _ = h.botRepo.PendingSkillUpgradeActions(ctx, b.ID, userID, manifest)
+					have := make(map[string]bool, len(b.Actions))
+					for _, a := range b.Actions {
+						have[a.ActionKey] = true
+					}
+					for _, actKey := range manifest.Actions {
+						if !have[actKey] {
+							dto.UpgradeNewActions = append(dto.UpgradeNewActions, actKey)
+						}
+					}
 				}
 			}
 		}
 		resp.Skills = append(resp.Skills, dto)
 	}
 
-	logs := h.loadLogsForBot(ctx, b.ID, 10)
 	if len(logs) > 0 {
 		rep := logs[0].Report
 		if rep == nil {
@@ -227,4 +261,102 @@ func (h *BotHandler) loadLogsForBot(ctx context.Context, botID string, limit int
 		}
 	}
 	return out
+}
+
+func (h *BotHandler) loadPendingByThreadIDs(ctx context.Context, userID string, threadIDs []string) map[string][]BotPendingConfirmationDTO {
+	res := make(map[string][]BotPendingConfirmationDTO, len(threadIDs))
+	if h.db == nil || len(threadIDs) == 0 {
+		return res
+	}
+	placeholders := make([]string, len(threadIDs))
+	args := make([]any, 0, len(threadIDs)+1)
+	args = append(args, userID)
+	for i, tid := range threadIDs {
+		placeholders[i] = "?"
+		args = append(args, tid)
+	}
+	query := `
+		SELECT thread_id, id, toolset_name, operation, COALESCE(preview_json, '{}'), created_at
+		FROM pending_confirmations
+		WHERE user_id = ? AND thread_id IN (` + strings.Join(placeholders, ",") + `) AND status = 'SUSPENDED'
+		ORDER BY created_at DESC
+	`
+	rows, err := h.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return res
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var threadID, id, toolset, op, previewJSON, createdAt string
+		if err := rows.Scan(&threadID, &id, &toolset, &op, &previewJSON, &createdAt); err != nil {
+			continue
+		}
+		actionKey := resolveActionKey(toolset, op)
+		spec := domain.ActionCatalog[actionKey]
+		label := spec.Label
+		if label == "" {
+			label = op
+		}
+		summary := label
+		var preview map[string]any
+		if json.Unmarshal([]byte(previewJSON), &preview) == nil {
+			if s, ok := preview["summary"].(string); ok && s != "" {
+				summary = s
+			}
+		}
+		res[threadID] = append(res[threadID], BotPendingConfirmationDTO{
+			ConfirmationID: id,
+			ActionKey:      actionKey,
+			AppKey:         spec.AppKey,
+			Label:          label,
+			Summary:        summary,
+			AlwaysAsk:      spec.AlwaysAsk || domain.IsAlwaysAskAction(actionKey),
+			CreatedAt:      createdAt,
+		})
+	}
+	return res
+}
+
+func (h *BotHandler) loadLatestLogsByBotIDs(ctx context.Context, botIDs []string, limitPerBot int) map[string][]BotRunLogDTO {
+	res := make(map[string][]BotRunLogDTO, len(botIDs))
+	if h.db == nil || len(botIDs) == 0 || limitPerBot <= 0 {
+		return res
+	}
+	placeholders := make([]string, len(botIDs))
+	args := make([]any, 0, len(botIDs)+1)
+	for i, id := range botIDs {
+		placeholders[i] = "?"
+		args = append(args, id)
+	}
+	args = append(args, limitPerBot)
+	query := `
+		SELECT id, trigger_id, triggered_at, message, COALESCE(payload, '')
+		FROM (
+			SELECT id, trigger_id, triggered_at, message, COALESCE(payload, '') AS payload,
+				ROW_NUMBER() OVER (PARTITION BY trigger_id ORDER BY triggered_at DESC) AS rn
+			FROM trigger_logs
+			WHERE trigger_id IN (` + strings.Join(placeholders, ",") + `)
+		)
+		WHERE rn <= ?
+		ORDER BY trigger_id ASC, triggered_at DESC
+	`
+	rows, err := h.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return res
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var l BotRunLogDTO
+		if err := rows.Scan(&l.ID, &l.BotID, &l.TriggeredAt, &l.Message, &l.Payload); err == nil {
+			if l.Payload != "" {
+				var rep domain.BotRunReport
+				if json.Unmarshal([]byte(l.Payload), &rep) == nil && (rep.Summary != "" || len(rep.Verified) > 0 || len(rep.Did) > 0 || len(rep.Waiting) > 0 || len(rep.Cant) > 0) {
+					l.Report = &rep
+					l.ModelUsed = rep.ModelUsed
+				}
+			}
+			res[l.BotID] = append(res[l.BotID], l)
+		}
+	}
+	return res
 }

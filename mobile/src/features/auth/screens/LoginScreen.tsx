@@ -85,6 +85,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = () => {
   }, [])
 
   const handleGoogleLogin = useCallback(async () => {
+    if (isLoading) return
     clearAuthError()
     setGoogleError(null)
     try {
@@ -96,17 +97,21 @@ export const LoginScreen: React.FC<LoginScreenProps> = () => {
       const msg = err instanceof Error ? err.message : ''
       setGoogleError(msg || 'Não foi possível entrar com o Google. Tente novamente.')
     }
-  }, [clearAuthError, loginWithGoogle])
+  }, [clearAuthError, isLoading, loginWithGoogle])
 
   const handleWhatsAppLogin = useCallback(() => {
+    clearAuthError()
+    setGoogleError(null)
     setWhatsappAuthVisible(true)
-  }, [])
+  }, [clearAuthError])
 
   const handleOpenEmailLogin = useCallback(() => {
+    clearAuthError()
+    setGoogleError(null)
     setSheetMode('login')
     setSheetError(null)
     setEmailSheetVisible(true)
-  }, [])
+  }, [clearAuthError])
 
   const handleEmailLogin = useCallback(
     async (email: string, password: string) => {

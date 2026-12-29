@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo } from 'react';
 import {
   BackHandler,
   Platform,
@@ -79,6 +79,10 @@ export const VitoArea: React.FC<VitoAreaProps> = ({
     backdropOpacity.value = withTiming(0, { duration: Math.round(240 * motionTiming.exitRatio) });
   }, [visible, width, reduceMotion, translateX, backdropOpacity]);
 
+  const triggerBackHaptic = useCallback(() => {
+    void hapticFeedback.light();
+  }, []);
+
   const pan = useMemo(
     () =>
       Gesture.Pan()
@@ -102,7 +106,7 @@ export const VitoArea: React.FC<VitoAreaProps> = ({
         .onEnd((e) => {
           const shouldPop = e.translationX > width * 0.3 || e.velocityX > 720;
           if (shouldPop) {
-            scheduleOnRN(hapticFeedback.light);
+            scheduleOnRN(triggerBackHaptic);
             translateX.value = withSpring(
               width,
               { ...springs.gesto, velocity: e.velocityX },
@@ -116,7 +120,7 @@ export const VitoArea: React.FC<VitoAreaProps> = ({
             backdropOpacity.value = withTiming(1, { duration: 160 });
           }
         }),
-    [translateX, backdropOpacity, width, onBack]
+    [translateX, backdropOpacity, width, onBack, triggerBackHaptic]
   );
 
   const areaStyle = useAnimatedStyle(() => ({

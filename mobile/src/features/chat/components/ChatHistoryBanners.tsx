@@ -6,8 +6,6 @@ import { PressableScale } from '../../../theme/vitoMotion';
 import { chatHistoryDrawerStyles as styles } from './ChatHistoryDrawer.styles';
 
 interface ChatHistoryBannersProps {
-  onClose: () => void;
-  onOpenArtifacts?: () => void;
   showPending: boolean;
   pendingCount?: number;
   onRetrySync?: () => void;
@@ -18,8 +16,6 @@ interface ChatHistoryBannersProps {
 }
 
 export const ChatHistoryBanners: React.FC<ChatHistoryBannersProps> = ({
-  onClose,
-  onOpenArtifacts,
   showPending,
   pendingCount,
   onRetrySync,
@@ -32,36 +28,6 @@ export const ChatHistoryBanners: React.FC<ChatHistoryBannersProps> = ({
 
   return (
     <>
-      {onOpenArtifacts && (
-        <PressableScale
-          onPress={() => {
-            onClose();
-            onOpenArtifacts();
-          }}
-          accessibilityLabel="Abrir Artefatos"
-          accessibilityRole="button"
-        >
-          <View
-            style={[
-              styles.artifactsBtn,
-              {
-                backgroundColor: colors.surfaceContainerLow,
-                borderColor: colors.line,
-                borderWidth: StyleSheet.hairlineWidth,
-              },
-            ]}
-          >
-            <ProtoUiIcon name="artifacts" size={18} color={colors.ink} />
-            <View style={styles.artifactsTextCol}>
-              <Text style={[styles.artifactsTitle, { color: colors.ink }]}>Artefatos</Text>
-              <Text style={[styles.artifactsSub, { color: colors.muted }]} numberOfLines={1}>
-                Apresentações, guias e páginas criadas
-              </Text>
-            </View>
-            <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
-          </View>
-        </PressableScale>
-      )}
 
       {showPending && (
         <View

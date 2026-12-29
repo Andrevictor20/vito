@@ -1,6 +1,7 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { BackHandler, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { useTheme } from '../../context/ThemeContext';
 import { hapticFeedback, motionTiming, springs } from '../../theme/motion';
 import { useReduceMotion } from '../../theme/useReduceMotion';
@@ -33,6 +34,7 @@ export const VitoDialog: React.FC<VitoDialogProps> = ({
 }) => {
   const { colors } = useTheme();
   const reduceMotion = useReduceMotion();
+  const [mounted, setMounted] = useState(visible);
   const progress = useSharedValue(visible ? 1 : 0);
 
   useEffect(() => {
@@ -45,14 +47,33 @@ export const VitoDialog: React.FC<VitoDialogProps> = ({
   }, [visible, loading, onCancel]);
 
   useEffect(() => {
-    if (reduceMotion) {
-      progress.value = visible ? 1 : 0;
+    cancelAnimation(progress);
+    if (visible) {
+      if (!mounted) {
+        progress.value = 0;
+        setMounted(true);
+      }
+      progress.value = reduceMotion ? 1 : withSpring(1, springs.snappy);
       return;
     }
-    progress.value = visible
-      ? withSpring(1, springs.snappy)
-      : withTiming(0, { duration: Math.round(180 * motionTiming.exitRatio) });
-  }, [visible, reduceMotion, progress]);
+    if (!mounted) return;
+    if (reduceMotion) {
+      progress.value = 0;
+      setMounted(false);
+      return;
+    }
+    progress.value = withTiming(
+      0,
+      {
+        duration: Math.round(180 * motionTiming.exitRatio),
+        easing: Easing.bezier(0.32, 0.72, 0, 1),
+      },
+      (finished) => {
+        if (finished) scheduleOnRN(setMounted, false);
+      },
+    );
+    return () => cancelAnimation(progress);
+  }, [visible, mounted, reduceMotion, progress]);
 
   const cardStyle = useAnimatedStyle(() => ({
     opacity: progress.value,
@@ -63,14 +84,14 @@ export const VitoDialog: React.FC<VitoDialogProps> = ({
     opacity: progress.value,
   }));
 
-  if (!visible) return null;
+  if (!mounted) return null;
 
   const confirmBg = destructive ? colors.error : colors.primary;
   const confirmFg = destructive ? colors.onError : colors.onPrimary;
 
   return (
-    <Modal visible={visible} transparent animationType="none" statusBarTranslucent onRequestClose={onCancel}>
-      <View style={styles.root}>
+    <Modal visible={mounted} transparent animationType="none" statusBarTranslucent onRequestClose={onCancel}>
+      <View style={styles.root} pointerEvents={visible ? 'box-none' : 'none'}>
         <Animated.View style={[StyleSheet.absoluteFill, styles.scrim, scrimStyle]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => !loading && onCancel()} />
         </Animated.View>

@@ -1,5 +1,5 @@
 import type { ViewStyle } from 'react-native';
-import { darkColors, lightColors, v5Radii } from './tokens';
+import { darkColors, graphiteColors, lightColors, v5Radii, type ThemeVariant } from './tokens';
 
 /**
  * surfaces.ts — Superfícies Liquid Glass, glassmorphism e sombras flutuantes v5/HIG.
@@ -84,11 +84,22 @@ const VARIANT_WEB_SHADOW: Record<GlassVariant, { light: string; dark: string }> 
   },
 };
 
+const pickSurfacePalette = (themeOrDark: boolean | ThemeVariant) =>
+  themeOrDark === 'graphite'
+    ? graphiteColors
+    : themeOrDark === true || themeOrDark === 'dark'
+      ? darkColors
+      : lightColors;
+
 /**
  * Retorna os tokens ópticos do material Liquid Glass para cada variante e tema.
  */
-export function getLiquidGlassTokens(isDark: boolean, variant: GlassVariant): LiquidGlassTokens {
-  const palette = isDark ? darkColors : lightColors;
+export function getLiquidGlassTokens(
+  isDarkOrTheme: boolean | ThemeVariant,
+  variant: GlassVariant,
+): LiquidGlassTokens {
+  const isDark = isDarkOrTheme === true || isDarkOrTheme === 'dark' || isDarkOrTheme === 'graphite';
+  const palette = pickSurfacePalette(isDarkOrTheme);
   const tintMap: Record<GlassVariant, string> = {
     dock: palette.glassTintDock,
     header: palette.glassTintHeader,
@@ -125,8 +136,9 @@ export function getFloatingSurfaceShadow(isDark: boolean): ViewStyle {
   };
 }
 
-export function getDockGlassStyle(isDark: boolean): ViewStyle {
-  const palette = isDark ? darkColors : lightColors;
+export function getDockGlassStyle(isDarkOrTheme: boolean | ThemeVariant): ViewStyle {
+  const isDark = isDarkOrTheme === true || isDarkOrTheme === 'dark' || isDarkOrTheme === 'graphite';
+  const palette = pickSurfacePalette(isDarkOrTheme);
   return {
     backgroundColor: palette.glassTintDock,
     borderRadius: v5Radii.dock,
@@ -140,8 +152,8 @@ export function getDockGlassStyle(isDark: boolean): ViewStyle {
   };
 }
 
-export function getSbarGlassStyle(isDark: boolean): ViewStyle {
-  const palette = isDark ? darkColors : lightColors;
+export function getSbarGlassStyle(isDarkOrTheme: boolean | ThemeVariant): ViewStyle {
+  const palette = pickSurfacePalette(isDarkOrTheme);
   return {
     backgroundColor: palette.glassTintHeader,
     borderBottomWidth: 1,

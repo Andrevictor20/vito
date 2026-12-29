@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { StyleSheet, View, Platform, StatusBar as RNStatusBar } from 'react-native';
+import React, { useCallback, useState, useEffect, useRef } from 'react';
+import { Linking, StyleSheet, View, Platform, StatusBar as RNStatusBar } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
@@ -12,6 +12,7 @@ import { RootNavigator } from './navigation/RootNavigator';
 import { navigationRef } from './navigation/navigationRef';
 import { tokens } from './theme/tokens';
 import { api, DEFAULT_SERVER_URL, CLOUDFLARE_SERVER_URL, PI_SERVER_URL, isCloudServer } from './services/api';
+import { isGoogleOAuthCallbackUrl } from './services/googleOAuthCallback';
 import { notificationService } from './features/notifications/services/notificationService';
 import { UpdateBanner } from './components/common/UpdateBanner';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
@@ -41,6 +42,18 @@ export type RootStackParamList = {
 
 const linking: LinkingOptions<RootStackParamList> = {
   prefixes: ['vito://', 'https://vito.rasppi.cloud'],
+  async getInitialURL() {
+    const url = await Linking.getInitialURL();
+    return isGoogleOAuthCallbackUrl(url) ? null : url;
+  },
+  subscribe(listener) {
+    const sub = Linking.addEventListener('url', ({ url }) => {
+      if (!isGoogleOAuthCallbackUrl(url)) {
+        listener(url);
+      }
+    });
+    return () => sub.remove();
+  },
   config: {
     screens: {
       auth: 'auth',
@@ -65,31 +78,40 @@ const MainNavigator: React.FC = () => {
   const { syncFromServer: syncMascotSkin } = useMascotSkin();
   const [serverUrl, setServerUrl] = useState(DEFAULT_SERVER_URL);
   const [splashDone, setSplashDone] = useState(false);
-  const prevUserIdRef = useRef<string | null>(null);
+  const handleSplashFinish = useCallback(() => setSplashDone(true), []);
+  const syncedMascotUserRef = useRef<string | null>(null);
+  const promptedPermsUserRef = useRef<string | null>(null);
 
   useEffect(() => {
     const currentId = user?.id ?? null;
-    const prevId = prevUserIdRef.current;
-    prevUserIdRef.current = currentId;
-
     if (!currentId) {
+      syncedMascotUserRef.current = null;
+      promptedPermsUserRef.current = null;
       return;
     }
 
-    void syncMascotSkin();
+    if (syncedMascotUserRef.current !== currentId) {
+      syncedMascotUserRef.current = currentId;
+      void syncMascotSkin();
+    }
+
+    if (isInitialLoading || !splashDone || promptedPermsUserRef.current === currentId) {
+      return;
+    }
+    promptedPermsUserRef.current = currentId;
 
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     hasPromptedPostLoginPerms()
       .then((prompted) => {
         if (cancelled) return;
-        if (!prompted && !isInitialLoading && prevId === null) {
+        if (!prompted) {
           timer = setTimeout(() => {
             if (!cancelled) {
               void requestFirstLoginNativePermissions();
             }
-          }, 450);
-        } else if (prompted) {
+          }, 300);
+        } else {
           notificationService.syncPushTokenWithBackend().catch(() => {});
         }
       })
@@ -101,7 +123,7 @@ const MainNavigator: React.FC = () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, [user?.id, isInitialLoading]);
+  }, [user?.id, isInitialLoading, splashDone]);
 
   useEffect(() => {
     // Sincroniza a URL ativa com a instância inicializada da API
@@ -127,7 +149,7 @@ const MainNavigator: React.FC = () => {
         </NavigationContainer>
       )}
       {(isInitialLoading || !splashDone) && (
-        <SplashScreen autoDismiss durationMs={1250} onFinish={() => setSplashDone(true)} />
+        <SplashScreen autoDismiss durationMs={1250} onFinish={handleSplashFinish} />
       )}
       <PrivacyScreenShield />
     </View>
@@ -154,7 +176,29 @@ export const AppRoot: React.FC = () => {
   const [fontTimedOut, setFontTimedOut] = useState(false);
 
   useEffect(() => {
-    if (Platform.OS === 'web') return;
+    if (Platform.OS === 'web') {
+      if (typeof document !== 'undefined' && !document.getElementById('vito-web-motion-css')) {
+        const styleEl = document.createElement('style');
+        styleEl.id = 'vito-web-motion-css';
+        styleEl.textContent = `
+          * { -webkit-tap-highlight-color: transparent; }
+          html, body { overscroll-behavior-y: contain; }
+          ::view-transition-old(root), ::view-transition-new(root) {
+            animation: none;
+            mix-blend-mode: normal;
+          }
+          html.vt-switch::view-transition-new(root) { z-index: 2147483647; }
+          @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+              animation-duration: .01ms !important;
+              transition-duration: .01ms !important;
+            }
+          }
+        `;
+        document.head.appendChild(styleEl);
+      }
+      return;
+    }
     (globalThis as { __VITO_HAPTICS__?: unknown }).__VITO_HAPTICS__ = Haptics;
   }, []);
 
@@ -166,9 +210,13 @@ export const AppRoot: React.FC = () => {
 
   if (!fontsLoaded && !fontError && !fontTimedOut) {
     return (
-      <ThemeProvider>
-        <SplashScreen autoDismiss={false} />
-      </ThemeProvider>
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <ErrorBoundary>
+          <ThemeProvider>
+            <SplashScreen autoDismiss={false} />
+          </ThemeProvider>
+        </ErrorBoundary>
+      </GestureHandlerRootView>
     );
   }
 

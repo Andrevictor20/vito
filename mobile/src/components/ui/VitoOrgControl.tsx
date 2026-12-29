@@ -9,7 +9,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useTheme } from '../../context/ThemeContext';
 import { hapticFeedback, springs } from '../../theme/motion';
 import { useReduceMotion } from '../../theme/useReduceMotion';
@@ -26,6 +26,7 @@ export interface VitoOrgControlProps<T extends string = string> {
   value: T;
   onChange: (next: T) => void;
   showCheck?: boolean;
+  fullWidth?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -40,6 +41,7 @@ export function VitoOrgControl<T extends string>({
   value,
   onChange,
   showCheck = false,
+  fullWidth = false,
   style,
 }: VitoOrgControlProps<T>) {
   const { colors } = useTheme();
@@ -66,6 +68,8 @@ export function VitoOrgControl<T extends string>({
 
   useEffect(() => {
     if (!activeLayout) return;
+    cancelAnimation(indicatorX);
+    cancelAnimation(indicatorW);
     if (reduceMotion || indicatorW.value === 0) {
       indicatorX.value = activeLayout.x;
       indicatorW.value = activeLayout.width;
@@ -73,6 +77,10 @@ export function VitoOrgControl<T extends string>({
     }
     indicatorX.value = withSpring(activeLayout.x, springs.snappy);
     indicatorW.value = withSpring(activeLayout.width, springs.snappy);
+    return () => {
+      cancelAnimation(indicatorX);
+      cancelAnimation(indicatorW);
+    };
   }, [activeLayout, indicatorX, indicatorW, reduceMotion]);
 
   const onItemLayout = useCallback((key: string, event: LayoutChangeEvent) => {
@@ -105,11 +113,12 @@ export function VitoOrgControl<T extends string>({
       <View
         style={[
           styles.segmentedWrap,
+          fullWidth && styles.segmentedWrapFull,
           { backgroundColor: colors.surfaceContainerHigh, borderColor: colors.line },
           style,
         ]}
       >
-        <View style={styles.segmentedTrack}>
+        <View style={[styles.segmentedTrack, fullWidth && styles.segmentedTrackFull]}>
           <Animated.View
             pointerEvents="none"
             style={[
@@ -127,7 +136,7 @@ export function VitoOrgControl<T extends string>({
                 onPress={() => handleSelect(opt.key)}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: active }}
-                style={styles.segmentedItem}
+                style={[styles.segmentedItem, fullWidth && styles.segmentedItemFull]}
               >
                 <Text
                   style={[
@@ -222,10 +231,17 @@ const styles = StyleSheet.create({
     maxWidth: '100%',
     overflow: 'hidden',
   },
+  segmentedWrapFull: {
+    alignSelf: 'stretch',
+    width: '100%',
+  },
   segmentedTrack: {
     flexDirection: 'row',
     alignItems: 'center',
     position: 'relative',
+  },
+  segmentedTrackFull: {
+    width: '100%',
   },
   segmentedThumb: {
     position: 'absolute',
@@ -241,6 +257,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     flexShrink: 0,
+  },
+  segmentedItemFull: {
+    flex: 1,
+    paddingHorizontal: 6,
   },
   segmentedText: {
     fontFamily: 'Inter_600SemiBold', fontSize: 13,

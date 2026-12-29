@@ -20,6 +20,12 @@ import {
   parseBotSkin,
   resolveBotAnimState,
 } from '../features/routines/utils/botsHelpers';
+import {
+  classifyBotsSyncError,
+  computeDayRingCopy,
+  getSyncBannerCopy,
+  isCompletedToday,
+} from '../features/routines/utils/routinesOnda1Helpers';
 
 const MOBILE_SRC = path.resolve(__dirname, '..');
 
@@ -186,5 +192,44 @@ describe('Plano 04 — Bots UI Mobile (AC-03, AC-13, AC-14 & §7)', () => {
     assert.equal(calls[9].ep, '/api/v1/bots/catalog/templates');
     assert.equal(calls[10].ep, '/api/v1/bots/catalog/skills');
     assert.equal(calls[11].ep, '/api/v1/bots/apps/suggest');
+  });
+
+  test('Onda 1B: classificação de erro SWR diferencia offline real de timeout/500', () => {
+    assert.equal(classifyBotsSyncError(new Error('Network request failed'), true), 'offline');
+    assert.equal(classifyBotsSyncError(new Error('Qualquer erro'), false), 'offline');
+    assert.equal(classifyBotsSyncError(new Error('Tempo limite esgotado'), true), 'stale_error');
+    assert.equal(classifyBotsSyncError(new Error('HTTP 500 Internal Server Error'), true), 'stale_error');
+    assert.equal(getSyncBannerCopy('stale_error')?.includes('Sem conexão'), false);
+    assert.equal(getSyncBannerCopy('offline'), 'Sem internet · exibindo cache local');
+    assert.equal(getSyncBannerCopy('ok'), null);
+  });
+
+  test('Onda 1B: isCompletedToday não infla hábitos incompletos nem monitores passivos', () => {
+    const today = new Date('2026-12-29T12:00:00');
+    const todayIso = today.toISOString();
+
+    assert.equal(
+      isCompletedToday({ last_run_at: todayIso, last_line: '0 de 8 copos', category: 'Saúde' }, today),
+      false
+    );
+    assert.equal(
+      isCompletedToday({ last_run_at: todayIso, last_line: '8 de 8 copos', category: 'Saúde' }, today),
+      true
+    );
+    assert.equal(
+      isCompletedToday(
+        {
+          last_run_at: todayIso,
+          last_line: 'R$ 199,00',
+          category: 'Compras',
+          last_structured: { kind: 'price', price: { best_price: 199 } },
+        },
+        today
+      ),
+      false
+    );
+
+    const passiveOnly = computeDayRingCopy(0, 0, 3);
+    assert.equal(passiveOnly.title, 'Monitoramentos ativos');
   });
 });

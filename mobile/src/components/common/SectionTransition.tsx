@@ -51,26 +51,18 @@ export const SectionTransition: React.FC<SectionTransitionProps> = ({
     };
 
     if (visible) {
-      setMounted(true);
+      if (!mounted) {
+        progress.value = 0;
+        setMounted(true);
+      }
       isLeaving.value = 0;
       if (reduceMotion) {
         cancelAnimation(progress);
         progress.value = 1;
         return;
       }
-      const spec = SCREEN_TRANSITIONS[mode];
-      const [x1, y1, x2, y2] = spec.enterCurve;
       cancelAnimation(progress);
-      progress.value = 0;
-      const enterAnim =
-        mode === 'push' || mode === 'pop'
-          ? withSpring(1, springs.entrance)
-          : withTiming(1, {
-              duration: spec.enterMs,
-              easing: Easing.bezier(x1, y1, x2, y2),
-            });
-      progress.value =
-        spec.enterDelayMs > 0 ? withDelay(spec.enterDelayMs, enterAnim) : enterAnim;
+      progress.value = withSpring(1, mode === 'tab' ? springs.snappy : springs.entrance);
       return () => cancelAnimation(progress);
     }
 
@@ -83,13 +75,12 @@ export const SectionTransition: React.FC<SectionTransitionProps> = ({
       return;
     }
     const spec = SCREEN_TRANSITIONS[mode];
-    const [lx1, ly1, lx2, ly2] = spec.leaveCurve;
     cancelAnimation(progress);
     progress.value = withTiming(
       0,
       {
         duration: spec.leaveMs,
-        easing: Easing.bezier(lx1, ly1, lx2, ly2),
+        easing: Easing.bezier(0.32, 0.72, 0, 1),
       },
       (finished) => {
         if (finished) {

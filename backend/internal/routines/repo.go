@@ -255,12 +255,22 @@ func (r *BotRepositorySQLite) ListByUser(ctx context.Context, userID string) ([]
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	for i := range bots {
-		if bots[i].Actions, err = r.ListActions(ctx, bots[i].ID, userID); err != nil {
+	if len(bots) > 0 {
+		botIDs := make([]string, len(bots))
+		for i := range bots {
+			botIDs[i] = bots[i].ID
+		}
+		actionsByBot, err := r.ListActionsByBotIDs(ctx, botIDs, userID)
+		if err != nil {
 			return nil, err
 		}
-		if bots[i].Skills, err = r.ListSkills(ctx, bots[i].ID, userID); err != nil {
+		skillsByBot, err := r.ListSkillsByBotIDs(ctx, botIDs, userID)
+		if err != nil {
 			return nil, err
+		}
+		for i := range bots {
+			bots[i].Actions = actionsByBot[bots[i].ID]
+			bots[i].Skills = skillsByBot[bots[i].ID]
 		}
 	}
 	return bots, nil

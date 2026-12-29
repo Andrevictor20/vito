@@ -59,6 +59,63 @@ const WebDesignSystemCSS = `
     --elev-sheet: 0 2px 6px rgba(0, 0, 0, .38), 0 14px 30px -14px rgba(0, 0, 0, .62);
   }
 }
+html[data-theme="light"] {
+  color-scheme: light;
+  --page: #efefef;
+  --card: #ffffff;
+  --surf: #f4f4f5;
+  --surf-2: #e6e6e9;
+  --ink: #0a0a0a;
+  --muted: #55555c;
+  --faint: #76767e;
+  --line: rgba(17, 17, 19, .08);
+  --acc: #0aa55c;
+  --acc-bg: #e3f6ec;
+  --blue: #0a7cff;
+  --blue-bg: #e6f1ff;
+  --pink: #c2185b;
+  --pink-bg: #fce0ec;
+  --violet: #6543c4;
+  --amber: #d98a00;
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0a0a0a;
+  --card: #0a0a0a;
+  --surf: #171717;
+  --surf-2: #232326;
+  --ink: #f5f5f7;
+  --muted: #9a9aa2;
+  --faint: #76767e;
+  --line: rgba(255, 255, 255, .08);
+  --acc: #2dd17f;
+  --acc-bg: #0f2f22;
+  --blue: #3b93ff;
+  --blue-bg: #0f2540;
+  --pink: #ff55b0;
+  --pink-bg: #3a1229;
+  --violet: #b9a2ff;
+  --amber: #f5b04c;
+}
+html[data-theme="graphite"] {
+  color-scheme: dark;
+  --page: #171717;
+  --card: #212121;
+  --surf: #2f2f2f;
+  --surf-2: #3a3a3d;
+  --ink: #ececec;
+  --muted: #b4b4b4;
+  --faint: #8e8e8e;
+  --line: rgba(255, 255, 255, .09);
+  --acc: #2dd17f;
+  --acc-bg: #0f2f22;
+  --blue: #3b93ff;
+  --blue-bg: #0f2540;
+  --pink: #ff55b0;
+  --pink-bg: #3a1229;
+  --violet: #b9a2ff;
+  --amber: #f5b04c;
+}
 * { box-sizing: border-box; }
 body {
   margin: 0;
@@ -235,6 +292,12 @@ body {
   background: var(--ink);
   color: var(--card);
   white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .14s cubic-bezier(.22, 1, .36, 1), opacity .14s ease;
+}
+.vito-btn:active, .identity:active { transform: scale(.97); }
+@media (hover: hover) and (pointer: fine) {
+  .vito-btn:hover { opacity: .88; }
 }
 .vito-btn-sec {
   background: var(--surf);
@@ -353,10 +416,34 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
   font-size: 12.5px;
   color: var(--muted);
 }
 .vito-foot a { color: var(--muted); text-decoration: none; font-weight: 600; }
+.vito-theme-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--surf);
+}
+.vito-theme-seg button {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.vito-theme-seg button.on {
+  background: var(--ink);
+  color: var(--card);
+}
 @media (max-width: 420px) {
   .hero h1 { font-size: 24px; }
   .vito-shell { padding: 14px 14px 30px; }

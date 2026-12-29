@@ -11,6 +11,7 @@ import {
 } from '../features/chat/utils/chatConnectorMention';
 import { computeIntegrationsCounts } from '../features/profile/services/integrationsCounts';
 import { DEFAULT_VAULT_PROVIDERS } from '../features/profile/screens/defaultVaultProviders';
+import { filterSessionsByDrawer } from '../features/chat/utils/chatHistoryGrouping';
 
 describe('Chat Connector Mentions (@ and /)', () => {
   const sample = [
@@ -120,7 +121,10 @@ describe('Chat Connector Mentions (@ and /)', () => {
 
     assert.ok(mapHtmlSrc.includes('tile.openstreetmap.org') && !mapHtmlSrc.includes('cartocdn.com'));
     assert.ok(!feedbackSrc.includes('AGENDA · ADICIONADO'));
-    assert.ok(drawerSrc.includes('onOpenArtifacts'));
+    assert.ok(!drawerSrc.includes('ChatHistoryDrawerFooter'));
+    assert.ok(!drawerSrc.includes('onOpenArtifacts'));
+    assert.ok(drawerSrc.includes('filterSessionsByDrawer'));
+    assert.ok(drawerSrc.includes('onToggleArchive'));
   });
 });
 
@@ -158,5 +162,21 @@ describe('computeIntegrationsCounts (Perfil x Integrações)', () => {
     assert.strictEqual(result.totalConnected, 3);
     assert.strictEqual(result.totalAvailable, result.totalCount - 3);
     assert.ok(result.totalCount > 7);
+  });
+});
+
+describe('filterSessionsByDrawer (Todas, Fixadas, Arquivadas)', () => {
+  const sessions = [
+    { id: 'c1', title: 'Roteiro Campos', preview: 'Hotel', timestamp: '2026-12-29T10:00:00Z', messages: [], pinned: true },
+    { id: 'c2', title: 'Limite cartão', preview: 'Inter', timestamp: '2026-12-29T11:00:00Z', messages: [] },
+    { id: 'c3', title: 'Antiga viagem', preview: 'Archived', timestamp: '2026-12-28T10:00:00Z', messages: [], archived: true },
+  ];
+
+  it('separa conversas ativas, fixadas e arquivadas com busca textual', () => {
+    assert.deepStrictEqual(filterSessionsByDrawer(sessions, '', 'all').map((s) => s.id), ['c1', 'c2']);
+    assert.deepStrictEqual(filterSessionsByDrawer(sessions, '', 'pinned').map((s) => s.id), ['c1']);
+    assert.deepStrictEqual(filterSessionsByDrawer(sessions, '', 'archived').map((s) => s.id), ['c3']);
+    assert.deepStrictEqual(filterSessionsByDrawer(sessions, 'viagem', 'archived').map((s) => s.id), ['c3']);
+    assert.deepStrictEqual(filterSessionsByDrawer(sessions, 'viagem', 'all'), []);
   });
 });

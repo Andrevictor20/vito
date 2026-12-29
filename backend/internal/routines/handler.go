@@ -93,10 +93,29 @@ func (h *BotHandler) ListBots(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	connMap := h.userAppConnections(r.Context(), userID)
+	botIDs := make([]string, 0, len(bots))
+	threadIDs := make([]string, 0, len(bots))
+	for i := range bots {
+		botIDs = append(botIDs, bots[i].ID)
+		if bots[i].ThreadID != "" {
+			threadIDs = append(threadIDs, bots[i].ThreadID)
+		}
+	}
+	pendingByThread := h.loadPendingByThreadIDs(r.Context(), userID, threadIDs)
+	logsByBot := h.loadLatestLogsByBotIDs(r.Context(), botIDs, 10)
+
 	out := make([]BotResponse, 0, len(bots))
 	totalPending := 0
 	for i := range bots {
-		enriched := h.buildBotResponse(r.Context(), userID, &bots[i], connMap, false)
+		enriched := h.buildBotResponseWithData(
+			r.Context(),
+			userID,
+			&bots[i],
+			connMap,
+			false,
+			pendingByThread[bots[i].ThreadID],
+			logsByBot[bots[i].ID],
+		)
 		totalPending += len(enriched.Pending)
 		out = append(out, enriched)
 	}

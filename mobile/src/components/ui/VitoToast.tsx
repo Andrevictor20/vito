@@ -1,7 +1,14 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, {
+  Easing,
+  cancelAnimation,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useTheme } from '../../context/ThemeContext';
 import { hapticFeedback, motionTiming, springs } from '../../theme/motion';
@@ -18,7 +25,7 @@ export interface VitoToastProps {
 }
 
 /**
- * VitoToast — Snackbar M3 inverse DS v6 com botão Desfazer e swipe-to-dismiss na UI thread.
+ * VitoToast — Snackbar M3 inverse DS v6 com saída animada real e swipe-to-dismiss na UI thread.
  */
 export const VitoToast: React.FC<VitoToastProps> = ({
   visible,
@@ -31,19 +38,41 @@ export const VitoToast: React.FC<VitoToastProps> = ({
 }) => {
   const { colors } = useTheme();
   const reduceMotion = useReduceMotion();
+  const [mounted, setMounted] = useState(visible);
   const progress = useSharedValue(visible ? 1 : 0);
   const swipeX = useSharedValue(0);
 
   useEffect(() => {
+    cancelAnimation(progress);
+    cancelAnimation(swipeX);
     if (visible) {
-      swipeX.value = 0;
+      if (!mounted) {
+        progress.value = 0;
+        swipeX.value = 0;
+        setMounted(true);
+      } else {
+        swipeX.value = withSpring(0, springs.gesto);
+      }
       progress.value = reduceMotion ? 1 : withSpring(1, springs.snappy);
-    } else {
-      progress.value = reduceMotion
-        ? 0
-        : withTiming(0, { duration: Math.round(200 * motionTiming.exitRatio) });
+      return;
     }
-  }, [visible, reduceMotion, progress, swipeX]);
+    if (!mounted) return;
+    if (reduceMotion) {
+      progress.value = 0;
+      setMounted(false);
+      return;
+    }
+    progress.value = withTiming(
+      0,
+      {
+        duration: Math.round(200 * motionTiming.exitRatio),
+        easing: Easing.bezier(0.32, 0.72, 0, 1),
+      },
+      (finished) => {
+        if (finished) scheduleOnRN(setMounted, false);
+      },
+    );
+  }, [visible, mounted, reduceMotion, progress, swipeX]);
 
   const pan = useMemo(
     () =>
@@ -55,11 +84,11 @@ export const VitoToast: React.FC<VitoToastProps> = ({
         .onEnd((e) => {
           if (Math.abs(e.translationX) > 90 || Math.abs(e.velocityX) > 650) {
             const target = e.translationX >= 0 ? 320 : -320;
-            swipeX.value = withTiming(target, { duration: 150 }, (finished) => {
+            swipeX.value = withTiming(target, { duration: 140, easing: Easing.out(Easing.cubic) }, (finished) => {
               if (finished) scheduleOnRN(onDismiss);
             });
           } else {
-            swipeX.value = withSpring(0, springs.gesto);
+            swipeX.value = withSpring(0, { ...springs.gesto, velocity: e.velocityX });
           }
         }),
     [swipeX, onDismiss]
@@ -67,17 +96,24 @@ export const VitoToast: React.FC<VitoToastProps> = ({
 
   const animStyle = useAnimatedStyle(() => ({
     opacity: progress.value,
-    transform: [{ translateY: (1 - progress.value) * 18 }, { translateX: swipeX.value }],
+    transform: [
+      { translateY: (1 - progress.value) * 16 },
+      { translateX: swipeX.value },
+      { scale: 0.96 + progress.value * 0.04 },
+    ],
   }));
 
-  if (!visible) return null;
+  if (!mounted) return null;
 
   const dotColor =
     tone === 'success' ? colors.acc : tone === 'error' ? colors.error : undefined;
 
   return (
     <GestureDetector gesture={pan}>
-      <Animated.View style={[styles.toast, { backgroundColor: colors.ink }, animStyle, style]}>
+      <Animated.View
+        pointerEvents={visible ? 'auto' : 'none'}
+        style={[styles.toast, { backgroundColor: colors.ink }, animStyle, style]}
+      >
         {dotColor ? <View style={[styles.dot, { backgroundColor: dotColor }]} /> : null}
         <Text style={[styles.msg, { color: colors.bg }]} numberOfLines={2}>
           {message}

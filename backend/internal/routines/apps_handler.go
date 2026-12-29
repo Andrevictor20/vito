@@ -70,6 +70,11 @@ type dbAppConnectionChecker struct {
 	db *sql.DB
 }
 
+// NewDBAppConnectionChecker cria um verificador local de apps conectados via SQLite.
+func NewDBAppConnectionChecker(db *sql.DB) AppConnectionChecker {
+	return &dbAppConnectionChecker{db: db}
+}
+
 func (c *dbAppConnectionChecker) ConnectedApps(ctx context.Context, userID string) map[string]bool {
 	res := map[string]bool{
 		"vito":      true,
@@ -136,7 +141,16 @@ func (h *BotHandler) ListApps(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSONError(w, http.StatusUnauthorized, "não autorizado")
 		return
 	}
-	connMap := h.userAppConnections(r.Context(), userID)
+	var connMap map[string]bool
+	if r.URL.Query().Get("refresh") == "1" {
+		if ref, ok := h.appChecker.(AppConnectionRefresher); ok {
+			connMap = ref.RefreshApps(r.Context(), userID)
+		} else {
+			connMap = h.userAppConnections(r.Context(), userID)
+		}
+	} else {
+		connMap = h.userAppConnections(r.Context(), userID)
+	}
 	specs := append([]BotAppSpec{}, defaultAppSpecs...)
 	specs = append(specs, h.extraSpecs...)
 

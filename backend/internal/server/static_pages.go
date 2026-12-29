@@ -22,13 +22,14 @@ const vitoPageStyle = `<style>
   @media (prefers-color-scheme: dark) {
     :root { --bg: #0A0A0A; --surf: #141414; --ink: #F5F5F5; --muted: #A1A1AA; --hair: rgba(255,255,255,0.09); --acc: #10B981; }
   }
-  body { font-family: 'Geist', system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--ink); max-width: 680px; margin: 40px auto; padding: 24px; line-height: 1.6; }
-  main { background: var(--surf); border: 1px solid var(--hair); border-radius: 16px; padding: 28px; }
+  html[data-theme="graphite"] { --bg: #212121; --surf: #2F2F2F; --ink: #ECECEC; --muted: #B4B4B4; --hair: rgba(255,255,255,0.09); --acc: #2DD17F; }
+  body { font-family: 'Inter', 'Geist', system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--ink); max-width: 680px; margin: 40px auto; padding: 24px; line-height: 1.6; }
+  main { background: var(--surf); border: 0; border-radius: 20px; padding: 28px; }
   h1, h2 { letter-spacing: -0.02em; }
   p { color: var(--muted); }
   strong { color: var(--ink); }
   a { color: var(--acc); text-decoration: none; font-weight: 500; }
-</style>`
+</style><script>(function(){var p=new URLSearchParams(location.search).get('theme');var t=p||localStorage.getItem('vito_web_theme');if(t==='graphite')document.documentElement.dataset.theme='graphite';})();</script>`
 
 func (s *Server) handleHomePage(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")

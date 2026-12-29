@@ -22,6 +22,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { createPortal } from 'react-dom';
 import { scheduleOnRN } from 'react-native-worklets';
 import { ProtoUiIcon } from '../../icons/ProtoUiIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -124,19 +125,23 @@ export const VitoSheet: React.FC<VitoSheetProps> = ({
     cancelAnimation(dragY);
 
     if (visible) {
-      setMounted(true);
-      dragY.value = 0;
+      if (!mounted) {
+        progress.value = 0;
+        scrim.value = 0;
+        dragY.value = 0;
+        setMounted(true);
+      }
       if (reduceMotion) {
         progress.value = 1;
         scrim.value = 1;
+        dragY.value = 0;
         return;
       }
-      progress.value = 0;
-      scrim.value = 0;
+      dragY.value = withSpring(0, springs.fluidSheet);
       progress.value = withSpring(1, springs.fluidSheet);
       scrim.value = withTiming(1, {
-        duration: 340,
-        easing: Easing.bezier(0.2, 0.8, 0.2, 1),
+        duration: 260,
+        easing: Easing.bezier(0.22, 1, 0.36, 1),
       });
       return;
     }
@@ -152,8 +157,8 @@ export const VitoSheet: React.FC<VitoSheetProps> = ({
     progress.value = withTiming(
       0,
       {
-        duration: 280,
-        easing: Easing.bezier(0.4, 0, 1, 1),
+        duration: 220,
+        easing: Easing.bezier(0.32, 0.72, 0, 1),
       },
       (finished) => {
         if (finished) {
@@ -163,8 +168,8 @@ export const VitoSheet: React.FC<VitoSheetProps> = ({
       }
     );
     scrim.value = withTiming(0, {
-      duration: 280,
-      easing: Easing.bezier(0.2, 0.8, 0.2, 1),
+      duration: 200,
+      easing: Easing.bezier(0.32, 0.72, 0, 1),
     });
   }, [visible, reduceMotion, progress, scrim, dragY, mounted, windowHeight]);
 
@@ -210,8 +215,9 @@ export const VitoSheet: React.FC<VitoSheetProps> = ({
 
   const sheetAnimatedStyle = useAnimatedStyle(() => {
     const baseY = interpolate(progress.value, [0, 1], [windowHeight, 0], Extrapolation.CLAMP);
+    const scale = interpolate(progress.value, [0, 1], [0.975, 1], Extrapolation.CLAMP);
     return {
-      transform: [{ translateY: baseY + dragY.value }],
+      transform: [{ translateY: baseY + dragY.value }, { scale }],
     };
   }, [windowHeight]);
 
@@ -223,13 +229,13 @@ export const VitoSheet: React.FC<VitoSheetProps> = ({
   const handleBg = withHexAlpha(colors.ink, isDark ? 0.28 : 0.18);
 
   const content = (
-    <View style={styles.root}>
+    <View style={styles.root} pointerEvents={visible ? 'box-none' : 'none'}>
       <Animated.View style={[StyleSheet.absoluteFill, scrimAnimatedStyle]}>
         <View style={[StyleSheet.absoluteFill, { backgroundColor: scrimColor }]} />
         <Pressable
           style={StyleSheet.absoluteFill}
           onPress={handleClose}
-          accessibilityLabel="Fechar"
+          accessibilityLabel="Fechar painel"
           accessibilityRole="button"
         />
       </Animated.View>
@@ -321,11 +327,15 @@ export const VitoSheet: React.FC<VitoSheetProps> = ({
   );
 
   if (Platform.OS === 'web') {
-    return (
-      <View style={styles.webOverlay} pointerEvents="box-none">
+    const portalNode = (
+      <View style={styles.webOverlay} pointerEvents={visible ? 'box-none' : 'none'}>
         {content}
       </View>
     );
+    if (typeof document !== 'undefined' && typeof createPortal === 'function') {
+      return createPortal(portalNode, document.body);
+    }
+    return portalNode;
   }
 
   return (
@@ -341,12 +351,12 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   webOverlay: {
-    position: 'absolute',
+    position: (Platform.OS === 'web' ? 'fixed' : 'absolute') as 'absolute',
     top: 0,
     left: 0,
     right: 0,
     bottom: 0,
-    zIndex: 1000,
+    zIndex: 2000,
     overflow: 'hidden',
   },
   sheet: {

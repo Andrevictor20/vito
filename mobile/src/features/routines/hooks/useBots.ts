@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api } from '../../../services/api';
 import { dataSync } from '../../../services/dataSync';
@@ -19,6 +19,10 @@ import {
 } from '../types/bots';
 import { isAlwaysAskAction } from '../utils/botsHelpers';
 import { normalizeBot } from '../utils/botsNormalizers';
+import {
+  BotsSyncStatus,
+  classifyBotsSyncError,
+} from '../utils/routinesOnda1Helpers';
 
 const BOTS_CACHE_PREFIX = '@vito_bots_cache_v1';
 
@@ -36,17 +40,26 @@ export const useBots = (userId?: string) => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [isOfflineCache, setIsOfflineCache] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<BotsSyncStatus>('ok');
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [syncWarning, setSyncWarning] = useState<string | null>(null);
+  const inFlightRef = useRef<Promise<void> | null>(null);
+  const hasCacheRef = useRef(false);
+
+  const isOfflineCache = syncStatus === 'offline';
 
   const cacheKey = `${BOTS_CACHE_PREFIX}_${userId || 'anon'}`;
 
   const saveCache = useCallback(
     async (nextBots: Bot[]) => {
       try {
+        const savedAt = new Date().toISOString();
         const bundle: CachedBotsBundle = {
           bots: nextBots,
-          savedAt: new Date().toISOString(),
+          savedAt,
         };
+        hasCacheRef.current = true;
+        setLastSyncedAt(savedAt);
         await AsyncStorage.setItem(cacheKey, JSON.stringify(bundle));
       } catch {
         // Cache persist failure is non-fatal
@@ -61,7 +74,11 @@ export const useBots = (userId?: string) => {
       if (!raw) return false;
       const parsed = JSON.parse(raw) as CachedBotsBundle;
       if (Array.isArray(parsed.bots)) {
+        hasCacheRef.current = true;
         setBots(parsed.bots.map(normalizeBot));
+        if (parsed.savedAt) {
+          setLastSyncedAt(parsed.savedAt);
+        }
         return true;
       }
     } catch {
@@ -72,39 +89,62 @@ export const useBots = (userId?: string) => {
 
   const fetchAll = useCallback(
     async (isRefresh = false) => {
-      if (isRefresh) {
-        setRefreshing(true);
+      if (inFlightRef.current) {
+        return inFlightRef.current;
       }
-      setError(null);
-      try {
-        const [botsRes, tplRes, skillRes, appsRes] = await Promise.all([
-          api.listBots(),
+
+      const task = (async () => {
+        if (isRefresh) {
+          setRefreshing(true);
+        }
+        setError(null);
+
+        // Catálogo é independente: falha nele nunca derruba listBots().
+        void Promise.allSettled([
           api.getBotCatalogTemplates(),
           api.getBotCatalogSkills(),
           api.getBotApps(),
-        ]);
-        setBots(botsRes);
-        setTemplates(tplRes);
-        setSkills(skillRes);
-        setApps(appsRes);
-        setIsOfflineCache(false);
-        await saveCache(botsRes);
-      } catch (err) {
-        const hasCache = await loadCache();
-        if (hasCache) {
-          setIsOfflineCache(true);
-          setError(null);
-        } else {
-          setError(
-            err instanceof Error
-              ? err.message
-              : 'Não foi possível carregar seus bots agora.'
-          );
+        ]).then(([tplRes, skillRes, appsRes]) => {
+          if (tplRes.status === 'fulfilled') setTemplates(tplRes.value);
+          if (skillRes.status === 'fulfilled') setSkills(skillRes.value);
+          if (appsRes.status === 'fulfilled') setApps(appsRes.value);
+        });
+
+        try {
+          const botsRes = await api.listBots();
+          setBots(botsRes);
+          setSyncStatus('ok');
+          setSyncWarning(null);
+          await saveCache(botsRes);
+        } catch (err) {
+          const hasCache = hasCacheRef.current || (await loadCache());
+          const status = classifyBotsSyncError(err);
+          if (hasCache) {
+            setSyncStatus(status);
+            setSyncWarning(
+              status === 'offline'
+                ? 'Sem internet · exibindo cache local'
+                : 'Não foi possível atualizar agora · exibindo dados salvos'
+            );
+            setError(null);
+          } else {
+            setSyncStatus(status);
+            setSyncWarning(null);
+            setError(
+              err instanceof Error
+                ? err.message
+                : 'Não foi possível carregar suas rotinas agora.'
+            );
+          }
+        } finally {
+          setLoading(false);
+          setRefreshing(false);
+          inFlightRef.current = null;
         }
-      } finally {
-        setLoading(false);
-        setRefreshing(false);
-      }
+      })();
+
+      inFlightRef.current = task;
+      return task;
     },
     [loadCache, saveCache]
   );
@@ -136,17 +176,28 @@ export const useBots = (userId?: string) => {
   const createBot = useCallback(
     async (payload: CreateBotPayload): Promise<Bot> => {
       const created = await api.createBot(payload);
-      setBots((prev) => [created, ...prev]);
+      setBots((prev) => {
+        const next = [created, ...prev];
+        void saveCache(next);
+        return next;
+      });
       return created;
     },
-    []
+    [saveCache]
   );
 
-  const updateBot = useCallback(async (id: string, payload: UpdateBotPayload): Promise<Bot> => {
-    const updated = await api.updateBot(id, payload);
-    setBots((prev) => prev.map((b) => (b.id === id ? updated : b)));
-    return updated;
-  }, []);
+  const updateBot = useCallback(
+    async (id: string, payload: UpdateBotPayload): Promise<Bot> => {
+      const updated = await api.updateBot(id, payload);
+      setBots((prev) => {
+        const next = prev.map((b) => (b.id === id ? updated : b));
+        void saveCache(next);
+        return next;
+      });
+      return updated;
+    },
+    [saveCache]
+  );
 
   const toggleBot = useCallback(
     async (bot: Bot): Promise<Bot> => {
@@ -154,20 +205,31 @@ export const useBots = (userId?: string) => {
       setBots((prev) => prev.map((b) => (b.id === bot.id ? { ...b, status: nextStatus } : b)));
       try {
         const updated = await api.updateBot(bot.id, { status: nextStatus });
-        setBots((prev) => prev.map((b) => (b.id === bot.id ? updated : b)));
+        setBots((prev) => {
+          const next = prev.map((b) => (b.id === bot.id ? updated : b));
+          void saveCache(next);
+          return next;
+        });
         return updated;
       } catch (err) {
         setBots((prev) => prev.map((b) => (b.id === bot.id ? bot : b)));
         throw err;
       }
     },
-    []
+    [saveCache]
   );
 
-  const deleteBot = useCallback(async (id: string): Promise<void> => {
-    setBots((prev) => prev.filter((b) => b.id !== id));
-    await api.deleteBot(id);
-  }, []);
+  const deleteBot = useCallback(
+    async (id: string): Promise<void> => {
+      setBots((prev) => {
+        const next = prev.filter((b) => b.id !== id);
+        void saveCache(next);
+        return next;
+      });
+      await api.deleteBot(id);
+    },
+    [saveCache]
+  );
 
   const loadBotDetails = useCallback(async (id: string): Promise<Bot | null> => {
     try {
@@ -273,6 +335,9 @@ export const useBots = (userId?: string) => {
     refreshing,
     error,
     isOfflineCache,
+    syncStatus,
+    lastSyncedAt,
+    syncWarning,
     onRefresh,
     retry: () => {
       setLoading(true);

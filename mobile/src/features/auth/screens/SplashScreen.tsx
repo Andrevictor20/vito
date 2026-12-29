@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
   AccessibilityInfo,
   Platform,
@@ -72,6 +72,11 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
   const effectiveDurationMs = isWebOAuthCallback ? Math.min(durationMs, 180) : durationMs
   const effectiveOutMs = isWebOAuthCallback ? 150 : SPLASH_OUT_MS
   const [reduceMotion, setReduceMotion] = useState(false)
+  const onFinishRef = useRef(onFinish)
+  onFinishRef.current = onFinish
+  const emitFinish = useCallback(() => {
+    onFinishRef.current?.()
+  }, [])
 
   const mascotOpacity = useSharedValue(0)
   const mascotScale = useSharedValue(0.7)
@@ -99,8 +104,8 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
           wordOpacity.value = 1
           wordScale.value = 1
           barOpacity.value = 1
-          if (autoDismiss && onFinish) {
-            onFinish()
+          if (autoDismiss) {
+            emitFinish()
           }
         }
       })
@@ -108,7 +113,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
     return () => {
       alive = false
     }
-  }, [autoDismiss, onFinish, mascotOpacity, mascotScale, mascotY, wordOpacity, wordScale, barOpacity])
+  }, [autoDismiss, emitFinish, mascotOpacity, mascotScale, mascotY, wordOpacity, wordScale, barOpacity])
 
   useEffect(() => {
     if (reduceMotion) return
@@ -141,7 +146,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
     )
 
     let dismissTimer: ReturnType<typeof setTimeout> | undefined
-    if (autoDismiss && onFinish) {
+    if (autoDismiss && onFinishRef.current) {
       dismissTimer = setTimeout(() => {
         containerOpacity.value = withTiming(0, {
           duration: effectiveOutMs,
@@ -154,7 +159,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
             easing: Easing.in(Easing.cubic),
           },
           (finished) => {
-            if (finished) scheduleOnRN(onFinish)
+            if (finished) scheduleOnRN(emitFinish)
           },
         )
       }, Math.max(0, effectiveDurationMs))
@@ -177,7 +182,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
     autoDismiss,
     effectiveDurationMs,
     effectiveOutMs,
-    onFinish,
+    emitFinish,
     mascotOpacity,
     mascotScale,
     mascotY,

@@ -1,8 +1,10 @@
-import { darkColors, harmonicAccentsDark, harmonicAccentsLight, lightColors, type ThemeColors } from './palette';
+import { darkColors, graphiteColors, harmonicAccentsDark, harmonicAccentsLight, lightColors, type ThemeColors } from './palette';
 import { concentricRadius, MD3Shapes, radiiTokens, shapeTokens, v5Radii, v6Radii } from './radii';
 import { tabularNumbers, typographyTokens } from './typography';
 import { bookingTokens, BOTTOM_NAV_CLEARANCE, hitSlopTokens, spacingTokens } from './spacing';
 import { shadowTokens } from './elevation';
+
+export type ThemeVariant = 'light' | 'dark' | 'graphite';
 
 export {
   v6Radii,
@@ -12,6 +14,7 @@ export {
   harmonicAccentsDark,
   lightColors,
   darkColors,
+  graphiteColors,
   tabularNumbers,
   BOTTOM_NAV_CLEARANCE,
   concentricRadius,
@@ -29,9 +32,17 @@ export const tokens = {
   booking: bookingTokens,
 };
 
-export const getThemeTokens = (isDark: boolean) => ({
-  ...tokens,
-  colors: isDark ? darkColors : lightColors,
-});
+export const getThemeTokens = (modeOrDark: boolean | ThemeVariant) => {
+  const resolvedColors =
+    modeOrDark === 'graphite'
+      ? graphiteColors
+      : modeOrDark === true || modeOrDark === 'dark'
+        ? darkColors
+        : lightColors;
+  return {
+    ...tokens,
+    colors: resolvedColors,
+  };
+};
 
 export type ThemeTokens = ReturnType<typeof getThemeTokens>;

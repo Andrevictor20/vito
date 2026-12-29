@@ -344,7 +344,7 @@ const MascotSvgWebRig: React.FC<MascotSvgWebRigProps> = ({
             testID="rig-bowtie"
             origin={isWeb ? undefined : '250, 316'}
             animatedProps={bowtieProps}
-            onPress={hasPartTap ? () => handlePart('bowtie') : undefined}
+            {...(hasPartTap ? (isWeb ? ({ onClick: () => handlePart('bowtie') } as object) : { onPress: () => handlePart('bowtie') }) : {})}
           >
             {BOWTIE_WING_PATHS.map((d, idx) => (
               <Path key={`bw-${idx}`} d={d} fill={c.bowtie} />
@@ -356,7 +356,7 @@ const MascotSvgWebRig: React.FC<MascotSvgWebRigProps> = ({
             testID="rig-eyes-group"
             origin={isWeb ? undefined : '250, 211.5'}
             animatedProps={eyesProps}
-            onPress={hasPartTap ? () => handlePart('eyes') : undefined}
+            {...(hasPartTap ? (isWeb ? ({ onClick: () => handlePart('eyes') } as object) : { onPress: () => handlePart('eyes') }) : {})}
           >
             {showDefaultEyes && (
               <G testID="eyes-default">
@@ -424,7 +424,7 @@ const MascotSvgWebRig: React.FC<MascotSvgWebRigProps> = ({
             testID="rig-hat"
             origin={isWeb ? undefined : '332, 104'}
             animatedProps={hatProps}
-            onPress={hasPartTap ? () => handlePart('hat') : undefined}
+            {...(hasPartTap ? (isWeb ? ({ onClick: () => handlePart('hat') } as object) : { onPress: () => handlePart('hat') }) : {})}
           >
             <G transform="translate(332, 92) rotate(27.5)">
               {isNotification ? (

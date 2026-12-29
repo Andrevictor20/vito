@@ -4,6 +4,7 @@ import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
 import { PressableScale } from '../../../theme/vitoMotion';
 import type { ConversationSession } from '../../../types';
+import type { ChatDrawerFilter } from '../utils/chatHistoryGrouping';
 import { chatHistoryDrawerStyles as styles } from './ChatHistoryDrawer.styles';
 import { SwipeableConversationRow } from './SwipeableConversationRow';
 
@@ -15,6 +16,7 @@ export interface ConversationGroup {
 
 interface ChatHistoryConversationListProps {
   searchQuery: string;
+  filter: ChatDrawerFilter;
   filteredCount: number;
   pinnedConversations: ConversationSession[];
   unpinnedGroups: ConversationGroup[];
@@ -24,12 +26,14 @@ interface ChatHistoryConversationListProps {
   onSelectConversation: (id: string) => void;
   onClose: () => void;
   onTogglePin?: (id: string) => void;
+  onToggleArchive?: (id: string) => void;
   onDeleteConversation?: (id: string) => void;
   onSwipeStateChange: (swiping: boolean) => void;
 }
 
 export const ChatHistoryConversationList: React.FC<ChatHistoryConversationListProps> = ({
   searchQuery,
+  filter,
   filteredCount,
   pinnedConversations,
   unpinnedGroups,
@@ -39,6 +43,7 @@ export const ChatHistoryConversationList: React.FC<ChatHistoryConversationListPr
   onSelectConversation,
   onClose,
   onTogglePin,
+  onToggleArchive,
   onDeleteConversation,
   onSwipeStateChange,
 }) => {
@@ -48,6 +53,22 @@ export const ChatHistoryConversationList: React.FC<ChatHistoryConversationListPr
     onSelectConversation(id);
     onClose();
   };
+
+  const emptyTitle = searchQuery.trim()
+    ? 'Nenhuma conversa encontrada'
+    : filter === 'pinned'
+      ? 'Nenhuma conversa fixada'
+      : filter === 'archived'
+        ? 'Nenhuma conversa arquivada'
+        : 'Você ainda não tem conversas';
+
+  const emptySub = searchQuery.trim()
+    ? 'Tente buscar por outro termo ou filtro.'
+    : filter === 'pinned'
+      ? 'Fixe conversas importantes no menu de ações.'
+      : filter === 'archived'
+        ? 'Conversas arquivadas ficam guardadas aqui.'
+        : 'Suas trocas de mensagens com o Vito aparecerão listadas aqui.';
 
   return (
     <ScrollView
@@ -59,16 +80,8 @@ export const ChatHistoryConversationList: React.FC<ChatHistoryConversationListPr
     >
       {filteredCount === 0 ? (
         <View style={styles.emptyContainer}>
-          <Text style={[styles.emptyTitle, { color: colors.ink }]}>
-            {searchQuery.trim()
-              ? 'Nenhuma conversa encontrada'
-              : 'Você ainda não tem conversas'}
-          </Text>
-          <Text style={[styles.emptySub, { color: colors.muted }]}>
-            {searchQuery.trim()
-              ? 'Tente buscar por outro termo ou assunto.'
-              : 'Suas trocas de mensagens com o Vito aparecerão listadas aqui.'}
-          </Text>
+          <Text style={[styles.emptyTitle, { color: colors.ink }]}>{emptyTitle}</Text>
+          <Text style={[styles.emptySub, { color: colors.muted }]}>{emptySub}</Text>
         </View>
       ) : (
         <>
@@ -97,6 +110,7 @@ export const ChatHistoryConversationList: React.FC<ChatHistoryConversationListPr
                     canDelete={canDeleteRow}
                     onSelect={handleSelect}
                     onTogglePin={onTogglePin}
+                    onToggleArchive={onToggleArchive}
                     onDelete={onDeleteConversation}
                     onSwipeStateChange={onSwipeStateChange}
                   />
@@ -130,6 +144,7 @@ export const ChatHistoryConversationList: React.FC<ChatHistoryConversationListPr
                     canDelete={canDeleteRow}
                     onSelect={handleSelect}
                     onTogglePin={onTogglePin}
+                    onToggleArchive={onToggleArchive}
                     onDelete={onDeleteConversation}
                     onSwipeStateChange={onSwipeStateChange}
                   />

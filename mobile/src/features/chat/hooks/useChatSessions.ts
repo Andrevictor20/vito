@@ -28,6 +28,7 @@ export interface UseChatSessionsResult {
   switchConversation: (id: string) => Promise<ChatMessage[] | null>;
   deleteConversation: (id: string) => Promise<ChatMessage[]>;
   togglePinConversation: (id: string) => void;
+  toggleArchiveConversation: (id: string) => ChatMessage[] | null;
 }
 
 /**
@@ -242,6 +243,40 @@ export function useChatSessions(currentUserId?: string): UseChatSessionsResult {
     });
   }, [keys]);
 
+  const toggleArchiveConversation = useCallback((id: string): ChatMessage[] | null => {
+    const target = sessions.find((s) => s.id === id);
+    if (!target) return null;
+    const nextArchived = !target.archived;
+    const next = sessions.map((s) =>
+      s.id === id ? { ...s, archived: nextArchived, pinned: nextArchived ? false : s.pinned } : s
+    );
+
+    if (nextArchived && id === activeSessionId) {
+      let fallback = next.find((s) => !s.archived);
+      if (!fallback) {
+        fallback = {
+          id: `conv-${Date.now()}`,
+          title: 'Nova Conversa',
+          preview: 'Nova conversa',
+          timestamp: new Date().toISOString(),
+          messages: [],
+        };
+        next.unshift(fallback);
+      }
+      activeSessionIdRef.current = fallback.id;
+      setActiveSessionId(fallback.id);
+      const nextMessages = (fallback.messages || []).filter((m) => m.id !== 'msg-initial');
+      setSessions(next);
+      writeSessions(keys, next);
+      writeActiveSession(keys, fallback.id, fallback.messages || []);
+      return nextMessages;
+    }
+
+    setSessions(next);
+    writeSessions(keys, next);
+    return null;
+  }, [sessions, activeSessionId, keys]);
+
   const sessionsWithActive = sessions.map((s) => ({
     ...s,
     active: s.id === activeSessionId,
@@ -258,5 +293,6 @@ export function useChatSessions(currentUserId?: string): UseChatSessionsResult {
     switchConversation,
     deleteConversation,
     togglePinConversation,
+    toggleArchiveConversation,
   };
 }

@@ -38,6 +38,23 @@
         --error: #F87171;
       }
     }
+    html[data-theme="graphite"] {
+      --bg: #212121;
+      --surface: #2F2F2F;
+      --surface-high: #353535;
+      --surface-higher: #3D3D40;
+      --primary: #ECECEC;
+      --on-primary: #212121;
+      --text: #ECECEC;
+      --text-subtle: #B4B4B4;
+      --text-muted: #8E8E8E;
+      --border: rgba(255, 255, 255, 0.09);
+      --border-focus: rgba(255, 255, 255, 0.24);
+      --accent: #2DD17F;
+      --accent-bg: rgba(45, 209, 127, 0.14);
+      --accent-border: rgba(45, 209, 127, 0.32);
+      --error: #FF5468;
+    }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Geist', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
     body {
       background-color: var(--bg);

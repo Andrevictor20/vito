@@ -83,7 +83,7 @@ export const profileStyles = StyleSheet.create({
     flexDirection: 'row',
     borderRadius: v6Radii.pill,
     padding: 3,
-    width: 190,
+    width: 226,
   },
   themeBtn: {
     flex: 1,
@@ -95,7 +95,7 @@ export const profileStyles = StyleSheet.create({
   themeBtnActive: {},
   themeBtnText: {
     fontFamily: 'Inter_600SemiBold',
-    fontSize: 14,
+    fontSize: 12.5,
     fontWeight: '600',
   },
   out: { flexDirection: 'row', gap: 10, marginTop: 28 },
