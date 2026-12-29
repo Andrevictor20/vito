@@ -797,6 +797,7 @@ if(!reduced){
         (function(el){ setTimeout(function(){ el.classList.add("settled"); }, 980); })(L.el);
         if(L.el.closest("#financas")) countRecap();
       }
+      if(!L.el.classList.contains("settled")) return;
       if(r.bottom < -80 || r.top > vh+80) return;
       var p = ((r.top + r.height/2) - vh/2) / vh; /* -1..1 no centro */
       p = Math.max(-1, Math.min(1, p));
@@ -918,7 +919,7 @@ $all(".orbit-chip").forEach(function(chip){
   var range = $("#scrubRange"); if(!range) return;
   var path = $("#scrubPath"), dot = $("#scrubDot"), halo = $("#scrubHalo"),
       guide = $("#scrubGuide"), tip = $("#scrubTip"), val = $("#scrubVal");
-  var pts = $all(".scrub-pt"), bars = $all(".scrub-bar");
+  var pts = $all(".scrub-pt"), bars = $all(".scrub-bar"), monthLabels = $all(".scrub-months text");
   var MN = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
   var nowM = new Date().getMonth();
   var months = [0,1,2,3].map(function(k,i){ return [MN[(nowM+k)%12], [2.8,3.4,4.1,4.9][i]]; });
@@ -938,10 +939,11 @@ $all(".orbit-chip").forEach(function(chip){
     var near = Math.round(t*3);
     pts.forEach(function(p,i){
       p.classList.toggle("on", i===near);
-      p.setAttribute("r", i===near ? "7" : "5");
+      p.setAttribute("r", i===near ? "5" : "3.5");
     });
-    bars.forEach(function(b,i){ b.classList.toggle("on", i===near); });
-    var leftPct = Math.max(17, Math.min(83, pt.x/360*100));
+    if (bars.length) bars.forEach(function(b,i){ b.classList.toggle("on", i===near); });
+    monthLabels.forEach(function(m,i){ m.classList.toggle("on", i===near); });
+    var leftPct = Math.max(31, Math.min(82, pt.x/360*100));
     tip.style.left = leftPct+"%";
     tip.style.top = (pt.y/184*100)+"%";
   }
