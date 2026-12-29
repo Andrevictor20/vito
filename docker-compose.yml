@@ -10,6 +10,8 @@ services:
     pull_policy: always
     container_name: vito-backend
     restart: unless-stopped
+    # Usa tini como PID 1 para colher processos filhos/zombies e encaminhar sinais no Raspberry Pi 4.
+    init: true
     ports:
       - "8180:${PORT:-8180}"
     env_file:
