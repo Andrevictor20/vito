@@ -198,3 +198,108 @@ func TestMemoryHandler_ResetMemories(t *testing.T) {
 		}
 	}
 }
+
+func seedLearnedRules(t *testing.T, db *sql.DB, userID, suffix string) {
+	t.Helper()
+	now := time.Now().UTC().Format(time.RFC3339)
+	for _, s := range []struct {
+		q    string
+		args []any
+	}{
+		{`INSERT INTO user_routing_prefs (user_id, pref_type, key_name, target_value, confidence, confirm_count, updated_at) VALUES (?, 'lexicon', 'almoco', 'restaurante', 'confirmed', 2, ?)`, []any{userID, now}},
+		{`INSERT INTO finance_rules (id, user_id, match_type, match_value, set_category_pt, created_at) VALUES (?, ?, 'merchant', 'UBER', 'Transporte', ?)`, []any{"fr-" + suffix, userID, now}},
+		{`INSERT INTO feed_preferences (user_id, topic, weight, muted, updated_at) VALUES (?, 'tech', 1.5, 0, ?)`, []any{userID, now}},
+		{`INSERT INTO people (id, user_id, display_name, vip_score, tone_profile, updated_at) VALUES (?, ?, ?, 8, 'formal', ?)`, []any{"ppl-" + suffix, userID, "Maria " + suffix, now}},
+	} {
+		if _, err := db.Exec(s.q, s.args...); err != nil {
+			t.Fatalf("seed learned %s: %v", s.q, err)
+		}
+	}
+}
+
+func TestMemoryHandler_ResetMemories_IncludeLearnedRules(t *testing.T) {
+	db, h, userA, userB := setupResetTestDB(t)
+	now := time.Now().UTC().Format(time.RFC3339)
+
+	seedAllMemoryTables(t, db, userA, "la")
+	seedLearnedRules(t, db, userA, "la")
+	seedLearnedRules(t, db, userB, "lb")
+
+	if _, err := db.Exec(`INSERT INTO triggers (id, user_id, title, query, status, created_at, updated_at) VALUES ('trg-l1', ?, 'Bot', 'Prompt', 'active', ?, ?)`, userA, now, now); err != nil {
+		t.Fatalf("seed trigger: %v", err)
+	}
+	if _, err := db.Exec(`INSERT INTO bot_memories (id, bot_id, user_id, content, created_at, updated_at) VALUES ('bm-la', 'trg-l1', ?, 'Bot A', ?, ?)`, userA, now, now); err != nil {
+		t.Fatalf("seed bot_memories: %v", err)
+	}
+
+	// 1. Default (omitido / false) preserva as regras aprendidas
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/memories/reset", bytes.NewBufferString(`{"confirmation":"RESETAR"}`))
+	req = req.WithContext(context.WithValue(req.Context(), middleware.UserIDKey, userA))
+	rr := httptest.NewRecorder()
+	h.ResetMemories(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("esperava 200 (default false), obteve %d body=%s", rr.Code, rr.Body.String())
+	}
+	var respFalse struct {
+		Success bool                         `json:"success"`
+		Deleted repository.MemoryResetCounts `json:"deleted"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&respFalse); err != nil {
+		t.Fatalf("decode false resp: %v", err)
+	}
+	if respFalse.Deleted.RoutingPrefs != 0 || respFalse.Deleted.FinanceRules != 0 ||
+		respFalse.Deleted.FeedPrefs != 0 || respFalse.Deleted.PeopleReset != 0 {
+		t.Fatalf("esperava 0 regras resetadas com default false, obteve %+v", respFalse.Deleted)
+	}
+	for _, tbl := range []string{"user_routing_prefs", "finance_rules", "feed_preferences", "people"} {
+		if got := countRows(t, db, `SELECT COUNT(*) FROM `+tbl+` WHERE user_id = ?`, userA); got != 1 {
+			t.Errorf("esperava %s preservado com include_learned_rules=false, obteve %d", tbl, got)
+		}
+	}
+
+	// 2. Com include_learned_rules=true limpa/reseta os 4 stores apenas para userA
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/memories/reset", bytes.NewBufferString(`{"confirmation":"RESETAR","include_learned_rules":true}`))
+	req = req.WithContext(context.WithValue(req.Context(), middleware.UserIDKey, userA))
+	rr = httptest.NewRecorder()
+	h.ResetMemories(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("esperava 200 (true), obteve %d body=%s", rr.Code, rr.Body.String())
+	}
+	var respTrue struct {
+		Success bool                         `json:"success"`
+		Deleted repository.MemoryResetCounts `json:"deleted"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&respTrue); err != nil {
+		t.Fatalf("decode true resp: %v", err)
+	}
+	if respTrue.Deleted.RoutingPrefs != 1 || respTrue.Deleted.FinanceRules != 1 ||
+		respTrue.Deleted.FeedPrefs != 1 || respTrue.Deleted.PeopleReset != 1 {
+		t.Fatalf("esperava 1 em cada contador de regras aprendidas, obteve %+v", respTrue.Deleted)
+	}
+	for _, tbl := range []string{"user_routing_prefs", "finance_rules", "feed_preferences"} {
+		if got := countRows(t, db, `SELECT COUNT(*) FROM `+tbl+` WHERE user_id = ?`, userA); got != 0 {
+			t.Errorf("esperava 0 em %s para userA, obteve %d", tbl, got)
+		}
+		if got := countRows(t, db, `SELECT COUNT(*) FROM `+tbl+` WHERE user_id = ?`, userB); got != 1 {
+			t.Errorf("isolamento violado em %s para userB: obteve %d", tbl, got)
+		}
+	}
+	// Linha de people preservada com tone_profile NULL e vip_score 0 para userA
+	var vipA, vipB int
+	var toneA, toneB sql.NullString
+	if err := db.QueryRow(`SELECT vip_score, tone_profile FROM people WHERE user_id = ?`, userA).Scan(&vipA, &toneA); err != nil {
+		t.Fatalf("linha de people para userA deveria ser preservada: %v", err)
+	}
+	if vipA != 0 || toneA.Valid {
+		t.Errorf("esperava people resetado para userA (vip=0, tone=NULL), obteve vip=%d tone=%v", vipA, toneA)
+	}
+	if err := db.QueryRow(`SELECT vip_score, tone_profile FROM people WHERE user_id = ?`, userB).Scan(&vipB, &toneB); err != nil {
+		t.Fatalf("linha de people para userB deveria estar intacta: %v", err)
+	}
+	if vipB != 8 || !toneB.Valid || toneB.String != "formal" {
+		t.Errorf("isolamento violado em people para userB: vip=%d tone=%v", vipB, toneB)
+	}
+	if got := countRows(t, db, `SELECT COUNT(*) FROM bot_memories WHERE user_id = ?`, userA); got != 1 {
+		t.Errorf("bot_memories deveria permanecer preservado, obteve %d", got)
+	}
+}

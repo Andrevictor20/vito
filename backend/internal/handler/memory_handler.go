@@ -268,7 +268,8 @@ func (h *MemoryHandler) ResetMemories(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req struct {
-		Confirmation string `json:"confirmation"`
+		Confirmation        string `json:"confirmation"`
+		IncludeLearnedRules bool   `json:"include_learned_rules"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		httpx.WriteJSONError(w, http.StatusBadRequest, "payload inválido")
@@ -279,7 +280,7 @@ func (h *MemoryHandler) ResetMemories(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	counts, err := h.repo.ResetByUser(r.Context(), userID)
+	counts, err := h.repo.ResetByUserWithOptions(r.Context(), userID, req.IncludeLearnedRules)
 	if err != nil {
 		httpx.WriteJSONError(w, http.StatusInternalServerError, "falha ao resetar memórias")
 		return

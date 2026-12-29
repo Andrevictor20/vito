@@ -56,7 +56,8 @@ func (b *connectedIntegrationsContextBuilder) PrewarmAsync(db *sql.DB) {
 		return
 	}
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		// Absorve cold start do Composio no Raspberry Pi 4 antes do 1º turno.
+		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 		defer cancel()
 		rows, err := db.QueryContext(ctx, `SELECT id FROM users ORDER BY updated_at DESC LIMIT 5`)
 		if err != nil {

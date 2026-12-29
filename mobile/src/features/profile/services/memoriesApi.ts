@@ -48,6 +48,10 @@ export interface MemoryResetCounts {
   thematic_summaries: number;
   embeddings: number;
   entities: number;
+  routing_prefs?: number;
+  finance_rules?: number;
+  feed_prefs?: number;
+  people_reset?: number;
 }
 
 export interface ResetMemoriesResponse {
@@ -78,10 +82,16 @@ export class MemoriesApi {
     await this.client.request(`/api/v1/memories/facts/${id}`, { method: 'DELETE' });
   }
 
-  async resetAllMemories(confirmation: string): Promise<ResetMemoriesResponse> {
+  async resetAllMemories(
+    confirmation: string,
+    options?: { includeLearnedRules?: boolean },
+  ): Promise<ResetMemoriesResponse> {
     return this.client.request<ResetMemoriesResponse>('/api/v1/memories/reset', {
       method: 'POST',
-      body: JSON.stringify({ confirmation: confirmation.trim() }),
+      body: JSON.stringify({
+        confirmation: confirmation.trim(),
+        include_learned_rules: Boolean(options?.includeLearnedRules),
+      }),
     });
   }
 }

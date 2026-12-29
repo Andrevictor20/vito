@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/andrevmp/vito/backend/internal/platform/database"
 )
@@ -15,11 +16,22 @@ type MemoryResetCounts struct {
 	RuntimeMemories int64 `json:"runtime_memories"`
 	ProfileKeys     int64 `json:"profile_keys"`
 	Entities        int64 `json:"entities"`
+	RoutingPrefs    int64 `json:"routing_prefs"`
+	FinanceRules    int64 `json:"finance_rules"`
+	FeedPrefs       int64 `json:"feed_prefs"`
+	PeopleReset     int64 `json:"people_reset"`
 }
 
 // ResetByUser apaga todas as memórias pessoais do usuário em uma única transação,
-// preservando bot_memories, conversas, agenda, tarefas, finanças e dados de outros usuários.
+// preservando regras aprendidas, bot_memories, conversas, agenda, tarefas, finanças e dados de outros usuários.
 func (r *MemoryHierarchyRepository) ResetByUser(ctx context.Context, userID string) (MemoryResetCounts, error) {
+	return r.ResetByUserWithOptions(ctx, userID, false)
+}
+
+// ResetByUserWithOptions apaga todas as memórias pessoais do usuário em uma única transação.
+// Quando includeLearnedRules é true, também limpa user_routing_prefs, finance_rules, feed_preferences
+// e reseta tone_profile/vip_score em people (preservando os contatos e demais dados).
+func (r *MemoryHierarchyRepository) ResetByUserWithOptions(ctx context.Context, userID string, includeLearnedRules bool) (MemoryResetCounts, error) {
 	var counts MemoryResetCounts
 	if userID == "" {
 		return counts, fmt.Errorf("user_id obrigatório para resetar memórias")
@@ -79,6 +91,25 @@ func (r *MemoryHierarchyRepository) ResetByUser(ctx context.Context, userID stri
 
 		if counts.Entities, err = execCount(`DELETE FROM user_entities WHERE user_id = ?`, userID); err != nil {
 			return fmt.Errorf("reset user_entities: %w", err)
+		}
+
+		if includeLearnedRules {
+			if counts.RoutingPrefs, err = execCount(`DELETE FROM user_routing_prefs WHERE user_id = ?`, userID); err != nil {
+				return fmt.Errorf("reset user_routing_prefs: %w", err)
+			}
+			if counts.FinanceRules, err = execCount(`DELETE FROM finance_rules WHERE user_id = ?`, userID); err != nil {
+				return fmt.Errorf("reset finance_rules: %w", err)
+			}
+			if counts.FeedPrefs, err = execCount(`DELETE FROM feed_preferences WHERE user_id = ?`, userID); err != nil {
+				return fmt.Errorf("reset feed_preferences: %w", err)
+			}
+			nowStr := time.Now().UTC().Format(time.RFC3339)
+			if counts.PeopleReset, err = execCount(
+				`UPDATE people SET tone_profile = NULL, vip_score = 0, updated_at = ? WHERE user_id = ? AND (tone_profile IS NOT NULL OR vip_score != 0)`,
+				nowStr, userID,
+			); err != nil {
+				return fmt.Errorf("reset people learned fields: %w", err)
+			}
 		}
 
 		return tx.Commit()

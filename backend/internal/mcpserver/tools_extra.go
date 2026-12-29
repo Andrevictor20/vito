@@ -144,7 +144,8 @@ func (s *Server) callExtraTool(ctx context.Context, tok *AuthTokenInfo, name str
 			return deny("write:reversible")
 		}
 		var args struct {
-			Confirmation string `json:"confirmation"`
+			Confirmation        string `json:"confirmation"`
+			IncludeLearnedRules bool   `json:"include_learned_rules"`
 		}
 		if err := json.Unmarshal(rawArgs, &args); err != nil || !strings.EqualFold(strings.TrimSpace(args.Confirmation), "RESETAR") {
 			return map[string]any{"error": "confirmação inválida: envie confirmation='RESETAR'"}, true, true
@@ -152,7 +153,7 @@ func (s *Server) callExtraTool(ctx context.Context, tok *AuthTokenInfo, name str
 		if s.cfg.MemoryHierarchy == nil {
 			return map[string]any{"error": "MemoryHierarchy não configurado"}, true, true
 		}
-		counts, err := s.cfg.MemoryHierarchy.ResetByUser(ctx, tok.UserID)
+		counts, err := s.cfg.MemoryHierarchy.ResetByUserWithOptions(ctx, tok.UserID, args.IncludeLearnedRules)
 		if err != nil {
 			return map[string]any{"error": err.Error()}, true, true
 		}

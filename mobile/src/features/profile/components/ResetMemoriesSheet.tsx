@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { VitoSheet } from '../../../components/ui/VitoSheet';
 import { useTheme } from '../../../context/ThemeContext';
 import { v6Radii } from '../../../theme/tokens';
@@ -8,9 +8,10 @@ import { isResetConfirmationValid } from '../services/memoriesApi';
 export interface ResetMemoriesSheetProps {
   visible: boolean;
   onClose: () => void;
-  onConfirm: (confirmation: string) => Promise<void>;
+  onConfirm: (confirmation: string, includeLearnedRules: boolean) => Promise<void>;
   loading?: boolean;
   error?: string;
+  defaultIncludeLearnedRules?: boolean;
 }
 
 export const ResetMemoriesSheet: React.FC<ResetMemoriesSheetProps> = ({
@@ -19,15 +20,18 @@ export const ResetMemoriesSheet: React.FC<ResetMemoriesSheetProps> = ({
   onConfirm,
   loading = false,
   error,
+  defaultIncludeLearnedRules = false,
 }) => {
   const { colors } = useTheme();
   const [input, setInput] = useState('');
+  const [includeLearnedRules, setIncludeLearnedRules] = useState(defaultIncludeLearnedRules);
 
   useEffect(() => {
+    setIncludeLearnedRules(defaultIncludeLearnedRules);
     if (!visible) {
       setInput('');
     }
-  }, [visible]);
+  }, [visible, defaultIncludeLearnedRules]);
 
   const disabled = !isResetConfirmationValid(input) || loading;
 
@@ -39,7 +43,7 @@ export const ResetMemoriesSheet: React.FC<ResetMemoriesSheetProps> = ({
 
   const handleConfirm = async () => {
     if (disabled) return;
-    await onConfirm(input.trim());
+    await onConfirm(input.trim(), includeLearnedRules);
     setInput('');
   };
 
@@ -63,6 +67,25 @@ export const ResetMemoriesSheet: React.FC<ResetMemoriesSheetProps> = ({
           <Text style={[styles.sectionText, { color: colors.muted }]}>
             Conversas, agenda, tarefas, finanças, rotinas e memórias de bots.
           </Text>
+        </View>
+
+        <View style={[styles.toggleRow, { borderColor: colors.hairline }]}>
+          <View style={styles.toggleTextCol}>
+            <Text style={[styles.sectionLabel, { color: colors.ink }]}>
+              Incluir regras aprendidas (Vito)
+            </Text>
+            <Text style={[styles.sectionText, { color: colors.muted }]}>
+              Limpa roteamento, regras de finanças, preferências do feed e tom/VIP de contatos (sem apagar contatos ou transações).
+            </Text>
+          </View>
+          <Switch
+            value={includeLearnedRules}
+            onValueChange={setIncludeLearnedRules}
+            disabled={loading}
+            trackColor={{ false: colors.surfaceContainerLow, true: colors.danger }}
+            thumbColor={colors.bg}
+            accessibilityLabel="Incluir regras aprendidas (Vito)"
+          />
         </View>
 
         <Text style={[styles.fieldLabel, { color: colors.ink }]}>
@@ -136,6 +159,20 @@ const styles = StyleSheet.create({
     borderRadius: v6Radii.md,
     paddingHorizontal: 14,
     paddingVertical: 12,
+    gap: 4,
+  },
+  toggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: v6Radii.md,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  toggleTextCol: {
+    flex: 1,
     gap: 4,
   },
   sectionLabel: {

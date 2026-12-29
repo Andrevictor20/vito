@@ -141,11 +141,11 @@ export const MemoryScreen: React.FC = () => {
     }
   };
 
-  const handleResetMemories = async (confirmation: string) => {
+  const handleResetMemories = async (confirmation: string, includeLearnedRules: boolean) => {
     setResetLoading(true);
     setResetError('');
     try {
-      await memoriesClient.resetAllMemories(confirmation);
+      await memoriesClient.resetAllMemories(confirmation, { includeLearnedRules });
       setData({ themes: [], episodes: [], facts: [] });
       setResetOpen(false);
       showToast('Memórias resetadas');

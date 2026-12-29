@@ -17,6 +17,9 @@ import { useTheme } from '../../../context/ThemeContext';
 import { getCenteredContentStyle, useResponsiveLayout } from '../../../utils/device/responsiveLayout';
 import { hapticFeedback } from '../../../theme/motion';
 import { v6Radii } from '../../../theme/tokens';
+import { api } from '../../../services/api';
+import { MemoriesApi } from '../services/memoriesApi';
+import { ResetMemoriesSheet } from '../components/ResetMemoriesSheet';
 import {
   AutonomousActionItem,
   MemoryOverviewItem,
@@ -61,6 +64,9 @@ export const VitoMemoryScreen: React.FC = () => {
   const [editValue, setEditValue] = useState('');
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState('');
+  const [resetOpen, setResetOpen] = useState(false);
+  const [resetLoading, setResetLoading] = useState(false);
+  const [resetError, setResetError] = useState('');
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -140,6 +146,25 @@ export const VitoMemoryScreen: React.FC = () => {
       await loadData();
     } catch {
       showToast('Não foi possível desfazer essa ação.');
+    }
+  };
+
+  const handleResetMemories = async (confirmation: string, includeLearnedRules: boolean) => {
+    setResetLoading(true);
+    setResetError('');
+    try {
+      await new MemoriesApi(api).resetAllMemories(confirmation, { includeLearnedRules });
+      setResetOpen(false);
+      showToast(
+        includeLearnedRules
+          ? 'Memórias e regras aprendidas resetadas.'
+          : 'Memórias resetadas.',
+      );
+      await loadData();
+    } catch {
+      setResetError('Não foi possível resetar agora. Tente novamente.');
+    } finally {
+      setResetLoading(false);
     }
   };
 
@@ -256,6 +281,18 @@ export const VitoMemoryScreen: React.FC = () => {
               {renderSection('Regras Financeiras', overview.finance)}
               {renderSection('Preferências do Feed', overview.feed)}
               {renderSection('Pessoas & Tom', overview.people)}
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Resetar memórias"
+                onPress={() => {
+                  setResetError('');
+                  setResetOpen(true);
+                }}
+                style={[styles.resetBtn, { borderColor: colors.hairline }]}
+                activeOpacity={0.75}
+              >
+                <Text style={[styles.resetBtnText, { color: colors.danger }]}>Resetar memórias</Text>
+              </TouchableOpacity>
             </>
           )
         ) : actions.length === 0 ? (
@@ -342,6 +379,18 @@ export const VitoMemoryScreen: React.FC = () => {
           </Text>
         </TouchableOpacity>
       </VitoSheet>
+
+      <ResetMemoriesSheet
+        visible={resetOpen}
+        defaultIncludeLearnedRules={true}
+        onClose={() => {
+          setResetOpen(false);
+          setResetError('');
+        }}
+        onConfirm={handleResetMemories}
+        loading={resetLoading}
+        error={resetError}
+      />
     </SafeAreaView>
   );
 };
@@ -370,4 +419,6 @@ const styles = StyleSheet.create({
   input: { borderWidth: StyleSheet.hairlineWidth, borderRadius: v6Radii.md, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, marginBottom: 14 },
   saveBtn: { borderRadius: v6Radii.pill, paddingVertical: 12, alignItems: 'center' },
   saveBtnText: { fontFamily: 'Geist_500Medium', fontSize: 14, fontWeight: '500' },
+  resetBtn: { marginTop: 12, height: 44, borderRadius: v6Radii.pill, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
+  resetBtnText: { fontFamily: 'Geist_500Medium', fontSize: 13.5, fontWeight: '500' },
 });
