@@ -60,3 +60,32 @@ func TestRenderHostHTML_CustomArtifactFullscreenClean(t *testing.T) {
 		}
 	}
 }
+
+func TestRenderHostHTML_TripNoWhiteBoxAndDarkColorScheme(t *testing.T) {
+	sp := &Space{
+		ID:           "sp-trip",
+		Slug:         "plano-viagem-campos",
+		OwnerID:      "u1",
+		Kind:         KindTrip,
+		Title:        "Plano Viagem Campos",
+		Visibility:   VisLinkGuest,
+		StateJSON:    `{"items":[{"id":"1","title":"Reservar pousada","done":false}]}`,
+		StateVersion: 1,
+	}
+	out := RenderHostHTML(sp, false)
+	for _, want := range []string{
+		`&lt;meta name=&#34;color-scheme&#34; content=&#34;light dark&#34;&gt;`,
+		`color-scheme:light dark`,
+		`background:var(--surf)`,
+		`vito-brand-pill`,
+		`vito-actions-row`,
+		`Exportar agenda`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("RenderHostHTML(Trip) deveria conter %q", want)
+		}
+	}
+	if strings.Contains(WebDesignSystemCSS, "text-transform: uppercase") {
+		t.Errorf("WebDesignSystemCSS não deveria usar text-transform: uppercase no DS v6")
+	}
+}

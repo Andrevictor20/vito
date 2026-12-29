@@ -11,8 +11,8 @@ func PublicWebBaseURL() string {
 }
 
 // WebDesignSystemCSS contém os tokens CSS compartilhados entre /s/{slug} e /@{handle},
-// espelhando o Design System Vito (Light + Dark automático via prefers-color-scheme,
-// tipografia Geist + Geist Mono, superfícies suaves em vidro plano e formas pill).
+// espelhando o Design System Vito v6 (Light + Dark automático via prefers-color-scheme,
+// tipografia Inter + Geist Mono, superfícies tonais sem bordas pesadas e formas pill).
 const WebDesignSystemCSS = `
 :root {
   color-scheme: light dark;
@@ -21,9 +21,9 @@ const WebDesignSystemCSS = `
   --surf: #f4f4f5;
   --surf-2: #e6e6e9;
   --ink: #0a0a0a;
-  --muted: #52525b;
-  --faint: #71717a;
-  --line: #e4e4e7;
+  --muted: #55555c;
+  --faint: #76767e;
+  --line: rgba(17, 17, 19, .08);
   --acc: #0aa55c;
   --acc-bg: #e3f6ec;
   --blue: #0a7cff;
@@ -31,22 +31,22 @@ const WebDesignSystemCSS = `
   --pink: #c2185b;
   --pink-bg: #fce0ec;
   --violet: #6543c4;
-  --amber: #9a5b00;
-  --shape-lg: 24px;
+  --amber: #d98a00;
+  --shape-lg: 22px;
   --shape-full: 999px;
   --elev-card: 0 1px 2px rgba(17, 17, 19, .05), 0 10px 24px -16px rgba(17, 17, 19, .16);
   --elev-sheet: 0 2px 6px rgba(17, 17, 19, .08), 0 14px 30px -14px rgba(17, 17, 19, .22);
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #000000;
+    --page: #0a0a0a;
     --card: #0a0a0a;
     --surf: #171717;
-    --surf-2: #262626;
-    --ink: #f5f5f5;
-    --muted: #8c8c8c;
-    --faint: #8c8c8c;
-    --line: #262626;
+    --surf-2: #232326;
+    --ink: #f5f5f7;
+    --muted: #9a9aa2;
+    --faint: #76767e;
+    --line: rgba(255, 255, 255, .08);
     --acc: #2dd17f;
     --acc-bg: #0f2f22;
     --blue: #3b93ff;
@@ -62,7 +62,7 @@ const WebDesignSystemCSS = `
 * { box-sizing: border-box; }
 body {
   margin: 0;
-  min-height: 100vh;
+  min-height: 100dvh;
   background: var(--card);
   color: var(--ink);
   font-family: "Inter", "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -75,13 +75,13 @@ body {
   font-variant-numeric: tabular-nums;
 }
 .vito-shell {
-  max-width: 640px;
+  max-width: 560px;
   margin: 0 auto;
-  padding: 16px 16px 36px;
+  padding: 20px 16px 32px;
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
-  gap: 16px;
+  min-height: 100dvh;
+  gap: 14px;
 }
 .vito-browserbar {
   display: flex;
@@ -103,32 +103,28 @@ body {
   margin-left: auto;
   flex: none;
   font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: .03em;
-  text-transform: uppercase;
+  font-weight: 600;
   color: var(--acc);
   background: var(--acc-bg);
-  padding: 4px 9px;
+  padding: 4px 10px;
   border-radius: var(--shape-full);
 }
-.hero { padding: 6px 2px 0; }
+.hero { padding: 2px 2px 0; }
 .hero-kicker {
   font-size: 12.5px;
-  font-weight: 650;
-  letter-spacing: .04em;
-  text-transform: uppercase;
-  color: var(--pink);
-  margin-bottom: 6px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 4px;
 }
 .hero h1 {
   margin: 0;
-  font-size: 27px;
+  font-size: 26px;
   font-weight: 700;
-  letter-spacing: -.02em;
+  letter-spacing: -.025em;
   line-height: 1.15;
 }
 .hero p {
-  margin: 6px 0 0;
+  margin: 5px 0 0;
   font-size: 14px;
   color: var(--muted);
   line-height: 1.45;
@@ -136,22 +132,21 @@ body {
 .c-people {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 10px;
   min-width: 0;
 }
 .av-stack { display: flex; flex: none; }
 .avatar {
   flex: none;
-  width: 34px;
-  height: 34px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
   display: grid;
   place-items: center;
   color: #ffffff;
-  font-size: 12.5px;
+  font-size: 11.5px;
   font-weight: 700;
-  text-transform: uppercase;
-  border: 2px solid var(--page);
+  border: 2px solid var(--card);
 }
 .av-stack .avatar { margin-left: -9px; }
 .av-stack .avatar:first-child { margin-left: 0; }
@@ -194,12 +189,12 @@ body {
   background: var(--surf);
   border: 0;
   border-radius: 20px;
-  padding: 18px;
+  padding: 14px 16px;
 }
-.identity { padding: 13px 16px; cursor: pointer; }
-.identity .id-top { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.identity { padding: 11px 14px; cursor: pointer; }
+.identity .id-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .identity .grow { flex: 1; min-width: 0; }
-.identity b { display: block; font-size: 14.5px; line-height: 1.3; }
+.identity b { display: block; font-size: 14px; font-weight: 600; line-height: 1.3; }
 .identity .sub { display: block; font-size: 12.5px; color: var(--muted); line-height: 1.35; }
 .id-form {
   display: none;
@@ -211,30 +206,30 @@ body {
 .id-input {
   flex: 1;
   min-width: 0;
-  min-height: 44px;
+  min-height: 42px;
   padding: 0 15px;
   border-radius: var(--shape-full);
-  border: 1px solid var(--line);
-  background: var(--surf);
+  border: 0;
+  background: var(--surf-2);
   color: var(--ink);
   font: inherit;
   font-size: 14px;
   outline: none;
 }
 .id-input::placeholder { color: var(--muted); opacity: .85; }
-.id-input:focus { border-color: var(--pink); }
+.id-input:focus { box-shadow: inset 0 0 0 1.5px var(--pink); }
 .vito-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
-  min-height: 44px;
+  min-height: 40px;
   border: 0;
   border-radius: var(--shape-full);
-  padding: 0 18px;
+  padding: 0 16px;
   font-family: inherit;
-  font-size: 14px;
-  font-weight: 650;
+  font-size: 13.5px;
+  font-weight: 600;
   cursor: pointer;
   text-decoration: none;
   background: var(--ink);
@@ -244,7 +239,7 @@ body {
 .vito-btn-sec {
   background: var(--surf);
   color: var(--ink);
-  border: 1px solid var(--line);
+  border: 0;
 }
 .vito-btn:focus-visible, .id-input:focus-visible, .vito-btn:focus-visible {
   outline: 3px solid var(--blue);
@@ -252,9 +247,9 @@ body {
 }
 .vito-frame {
   border: 0;
-  border-radius: 0;
-  overflow: visible;
-  background: transparent;
+  border-radius: 22px;
+  overflow: hidden;
+  background: var(--surf);
 }
 .vito-frame-bar {
   display: flex;
@@ -352,15 +347,16 @@ body {
 .vito-sheet h3 { margin: 10px 0 6px; font-size: 20px; letter-spacing: -.01em; }
 .vito-sheet p { margin: 0 0 16px; font-size: 14px; color: var(--muted); line-height: 1.45; }
 .vito-foot {
-  margin-top: auto;
-  padding-top: 12px;
+  margin-top: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--muted);
 }
-.vito-foot a { color: var(--muted); text-decoration: none; font-weight: 500; }
+.vito-foot a { color: var(--muted); text-decoration: none; font-weight: 600; }
 @media (max-width: 420px) {
   .hero h1 { font-size: 24px; }
   .vito-shell { padding: 14px 14px 30px; }

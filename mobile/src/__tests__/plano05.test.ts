@@ -34,9 +34,18 @@ describe('Plano 05 — Transparência, Voz, Captura Nativa e Widget', () => {
 
     const withEvent = buildHomeWidgetSnapshot([
       { title: 'Almoço com time', timeLabel: '12:30', kind: 'event' },
-    ]);
+    ], {
+      canSpend: 'R$ 787',
+      water: '6 de 8',
+      budgetPct: 72,
+    });
     assert.equal(withEvent.headline, 'Almoço com time');
     assert.ok(withEvent.subtitle.includes('12:30'));
+    assert.equal(withEvent.agenda, 'Até 12:30 · Almoço com time');
+    assert.equal(withEvent.nextWhen, '12:30');
+    assert.equal(withEvent.canSpend, 'R$ 787');
+    assert.equal(withEvent.water, '6 de 8');
+    assert.equal(withEvent.budgetPct, 72);
     assert.equal(withEvent.deepLinkVoice, 'vito://chat?mode=voice');
   });
 
