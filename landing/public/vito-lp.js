@@ -6,17 +6,31 @@ function $all(s,c){return Array.prototype.slice.call((c||document).querySelector
 function esc(s){return s.replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 
 /* mascote fiel, injetado onde a cena pede */
-var MASCOT = '<svg class="mascot" viewBox="0 0 120 118" aria-hidden="true" focusable="false">'
- + '<use href="#m-sil" class="m-sil"/><use href="#m-sep" class="m-line"/>'
- + '<use href="#m-sp1" class="m-line"/><use href="#m-sp2" class="m-line"/><use href="#m-sp3" class="m-line"/>'
- + '<use href="#m-sp4" class="m-line"/><use href="#m-sp5" class="m-line"/><use href="#m-sp6" class="m-line"/>'
- + '<use href="#m-div" class="m-line"/>'
- + '<rect class="m-eye" x="46.2" y="40.5" width="6.6" height="17.4" rx="3.3"/><rect class="m-eye" x="67.2" y="40.5" width="6.6" height="17.4" rx="3.3"/>'
- + '<path class="m-bow" d="M50.4 72.2L57.8 74.6L57.8 77.8L50.4 80.2Q49.7 76.2 50.4 72.2Z"/>'
- + '<path class="m-bow" d="M69.6 72.2L62.2 74.6L62.2 77.8L69.6 80.2Q70.3 76.2 69.6 72.2Z"/>'
- + '<rect class="m-bow" x="57.4" y="73.9" width="5.2" height="4.6" rx="1.8"/>'
- + '<g class="m-hatg"><g transform="rotate(23 85 17)"><path class="m-hat" d="M74.8 19.5L75.6 9.5Q76 4.2 81.5 3.6L89 3.6Q94.5 4.2 94.9 9.5L95.7 19.5Z"/>'
- + '<rect class="m-band" x="75.4" y="15.4" width="19.7" height="2.3"/><path class="m-hat" d="M69.5 19.2Q85 16.6 100.5 19.2Q100.9 22 97.6 22.5Q85 20.6 72.9 22.5Q69.6 22 69.5 19.2Z"/></g></g></svg>';
+var MASCOT = '<svg class="mascot" viewBox="0 0 500 500" shape-rendering="geometricPrecision" aria-hidden="true" focusable="false">'
+ + '<g class="rig-body">'
+ + '<path class="m-fill" d="M 53 372 C 41 360, 35 345, 35 329 A 36 43 0 0 1 71 286 A 30 25 0 0 1 101 311 A 18 17 0 0 1 83 328 C 78 342, 78 350, 88 354 A 40 45 0 0 0 53 372 Z" fill="var(--mascot-body)" stroke="none"/>'
+ + '<path class="m-fill" d="M 447 372 C 459 360, 465 345, 465 329 A 36 43 0 0 0 429 286 A 30 25 0 0 0 399 311 A 18 17 0 0 0 417 328 C 422 342, 422 350, 412 354 A 40 45 0 0 1 447 372 Z" fill="var(--mascot-body)" stroke="none"/>'
+ + '<path class="m-fill" d="M 88 354 C 122 354, 141.8 325.8, 126 301 A 147 147 0 1 1 374 301 C 358.2 325.8, 378 354, 412 354 A 40 45 0 0 1 452 399 A 52 53 0 0 1 400 452 C 380 452, 362 447, 351 434 A 53 53 0 0 1 303 465 A 53 53 0 0 1 250 412 A 53 53 0 0 1 197 465 A 53 53 0 0 1 149 434 C 138 447, 120 452, 100 452 A 52 53 0 0 1 48 399 A 40 45 0 0 1 88 354 Z" fill="var(--mascot-body)" stroke="none"/>'
+ + '<path class="m-line" d="M 53 372 C 41 360, 35 345, 35 329 A 36 43 0 0 1 71 286 A 30 25 0 0 1 101 311 A 18 17 0 0 1 83 328 A 13 14 0 0 1 70 314" fill="none" stroke="var(--mascot-line)" stroke-width="16.5" stroke-linecap="round" stroke-linejoin="round"/>'
+ + '<path class="m-line" d="M 447 372 C 459 360, 465 345, 465 329 A 36 43 0 0 0 429 286 A 30 25 0 0 0 399 311 A 18 17 0 0 0 417 328 A 13 14 0 0 0 430 314" fill="none" stroke="var(--mascot-line)" stroke-width="16.5" stroke-linecap="round" stroke-linejoin="round"/>'
+ + '<path class="m-line" d="M 88 354 C 122 354, 141.8 325.8, 126 301 A 147 147 0 1 1 374 301 C 358.2 325.8, 378 354, 412 354" fill="none" stroke="var(--mascot-line)" stroke-width="16.5" stroke-linecap="round" stroke-linejoin="round"/>'
+ + '<path class="m-line" d="M 149 434 C 138 447, 120 452, 100 452 A 52 53 0 0 1 48 399 A 40 45 0 0 1 88 354 A 29 31 0 0 1 117 385 A 21 27 0 0 1 96 412 A 17 17 0 0 1 79 395 A 8 11 0 0 1 86 384" fill="none" stroke="var(--mascot-line)" stroke-width="16.5" stroke-linecap="round" stroke-linejoin="round"/>'
+ + '<path class="m-line" d="M 351 434 C 362 447, 380 452, 400 452 A 52 53 0 0 0 452 399 A 40 45 0 0 0 412 354 A 29 31 0 0 0 383 385 A 21 27 0 0 0 404 412 A 17 17 0 0 0 421 395 A 8 11 0 0 0 414 384" fill="none" stroke="var(--mascot-line)" stroke-width="16.5" stroke-linecap="round" stroke-linejoin="round"/>'
+ + '<path class="m-line" d="M 250 368 L 250 412 A 53 53 0 0 1 197 465 A 53 53 0 0 1 144 412 A 42 45 0 0 1 186 367 A 34 32 0 0 1 220 399 A 24 27 0 0 1 196 426 A 21 20 0 0 1 175 406 A 8 12 0 0 1 183 394" fill="none" stroke="var(--mascot-line)" stroke-width="16.5" stroke-linecap="round" stroke-linejoin="round"/>'
+ + '<path class="m-line" d="M 250 368 L 250 412 A 53 53 0 0 0 303 465 A 53 53 0 0 0 356 412 A 42 45 0 0 0 314 367 A 34 32 0 0 0 280 399 A 24 27 0 0 0 304 426 A 21 20 0 0 0 325 406 A 8 12 0 0 0 317 394" fill="none" stroke="var(--mascot-line)" stroke-width="16.5" stroke-linecap="round" stroke-linejoin="round"/>'
+ + '</g>'
+ + '<g class="m-bow">'
+ + '<path d="M 211 299 C 211 295, 215 293, 219 295 L 244 307 L 244 325 L 219 337 C 215 339, 211 337, 211 333 Z" fill="var(--mascot-bow)"/>'
+ + '<path d="M 289 299 C 289 295, 285 293, 281 295 L 256 307 L 256 325 L 281 337 C 285 339, 289 337, 289 333 Z" fill="var(--mascot-bow)"/>'
+ + '<rect x="239" y="304" width="22" height="24" rx="7" fill="var(--mascot-bow)"/>'
+ + '</g>'
+ + '<rect class="m-eye" x="195" y="176" width="28" height="71" rx="14"/>'
+ + '<rect class="m-eye" x="277" y="176" width="28" height="71" rx="14"/>'
+ + '<g class="m-hatg"><g transform="translate(332, 92) rotate(27.5)">'
+ + '<rect x="-42" y="-64" width="84" height="66" rx="22" class="m-hat" stroke="var(--mascot-hat)" stroke-width="8"/>'
+ + '<rect x="-33" y="-18" width="66" height="14" rx="2" class="m-band"/>'
+ + '<path class="m-brim" d="M -64 -2 Q 0 11 64 -2" fill="none" stroke="var(--mascot-hat)" stroke-width="15" stroke-linecap="round"/>'
+ + '</g></g></svg>';
 $all("[data-mascot]").forEach(function(el){
   el.innerHTML = MASCOT;
   var svg = $(".mascot", el);
@@ -755,8 +769,8 @@ if(!reduced){
     } else eyeRaf = null;
   }
   window.addEventListener("pointermove", function(e){
-    eyeTarget.x = ((e.clientX/window.innerWidth)-.5)*7;
-    eyeTarget.y = ((e.clientY/window.innerHeight)-.5)*5;
+    eyeTarget.x = ((e.clientX/window.innerWidth)-.5)*28;
+    eyeTarget.y = ((e.clientY/window.innerHeight)-.5)*20;
     if(!eyeRaf) eyeRaf = requestAnimationFrame(eyeLoop);
   }, {passive:true});
   (function blink(){

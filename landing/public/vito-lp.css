@@ -47,10 +47,11 @@ section{scroll-margin-top:84px}
 /* mascote fiel ao protótipo */
 .mascot{display:block;overflow:visible;flex:none}
 .m-sil{fill:var(--mascot-body);stroke:var(--mascot-line);stroke-width:4.1;stroke-linejoin:round}
-.m-line{fill:none;stroke:var(--mascot-line);stroke-width:3.9;stroke-linecap:round;stroke-linejoin:round}
+.m-fill{fill:var(--mascot-body);stroke:none}
+.m-line{fill:none;stroke:var(--mascot-line);stroke-width:16.5;stroke-linecap:round;stroke-linejoin:round}
 .m-eye{fill:var(--mascot-line);transform-box:fill-box;transform-origin:center}
-.m-bow{fill:var(--mascot-bow)} .m-hat{fill:var(--mascot-hat)} .m-band{fill:var(--mascot-band)}
-.m-hatg{transform-box:view-box;transform-origin:85px 17px}
+.m-bow{fill:var(--mascot-bow)} .m-hat{fill:var(--mascot-hat);stroke:var(--mascot-hat)} .m-brim{fill:none;stroke:var(--mascot-hat);stroke-width:15;stroke-linecap:round} .m-band{fill:var(--mascot-band)}
+.m-hatg{transform-box:view-box;transform-origin:332px 92px}
 .mascot.live{animation:mascotIdle 4.6s cubic-bezier(.37,0,.63,1) infinite}
 .mascot.live .m-eye{animation:eyeBlink 5.2s ease-in-out infinite}
 .mascot.react .m-hatg{animation:hatTip .68s var(--spring-pop)}
