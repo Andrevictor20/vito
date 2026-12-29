@@ -41,6 +41,14 @@ func (g *GuardrailPlugin) AfterTool(ctx agent.Context, t tool.Tool, args, result
 
 	tainted, _ := result["marks_context_as_tainted"].(bool)
 	taintSource, _ := result["taint_source_label"].(string)
+	if !tainted {
+		if inferredSource, ok := inferUntrustedTaintSource(toolsetName, operation); ok {
+			tainted = true
+			if taintSource == "" {
+				taintSource = inferredSource
+			}
+		}
+	}
 
 	execCtx := buildToolExecutionContextFromAgent(ctx)
 	if tainted {
@@ -167,4 +175,41 @@ func (g *GuardrailPlugin) AfterTool(ctx agent.Context, t tool.Tool, args, result
 	emitStepDone(ctx, t.Name(), args, result, err)
 
 	return result, nil
+}
+
+// inferUntrustedTaintSource identifica retornos de fontes externas não-confiáveis para Taint Tracking Sentinel.
+func inferUntrustedTaintSource(toolsetName, operation string) (string, bool) {
+	ts := strings.ToLower(strings.TrimSpace(toolsetName))
+	op := strings.ToLower(strings.TrimSpace(operation))
+	if strings.HasPrefix(ts, "browser_") || strings.HasPrefix(op, "browser_") || ts == "browser_automation" {
+		return "browser:" + op, true
+	}
+	switch op {
+	case "web_reader", "web_read_page", "web_search", "web_deep_research":
+		return "web:" + op, true
+	}
+	switch ts {
+	case "web_reader", "web_read_page", "web_search", "web_deep_research":
+		return "web:" + ts, true
+	case "whatsapp":
+		if strings.Contains(op, "search_messages") || strings.Contains(op, "recent_chats") {
+			return "whatsapp:" + op, true
+		}
+	case "gmail", "outlook":
+		if !strings.Contains(op, "send") && !strings.Contains(op, "draft") {
+			return ts + ":" + op, true
+		}
+	case "telegram", "slack":
+		if strings.Contains(op, "read") || strings.Contains(op, "list") || strings.Contains(op, "search") || strings.Contains(op, "get") || strings.Contains(op, "history") || strings.Contains(op, "recent") {
+			return ts + ":" + op, true
+		}
+	case "connected_apps_hub":
+		if strings.Contains(op, "invoke_actions") {
+			return "connected_apps_hub:invoke_actions", true
+		}
+	}
+	if strings.Contains(op, "hub_invoke_actions") || strings.Contains(ts, "hub_invoke_actions") {
+		return "connected_apps_hub:invoke_actions", true
+	}
+	return "", false
 }

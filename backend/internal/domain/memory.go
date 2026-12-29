@@ -20,6 +20,8 @@ type Memory struct {
 	AccessCount    int        `json:"access_count"` // reforço por uso
 	LastAccessedAt *time.Time `json:"last_accessed_at,omitempty"`
 	SupersededBy   string     `json:"superseded_by,omitempty"`
+	ValidFrom      string     `json:"valid_from,omitempty"`
+	ValidTo        string     `json:"valid_to,omitempty"`
 	CreatedAt      time.Time  `json:"created_at"`
 	UpdatedAt      time.Time  `json:"updated_at"`
 }

@@ -197,6 +197,9 @@ func NewGeminiBYOKLLM(ctx context.Context, modelID, apiKey string, opts ...Gemin
 // Name retorna o identificador do modelo Gemini configurado.
 func (g *GeminiBYOKLLM) Name() string { return g.inner.Name() }
 
+// Capabilities delega as capacidades ao modelo Gemini oficial do ADK v2.
+func (g *GeminiBYOKLLM) Capabilities() model.Capabilities { return g.inner.Capabilities() }
+
 // GenerateContent delega ao modelo Gemini oficial do ADK v2 normalizando erros HTTP e telemetria.
 func (g *GeminiBYOKLLM) GenerateContent(ctx context.Context, req *model.LLMRequest, stream bool) iter.Seq2[*model.LLMResponse, error] {
 	return func(yield func(*model.LLMResponse, error) bool) {

@@ -4,15 +4,26 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"github.com/andrevmp/vito/backend/internal/platform/database"
+	"sync"
+	"time"
 
 	"github.com/andrevmp/vito/backend/internal/domain"
+	"github.com/andrevmp/vito/backend/internal/platform/database"
 )
 
 // MemoryRepositorySQLite implementa domain.MemoryRepository usando SQLite.
 type MemoryRepositorySQLite struct {
 	db       *sql.DB
 	embedder EmbedderFunc
+	vecOnce  sync.Once
+	vecCache *memoryVectorLRU
+}
+
+func (r *MemoryRepositorySQLite) getVecCache() *memoryVectorLRU {
+	r.vecOnce.Do(func() {
+		r.vecCache = newMemoryVectorLRU(defaultMemoryVecLRUCap)
+	})
+	return r.vecCache
 }
 
 // NewMemoryRepository instancia um repositório de memórias de longo prazo.
@@ -29,14 +40,27 @@ func (r *MemoryRepositorySQLite) Create(m *domain.Memory) error {
 	if conf <= 0 {
 		conf = 1.0
 	}
+	validFrom := m.ValidFrom
+	if validFrom == "" {
+		created := m.CreatedAt
+		if created.IsZero() {
+			created = time.Now().UTC()
+		}
+		validFrom = created.UTC().Format(time.RFC3339)
+		m.ValidFrom = validFrom
+	}
 	query := `
-		INSERT INTO memories (id, user_id, category, content, importance, confidence, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+		INSERT INTO memories (id, user_id, category, content, importance, confidence, valid_from, valid_to, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`
-	return database.ExecuteQueuedWrite(context.Background(), func() error {
-		_, err := r.db.Exec(query, m.ID, m.UserID, m.Category, m.Content, imp, conf, m.CreatedAt, m.UpdatedAt)
+	err := database.ExecuteQueuedWrite(context.Background(), func() error {
+		_, err := r.db.Exec(query, m.ID, m.UserID, m.Category, m.Content, imp, conf, validFrom, m.ValidTo, m.CreatedAt, m.UpdatedAt)
 		return err
 	})
+	if err == nil {
+		r.getVecCache().InvalidateUser(m.UserID)
+	}
+	return err
 }
 
 func (r *MemoryRepositorySQLite) GetByID(id, userID string) (*domain.Memory, error) {
@@ -44,6 +68,7 @@ func (r *MemoryRepositorySQLite) GetByID(id, userID string) (*domain.Memory, err
 		SELECT id, user_id, category, content,
 		       COALESCE(importance, 3), COALESCE(confidence, 1.0),
 		       COALESCE(access_count, 0), last_accessed_at, COALESCE(superseded_by, ''),
+		       COALESCE(valid_from, ''), COALESCE(valid_to, ''),
 		       created_at, updated_at
 		FROM memories
 		WHERE id = ? AND user_id = ?
@@ -53,6 +78,7 @@ func (r *MemoryRepositorySQLite) GetByID(id, userID string) (*domain.Memory, err
 	err := r.db.QueryRow(query, id, userID).Scan(
 		&m.ID, &m.UserID, &m.Category, &m.Content,
 		&m.Importance, &m.Confidence, &m.AccessCount, &lastAcc, &m.SupersededBy,
+		&m.ValidFrom, &m.ValidTo,
 		&m.CreatedAt, &m.UpdatedAt,
 	)
 	if err != nil {
@@ -109,5 +135,6 @@ func (r *MemoryRepositorySQLite) Delete(id, userID string) error {
 	if rows == 0 {
 		return domain.ErrMemoryNotFound
 	}
+	r.getVecCache().InvalidateUser(userID)
 	return nil
 }

@@ -119,6 +119,8 @@ type stubM1LLM struct {
 
 func (s *stubM1LLM) Name() string { return s.name }
 
+func (s *stubM1LLM) Capabilities() model.Capabilities { return model.Capabilities{} }
+
 func (s *stubM1LLM) GenerateContent(_ context.Context, _ *model.LLMRequest, _ bool) iter.Seq2[*model.LLMResponse, error] {
 	return func(yield func(*model.LLMResponse, error) bool) {
 		if s.calls != nil {

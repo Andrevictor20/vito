@@ -50,7 +50,8 @@ type anthropicSSEEvent struct {
 }
 
 func (a *AnthropicLLM) consumeStream(body io.Reader, meta *TurnExecutionMeta, yield func(*model.LLMResponse, error) bool) {
-	scanner := newSSEScanner(body)
+	scanner, release := borrowSSEScanner(body)
+	defer release()
 	blocks := make(map[int]*anthropicStreamBlock)
 	var modelVersion, stopReason, eventName string
 	var inTokens, outTokens, cachedTokens int

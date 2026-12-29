@@ -69,6 +69,8 @@ type mockServerLLM struct {
 }
 
 func (m *mockServerLLM) Name() string { return "gemini-2.5-flash" }
+func (m *mockServerLLM) Capabilities() model.Capabilities { return model.Capabilities{} }
+
 func (m *mockServerLLM) GenerateContent(_ context.Context, _ *model.LLMRequest, _ bool) iter.Seq2[*model.LLMResponse, error] {
 	return func(yield func(*model.LLMResponse, error) bool) {
 		m.calls.Add(1)

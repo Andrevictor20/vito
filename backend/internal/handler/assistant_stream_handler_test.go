@@ -40,6 +40,8 @@ func (m *testHandlerMockLLM) Name() string {
 	return "test-model"
 }
 
+func (m *testHandlerMockLLM) Capabilities() model.Capabilities { return model.Capabilities{} }
+
 func (m *testHandlerMockLLM) GenerateContent(_ context.Context, _ *model.LLMRequest, stream bool) iter.Seq2[*model.LLMResponse, error] {
 	return func(yield func(*model.LLMResponse, error) bool) {
 		if stream {

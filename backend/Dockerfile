@@ -8,14 +8,14 @@
 # ==============================================================================
 
 # Stage 1: Build
-FROM --platform=$BUILDPLATFORM golang:1.26.10-alpine AS builder
+FROM --platform=$BUILDPLATFORM golang:1.26.12-alpine AS builder
 
 ARG TARGETOS
 ARG TARGETARCH
 
 WORKDIR /app
 
-# GOTOOLCHAIN=local + base na MESMA versão do go.mod (1.26.10): nenhum download
+# GOTOOLCHAIN=local + base na MESMA versão do go.mod (1.26.12): nenhum download
 # de toolchain dentro do builder (antes, golang:alpine flutuante podia baixar
 # ~200 MB de toolchain a cada build). CGO desligado = binário estático.
 ENV GOTOOLCHAIN=local \

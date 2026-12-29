@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/andrevmp/vito/backend/internal/platform/httpx"
 )
 
 // R2UploaderConfig configura upload S3-compatível (AWS SigV4 puro Go, zero SDK pesado) para Cloudflare R2.
@@ -43,7 +45,7 @@ func NewR2Uploader(cfg R2UploaderConfig) *R2Uploader {
 	}
 	return &R2Uploader{
 		cfg:    cfg,
-		client: &http.Client{Timeout: 60 * time.Second},
+		client: httpx.ClientWithTimeout(60 * time.Second),
 	}
 }
 

@@ -38,7 +38,8 @@ type oaiStreamChunk struct {
 }
 
 func (o *OpenAICompatLLM) consumeStream(body io.Reader, meta *TurnExecutionMeta, fallbackModel string, yield func(*model.LLMResponse, error) bool) {
-	scanner := newSSEScanner(body)
+	scanner, release := borrowSSEScanner(body)
+	defer release()
 	var textBuf, reasoningBuf strings.Builder
 	toolCalls := make(map[int]*oaiCompatToolCall)
 	var modelVersion, finishReason string

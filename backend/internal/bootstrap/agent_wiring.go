@@ -272,6 +272,12 @@ func setupAgentSubsystem(
 
 	proactiveBridge := service.NewProactiveConversationBridge(convRepo)
 	bgTasks := adkengine.NewBackgroundTaskManager(proactiveBridge, traceRecorder)
+	if db != nil {
+		bgTasks.SetCheckpointDB(db)
+		if n, recErr := bgTasks.RecoverInterruptedTasks(context.Background()); recErr == nil && n > 0 {
+			log.Printf("♻️ [BackgroundTasks] %d tarefa(s) interrompida(s) recuperada(s) do SQLite", n)
+		}
+	}
 
 	// 6.5 Motor Google ADK Go v2 (ADKLoopFacade) plugado ao WhatsAppService, HTTP e Voz
 	var assistantEngine service.AssistantEngine

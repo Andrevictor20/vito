@@ -43,6 +43,20 @@ type TurnExecutionMeta struct {
 	CachedTokensIn    int
 	TokensOut         int
 	FallbackUsed      bool
+	StageTimings      map[string]int64
+}
+
+// RecordStageTiming registra a latência (em ms) de um estágio do turno de forma thread-safe.
+func (m *TurnExecutionMeta) RecordStageTiming(stage string, ms int64) {
+	if m == nil || strings.TrimSpace(stage) == "" {
+		return
+	}
+	m.Mu.Lock()
+	if m.StageTimings == nil {
+		m.StageTimings = make(map[string]int64)
+	}
+	m.StageTimings[stage] = ms
+	m.Mu.Unlock()
 }
 
 // WithTurnExecutionMeta anexa metadados do turno ao context.Context.
@@ -136,6 +150,9 @@ func (r *RoutedLLM) SetRetryBackoffForTest(d time.Duration) {
 func (r *RoutedLLM) Name() string {
 	return r.defaultModel
 }
+
+// Capabilities declara as capacidades suportadas pelo roteador.
+func (r *RoutedLLM) Capabilities() model.Capabilities { return model.Capabilities{} }
 
 // GenerateContent executa a chamada ao modelo selecionado (BYOK ou pool do servidor) com failover transparente (COG-02).
 func (r *RoutedLLM) GenerateContent(ctx context.Context, req *model.LLMRequest, stream bool) iter.Seq2[*model.LLMResponse, error] {

@@ -45,6 +45,8 @@ type fakeThinkingRejectingLLM struct {
 
 func (f *fakeThinkingRejectingLLM) Name() string { return "gemini-3.5-flash-lite" }
 
+func (f *fakeThinkingRejectingLLM) Capabilities() model.Capabilities { return model.Capabilities{} }
+
 func (f *fakeThinkingRejectingLLM) GenerateContent(_ context.Context, req *model.LLMRequest, _ bool) iter.Seq2[*model.LLMResponse, error] {
 	return func(yield func(*model.LLMResponse, error) bool) {
 		f.calls++

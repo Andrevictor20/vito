@@ -64,7 +64,7 @@ func ResolveReadConns() int {
 
 func buildWriteDSN(dbPath string) string {
 	return fmt.Sprintf(
-		"%s?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(ON)&_pragma=synchronous(NORMAL)&_pragma=temp_store(MEMORY)&_txlock=immediate",
+		"%s?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(ON)&_pragma=synchronous(NORMAL)&_pragma=temp_store(MEMORY)&_pragma=cache_size(-8000)&_txlock=immediate",
 		dbPath,
 	)
 }
@@ -117,6 +117,7 @@ func OpenPair(dbPath string) (*DBPair, error) {
 	if dbPath == ":memory:" {
 		return &DBPair{Write: writeDB, Read: writeDB}, nil
 	}
+	_, _ = writeDB.Exec("PRAGMA optimize;")
 
 	readDB, err := sql.Open("sqlite", buildReadDSN(dbPath))
 	if err != nil {
@@ -167,6 +168,9 @@ func Open(dbPath string) (*sql.DB, error) {
 	if err := runMigrations(db); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("falha ao executar migrações: %w", err)
+	}
+	if dbPath != ":memory:" {
+		_, _ = db.Exec("PRAGMA optimize;")
 	}
 
 	return db, nil

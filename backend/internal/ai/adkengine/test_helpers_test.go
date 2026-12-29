@@ -40,6 +40,8 @@ func (f *fakeADKLLM) Name() string {
 	return "gemini-2.5-flash"
 }
 
+func (f *fakeADKLLM) Capabilities() model.Capabilities { return model.Capabilities{} }
+
 func (f *fakeADKLLM) GenerateContent(_ context.Context, req *model.LLMRequest, stream bool) iter.Seq2[*model.LLMResponse, error] {
 	return func(yield func(*model.LLMResponse, error) bool) {
 		f.mu.Lock()

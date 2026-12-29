@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"strings"
 
 	"google.golang.org/adk/v2/agent"
 	"google.golang.org/adk/v2/tool"
@@ -58,6 +59,15 @@ func (g *GuardrailPlugin) BeforeTool(ctx agent.Context, t tool.Tool, args map[st
 		}
 		col.Mu.Unlock()
 	}
+	if !execCtx.TaintedByUntrustedInput {
+		if st := ctx.ReadonlyState(); st != nil {
+			if rawTainted, err := st.Get("tainted_by_untrusted_input"); err == nil {
+				if isTainted, ok := rawTainted.(bool); ok && isTainted {
+					execCtx.TaintedByUntrustedInput = true
+				}
+			}
+		}
+	}
 
 	isWrite, _, preview := res.Toolset.IsWriteOperation(res.Operation, res.Params)
 
@@ -84,6 +94,11 @@ func (g *GuardrailPlugin) BeforeTool(ctx agent.Context, t tool.Tool, args map[st
 	}
 
 	decision, reason := evaluateParameterAwareScope(ctx, g.scopeGuard, execCtx, res.Operation, isWrite, res.Params)
+	// Sentinel: sessão tainted força HITL em escritas externas/financeiras mesmo em modo Proativo.
+	if execCtx.TaintedByUntrustedInput && execCtx.AutonomyLevel != "confirmed" && isSentinelSensitiveWrite(string(res.Toolset.Name()), res.Operation, isWrite, res.Params) {
+		decision = domain.PolicyRequireApproval
+		reason = "Sessão contaminada por conteúdo externo (Sentinel Taint Tracking): confirmação humana obrigatória antes de escrita externa ou financeira."
+	}
 	if decision == domain.PolicyDeny {
 		msg := fmt.Sprintf("A ação '%s' foi bloqueada pela política de segurança: %s", res.Operation, reason)
 		return map[string]any{
@@ -155,4 +170,36 @@ func (g *GuardrailPlugin) BeforeTool(ctx agent.Context, t tool.Tool, args map[st
 	emitStepStart(ctx, t.Name(), args)
 
 	return nil, nil
+}
+
+// isSentinelSensitiveWrite identifica operações de escrita externa ou financeira sujeitas a HITL forçado em sessão tainted.
+func isSentinelSensitiveWrite(toolsetName, operation string, isWrite bool, rawParams json.RawMessage) bool {
+	ts := strings.ToLower(strings.TrimSpace(toolsetName))
+	op := strings.ToLower(strings.TrimSpace(operation))
+
+	switch op {
+	case "send_message", "send_email", "slack_post_message",
+		"upsert_spending_limit", "create_budget", "create_goal":
+		return true
+	}
+
+	if ts == string(domain.ToolsetConnectedAppsHub) && strings.Contains(op, "invoke_actions") {
+		if len(rawParams) > 0 {
+			upper := strings.ToUpper(string(rawParams))
+			if strings.Contains(upper, "COMPOSIO_MULTI_EXECUTE_TOOL") {
+				return true
+			}
+		}
+		return isWrite
+	}
+
+	if isWrite {
+		switch domain.ToolsetName(ts) {
+		case domain.ToolsetWhatsApp, domain.ToolsetGmail, domain.ToolsetOutlook,
+			domain.ToolsetTelegram, domain.ToolsetSlack, domain.ToolsetFinance,
+			domain.ToolsetConnectedAppsHub:
+			return true
+		}
+	}
+	return false
 }

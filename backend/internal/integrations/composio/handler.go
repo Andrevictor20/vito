@@ -289,6 +289,7 @@ func (h *Handler) HandleDisconnect(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "falha ao desconectar conta no Composio"})
 		return
 	}
+	h.client.InvalidateConnectedAccounts(userID)
 	writeJSON(w, http.StatusOK, map[string]any{"disconnected": true, "connected_account_id": accountID})
 }
 
@@ -322,6 +323,7 @@ func (h *Handler) HandleCallback(w http.ResponseWriter, r *http.Request) {
 		h.renderCallbackHTML(w, http.StatusOK, "Conexão pendente", "Status atual: "+acc.Status+". Volte ao Vito e atualize a tela de Integrações.")
 		return
 	}
+	h.client.InvalidateConnectedAccounts(state.UserID)
 	title := state.Slug
 	if tk, ok := FindCuratedToolkit(state.Slug); ok {
 		title = tk.DisplayName
@@ -358,6 +360,18 @@ func (h *Handler) HandleWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	log.Printf("🔔 [Composio Webhook] type=%s", evt.Type)
+	if h.client != nil && strings.HasPrefix(strings.ToLower(evt.Type), "connected_account.") {
+		uid := ""
+		if v, ok := evt.Data["user_id"].(string); ok {
+			uid = strings.TrimSpace(v)
+		}
+		if uid == "" {
+			if v, ok := evt.Metadata["user_id"].(string); ok {
+				uid = strings.TrimSpace(v)
+			}
+		}
+		h.client.InvalidateConnectedAccounts(uid)
+	}
 	if h.onTrigger != nil {
 		h.onTrigger(r.Context(), evt)
 	}

@@ -295,6 +295,8 @@ func subAgentForTool(toolName string) string {
 	}
 }
 
+func (p *scriptedEvalLLM) Capabilities() model.Capabilities { return model.Capabilities{} }
+
 func (p *scriptedEvalLLM) GenerateContent(_ context.Context, _ *model.LLMRequest, _ bool) iter.Seq2[*model.LLMResponse, error] {
 	return func(yield func(*model.LLMResponse, error) bool) {
 		p.step++

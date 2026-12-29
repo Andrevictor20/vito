@@ -50,6 +50,8 @@ type stubSlowOrFastLLM struct {
 
 func (s *stubSlowOrFastLLM) Name() string { return s.name }
 
+func (s *stubSlowOrFastLLM) Capabilities() model.Capabilities { return model.Capabilities{} }
+
 func (s *stubSlowOrFastLLM) GenerateContent(ctx context.Context, req *model.LLMRequest, stream bool) iter.Seq2[*model.LLMResponse, error] {
 	return func(yield func(*model.LLMResponse, error) bool) {
 		s.calls.Add(1)

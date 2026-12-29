@@ -6,19 +6,41 @@ import (
 	"io"
 	"sort"
 	"strings"
+	"sync"
 
 	"google.golang.org/adk/v2/model"
 	"google.golang.org/genai"
 )
 
 const (
-	sseScannerInitBuf = 64 * 1024
-	sseScannerMaxBuf  = 4 * 1024 * 1024
+	sseScannerInitBuf    = 64 * 1024
+	sseScannerPoolMaxBuf = 256 * 1024
+	sseScannerMaxBuf     = 4 * 1024 * 1024
 )
 
-func newSSEScanner(body io.Reader) *bufio.Scanner {
+var sseBufPool = sync.Pool{
+	New: func() any {
+		b := make([]byte, 0, sseScannerInitBuf)
+		return &b
+	},
+}
+
+func borrowSSEScanner(body io.Reader) (*bufio.Scanner, func()) {
+	bufPtr := sseBufPool.Get().(*[]byte)
+	buf := (*bufPtr)[:0]
 	scanner := bufio.NewScanner(body)
-	scanner.Buffer(make([]byte, 0, sseScannerInitBuf), sseScannerMaxBuf)
+	scanner.Buffer(buf, sseScannerMaxBuf)
+	release := func() {
+		if cap(buf) <= sseScannerPoolMaxBuf {
+			*bufPtr = buf[:0]
+			sseBufPool.Put(bufPtr)
+		}
+	}
+	return scanner, release
+}
+
+func newSSEScanner(body io.Reader) *bufio.Scanner {
+	scanner, _ := borrowSSEScanner(body)
 	return scanner
 }
 

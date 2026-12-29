@@ -23,6 +23,8 @@ type spyModelLLM struct {
 
 func (s *spyModelLLM) Name() string { return s.name }
 
+func (s *spyModelLLM) Capabilities() model.Capabilities { return model.Capabilities{} }
+
 func (s *spyModelLLM) GenerateContent(ctx context.Context, req *model.LLMRequest, stream bool) iter.Seq2[*model.LLMResponse, error] {
 	s.captured = append(s.captured, req)
 	return func(yield func(*model.LLMResponse, error) bool) {

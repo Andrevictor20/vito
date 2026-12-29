@@ -13,12 +13,14 @@ import (
 	"time"
 
 	"github.com/andrevmp/vito/backend/internal/platform/httpx"
+	"golang.org/x/sync/singleflight"
 )
 
 const (
-	defaultBaseURL  = "https://backend.composio.dev"
-	defaultLogoTTL  = 24 * time.Hour
-	maxResponseBody = 2 << 20
+	defaultBaseURL     = "https://backend.composio.dev"
+	defaultLogoTTL     = 24 * time.Hour
+	defaultAccountsTTL = 60 * time.Second
+	maxResponseBody    = 2 << 20
 )
 
 // ConnectedAccount representa uma conta conectada na API v3 do Composio.
@@ -55,6 +57,11 @@ type ToolRouterSession struct {
 	ToolRouterTools []string      `json:"tool_router_tools,omitempty"`
 }
 
+type cachedAccountsEntry struct {
+	items     []ConnectedAccount
+	expiresAt time.Time
+}
+
 // Client encapsula chamadas REST v3/v3.1 ao Composio usando apenas net/http.
 type Client struct {
 	apiKey     string
@@ -65,6 +72,11 @@ type Client struct {
 	logoCache     map[string]string
 	logoExpiresAt time.Time
 	logoTTL       time.Duration
+
+	accountsMu    sync.RWMutex
+	accountsCache map[string]cachedAccountsEntry
+	accountsTTL   time.Duration
+	accountsSF    singleflight.Group
 }
 
 // NewClient instancia o cliente REST v3/v3.1 do Composio.
@@ -73,11 +85,13 @@ func NewClient(apiKey string, httpClient *http.Client) *Client {
 		httpClient = httpx.ClientWithTimeout(15 * time.Second)
 	}
 	return &Client{
-		apiKey:     strings.TrimSpace(apiKey),
-		baseURL:    defaultBaseURL,
-		httpClient: httpClient,
-		logoCache:  make(map[string]string),
-		logoTTL:    defaultLogoTTL,
+		apiKey:        strings.TrimSpace(apiKey),
+		baseURL:       defaultBaseURL,
+		httpClient:    httpClient,
+		logoCache:     make(map[string]string),
+		logoTTL:       defaultLogoTTL,
+		accountsCache: make(map[string]cachedAccountsEntry),
+		accountsTTL:   defaultAccountsTTL,
 	}
 }
 
@@ -131,50 +145,99 @@ func (c *Client) doJSON(ctx context.Context, method, path string, body any, out 
 	return nil
 }
 
-// ListConnectedAccounts lista todas as contas ACTIVE de um usuário no Composio (paginado via cursor).
-func (c *Client) ListConnectedAccounts(ctx context.Context, userID string) ([]ConnectedAccount, error) {
-	const (
-		pageLimit = "100"
-		maxPages  = 20
-	)
-	uid := strings.TrimSpace(userID)
-	cursor := ""
-	seenCursors := make(map[string]bool)
-	seenIDs := make(map[string]bool)
-	var all []ConnectedAccount
-
-	for page := 0; page < maxPages; page++ {
-		q := url.Values{}
-		q.Set("user_ids", uid)
-		q.Set("statuses", "ACTIVE")
-		q.Set("limit", pageLimit)
-		if cursor != "" {
-			q.Set("cursor", cursor)
-		}
-		var parsed struct {
-			Items      []ConnectedAccount `json:"items"`
-			NextCursor string             `json:"next_cursor"`
-		}
-		if err := c.doJSON(ctx, http.MethodGet, "/api/v3/connected_accounts?"+q.Encode(), nil, &parsed); err != nil {
-			return nil, err
-		}
-		for _, it := range parsed.Items {
-			if it.ID != "" {
-				if seenIDs[it.ID] {
-					continue
-				}
-				seenIDs[it.ID] = true
-			}
-			all = append(all, it)
-		}
-		next := strings.TrimSpace(parsed.NextCursor)
-		if next == "" || len(parsed.Items) == 0 || seenCursors[next] {
-			break
-		}
-		seenCursors[next] = true
-		cursor = next
+func cloneAccounts(src []ConnectedAccount) []ConnectedAccount {
+	if len(src) == 0 {
+		return nil
 	}
-	return all, nil
+	dst := make([]ConnectedAccount, len(src))
+	copy(dst, src)
+	return dst
+}
+
+// InvalidateConnectedAccounts invalida o cache de contas conectadas de um usuário
+// (ou de todos os usuários quando userID for vazio).
+func (c *Client) InvalidateConnectedAccounts(userID string) {
+	if c == nil {
+		return
+	}
+	uid := strings.TrimSpace(userID)
+	c.accountsMu.Lock()
+	defer c.accountsMu.Unlock()
+	if uid == "" {
+		clear(c.accountsCache)
+		return
+	}
+	delete(c.accountsCache, uid)
+}
+
+// ListConnectedAccounts lista todas as contas ACTIVE de um usuário no Composio
+// (com singleflight e cache de 60s invalidável, paginado via cursor).
+func (c *Client) ListConnectedAccounts(ctx context.Context, userID string) ([]ConnectedAccount, error) {
+	uid := strings.TrimSpace(userID)
+	now := time.Now().UTC()
+	c.accountsMu.RLock()
+	if entry, ok := c.accountsCache[uid]; ok && now.Before(entry.expiresAt) {
+		cloned := cloneAccounts(entry.items)
+		c.accountsMu.RUnlock()
+		return cloned, nil
+	}
+	c.accountsMu.RUnlock()
+
+	v, err, _ := c.accountsSF.Do(uid, func() (any, error) {
+		const (
+			pageLimit = "100"
+			maxPages  = 20
+		)
+		cursor := ""
+		seenCursors := make(map[string]bool)
+		seenIDs := make(map[string]bool)
+		var all []ConnectedAccount
+
+		for page := 0; page < maxPages; page++ {
+			q := url.Values{}
+			q.Set("user_ids", uid)
+			q.Set("statuses", "ACTIVE")
+			q.Set("limit", pageLimit)
+			if cursor != "" {
+				q.Set("cursor", cursor)
+			}
+			var parsed struct {
+				Items      []ConnectedAccount `json:"items"`
+				NextCursor string             `json:"next_cursor"`
+			}
+			if err := c.doJSON(ctx, http.MethodGet, "/api/v3/connected_accounts?"+q.Encode(), nil, &parsed); err != nil {
+				return nil, err
+			}
+			for _, it := range parsed.Items {
+				if it.ID != "" {
+					if seenIDs[it.ID] {
+						continue
+					}
+					seenIDs[it.ID] = true
+				}
+				all = append(all, it)
+			}
+			next := strings.TrimSpace(parsed.NextCursor)
+			if next == "" || len(parsed.Items) == 0 || seenCursors[next] {
+				break
+			}
+			seenCursors[next] = true
+			cursor = next
+		}
+
+		c.accountsMu.Lock()
+		c.accountsCache[uid] = cachedAccountsEntry{
+			items:     cloneAccounts(all),
+			expiresAt: time.Now().UTC().Add(c.accountsTTL),
+		}
+		c.accountsMu.Unlock()
+		return all, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	res, _ := v.([]ConnectedAccount)
+	return cloneAccounts(res), nil
 }
 
 // GetConnectedAccount consulta o estado real de uma conta conectada.

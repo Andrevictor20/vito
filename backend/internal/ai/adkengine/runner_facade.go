@@ -70,10 +70,12 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 	}
 
 	// 3. Resolução de persona (Prefixo Estático Cacheável) + Contexto Volátil do Turno (inclui rotina selecionada)
+	ctxStart := time.Now()
 	activeBotID := f.resolveActiveBotID(ctx, userID, threadID, req)
 	userName, personaStyle, autonomyLevel, autonomyMode, autoFocusBlocks := f.resolveUserPersonaAndAutonomy(req, userID)
 	staticPrompt := ai.BuildStaticPersonaSystemPrompt(personaStyle, userName, req.Channel)
 	volatileContext := f.buildVolatileTurnContext(ctx, req, userID, threadID, activeBotID, startTime, autonomyMode, autoFocusBlocks)
+	contextMs := time.Since(ctxStart).Milliseconds()
 
 	// 3b. Roteamento multi-canal 0-tokens (ChannelRouter) + Via Expressa SkillToolset L2
 	mentions := routing.ParseIntegrationMentions(req.Message)
@@ -114,10 +116,13 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 			true,
 		))
 	}
+	sensoStart := time.Now()
 	sensoDec := senso.Decision{}
 	if f.cfg.Senso != nil && f.cfg.Senso.Ready() {
 		sensoDec = f.cfg.Senso.Evaluate(req.Message, req.Channel, BuildSensoMultiTurnContext(req))
 	}
+	sensoMs := time.Since(sensoStart).Milliseconds()
+	probeStart := time.Now()
 	probeRes := RunInvestigativeProbeWithDecision(ctx, sensoDec, f.cfg.Registry, &domain.ToolExecutionContext{
 		UserID:    userID,
 		ThreadID:  threadID,
@@ -126,6 +131,19 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 		Channel:   req.Channel,
 		FocusMode: req.FocusMode,
 	}, req.Message, onDelta)
+	fanOutRes := RunMultiDomainReadFanOut(ctx, sensoDec, f.cfg.Registry, &domain.ToolExecutionContext{
+		UserID:       userID,
+		ThreadID:     threadID,
+		TurnID:       turnID,
+		BotID:        activeBotID,
+		Channel:      req.Channel,
+		FocusMode:    req.FocusMode,
+		UserLocation: req.UserLocation,
+	}, req.Message, probeRes.SourcesQueried, onDelta)
+	probeMs := time.Since(probeStart).Milliseconds()
+	if len(fanOutRes.Findings) > 0 {
+		volatileContext = strings.TrimSpace(volatileContext + "\n\n### DADOS COLETADOS EM PARALELO (MULTI-DOMÍNIO)\n" + strings.Join(fanOutRes.Findings, "\n"))
+	}
 	if sensoDec.Ready {
 		volatileContext = strings.TrimSpace(volatileContext + "\n\n" + ai.BuildRegisterMirroringHint(sensoDec.UserRegister, personaStyle, nil))
 		if unifiedBlock := sensoDec.FormatUnifiedBlock(probeRes.Findings); unifiedBlock != "" {
@@ -178,6 +196,9 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 		PreferReasoning: effortDecision.PreferReasoningModel || strings.EqualFold(initialEffort, "high") || sensoDec.FrustrationRepair || sensoDec.ModelTier == "reasoning",
 		OnDelta:         onDelta,
 	}
+	meta.RecordStageTiming("context_ms", contextMs)
+	meta.RecordStageTiming("senso_ms", sensoMs)
+	meta.RecordStageTiming("probe_ms", probeMs)
 	runCtx := WithTurnExecutionMeta(ctx, meta)
 	runCtx = context.WithValue(runCtx, collectorContextKey{}, collector)
 
@@ -205,82 +226,100 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 		stateDelta["vault_connected"] = vc.ListConnectedVaultProviders(ctx, userID)
 	}
 
-	// 6. Execução do grafo de agentes via adk/v2/runner.Runner (ou via direta sem transfer_to_agent)
-	activeRunner := f.adkRunner
-	if len(mentions) <= 1 && f.directRunners != nil {
-		if directName := ResolveDirectAgentName(routeDec, sensoDec, req.Message); directName != "" {
-			if dr, ok := f.directRunners[directName]; ok && dr != nil {
-				activeRunner = dr
-			}
-		}
-	}
+	// 6. Execução do Mini-Conselho leve (quando elegível) ou do grafo ADK (ou via direta sem transfer_to_agent)
 	var finalAnswerParts []string
 	emittedThinkingStatus := false
 	streamedText := false
-	for event, err := range activeRunner.Run(
-		runCtx,
-		userID,
-		threadID,
-		userContent,
-		agent.RunConfig{
-			StreamingMode: streamingMode,
-			MaxLLMCalls:   ResolveMaxADKSteps(req.Message),
-		},
-		runner.WithStateDelta(stateDelta),
-	) {
-		if err != nil {
-			if isNonFatalADKRunnerError(err) {
-				if isCompactionError(err) {
-					log.Printf("⚠️ [ADKRunner] falha não-fatal na compactação de contexto (resposta preservada): %v", err)
+	usedMiniCouncil := false
+	if ShouldUseMiniCouncil(req.Channel, effortDecision, sensoDec, len(mentions), req.Message) {
+		if councilAns, ok := RunMiniCouncil(runCtx, f.routedLLM, req.Message, volatileContext); ok {
+			finalAnswerParts = []string{councilAns}
+			usedMiniCouncil = true
+		}
+	}
+	llmStart := time.Now()
+	if !usedMiniCouncil {
+		activeRunner := f.adkRunner
+		agentLabel := "executive"
+		if len(mentions) <= 1 && f.directRunners != nil {
+			if directName := ResolveDirectAgentName(routeDec, sensoDec, req.Message); directName != "" {
+				if dr, ok := f.directRunners[directName]; ok && dr != nil {
+					activeRunner = dr
+					agentLabel = directName
 				}
-				break
 			}
-			return nil, err
 		}
-		if event == nil {
-			continue
+		runLabels := map[string]string{
+			"channel": req.Channel,
+			"agent":   agentLabel,
 		}
-		if event.Partial {
-			if onDelta != nil && event.Content != nil {
+		for event, err := range activeRunner.Run(
+			runCtx,
+			userID,
+			threadID,
+			userContent,
+			agent.RunConfig{
+				StreamingMode: streamingMode,
+				MaxLLMCalls:   ResolveMaxADKSteps(req.Message),
+				Labels:        &runLabels,
+			},
+			runner.WithStateDelta(stateDelta),
+		) {
+			if err != nil {
+				if isNonFatalADKRunnerError(err) {
+					if isCompactionError(err) {
+						log.Printf("⚠️ [ADKRunner] falha não-fatal na compactação de contexto (resposta preservada): %v", err)
+					}
+					break
+				}
+				return nil, err
+			}
+			if event == nil {
+				continue
+			}
+			if event.Partial {
+				if onDelta != nil && event.Content != nil {
+					for _, p := range event.Content.Parts {
+						if p == nil || p.Text == "" {
+							continue
+						}
+						if p.Thought {
+							if !emittedThinkingStatus {
+								emittedThinkingStatus = true
+								_ = onDelta(ai.StreamDelta{Type: "status", ToolName: "Pensando"})
+							}
+							_ = onDelta(ai.StreamDelta{Type: "thought", ReasoningDelta: p.Text})
+						} else {
+							streamedText = true
+							_ = onDelta(ai.StreamDelta{Type: "text", TextDelta: p.Text})
+						}
+					}
+				}
+				continue
+			}
+			if event.Content != nil && event.Content.Role == genai.RoleModel {
+				if eventContainsFunctionCall(event.Content.Parts) {
+					finalAnswerParts = nil
+				}
 				for _, p := range event.Content.Parts {
-					if p == nil || p.Text == "" {
+					if p == nil {
 						continue
 					}
-					if p.Thought {
-						if !emittedThinkingStatus {
-							emittedThinkingStatus = true
-							_ = onDelta(ai.StreamDelta{Type: "status", ToolName: "Pensando"})
-						}
-						_ = onDelta(ai.StreamDelta{Type: "thought", ReasoningDelta: p.Text})
-					} else {
-						streamedText = true
-						_ = onDelta(ai.StreamDelta{Type: "text", TextDelta: p.Text})
+					if p.Thought && strings.TrimSpace(p.Text) != "" {
+						collector.Mu.Lock()
+						collector.Reasoning = append(collector.Reasoning, p.Text)
+						collector.Mu.Unlock()
 					}
 				}
-			}
-			continue
-		}
-		if event.Content != nil && event.Content.Role == genai.RoleModel {
-			if eventContainsFunctionCall(event.Content.Parts) {
-				finalAnswerParts = nil
-			}
-			for _, p := range event.Content.Parts {
-				if p == nil {
-					continue
-				}
-				if p.Thought && strings.TrimSpace(p.Text) != "" {
-					collector.Mu.Lock()
-					collector.Reasoning = append(collector.Reasoning, p.Text)
-					collector.Mu.Unlock()
-				}
-			}
-			if !eventContainsFunctionCall(event.Content.Parts) {
-				if txt := collectFinalModelText(event.Content.Parts); txt != "" {
-					finalAnswerParts = append(finalAnswerParts, txt)
+				if !eventContainsFunctionCall(event.Content.Parts) {
+					if txt := collectFinalModelText(event.Content.Parts); txt != "" {
+						finalAnswerParts = append(finalAnswerParts, txt)
+					}
 				}
 			}
 		}
 	}
+	meta.RecordStageTiming("llm_ms", time.Since(llmStart).Milliseconds())
 
 	collector.Mu.Lock()
 	requiresConf := collector.RequiresConfirmation
@@ -304,6 +343,13 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 	tokensIn := meta.TokensIn
 	tokensOut := meta.TokensOut
 	cachedTokensIn := meta.CachedTokensIn
+	var stageTimings map[string]int64
+	if len(meta.StageTimings) > 0 {
+		stageTimings = make(map[string]int64, len(meta.StageTimings))
+		for k, v := range meta.StageTimings {
+			stageTimings[k] = v
+		}
+	}
 	meta.Mu.Unlock()
 	if modelDisplay == "" {
 		modelDisplay = modelUsed
@@ -371,6 +417,7 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 			TokensOut:      tokensOut,
 			CachedTokensIn: cachedTokensIn,
 			LatencyMs:      time.Since(startTime).Milliseconds(),
+			StageTimings:   stageTimings,
 		},
 	}
 	collectedEntities.ApplyToResponse(out)

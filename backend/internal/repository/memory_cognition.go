@@ -95,19 +95,31 @@ func (r *MemoryRepositorySQLite) UpsertEmbedding(ctx context.Context, memoryID, 
 		`, memoryID, userID, modelName, len(vec), blob, now)
 		return err
 	}
+	var err error
 	if q := database.DefaultWriterQueue(); q != nil {
-		return q.Execute(ctx, writeOp)
+		err = q.Execute(ctx, writeOp)
+	} else {
+		err = writeOp()
 	}
-	return writeOp()
+	if err == nil {
+		r.getVecCache().InvalidateUser(userID)
+	}
+	return err
 }
 
-// loadUserEmbeddings carrega os embeddings ativos do usuário em memória (< 5ms para bases pessoais).
+// loadUserEmbeddings carrega os embeddings ativos do usuário em memória usando o cache LRU thread-safe.
 func (r *MemoryRepositorySQLite) loadUserEmbeddings(userID string) map[string][]float32 {
+	if cached, ok := r.getVecCache().GetUser(userID); ok {
+		return cached
+	}
 	out := make(map[string][]float32)
 	rows, err := r.db.Query(`
-		SELECT memory_id, embedding_blob
-		FROM memory_embeddings
-		WHERE user_id = ?
+		SELECT e.memory_id, e.embedding_blob
+		FROM memory_embeddings e
+		JOIN memories m ON m.id = e.memory_id
+		WHERE e.user_id = ?
+		  AND COALESCE(m.superseded_by, '') = ''
+		  AND COALESCE(m.valid_to, '') = ''
 	`, userID)
 	if err != nil {
 		return out
@@ -122,6 +134,7 @@ func (r *MemoryRepositorySQLite) loadUserEmbeddings(userID string) map[string][]
 			}
 		}
 	}
+	r.getVecCache().PutUser(userID, out)
 	return out
 }
 
@@ -181,6 +194,7 @@ func (r *MemoryRepositorySQLite) SearchRelevantHybrid(userID, query string, limi
 			JOIN memories m ON m.rowid = memories_fts.rowid
 			WHERE memories_fts MATCH ? AND m.user_id = ?
 			  AND COALESCE(m.superseded_by, '') = ''
+			  AND COALESCE(m.valid_to, '') = ''
 			ORDER BY rank
 			LIMIT ?
 		`, match, userID, limit*4)
@@ -285,7 +299,7 @@ func (r *MemoryRepositorySQLite) recentActive(userID string, limit int) ([]domai
 		       COALESCE(access_count, 0), last_accessed_at, COALESCE(superseded_by, ''),
 		       created_at, updated_at
 		FROM memories
-		WHERE user_id = ? AND COALESCE(superseded_by, '') = ''
+		WHERE user_id = ? AND COALESCE(superseded_by, '') = '' AND COALESCE(valid_to, '') = ''
 		ORDER BY updated_at DESC
 		LIMIT ?
 	`, userID, limit)
@@ -325,12 +339,84 @@ func (r *MemoryRepositorySQLite) Reinforce(id, userID string) error {
 
 // Supersede marca a memória como substituída, preservando histórico.
 func (r *MemoryRepositorySQLite) Supersede(id, userID, supersededBy string) error {
-	return database.ExecuteQueuedWrite(context.Background(), func() error {
+	return r.CloseMemoryTemporal(id, userID, supersededBy)
+}
+
+// CloseMemoryTemporal encerra a validade temporal da memória (valid_to), opcionalmente
+// registrando superseded_by, e invalida o cache LRU de vetores do usuário.
+func (r *MemoryRepositorySQLite) CloseMemoryTemporal(id, userID, supersededBy string) error {
+	now := time.Now().UTC()
+	validTo := now.Format(time.RFC3339)
+	err := database.ExecuteQueuedWrite(context.Background(), func() error {
+		if strings.TrimSpace(supersededBy) != "" {
+			_, err := r.db.Exec(`
+				UPDATE memories
+				SET valid_to = ?, superseded_by = ?, updated_at = ?
+				WHERE id = ? AND user_id = ?
+			`, validTo, supersededBy, now, id, userID)
+			return err
+		}
 		_, err := r.db.Exec(`
 			UPDATE memories
-			SET superseded_by = ?, updated_at = ?
+			SET valid_to = ?, updated_at = ?
 			WHERE id = ? AND user_id = ?
-		`, supersededBy, time.Now().UTC(), id, userID)
+		`, validTo, now, id, userID)
 		return err
 	})
+	if err == nil {
+		r.getVecCache().InvalidateUser(userID)
+	}
+	return err
+}
+
+// LoadUserEmbeddings expõe os embeddings ativos do usuário (via cache LRU) para consolidação temporal.
+func (r *MemoryRepositorySQLite) LoadUserEmbeddings(userID string) map[string][]float32 {
+	return r.loadUserEmbeddings(userID)
+}
+
+// GetCoreMemoryBlock formata até 10 memórias ativas mais importantes/recentes dentro de maxChars (default 1200).
+func (r *MemoryRepositorySQLite) GetCoreMemoryBlock(userID string, maxChars int) string {
+	if maxChars <= 0 {
+		maxChars = 1200
+	}
+	rows, err := r.db.Query(`
+		SELECT category, content
+		FROM memories
+		WHERE user_id = ?
+		  AND COALESCE(superseded_by, '') = ''
+		  AND COALESCE(valid_to, '') = ''
+		ORDER BY
+			CASE WHEN category IN ('preference','profile','fact') THEN 0 ELSE 1 END ASC,
+			COALESCE(importance, 3) DESC,
+			COALESCE(access_count, 0) DESC,
+			updated_at DESC
+		LIMIT 10
+	`, userID)
+	if err != nil {
+		return ""
+	}
+	defer rows.Close()
+
+	var b strings.Builder
+	for rows.Next() {
+		var cat, content string
+		if err := rows.Scan(&cat, &content); err != nil {
+			continue
+		}
+		content = strings.TrimSpace(content)
+		if content == "" {
+			continue
+		}
+		line := "- [" + cat + "] " + content
+		if b.Len() > 0 {
+			if b.Len()+1+len(line) > maxChars {
+				break
+			}
+			b.WriteByte('\n')
+		} else if len(line) > maxChars {
+			line = line[:maxChars]
+		}
+		b.WriteString(line)
+	}
+	return b.String()
 }

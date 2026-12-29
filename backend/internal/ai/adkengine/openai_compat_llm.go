@@ -96,6 +96,9 @@ type oaiCompatToolCall struct {
 	} `json:"function"`
 }
 
+// Capabilities declara as capacidades suportadas por este conector.
+func (o *OpenAICompatLLM) Capabilities() model.Capabilities { return model.Capabilities{} }
+
 // GenerateContent executa a chamada síncrona ou SSE streaming contra /chat/completions.
 func (o *OpenAICompatLLM) GenerateContent(ctx context.Context, req *model.LLMRequest, stream bool) iter.Seq2[*model.LLMResponse, error] {
 	return func(yield func(*model.LLMResponse, error) bool) {

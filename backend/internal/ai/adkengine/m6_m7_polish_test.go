@@ -19,6 +19,8 @@ type fixedReplyLLM struct {
 }
 
 func (f *fixedReplyLLM) Name() string { return "fixed-reply" }
+func (f *fixedReplyLLM) Capabilities() model.Capabilities { return model.Capabilities{} }
+
 func (f *fixedReplyLLM) GenerateContent(_ context.Context, _ *model.LLMRequest, _ bool) iter.Seq2[*model.LLMResponse, error] {
 	return func(yield func(*model.LLMResponse, error) bool) {
 		if f.err != nil {

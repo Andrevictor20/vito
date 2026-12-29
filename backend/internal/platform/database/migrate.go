@@ -121,6 +121,17 @@ func runVersionedMigrations(db *sql.DB) error {
 		}
 	}
 
+	if hasTable(db, "memories") && !hasColumn(db, "memories", "valid_from") {
+		if _, err := db.Exec(`ALTER TABLE memories ADD COLUMN valid_from TEXT NOT NULL DEFAULT ''`); err != nil {
+			return err
+		}
+	}
+	if hasTable(db, "memories") && !hasColumn(db, "memories", "valid_to") {
+		if _, err := db.Exec(`ALTER TABLE memories ADD COLUMN valid_to TEXT NOT NULL DEFAULT ''`); err != nil {
+			return err
+		}
+	}
+
 	if err := MigratePendingItemsToTodos(db); err != nil {
 		return err
 	}

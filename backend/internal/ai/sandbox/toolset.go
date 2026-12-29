@@ -99,7 +99,7 @@ func (t *SandboxToolset) Name() domain.ToolsetName {
 }
 
 func (t *SandboxToolset) Description() string {
-	return "Code Interpreter isolado em sandbox sem rede para cálculos matemáticos/financeiros exatos (compound, pmt), análise de CSV/extratos, formatação de tabelas/séries, artefatos interativos no chat (HTML/CSS/JS, SVG, Mermaid), espaços colaborativos em tempo real com link compartilhável /s/<slug> e negociação de encontros Vito ↔ Vito entre conexões. " + CollabChatGuidance + " Operações: eval_expression, analyze_csv, format_table, create_artifact, update_artifact, list_network_connections, create_collaborative_space (params: kind=booking|poll|trip|goal|custom_artifact, title, options[], invite_peers[]?, artifact_code?, initial_state?), start_vito_negotiation (params: peer=@handle ou nome da conexão, topic, duration_min=60, window_days=7)."
+	return "Code Interpreter isolado em sandbox sem rede para cálculos matemáticos/financeiros exatos (compound, pmt), análise de CSV/extratos, agregação determinística de linhas JSON (aggregate_rows <= 1 KB), formatação de tabelas/séries, artefatos interativos no chat (HTML/CSS/JS, SVG, Mermaid), espaços colaborativos em tempo real com link compartilhável /s/<slug> e negociação de encontros Vito ↔ Vito entre conexões. " + CollabChatGuidance + " Operações: eval_expression, analyze_csv, aggregate_rows, format_table, create_artifact, update_artifact, list_network_connections, create_collaborative_space (params: kind=booking|poll|trip|goal|custom_artifact, title, options[], invite_peers[]?, artifact_code?, initial_state?), start_vito_negotiation (params: peer=@handle ou nome da conexão, topic, duration_min=60, window_days=7)."
 }
 
 // IsWriteOperation garante que cálculos em memória são somente leitura; futuras exportações exigem HITL.
@@ -150,6 +150,21 @@ func (t *SandboxToolset) Execute(ctx context.Context, execCtx *domain.ToolExecut
 		summary := fmt.Sprintf("CSV analisado (%d linhas, %d colunas numéricas).", res.RowCount, len(res.NumericStats))
 		if len(res.Groups) > 0 {
 			summary += fmt.Sprintf(" %d grupos agregados por %s.", len(res.Groups), p.GroupByCol)
+		}
+		return &domain.ToolExecutionResult{
+			Status:        "COMPLETED",
+			Data:          res,
+			SummaryForLLM: summary,
+		}, nil
+
+	case "aggregate_rows":
+		var p AggregateRowsInput
+		if err := json.Unmarshal(rawParams, &p); err != nil {
+			return nil, fmt.Errorf("parâmetros inválidos para aggregate_rows: %w", err)
+		}
+		res, summary, err := AggregateRows(p)
+		if err != nil {
+			return nil, err
 		}
 		return &domain.ToolExecutionResult{
 			Status:        "COMPLETED",
@@ -414,6 +429,6 @@ func (t *SandboxToolset) Execute(ctx context.Context, execCtx *domain.ToolExecut
 		}, nil
 
 	default:
-		return nil, fmt.Errorf("operação '%s' não suportada pelo code_sandbox (use eval_expression, analyze_csv, format_table, create_artifact, update_artifact, list_network_connections, create_collaborative_space, start_vito_negotiation, memory_overview, memory_forget ou undo_last_autonomous_action)", operation)
+		return nil, fmt.Errorf("operação '%s' não suportada pelo code_sandbox (use eval_expression, analyze_csv, aggregate_rows, format_table, create_artifact, update_artifact, list_network_connections, create_collaborative_space, start_vito_negotiation, memory_overview, memory_forget ou undo_last_autonomous_action)", operation)
 	}
 }

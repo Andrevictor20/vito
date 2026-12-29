@@ -82,6 +82,9 @@ type anthropicBlock struct {
 	Source    map[string]string `json:"source,omitempty"`
 }
 
+// Capabilities declara as capacidades suportadas por este conector.
+func (a *AnthropicLLM) Capabilities() model.Capabilities { return model.Capabilities{} }
+
 // GenerateContent executa a chamada síncrona ou SSE streaming contra /v1/messages.
 func (a *AnthropicLLM) GenerateContent(ctx context.Context, req *model.LLMRequest, stream bool) iter.Seq2[*model.LLMResponse, error] {
 	return func(yield func(*model.LLMResponse, error) bool) {

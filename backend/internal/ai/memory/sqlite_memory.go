@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/google/uuid"
 	"google.golang.org/adk/v2/memory"
 	"google.golang.org/adk/v2/model"
 	"google.golang.org/adk/v2/session"
@@ -76,7 +75,6 @@ func (s *SQLiteMemoryService) AddSessionToMemory(ctx context.Context, sess sessi
 		return nil
 	}
 	userID := sess.UserID()
-	now := time.Now().UTC()
 
 	for ev := range sess.Events().All() {
 		if ev == nil || ev.Content == nil || ev.Content.Role != genai.RoleUser {
@@ -92,26 +90,7 @@ func (s *SQLiteMemoryService) AddSessionToMemory(ctx context.Context, sess sessi
 		if len(rawText) < 12 {
 			continue
 		}
-		id := uuid.New().String()
-		mem := &domain.Memory{
-			ID:         id,
-			UserID:     userID,
-			Category:   "preference",
-			Content:    rawText,
-			Importance: 3,
-			Confidence: 0.85,
-			CreatedAt:  now,
-			UpdatedAt:  now,
-		}
-		if err := s.factRepo.Create(mem); err == nil && s.embedder != nil {
-			if vec, embErr := s.embedder(ctx, rawText); embErr == nil && len(vec) > 0 {
-				modelID := s.embeddingModelID
-				if modelID == "" {
-					modelID = "gemini-embedding-001"
-				}
-				_ = s.factRepo.UpsertEmbedding(ctx, id, userID, modelID, vec)
-			}
-		}
+		_, _, _ = s.ConsolidateFactTemporal(ctx, userID, "preference", rawText, 3)
 	}
 	return nil
 }

@@ -35,8 +35,9 @@ type TurnTrace struct {
 	Channel      string                `json:"channel"`
 	Message      string                `json:"message"`
 	Reply        string                `json:"reply"`
-	LatencyMs    int64                     `json:"latency_ms"`
-	Senso        senso.Decision            `json:"senso_v5"`
+	LatencyMs      int64                 `json:"latency_ms"`
+	StageTimings   map[string]int64      `json:"stage_timings,omitempty"`
+	Senso          senso.Decision        `json:"senso_v5"`
 	ModelUsed      string                `json:"model_used,omitempty"`
 	TokensIn       int                   `json:"tokens_in,omitempty"`
 	CachedTokensIn int                   `json:"cached_tokens_in,omitempty"`

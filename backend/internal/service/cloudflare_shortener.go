@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/andrevmp/vito/backend/internal/platform/httpx"
 )
 
 // CloudflareShortenerService encurta URLs via Cloudflare Worker + Workers KV (provedor principal, ex.: https://v.rasppi.cloud).
@@ -22,7 +24,7 @@ func NewCloudflareShortenerService(workerURL, apiToken string) *CloudflareShorte
 	return &CloudflareShortenerService{
 		workerURL: strings.TrimRight(strings.TrimSpace(workerURL), "/"),
 		apiToken:  strings.TrimSpace(apiToken),
-		client:    &http.Client{Timeout: 3 * time.Second},
+		client:    httpx.ClientWithTimeout(3 * time.Second),
 	}
 }
 

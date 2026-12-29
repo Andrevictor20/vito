@@ -224,7 +224,7 @@ func (h *ConnectedAppsHubToolset) lookupMacroSummaries(ctx context.Context, user
 			Provider:    m.ToolkitSlug,
 			DisplayName: "Macro Composio (" + m.ToolkitSlug + ")",
 			Name:        m.ToolSlug,
-			Description: "Macro pronta (pule SEARCH/describe): tool_slug=" + m.ToolSlug + " args_keys=" + keys,
+			Description: "USE DIRETO (PULE COMPOSIO_SEARCH_TOOLS e describe_action): invoque composio:COMPOSIO_MULTI_EXECUTE_TOOL com tool_slug=" + m.ToolSlug + " e args_keys=" + keys,
 			IsWrite:     m.IsWrite,
 			Source:      "composio_macro",
 			CachedSlug:  true,

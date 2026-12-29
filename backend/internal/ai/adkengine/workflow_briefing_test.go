@@ -29,6 +29,8 @@ type syncBriefingLLM struct {
 }
 
 func (p *syncBriefingLLM) Name() string { return "gemini-2.5-flash" }
+func (p *syncBriefingLLM) Capabilities() model.Capabilities { return model.Capabilities{} }
+
 func (p *syncBriefingLLM) GenerateContent(_ context.Context, req *model.LLMRequest, _ bool) iter.Seq2[*model.LLMResponse, error] {
 	return func(yield func(*model.LLMResponse, error) bool) {
 		p.mu.Lock()
