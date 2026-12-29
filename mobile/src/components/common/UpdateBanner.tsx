@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   text: {
-    fontSize: tokens.typography.size.labelMedium,
+    fontFamily: 'Inter_400Regular', fontSize: tokens.typography.size.labelMedium,
     fontWeight: tokens.typography.weight.medium,
   },
   actionBtn: {
@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
     borderRadius: MD3Shapes.full,
   },
   actionBtnText: {
-    fontSize: 12,
+    fontFamily: 'Inter_700Bold', fontSize: 12,
     fontWeight: '700',
   },
 });

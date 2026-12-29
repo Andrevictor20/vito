@@ -41,10 +41,10 @@ export const BookingStackHeader: React.FC<BookingStackHeaderProps> = ({
         <ProtoUiIcon name="arrow-back" size={20} color={colors.ink} />
       </TouchableOpacity>
       <View style={{ flex: 1 }}>
-        <Text style={{ fontFamily: 'Geist_500Medium', fontSize: 22, color: colors.ink }}>
+        <Text style={{ fontFamily: 'Inter_500Medium', fontSize: 22, color: colors.ink }}>
           Agendamentos
         </Text>
-        <Text style={{ fontFamily: 'Geist', fontSize: 12.5, color: colors.muted }}>
+        <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 12.5, color: colors.muted }}>
           Links e votações de horário
         </Text>
       </View>

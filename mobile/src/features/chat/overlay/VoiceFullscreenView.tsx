@@ -19,6 +19,9 @@ import Animated, {
 import Svg, { Path } from 'react-native-svg';
 import { useTheme } from '../../../context/ThemeContext';
 import { VitoMascot } from '../../../components/common/VitoMascot';
+import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
+import { tabularNumbers } from '../../../theme/tokens';
+import { PressableScale } from '../../../theme/vitoMotion';
 import { voiceStateToMascotAnim } from '../../../components/mascot/mascotPalettes';
 import { VoiceFullscreenControls } from './VoiceFullscreenControls';
 import {
@@ -69,7 +72,7 @@ export const VoiceFullscreenView: React.FC<VoiceFullscreenViewProps> = ({
   voice = 'puck',
 }) => {
   const { colors, isDark } = useTheme();
-  const stateColor = isMuted ? colors.muted : getPrototypeStateColor(state);
+  const stateColor = isMuted ? colors.muted : getPrototypeStateColor(state, isDark);
 
   const spinAnim = useSharedValue(0);
   const bobAnim = useSharedValue(1);
@@ -174,32 +177,24 @@ export const VoiceFullscreenView: React.FC<VoiceFullscreenViewProps> = ({
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
       {/* Top Bar (.vtop) */}
       <View style={styles.vtop}>
-        <TouchableOpacity
-          style={[styles.minBtn, { backgroundColor: colors.surf, borderColor: colors.line }]}
+        <PressableScale
+          style={[styles.minBtn, { backgroundColor: colors.surfaceContainerLow, borderColor: colors.hairline }]}
           onPress={onClose}
-          activeOpacity={0.7}
+          accessibilityRole="button"
           accessibilityLabel="Minimizar conversa por voz"
         >
-          <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-            <Path
-              d="M6 9l6 6 6-6"
-              stroke={colors.ink}
-              strokeWidth={2.4}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </Svg>
-        </TouchableOpacity>
+          <ProtoUiIcon name="keyboard-arrow-down" size={22} color={colors.ink} />
+        </PressableScale>
 
         <View style={styles.vctx}>
           <Text style={[styles.vctxTitle, { color: colors.ink }]}>Conversa por voz</Text>
-          <Text style={[styles.vctxSub, { color: colors.muted }]}>
-            {screenContext ? `Você está em ${screenContext}` : 'Você está no Chat'}
+          <Text style={[styles.vctxSub, { color: colors.muted }]} numberOfLines={1}>
+            {screenContext ? `Em ${screenContext}` : 'Ao vivo · Chat'}
           </Text>
         </View>
 
-        <View style={{ alignItems: 'flex-end', justifyContent: 'center' }}>
-          <Text style={[styles.vtime, { color: colors.muted }]}>
+        <View style={[styles.timePill, { backgroundColor: colors.surfaceContainer, borderColor: colors.hairline }]}>
+          <Text style={[styles.vtime, tabularNumbers, { color: colors.muted }]}>
             {formatVoiceDuration(durationSeconds)}
           </Text>
         </View>
@@ -208,7 +203,6 @@ export const VoiceFullscreenView: React.FC<VoiceFullscreenViewProps> = ({
       {/* Palco Central (.vstage) */}
       <View style={styles.stageSection}>
         <View style={styles.vstage}>
-          {/* Halo Gradiente Dinâmico */}
           <Animated.View
             style={[
               styles.haloContainer,
@@ -218,17 +212,16 @@ export const VoiceFullscreenView: React.FC<VoiceFullscreenViewProps> = ({
           >
             <View
               style={{
-                width: 210,
-                height: 210,
-                borderRadius: 105,
+                width: 214,
+                height: 214,
+                borderRadius: 107,
                 backgroundColor: stateColor,
-                opacity: 0.24,
+                opacity: isDark ? 0.14 : 0.09,
               }}
             />
           </Animated.View>
 
-          {/* Anéis pulsantes */}
-          {!isMuted && (
+          {!isMuted && state !== 'IDLE' && (
             <>
               <Animated.View
                 style={[
@@ -247,7 +240,7 @@ export const VoiceFullscreenView: React.FC<VoiceFullscreenViewProps> = ({
             </>
           )}
 
-          {/* Orbe Central (.orb) com VitoMascot */}
+          {/* Orbe Central DS v6 com VitoMascot */}
           <TouchableOpacity
             activeOpacity={0.92}
             onPress={onTapOrb}
@@ -257,15 +250,14 @@ export const VoiceFullscreenView: React.FC<VoiceFullscreenViewProps> = ({
               style={[
                 styles.orb,
                 {
-                  backgroundColor: colors.bg,
-                  borderColor: stateColor,
-                  shadowColor: stateColor,
+                  backgroundColor: colors.surfaceContainerLow,
+                  borderColor: colors.line,
                 },
                 orbStyle,
               ]}
             >
               <VitoMascot
-                size={84}
+                size={90}
                 animated={!isMuted}
                 state={voiceStateToMascotAnim(state, isMuted)}
               />
@@ -273,14 +265,14 @@ export const VoiceFullscreenView: React.FC<VoiceFullscreenViewProps> = ({
           </TouchableOpacity>
         </View>
 
-        {/* Equalizador Harmônico de 7 Barras (.eq) */}
+        {/* Waveform minimalista */}
         <View style={styles.eq}>
           {eqDelays.map((delay, idx) => {
-            const barH = isMuted
-              ? 5
+            const barH = isMuted || state === 'IDLE'
+              ? 4
               : state === 'THINKING'
               ? 8 + Math.sin(delay * 10) * 4
-              : Math.max(5, Math.min(22, 5 + audioLevel * 17 * (1 - delay * 0.4)));
+              : Math.max(4, Math.min(22, 5 + audioLevel * 17 * (1 - delay * 0.4)));
             return (
               <View
                 key={idx}
@@ -289,7 +281,7 @@ export const VoiceFullscreenView: React.FC<VoiceFullscreenViewProps> = ({
                   {
                     height: barH,
                     backgroundColor: stateColor,
-                    opacity: isMuted ? 0.35 : 0.9,
+                    opacity: isMuted ? 0.3 : 0.9,
                   },
                 ]}
               />
@@ -297,34 +289,47 @@ export const VoiceFullscreenView: React.FC<VoiceFullscreenViewProps> = ({
           })}
         </View>
 
-        {/* Estado da Conversa (.vstate) */}
-        <Text style={[styles.vstate, { color: stateColor }]}>
-          {isMuted ? 'Microfone mudo' : getStateLabel(state)}
-        </Text>
+        {/* Estado em pílula tonal DS v6 */}
+        <View style={[styles.statePill, { backgroundColor: colors.surfaceContainer, borderColor: colors.hairline }]}>
+          <View style={[styles.stateDot, { backgroundColor: stateColor }]} />
+          <Text style={[styles.vstate, { color: colors.ink }]}>
+            {isMuted ? 'Microfone mudo' : getStateLabel(state)}
+          </Text>
+        </View>
 
-        {/* Dica de Uso (.vhint) */}
+        {/* Dica de uso */}
         <Text style={[styles.vhint, { color: colors.muted }]}>
           {getPrototypeHint(state, isMuted)}
         </Text>
       </View>
 
-      {/* Legenda e Transcrição (.vcap) */}
-      <View style={styles.vcap}>
-        <Text style={[styles.vcapWho, { color: colors.muted }]}>
-          {getPrototypeSpeakerLabel(state)}
-        </Text>
-        <Text
-          style={[styles.vcapText, { color: colors.ink }]}
-          numberOfLines={4}
-          ellipsizeMode="tail"
+      {/* Cartão editorial de legenda/transcrição (.vcap) */}
+      <View style={styles.vcapWrap}>
+        <View
+          style={[
+            styles.vcap,
+            { backgroundColor: colors.surfaceContainerLow, borderColor: colors.hairline },
+          ]}
         >
-          {cleanVoiceText(transcript)}
-        </Text>
+          <View style={styles.vcapHead}>
+            <View style={[styles.vcapDot, { backgroundColor: stateColor }]} />
+            <Text style={[styles.vcapWho, { color: colors.muted }]}>
+              {getPrototypeSpeakerLabel(state)}
+            </Text>
+          </View>
+          <Text
+            style={[styles.vcapText, { color: colors.ink }]}
+            numberOfLines={4}
+            ellipsizeMode="tail"
+          >
+            {cleanVoiceText(transcript)}
+          </Text>
+        </View>
 
         {whatsappCard && (
-          <View style={[styles.whatsAppCard, { backgroundColor: colors.surf, borderColor: colors.line }]}>
+          <View style={[styles.whatsAppCard, { backgroundColor: colors.surfaceContainerLow, borderColor: colors.hairline }]}>
             <View style={styles.whatsAppLeft}>
-              <Text style={styles.whatsAppIcon}>💬</Text>
+              <ProtoUiIcon name="chat" size={18} color={colors.acc} />
               <Text style={[styles.whatsAppText, { color: colors.ink }]} numberOfLines={1}>
                 {whatsappCard.recipient_name || whatsappCard.recipient_phone || 'WhatsApp'}
               </Text>
@@ -332,6 +337,7 @@ export const VoiceFullscreenView: React.FC<VoiceFullscreenViewProps> = ({
             <TouchableOpacity
               style={[
                 styles.whatsAppBtn,
+                { backgroundColor: colors.ink },
                 (isSendingWhatsApp || whatsAppSent) && { opacity: 0.6 },
               ]}
               onPress={onConfirmWhatsApp}
@@ -341,8 +347,8 @@ export const VoiceFullscreenView: React.FC<VoiceFullscreenViewProps> = ({
               {isSendingWhatsApp ? (
                 <ActivityIndicator size="small" color={colors.onPrimary} />
               ) : (
-                <Text style={styles.whatsAppBtnText}>
-                  {whatsAppSent ? 'Enviado ✓' : 'Confirmar Envio'}
+                <Text style={[styles.whatsAppBtnText, { color: colors.onPrimary }]}>
+                  {whatsAppSent ? 'Enviado' : 'Confirmar'}
                 </Text>
               )}
             </TouchableOpacity>

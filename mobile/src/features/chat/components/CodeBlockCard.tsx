@@ -63,12 +63,12 @@ const styles = StyleSheet.create({
   },
   langLabel: {
     fontSize: 11,
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     textTransform: 'uppercase',
   },
   copyLabel: {
     fontSize: 11,
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
   },
   scrollContent: {
     padding: 12,

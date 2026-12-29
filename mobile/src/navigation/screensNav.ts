@@ -1,3 +1,4 @@
+import { DeviceEventEmitter } from 'react-native';
 import { navigationRef, navigateToTab } from './navigationRef';
 
 export type StorePage = 'pro' | 'priv' | 'notif' | 'help' | 'about';
@@ -26,7 +27,8 @@ export function navigateToScreen(
 }
 
 export function navigateToNotifications(): void {
-  navigateToScreen('notifications');
+  navigateToTab('chat');
+  DeviceEventEmitter.emit('vito:open-notifications-sheet');
 }
 
 export function navigateToProfile(): void {

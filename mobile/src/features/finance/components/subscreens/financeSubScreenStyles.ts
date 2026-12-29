@@ -14,7 +14,7 @@ export const subScreenStyles = StyleSheet.create({
     justifyContent: 'center',
   },
   filterChipText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 13,
     fontWeight: '500',
   },
@@ -22,7 +22,7 @@ export const subScreenStyles = StyleSheet.create({
     marginTop: 6,
   },
   dayHeader: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 13,
     fontWeight: '500',
     letterSpacing: 0,
@@ -42,13 +42,13 @@ export const subScreenStyles = StyleSheet.create({
     marginTop: 4,
   },
   eyebrow: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 13,
     fontWeight: '500',
     letterSpacing: 0,
   },
   bigValue: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 34,
     lineHeight: 38,
     fontWeight: '500',
@@ -63,7 +63,7 @@ export const subScreenStyles = StyleSheet.create({
     marginBottom: 8,
   },
   secTitle: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 17,
     fontWeight: '500',
     letterSpacing: -0.34,
@@ -75,7 +75,7 @@ export const subScreenStyles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   countText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 12,
     fontWeight: '500',
   },
@@ -97,17 +97,17 @@ export const subScreenStyles = StyleSheet.create({
     minWidth: 0,
   },
   rowTitle: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 15,
     fontWeight: '500',
   },
   rowMeta: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 12.5,
     marginTop: 2,
   },
   rowAmount: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 15,
     fontWeight: '500',
   },
@@ -150,7 +150,7 @@ export const subScreenStyles = StyleSheet.create({
     marginTop: 14,
   },
   primaryPillBtnText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 14,
     fontWeight: '500',
   },
@@ -162,12 +162,12 @@ export const subScreenStyles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarBigText: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 12,
     fontWeight: '600',
   },
   emptyText: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 13.5,
     lineHeight: 20,
     textAlign: 'center',

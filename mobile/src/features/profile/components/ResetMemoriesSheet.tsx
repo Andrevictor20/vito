@@ -176,17 +176,17 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   sectionLabel: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 12.5,
     fontWeight: '500',
   },
   sectionText: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 13,
     lineHeight: 18,
   },
   fieldLabel: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 12.5,
     marginTop: 2,
   },
@@ -195,11 +195,11 @@ const styles = StyleSheet.create({
     borderRadius: v6Radii.md,
     borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 14,
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 14.5,
   },
   errorText: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 12.5,
     lineHeight: 17,
   },
@@ -212,7 +212,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   destructiveBtnText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 14.5,
     fontWeight: '500',
   },

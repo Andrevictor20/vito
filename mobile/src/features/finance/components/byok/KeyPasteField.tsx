@@ -55,7 +55,7 @@ export const KeyPasteField: React.FC<Props> = ({
           accessibilityLabel={label}
         />
         <PressableScale
-          style={[styles.pasteBtn, { backgroundColor: colors.surf }]}
+          style={[styles.pasteBtn, { backgroundColor: colors.surfaceContainerHigh }]}
           onPress={onPaste}
           disabled={locked}
           accessibilityRole="button"
@@ -73,29 +73,29 @@ export const KeyPasteField: React.FC<Props> = ({
 
 const styles = StyleSheet.create({
   wrap: { marginTop: 14 },
-  label: { fontSize: 12.5, fontWeight: '600', marginBottom: 6 },
+  label: { fontFamily: 'Inter_600SemiBold', fontSize: 13, fontWeight: '600', marginBottom: 6 },
   row: {
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 16,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingLeft: 12,
+    paddingLeft: 14,
     paddingRight: 6,
     height: 48,
   },
   input: {
     flex: 1,
     minWidth: 0,
-    fontSize: 12.5,
+    fontSize: 13,
     fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
   },
   pasteBtn: {
-    height: 34,
+    height: 36,
     paddingHorizontal: 14,
-    borderRadius: 17,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pasteText: { fontSize: 13, fontWeight: '600' },
-  hint: { fontSize: 11.5, marginTop: 4 },
+  pasteText: { fontFamily: 'Inter_600SemiBold', fontSize: 13, fontWeight: '600' },
+  hint: { fontFamily: 'Inter_400Regular', fontSize: 11.5, marginTop: 4 },
 });

@@ -186,13 +186,13 @@ type probeSpec struct {
 func readOnlyProbeSpecFor(source string) (probeSpec, bool) {
 	switch source {
 	case "calendar":
-		return probeSpec{toolset: domain.ToolsetCalendar, operation: "calendar_list_events", params: json.RawMessage(`{"limit":5}`)}, true
+		return probeSpec{toolset: domain.ToolsetCalendar, operation: "list_events", params: json.RawMessage(`{"limit":5}`)}, true
 	case "tasks":
-		return probeSpec{toolset: domain.ToolsetTaskPending, operation: "todo_list", params: json.RawMessage(`{"limit":5}`)}, true
+		return probeSpec{toolset: domain.ToolsetTaskPending, operation: "list_todos", params: json.RawMessage(`{"limit":5}`)}, true
 	case "finance":
-		return probeSpec{toolset: domain.ToolsetFinance, operation: "finance_get_summary", params: json.RawMessage(`{}`)}, true
+		return probeSpec{toolset: domain.ToolsetFinance, operation: "get_summary", params: json.RawMessage(`{}`)}, true
 	case "memory":
-		return probeSpec{toolset: domain.ToolsetMemoryProfile, operation: "memory_search", params: json.RawMessage(`{"limit":3}`)}, true
+		return probeSpec{toolset: domain.ToolsetMemoryProfile, operation: "search_memories", params: json.RawMessage(`{"limit":3}`)}, true
 	default:
 		// whatsapp/gmail só entram se houver leitura rápida dedicada no futuro; nunca envia/altera aqui.
 		return probeSpec{}, false

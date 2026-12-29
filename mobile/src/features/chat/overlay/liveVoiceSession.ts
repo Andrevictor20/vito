@@ -397,6 +397,7 @@ export function startOverlayLiveSession(h: LiveOverlayBindingHandlers): LiveVoic
 export function startChatDictationSession(
   onTranscript: (text: string, isFinal: boolean) => void,
   onDone: () => void,
+  autoCloseOnFinal = true,
 ): LiveVoiceSession | null {
   if (!LiveVoiceSession.isSupported()) return null;
   const session = new LiveVoiceSession(
@@ -410,7 +411,7 @@ export function startChatDictationSession(
       onStateChange: () => {},
       onUserTranscript: (txt, interim) => {
         onTranscript(txt, !interim);
-        if (!interim) {
+        if (!interim && autoCloseOnFinal) {
           session.close();
           onDone();
         }

@@ -98,7 +98,7 @@ const styles = StyleSheet.create({
     minHeight: 36,
   },
   title: {
-    fontSize: 15,
+    fontFamily: 'Inter_800ExtraBold', fontSize: 15,
     fontWeight: '800',
     letterSpacing: -0.15,
   },
@@ -110,7 +110,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   badgeText: {
-    fontSize: 12,
+    fontFamily: 'Inter_600SemiBold', fontSize: 12,
     fontWeight: '600',
     lineHeight: 15,
     fontVariant: ['tabular-nums'],

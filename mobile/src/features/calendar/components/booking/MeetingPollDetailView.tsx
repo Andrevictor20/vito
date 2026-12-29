@@ -247,7 +247,7 @@ const styles = StyleSheet.create({
     borderRadius: MD3Shapes.large,
   },
   backButtonText: {
-    fontSize: 13,
+    fontFamily: 'Inter_700Bold', fontSize: 13,
     fontWeight: '700',
   },
   topRightActions: {
@@ -280,11 +280,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   alertBannerTitle: {
-    fontSize: 14,
+    fontFamily: 'Inter_800ExtraBold', fontSize: 14,
     fontWeight: '800',
   },
   alertBannerDesc: {
-    fontSize: 12,
+    fontFamily: 'Inter_400Regular', fontSize: 12,
     lineHeight: 18,
     marginTop: 2,
   },
@@ -297,12 +297,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   leaderBannerTitle: {
-    fontSize: 12,
+    fontFamily: 'Inter_800ExtraBold', fontSize: 12,
     fontWeight: '800',
     letterSpacing: 0.5,
   },
   leaderBannerDesc: {
-    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold', fontSize: 13,
     fontWeight: '600',
     marginTop: 2,
   },
@@ -315,7 +315,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   emptyVotesText: {
-    fontSize: 13,
+    fontFamily: 'Inter_400Regular', fontSize: 13,
     lineHeight: 18,
     flex: 1,
   },
@@ -326,11 +326,11 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   slotsSectionTitle: {
-    fontSize: 16,
+    fontFamily: 'Inter_800ExtraBold', fontSize: 16,
     fontWeight: '800',
   },
   slotsSectionSub: {
-    fontSize: 12,
+    fontFamily: 'Inter_400Regular', fontSize: 12,
   },
   whatsappBigBtn: {
     flexDirection: 'row',
@@ -343,7 +343,7 @@ const styles = StyleSheet.create({
   },
   whatsappBigBtnText: {
     color: '#FFFFFF',
-    fontSize: 14,
+    fontFamily: 'Inter_800ExtraBold', fontSize: 14,
     fontWeight: '800',
   },
 });

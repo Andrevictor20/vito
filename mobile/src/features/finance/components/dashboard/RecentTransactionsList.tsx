@@ -259,7 +259,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   sectionTitle: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 17,
     letterSpacing: -0.3,
   },
@@ -272,7 +272,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   extractPillText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 13,
   },
   filterBlock: {
@@ -290,7 +290,7 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 13.5,
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
   },
   filterChips: {
     flexDirection: 'row',
@@ -303,7 +303,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   filterChipText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 12.5,
   },
   miniSummary: {
@@ -312,7 +312,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   miniLabel: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 12.5,
   },
   fxList: {
@@ -323,7 +323,7 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   fxDay: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 12.5,
     paddingTop: 14,
     paddingBottom: 2,
@@ -335,7 +335,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   emptyText: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 13,
     textAlign: 'center',
     lineHeight: 18,
@@ -358,16 +358,16 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   txDescription: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 14.5,
   },
   txMeta: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 12,
     marginTop: 2,
   },
   txAmountText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 14.5,
   },
 });

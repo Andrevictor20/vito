@@ -27,10 +27,12 @@ interface NetworkTabContentProps {
   pendingOutgoing: ConnectionView[];
   acceptedConns: ConnectionView[];
   recentGuests: RecentGuest[];
+  myHandle?: string;
   onRespond: (id: string, action: 'accept' | 'decline' | 'block') => void;
   onOpenConnectionSheet: (conn: ConnectionView) => void;
   onRemoveConn: (id: string) => void;
   onInviteGuest: (guest: RecentGuest) => void;
+  onOpenMyLink: () => void;
 }
 
 function getInitials(name: string, handle: string): string {
@@ -60,23 +62,26 @@ export const NetworkTabContent: React.FC<NetworkTabContentProps> = ({
   pendingOutgoing,
   acceptedConns,
   recentGuests,
+  myHandle,
   onRespond,
   onOpenConnectionSheet,
   onRemoveConn,
   onInviteGuest,
+  onOpenMyLink,
 }) => {
   const { colors } = useTheme();
   const avatarPalette = [colors.blue, colors.purple, colors.acc, colors.orange, colors.ink];
   const tierColors = (tier: ConnectionTier) => {
-    if (tier === 'work') return { bg: colors.blueBg, fg: colors.blue };
+    if (tier === 'work') return { bg: colors.surfaceContainerHigh, fg: colors.muted };
     if (tier === 'inner_circle') return { bg: colors.purpleBg, fg: colors.purple };
-    return { bg: colors.surf, fg: colors.ink };
+    return { bg: colors.surfaceContainerHigh, fg: colors.ink };
   };
+  const displayHandle = (myHandle || 'voce').replace(/^@/, '');
 
   return (
     <>
-      <View style={[styles.searchBar, { borderBottomColor: colors.hairline }]}>
-        <ProtoUiIcon name="search" size={17} color={colors.muted} />
+      <View style={[styles.searchPill, { backgroundColor: colors.surfaceContainerHigh }]}>
+        <ProtoUiIcon name="search" size={18} color={colors.muted} />
         <TextInput
           value={searchQuery}
           onChangeText={onChangeSearchQuery}
@@ -91,9 +96,9 @@ export const NetworkTabContent: React.FC<NetworkTabContentProps> = ({
         {searchQuery.trim().length > 0 && (
           <TouchableOpacity
             onPress={onSearch}
-            style={[styles.searchGoBtn, { backgroundColor: colors.ink }]}
+            style={[styles.searchGoBtn, { backgroundColor: colors.primary }]}
           >
-            <Text style={[styles.searchGoText, { color: colors.bg }]}>Buscar</Text>
+            <Text style={[styles.searchGoText, { color: colors.onPrimary }]}>Buscar</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -103,23 +108,21 @@ export const NetworkTabContent: React.FC<NetworkTabContentProps> = ({
           <View style={styles.iconTile}>
             <ProtoUiIcon name="search" size={20} color={colors.muted} />
           </View>
-          <Text style={[styles.emptyTitle, { color: colors.ink }]}>Ninguém encontrado</Text>
+          <Text style={[styles.emptyTitle, { color: colors.ink }]}>Ninguém com esse @handle</Text>
           <Text style={[styles.emptySub, { color: colors.muted }]}>
-            Confira o @handle ou peça o link direto da pessoa.
+            Confira a escrita ou compartilhe seu link para a pessoa te encontrar.
           </Text>
         </View>
       )}
 
       {searchResult && (
-        <View style={styles.card}>
+        <View style={styles.flatRow}>
           <View style={styles.cardRow}>
             <View
               style={[
                 styles.avatarCircle,
                 {
                   backgroundColor: getAvatarColor(searchResult.display_name || searchResult.handle, avatarPalette),
-                  borderWidth: 2,
-                  borderColor: colors.bg,
                 },
               ]}
             >
@@ -133,9 +136,9 @@ export const NetworkTabContent: React.FC<NetworkTabContentProps> = ({
             </View>
             <TouchableOpacity
               onPress={() => onRequestConnect(searchResult.handle)}
-              style={[styles.actionChip, { backgroundColor: colors.ink }]}
+              style={[styles.actionChip, { backgroundColor: colors.primary }]}
             >
-              <Text style={[styles.actionChipText, { color: colors.bg }]}>Conectar</Text>
+              <Text style={[styles.actionChipText, { color: colors.onPrimary }]}>Adicionar</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -144,48 +147,46 @@ export const NetworkTabContent: React.FC<NetworkTabContentProps> = ({
       {pendingIncoming.length > 0 && (
         <>
           <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: colors.muted }]}>
-              Convites pendentes ({pendingIncoming.length})
-            </Text>
+            <View style={styles.sectionTitleRow}>
+              <Text style={[styles.sectionTitle, { color: colors.muted }]}>Pedidos recebidos</Text>
+              <View style={[styles.countPill, { backgroundColor: colors.surfaceContainerHigh }]}>
+                <Text style={[styles.countPillText, { color: colors.ink }]}>
+                  {pendingIncoming.length}
+                </Text>
+              </View>
+            </View>
           </View>
-          {pendingIncoming.map((c) => (
-            <View key={c.id} style={styles.card}>
+          {pendingIncoming.map((c, idx) => (
+            <View
+              key={c.id}
+              style={[
+                styles.flatRow,
+                idx > 0 && [styles.stackDivider, { borderTopColor: colors.hairline }],
+              ]}
+            >
               <View style={styles.cardRow}>
-                <View
-                  style={[
-                    styles.avatarCircle,
-                    {
-                      backgroundColor: getAvatarColor(c.peer_name || c.peer_handle, avatarPalette),
-                      borderWidth: 2,
-                      borderColor: colors.bg,
-                    },
-                  ]}
-                >
-                  <Text style={[styles.avatarText, { color: colors.bg }]}>
+                <View style={[styles.avatarCircle, { backgroundColor: colors.primary }]}>
+                  <Text style={[styles.avatarText, { color: colors.onPrimary }]}>
                     {getInitials(c.peer_name, c.peer_handle)}
                   </Text>
                 </View>
                 <View style={styles.cardInfo}>
                   <Text style={[styles.cardTitle, { color: colors.ink }]}>
-                    @{c.peer_handle} quer conectar
+                    {c.peer_name || `@${c.peer_handle}`}
                   </Text>
-                  {c.peer_name ? (
-                    <Text style={[styles.cardSub, { color: colors.muted }]}>{c.peer_name}</Text>
-                  ) : null}
+                  <Text style={[styles.cardSub, { color: colors.muted }]}>@{c.peer_handle}</Text>
                 </View>
-              </View>
-              <View style={styles.rowBtns}>
-                <TouchableOpacity
-                  onPress={() => onRespond(c.id, 'accept')}
-                  style={[styles.btnPrimary, { backgroundColor: colors.ink }]}
-                >
-                  <Text style={[styles.btnPrimaryText, { color: colors.bg }]}>Aceitar</Text>
-                </TouchableOpacity>
                 <TouchableOpacity
                   onPress={() => onRespond(c.id, 'decline')}
-                  style={[styles.btnGhost, { borderColor: colors.hairline }]}
+                  style={[styles.actionChip, { backgroundColor: colors.surfaceContainer }]}
                 >
-                  <Text style={[styles.btnGhostText, { color: colors.ink }]}>Recusar</Text>
+                  <Text style={[styles.actionChipText, { color: colors.ink }]}>Recusar</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => onRespond(c.id, 'accept')}
+                  style={[styles.actionChip, { backgroundColor: colors.primary }]}
+                >
+                  <Text style={[styles.actionChipText, { color: colors.onPrimary }]}>Aceitar</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -197,13 +198,19 @@ export const NetworkTabContent: React.FC<NetworkTabContentProps> = ({
         <>
           <View style={styles.sectionHeader}>
             <Text style={[styles.sectionTitle, { color: colors.muted }]}>
-              Convites enviados ({pendingOutgoing.length})
+              Pedidos enviados ({pendingOutgoing.length})
             </Text>
           </View>
-          {pendingOutgoing.map((c) => (
-            <View key={c.id} style={styles.card}>
+          {pendingOutgoing.map((c, idx) => (
+            <View
+              key={c.id}
+              style={[
+                styles.flatRow,
+                idx > 0 && [styles.stackDivider, { borderTopColor: colors.hairline }],
+              ]}
+            >
               <View style={styles.cardRow}>
-                <View style={[styles.avatarCircle, { backgroundColor: colors.surf }]}>
+                <View style={[styles.avatarCircle, { backgroundColor: colors.surfaceContainerHigh }]}>
                   <Text style={[styles.avatarText, { color: colors.ink }]}>
                     {getInitials(c.peer_name, c.peer_handle)}
                   </Text>
@@ -213,14 +220,14 @@ export const NetworkTabContent: React.FC<NetworkTabContentProps> = ({
                     {c.peer_name || `@${c.peer_handle}`}
                   </Text>
                   <Text style={[styles.cardSub, { color: colors.muted }]}>
-                    @{c.peer_handle} · Aguardando aceite
+                    @{c.peer_handle} · Pedido enviado
                   </Text>
                 </View>
                 <TouchableOpacity
                   onPress={() => onRemoveConn(c.id)}
-                  style={[styles.actionChip, { borderColor: colors.hairline, borderWidth: StyleSheet.hairlineWidth }]}
+                  style={[styles.tierPill, { backgroundColor: colors.surfaceContainerHigh }]}
                 >
-                  <Text style={[styles.actionChipText, { color: colors.muted }]}>Cancelar</Text>
+                  <Text style={[styles.tierText, { color: colors.muted }]}>Cancelar</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -241,43 +248,46 @@ export const NetworkTabContent: React.FC<NetworkTabContentProps> = ({
           </View>
           <Text style={[styles.emptyTitle, { color: colors.ink }]}>Sua Rede Vito está começando</Text>
           <Text style={[styles.emptySub, { color: colors.muted }]}>
-            Busque um amigo pelo @handle acima ou compartilhe o seu link em Meu link.
+            Busque um amigo pelo @handle acima ou compartilhe seu link abaixo.
           </Text>
         </View>
       ) : (
-        acceptedConns.map((c) => {
+        acceptedConns.map((c, idx) => {
           const tc = tierColors(c.my_tier);
           return (
             <TouchableOpacity
               key={c.id}
-              activeOpacity={0.85}
+              activeOpacity={0.82}
               onPress={() => onOpenConnectionSheet(c)}
-              style={styles.card}
+              style={[
+                styles.flatRow,
+                idx > 0 && [styles.stackDivider, { borderTopColor: colors.hairline }],
+              ]}
             >
               <View style={styles.cardRow}>
-                <View
-                  style={[
-                    styles.avatarCircle,
-                    {
-                      backgroundColor: getAvatarColor(c.peer_name || c.peer_handle, avatarPalette),
-                      borderWidth: 2,
-                      borderColor: colors.bg,
-                    },
-                  ]}
-                >
-                  <Text style={[styles.avatarText, { color: colors.bg }]}>
+                <View style={[styles.avatarCircle, { backgroundColor: colors.primary }]}>
+                  <Text style={[styles.avatarText, { color: colors.onPrimary }]}>
                     {getInitials(c.peer_name, c.peer_handle)}
                   </Text>
                 </View>
                 <View style={styles.cardInfo}>
-                  <Text style={[styles.cardTitle, { color: colors.ink }]}>
+                  <Text style={[styles.cardTitle, { color: colors.ink }]} numberOfLines={1}>
                     {c.peer_name || `@${c.peer_handle}`}
                   </Text>
-                  <Text style={[styles.cardSub, { color: colors.muted }]}>@{c.peer_handle}</Text>
+                  <Text style={[styles.cardSub, { color: colors.muted }]} numberOfLines={1}>
+                    @{c.peer_handle}
+                  </Text>
                 </View>
                 <View style={[styles.tierPill, { backgroundColor: tc.bg }]}>
                   <Text style={[styles.tierText, { color: tc.fg }]}>{TIER_LABELS[c.my_tier]}</Text>
                 </View>
+                <TouchableOpacity
+                  onPress={() => onOpenConnectionSheet(c)}
+                  style={styles.iconActionFlat}
+                  accessibilityLabel={`Opções de ${c.peer_name || c.peer_handle}`}
+                >
+                  <ProtoUiIcon name="more-horiz" size={18} color={colors.muted} />
+                </TouchableOpacity>
               </View>
             </TouchableOpacity>
           );
@@ -286,31 +296,62 @@ export const NetworkTabContent: React.FC<NetworkTabContentProps> = ({
 
       {recentGuests.length > 0 && (
         <>
-          <View style={[styles.sectionHeader, { marginTop: 12 }]}>
-            <Text style={[styles.sectionTitle, { color: colors.muted }]}>Convidados recentes</Text>
+          <View style={styles.sectionHeader}>
+            <Text style={[styles.sectionTitle, { color: colors.muted }]}>Pessoas recentes</Text>
           </View>
-          {recentGuests.map((guest) => (
+          {recentGuests.map((guest, idx) => (
             <View
               key={guest.id}
-              style={styles.card}
+              style={[
+                styles.flatRow,
+                idx > 0 && [styles.stackDivider, { borderTopColor: colors.hairline }],
+              ]}
             >
               <View style={styles.cardRow}>
+                <View style={[styles.avatarCircle, { backgroundColor: colors.surfaceContainerHigh }]}>
+                  <Text style={[styles.avatarText, { color: colors.ink }]}>
+                    {getInitials(guest.name, guest.name)}
+                  </Text>
+                </View>
                 <View style={styles.cardInfo}>
                   <Text style={[styles.cardTitle, { color: colors.ink }]} numberOfLines={1}>
-                    {guest.name} (via {guest.spaceTitle})
+                    {guest.name}
+                  </Text>
+                  <Text style={[styles.cardSub, { color: colors.muted }]} numberOfLines={1}>
+                    via {guest.spaceTitle}
                   </Text>
                 </View>
                 <TouchableOpacity
                   onPress={() => onInviteGuest(guest)}
-                  style={[styles.actionChip, { borderColor: colors.hairline, borderWidth: StyleSheet.hairlineWidth }]}
+                  style={[styles.actionChip, { backgroundColor: colors.primary }]}
                 >
-                  <Text style={[styles.actionChipText, { color: colors.ink }]}>Convidar</Text>
+                  <Text style={[styles.actionChipText, { color: colors.onPrimary }]}>Adicionar</Text>
                 </TouchableOpacity>
               </View>
             </View>
           ))}
         </>
       )}
+
+      <View style={styles.sectionHeader}>
+        <Text style={[styles.sectionTitle, { color: colors.muted }]}>Seu link</Text>
+      </View>
+      <TouchableOpacity
+        activeOpacity={0.8}
+        onPress={onOpenMyLink}
+        style={styles.seuLinkRow}
+      >
+        <View style={[styles.seuLinkTile, { backgroundColor: colors.surfaceContainer }]}>
+          <ProtoUiIcon name="link" size={18} color={colors.muted} />
+        </View>
+        <View style={styles.cardInfo}>
+          <Text style={[styles.cardTitle, { color: colors.ink }]}>@{displayHandle}</Text>
+          <Text style={[styles.cardSub, { color: colors.muted }]}>
+            Quem pode negociar com o seu Vito
+          </Text>
+        </View>
+        <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
+      </TouchableOpacity>
     </>
   );
 };

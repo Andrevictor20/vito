@@ -241,7 +241,7 @@ const styles = StyleSheet.create({
   },
   infoText: {
     flex: 1,
-    fontSize: 13,
+    fontFamily: 'Inter_400Regular', fontSize: 13,
     lineHeight: 18,
   },
   errorBox: {
@@ -253,7 +253,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   errorText: {
-    fontSize: 13,
+    fontFamily: 'Inter_500Medium', fontSize: 13,
     fontWeight: '500',
     flex: 1,
   },
@@ -267,7 +267,7 @@ const styles = StyleSheet.create({
     marginTop: tokens.spacing.sm,
   },
   resendText: {
-    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold', fontSize: 13,
     fontWeight: '600',
   },
 });

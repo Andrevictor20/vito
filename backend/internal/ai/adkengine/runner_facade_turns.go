@@ -59,6 +59,11 @@ func (f *ADKLoopFacade) tryHandlePendingConfirmation(
 	if err != nil || pending == nil {
 		return nil, false, nil
 	}
+	// Se a confirmação veio por texto livre (sem clique em Confirmar/Cancelar por ID) e o usuário já
+	// enviou novos turnos nessa thread após a criação da pendência, ela foi abandonada e não deve sequestrar o turno.
+	if req.ConfirmPendingID == "" && req.RejectPendingID == "" && isPendingSupersededByNewerTurn(ctx, f.cfg.ConvRepo, threadID, pending) {
+		return nil, false, nil
+	}
 
 	emitStreamFinal := func(msg string) {
 		if onDelta != nil {
@@ -266,4 +271,28 @@ func (f *ADKLoopFacade) recordSimpleTurns(
 		Channel:   channel,
 		CreatedAt: time.Now().UTC(),
 	})
+}
+
+func isPendingSupersededByNewerTurn(
+	ctx context.Context,
+	convRepo *repository.ConversationStoreRepository,
+	threadID string,
+	pending *service.PendingConfirmationRecord,
+) bool {
+	if convRepo == nil || strings.TrimSpace(threadID) == "" || pending == nil {
+		return false
+	}
+	turns, err := convRepo.GetRecentTurns(ctx, threadID, 6)
+	if err != nil || len(turns) == 0 {
+		return false
+	}
+	for _, t := range turns {
+		if t == nil || !strings.EqualFold(t.Role, "user") {
+			continue
+		}
+		if t.CreatedAt.After(pending.CreatedAt) {
+			return true
+		}
+	}
+	return false
 }

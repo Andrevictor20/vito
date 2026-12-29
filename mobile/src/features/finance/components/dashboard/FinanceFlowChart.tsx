@@ -84,13 +84,13 @@ export const FinanceGroupedFlowChart: React.FC<FinanceGroupedFlowChartProps> = (
           <Line x1={leftPad} x2={W} y1={H * 0.5} y2={H * 0.5} stroke={colors.line} strokeWidth={0.7} strokeDasharray="3,4" />
           <Line x1={leftPad} x2={W} y1={H} y2={H} stroke={colors.line} strokeWidth={1} />
 
-          <SvgText x={leftPad - 5} y={4} textAnchor="end" fontSize={9} fontFamily="Geist" fill={colors.muted}>
+          <SvgText x={leftPad - 5} y={4} textAnchor="end" fontSize={9} fontFamily="Inter" fill={colors.muted}>
             {isPrivacyHidden ? '••' : formatCompactAxisBRL(maxVal)}
           </SvgText>
-          <SvgText x={leftPad - 5} y={H * 0.5 + 3} textAnchor="end" fontSize={9} fontFamily="Geist" fill={colors.muted}>
+          <SvgText x={leftPad - 5} y={H * 0.5 + 3} textAnchor="end" fontSize={9} fontFamily="Inter" fill={colors.muted}>
             {isPrivacyHidden ? '••' : formatCompactAxisBRL(maxVal * 0.5)}
           </SvgText>
-          <SvgText x={leftPad - 5} y={H + 3} textAnchor="end" fontSize={9} fontFamily="Geist" fill={colors.muted}>
+          <SvgText x={leftPad - 5} y={H + 3} textAnchor="end" fontSize={9} fontFamily="Inter" fill={colors.muted}>
             R$0
           </SvgText>
 
@@ -151,7 +151,7 @@ export const FinanceGroupedFlowChart: React.FC<FinanceGroupedFlowChartProps> = (
                   y={H + 15}
                   textAnchor="middle"
                   fontSize={10}
-                  fontFamily={isSel ? 'Geist_600SemiBold' : 'Geist'}
+                  fontFamily={isSel ? 'Inter_600SemiBold' : 'Inter'}
                   fill={isSel ? colors.ink : colors.muted}
                 >
                   {lbl}
@@ -195,8 +195,8 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     gap: 8,
   },
-  flowDetailMonth: { fontFamily: 'Geist_600SemiBold', fontSize: 11.5, letterSpacing: 0.6 },
+  flowDetailMonth: { fontFamily: 'Inter_600SemiBold', fontSize: 11.5, letterSpacing: 0.6 },
   flowDetailMetrics: { flexDirection: 'row', alignItems: 'center', gap: 5, flexWrap: 'wrap' },
-  flowDetailVal: { fontFamily: 'Geist_600SemiBold', fontSize: 12 },
-  flowDetailSep: { fontSize: 12 },
+  flowDetailVal: { fontFamily: 'Inter_600SemiBold', fontSize: 12 },
+  flowDetailSep: { fontFamily: 'Inter_400Regular', fontSize: 12 },
 });

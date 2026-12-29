@@ -63,9 +63,9 @@ const WebDesignSystemCSS = `
 body {
   margin: 0;
   min-height: 100vh;
-  background: var(--page);
+  background: var(--card);
   color: var(--ink);
-  font-family: "Geist", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: "Inter", "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   font-size: 15px;
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
@@ -171,8 +171,8 @@ body {
   max-width: 100%;
   padding: 5px 11px;
   border-radius: var(--shape-full);
-  background: var(--card);
-  border: 1px solid var(--line);
+  background: var(--surf);
+  border: 0;
   font-size: 12.5px;
   font-weight: 600;
   color: var(--muted);
@@ -191,13 +191,12 @@ body {
   50% { opacity: .45; transform: scale(.8); }
 }
 .vito-card {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--shape-lg);
-  padding: 20px;
-  box-shadow: var(--elev-card);
+  background: var(--surf);
+  border: 0;
+  border-radius: 20px;
+  padding: 18px;
 }
-.identity { padding: 13px 14px; }
+.identity { padding: 13px 16px; cursor: pointer; }
 .identity .id-top { display: flex; align-items: center; gap: 11px; min-width: 0; }
 .identity .grow { flex: 1; min-width: 0; }
 .identity b { display: block; font-size: 14.5px; line-height: 1.3; }
@@ -252,11 +251,10 @@ body {
   outline-offset: 2px;
 }
 .vito-frame {
-  border: 1.5px solid var(--line);
-  border-radius: var(--shape-lg);
-  overflow: hidden;
-  background: var(--card);
-  box-shadow: var(--elev-card);
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+  background: transparent;
 }
 .vito-frame-bar {
   display: flex;

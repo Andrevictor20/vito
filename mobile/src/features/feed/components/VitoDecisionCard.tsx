@@ -2,9 +2,19 @@ import React, { useState } from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../../../context/ThemeContext';
 import { VitoSplitButton } from '../../../components/ui';
+import { BrandLogo } from '../../../icons/IconRegistry';
 import { ProtoUiIcon, type ProtoUiIconName } from '../../../icons/ProtoUiIcons';
 import { tokens } from '../../../theme/tokens';
 import type { FeedItem } from '../types/feed';
+import type { FeedDraftRow } from '../utils/feedAggregationHelpers';
+
+export interface DecisionActionOverrides {
+  subject?: string;
+  body?: string;
+  amount?: string;
+  due?: string;
+  mode?: 'execute' | 'draft' | 'copy';
+}
 
 const WORKER_LABELS: Record<string, string> = {
   reminder_worker: 'Lembrete',
@@ -35,9 +45,10 @@ export function deduplicateFeedItems(items: FeedItem[]): FeedItem[] {
   return out;
 }
 
-function formatRelativeTime(iso: string): string {
-  const diffMs = Date.now() - new Date(iso).getTime();
-  const min = Math.max(1, Math.floor(diffMs / 60000));
+export function formatRelativeTime(iso: string): string {
+  const diffMs = Math.max(0, Date.now() - new Date(iso).getTime());
+  const min = Math.floor(diffMs / 60000);
+  if (min < 2) return 'agora';
   if (min < 60) return `há ${min}m`;
   const hrs = Math.floor(min / 60);
   if (hrs < 24) return `há ${hrs}h`;
@@ -46,9 +57,10 @@ function formatRelativeTime(iso: string): string {
 
 export interface VitoDecisionCardProps {
   item: FeedItem;
-  onConfirm: (item: FeedItem, draftText: string) => void;
+  onConfirm: (item: FeedItem, overrides?: DecisionActionOverrides) => void;
   onDiscuss: (item: FeedItem) => void;
   onDismiss: (id: string) => void;
+  onSnooze?: (id: string) => void;
   onUndo?: (item: FeedItem) => void;
 }
 
@@ -57,37 +69,68 @@ export function VitoDecisionCard({
   onConfirm,
   onDiscuss,
   onDismiss,
+  onSnooze,
   onUndo,
 }: VitoDecisionCardProps) {
   const { colors } = useTheme();
+  const editMode = String(item.provenance?._editMode || '');
   const [editing, setEditing] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [draft, setDraft] = useState(item.body_markdown);
   const [savedBody, setSavedBody] = useState(item.body_markdown);
+  const [subjectDraft, setSubjectDraft] = useState(String(item.provenance?._emailSubject || ''));
+  const [savedSubject, setSavedSubject] = useState(String(item.provenance?._emailSubject || ''));
+  const [amountDraft, setAmountDraft] = useState(String(item.provenance?._billAmount || ''));
+  const [savedAmount, setSavedAmount] = useState(String(item.provenance?._billAmount || ''));
+  const [dueDraft, setDueDraft] = useState(String(item.provenance?._billDue || ''));
+  const [savedDue, setSavedDue] = useState(String(item.provenance?._billDue || ''));
   const [done, setDone] = useState(false);
 
   const sourceLabel = sanitizeFeedSource(item.provenance?.source || item.provenance?.toolkit);
-  const subtitle = sourceLabel
-    ? `${sourceLabel} · ${formatRelativeTime(item.created_at)}`
-    : formatRelativeTime(item.created_at);
+  const customSub = String(item.provenance?._decisionSub || '').trim();
+  const subtitle = customSub || (sourceLabel ? `${sourceLabel} · ${formatRelativeTime(item.created_at)}` : formatRelativeTime(item.created_at));
   const primaryLabel = item.action_label || (item.kind === 'proactive_idea' ? 'Criar rotina' : 'Confirmar');
 
-  const icon: { name: ProtoUiIconName; color: string } = (() => {
+  const rawRows = Array.isArray(item.provenance?._draftRows)
+    ? (item.provenance._draftRows as FeedDraftRow[])
+    : [];
+  const draftRows = rawRows.map((r) => {
+    if (r.label === 'Assunto' && savedSubject) return { ...r, value: savedSubject };
+    if (r.label === 'Valor' && savedAmount) return { ...r, value: savedAmount };
+    if (r.label === 'Vencimento' && savedDue) return { ...r, value: savedDue };
+    return r;
+  });
+  const brandApp = String(item.provenance?._brandApp || '');
+
+  const icon: { name: ProtoUiIconName; color: string; bg: string } = (() => {
     switch (item.icon_key) {
       case 'scissors_receipt':
-        return { name: 'receipt', color: colors.orange };
+      case 'card_due':
+        return { name: 'account-balance', color: colors.fin, bg: '#ffffff' };
       case 'target_price':
-        return { name: 'insights', color: colors.acc };
+        return { name: 'insights', color: colors.acc, bg: colors.greenBg };
       case 'calendar_conflict':
-        return { name: 'calendar-today', color: colors.red };
+        return { name: 'calendar-today', color: colors.blue, bg: colors.blueBg };
+      case 'code_bracket':
+        return { name: 'groups', color: colors.purple, bg: colors.purpleBg };
       default:
-        return { name: 'auto-awesome', color: colors.ink };
+        return { name: 'mail', color: colors.blue, bg: brandApp === 'gmail' ? '#ffffff' : colors.blueBg };
     }
   })();
 
-  const handleConfirm = () => {
+  const currentOverrides = (mode: DecisionActionOverrides['mode'] = 'execute'): DecisionActionOverrides => ({
+    subject: savedSubject || undefined,
+    body: savedBody,
+    amount: savedAmount || undefined,
+    due: savedDue || undefined,
+    mode,
+  });
+
+  const handleConfirm = (mode: DecisionActionOverrides['mode'] = 'execute') => {
     setDone(true);
     setEditing(false);
-    onConfirm(item, savedBody);
+    setMenuOpen(false);
+    onConfirm(item, currentOverrides(mode));
   };
 
   const handleUndo = () => {
@@ -99,27 +142,29 @@ export function VitoDecisionCard({
     const trimmed = draft.trim() || item.body_markdown;
     setSavedBody(trimmed);
     setDraft(trimmed);
+    if (subjectDraft.trim()) setSavedSubject(subjectDraft.trim());
+    if (amountDraft.trim()) setSavedAmount(amountDraft.trim());
+    if (dueDraft.trim()) setSavedDue(dueDraft.trim());
     setEditing(false);
   };
 
   const handleCancelDraft = () => {
     setDraft(savedBody);
+    setSubjectDraft(savedSubject);
+    setAmountDraft(savedAmount);
+    setDueDraft(savedDue);
     setEditing(false);
   };
 
   return (
-    <View
-      style={[
-        styles.card,
-        {
-          backgroundColor: colors.surfaceContainerLow,
-          borderColor: colors.hairline,
-        },
-      ]}
-    >
+    <View style={[styles.card, { backgroundColor: colors.surfaceContainer }]}>
       <View style={styles.header}>
-        <View style={[styles.iconTile, { backgroundColor: colors.bg, borderColor: colors.hairline }]}>
-          <ProtoUiIcon name={icon.name} size={18} color={icon.color} />
+        <View style={[styles.iconTile, { backgroundColor: icon.bg }]}>
+          {brandApp === 'gmail' || brandApp === 'whatsapp' || brandApp === 'gcalendar' ? (
+            <BrandLogo group="app" id={brandApp === 'gcalendar' ? 'calendar' : brandApp} size={26} />
+          ) : (
+            <ProtoUiIcon name={icon.name} size={22} color={icon.color} />
+          )}
         </View>
         <View style={styles.titleWrap}>
           <Text style={[styles.title, { color: colors.ink }]} numberOfLines={2}>
@@ -129,84 +174,151 @@ export function VitoDecisionCard({
             {subtitle}
           </Text>
         </View>
-        <TouchableOpacity
-          onPress={() => onDismiss(item.id)}
-          accessibilityLabel="Dispensar"
-          hitSlop={8}
-          style={styles.dismissBtn}
-        >
-          <ProtoUiIcon name="close" size={16} color={colors.muted} />
-        </TouchableOpacity>
+        {done ? (
+          <View style={styles.donePill}>
+            <View style={[styles.doneDot, { backgroundColor: colors.acc }]} />
+            <Text style={[styles.doneText, { color: colors.acc }]}>Feito</Text>
+          </View>
+        ) : (
+          <TouchableOpacity
+            onPress={() => onDismiss(item.id)}
+            accessibilityLabel="Dispensar"
+            hitSlop={8}
+            style={styles.dismissBtn}
+          >
+            <ProtoUiIcon name="close" size={16} color={colors.muted} />
+          </TouchableOpacity>
+        )}
       </View>
 
-      {editing ? (
+      {editing && !done ? (
         <View style={styles.editWrap}>
-          <TextInput
-            value={draft}
-            onChangeText={setDraft}
-            multiline
-            style={[
-              styles.draftInput,
-              { color: colors.ink, backgroundColor: colors.bg, borderColor: colors.line },
-            ]}
-            placeholder="Edite o rascunho antes de confirmar..."
-            placeholderTextColor={colors.muted}
-          />
+          {editMode === 'email' && (
+            <TextInput
+              value={subjectDraft}
+              onChangeText={setSubjectDraft}
+              style={[styles.singleInput, { color: colors.ink, backgroundColor: colors.surfaceContainerLow, borderColor: colors.line }]}
+              placeholder="Assunto do e-mail"
+              placeholderTextColor={colors.muted}
+            />
+          )}
+          {editMode === 'payment' ? (
+            <View style={styles.payEditRow}>
+              <TextInput
+                value={amountDraft}
+                onChangeText={setAmountDraft}
+                style={[styles.singleInput, { flex: 1, color: colors.ink, backgroundColor: colors.surfaceContainerLow, borderColor: colors.line }]}
+                placeholder="Valor (R$)"
+                placeholderTextColor={colors.muted}
+              />
+              <TextInput
+                value={dueDraft}
+                onChangeText={setDueDraft}
+                style={[styles.singleInput, { flex: 1, color: colors.ink, backgroundColor: colors.surfaceContainerLow, borderColor: colors.line }]}
+                placeholder="Vencimento"
+                placeholderTextColor={colors.muted}
+              />
+            </View>
+          ) : (
+            <TextInput
+              value={draft}
+              onChangeText={setDraft}
+              multiline
+              style={[styles.draftInput, { color: colors.ink, backgroundColor: colors.surfaceContainerLow, borderColor: colors.line }]}
+              placeholder="Edite o rascunho antes de confirmar..."
+              placeholderTextColor={colors.muted}
+            />
+          )}
           <View style={styles.editActions}>
-            <TouchableOpacity onPress={handleCancelDraft} style={styles.linkBtn}>
-              <Text style={[styles.linkLabel, { color: colors.muted }]}>Cancelar</Text>
+            <TouchableOpacity onPress={handleCancelDraft} style={[styles.ghostBtn, { flex: 1, backgroundColor: colors.surfaceContainerHigh }]}>
+              <Text style={[styles.ghostLabel, { color: colors.ink }]}>Cancelar</Text>
             </TouchableOpacity>
-            <TouchableOpacity
-              onPress={handleSaveDraft}
-              style={[styles.saveBtn, { backgroundColor: colors.ink }]}
-            >
+            <TouchableOpacity onPress={handleSaveDraft} style={[styles.saveBtn, { backgroundColor: colors.ink }]}>
               <Text style={[styles.saveLabel, { color: colors.bg }]}>Salvar</Text>
             </TouchableOpacity>
           </View>
         </View>
       ) : (
-        <Text style={[styles.body, { color: colors.ink }]}>{savedBody}</Text>
+        <View style={[styles.draftBlock, { borderTopColor: colors.hairline, opacity: done ? 0.72 : 1 }]}>
+          {draftRows.map((row, idx) => (
+            <View key={`${row.label}-${idx}`} style={styles.draftRow}>
+              <Text style={[styles.draftLabel, { color: colors.muted }]}>{row.label}</Text>
+              <Text style={[styles.draftValue, { color: colors.ink }]} numberOfLines={2}>
+                {row.value}
+              </Text>
+            </View>
+          ))}
+          {savedBody && !draftRows.some((r) => r.value === savedBody) ? (
+            <Text style={[styles.body, { color: colors.ink }]}>{savedBody}</Text>
+          ) : null}
+        </View>
       )}
 
       {done ? (
-        <View style={[styles.doneRow, { borderTopColor: colors.hairline }]}>
-          <View style={styles.doneLeft}>
-            <View style={[styles.doneDot, { backgroundColor: colors.acc }]} />
-            <Text style={[styles.doneText, { color: colors.ink }]}>Feito</Text>
-          </View>
-          <TouchableOpacity onPress={handleUndo} accessibilityRole="button" hitSlop={8}>
-            <Text style={[styles.undoText, { color: colors.muted }]}>Desfazer</Text>
+        <View style={styles.actionsSingle}>
+          <TouchableOpacity
+            style={[styles.ghostBtn, { backgroundColor: colors.surfaceContainerHigh }]}
+            onPress={handleUndo}
+            accessibilityRole="button"
+          >
+            <Text style={[styles.ghostLabel, { color: colors.ink }]}>Desfazer</Text>
           </TouchableOpacity>
         </View>
       ) : (
         !editing && (
-          <View style={styles.actionsRow}>
-            <View style={styles.leftActions}>
+          <>
+            <View style={styles.actionsRow}>
               <TouchableOpacity
-                style={styles.linkBtn}
-                onPress={() => setEditing(true)}
+                style={[styles.ghostBtn, styles.editHalf, { backgroundColor: colors.surfaceContainerHigh }]}
+                onPress={() => {
+                  setMenuOpen(false);
+                  setEditing(true);
+                }}
                 accessibilityRole="button"
-                hitSlop={6}
               >
-                <Text style={[styles.linkLabel, { color: colors.ink }]}>Editar</Text>
+                <Text style={[styles.ghostLabel, { color: colors.ink }]}>Editar</Text>
               </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.linkBtn}
-                onPress={() => onDiscuss(item)}
-                accessibilityRole="button"
-                hitSlop={6}
-              >
-                <Text style={[styles.linkLabel, { color: colors.muted }]}>Discutir</Text>
-              </TouchableOpacity>
+              <View style={styles.splitWrap}>
+                <VitoSplitButton
+                  label={primaryLabel}
+                  onPress={() => handleConfirm('execute')}
+                  onPressMenu={() => setMenuOpen((v) => !v)}
+                  variant="primary"
+                  style={styles.splitBtn}
+                />
+              </View>
             </View>
-            <VitoSplitButton
-              label={primaryLabel}
-              onPress={handleConfirm}
-              onPressMenu={() => setEditing(true)}
-              variant="primary"
-              style={styles.splitBtn}
-            />
-          </View>
+            {menuOpen && (
+              <View style={[styles.splitMenu, { backgroundColor: colors.surfaceContainerLow, borderColor: colors.hairline }]}>
+                <TouchableOpacity style={styles.splitOpt} onPress={() => handleConfirm('execute')}>
+                  <Text style={[styles.splitOptTitle, { color: colors.ink }]}>{primaryLabel} agora</Text>
+                  <Text style={[styles.splitOptSub, { color: colors.muted }]}>Do jeito que está no rascunho</Text>
+                </TouchableOpacity>
+                {editMode === 'email' && (
+                  <TouchableOpacity style={styles.splitOpt} onPress={() => handleConfirm('draft')}>
+                    <Text style={[styles.splitOptTitle, { color: colors.ink }]}>Salvar rascunho</Text>
+                    <Text style={[styles.splitOptSub, { color: colors.muted }]}>Nada sai sem seu ok</Text>
+                  </TouchableOpacity>
+                )}
+                {editMode === 'payment' && (
+                  <TouchableOpacity style={styles.splitOpt} onPress={() => handleConfirm('copy')}>
+                    <Text style={[styles.splitOptTitle, { color: colors.ink }]}>Copiar código de pagamento</Text>
+                    <Text style={[styles.splitOptSub, { color: colors.muted }]}>Cole direto no aplicativo do banco</Text>
+                  </TouchableOpacity>
+                )}
+                {onSnooze && (
+                  <TouchableOpacity style={styles.splitOpt} onPress={() => { setMenuOpen(false); onSnooze(item.id); }}>
+                    <Text style={[styles.splitOptTitle, { color: colors.ink }]}>Lembrar depois</Text>
+                    <Text style={[styles.splitOptSub, { color: colors.muted }]}>Pausa por 24 horas</Text>
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity style={styles.splitOpt} onPress={() => { setMenuOpen(false); onDiscuss(item); }}>
+                  <Text style={[styles.splitOptTitle, { color: colors.ink }]}>Conversar com o Vito</Text>
+                  <Text style={[styles.splitOptSub, { color: colors.muted }]}>Ajustar detalhes antes de agir</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+          </>
         )
       )}
     </View>
@@ -217,51 +329,49 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: 20,
     padding: 16,
-    borderWidth: StyleSheet.hairlineWidth,
     marginBottom: 12,
   },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   iconTile: {
-    width: 36,
-    height: 36,
-    borderRadius: 11,
-    borderWidth: StyleSheet.hairlineWidth,
+    width: 44,
+    height: 44,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },
   titleWrap: { flex: 1, gap: 2 },
-  title: { fontFamily: tokens.typography.family.bold, fontSize: 15, lineHeight: 19, letterSpacing: -0.2 },
-  subtitle: { fontFamily: tokens.typography.family.regular, fontSize: 12.5 },
+  title: { fontFamily: tokens.typography.family.semibold, fontSize: 15.5, lineHeight: 20, letterSpacing: -0.2 },
+  subtitle: { fontFamily: tokens.typography.family.regular, fontSize: 13 },
   dismissBtn: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
-  body: { fontFamily: tokens.typography.family.regular, fontSize: 14, lineHeight: 20, marginBottom: 12 },
-  editWrap: { gap: 10, marginBottom: 4 },
-  draftInput: {
-    fontFamily: tokens.typography.family.regular,
-    fontSize: 14,
-    lineHeight: 20,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 12,
-    padding: 12,
-    minHeight: 72,
-    textAlignVertical: 'top',
-  },
-  editActions: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 12 },
-  saveBtn: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 },
-  saveLabel: { fontFamily: tokens.typography.family.semibold, fontSize: 13 },
-  actionsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  leftActions: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  linkBtn: { paddingVertical: 6 },
-  linkLabel: { fontFamily: tokens.typography.family.semibold, fontSize: 13 },
-  splitBtn: { minHeight: 36 },
-  doneRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 10,
+  donePill: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  doneDot: { width: 7, height: 7, borderRadius: 3.5 },
+  doneText: { fontFamily: tokens.typography.family.bold, fontSize: 12 },
+  draftBlock: {
     borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 12,
+    marginTop: 12,
+    gap: 8,
   },
-  doneLeft: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  doneDot: { width: 8, height: 8, borderRadius: 4 },
-  doneText: { fontFamily: tokens.typography.family.semibold, fontSize: 13.5 },
-  undoText: { fontFamily: tokens.typography.family.semibold, fontSize: 13 },
+  draftRow: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
+  draftLabel: { fontFamily: tokens.typography.family.semibold, fontSize: 13.5, minWidth: 74 },
+  draftValue: { flex: 1, fontFamily: tokens.typography.family.semibold, fontSize: 13.5, lineHeight: 19 },
+  body: { fontFamily: tokens.typography.family.regular, fontSize: 14.5, lineHeight: 21 },
+  editWrap: { gap: 10, marginTop: 12 },
+  payEditRow: { flexDirection: 'row', gap: 10 },
+  singleInput: { fontFamily: tokens.typography.family.regular, fontSize: 15, borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, paddingHorizontal: 12, minHeight: 46 },
+  draftInput: { fontFamily: tokens.typography.family.regular, fontSize: 15, lineHeight: 21, borderWidth: StyleSheet.hairlineWidth, borderRadius: 14, padding: 12, minHeight: 84, textAlignVertical: 'top' },
+  editActions: { flexDirection: 'row', gap: 10 },
+  actionsSingle: { marginTop: 14 },
+  actionsRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 },
+  editHalf: { flex: 1 },
+  splitWrap: { flex: 1.25 },
+  splitBtn: { minHeight: 44 },
+  splitMenu: { marginTop: 8, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, padding: 6, gap: 2 },
+  splitOpt: { paddingHorizontal: 12, paddingVertical: 9, borderRadius: 10 },
+  splitOptTitle: { fontFamily: tokens.typography.family.semibold, fontSize: 14 },
+  splitOptSub: { fontFamily: tokens.typography.family.regular, fontSize: 12, marginTop: 1 },
+  ghostBtn: { minHeight: 44, borderRadius: 999, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
+  ghostLabel: { fontFamily: tokens.typography.family.semibold, fontSize: 14 },
+  saveBtn: { flex: 1, minHeight: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  saveLabel: { fontFamily: tokens.typography.family.semibold, fontSize: 14 },
 });

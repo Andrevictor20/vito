@@ -364,7 +364,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
     fontFamily: tokens.typography.family.semibold,
   },
-  sub: { fontSize: 13, marginTop: 1 },
+  sub: { fontFamily: 'Inter_400Regular', fontSize: 13, marginTop: 1 },
   clearBtn: {
     height: 32,
     paddingHorizontal: 12,
@@ -373,7 +373,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  clearBtnText: { fontSize: 12.5, fontWeight: '600' },
+  clearBtnText: { fontFamily: 'Inter_600SemiBold', fontSize: 12.5, fontWeight: '600' },
   chipsWrap: { marginTop: 10, marginBottom: 4 },
   chipsRow: { paddingHorizontal: 16, gap: 8 },
   chip: {
@@ -385,12 +385,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
-  chipText: { fontSize: 13, fontWeight: '600' },
-  chipCount: { fontSize: 12, fontVariant: ['tabular-nums'] },
+  chipText: { fontFamily: 'Inter_600SemiBold', fontSize: 13, fontWeight: '600' },
+  chipCount: { fontFamily: 'Inter_400Regular', fontSize: 12, fontVariant: ['tabular-nums'] },
   scrollContent: { padding: 16, paddingBottom: 80 },
   groupBlock: { marginTop: 12 },
   groupHeader: {
-    fontSize: 12,
+    fontFamily: 'Inter_600SemiBold', fontSize: 12,
     fontWeight: '600',
     textTransform: 'uppercase',
     letterSpacing: 0.6,
@@ -404,8 +404,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     gap: 10,
   },
-  emptyTitle: { fontSize: 18, fontWeight: '600', marginTop: 6 },
-  emptySub: { fontSize: 13.5, textAlign: 'center', lineHeight: 20, maxWidth: 260 },
+  emptyTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 18, fontWeight: '600', marginTop: 6 },
+  emptySub: { fontFamily: 'Inter_400Regular', fontSize: 13.5, textAlign: 'center', lineHeight: 20, maxWidth: 260 },
   toast: {
     position: 'absolute',
     bottom: 24,
@@ -414,5 +414,5 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 999,
   },
-  toastText: { fontSize: 13, fontWeight: '600' },
+  toastText: { fontFamily: 'Inter_600SemiBold', fontSize: 13, fontWeight: '600' },
 });

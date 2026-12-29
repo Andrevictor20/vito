@@ -180,7 +180,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   } as ViewStyle,
   errorText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 12.5,
     lineHeight: 17,
     textAlign: 'center',
@@ -203,9 +203,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   } as ViewStyle,
   primaryBtnText: {
-    fontFamily: 'Geist_600SemiBold',
-    fontSize: 15,
-    letterSpacing: -0.15,
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 16,
+    letterSpacing: 0,
   } as TextStyle,
   secRow: {
     flexDirection: 'row',
@@ -230,18 +230,18 @@ const styles = StyleSheet.create({
     gap: 8,
   } as ViewStyle,
   secBtnText: {
-    fontFamily: 'Geist_500Medium',
-    fontSize: 14,
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 16,
   } as TextStyle,
   legalText: {
     textAlign: 'center',
-    fontFamily: 'Geist_400Regular',
-    fontSize: 11.5,
-    lineHeight: 16,
+    fontFamily: 'Inter_400Regular',
+    fontSize: 12,
+    lineHeight: 18,
     marginTop: 4,
   } as TextStyle,
   legalLink: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_700Bold',
     textDecorationLine: 'underline',
   } as TextStyle,
 })

@@ -4,7 +4,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -14,7 +13,6 @@ import { VitoSwitch } from '../../../components/ui/VitoSwitch';
 import { useTheme } from '../../../context/ThemeContext';
 import { getCenteredContentStyle, useResponsiveLayout } from '../../../utils/device/responsiveLayout';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
-import { navigateToScreen } from '../../../navigation/screensNav';
 import { api } from '../../../services/api';
 import { hapticFeedback } from '../../../theme/motion';
 import { v6Radii } from '../../../theme/tokens';
@@ -36,7 +34,6 @@ export const BehaviorScreen: React.FC = () => {
   const [autMode, setAutMode] = useState<'assisted' | 'balanced' | 'autonomous'>('assisted');
   const [focusBlocks, setFocusBlocks] = useState(true);
   const [personaStyle, setPersonaStyle] = useState('balanced');
-  const [voiceLabel, setVoiceLabel] = useState('Feminina');
   const [toast, setToast] = useState('');
 
   const showToast = (msg: string) => {
@@ -53,9 +50,6 @@ export const BehaviorScreen: React.FC = () => {
         else if (s?.autonomy_mode) setAutMode('assisted');
         if (typeof s?.auto_focus_blocks === 'boolean') setFocusBlocks(s.auto_focus_blocks);
         if (s?.persona_style) setPersonaStyle(s.persona_style);
-        if (s?.preferred_voice) {
-          setVoiceLabel(s.preferred_voice.toLowerCase().includes('kore') ? 'Feminina' : 'Masculina');
-        }
       })
       .catch(() => {
         showToast('Não foi possível carregar preferências');
@@ -114,8 +108,8 @@ export const BehaviorScreen: React.FC = () => {
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
       <SubScreenHeader
-        title="Autonomia do Vito"
-        subtitle="Controle a iniciativa e o comportamento"
+        title="Autonomia e comportamento"
+        subtitle="Quanto o Vito decide sozinho"
         onPressBack={() => navigation.goBack()}
       />
 
@@ -172,13 +166,13 @@ export const BehaviorScreen: React.FC = () => {
                   style={[
                     styles.chip,
                     {
-                      backgroundColor: active ? colors.ink : 'transparent',
+                      backgroundColor: active ? colors.surfaceContainerHigh : 'transparent',
                       borderColor: active ? colors.ink : colors.hairline,
-                      borderWidth: StyleSheet.hairlineWidth,
+                      borderWidth: 1,
                     },
                   ]}
                 >
-                  <Text style={[styles.chipText, { color: active ? colors.bg : colors.ink }]}>
+                  <Text style={[styles.chipText, { color: colors.ink }]}>
                     {p.label}
                   </Text>
                 </View>
@@ -187,44 +181,6 @@ export const BehaviorScreen: React.FC = () => {
           })}
         </View>
         <Text style={[styles.desc, { color: colors.muted }]}>{currentPersona.sub}</Text>
-
-        <View style={[styles.listCard, { marginTop: 12 }]}>
-          <TouchableOpacity
-            style={styles.row}
-            onPress={() => navigateToScreen('voiceSettings')}
-            accessibilityRole="button"
-            accessibilityLabel={`Voz: ${voiceLabel}`}
-            activeOpacity={0.7}
-          >
-            <View style={styles.iconSlot}>
-              <ProtoUiIcon name="record-voice-over" size={19} color={colors.muted} />
-            </View>
-            <View style={styles.rowText}>
-              <Text style={[styles.rowTitle, { color: colors.ink }]}>Voz</Text>
-              <Text style={[styles.rowSub, { color: colors.muted }]}>{voiceLabel}</Text>
-            </View>
-            <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
-          </TouchableOpacity>
-
-          <View style={[styles.divider, { backgroundColor: colors.hairline }]} />
-
-          <TouchableOpacity
-            style={styles.row}
-            onPress={() => navigateToScreen('memory', { from: 'behavior' })}
-            accessibilityRole="button"
-            accessibilityLabel="Memória: O que o Vito sabe sobre mim"
-            activeOpacity={0.7}
-          >
-            <View style={styles.iconSlot}>
-              <ProtoUiIcon name="psychology" size={19} color={colors.muted} />
-            </View>
-            <View style={styles.rowText}>
-              <Text style={[styles.rowTitle, { color: colors.ink }]}>Memória</Text>
-              <Text style={[styles.rowSub, { color: colors.muted }]}>O que o Vito sabe sobre mim</Text>
-            </View>
-            <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
-          </TouchableOpacity>
-        </View>
       </ScrollView>
 
       {!!toast && (
@@ -239,18 +195,17 @@ export const BehaviorScreen: React.FC = () => {
 const styles = StyleSheet.create({
   safe: { flex: 1, position: 'relative' },
   content: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 60 },
-  desc: { fontFamily: 'Geist', fontSize: 13, marginTop: 10, marginBottom: 16, lineHeight: 19, paddingHorizontal: 4 },
+  desc: { fontFamily: 'Inter_400Regular', fontSize: 14, marginTop: 10, marginBottom: 18, lineHeight: 20, paddingHorizontal: 2 },
   listCard: {},
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 0, paddingVertical: 14, minHeight: 60 },
-  iconSlot: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingHorizontal: 2, paddingVertical: 14, minHeight: 64 },
+  iconSlot: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   rowText: { flex: 1 },
-  rowTitle: { fontFamily: 'Geist_500Medium', fontSize: 15, fontWeight: '500' },
-  rowSub: { fontFamily: 'Geist', fontSize: 13, marginTop: 1 },
-  divider: { height: StyleSheet.hairlineWidth, marginLeft: 38 },
-  sectionLabel: { fontFamily: 'Geist_500Medium', fontSize: 12.5, fontWeight: '500', letterSpacing: 0.1, marginTop: 26, marginBottom: 8, marginHorizontal: 4 },
+  rowTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 16, fontWeight: '600' },
+  rowSub: { fontFamily: 'Inter_400Regular', fontSize: 14, marginTop: 2 },
+  sectionLabel: { fontFamily: 'Inter_600SemiBold', fontSize: 14, fontWeight: '600', letterSpacing: 0, marginTop: 28, marginBottom: 8, marginHorizontal: 2 },
   chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { height: 36, paddingHorizontal: 14, borderRadius: v6Radii.pill, justifyContent: 'center' },
-  chipText: { fontFamily: 'Geist_500Medium', fontSize: 13, fontWeight: '500' },
+  chipText: { fontFamily: 'Inter_500Medium', fontSize: 13, fontWeight: '500' },
   toast: { position: 'absolute', bottom: 24, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 10, borderRadius: v6Radii.pill },
-  toastText: { fontFamily: 'Geist_500Medium', fontSize: 13 },
+  toastText: { fontFamily: 'Inter_500Medium', fontSize: 13 },
 });

@@ -248,12 +248,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   meta: { flex: 1, gap: 2 },
-  title: { fontSize: 13.5, fontWeight: '600' },
-  subtitle: { fontSize: 11.5, lineHeight: 15 },
+  title: { fontFamily: 'Inter_600SemiBold', fontSize: 13.5, fontWeight: '600' },
+  subtitle: { fontFamily: 'Inter_400Regular', fontSize: 11.5, lineHeight: 15 },
   btn: {
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 999,
   },
-  btnText: { fontSize: 12, fontWeight: '600' },
+  btnText: { fontFamily: 'Inter_600SemiBold', fontSize: 12, fontWeight: '600' },
 });

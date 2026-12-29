@@ -24,7 +24,7 @@ export const styles = StyleSheet.create({
     flex: 1,
   },
   title: {
-    fontSize: 15.5,
+    fontFamily: 'Inter_400Regular', fontSize: 15.5,
     lineHeight: 20,
   },
   pillst: {
@@ -41,7 +41,7 @@ export const styles = StyleSheet.create({
     borderRadius: 3,
   },
   pillstText: {
-    fontSize: 12,
+    fontFamily: 'Inter_400Regular', fontSize: 12,
   },
   meta: {
     fontSize: 13,
@@ -63,7 +63,7 @@ export const styles = StyleSheet.create({
     paddingVertical: 9,
   },
   okbText: {
-    fontSize: 13.5,
+    fontFamily: 'Inter_400Regular', fontSize: 13.5,
   },
   urlBox: {
     marginTop: 10,
@@ -104,7 +104,7 @@ export const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   bbtnText: {
-    fontSize: 14,
+    fontFamily: 'Inter_400Regular', fontSize: 14,
   },
   menu: {
     marginTop: 8,

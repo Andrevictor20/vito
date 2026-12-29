@@ -27,7 +27,7 @@ export const integrationDetailStyles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   heroName: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 17,
     letterSpacing: -0.3,
   },
@@ -45,19 +45,19 @@ export const integrationDetailStyles = StyleSheet.create({
     borderRadius: 3,
   },
   statusBadgeText: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 11.5,
   },
   heroCat: {
-    fontSize: 12.5,
+    fontFamily: 'Inter_400Regular', fontSize: 12.5,
   },
   descText: {
-    fontSize: 13.5,
+    fontFamily: 'Inter_400Regular', fontSize: 13.5,
     lineHeight: 19,
     marginBottom: 16,
   },
   sectionLabel: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 11.5,
     textTransform: 'uppercase',
     letterSpacing: 0.6,
@@ -78,7 +78,7 @@ export const integrationDetailStyles = StyleSheet.create({
     paddingVertical: 7,
   },
   capText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 12.5,
   },
   accountsList: {
@@ -105,7 +105,7 @@ export const integrationDetailStyles = StyleSheet.create({
     minWidth: 0,
   },
   accountTitle: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 13,
     flexShrink: 1,
   },
@@ -116,7 +116,7 @@ export const integrationDetailStyles = StyleSheet.create({
     marginTop: 1,
   },
   accountSub: {
-    fontSize: 12,
+    fontFamily: 'Inter_400Regular', fontSize: 12,
   },
   removePill: {
     paddingHorizontal: 11,
@@ -124,7 +124,7 @@ export const integrationDetailStyles = StyleSheet.create({
     borderRadius: 999,
   },
   removePillText: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 12,
   },
   aliasInput: {
@@ -133,7 +133,7 @@ export const integrationDetailStyles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    fontSize: 14,
+    fontFamily: 'Inter_400Regular', fontSize: 14,
     textAlignVertical: 'center',
     marginBottom: 12,
   },
@@ -160,7 +160,7 @@ export const integrationDetailStyles = StyleSheet.create({
     justifyContent: 'center',
   },
   ctaText: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 14.5,
   },
 });

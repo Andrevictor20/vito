@@ -120,7 +120,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   mapsBadgeText: {
-    fontSize: 11.5,
+    fontFamily: 'Inter_600SemiBold', fontSize: 11.5,
     fontWeight: '600',
     letterSpacing: 0.1,
   },
@@ -139,12 +139,12 @@ const styles = StyleSheet.create({
     gap: 1,
   },
   etaText: {
-    fontSize: 18,
+    fontFamily: 'Inter_700Bold', fontSize: 18,
     fontWeight: '700',
     letterSpacing: -0.3,
   },
   distanceText: {
-    fontSize: 12.5,
+    fontFamily: 'Inter_500Medium', fontSize: 12.5,
     fontWeight: '500',
   },
   ctaPill: {
@@ -156,7 +156,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   ctaText: {
-    fontSize: 13.5,
+    fontFamily: 'Inter_600SemiBold', fontSize: 13.5,
     fontWeight: '600',
     letterSpacing: 0.1,
   },

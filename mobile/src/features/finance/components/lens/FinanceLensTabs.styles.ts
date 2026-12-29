@@ -2,7 +2,7 @@ import { StyleSheet } from 'react-native';
 
 export const financeLensTabsStyles = StyleSheet.create({
   section: { gap: 14 },
-  sectionTitle: { fontSize: 13, fontWeight: '500' },
+  sectionTitle: { fontFamily: 'Inter_500Medium', fontSize: 13, fontWeight: '500' },
   row: {
     minHeight: 60,
     flexDirection: 'row',
@@ -13,11 +13,11 @@ export const financeLensTabsStyles = StyleSheet.create({
   },
   rowLeading: { width: 28, alignItems: 'center', justifyContent: 'center' },
   rowBody: { flex: 1, gap: 2, minWidth: 0 },
-  rowTitle: { fontSize: 15.5, fontWeight: '600' },
-  rowSubtitle: { fontSize: 13, lineHeight: 18 },
+  rowTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 15.5, fontWeight: '600' },
+  rowSubtitle: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 18 },
   rowTrailing: { alignItems: 'flex-end', justifyContent: 'center' },
-  emptyText: { fontSize: 13.5, lineHeight: 19, paddingVertical: 14 },
-  money: { fontSize: 14.5, fontWeight: '600' },
+  emptyText: { fontFamily: 'Inter_400Regular', fontSize: 13.5, lineHeight: 19, paddingVertical: 14 },
+  money: { fontFamily: 'Inter_600SemiBold', fontSize: 14.5, fontWeight: '600' },
   flatLinkBtn: {
     minHeight: 48,
     flexDirection: 'row',
@@ -25,7 +25,7 @@ export const financeLensTabsStyles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 6,
   },
-  flatLinkText: { fontSize: 14, fontWeight: '600' },
+  flatLinkText: { fontFamily: 'Inter_600SemiBold', fontSize: 14, fontWeight: '600' },
   rowBtns: { flexDirection: 'row', gap: 10 },
   flexBtn: { flex: 1 },
   primaryBtn: {
@@ -36,7 +36,7 @@ export const financeLensTabsStyles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 16,
   },
-  primaryBtnText: { fontSize: 14, fontWeight: '600' },
+  primaryBtnText: { fontFamily: 'Inter_600SemiBold', fontSize: 14, fontWeight: '600' },
   secondaryBtn: {
     minHeight: 46,
     borderRadius: 999,
@@ -45,7 +45,7 @@ export const financeLensTabsStyles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 16,
   },
-  secondaryBtnText: { fontSize: 14, fontWeight: '500' },
+  secondaryBtnText: { fontFamily: 'Inter_500Medium', fontSize: 14, fontWeight: '500' },
   sourceNote: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -54,8 +54,8 @@ export const financeLensTabsStyles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  sourceTitle: { fontSize: 14, fontWeight: '600' },
-  sourceSub: { fontSize: 13, lineHeight: 18, marginTop: 2 },
+  sourceTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 14, fontWeight: '600' },
+  sourceSub: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 18, marginTop: 2 },
   flexOne: { flex: 1, minWidth: 0 },
   goalsSummaryCard: {
     flexDirection: 'row',
@@ -68,8 +68,8 @@ export const financeLensTabsStyles = StyleSheet.create({
   },
   goalsSummaryCol: { flex: 1, gap: 2 },
   goalsSummaryDivider: { width: StyleSheet.hairlineWidth, height: 32 },
-  goalsSummaryLabel: { fontSize: 12, fontWeight: '500' },
-  goalsSummaryValue: { fontSize: 18, fontWeight: '700' },
+  goalsSummaryLabel: { fontFamily: 'Inter_500Medium', fontSize: 12, fontWeight: '500' },
+  goalsSummaryValue: { fontFamily: 'Inter_700Bold', fontSize: 18, fontWeight: '700' },
   goalRow: {
     paddingVertical: 14,
     gap: 10,
@@ -102,11 +102,11 @@ export const financeLensTabsStyles = StyleSheet.create({
     gap: 12,
   },
   cardHeroBank: {
-    fontSize: 12,
+    fontFamily: 'Inter_500Medium', fontSize: 12,
     fontWeight: '500',
   },
   cardHeroTitle: {
-    fontSize: 16,
+    fontFamily: 'Inter_600SemiBold', fontSize: 16,
     fontWeight: '600',
     marginTop: 1,
   },
@@ -114,11 +114,11 @@ export const financeLensTabsStyles = StyleSheet.create({
     gap: 2,
   },
   cardHeroLabel: {
-    fontSize: 12.5,
+    fontFamily: 'Inter_500Medium', fontSize: 12.5,
     fontWeight: '500',
   },
   cardHeroValue: {
-    fontSize: 28,
+    fontFamily: 'Inter_700Bold', fontSize: 28,
     fontWeight: '700',
     letterSpacing: -0.4,
   },
@@ -138,7 +138,7 @@ export const financeLensTabsStyles = StyleSheet.create({
     gap: 8,
   },
   cardHeroFooterText: {
-    fontSize: 12.5,
+    fontFamily: 'Inter_500Medium', fontSize: 12.5,
     fontWeight: '500',
   },
   monthNavRow: {
@@ -153,14 +153,14 @@ export const financeLensTabsStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  monthNavArrow: { fontSize: 18, fontWeight: '600' },
-  monthNavLabel: { fontSize: 15, fontWeight: '600' },
+  monthNavArrow: { fontFamily: 'Inter_600SemiBold', fontSize: 18, fontWeight: '600' },
+  monthNavLabel: { fontFamily: 'Inter_600SemiBold', fontSize: 15, fontWeight: '600' },
   searchInput: {
     minHeight: 42,
     borderRadius: 12,
     borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 14,
-    fontSize: 14,
+    fontFamily: 'Inter_400Regular', fontSize: 14,
   },
   syncWrap: { paddingVertical: 12, alignItems: 'center' },
 });

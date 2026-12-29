@@ -45,6 +45,31 @@ describe('Plano 03 — Feed do Vito e Rotinas 2.0', () => {
       'utf8',
     );
     assert.ok(overlaysSrc.includes('VitoSheet'));
+
+    const mainTabsSrc = fs.readFileSync(
+      path.join(MOBILE_SRC, 'navigation/MainTabs.tsx'),
+      'utf8',
+    );
+    assert.ok(mainTabsSrc.includes("setOverlaySubScreen('notifications')"));
+
+    const rootNavSrc = fs.readFileSync(
+      path.join(MOBILE_SRC, 'navigation/RootNavigator.tsx'),
+      'utf8',
+    );
+    assert.ok(rootNavSrc.includes('VitoSheet'));
+
+    const aggSrc = fs.readFileSync(
+      path.join(MOBILE_SRC, 'features/feed/utils/feedAggregationHelpers.ts'),
+      'utf8',
+    );
+    assert.ok(aggSrc.includes('loadEnrichedNotificationsFeed'));
+    assert.ok(aggSrc.includes('buildGmailUrgentItems'));
+    assert.ok(aggSrc.includes('buildBillFeedItems'));
+    assert.ok(aggSrc.includes('buildFinanceCardAlerts'));
+    assert.ok(decisionSrc.includes('_draftRows'));
+    assert.ok(decisionSrc.includes('<BrandLogo'));
+    assert.ok(decisionSrc.includes('splitMenu'));
+    assert.ok(decisionSrc.includes('Salvar rascunho'));
   });
 
   test('mantem arquivos novos do Plano 03 sem TODO, as any ou mais de 450 linhas', () => {

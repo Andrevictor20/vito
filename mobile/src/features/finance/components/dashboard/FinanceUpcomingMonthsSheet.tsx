@@ -59,10 +59,10 @@ export const FinanceUpcomingMonthsSheet: React.FC<FinanceUpcomingMonthsSheetProp
 
 const styles = StyleSheet.create({
   list: { gap: 10, maxHeight: 420 },
-  muted: { fontSize: 14, paddingVertical: 16 },
+  muted: { fontFamily: 'Inter_400Regular', fontSize: 14, paddingVertical: 16 },
   monthCard: { borderRadius: 12, padding: 12, marginBottom: 10 },
   monthRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 },
-  monthLabel: { fontSize: 15, fontWeight: '600' },
-  monthTotal: { fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  monthSub: { fontSize: 12, fontVariant: ['tabular-nums'] },
+  monthLabel: { fontFamily: 'Inter_600SemiBold', fontSize: 15, fontWeight: '600' },
+  monthTotal: { fontFamily: 'Inter_700Bold', fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  monthSub: { fontFamily: 'Inter_400Regular', fontSize: 12, fontVariant: ['tabular-nums'] },
 });

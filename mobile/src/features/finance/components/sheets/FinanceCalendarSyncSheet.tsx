@@ -113,7 +113,7 @@ export const FinanceCalendarSyncSheet: React.FC<FinanceCalendarSyncSheetProps> =
                         },
                       ]}
                     >
-                      <Text style={{ fontSize: 12, fontWeight: '700', color: active ? colors.bg : colors.muted }}>
+                      <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 12, fontWeight: '700', color: active ? colors.bg : colors.muted }}>
                         {label}
                       </Text>
                     </TouchableOpacity>
@@ -121,8 +121,8 @@ export const FinanceCalendarSyncSheet: React.FC<FinanceCalendarSyncSheetProps> =
                 })}
               </View>
             </View>
-            {!!errorMsg && <Text style={{ fontSize: 12.5, color: colors.red, fontWeight: '600' }}>{errorMsg}</Text>}
-            {!!feedback && <Text style={{ fontSize: 12.5, color: colors.acc, fontWeight: '600' }}>{feedback}</Text>}
+            {!!errorMsg && <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 12.5, color: colors.red, fontWeight: '600' }}>{errorMsg}</Text>}
+            {!!feedback && <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 12.5, color: colors.acc, fontWeight: '600' }}>{feedback}</Text>}
             <TouchableOpacity
               style={[styles.btn, { backgroundColor: colors.ink }]}
               disabled={saving}
@@ -140,10 +140,10 @@ export const FinanceCalendarSyncSheet: React.FC<FinanceCalendarSyncSheetProps> =
 const styles = StyleSheet.create({
   content: { gap: 10 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12, borderWidth: 1 },
-  rowLabel: { fontSize: 13.5, fontWeight: '600', flex: 1, paddingRight: 8 },
+  rowLabel: { fontFamily: 'Inter_600SemiBold', fontSize: 13.5, fontWeight: '600', flex: 1, paddingRight: 8 },
   daysBox: { paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12, borderWidth: 1 },
   daysRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   dayChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1 },
   btn: { height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
-  btnText: { fontSize: 14.5, fontWeight: '700' },
+  btnText: { fontFamily: 'Inter_700Bold', fontSize: 14.5, fontWeight: '700' },
 });

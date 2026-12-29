@@ -113,11 +113,11 @@ const styles = StyleSheet.create({
   content: { gap: 12 },
   chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
-  chipText: { fontSize: 13 },
+  chipText: { fontFamily: 'Inter_400Regular', fontSize: 13 },
   replyBox: { borderRadius: 12, padding: 12 },
-  replyText: { fontSize: 13 },
+  replyText: { fontFamily: 'Inter_400Regular', fontSize: 13 },
   errorBox: { borderRadius: 12, padding: 12 },
-  errorText: { fontSize: 13 },
+  errorText: { fontFamily: 'Inter_400Regular', fontSize: 13 },
   inputRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   input: {
     flex: 1,
@@ -125,7 +125,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    fontSize: 14,
+    fontFamily: 'Inter_400Regular', fontSize: 14,
   },
   sendBtn: {
     width: 40,

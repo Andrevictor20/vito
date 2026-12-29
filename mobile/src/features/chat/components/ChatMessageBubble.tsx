@@ -96,13 +96,13 @@ const ChatMessageBubbleComponent: React.FC<ChatMessageBubbleProps> = ({
   return (
     <View style={[styles.messageRow, isUser ? styles.messageRowUser : styles.messageRowVito]}>
       {isUser ? (
-        // BALÃO DO USUÁRIO (.cu): pílula v5 ink/bg alinhada à direita
+        // BALÃO DO USUÁRIO (.bubble): superfície tonal --bubble, texto ink, borda arredondada 20/4
         <View
           style={[
             styles.bubbleUser,
             {
-              backgroundColor: colors.ink,
-              borderColor: colors.hairline,
+              backgroundColor: colors.surfaceContainerHigh,
+              borderColor: 'transparent',
             },
           ]}
         >
@@ -116,8 +116,8 @@ const ChatMessageBubbleComponent: React.FC<ChatMessageBubbleProps> = ({
                   style={[
                     styles.inlineEditInput,
                     {
-                      color: colors.bg,
-                      borderColor: colors.hairline,
+                      color: colors.ink,
+                      borderColor: colors.line,
                     },
                   ]}
                   value={draftText}
@@ -135,8 +135,8 @@ const ChatMessageBubbleComponent: React.FC<ChatMessageBubbleProps> = ({
                     activeOpacity={0.7}
                     accessibilityLabel="Cancelar edição"
                   >
-                    <ProtoUiIcon name="close" size={14} color={colors.bg} />
-                    <Text style={[styles.inlineEditButtonText, { color: colors.bg }]}>
+                    <ProtoUiIcon name="close" size={14} color={colors.ink} />
+                    <Text style={[styles.inlineEditButtonText, { color: colors.ink }]}>
                       Cancelar
                     </Text>
                   </TouchableOpacity>
@@ -145,18 +145,18 @@ const ChatMessageBubbleComponent: React.FC<ChatMessageBubbleProps> = ({
                     style={[
                       styles.inlineEditButton,
                       styles.inlineEditSaveButton,
-                      { backgroundColor: colors.bg },
+                      { backgroundColor: colors.ink },
                     ]}
                     onPress={handleConfirmEdit}
                     hitSlop={tokens.hitSlop.sm}
                     activeOpacity={0.7}
                     accessibilityLabel="Salvar e reenviar mensagem"
                   >
-                    <ProtoUiIcon name="send" size={14} color={colors.ink} />
+                    <ProtoUiIcon name="send" size={14} color={colors.onPrimary} />
                     <Text
                       style={[
                         styles.inlineEditButtonText,
-                        { color: colors.ink, fontWeight: '600' },
+                        { color: colors.onPrimary, fontWeight: '600' },
                       ]}
                     >
                       Salvar
@@ -169,7 +169,7 @@ const ChatMessageBubbleComponent: React.FC<ChatMessageBubbleProps> = ({
                 {parsedMentions.connectors.length > 0 && (
                   <UserConnectorMentionPills
                     mentions={parsedMentions.connectors}
-                    textColor={colors.bg}
+                    textColor={colors.ink}
                     isDark={isDark}
                   />
                 )}
@@ -177,13 +177,13 @@ const ChatMessageBubbleComponent: React.FC<ChatMessageBubbleProps> = ({
                   <View style={message.id.includes('audio') ? styles.voiceTextRow : undefined}>
                     {message.id.includes('audio') && (
                       <View style={{ marginRight: 6, marginTop: 2 }}>
-                        <ProtoUiIcon name="mic" size={16} color={colors.bg} />
+                        <ProtoUiIcon name="mic" size={16} color={colors.ink} />
                       </View>
                     )}
                     <FormattedChatMessageText
                       text={parsedMentions.body}
                       isUser={isUser}
-                      textColor={colors.bg}
+                      textColor={colors.ink}
                       isDark={isDark}
                       style={[
                         styles.messageTextUser,
@@ -205,24 +205,24 @@ const ChatMessageBubbleComponent: React.FC<ChatMessageBubbleProps> = ({
                   activeOpacity={0.7}
                   accessibilityLabel="Editar e reenviar mensagem"
                 >
-                  <View style={{ opacity: 0.75 }}>
-                    <ProtoUiIcon name="edit" size={12} color={colors.bg} />
+                  <View style={{ opacity: 0.7 }}>
+                    <ProtoUiIcon name="edit" size={12} color={colors.muted} />
                   </View>
-                  <Text style={[styles.actionButtonText, { color: colors.bg, opacity: 0.8 }]}>
+                  <Text style={[styles.actionButtonText, { color: colors.muted }]}>
                     Editar
                   </Text>
                 </TouchableOpacity>
               )}
 
-              <Text style={[styles.timestampUser, { color: colors.bg }]}>
+              <Text style={[styles.timestampUser, { color: colors.muted }]}>
                 {new Date(message.timestamp).toLocaleTimeString('pt-BR', {
                   hour: '2-digit',
                   minute: '2-digit',
                 })}
               </Text>
 
-              <View style={{ opacity: 0.75 }}>
-                <ProtoUiIcon name="done-all" size={13} color={colors.bg} />
+              <View style={{ opacity: 0.7 }}>
+                <ProtoUiIcon name="done-all" size={13} color={colors.muted} />
               </View>
             </View>
         </View>

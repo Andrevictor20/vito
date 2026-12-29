@@ -36,35 +36,99 @@ export interface PlanVisualPalette {
   teal: string;
   fin: string;
   muted: string;
+  blueBg?: string;
+  orangeBg?: string;
+  purpleBg?: string;
+  redBg?: string;
+  tealBg?: string;
+  greenBg?: string;
+  finBg?: string;
+  surfaceContainerHigh?: string;
 }
 
-export function getPlanItemVisual(it: PlansItem, colors: PlanVisualPalette): { accent: string; tag: string } {
+export function getPlanItemVisual(
+  it: PlansItem,
+  colors: PlanVisualPalette
+): { accent: string; tileBg: string; tag: string } {
+  const fallbackBg = colors.surfaceContainerHigh ?? 'rgba(128,128,136,0.14)';
   if (it.kind === 'holiday') {
-    return { accent: colors.orange, tag: 'Feriado' };
+    return { accent: colors.orange, tileBg: colors.orangeBg ?? fallbackBg, tag: 'Feriado' };
   }
   if (it.kind === 'reminder') {
-    return { accent: colors.muted, tag: 'Lembrete' };
+    return { accent: colors.teal, tileBg: colors.tealBg ?? fallbackBg, tag: 'Lembrete' };
   }
   if (it.kind === 'task') {
     return it.is_overdue
-      ? { accent: colors.red, tag: 'Atrasada' }
-      : { accent: colors.acc, tag: 'Tarefa' };
+      ? { accent: colors.red, tileBg: colors.redBg ?? fallbackBg, tag: 'Atrasada' }
+      : { accent: colors.acc, tileBg: colors.greenBg ?? fallbackBg, tag: 'Tarefa' };
   }
   const tl = it.title.toLowerCase();
   if (/\b(boleto|fatura|conta|pagar|pagamento)\b/.test(tl)) {
-    return { accent: colors.fin, tag: 'Boleto' };
+    return { accent: colors.fin, tileBg: colors.finBg ?? fallbackBg, tag: 'Boleto' };
   }
   if (tl.includes('aula') || tl.includes('estudo') || tl.includes('inglês') || tl.includes('ingles') || tl.includes('curso')) {
-    return { accent: colors.purple, tag: 'Estudo' };
+    return { accent: colors.purple, tileBg: colors.purpleBg ?? fallbackBg, tag: 'Estudo' };
   }
   if (tl.includes('reunião') || tl.includes('reuniao') || tl.includes('call') || tl.includes('alinhamento')) {
-    return { accent: colors.blue, tag: 'Reunião' };
+    return { accent: colors.blue, tileBg: colors.blueBg ?? fallbackBg, tag: 'Reunião' };
   }
   if (tl.includes('foco') || tl.includes('trabalho')) {
-    return { accent: colors.blue, tag: 'Foco' };
+    return { accent: colors.blue, tileBg: colors.blueBg ?? fallbackBg, tag: 'Foco' };
   }
   if (tl.includes('feriado') || tl.includes('ano novo') || tl.includes('natal')) {
-    return { accent: colors.orange, tag: 'Feriado' };
+    return { accent: colors.orange, tileBg: colors.orangeBg ?? fallbackBg, tag: 'Feriado' };
   }
-  return { accent: colors.blue, tag: 'Evento' };
+  return { accent: colors.blue, tileBg: colors.blueBg ?? fallbackBg, tag: 'Evento' };
+}
+
+export function extractMeetingInfo(rawSubtitle?: string): {
+  displaySubtitle: string;
+  meetingUrl?: string;
+} {
+  const raw = (rawSubtitle || '').trim();
+  if (!raw) return { displaySubtitle: '' };
+  const match = raw.match(/https?:\/\/[^\s]+/i);
+  if (!match) return { displaySubtitle: raw };
+
+  const url = match[0];
+  const lower = url.toLowerCase();
+  let label = 'Link da reunião';
+  if (lower.includes('meet.google.com')) label = 'Google Meet';
+  else if (lower.includes('zoom.us')) label = 'Zoom';
+  else if (lower.includes('teams.microsoft.com') || lower.includes('teams.live.com')) label = 'Microsoft Teams';
+  else if (lower.includes('whereby.com')) label = 'Whereby';
+
+  const rest = raw.replace(url, '').replace(/\s*[·\-–|]\s*$/, '').trim();
+  const displaySubtitle = rest ? `${rest} · ${label}` : label;
+  return { displaySubtitle, meetingUrl: url };
+}
+
+export function formatFullDateSubtitle(d: Date): string {
+  const formatted = d.toLocaleDateString('pt-BR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
+  return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+}
+
+export interface GroupedPlansDay {
+  holidays: PlansItem[];
+  events: PlansItem[];
+  tasks: PlansItem[];
+  reminders: PlansItem[];
+}
+
+export function groupTodayItems(items: PlansItem[]): GroupedPlansDay {
+  const holidays: PlansItem[] = [];
+  const events: PlansItem[] = [];
+  const tasks: PlansItem[] = [];
+  const reminders: PlansItem[] = [];
+  for (const it of items) {
+    if (it.kind === 'holiday') holidays.push(it);
+    else if (it.kind === 'event') events.push(it);
+    else if (it.kind === 'reminder') reminders.push(it);
+    else tasks.push(it);
+  }
+  return { holidays, events, tasks, reminders };
 }

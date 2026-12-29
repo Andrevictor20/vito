@@ -75,12 +75,12 @@ const styles = StyleSheet.create({
     marginTop: 14,
   } as ViewStyle,
   secHeading: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 15,
     marginBottom: 4,
   } as TextStyle,
   secBody: {
-    fontFamily: 'Geist_400Regular',
+    fontFamily: 'Inter_400Regular',
     fontSize: 13.5,
     lineHeight: 20,
   } as TextStyle,
@@ -92,7 +92,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   } as ViewStyle,
   doneText: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 14,
   } as TextStyle,
 })

@@ -275,27 +275,6 @@ func (s *ConfirmationGateService) GetLatestPending(ctx context.Context, userID, 
 	row := s.db.QueryRowContext(ctx, query, userID, threadID, threadID, now)
 	p, err := scanPendingConfirmation(row)
 	if err != nil {
-		if (errors.Is(err, sql.ErrNoRows) || errors.Is(err, ErrConfirmationNotFound)) && threadID != "" {
-			// Fallback: busca qualquer pendência recente do usuário em outra thread (ex: iniciou no app e confirmou na voz)
-			queryAny := `
-				SELECT id, user_id, thread_id, channel, toolset_name, operation,
-				       arguments_json, preview_json, COALESCE(input_schema_json, ''), idempotency_key, tainted_context,
-				       status, expires_at, resolved_at, execution_result_json, created_at
-				FROM pending_confirmations
-				WHERE user_id = ? AND status = 'SUSPENDED' AND expires_at > ?
-				ORDER BY created_at DESC
-				LIMIT 1
-			`
-			rowAny := s.db.QueryRowContext(ctx, queryAny, userID, now)
-			pAny, errAny := scanPendingConfirmation(rowAny)
-			if errAny != nil || pAny == nil || now.After(pAny.ExpiresAt) {
-				if errAny == nil && pAny != nil && now.After(pAny.ExpiresAt) {
-					return nil, ErrConfirmationExpired
-				}
-				return nil, errAny
-			}
-			return pAny, nil
-		}
 		return nil, err
 	}
 	if p != nil && now.After(p.ExpiresAt) {

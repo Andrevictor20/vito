@@ -187,14 +187,20 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
   );
 
   useEffect(() => {
-    const sub = DeviceEventEmitter.addListener('vito:open-finance', () => {
+    const subFin = DeviceEventEmitter.addListener('vito:open-finance', () => {
       handleSelectTab('finance');
     });
-    return () => sub.remove();
+    const subNotif = DeviceEventEmitter.addListener('vito:open-notifications-sheet', () => {
+      setOverlaySubScreen('notifications');
+    });
+    return () => {
+      subFin.remove();
+      subNotif.remove();
+    };
   }, [handleSelectTab]);
 
   const handleOpenNotifications = useCallback(() => {
-    if (tryNavigateStackRoute('notifications')) return;
+    hapticFeedback.selection();
     setOverlaySubScreen('notifications');
     DeviceEventEmitter.emit('vito:open-notifications');
   }, []);

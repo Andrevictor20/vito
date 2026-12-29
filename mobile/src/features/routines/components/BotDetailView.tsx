@@ -307,13 +307,13 @@ const styles = StyleSheet.create({
   },
   headerCol: { flex: 1, gap: 1 },
   title: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 21,
     lineHeight: 25,
     fontWeight: '500',
     letterSpacing: -0.42,
   },
-  subtitle: { fontFamily: 'Geist', fontSize: 12.5 },
+  subtitle: { fontFamily: 'Inter_400Regular', fontSize: 12.5 },
   segWrap: { paddingHorizontal: 20, paddingVertical: 8 },
   segTrack: { flexDirection: 'row', padding: 4, borderRadius: 22, gap: 4 },
   segTab: { flex: 1, height: 38, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
@@ -324,7 +324,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 4,
   },
-  segText: { fontFamily: 'Geist_500Medium', fontSize: 13.5, fontWeight: '500' },
+  segText: { fontFamily: 'Inter_500Medium', fontSize: 13.5, fontWeight: '500' },
   adjustBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -337,6 +337,6 @@ const styles = StyleSheet.create({
     paddingRight: 6,
     paddingVertical: 6,
   },
-  adjustPlaceholder: { fontFamily: 'Geist', fontSize: 14 },
+  adjustPlaceholder: { fontFamily: 'Inter_400Regular', fontSize: 14 },
   adjustMicBadge: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
 });

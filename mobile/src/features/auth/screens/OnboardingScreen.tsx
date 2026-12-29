@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AccessibilityInfo,
+  Pressable,
+  StyleSheet,
   Text,
-  TouchableOpacity,
   useWindowDimensions,
   View,
 } from 'react-native'
@@ -13,14 +14,15 @@ import Animated, {
   interpolate,
   useAnimatedStyle,
   useSharedValue,
+  withSequence,
   withSpring,
   withTiming,
 } from 'react-native-reanimated'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import { scheduleOnRN } from 'react-native-worklets'
-import { LinearGradient } from 'expo-linear-gradient'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTheme } from '../../../context/ThemeContext'
+import { ProtoUiIcon } from '../../../icons/ProtoUiIcons'
 import { loginPalette } from '../utils/loginPalette'
 import { MOTION_CURVES, hapticFeedback, springs } from '../../../theme/motion'
 import { PressableScale } from '../../../theme/vitoMotion'
@@ -31,19 +33,20 @@ import {
   resolveSwipeTargetIndex,
 } from '../../../utils/navigation/pagerNavigation'
 import {
-  ONBOARDING_DESC_DELAY_MS,
-  ONBOARDING_LIVE_DELAY_MS,
   ONBOARDING_OUT_MS,
-  ONBOARDING_OUT_SCALE,
   ONBOARDING_SWIPE_THRESHOLD,
   ONBOARDING_TEXT_MS,
-  ONBOARDING_TITLE_DELAY_MS,
   ONBOARDING_TRACK_MS,
 } from '../utils/onboardingMotion'
-import { OnboardingSlideArt } from '../components/OnboardingSlideArt'
 import { ONBOARDING_SLIDES } from '../utils/onboardingSlides'
 import { plano05Api } from '../../../services/plano05Api'
-import { RiseText, onboardingStyles as styles } from './OnboardingScreen.parts'
+import {
+  OB_ANCHOR,
+  OnboardingProgressSeg,
+  OnboardingSlideSlot,
+  OnboardingWashLayer,
+  onboardingStyles as styles,
+} from './OnboardingScreen.parts'
 
 export { ONBOARDING_SLIDES, type OnboardingSlide } from '../utils/onboardingSlides'
 
@@ -52,67 +55,56 @@ export interface OnboardingScreenProps {
 }
 
 /**
- * Onboarding v5 (#vonb):
- * - 4 slides com trilho contínuo Reanimated 4 + Gesture.Pan e resistência nas bordas
- * - Topbar com mascote blink + "vito" + cápsula flat hairline "Pular" (oculta no slide 4)
- * - Dots expansiveis em cápsula flat hairline + CTA tátil "Continuar" / "Começar" -> #s-login
+ * OnboardingScreen (#onb) — paridade 1:1 com o protótipo Vito reorganizado:
+ * 5 cenas com parallax contínuo Reanimated 4 + Gesture.Pan e mascote herói viajando pelos pontos de ancoragem.
  */
-
 export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }) => {
-  const { isDark } = useTheme()
+  const { isDark, colors } = useTheme()
   const palette = loginPalette(isDark)
   const insets = useSafeAreaInsets()
   const { width } = useWindowDimensions()
   const layout = useResponsiveLayout()
 
   const [index, setIndex] = useState(0)
-  const [live, setLive] = useState(false)
   const [reduceMotion, setReduceMotion] = useState(false)
+  const [stageWidth, setStageWidth] = useState(width > 0 ? Math.max(260, width - 48) : 320)
+  const [mascotPulse, setMascotPulse] = useState(0)
   const indexRef = useRef(0)
 
   const slideCount = ONBOARDING_SLIDES.length
   const last = slideCount - 1
   const isLast = index === last
+  const currentSlide = ONBOARDING_SLIDES[index] ?? ONBOARDING_SLIDES[0]
 
   const slideProgress = useSharedValue(0)
   const dragStartProgress = useSharedValue(0)
   const dragStartIndex = useSharedValue(0)
   const gestureActive = useSharedValue(false)
   const activeSV = useSharedValue(0)
-  const widthSV = useSharedValue(width > 0 ? width : 390)
+  const stageWidthSV = useSharedValue(stageWidth)
+  const mascotReactScale = useSharedValue(1)
   const outV = useSharedValue(0)
-  const currentSlide = ONBOARDING_SLIDES[index] ?? ONBOARDING_SLIDES[0]
-  const washColors: [string, string, string] = useMemo(() => {
-    const map: Record<string, [string, string, string]> = {
-      conversa: [palette.blueBg, palette.purpleBg, 'transparent'],
-      planos: [palette.orangeBg, palette.blueBg, 'transparent'],
-      rotinas: [palette.greenBg, palette.orangeBg, 'transparent'],
-      financas: [palette.blueBg, palette.greenBg, 'transparent'],
-      colaboracao: [palette.purpleBg, palette.blueBg, 'transparent'],
-    }
-    return map[currentSlide.id] ?? [palette.blueBg, palette.purpleBg, 'transparent']
-  }, [currentSlide.id, palette])
+
+  const washColors = useMemo(() => [
+    [palette.purpleBg, 'transparent'] as const,
+    [palette.blueBg, 'transparent'] as const,
+    [palette.finBg, 'transparent'] as const,
+    [palette.greenBg, 'transparent'] as const,
+    [palette.purpleBg, 'transparent'] as const,
+  ], [palette])
 
   useEffect(() => {
-    if (width > 0) {
-      widthSV.value = width
-    }
-  }, [width, widthSV])
+    if (stageWidth > 0) stageWidthSV.value = stageWidth
+  }, [stageWidth, stageWidthSV])
 
   useEffect(() => {
     let alive = true
     AccessibilityInfo.isReduceMotionEnabled()
       .then((rm) => {
-        if (!alive) return
-        setReduceMotion(rm)
-        if (rm) setLive(true)
+        if (alive) setReduceMotion(rm)
       })
       .catch(() => undefined)
-    const t = setTimeout(() => setLive(true), ONBOARDING_LIVE_DELAY_MS)
-    return () => {
-      alive = false
-      clearTimeout(t)
-    }
+    return () => { alive = false }
   }, [])
 
   const syncSlideIndex = useCallback((nextIndex: number) => {
@@ -122,33 +114,28 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
     setIndex(nextIndex)
   }, [])
 
-  const goToSlide = useCallback(
-    (next: number) => {
-      const clamped = Math.max(0, Math.min(last, next))
-      const prev = indexRef.current
-      if (clamped !== prev) {
-        void hapticFeedback.selection()
-      }
-      indexRef.current = clamped
-      activeSV.value = clamped
-      setIndex(clamped)
-      cancelAnimation(slideProgress)
-      if (reduceMotion) {
-        slideProgress.value = clamped
-        return
-      }
-      if (Math.abs(clamped - prev) > 1) {
-        const [qx1, qy1, qx2, qy2] = MOTION_CURVES.q
-        slideProgress.value = withTiming(clamped, {
-          duration: Math.min(ONBOARDING_TRACK_MS, Math.max(ONBOARDING_TEXT_MS - 180, 360)),
-          easing: Easing.bezier(qx1, qy1, qx2, qy2),
-        })
-      } else {
-        slideProgress.value = withSpring(clamped, springs.pagerSnap)
-      }
-    },
-    [activeSV, last, reduceMotion, slideProgress],
-  )
+  const goToSlide = useCallback((next: number) => {
+    const clamped = Math.max(0, Math.min(last, next))
+    const prev = indexRef.current
+    if (clamped !== prev) void hapticFeedback.selection()
+    indexRef.current = clamped
+    activeSV.value = clamped
+    setIndex(clamped)
+    cancelAnimation(slideProgress)
+    if (reduceMotion) {
+      slideProgress.value = clamped
+      return
+    }
+    if (Math.abs(clamped - prev) > 1) {
+      const [qx1, qy1, qx2, qy2] = MOTION_CURVES.q
+      slideProgress.value = withTiming(clamped, {
+        duration: Math.min(ONBOARDING_TRACK_MS, Math.max(ONBOARDING_TEXT_MS - 180, 360)),
+        easing: Easing.bezier(qx1, qy1, qx2, qy2),
+      })
+    } else {
+      slideProgress.value = withSpring(clamped, springs.pagerSnap)
+    }
+  }, [activeSV, last, reduceMotion, slideProgress])
 
   const finish = useCallback(() => {
     void plano05Api.runOnboardingBootstrapScan().catch(() => {})
@@ -160,15 +147,8 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
     const [sx1, sy1, sx2, sy2] = MOTION_CURVES.std
     outV.value = withTiming(
       1,
-      {
-        duration: ONBOARDING_OUT_MS,
-        easing: Easing.bezier(sx1, sy1, sx2, sy2),
-      },
-      (finished) => {
-        if (finished) {
-          scheduleOnRN(onComplete)
-        }
-      },
+      { duration: ONBOARDING_OUT_MS, easing: Easing.bezier(sx1, sy1, sx2, sy2) },
+      (finished) => { if (finished) scheduleOnRN(onComplete) },
     )
   }, [outV, reduceMotion, onComplete])
 
@@ -177,6 +157,16 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
     if (indexRef.current >= last) finish()
     else goToSlide(indexRef.current + 1)
   }, [last, finish, goToSlide])
+
+  const handleMascotTap = useCallback(() => {
+    void hapticFeedback.selection()
+    setMascotPulse((p) => p + 1)
+    if (reduceMotion) return
+    mascotReactScale.value = withSequence(
+      withTiming(1.1, { duration: 110 }),
+      withSpring(1, springs.snappy),
+    )
+  }, [mascotReactScale, reduceMotion])
 
   const panGesture = useMemo(
     () =>
@@ -190,13 +180,12 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
           dragStartIndex.value = Math.max(0, Math.min(last, Math.round(slideProgress.value)))
         })
         .onUpdate((e) => {
-          const w = widthSV.value > 0 ? widthSV.value : 390
-          const raw = dragStartProgress.value - e.translationX / w
-          slideProgress.value = clampWithRubberBand(raw, 0, last)
+          const w = stageWidthSV.value > 0 ? stageWidthSV.value : 320
+          slideProgress.value = clampWithRubberBand(dragStartProgress.value - e.translationX / w, 0, last)
         })
         .onEnd((e) => {
           gestureActive.value = false
-          const w = widthSV.value > 0 ? widthSV.value : 390
+          const w = stageWidthSV.value > 0 ? stageWidthSV.value : 320
           const target = resolveSwipeTargetIndex({
             startIndex: dragStartIndex.value,
             currentProgress: slideProgress.value,
@@ -212,61 +201,54 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
           }
           slideProgress.value = reduceMotion
             ? target
-            : withSpring(target, {
-                ...springs.pagerSnap,
-                velocity: -e.velocityX / w,
-              })
+            : withSpring(target, { ...springs.pagerSnap, velocity: -e.velocityX / w })
         })
         .onFinalize(() => {
           if (gestureActive.value) {
             gestureActive.value = false
-            slideProgress.value = reduceMotion
-              ? activeSV.value
-              : withSpring(activeSV.value, springs.pagerSnap)
+            slideProgress.value = reduceMotion ? activeSV.value : withSpring(activeSV.value, springs.pagerSnap)
           }
         }),
-    [
-      activeSV,
-      dragStartIndex,
-      dragStartProgress,
-      gestureActive,
-      last,
-      reduceMotion,
-      slideCount,
-      slideProgress,
-      syncSlideIndex,
-      widthSV,
-    ],
+    [activeSV, dragStartIndex, dragStartProgress, gestureActive, last, reduceMotion, slideCount, slideProgress, stageWidthSV, syncSlideIndex],
   )
+
+  const mascotSize = layout.isCompact ? 112 : 126
+  const mascotHeroStyle = useAnimatedStyle(() => {
+    const p = Math.max(0, Math.min(4, slideProgress.value))
+    const lo = Math.floor(p)
+    const hi = Math.min(4, lo + 1)
+    const rawT = p - lo
+    const t = rawT * rawT * (3 - 2 * rawT)
+    const ax = lo === 0 ? 0.25 : lo === 1 ? 0.76 : lo === 2 ? 0.23 : lo === 3 ? 0.78 : 0.50
+    const bx = hi === 0 ? 0.25 : hi === 1 ? 0.76 : hi === 2 ? 0.23 : hi === 3 ? 0.78 : 0.50
+    const ay = lo === 0 ? 90 : lo === 1 ? 26 : lo === 2 ? 22 : lo === 3 ? 20 : 12
+    const by = hi === 0 ? 90 : hi === 1 ? 26 : hi === 2 ? 22 : hi === 3 ? 20 : 12
+    const as = lo === 0 ? 1.08 : lo === 1 ? 0.84 : lo === 2 ? 0.88 : lo === 3 ? 0.82 : 0.94
+    const bs = hi === 0 ? 1.08 : hi === 1 ? 0.84 : hi === 2 ? 0.88 : hi === 3 ? 0.82 : 0.94
+    const ar = lo === 0 ? -3 : lo === 1 ? 4 : lo === 2 ? -4 : lo === 3 ? 3 : 0
+    const br = hi === 0 ? -3 : hi === 1 ? 4 : hi === 2 ? -4 : hi === 3 ? 3 : 0
+
+    const w = stageWidthSV.value > 0 ? stageWidthSV.value : 320
+    const arc = Math.sin(t * Math.PI) * -14
+    const x = (ax + (bx - ax) * t) * w - mascotSize / 2
+    const y = ay + (by - ay) * t + arc
+    const sc = (as + (bs - as) * t) * mascotReactScale.value
+    const rot = ar + (br - ar) * t
+    return {
+      transform: [{ translateX: x }, { translateY: y }, { rotate: `${rot}deg` }, { scale: sc }],
+    }
+  })
 
   const rootExitStyle = useAnimatedStyle(() => ({
     opacity: interpolate(outV.value, [0, 1], [1, 0], Extrapolation.CLAMP),
     transform: [
-      { scale: interpolate(outV.value, [0, 1], [1, ONBOARDING_OUT_SCALE], Extrapolation.CLAMP) },
+      { translateY: interpolate(outV.value, [0, 1], [0, -18], Extrapolation.CLAMP) },
+      { scale: interpolate(outV.value, [0, 1], [1, 0.985], Extrapolation.CLAMP) },
     ],
   }))
 
-  const mascotParallaxStyle = useAnimatedStyle(() => {
-    const tilt = interpolate(slideProgress.value, [0, 1, 2, 3, 4], [-5, 4, -4, 5, -3], Extrapolation.CLAMP)
-    const tx = interpolate(slideProgress.value, [0, last], [0, -10], Extrapolation.CLAMP)
-    const flyY = interpolate(outV.value, [0, 1], [0, -140], Extrapolation.CLAMP)
-    const flyScale = interpolate(outV.value, [0, 1], [1, 0.55], Extrapolation.CLAMP)
-    return {
-      transform: [
-        { translateX: tx },
-        { translateY: flyY },
-        { rotate: `${tilt}deg` },
-        { scale: flyScale },
-      ],
-    }
-  })
-
-  const trackAnimStyle = useAnimatedStyle(() => {
-    const w = widthSV.value > 0 ? widthSV.value : 390
-    return {
-      transform: [{ translateX: -slideProgress.value * w }],
-    }
-  })
+  const contentWidthStyle = layout.isTablet ? { maxWidth: 520, width: '100%' as const, alignSelf: 'center' as const } : undefined
+  const flipSpeech = OB_ANCHOR[index].x > 0.55
 
   return (
     <Animated.View
@@ -275,44 +257,27 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
         styles.root,
         {
           backgroundColor: palette.bg,
-          paddingTop: Math.max(insets.top, 12),
+          paddingTop: Math.max(insets.top, 14),
           paddingBottom: Math.max(insets.bottom, 16),
+          paddingHorizontal: Math.max(layout.gutter, 22),
         },
         rootExitStyle,
       ]}
     >
       <View style={styles.washWrap} pointerEvents="none">
-        <LinearGradient
-          colors={washColors}
-          locations={[0, 0.55, 1]}
-          start={{ x: 0.5, y: 0 }}
-          end={{ x: 0.5, y: 1 }}
-          style={{ flex: 1, opacity: isDark ? 0.25 : 0.72 }}
-        />
-      </View>
-
-      <View style={[styles.segRow, layout.isTablet && { maxWidth: 560, width: '100%', alignSelf: 'center' }]}>
-        {ONBOARDING_SLIDES.map((slide, idx) => (
-          <View key={slide.id} style={[styles.segTrack, { backgroundColor: palette.line }]}>
-            <View
-              style={[
-                styles.segFill,
-                {
-                  backgroundColor: palette.ink,
-                  width: idx <= index ? '100%' : '0%',
-                },
-              ]}
-            />
-          </View>
+        {washColors.map((pair, wIdx) => (
+          <OnboardingWashLayer
+            key={wIdx}
+            idx={wIdx}
+            pair={pair}
+            isDark={isDark}
+            slideProgress={slideProgress}
+          />
         ))}
       </View>
 
-      <View style={[styles.topbar, { paddingHorizontal: layout.gutter, width: '100%', maxWidth: layout.isTablet ? 560 : undefined, alignSelf: 'center' }]}>
-        <View style={styles.brand}>
-          <MascotVectorRig size={34} state="blink" animated={!reduceMotion} />
-          <Text style={[styles.brandName, { color: palette.ink }]}>vito</Text>
-        </View>
-
+      <View style={[styles.topbar, contentWidthStyle]}>
+        <Text style={[styles.brandName, { color: palette.ink }]}>vito</Text>
         <PressableScale
           testID="ob-skip"
           onPress={() => {
@@ -322,110 +287,118 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
           accessibilityRole="button"
           accessibilityLabel={isLast ? 'Entrar' : 'Pular introdução'}
         >
-          <View
-            style={[
-              styles.skipPill,
-              { backgroundColor: palette.bg, borderColor: palette.line },
-            ]}
-          >
-            <Text style={[styles.skipText, { color: palette.ink }]}>
-              {isLast ? 'Entrar' : 'Pular'}
-            </Text>
+          <View style={[styles.skipPill, { backgroundColor: palette.surf, borderColor: palette.line }]}>
+            <Text style={[styles.skipText, { color: palette.ink }]}>{isLast ? 'Entrar' : 'Pular'}</Text>
           </View>
         </PressableScale>
       </View>
 
-      <Animated.View style={[styles.heroRow, mascotParallaxStyle]} pointerEvents="none">
-        <View style={[styles.mascotBubble, { backgroundColor: palette.bg, borderColor: palette.line }]}>
-          <Text style={[styles.mascotBubbleText, { color: palette.ink }]}>
-            {currentSlide.bubble}
-          </Text>
+      <View style={[styles.progRow, contentWidthStyle]}>
+        <View style={styles.segRow}>
+          {ONBOARDING_SLIDES.map((slide, idx) => (
+            <OnboardingProgressSeg
+              key={slide.id}
+              idx={idx}
+              slideProgress={slideProgress}
+              trackColor={palette.line}
+              fillColor={palette.ink}
+            />
+          ))}
         </View>
-        <MascotVectorRig
-          size={92}
-          state={currentSlide.mascotState}
-          animated={!reduceMotion}
-        />
-      </Animated.View>
+        <Text style={[styles.stepLabel, { color: palette.muted }]}>{`${index + 1} de 5`}</Text>
+      </View>
 
       <GestureDetector gesture={panGesture}>
-        <View style={styles.pager}>
-          <Animated.View
-            style={[
-              styles.trackRow,
-              { width: width * ONBOARDING_SLIDES.length },
-              trackAnimStyle,
-            ]}
-          >
-            {ONBOARDING_SLIDES.map((slide, idx) => (
-              <View key={slide.id} style={[styles.slide, { width, paddingHorizontal: layout.gutter }]}>
-                <View style={[styles.artContainer, layout.isTablet && { maxWidth: 460, alignSelf: 'center', width: '100%' }]}>
-                  <OnboardingSlideArt
-                    slideIndex={idx}
-                    active={live && idx === index}
-                    reduceMotion={reduceMotion}
-                    palette={palette}
-                  />
-                </View>
-                <RiseText
-                  active={live && idx === index}
-                  delay={ONBOARDING_TITLE_DELAY_MS}
-                  reduceMotion={reduceMotion}
-                  style={[
-                    styles.title,
-                    layout.isCompact ? { fontSize: 26, lineHeight: 30 } : {},
-                    layout.isTablet ? { maxWidth: 460, alignSelf: 'center' } : {},
-                    { color: palette.ink },
-                  ]}
-                >
-                  {slide.title}
-                </RiseText>
-                <RiseText
-                  active={live && idx === index}
-                  delay={ONBOARDING_DESC_DELAY_MS}
-                  reduceMotion={reduceMotion}
-                  style={[
-                    styles.description,
-                    layout.isTablet ? { maxWidth: 440, alignSelf: 'center' } : {},
-                    { color: palette.muted },
-                  ]}
-                >
-                  {slide.description}
-                </RiseText>
+        <View
+          style={[styles.stage, contentWidthStyle]}
+          onLayout={(e) => {
+            const w = e.nativeEvent.layout.width
+            if (w > 0 && Math.abs(w - stageWidth) > 1) setStageWidth(w)
+          }}
+        >
+          {ONBOARDING_SLIDES.map((slide, idx) => (
+            <OnboardingSlideSlot
+              key={slide.id}
+              slide={slide}
+              idx={idx}
+              active={idx === index}
+              reduceMotion={reduceMotion}
+              compact={layout.isCompact}
+              maxCopyWidth={layout.isTablet ? 460 : undefined}
+              stageWidthSV={stageWidthSV}
+              slideProgress={slideProgress}
+              palette={palette}
+            />
+          ))}
+
+          <Animated.View style={[styles.mascotHero, mascotHeroStyle]}>
+            <Pressable
+              onPress={handleMascotTap}
+              accessibilityRole="button"
+              accessibilityLabel="Vito, toque para ele reagir"
+            >
+              <View style={styles.mascotShadow} pointerEvents="none" />
+              <MascotVectorRig
+                key={mascotPulse > 0 ? `tap-${mascotPulse}` : 'base'}
+                size={mascotSize}
+                state={currentSlide.mascotState}
+                animated={!reduceMotion}
+              />
+              <View
+                pointerEvents="none"
+                style={[
+                  styles.speechBubble,
+                  flipSpeech ? styles.speechLeft : styles.speechRight,
+                  { backgroundColor: palette.bg, borderColor: palette.line },
+                ]}
+              >
+                <Text style={[styles.speechText, { color: palette.ink }]} numberOfLines={1}>
+                  {currentSlide.bubble}
+                </Text>
               </View>
-            ))}
+            </Pressable>
           </Animated.View>
         </View>
       </GestureDetector>
 
-      <View style={[styles.footer, { paddingHorizontal: layout.gutter, width: '100%', maxWidth: layout.isTablet ? 520 : undefined, alignSelf: 'center' }]}>
+      <View style={[styles.footer, contentWidthStyle]}>
         <View style={styles.footerRow}>
-          {index > 0 ? (
-            <TouchableOpacity
-              testID="ob-back"
-              onPress={() => goToSlide(index - 1)}
-              accessibilityRole="button"
-              accessibilityLabel="Voltar para o passo anterior"
-              style={[styles.backBtn, { backgroundColor: palette.bg, borderColor: palette.line }]}
-            >
-              <Text style={[styles.backText, { color: palette.ink }]}>←</Text>
-            </TouchableOpacity>
-          ) : null}
+          <Pressable
+            testID="ob-back"
+            disabled={index === 0}
+            onPress={() => goToSlide(index - 1)}
+            accessibilityRole="button"
+            accessibilityLabel="Voltar uma cena"
+            accessibilityState={{ disabled: index === 0 }}
+            style={[
+              styles.backBtn,
+              {
+                backgroundColor: palette.surf,
+                borderColor: palette.line,
+                opacity: index === 0 ? 0.35 : 1,
+                transform: [{ scale: index === 0 ? 0.92 : 1 }],
+              },
+            ]}
+          >
+            <ProtoUiIcon name="arrow-back" size={20} color={palette.ink} />
+          </Pressable>
 
           <PressableScale
             testID="ob-next"
+            containerStyle={styles.ctaContainer}
             onPress={handleNext}
             accessibilityRole="button"
             accessibilityLabel={isLast ? 'Começar agora' : 'Continuar'}
-            style={[styles.ctaBtn, { backgroundColor: palette.ink }]}
+            style={[styles.ctaBtn, { backgroundColor: colors.ink }]}
           >
-            <Text style={[styles.ctaText, { color: palette.bg }]}>
-              {isLast ? 'Começar agora →' : 'Continuar →'}
+            <Text style={[styles.ctaText, { color: colors.onPrimary }]}>
+              {isLast ? 'Começar agora' : 'Continuar'}
             </Text>
+            <ProtoUiIcon name="arrow-forward" size={18} color={colors.onPrimary} />
           </PressableScale>
         </View>
 
-        <Text style={[styles.footerHint, { color: palette.muted }]}>
+        <Text style={[styles.footerHint, { color: palette.muted, opacity: index > 0 ? 0 : 1 }]}>
           Arraste para o lado ou toque em Continuar
         </Text>
       </View>

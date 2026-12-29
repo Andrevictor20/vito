@@ -244,7 +244,7 @@ export const SubScreenHeader: React.FC<SubScreenHeaderProps> = ({
         <Text
           style={[
             controlStyles.sbarTitle,
-            layout.isCompact && { fontSize: 22, lineHeight: 26 },
+            layout.isCompact && { fontFamily: 'Inter_400Regular', fontSize: 22, lineHeight: 26 },
             { color: colors.ink },
           ]}
           numberOfLines={1}
@@ -298,14 +298,14 @@ const controlStyles = StyleSheet.create({
   },
   sbarTitleCol: { flex: 1, minWidth: 0 },
   sbarTitle: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_500Medium',
     fontSize: 26,
     lineHeight: 30,
     letterSpacing: -0.78,
     fontWeight: '500',
   },
   subtitle: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 14,
     lineHeight: 19,
     marginTop: 4,
@@ -357,5 +357,5 @@ const controlStyles = StyleSheet.create({
     gap: 6,
     flexShrink: 0,
   },
-  pillText: { fontFamily: 'Geist', fontSize: 14, fontWeight: '500' },
+  pillText: { fontFamily: 'Inter_500Medium', fontSize: 14, fontWeight: '500' },
 });

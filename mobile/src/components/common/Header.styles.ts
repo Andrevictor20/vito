@@ -25,11 +25,11 @@ export const headerStyles = StyleSheet.create({
     justifyContent: 'center',
   },
   chatHeaderLabel: {
-    fontFamily: 'Geist',
-    fontSize: 17,
-    lineHeight: 22,
-    fontWeight: '500',
-    letterSpacing: -0.34,
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 16,
+    lineHeight: 21,
+    fontWeight: '600',
+    letterSpacing: 0,
   },
   titleSlot: {
     flex: 1,
@@ -46,21 +46,21 @@ export const headerStyles = StyleSheet.create({
     justifyContent: 'center',
   },
   h1Title: {
-    fontFamily: 'Geist_500Medium',
-    fontSize: 32,
-    lineHeight: 34,
-    letterSpacing: -0.96,
+    fontFamily: 'Inter_500Medium',
+    fontSize: 28,
+    lineHeight: 33,
+    letterSpacing: -0.56,
     fontWeight: '500',
   },
   titleCenter: {
     textAlign: 'center',
   },
   subtitle: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_500Medium',
     fontSize: 14,
-    lineHeight: 19,
-    marginTop: 4,
-    fontWeight: '400',
+    lineHeight: 20,
+    marginTop: 3,
+    fontWeight: '500',
   },
   subtitleCenter: {
     textAlign: 'center',
@@ -80,10 +80,10 @@ export const headerStyles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarBtnText: {
-    fontFamily: 'Geist',
-    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 14,
     fontWeight: '600',
-    letterSpacing: -0.26,
+    letterSpacing: 0,
   },
   searchSection: {
     marginTop: 12,
@@ -100,8 +100,8 @@ export const headerStyles = StyleSheet.create({
   searchInput: {
     flex: 1,
     height: 44,
-    fontFamily: 'Geist',
-    fontSize: 15,
+    fontFamily: 'Inter_400Regular',
+    fontSize: 16,
     paddingVertical: 0,
   },
   filterTuneBtn: {

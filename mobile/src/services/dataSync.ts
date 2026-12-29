@@ -11,7 +11,8 @@ export type SyncEventType =
   | 'refresh_pending'
   | 'refresh_notifications'
   | 'refresh_finance'
-  | 'refresh_ai_providers';
+  | 'refresh_ai_providers'
+  | 'refresh_collaborations';
 
 export type EntitySyncPayload =
   | { kind: 'event'; item: Event }

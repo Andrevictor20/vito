@@ -153,7 +153,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   eyebrowText: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 10.5,
     letterSpacing: 0.6,
     textTransform: 'uppercase',
@@ -179,13 +179,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   title: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 14.5,
     fontWeight: '500',
     lineHeight: 19,
   },
   subtitle: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 12.5,
     lineHeight: 17,
     marginTop: 2,
@@ -203,7 +203,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   pillText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 11,
     fontVariant: ['tabular-nums'],
   },
@@ -224,7 +224,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   btnOutlineText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 12.5,
     fontWeight: '500',
   },
@@ -236,7 +236,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   btnFillText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 12.5,
     fontWeight: '500',
   },

@@ -2,16 +2,18 @@ import React, { useMemo, useState } from 'react';
 import {
   Platform,
   ScrollView,
-  Share,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
+import { VitoOrgControl } from '../../../components/ui/VitoOrgControl';
 import { useTheme } from '../../../context/ThemeContext';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
-import { tokens, v5Radii } from '../../../theme/tokens';
+import { tokens } from '../../../theme/tokens';
 
 export interface ArtifactsViewerItem {
   id: string;
@@ -31,7 +33,13 @@ interface ArtifactsViewerViewProps {
 function splitSlides(code: string): string[] {
   const trimmed = (code || '').trim();
   if (!trimmed) return [''];
-  const bySection = trimmed.split(/(?=<section[\s>])|(?=\n---\n)/i).map((s) => s.trim()).filter(Boolean);
+  if (/<!doctype\s+html/i.test(trimmed) || /<html[\s>]/i.test(trimmed)) {
+    return [trimmed];
+  }
+  const bySection = trimmed
+    .split(/(?=<section[\s>])|\n---\n/i)
+    .map((s) => s.replace(/^---\s*$/gm, '').trim())
+    .filter(Boolean);
   if (bySection.length > 1) return bySection;
   return [trimmed];
 }
@@ -57,9 +65,11 @@ export const ArtifactsViewerView: React.FC<ArtifactsViewerViewProps> = ({
   onAskVito,
 }) => {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const slides = useMemo(() => splitSlides(item.code), [item.code]);
   const [slideIndex, setSlideIndex] = useState(0);
   const [viewMode, setViewMode] = useState<'preview' | 'code'>('preview');
+  const [copiedCode, setCopiedCode] = useState(false);
 
   const safeIndex = Math.min(Math.max(slideIndex, 0), Math.max(slides.length - 1, 0));
   const currentSlide = slides[safeIndex] ?? '';
@@ -68,41 +78,51 @@ export const ArtifactsViewerView: React.FC<ArtifactsViewerViewProps> = ({
     [item.title, item.kind, currentSlide],
   );
 
-  const handleShare = () => {
-    if (onShareLink) {
-      onShareLink(item);
-      return;
-    }
-    void Share.share({
-      title: item.title,
-      message: item.public_url ? `${item.title}\n${item.public_url}` : item.code,
-    });
+  const handleCopyCode = async () => {
+    await Clipboard.setStringAsync(currentSlide);
+    setCopiedCode(true);
+    setTimeout(() => setCopiedCode(false), 1800);
   };
 
   return (
     <View style={styles.root}>
-      <View style={[styles.toolbar, { borderBottomColor: colors.hairline }]}>
-        <Text style={[styles.counter, { color: colors.muted }]}>
-          Slide {safeIndex + 1} de {slides.length}
-        </Text>
-        <TouchableOpacity
-          onPress={() => setViewMode((m) => (m === 'preview' ? 'code' : 'preview'))}
-          style={[styles.togglePill, { backgroundColor: colors.glassTintChip }]}
-        >
-          <Text style={[styles.toggleText, { color: colors.ink }]}>
-            {viewMode === 'preview' ? 'Ver Código' : 'Ver Preview'}
-          </Text>
-        </TouchableOpacity>
+      <View style={styles.toolbar}>
+        <VitoOrgControl<'preview' | 'code'>
+          variant="segmented"
+          value={viewMode}
+          onChange={setViewMode}
+          options={[
+            { key: 'preview', label: 'Visualizar' },
+            { key: 'code', label: 'Código' },
+          ]}
+        />
+        {slides.length > 1 ? (
+          <View style={[styles.counterPill, { backgroundColor: colors.surfaceContainerHigh }]}>
+            <Text style={[styles.counter, { color: colors.ink }]}>
+              {safeIndex + 1} / {slides.length}
+            </Text>
+          </View>
+        ) : viewMode === 'code' ? (
+          <TouchableOpacity
+            onPress={() => void handleCopyCode()}
+            style={[styles.copyChip, { backgroundColor: colors.surfaceContainerHigh }]}
+          >
+            <ProtoUiIcon name={copiedCode ? 'check' : 'content-copy'} size={14} color={colors.ink} />
+            <Text style={[styles.copyChipText, { color: colors.ink }]}>
+              {copiedCode ? 'Copiado' : 'Copiar'}
+            </Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
 
-      <View style={styles.canvas}>
+      <View style={[styles.canvas, { backgroundColor: colors.surfaceContainerLow }]}>
         {viewMode === 'preview' ? (
           Platform.OS === 'web' ? (
             React.createElement('iframe', {
               srcDoc: slideHtml,
-              title: `${item.title} — Slide ${safeIndex + 1}`,
-              sandbox: 'allow-scripts allow-forms allow-popups allow-same-origin',
-              style: { width: '100%', height: '100%', border: 'none', backgroundColor: '#fff', flex: 1 },
+              title: `${item.title} — ${safeIndex + 1}`,
+              sandbox: 'allow-scripts allow-forms allow-popups allow-same-origin allow-modals',
+              style: { width: '100%', height: '100%', border: 'none', backgroundColor: '#ffffff', flex: 1 },
             })
           ) : (
             <WebView
@@ -114,7 +134,7 @@ export const ArtifactsViewerView: React.FC<ArtifactsViewerViewProps> = ({
             />
           )
         ) : (
-          <ScrollView style={[styles.codeWrap, { backgroundColor: colors.surf }]}>
+          <ScrollView style={[styles.codeWrap, { backgroundColor: colors.surfaceContainer }]}>
             <Text style={[styles.codeText, { color: colors.ink }]} selectable>
               {currentSlide}
             </Text>
@@ -122,45 +142,48 @@ export const ArtifactsViewerView: React.FC<ArtifactsViewerViewProps> = ({
         )}
       </View>
 
-      <View style={[styles.navRow, { borderTopColor: colors.hairline }]}>
-        <TouchableOpacity
-          onPress={() => setSlideIndex((i) => Math.max(i - 1, 0))}
-          disabled={safeIndex === 0}
-          style={[styles.navBtn, { borderColor: colors.hairline, opacity: safeIndex === 0 ? 0.4 : 1 }]}
-        >
-          <ProtoUiIcon name="chevron-left" size={16} color={colors.ink} />
-          <Text style={[styles.navBtnText, { color: colors.ink }]}>Anterior</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          onPress={() => setSlideIndex((i) => Math.min(i + 1, slides.length - 1))}
-          disabled={safeIndex >= slides.length - 1}
-          style={[
-            styles.navBtn,
-            { borderColor: colors.hairline, opacity: safeIndex >= slides.length - 1 ? 0.4 : 1 },
-          ]}
-        >
-          <Text style={[styles.navBtnText, { color: colors.ink }]}>Próximo</Text>
-          <ProtoUiIcon name="chevron-right" size={16} color={colors.ink} />
-        </TouchableOpacity>
-      </View>
-
-      <View style={styles.actionsRow}>
-        <TouchableOpacity
-          onPress={handleShare}
-          style={[styles.secondaryBtn, { borderColor: colors.hairline }]}
-        >
-          <ProtoUiIcon name="share" size={15} color={colors.ink} />
-          <Text style={[styles.secondaryBtnText, { color: colors.ink }]}>Compartilhar link</Text>
-        </TouchableOpacity>
-        {onAskVito && (
-          <TouchableOpacity
-            onPress={() => onAskVito(item, safeIndex)}
-            style={[styles.primaryBtn, { backgroundColor: colors.ink }]}
-          >
-            <ProtoUiIcon name="auto-awesome" size={15} color={colors.bg} />
-            <Text style={[styles.primaryBtnText, { color: colors.bg }]}>Perguntar ao Vito</Text>
-          </TouchableOpacity>
+      <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 14), borderTopColor: colors.hairline }]}>
+        {slides.length > 1 && (
+          <View style={styles.navRow}>
+            <TouchableOpacity
+              onPress={() => setSlideIndex((i) => Math.max(i - 1, 0))}
+              disabled={safeIndex === 0}
+              style={[styles.navBtn, { backgroundColor: colors.surfaceContainerHigh, opacity: safeIndex === 0 ? 0.4 : 1 }]}
+            >
+              <ProtoUiIcon name="chevron-left" size={16} color={colors.ink} />
+              <Text style={[styles.navBtnText, { color: colors.ink }]}>Anterior</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setSlideIndex((i) => Math.min(i + 1, slides.length - 1))}
+              disabled={safeIndex >= slides.length - 1}
+              style={[styles.navBtn, { backgroundColor: colors.surfaceContainerHigh, opacity: safeIndex >= slides.length - 1 ? 0.4 : 1 }]}
+            >
+              <Text style={[styles.navBtnText, { color: colors.ink }]}>Próximo</Text>
+              <ProtoUiIcon name="chevron-right" size={16} color={colors.ink} />
+            </TouchableOpacity>
+          </View>
         )}
+
+        <View style={styles.actionsRow}>
+          {onShareLink && (
+            <TouchableOpacity
+              onPress={() => onShareLink(item)}
+              style={[styles.secondaryBtn, { backgroundColor: colors.surfaceContainerHigh }]}
+            >
+              <ProtoUiIcon name="link" size={16} color={colors.ink} />
+              <Text style={[styles.secondaryBtnText, { color: colors.ink }]}>Copiar link</Text>
+            </TouchableOpacity>
+          )}
+          {onAskVito && (
+            <TouchableOpacity
+              onPress={() => onAskVito(item, safeIndex)}
+              style={[styles.primaryBtn, { backgroundColor: colors.primary }]}
+            >
+              <ProtoUiIcon name="auto-awesome" size={15} color={colors.onPrimary} />
+              <Text style={[styles.primaryBtnText, { color: colors.onPrimary }]}>Ajustar com Vito</Text>
+            </TouchableOpacity>
+          )}
+        </View>
       </View>
     </View>
   );
@@ -173,59 +196,48 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingBottom: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 10,
+    gap: 10,
   },
-  counter: { fontFamily: tokens.typography.family.medium, fontSize: 13 },
-  togglePill: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
-  toggleText: { fontFamily: tokens.typography.family.semibold, fontSize: 12 },
-  canvas: { flex: 1, minHeight: 280 },
+  counterPill: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
+  counter: { fontFamily: tokens.typography.family.semibold, fontSize: 12.5, fontVariant: ['tabular-nums'] },
+  copyChip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999 },
+  copyChipText: { fontFamily: tokens.typography.family.semibold, fontSize: 12.5 },
+  canvas: { flex: 1, minHeight: 280, overflow: 'hidden' },
   webview: { flex: 1 },
   codeWrap: { flex: 1, padding: 14 },
-  codeText: { fontFamily: 'monospace', fontSize: 12, lineHeight: 18 },
-  navRow: {
-    flexDirection: 'row',
-    gap: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
+  codeText: { fontFamily: 'monospace', fontSize: 12.5, lineHeight: 19 },
+  bottomBar: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10, gap: 10 },
+  navRow: { flexDirection: 'row', gap: 10, paddingHorizontal: 16 },
   navBtn: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    minHeight: 40,
-    borderRadius: v5Radii.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    minHeight: 42,
+    borderRadius: 999,
   },
-  navBtnText: { fontFamily: tokens.typography.family.semibold, fontSize: 13 },
-  actionsRow: {
-    flexDirection: 'row',
-    gap: 10,
-    paddingHorizontal: 16,
-    paddingBottom: 12,
-  },
+  navBtnText: { fontFamily: tokens.typography.family.semibold, fontSize: 13.5 },
+  actionsRow: { flexDirection: 'row', gap: 10, paddingHorizontal: 16 },
   secondaryBtn: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    minHeight: 42,
+    minHeight: 44,
     borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
   },
-  secondaryBtnText: { fontFamily: tokens.typography.family.medium, fontSize: 13 },
+  secondaryBtnText: { fontFamily: tokens.typography.family.semibold, fontSize: 13.5 },
   primaryBtn: {
-    flex: 1,
+    flex: 1.2,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    minHeight: 42,
+    minHeight: 44,
     borderRadius: 999,
   },
-  primaryBtnText: { fontFamily: tokens.typography.family.semibold, fontSize: 13 },
+  primaryBtnText: { fontFamily: tokens.typography.family.semibold, fontSize: 13.5 },
 });

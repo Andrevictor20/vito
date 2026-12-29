@@ -135,8 +135,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   titleWrap: { flex: 1, minWidth: 0 },
-  title: { fontSize: 15, fontWeight: '600' },
-  sub: { fontSize: 12, marginTop: 1 },
+  title: { fontFamily: 'Inter_600SemiBold', fontSize: 15, fontWeight: '600' },
+  sub: { fontFamily: 'Inter_400Regular', fontSize: 12, marginTop: 1 },
   extBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -146,6 +146,6 @@ const styles = StyleSheet.create({
     borderRadius: 17,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  extBtnText: { fontSize: 12, fontWeight: '600' },
+  extBtnText: { fontFamily: 'Inter_600SemiBold', fontSize: 12, fontWeight: '600' },
   widgetWrap: { flex: 1 },
 });

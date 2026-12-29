@@ -221,13 +221,13 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   title: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 17,
     textAlign: 'center',
     marginBottom: 6,
   },
   message: {
-    fontFamily: 'Geist_400Regular',
+    fontFamily: 'Inter_400Regular',
     fontSize: 13.5,
     lineHeight: 19,
     textAlign: 'center',
@@ -261,7 +261,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   btnDangerText: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 14,
     color: '#FFFFFF',
   },
@@ -270,7 +270,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   btnDangerOutlineText: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 14,
   },
   btnCancel: {
@@ -278,7 +278,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   btnCancelText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 14,
   },
 });

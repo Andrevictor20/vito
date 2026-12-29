@@ -16,7 +16,7 @@ import {
 } from '../utils/headlineReel'
 import type { LoginPalette } from '../utils/loginPalette'
 
-const FONT = 27
+const FONT = 30
 const LINE = FONT * REEL_LINE_EM
 
 export function HeadlineReel({
@@ -101,8 +101,8 @@ const styles = StyleSheet.create({
   item: {
     height: LINE,
     lineHeight: LINE,
-    fontFamily: 'Geist_700Bold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: FONT,
-    letterSpacing: -0.945,
+    letterSpacing: -0.6,
   },
 })

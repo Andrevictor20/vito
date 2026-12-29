@@ -100,12 +100,12 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   title: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 14.5,
     fontWeight: '500',
   },
   subtitle: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 12.5,
     marginTop: 2,
   },
@@ -117,7 +117,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   adjustBtnText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 13,
     fontWeight: '500',
   },
@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   slotsHeader: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 12,
     marginBottom: 6,
   },
@@ -145,7 +145,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   slotChipText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 12,
     fontWeight: '500',
   },

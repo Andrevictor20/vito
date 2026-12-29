@@ -179,7 +179,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   emptyTitle: {
-    fontSize: 16,
+    fontFamily: 'Inter_400Regular', fontSize: 16,
     textAlign: 'center',
     marginBottom: 8,
   },
@@ -199,7 +199,7 @@ const styles = StyleSheet.create({
     borderRadius: 24,
   },
   emptyActionText: {
-    fontSize: 14,
+    fontFamily: 'Inter_400Regular', fontSize: 14,
   },
   vsug: {
     flexDirection: 'row',
@@ -242,7 +242,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   vsugBtnTextPrimary: {
-    fontSize: 13,
+    fontFamily: 'Inter_400Regular', fontSize: 13,
   },
   vsugBtnGhost: {
     height: 32,
@@ -253,6 +253,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   vsugBtnTextGhost: {
-    fontSize: 13,
+    fontFamily: 'Inter_400Regular', fontSize: 13,
   },
 });

@@ -90,11 +90,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   label: {
-    fontSize: 14,
+    fontFamily: 'Inter_600SemiBold', fontSize: 14,
     fontWeight: '600',
   },
   chevron: {
-    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold', fontSize: 13,
     fontWeight: '600',
   },
 });

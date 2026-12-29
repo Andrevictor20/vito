@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Modal,
   Platform,
   RefreshControl,
@@ -22,6 +21,7 @@ import { VitoArea } from '../../../components/ui/VitoArea';
 import { VitoToast } from '../../../components/ui/VitoToast';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { ActiveCollaborationsTab } from './ActiveCollaborationsTab';
+import { CollaborationActionSheet, type CollaborationMenuTarget } from './CollaborationActionSheet';
 import { ConnectionTierSheet } from './ConnectionTierSheet';
 import { CreateCollaborationSheet } from './CreateCollaborationSheet';
 import { MyLinkSheet } from './MyLinkSheet';
@@ -29,20 +29,24 @@ import { NetworkTabContent, RecentGuest } from './NetworkTabContent';
 import { ShareSpaceSheet } from './ShareSpaceSheet';
 import { SpaceDetailModal } from './SpaceDetailModal';
 import { StartNegotiationSheet } from './StartNegotiationSheet';
+import { NegotiationDetailModal } from './NegotiationDetailModal';
 import { styles } from './CollaborationsModal.styles';
 import {
   ConnectionTier,
   ConnectionView,
   Negotiation,
+  NetworkProfile,
   PublicProfile,
   Space,
   TIER_LABELS,
   approveNegotiation,
+  applySpaceOp,
   createSpace,
   declineNegotiation,
   deleteSpace,
   fetchConnections,
   fetchNegotiations,
+  fetchNetworkProfile,
   fetchSpaces,
   removeConnection,
   requestConnection,
@@ -56,11 +60,19 @@ interface CollaborationsModalProps {
   visible: boolean;
   onClose: () => void;
   onOpenLegacyArtifacts?: () => void;
+  initialSpaceId?: string | null;
+  initialOpenCreate?: boolean;
+  initialTab?: 'active' | 'network';
+  onChanged?: () => void;
 }
 
 export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
   visible,
   onClose,
+  initialSpaceId = null,
+  initialOpenCreate = false,
+  initialTab = 'active',
+  onChanged,
 }) => {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -79,6 +91,9 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
   const [sharingSpace, setSharingSpace] = useState<Space | null>(null);
   const [selectedConn, setSelectedConn] = useState<ConnectionView | null>(null);
   const [negotiatingConn, setNegotiatingConn] = useState<ConnectionView | null>(null);
+  const [openedNegId, setOpenedNegId] = useState<string | null>(null);
+  const [menuTarget, setMenuTarget] = useState<CollaborationMenuTarget>(null);
+  const [myProfile, setMyProfile] = useState<NetworkProfile | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -95,14 +110,16 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
       if (isRefresh) setRefreshing(true);
       else setLoading(true);
       try {
-        const [sp, neg, conn] = await Promise.all([
+        const [sp, neg, conn, prof] = await Promise.all([
           fetchSpaces(),
           fetchNegotiations(),
           fetchConnections(),
+          fetchNetworkProfile().catch(() => null),
         ]);
         setSpaces(sp);
         setNegotiations(neg);
         setConnections(conn);
+        if (prof) setMyProfile(prof);
       } catch (err: unknown) {
         const detail = err instanceof Error && err.message ? err.message : 'erro desconhecido';
         showToast(`Erro ao carregar colaborações: ${detail}`);
@@ -115,8 +132,12 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
   );
 
   useEffect(() => {
-    if (visible) void loadAll();
-  }, [visible, loadAll]);
+    if (!visible) return;
+    setTab(initialTab);
+    setActiveSpaceId(initialSpaceId ?? null);
+    setCreateVisible(Boolean(initialOpenCreate));
+    void loadAll();
+  }, [visible, initialTab, initialSpaceId, initialOpenCreate, loadAll]);
 
   const handleSearch = async () => {
     const q = searchQuery.trim().replace(/^@/, '');
@@ -205,27 +226,29 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
     }
   };
 
-  const handleDeleteSpace = (sp: Space) => {
-    Alert.alert('Apagar item', `Deseja apagar "${sp.title}" permanentemente?`, [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Apagar',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await deleteSpace(sp.slug);
-            showToast('Item apagado.');
-            void loadAll(true);
-          } catch (err: unknown) {
-            showToast(err instanceof Error ? err.message : 'Erro ao apagar item.');
-          }
-        },
-      },
-    ]);
+  const handleRenameSpace = async (sp: Space, newTitle: string) => {
+    try {
+      await applySpaceOp(sp.slug, { type: 'set', path: 'title', value: newTitle });
+      showToast('Nome atualizado.');
+      onChanged?.();
+      void loadAll(true);
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Erro ao renomear item.');
+    }
+  };
+
+  const handleDeleteSpace = async (sp: Space) => {
+    try {
+      await deleteSpace(sp.slug);
+      showToast('Colaboração removida.');
+      onChanged?.();
+      void loadAll(true);
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Erro ao apagar item.');
+    }
   };
 
   const activeSpaces = useMemo(() => spaces.filter((s) => s.kind !== 'custom_artifact'), [spaces]);
-  const privateArtifacts = useMemo(() => spaces.filter((s) => s.kind === 'custom_artifact'), [spaces]);
   const pendingIncoming = useMemo(() => connections.filter((c) => c.status === 'pending' && !c.initiated_by_me), [connections]);
   const pendingOutgoing = useMemo(() => connections.filter((c) => c.status === 'pending' && c.initiated_by_me), [connections]);
   const acceptedConns = useMemo(() => connections.filter((c) => c.status === 'accepted'), [connections]);
@@ -247,6 +270,14 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
   const openedSpace = useMemo(
     () => (activeSpaceId ? spaces.find((s) => s.id === activeSpaceId) ?? null : null),
     [activeSpaceId, spaces],
+  );
+  const openedNegotiation = useMemo(
+    () => (openedNegId ? negotiations.find((n) => n.id === openedNegId) ?? null : null),
+    [openedNegId, negotiations],
+  );
+  const openedNegConn = useMemo(
+    () => (openedNegotiation ? connections.find((c) => c.id === openedNegotiation.connection_id) ?? null : null),
+    [connections, openedNegotiation],
   );
 
   const topPad = Platform.OS === 'android'
@@ -283,7 +314,7 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
               style={styles.linkBtn}
               accessibilityLabel="Configurar Meu link"
             >
-              <ProtoUiIcon name="link" size={14} color={colors.ink} />
+              <ProtoUiIcon name="link" size={16} color={colors.ink} />
               <Text style={[styles.linkBtnText, { color: colors.ink }]}>Meu link</Text>
             </TouchableOpacity>
           </View>
@@ -328,15 +359,15 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
               <ActiveCollaborationsTab
                 negotiations={negotiations}
                 activeSpaces={activeSpaces}
-                privateArtifacts={privateArtifacts}
+                onOpenNegotiation={(neg) => setOpenedNegId(neg.id)}
                 onApproveNeg={(id) => void handleApproveNeg(id)}
                 onDeclineNeg={(id) => void handleDeclineNeg(id)}
+                onOpenNegMenu={(neg) => setMenuTarget({ kind: 'neg', neg })}
                 onOpenCreate={() => setCreateVisible(true)}
                 onOpenStartNeg={handleOpenStartNegFromActive}
                 onOpenSpace={(sp) => setActiveSpaceId(sp.id)}
                 onShareSpace={(sp) => setSharingSpace(sp)}
-                onCopySpaceLink={(sp) => void Clipboard.setStringAsync(buildPublicSpaceUrl(sp.slug)).then(() => showToast('Link copiado.'))}
-                onDeleteSpace={handleDeleteSpace}
+                onOpenSpaceMenu={(sp) => setMenuTarget({ kind: 'space', space: sp })}
               />
             ) : (
               <NetworkTabContent
@@ -350,23 +381,40 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
                 pendingOutgoing={pendingOutgoing}
                 acceptedConns={acceptedConns}
                 recentGuests={recentGuests}
+                myHandle={myProfile?.handle_normalized || myProfile?.handle}
                 onRespond={(id, action) => void handleRespond(id, action)}
                 onOpenConnectionSheet={(c) => setSelectedConn(c)}
                 onRemoveConn={(id) => void handleRemoveConn(id)}
                 onInviteGuest={(g) => void Share.share({ message: `Oi ${g.name}! Entra na minha Rede Vito pra marcarmos encontros mais rápido.` })}
+                onOpenMyLink={() => setMyLinkVisible(true)}
               />
             )}
           </ScrollView>
         )}
       </View>
 
-      <MyLinkSheet visible={myLinkVisible} onClose={() => setMyLinkVisible(false)} />
+      <MyLinkSheet
+        visible={myLinkVisible}
+        onClose={() => setMyLinkVisible(false)}
+        onUpdated={(p) => setMyProfile(p)}
+      />
+      <NegotiationDetailModal
+        visible={openedNegotiation !== null}
+        negotiation={openedNegotiation}
+        connection={openedNegConn}
+        onClose={() => setOpenedNegId(null)}
+        onApprove={(id) => void handleApproveNeg(id)}
+        onDecline={(id) => void handleDeclineNeg(id)}
+        onReschedule={handleOpenStartNegFromActive}
+        onOpenMyLink={() => setMyLinkVisible(true)}
+      />
       <CreateCollaborationSheet
         visible={createVisible}
         onClose={() => setCreateVisible(false)}
         onCreate={async (payload) => {
           const created = await createSpace(payload);
           showToast('Colaboração criada.');
+          onChanged?.();
           await loadAll(true);
           setActiveSpaceId(created.id);
         }}
@@ -379,6 +427,7 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
         onDelete={handleDeleteSpace}
         onUpdated={(msg) => {
           if (msg) showToast(msg);
+          onChanged?.();
           void loadAll(true);
         }}
       />
@@ -408,6 +457,24 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
           onClose={() => setNegotiatingConn(null)}
           onStart={handleStartNeg}
         />
+        <CollaborationActionSheet
+          visible={menuTarget !== null}
+          target={menuTarget}
+          onClose={() => setMenuTarget(null)}
+          onOpenSpace={(sp) => setActiveSpaceId(sp.id)}
+          onRenameSpace={handleRenameSpace}
+          onShareSpace={(sp) => setSharingSpace(sp)}
+          onCopySpaceLink={(sp) =>
+            void Clipboard.setStringAsync(buildPublicSpaceUrl(sp.slug)).then(() =>
+              showToast('Link copiado.'),
+            )
+          }
+          onDeleteSpace={handleDeleteSpace}
+          onOpenNeg={(neg) => setOpenedNegId(neg.id)}
+          onApproveNeg={(id) => void handleApproveNeg(id)}
+          onRescheduleNeg={() => handleOpenStartNegFromActive()}
+          onDeclineNeg={(id) => handleDeclineNeg(id)}
+        />
       </VitoArea>
   );
 
@@ -421,7 +488,7 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
   }
 
   return (
-    <Modal visible={visible} transparent animationType="none" statusBarTranslucent onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="none" statusBarTranslucent onRequestClose={() => { onChanged?.(); onClose(); }}>
       {content}
     </Modal>
   );

@@ -59,12 +59,12 @@ const styles = StyleSheet.create({
   },
   textCol: { flex: 1, minWidth: 0 },
   title: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 15,
     fontWeight: '500',
   },
   sub: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 12.5,
     marginTop: 2,
   },

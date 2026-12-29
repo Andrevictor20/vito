@@ -260,11 +260,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   dbNumber: {
-    fontSize: 17,
+    fontFamily: 'Inter_400Regular', fontSize: 17,
     lineHeight: 18,
   },
   dbMonth: {
-    fontSize: 10,
+    fontFamily: 'Inter_400Regular', fontSize: 10,
     letterSpacing: 0.5,
     marginTop: 2,
   },
@@ -272,7 +272,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   title: {
-    fontSize: 15,
+    fontFamily: 'Inter_400Regular', fontSize: 15,
     marginBottom: 2,
   },
   meta: {
@@ -296,7 +296,7 @@ const styles = StyleSheet.create({
     marginVertical: 4,
   },
   quoteText: {
-    fontSize: 13.5,
+    fontFamily: 'Inter_400Regular', fontSize: 13.5,
     fontStyle: 'italic',
   },
   actionRow: {
@@ -312,6 +312,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   actionButtonText: {
-    fontSize: 13.5,
+    fontFamily: 'Inter_400Regular', fontSize: 13.5,
   },
 });

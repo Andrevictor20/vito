@@ -157,11 +157,11 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   stepText: {
-    fontSize: 12,
+    fontFamily: 'Inter_600SemiBold', fontSize: 12,
     fontWeight: '600',
   },
   labelText: {
-    fontSize: 14,
+    fontFamily: 'Inter_500Medium', fontSize: 14,
     fontWeight: '500',
   },
   wavyWrap: {

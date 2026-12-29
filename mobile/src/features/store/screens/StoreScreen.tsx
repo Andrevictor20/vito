@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Alert,
   Linking,
   SafeAreaView,
   ScrollView,
@@ -8,6 +9,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import * as Updates from 'expo-updates';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { SubScreenHeader } from '../../../components/common/Header';
 import { useTheme } from '../../../context/ThemeContext';
@@ -41,9 +43,9 @@ import appJson from '../../../../app.json';
 const PAGE_HEADERS: Record<StorePage, [string, string]> = {
   pro: ['Planos do Vito', 'Escolha o plano ideal'],
   priv: ['Privacidade e dados', 'Você no controle'],
-  notif: ['Notificações', 'Escolha o que o Vito envia'],
-  help: ['Ajuda e suporte', 'Respondemos em até 1 dia útil'],
-  about: ['Sobre o Vito', 'Versão e informações legais'],
+  notif: ['Notificações', 'O que o Vito pode te avisar'],
+  help: ['Ajuda', 'Guias rápidos e suporte'],
+  about: ['Sobre e termos', 'Versão, termos de uso e privacidade'],
 };
 
 export const StoreScreen: React.FC = () => {
@@ -68,7 +70,29 @@ export const StoreScreen: React.FC = () => {
   const [activeSheet, setActiveSheet] = useState<StoreActiveSheet>(null);
   const [exportDone, setExportDone] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [toast, setToast] = useState('');
+
+  const handleCheckUpdate = async () => {
+    setCheckingUpdate(true);
+    try {
+      if (!Updates.isEnabled) {
+        Alert.alert('Atualizações OTA', 'Ativo apenas em builds standalone.');
+        return;
+      }
+      const res = await Updates.checkForUpdateAsync();
+      if (res.isAvailable) {
+        await Updates.fetchUpdateAsync();
+        await Updates.reloadAsync();
+      } else {
+        showToast('Você já está na versão mais recente.');
+      }
+    } catch {
+      showToast('Não foi possível verificar atualizações agora.');
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -264,7 +288,12 @@ export const StoreScreen: React.FC = () => {
           />
         )}
         {page === 'about' && (
-          <StoreAboutView appVersion={appVersion} onOpenDoc={(d) => setActiveSheet(d)} />
+          <StoreAboutView
+            appVersion={appVersion}
+            onOpenDoc={(d) => setActiveSheet(d)}
+            checkingUpdate={checkingUpdate}
+            onCheckUpdate={() => void handleCheckUpdate()}
+          />
         )}
       </ScrollView>
 
@@ -335,5 +364,5 @@ const styles = StyleSheet.create({
   safe: { flex: 1, position: 'relative' },
   content: { padding: 20, paddingBottom: 60 },
   toast: { position: 'absolute', bottom: 24, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 999 },
-  toastText: { fontSize: 13, fontWeight: '600' },
+  toastText: { fontFamily: 'Inter_600SemiBold', fontSize: 13, fontWeight: '600' },
 });

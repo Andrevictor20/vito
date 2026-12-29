@@ -185,7 +185,7 @@ const styles = StyleSheet.create({
   backBtn: { padding: 4, marginLeft: -4 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   titleBlock: { paddingHorizontal: 16, paddingTop: 8, gap: 6 },
-  title: { fontFamily: 'Geist_600SemiBold', fontSize: 22, fontWeight: '600' },
+  title: { fontFamily: 'Inter_600SemiBold', fontSize: 22, fontWeight: '600' },
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -196,7 +196,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   statusDot: { width: 6, height: 6, borderRadius: 3 },
-  statusText: { fontFamily: 'Geist_500Medium', fontSize: 12, fontWeight: '500' },
+  statusText: { fontFamily: 'Inter_500Medium', fontSize: 12, fontWeight: '500' },
   segmentWrap: {
     marginHorizontal: 16,
     marginVertical: 14,
@@ -213,7 +213,7 @@ const styles = StyleSheet.create({
     paddingRight: 6,
     paddingVertical: 6,
   },
-  bottomPlaceholder: { fontFamily: 'Geist', fontSize: 14 },
+  bottomPlaceholder: { fontFamily: 'Inter_400Regular', fontSize: 14 },
   micBadge: {
     width: 34,
     height: 34,

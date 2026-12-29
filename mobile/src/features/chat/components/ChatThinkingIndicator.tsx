@@ -46,7 +46,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   phraseText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 13.5,
     fontWeight: '500',
     letterSpacing: 0.15,

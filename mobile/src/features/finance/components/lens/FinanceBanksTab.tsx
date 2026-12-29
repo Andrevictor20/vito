@@ -1,0 +1,209 @@
+import React, { useMemo } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { VitoEmptyState, VitoMorphLoading, VitoSplitButton } from '../../../../components/ui';
+import { useTheme } from '../../../../context/ThemeContext';
+import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
+import type { FinanceAccount, FinanceConnection } from '../../types/finance';
+import {
+  isGenericPluggyName,
+  normalizeInstitutionName,
+  resolveConnectionInstitutionName,
+} from '../../utils/bankBrands';
+import { formatRelativeSync } from '../../utils/financeProtoFormat';
+import { FinanceBankBadge } from '../shared/FinanceSemanticIcons';
+import { FinancePluggyBanner, FinanceStatusPill } from './FinanceProtoPrimitives';
+
+export interface LensBankRowItem {
+  id: string;
+  institutionName: string;
+  statusLabel: 'Conectado' | 'Revisar';
+  syncLabel: string;
+  consentLabel: string;
+  foundSummary: string;
+  tone: 'green' | 'amber';
+}
+
+export interface FinanceBanksTabProps {
+  connections: FinanceConnection[];
+  accounts: FinanceAccount[];
+  syncLabel: string;
+  isSyncing: boolean;
+  onRefresh: () => void;
+  onSelectBank: (bank: LensBankRowItem) => void;
+  onConnectBank: () => void;
+  onOpenSplitMenu: () => void;
+}
+
+export const FinanceBanksTab: React.FC<FinanceBanksTabProps> = ({
+  connections,
+  accounts,
+  syncLabel,
+  isSyncing,
+  onRefresh,
+  onSelectBank,
+  onConnectBank,
+  onOpenSplitMenu,
+}) => {
+  const { colors } = useTheme();
+
+  const bankRows = useMemo<LensBankRowItem[]>(() => {
+    const accountsByConnId = new Map<string, FinanceAccount[]>();
+    const accountsByNormInst = new Map<string, FinanceAccount[]>();
+    for (const acc of accounts) {
+      if (acc.connection_id) {
+        const bucket = accountsByConnId.get(acc.connection_id) || [];
+        bucket.push(acc);
+        accountsByConnId.set(acc.connection_id, bucket);
+      }
+      const normKey = normalizeInstitutionName(acc.institution_name || acc.name) || 'Banco conectado';
+      const instBucket = accountsByNormInst.get(normKey) || [];
+      instBucket.push(acc);
+      accountsByNormInst.set(normKey, instBucket);
+    }
+
+    const summarizeAccounts = (matching: FinanceAccount[]): string => {
+      if (matching.length === 0) return 'Conta sincronizada';
+      const checkingCount = matching.filter((a) => a.account_type !== 'CREDIT').length;
+      const cardCount = matching.filter((a) => a.account_type === 'CREDIT').length;
+      const parts: string[] = [];
+      if (checkingCount > 0) parts.push(checkingCount === 1 ? 'Conta' : `${checkingCount} contas`);
+      if (cardCount > 0) parts.push(cardCount === 1 ? 'cartão' : `${cardCount} cartões`);
+      return parts.join(' e ') || `${matching.length} conta(s)`;
+    };
+
+    if (connections.length > 0) {
+      const matchedAccountIds = new Set<string>();
+      for (const conn of connections) {
+        const byId = accountsByConnId.get(conn.id) || [];
+        if (byId.length > 0) {
+          byId.forEach((a) => matchedAccountIds.add(a.id));
+        } else if (!isGenericPluggyName(conn.institution_name)) {
+          const normConn = normalizeInstitutionName(conn.institution_name);
+          const byInst = accountsByNormInst.get(normConn) || [];
+          byInst.forEach((a) => matchedAccountIds.add(a.id));
+        }
+      }
+      const unmatchedAccounts = accounts.filter((a) => !matchedAccountIds.has(a.id));
+
+      return connections.map((conn) => {
+        const direct = accountsByConnId.get(conn.id) || [];
+        const normConn = normalizeInstitutionName(conn.institution_name);
+        const byInst = !isGenericPluggyName(conn.institution_name)
+          ? accountsByNormInst.get(normConn) || []
+          : [];
+        const matching = direct.length > 0
+          ? direct
+          : byInst.length > 0
+            ? byInst
+            : isGenericPluggyName(conn.institution_name)
+              ? unmatchedAccounts
+              : [];
+
+        const name = resolveConnectionInstitutionName(conn.institution_name, matching);
+        const needsReview =
+          conn.status === 'LOGIN_ERROR' ||
+          conn.status === 'OUTDATED' ||
+          conn.status === 'WAITING_USER_INPUT';
+        const consent = conn.consent_expires_at
+          ? `Válido até ${new Date(conn.consent_expires_at).toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' })}`
+          : 'Ativo via Open Finance';
+        const lastSync = formatRelativeSync(
+          conn.last_bank_refresh_at || conn.pluggy_last_updated_at || conn.last_sync_at,
+        );
+        return {
+          id: conn.id,
+          institutionName: name,
+          statusLabel: needsReview ? 'Revisar' : 'Conectado',
+          syncLabel: needsReview ? `Requer atenção · ${lastSync}` : `Sincronizado ${lastSync}`,
+          consentLabel: consent,
+          foundSummary: summarizeAccounts(matching),
+          tone: needsReview ? 'amber' : 'green',
+        };
+      });
+    }
+
+    return Array.from(accountsByNormInst.entries()).map(([instName, group]) => ({
+      id: instName,
+      institutionName: instName,
+      statusLabel: 'Conectado',
+      syncLabel: `Sincronizado ${formatRelativeSync(group[0]?.updated_at)}`,
+      consentLabel: 'Ativo via Open Finance',
+      foundSummary: summarizeAccounts(group),
+      tone: 'green',
+    }));
+  }, [connections, accounts]);
+
+  return (
+    <View style={styles.section}>
+      {isSyncing ? (
+        <View style={styles.syncWrap}>
+          <VitoMorphLoading size={34} label="Sincronizando bancos..." />
+        </View>
+      ) : null}
+
+      <FinancePluggyBanner syncText={syncLabel} isSyncing={isSyncing} onSync={onRefresh} />
+
+      {bankRows.length === 0 ? (
+        <VitoEmptyState
+          title="Nenhum banco conectado ainda"
+          subtitle="Conecte um banco via Pluggy Open Finance para acompanhar saldos, faturas e lançamentos em modo somente leitura."
+          actionLabel="Conectar banco"
+          onAction={onConnectBank}
+        />
+      ) : (
+        <View>
+          {bankRows.map((bank) => (
+            <Pressable
+              key={bank.id}
+              onPress={() => onSelectBank(bank)}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.row,
+                { borderBottomColor: colors.hairline, opacity: pressed ? 0.72 : 1 },
+              ]}
+            >
+              <FinanceBankBadge institutionName={bank.institutionName} size={42} rounded />
+              <View style={styles.flexOne}>
+                <Text style={[styles.rowTitle, { color: colors.ink }]} numberOfLines={1}>
+                  {bank.institutionName}
+                </Text>
+                <Text style={[styles.rowSub, { color: colors.muted }]} numberOfLines={1}>
+                  {`${bank.syncLabel} · ${bank.foundSummary}`}
+                </Text>
+              </View>
+              <FinanceStatusPill label={bank.statusLabel} tone={bank.tone} />
+              <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
+            </Pressable>
+          ))}
+        </View>
+      )}
+
+      <View style={styles.splitWrap}>
+        <VitoSplitButton
+          label="+ Conectar banco"
+          onPress={onConnectBank}
+          onPressMenu={onOpenSplitMenu}
+        />
+      </View>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  section: { gap: 12 },
+  flexOne: { flex: 1, minWidth: 0 },
+  syncWrap: { paddingVertical: 8, alignItems: 'center' },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 62,
+    paddingVertical: 11,
+    paddingHorizontal: 2,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  tile: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  rowTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 16, fontWeight: '600' },
+  rowSub: { fontFamily: 'Inter_400Regular', fontSize: 13.5, lineHeight: 19, marginTop: 1 },
+  splitWrap: { marginTop: 6 },
+});

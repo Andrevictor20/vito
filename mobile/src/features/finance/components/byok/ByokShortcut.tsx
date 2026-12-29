@@ -68,15 +68,6 @@ export const ByokShortcut: React.FC<{ setup: Setup }> = ({ setup: s }) => {
       </View>
 
       <ErrorText message={s.error} />
-
-      <View style={styles.links}>
-        <TouchableOpacity onPress={s.changeKeys} style={styles.link} accessibilityRole="button">
-          <Text style={[styles.linkText, { color: colors.muted }]}>Trocar chaves</Text>
-        </TouchableOpacity>
-        <TouchableOpacity onPress={s.showTutorial} style={styles.link} accessibilityRole="button">
-          <Text style={[styles.linkText, { color: colors.muted }]}>Ver tutorial</Text>
-        </TouchableOpacity>
-      </View>
     </View>
   );
 };
@@ -85,11 +76,11 @@ const styles = StyleSheet.create({
   heading: {
     fontSize: 28,
     lineHeight: 33,
-    fontFamily: tokens.typography.family.montserratBold,
+    fontFamily: 'Inter_500Medium',
     letterSpacing: -0.6,
-    marginTop: 18,
+    marginTop: 10,
   },
-  sub: { fontSize: 15, lineHeight: 22, marginTop: 8 },
+  sub: { fontFamily: 'Inter_400Regular', fontSize: 15, lineHeight: 22, marginTop: 8 },
   cards: { marginTop: 22, gap: 10 },
   card: {
     borderWidth: StyleSheet.hairlineWidth,
@@ -97,15 +88,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    padding: 14,
+    padding: 16,
   },
-  chip: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  chip: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
   cardBody: { flex: 1, minWidth: 0 },
-  cardTitle: { fontSize: 15.5, fontWeight: '600' },
-  cardMeta: { fontSize: 12.5, marginTop: 2 },
+  cardTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 15.5, fontWeight: '600' },
+  cardMeta: { fontFamily: 'Inter_400Regular', fontSize: 13, marginTop: 2 },
   kmeta: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 18 },
-  kmetaText: { fontSize: 13 },
-  links: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 16 },
-  link: { height: 40, justifyContent: 'center' },
-  linkText: { fontSize: 14, fontWeight: '600' },
+  kmetaText: { fontFamily: 'Inter_500Medium', fontSize: 13 },
 });

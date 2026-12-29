@@ -174,6 +174,6 @@ const styles = StyleSheet.create({
   avatarWrapper: { width: 44, height: 44, position: 'relative', flexShrink: 0 },
   avatarImage: { width: 44, height: 44, borderRadius: 22 },
   avatarFallback: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  avatarInitials: { fontFamily: 'Geist_600SemiBold', fontSize: 16, fontWeight: '600' },
+  avatarInitials: { fontFamily: 'Inter_600SemiBold', fontSize: 16, fontWeight: '600' },
   appBadge: { position: 'absolute', bottom: -2, right: -2, width: 18, height: 18, borderRadius: 9, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
 });

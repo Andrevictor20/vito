@@ -7,15 +7,13 @@ import {
   type ViewStyle,
 } from 'react-native'
 import Animated from 'react-native-reanimated'
-import { LinearGradient } from 'expo-linear-gradient'
+import { ProtoUiIcon } from '../../../icons/ProtoUiIcons'
+import { withHexAlpha } from '../../finance/utils/financeHelpers'
 import type { LoginPalette } from '../utils/loginPalette'
-import { Bar, CountUpText, EnterItem, Floaty, MiniSwitch, usePulse } from './onboardingArtParts'
+import { Bar, CountUpText, EnterItem, MiniSwitch, TypingDots, usePulse } from './onboardingArtParts'
 import {
   ONBOARDING_COUNT_UP_MS,
   ONBOARDING_FIN_TARGET,
-  ONBOARDING_FLOAT_MS,
-  ONBOARDING_GLOW_FLOAT_MS,
-  ONBOARDING_IN_DELAYS,
 } from '../utils/onboardingMotion'
 
 export interface OnboardingSlideArtProps {
@@ -26,7 +24,7 @@ export interface OnboardingSlideArtProps {
 }
 
 /**
- * Artes animadas dos 5 slides do Onboarding em paridade com o protótipo canônico e DS v6 flat hairline.
+ * Artes vivas das 5 cenas do Onboarding em paridade 1:1 com o protótipo Vito reorganizado (.ob-s0..ob-s4).
  */
 export const OnboardingSlideArt: React.FC<OnboardingSlideArtProps> = ({
   slideIndex,
@@ -35,76 +33,122 @@ export const OnboardingSlideArt: React.FC<OnboardingSlideArtProps> = ({
   palette,
 }) => {
   const pulse = usePulse(active, reduceMotion)
-  const E = (i: number) => ({ active, reduceMotion, delay: ONBOARDING_IN_DELAYS[i] })
+  const delays = [60, 200, 300]
 
   if (slideIndex === 0) {
-    const pill = (label: string, pos: ViewStyle, phase: number) => (
-      <Floaty
-        key={label}
-        active={active}
-        reduceMotion={reduceMotion}
-        ms={ONBOARDING_FLOAT_MS}
-        phase={phase}
-        fade
-        style={[styles.pillFloat, pos]}
-      >
-        <View style={[styles.pill, { backgroundColor: palette.bg, borderColor: palette.line }]}>
-          <Text style={[styles.pillText, { color: palette.ink }]}>{label}</Text>
-        </View>
-      </Floaty>
-    )
     return (
-      <View style={styles.artWrap}>
-        <Floaty active={active} reduceMotion={reduceMotion} ms={ONBOARDING_GLOW_FLOAT_MS} style={styles.glowOrb}>
-          <LinearGradient
-            colors={[palette.blue, palette.purple, 'transparent']}
-            locations={[0, 0.5, 1]}
-            start={{ x: 0.2, y: 0.15 }}
-            end={{ x: 0.85, y: 0.9 }}
-            style={{ width: 250, height: 250, borderRadius: 125, opacity: 0.22 }}
-          />
-        </Floaty>
-        <EnterItem {...E(0)} style={styles.convCardWrap}>
-          <View style={[styles.convBubbleUser, { backgroundColor: palette.surf }]}>
-            <Text style={[styles.convText, { color: palette.ink }]}>
-              “Marca reunião sexta às 9h e me lembra do boleto”
+      <View style={styles.sceneBox}>
+        <EnterItem active={active} reduceMotion={reduceMotion} delay={delays[0]} style={styles.s0BubblePos}>
+          <View
+            style={[
+              styles.obBubble,
+              {
+                backgroundColor: palette.surf,
+                borderColor: palette.line,
+                transform: [{ rotate: '1.5deg' }],
+              },
+            ]}
+          >
+            <Text style={[styles.obBubbleText, { color: palette.ink }]}>
+              Me lembra de pagar o boleto sexta e resume meus e-mails
             </Text>
           </View>
         </EnterItem>
-        {pill('Plano', styles.pillLeft, 0)}
-        {pill('Lembrete', styles.pillRight, 1.3 / 4)}
-        {pill('Pronto, organizado', styles.pillBottom, 2.4 / 4)}
+
+        <EnterItem active={active} reduceMotion={reduceMotion} delay={delays[2]} style={styles.s0CardPos}>
+          <View
+            style={[
+              styles.obCard,
+              {
+                backgroundColor: palette.bg,
+                borderColor: palette.line,
+                transform: [{ rotate: '-1deg' }],
+              },
+            ]}
+          >
+            <View style={styles.obRow}>
+              <View style={[styles.tile, { backgroundColor: palette.purpleBg }]}>
+                <ProtoUiIcon name="auto-awesome" size={20} color={palette.purple} />
+              </View>
+              <View style={styles.grow}>
+                <Text style={[styles.rowTitle, { color: palette.ink }]} numberOfLines={1}>
+                  Pronto, organizado
+                </Text>
+                <Text style={[styles.rowSub, { color: palette.muted }]} numberOfLines={1}>
+                  Lembrete criado · resumo a caminho
+                </Text>
+              </View>
+              <TypingDots active={active} reduceMotion={reduceMotion} color={palette.purple} />
+            </View>
+          </View>
+        </EnterItem>
       </View>
     )
   }
 
   if (slideIndex === 1) {
+    const rows = [
+      { title: 'Reunião com a equipe', sub: 'Hoje · 10h', done: true },
+      { title: 'Pagar o boleto', sub: 'Sexta · 9h · prioridade alta', done: true },
+      { title: 'Treino', sub: 'Hoje · 18h', done: false },
+    ]
     return (
-      <View style={styles.stack}>
-        <EnterItem {...E(0)}>
-          <View style={[styles.eventCard, { backgroundColor: palette.blueBg, borderLeftColor: palette.blue }]}>
-            <Text style={[styles.evTime, { color: palette.muted }]}>HOJE · 10H</Text>
-            <Text style={[styles.evTitle, { color: palette.ink }]}>Reunião com a equipe</Text>
-            <Text style={[styles.evMeta, { color: palette.muted }]}>Agenda organizada</Text>
+      <View style={styles.sceneBox}>
+        <EnterItem active={active} reduceMotion={reduceMotion} delay={delays[0]} style={styles.s1ChipPos}>
+          <View
+            style={[
+              styles.obChip,
+              {
+                backgroundColor: palette.bg,
+                borderColor: palette.line,
+                transform: [{ rotate: '-2deg' }],
+              },
+            ]}
+          >
+            <ProtoUiIcon name="calendar-today" size={16} color={palette.blue} />
+            <Text style={[styles.chipText, { color: palette.ink }]}>Sexta · 3 planos</Text>
           </View>
         </EnterItem>
-        <EnterItem {...E(1)}>
-          <View style={[styles.eventCard, { backgroundColor: palette.orangeBg, borderLeftColor: palette.orange }]}>
-            <Text style={[styles.evTime, { color: palette.muted }]}>SEXTA · 9H · PRIORIDADE ALTA</Text>
-            <Text style={[styles.evTitle, { color: palette.ink }]}>Pagar o boleto</Text>
-            <Text style={[styles.evMeta, { color: palette.muted }]}>Lembrete confirmado</Text>
-          </View>
-        </EnterItem>
-        <EnterItem {...E(2)}>
-          <View style={[styles.eventCard, { backgroundColor: palette.greenBg, borderLeftColor: palette.acc }]}>
-            <Text style={[styles.evTime, { color: palette.muted }]}>HOJE · 18H</Text>
-            <Text style={[styles.evTitle, { color: palette.ink }]}>Treino</Text>
-            <Text style={[styles.evMeta, { color: palette.muted }]}>Horário reservado</Text>
-          </View>
-        </EnterItem>
-        <EnterItem {...E(3)} style={styles.sayWrap}>
-          <View style={[styles.sayBubble, { backgroundColor: palette.ink }]}>
-            <Text style={[styles.sayText, { color: palette.bg }]}>Pronto, organizado para hoje</Text>
+
+        <EnterItem active={active} reduceMotion={reduceMotion} delay={delays[1]} style={styles.s1CardPos}>
+          <View
+            style={[
+              styles.obCard,
+              {
+                backgroundColor: palette.bg,
+                borderColor: palette.line,
+                transform: [{ rotate: '-1.2deg' }],
+              },
+            ]}
+          >
+            {rows.map((r, i) => (
+              <View
+                key={r.title}
+                style={[
+                  styles.obRow,
+                  i > 0 && { marginTop: 11, paddingTop: 11, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.hairline },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.obCheck,
+                    r.done
+                      ? { backgroundColor: palette.acc, borderColor: palette.acc }
+                      : { borderColor: palette.muted, backgroundColor: 'transparent' },
+                  ]}
+                >
+                  {r.done ? <ProtoUiIcon name="check" size={15} color={palette.bg} /> : null}
+                </View>
+                <View style={styles.grow}>
+                  <Text style={[styles.rowTitle, { color: palette.ink }]} numberOfLines={1}>
+                    {r.title}
+                  </Text>
+                  <Text style={[styles.rowSub, { color: palette.muted }]} numberOfLines={1}>
+                    {r.sub}
+                  </Text>
+                </View>
+              </View>
+            ))}
           </View>
         </EnterItem>
       </View>
@@ -112,78 +156,158 @@ export const OnboardingSlideArt: React.FC<OnboardingSlideArtProps> = ({
   }
 
   if (slideIndex === 2) {
-    const routines = [
-      { title: 'Resumo da manhã', sub: 'Todo dia · 7h30', color: palette.orange, bg: palette.orangeBg, on: true },
-      { title: 'Monitor de preços', sub: 'Menor preço R$ 3.289,90', color: palette.acc, bg: palette.greenBg, on: true },
-      { title: 'Fatura chegando', sub: 'Avisa 3 dias antes', color: palette.blue, bg: palette.blueBg, on: false },
-    ]
     return (
-      <View style={styles.stack}>
-        <EnterItem {...E(0)}>
-          <View style={[styles.ringHeader, styles.flatCard, { backgroundColor: palette.bg, borderColor: palette.line }]}>
-            <View style={[styles.ringOuter, { borderColor: palette.line }]}>
-              <View style={[styles.ringArc, { borderTopColor: palette.acc, borderRightColor: palette.acc }]} />
-              <Text style={[styles.ringCount, { color: palette.ink }]}>2/4</Text>
+      <View style={styles.sceneBox}>
+        <EnterItem active={active} reduceMotion={reduceMotion} delay={80} style={styles.s2CardPos}>
+          <View
+            style={[
+              styles.obCard,
+              {
+                backgroundColor: palette.bg,
+                borderColor: palette.line,
+                transform: [{ rotate: '1.2deg' }],
+              },
+            ]}
+          >
+            <View style={styles.obRow}>
+              <View style={[styles.tile, { backgroundColor: palette.finBg }]}>
+                <ProtoUiIcon name="schedule" size={20} color={palette.fin} />
+              </View>
+              <View style={styles.grow}>
+                <Text style={[styles.rowTitle, { color: palette.ink }]} numberOfLines={1}>
+                  Resumo da manhã
+                </Text>
+                <Text style={[styles.rowSub, { color: palette.muted }]} numberOfLines={1}>
+                  Todo dia · 7h30
+                </Text>
+              </View>
+              <MiniSwitch on onColor={palette.ink} offColor={palette.line} thumbColor={palette.bg} />
             </View>
-            <View style={styles.botBody}>
-              <Text style={[styles.botTitle, { color: palette.ink }]}>Rotinas de hoje</Text>
-              <Text style={[styles.botSub, { color: palette.muted }]}>2 ativas vigiando agora</Text>
+
+            <View
+              style={[
+                styles.obRow,
+                { marginTop: 11, paddingTop: 11, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.hairline },
+              ]}
+            >
+              <View style={[styles.tile, { backgroundColor: palette.greenBg }]}>
+                <ProtoUiIcon name="trending-up" size={20} color={palette.acc} />
+              </View>
+              <View style={styles.grow}>
+                <Text style={[styles.rowTitle, { color: palette.ink }]} numberOfLines={1}>
+                  Monitor de preços
+                </Text>
+                <Text style={[styles.rowSub, { color: palette.muted }]} numberOfLines={1}>
+                  Menor preço R$ 3.289,90
+                </Text>
+              </View>
+              <MiniSwitch on onColor={palette.ink} offColor={palette.line} thumbColor={palette.bg} />
             </View>
           </View>
         </EnterItem>
-        {routines.map((r, i) => (
-          <EnterItem key={r.title} {...E(i + 1)}>
-            <View style={[styles.botRow, styles.flatCard, { backgroundColor: palette.bg, borderColor: palette.line }]}>
-              <View style={[styles.botIconBox, { backgroundColor: r.bg }]}>
-                <Animated.View style={[styles.botDot, { backgroundColor: r.color }, pulse]} />
+
+        <EnterItem active={active} reduceMotion={reduceMotion} delay={260} style={styles.s2Card2Pos}>
+          <View
+            style={[
+              styles.obCardCompact,
+              {
+                backgroundColor: palette.bg,
+                borderColor: palette.line,
+                transform: [{ rotate: '-1.5deg' }],
+              },
+            ]}
+          >
+            <View style={styles.obRow}>
+              <View style={[styles.obRing, { borderColor: palette.line }]}>
+                <View style={[styles.obRingArc, { borderTopColor: palette.acc, borderRightColor: palette.acc }]} />
+                <Text style={[styles.obRingText, { color: palette.ink }]}>2/4</Text>
               </View>
-              <View style={styles.botBody}>
-                <Text style={[styles.botTitle, { color: palette.ink }]} numberOfLines={1}>{r.title}</Text>
-                <Text style={[styles.botSub, { color: palette.muted }]} numberOfLines={1}>{r.sub}</Text>
+              <View style={styles.grow}>
+                <Text style={[styles.rowTitle, { color: palette.ink }]} numberOfLines={1}>
+                  Rotinas de hoje
+                </Text>
+                <Text style={[styles.rowSub, { color: palette.muted }]} numberOfLines={1}>
+                  2 de 4 feitas · sem esforço
+                </Text>
               </View>
-              <MiniSwitch on={r.on} onColor={palette.acc} offColor={palette.line} />
             </View>
-          </EnterItem>
-        ))}
+          </View>
+        </EnterItem>
       </View>
     )
   }
 
   if (slideIndex === 3) {
     const bars = [
-      { label: 'S', pct: 38, color: palette.blue },
-      { label: 'T', pct: 62, color: palette.purple },
-      { label: 'Q', pct: 44, color: palette.acc },
-      { label: 'Q', pct: 86, color: palette.orange },
-      { label: 'S', pct: 58, color: palette.blue },
-      { label: 'S', pct: 72, color: palette.purple },
-      { label: 'D', pct: 40, color: palette.acc },
+      { pct: 34, hot: false },
+      { pct: 52, hot: false },
+      { pct: 26, hot: false },
+      { pct: 68, hot: false },
+      { pct: 100, hot: true },
+      { pct: 44, hot: false },
+      { pct: 20, hot: false },
     ]
+    const softGreen = withHexAlpha(palette.acc, 0.45)
+
     return (
-      <View style={styles.finWrap}>
-        <EnterItem {...E(0)}>
-          <View style={[styles.finCard, styles.flatCard, { backgroundColor: palette.bg, borderColor: palette.line }]}>
-            <Text style={[styles.finLabel, { color: palette.muted }]}>Saldo livre do mês</Text>
-            <CountUpText
-              active={active}
-              reduceMotion={reduceMotion}
-              target={ONBOARDING_FIN_TARGET}
-              durationMs={ONBOARDING_COUNT_UP_MS}
-              style={[styles.finBal, { color: palette.ink }]}
-            />
-            <View style={styles.barsRow}>
+      <View style={styles.sceneBox}>
+        <EnterItem active={active} reduceMotion={reduceMotion} delay={60} style={styles.s3ChipPos}>
+          <View
+            style={[
+              styles.obChip,
+              {
+                backgroundColor: palette.bg,
+                borderColor: palette.line,
+                transform: [{ rotate: '-2deg' }],
+              },
+            ]}
+          >
+            <ProtoUiIcon name="credit-card" size={16} color={palette.ink} />
+            <Text style={[styles.chipText, { color: palette.ink }]}>Fatura fecha amanhã</Text>
+          </View>
+        </EnterItem>
+
+        <EnterItem active={active} reduceMotion={reduceMotion} delay={200} style={styles.s3CardPos}>
+          <View
+            style={[
+              styles.obCard,
+              {
+                backgroundColor: palette.bg,
+                borderColor: palette.line,
+                transform: [{ rotate: '-1deg' }],
+              },
+            ]}
+          >
+            <View style={styles.obRow}>
+              <View style={styles.grow}>
+                <Text style={[styles.rowSub, { color: palette.muted, marginTop: 0 }]}>Saldo livre estimado</Text>
+                <CountUpText
+                  active={active}
+                  reduceMotion={reduceMotion}
+                  target={ONBOARDING_FIN_TARGET}
+                  durationMs={ONBOARDING_COUNT_UP_MS}
+                  style={[styles.obNum, { color: palette.ink }]}
+                />
+                <Text style={[styles.rowSub, { color: palette.muted }]}>Depois das contas do mês</Text>
+              </View>
+              <View style={[styles.tile, { backgroundColor: palette.greenBg }]}>
+                <ProtoUiIcon name="wallet" size={20} color={palette.acc} />
+              </View>
+            </View>
+
+            <View style={styles.obBarsRow}>
               {bars.map((b, idx) => (
-                <View key={`${b.label}-${idx}`} style={styles.barCol}>
-                  <View style={styles.barTrack}>
-                    <Bar active={active} reduceMotion={reduceMotion} idx={idx} pct={b.pct} color={b.color} />
-                  </View>
-                  <Text style={[styles.evMeta, { color: palette.muted, marginTop: 0 }]}>{b.label}</Text>
+                <View key={idx} style={styles.obBarSlot}>
+                  <Bar
+                    active={active}
+                    reduceMotion={reduceMotion}
+                    idx={idx}
+                    pct={b.pct}
+                    maxHeight={46}
+                    color={b.hot ? palette.acc : softGreen}
+                  />
                 </View>
               ))}
-            </View>
-            <View style={styles.bankRow}>
-              <Animated.View style={[styles.bankDot, { backgroundColor: palette.acc }, pulse]} />
-              <Text style={[styles.bankText, { color: palette.ink }]}>Categorias e faturas atualizadas sem susto</Text>
             </View>
           </View>
         </EnterItem>
@@ -191,45 +315,79 @@ export const OnboardingSlideArt: React.FC<OnboardingSlideArtProps> = ({
     )
   }
 
-  const avatars = [
-    { initials: 'MC', bg: palette.blueBg, color: palette.blue },
-    { initials: 'DR', bg: palette.purpleBg, color: palette.purple },
-    { initials: 'PN', bg: palette.greenBg, color: palette.acc },
-  ]
+  const avatars = ['MC', 'DR', 'PN']
+  const softPink = withHexAlpha(palette.purple, 0.36)
 
   return (
-    <View style={styles.stack}>
-      <EnterItem {...E(0)}>
-        <View style={[styles.finCard, styles.flatCard, { backgroundColor: palette.bg, borderColor: palette.line }]}>
-          <Text style={[styles.botTitle, { color: palette.ink }]}>Votação: destino do feriado</Text>
-          <Text style={[styles.botSub, { color: palette.muted, marginBottom: 12 }]}>
-            Praia ou serra? Quem ainda não tem Vito vota pelo link.
-          </Text>
-          <View style={styles.voteMetaRow}>
-            <Text style={[styles.voteLabel, { color: palette.ink }]}>Praia · 68%</Text>
-            <Text style={[styles.voteLabel, { color: palette.muted }]}>Serra · 32%</Text>
-          </View>
-          <View style={[styles.voteTrack, { backgroundColor: palette.surf }]}>
-            <View style={[styles.voteFillA, { backgroundColor: palette.purple }]} />
-            <View style={[styles.voteFillB, { backgroundColor: palette.line }]} />
-          </View>
-          <View style={styles.avatarRow}>
-            <View style={styles.avatarGroup}>
-              {avatars.map((a, idx) => (
+    <View style={styles.sceneBox}>
+      <EnterItem active={active} reduceMotion={reduceMotion} delay={60} style={styles.s4ChipPos}>
+        <View
+          style={[
+            styles.obChip,
+            {
+              backgroundColor: palette.bg,
+              borderColor: palette.line,
+              transform: [{ rotate: '-2deg' }],
+            },
+          ]}
+        >
+          <Animated.View style={[styles.presenceDot, { backgroundColor: palette.acc }, pulse]} />
+          <Text style={[styles.chipText, { color: palette.ink }]}>3 online agora</Text>
+        </View>
+      </EnterItem>
+
+      <EnterItem active={active} reduceMotion={reduceMotion} delay={200} style={styles.s4CardPos}>
+        <View
+          style={[
+            styles.obCard,
+            {
+              backgroundColor: palette.bg,
+              borderColor: palette.line,
+              transform: [{ rotate: '0.6deg' }],
+            },
+          ]}
+        >
+          <View style={styles.obRow}>
+            <View style={[styles.tile, { backgroundColor: palette.purpleBg }]}>
+              <ProtoUiIcon name="flight" size={20} color={palette.purple} />
+            </View>
+            <View style={styles.grow}>
+              <Text style={[styles.rowTitle, { color: palette.ink }]} numberOfLines={1}>
+                Viagem em grupo
+              </Text>
+              <Text style={[styles.rowSub, { color: palette.muted }]} numberOfLines={1}>
+                Para onde a gente vai?
+              </Text>
+            </View>
+            <View style={styles.avatarsRow}>
+              {avatars.map((initials, idx) => (
                 <View
-                  key={a.initials}
+                  key={initials}
                   style={[
-                    styles.avatar,
-                    { backgroundColor: a.bg, borderColor: palette.bg, marginLeft: idx === 0 ? 0 : -8 },
+                    styles.avatarBadge,
+                    { backgroundColor: palette.surf, borderColor: palette.bg, marginLeft: idx === 0 ? 0 : -8 },
                   ]}
                 >
-                  <Text style={[styles.avatarText, { color: a.color }]}>{a.initials}</Text>
+                  <Text style={[styles.avatarBadgeText, { color: palette.ink }]}>{initials}</Text>
                 </View>
               ))}
             </View>
-            <View style={styles.onlineWrap}>
-              <Animated.View style={[styles.bankDot, { backgroundColor: palette.acc }, pulse]} />
-              <Text style={[styles.onlineText, { color: palette.muted }]}>3 online agora</Text>
+          </View>
+
+          <View style={styles.obVote}>
+            <View style={styles.vRow}>
+              <Text style={[styles.vLabel, { color: palette.ink }]}>Praia</Text>
+              <View style={[styles.vTrack, { backgroundColor: palette.surf }]}>
+                <View style={[styles.vFill, { width: '68%', backgroundColor: palette.purple }]} />
+              </View>
+              <Text style={[styles.vPct, { color: palette.ink }]}>68%</Text>
+            </View>
+            <View style={[styles.vRow, { marginTop: 10 }]}>
+              <Text style={[styles.vLabel, { color: palette.ink }]}>Serra</Text>
+              <View style={[styles.vTrack, { backgroundColor: palette.surf }]}>
+                <View style={[styles.vFill, { width: '32%', backgroundColor: softPink }]} />
+              </View>
+              <Text style={[styles.vPct, { color: palette.ink }]}>32%</Text>
             </View>
           </View>
         </View>
@@ -239,185 +397,75 @@ export const OnboardingSlideArt: React.FC<OnboardingSlideArtProps> = ({
 }
 
 const styles = StyleSheet.create({
-  artWrap: {
-    flex: 1,
-    width: '100%',
+  sceneBox: { flex: 1, width: '100%', position: 'relative' } as ViewStyle,
+  s0BubblePos: { position: 'absolute', right: 0, top: 6, maxWidth: '64%' } as ViewStyle,
+  s0CardPos: { position: 'absolute', left: 0, bottom: '4%', width: '88%', maxWidth: 308 } as ViewStyle,
+  s1ChipPos: { position: 'absolute', left: 0, top: '24%' } as ViewStyle,
+  s1CardPos: { position: 'absolute', left: 0, bottom: '3%', width: '86%', maxWidth: 300 } as ViewStyle,
+  s2CardPos: { position: 'absolute', right: 0, bottom: '18%', width: '84%', maxWidth: 296 } as ViewStyle,
+  s2Card2Pos: { position: 'absolute', left: 0, bottom: '2%', width: '76%', maxWidth: 264 } as ViewStyle,
+  s3ChipPos: { position: 'absolute', left: 0, top: '24%' } as ViewStyle,
+  s3CardPos: { position: 'absolute', left: 0, bottom: '3%', width: '90%', maxWidth: 316 } as ViewStyle,
+  s4ChipPos: { position: 'absolute', left: 0, top: '4%' } as ViewStyle,
+  s4CardPos: { position: 'absolute', left: 0, right: 0, bottom: '3%' } as ViewStyle,
+  obBubble: {
+    borderRadius: 18,
+    borderBottomRightRadius: 4,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 12,
+    paddingHorizontal: 15,
+  } as ViewStyle,
+  obBubbleText: { fontFamily: 'Inter_500Medium', fontSize: 15, lineHeight: 21 } as TextStyle,
+  obCard: { borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, paddingVertical: 14, paddingHorizontal: 16 } as ViewStyle,
+  obCardCompact: { borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, paddingVertical: 11, paddingHorizontal: 14 } as ViewStyle,
+  obChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    minHeight: 38,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+  } as ViewStyle,
+  chipText: { fontFamily: 'Inter_600SemiBold', fontSize: 14 } as TextStyle,
+  obRow: { flexDirection: 'row', alignItems: 'center', gap: 11, minWidth: 0 } as ViewStyle,
+  grow: { flex: 1, minWidth: 0 } as ViewStyle,
+  tile: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' } as ViewStyle,
+  rowTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 15, lineHeight: 20 } as TextStyle,
+  rowSub: { fontFamily: 'Inter_600SemiBold', fontSize: 12, lineHeight: 16, marginTop: 1 } as TextStyle,
+  obCheck: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, alignItems: 'center', justifyContent: 'center' } as ViewStyle,
+  obRing: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    borderWidth: 5,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
   } as ViewStyle,
-  glowOrb: {
+  obRingArc: {
     position: 'absolute',
-    width: 270,
-    height: 270,
-    borderRadius: 135,
-    overflow: 'hidden',
+    top: -5,
+    left: -5,
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    borderWidth: 5,
+    borderColor: 'transparent',
+    transform: [{ rotate: '45deg' }],
   } as ViewStyle,
-  pillFloat: {
-    position: 'absolute',
-    alignSelf: 'flex-start',
-  } as ViewStyle,
-  pill: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
-  } as ViewStyle,
-  flatCard: {
-    borderWidth: StyleSheet.hairlineWidth,
-  } as ViewStyle,
-  pillLeft: { left: '2%', top: '20%' } as ViewStyle,
-  pillRight: { right: 0, top: '34%' } as ViewStyle,
-  pillBottom: { left: '10%', bottom: '14%' } as ViewStyle,
-  pillText: {
-    fontFamily: 'Geist_500Medium',
-    fontSize: 13,
-  } as TextStyle,
-  stack: {
-    width: '100%',
-    maxWidth: 310,
-    gap: 10,
-  } as ViewStyle,
-  eventCard: {
-    borderRadius: 16,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderLeftWidth: 4,
-  } as ViewStyle,
-  evTime: {
-    fontFamily: 'Geist_500Medium',
-    fontSize: 12,
-    fontVariant: ['tabular-nums'],
-  } as TextStyle,
-  evTitle: {
-    fontFamily: 'Geist_500Medium',
-    fontSize: 15.5,
-    marginTop: 2,
-  } as TextStyle,
-  evMeta: {
-    fontFamily: 'Geist_400Regular',
-    fontSize: 12,
-    marginTop: 2,
-  } as TextStyle,
-  sayBubble: {
-    alignSelf: 'flex-end',
-    maxWidth: '90%',
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: 18,
-    borderBottomRightRadius: 4,
-  } as ViewStyle,
-  sayText: {
-    fontFamily: 'Geist_400Regular',
-    fontSize: 13.5,
-  } as TextStyle,
-  sayWrap: {
-    alignItems: 'flex-end',
-  } as ViewStyle,
-  finWrap: {
-    width: '100%',
-    alignItems: 'center',
-  } as ViewStyle,
-  finCard: {
-    width: '100%',
-    maxWidth: 310,
-    padding: 18,
-    borderRadius: 22,
-  } as ViewStyle,
-  finLabel: {
-    fontFamily: 'Geist_500Medium',
-    fontSize: 12.5,
-  } as TextStyle,
-  finBal: {
-    fontFamily: 'Geist_500Medium',
-    fontSize: 36,
-    lineHeight: 40,
-    letterSpacing: -1.08,
-    marginTop: 4,
-    fontVariant: ['tabular-nums'],
-  } as TextStyle,
-  barsRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 8,
-    height: 84,
-    marginTop: 16,
-    marginBottom: 14,
-  } as ViewStyle,
-  bankRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  } as ViewStyle,
-  bankDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  } as ViewStyle,
-  bankText: {
-    fontFamily: 'Geist_500Medium',
-    fontSize: 12.5,
-  } as TextStyle,
-  botRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: 18,
-  } as ViewStyle,
-  botIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  } as ViewStyle,
-  botDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-  } as ViewStyle,
-  botBody: {
-    flex: 1,
-    minWidth: 0,
-  } as ViewStyle,
-  botTitle: {
-    fontFamily: 'Geist_500Medium',
-    fontSize: 14.5,
-  } as TextStyle,
-  botSub: {
-    fontFamily: 'Geist_400Regular',
-    fontSize: 12,
-    marginTop: 1,
-  } as TextStyle,
-  botCta: {
-    paddingHorizontal: 13,
-    paddingVertical: 7,
-    borderRadius: 14,
-  } as ViewStyle,
-  botCtaText: {
-    fontFamily: 'Geist_500Medium',
-    fontSize: 12.5,
-  } as TextStyle,
-  convCardWrap: { width: '100%', maxWidth: 290, alignItems: 'center' } as ViewStyle,
-  convBubbleUser: { paddingVertical: 14, paddingHorizontal: 16, borderRadius: 18 } as ViewStyle,
-  convText: { fontFamily: 'Geist_500Medium', fontSize: 15, lineHeight: 21, textAlign: 'center' } as TextStyle,
-  ringHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 18 } as ViewStyle,
-  ringOuter: { width: 48, height: 48, borderRadius: 24, borderWidth: 3, alignItems: 'center', justifyContent: 'center', position: 'relative' } as ViewStyle,
-  ringArc: { position: 'absolute', top: -3, left: -3, width: 48, height: 48, borderRadius: 24, borderWidth: 3, borderColor: 'transparent', transform: [{ rotate: '45deg' }] } as ViewStyle,
-  ringCount: { fontFamily: 'Geist_600SemiBold', fontSize: 13, fontVariant: ['tabular-nums'] } as TextStyle,
-  barCol: { flex: 1, height: '100%', justifyContent: 'flex-end', alignItems: 'center', gap: 4 } as ViewStyle,
-  barTrack: { width: '100%', height: 84, justifyContent: 'flex-end' } as ViewStyle,
-  voteMetaRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 } as ViewStyle,
-  voteLabel: { fontFamily: 'Geist_600SemiBold', fontSize: 12.5, fontVariant: ['tabular-nums'] } as TextStyle,
-  voteTrack: { flexDirection: 'row', height: 10, borderRadius: 5, overflow: 'hidden', marginBottom: 14 } as ViewStyle,
-  voteFillA: { flex: 68 } as ViewStyle,
-  voteFillB: { flex: 32 } as ViewStyle,
-  avatarRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' } as ViewStyle,
-  avatarGroup: { flexDirection: 'row', alignItems: 'center' } as ViewStyle,
-  avatar: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, alignItems: 'center', justifyContent: 'center' } as ViewStyle,
-  avatarText: { fontFamily: 'Geist_600SemiBold', fontSize: 11 } as TextStyle,
-  onlineWrap: { flexDirection: 'row', alignItems: 'center', gap: 6 } as ViewStyle,
-  onlineText: { fontFamily: 'Geist_500Medium', fontSize: 12 } as TextStyle,
+  obRingText: { fontFamily: 'Inter_700Bold', fontSize: 13.5, fontVariant: ['tabular-nums'] } as TextStyle,
+  obNum: { fontFamily: 'Inter_500Medium', fontSize: 32, lineHeight: 35, letterSpacing: -0.9, fontVariant: ['tabular-nums'], marginTop: 2 } as TextStyle,
+  obBarsRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, height: 46, marginTop: 12 } as ViewStyle,
+  obBarSlot: { flex: 1, height: 46, justifyContent: 'flex-end' } as ViewStyle,
+  presenceDot: { width: 8, height: 8, borderRadius: 4 } as ViewStyle,
+  avatarsRow: { flexDirection: 'row', alignItems: 'center' } as ViewStyle,
+  avatarBadge: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, alignItems: 'center', justifyContent: 'center' } as ViewStyle,
+  avatarBadgeText: { fontFamily: 'Inter_700Bold', fontSize: 11.5 } as TextStyle,
+  obVote: { marginTop: 12 } as ViewStyle,
+  vRow: { flexDirection: 'row', alignItems: 'center', gap: 10 } as ViewStyle,
+  vLabel: { fontFamily: 'Inter_600SemiBold', fontSize: 14, width: 44 } as TextStyle,
+  vTrack: { flex: 1, height: 9, borderRadius: 999, overflow: 'hidden' } as ViewStyle,
+  vFill: { height: '100%', borderRadius: 999 } as ViewStyle,
+  vPct: { fontFamily: 'Inter_600SemiBold', fontSize: 14, fontVariant: ['tabular-nums'] } as TextStyle,
 })

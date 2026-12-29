@@ -123,16 +123,14 @@ func RunMultiDomainReadFanOut(
 func fanOutSpecForDomain(dom, msg string, execCtx *domain.ToolExecutionContext) (fanOutSpec, bool) {
 	switch dom {
 	case "calendar":
-		return fanOutSpec{domainName: "calendar", toolset: domain.ToolsetCalendar, operation: "calendar_list_events", params: json.RawMessage(`{"limit":5}`)}, true
+		return fanOutSpec{domainName: "calendar", toolset: domain.ToolsetCalendar, operation: "list_events", params: json.RawMessage(`{"limit":5}`)}, true
 	case "tasks":
-		return fanOutSpec{domainName: "tasks", toolset: domain.ToolsetTaskPending, operation: "todo_list", params: json.RawMessage(`{"limit":5}`)}, true
+		return fanOutSpec{domainName: "tasks", toolset: domain.ToolsetTaskPending, operation: "list_todos", params: json.RawMessage(`{"limit":5}`)}, true
 	case "finance":
-		return fanOutSpec{domainName: "finance", toolset: domain.ToolsetFinance, operation: "finance_get_summary", params: json.RawMessage(`{}`)}, true
+		return fanOutSpec{domainName: "finance", toolset: domain.ToolsetFinance, operation: "get_summary", params: json.RawMessage(`{}`)}, true
 	case "maps":
-		if !canQueryMapsSafely(msg, execCtx) {
-			return fanOutSpec{}, false
-		}
-		return fanOutSpec{domainName: "maps", toolset: domain.ToolsetMapsCommute, operation: "maps_check_route", params: json.RawMessage(`{}`)}, true
+		// Só pré-consulta maps no fan-out quando houver destino explícito extraído; o agente decide com precisão.
+		return fanOutSpec{}, false
 	default:
 		return fanOutSpec{}, false
 	}

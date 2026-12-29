@@ -145,7 +145,7 @@ const AnimatedSummaryBarColumn: React.FC<{
             styles.barLbl,
             {
               color: item.selected ? colors.ink : colors.muted,
-              fontFamily: item.selected ? 'Geist_600SemiBold' : 'Geist',
+              fontFamily: item.selected ? 'Inter_600SemiBold' : 'Inter',
             },
           ]}
           numberOfLines={1}
@@ -264,13 +264,13 @@ const styles = StyleSheet.create({
   barsWrapWithAvg: { marginTop: 8 },
   gridLine: { position: 'absolute', left: 0, right: 0, borderTopWidth: 1, borderStyle: 'dashed', zIndex: 0 },
   barCol: { flex: 1, height: '100%', justifyContent: 'flex-end', alignItems: 'center', gap: 6, minWidth: 0, zIndex: 2 },
-  barTopText: { fontFamily: 'Geist_500Medium', fontSize: 11, paddingHorizontal: 4, paddingVertical: 1, borderRadius: 6, overflow: 'hidden', zIndex: 3 },
+  barTopText: { fontFamily: 'Inter_500Medium', fontSize: 11, paddingHorizontal: 4, paddingVertical: 1, borderRadius: 6, overflow: 'hidden', zIndex: 3 },
   barTopSpacer: { height: 18 },
   barPill: { width: '100%', borderTopLeftRadius: 9, borderTopRightRadius: 9, borderBottomLeftRadius: 4, borderBottomRightRadius: 4, overflow: 'hidden' },
   barPillEmpty: { borderRadius: 2 },
   barLblWrap: { alignItems: 'center', height: 24, justifyContent: 'center' },
-  barLbl: { fontSize: 11 },
+  barLbl: { fontFamily: 'Inter_400Regular', fontSize: 11 },
   barTodayDot: { width: 4, height: 4, borderRadius: 2, marginTop: 2 },
   avgLine: { position: 'absolute', left: 0, right: 0, borderTopWidth: 1.5, borderStyle: 'dashed', zIndex: 0 },
-  avgLabel: { fontFamily: 'Geist_500Medium', fontSize: 10.5 },
+  avgLabel: { fontFamily: 'Inter_500Medium', fontSize: 10.5 },
 });

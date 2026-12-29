@@ -15,17 +15,18 @@ function readDesktop(rel: string): string {
 }
 
 describe('Plano 13 — 4 Abas (Vito · Planos · Finanças · Rotinas), Redesign Rotinas & Mascote Global', () => {
-  test('ROT-01: FloatingTabBar tem exatamente 4 abas (Vito · Planos · Finanças · Rotinas) e Sparkles 22x22 strokeWidth 2.1', () => {
+  test('ROT-01: FloatingTabBar tem exatamente 4 abas na cápsula + Chat Vito e ícone proporcional ao protótipo', () => {
     const dock = readMobile('components/common/FloatingTabBar.tsx');
     assert.equal(dock.includes("id: 'chat', label: 'Vito'"), true);
     assert.equal(dock.includes("id: 'calendar', label: 'Planos'"), true);
     assert.equal(dock.includes("id: 'finance', label: 'Finanças'"), true);
     assert.equal(dock.includes("id: 'triggers', label: 'Rotinas'"), true);
+    assert.equal(dock.includes("id: 'profile', label: 'Você'"), true);
     assert.equal(dock.includes("accessibilityLabel: 'Aba Rotinas'"), true);
     assert.equal(dock.includes("id: 'tasks'"), false, 'Dock não deve mais ter aba separada tasks');
     assert.equal(dock.includes("label: 'Bots'"), false, 'Dock não deve usar rótulo Bots');
-    assert.equal(dock.includes('width={22} height={22}'), true);
-    assert.equal(dock.includes('strokeWidth={2.1}'), true);
+    assert.equal(dock.includes('width={size} height={size}'), true);
+    assert.equal(dock.includes('strokeWidth={2}'), true);
   });
 
   test('ROT-02: Planos unifica Dia · Tarefas · Booking, bloco Tarefas de hoje e compatibilidade tabNavigationBus("tasks")', () => {

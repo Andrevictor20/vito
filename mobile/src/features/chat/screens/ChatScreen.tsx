@@ -13,7 +13,7 @@ import { useChatAttachmentsAndConnectors } from '../hooks/useChatAttachmentsAndC
 import { useChatScreenController } from '../hooks/useChatScreenController';
 import { ChatEmptyWelcome } from '../components/ChatEmptyWelcome';
 import { ChatHistoryDrawer } from '../components/ChatHistoryDrawer';
-import { ArtifactsLibraryModal } from '../components/ArtifactsLibraryModal';
+import { ArtifactsAreaModal } from '../../artifacts/ArtifactsAreaModal';
 import { CollaborationsModal } from '../../collaborations/components/CollaborationsModal';
 import { ChatInputDock, ChatInputDockRef } from '../components/ChatInputDock';
 import {
@@ -56,6 +56,7 @@ export interface ChatScreenRef {
   submitExternalPrompt: (text: string, botId?: string) => void;
   askAssistantQuestion: (question: string, focusMode?: string, botId?: string) => void;
   openCollaborations: () => void;
+  openArtifacts: () => void;
 }
 
 export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
@@ -106,6 +107,7 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
     } = useChatAttachmentsAndConnectors(loading, ImagePickerModule, clearSelectedImage);
     const [attachSheetVisible, setAttachSheetVisible] = useState(false);
     const [historyVisible, setHistoryVisible] = useState(false);
+    const [collabModalVisible, setCollabModalVisible] = useState(false);
     const [artifactsModalVisible, setArtifactsModalVisible] = useState(false);
     const [mascotStudioVisible, setMascotStudioVisible] = useState(false);
     const [thinkMore, setThinkMore] = useState(false);
@@ -124,6 +126,8 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
       keyboardHeight,
       deckGestureActive,
       isRecording,
+      liveFinalTranscript,
+      liveInterimTranscript,
       activeFile,
       activeImageUri,
       handleSend,
@@ -163,7 +167,8 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
       ref,
       () => ({
         openHistory: () => setHistoryVisible(true),
-        openCollaborations: () => setArtifactsModalVisible(true),
+        openCollaborations: () => setCollabModalVisible(true),
+        openArtifacts: () => setArtifactsModalVisible(true),
         startNewChat: () => {
           inputRef.current?.clear();
           clearAttachments();
@@ -301,6 +306,8 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
             loading={loading}
             onStop={stopGeneration}
             isRecording={isRecording}
+            liveFinalText={liveFinalTranscript}
+            liveInterimText={liveInterimTranscript}
             onPressMic={handleToggleRecording}
             onLongPressMic={handleLiveDictation}
             onPressLiveVoice={() => setIsVoiceModeActive(true)}
@@ -351,9 +358,15 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
           onDeleteConversation={deleteConversation}
           onTogglePin={togglePinConversation}
           onOpenArtifacts={() => setArtifactsModalVisible(true)}
+          onOpenProfile={() => navigateToTab('profile')}
         />
 
         <CollaborationsModal
+          visible={collabModalVisible}
+          onClose={() => setCollabModalVisible(false)}
+        />
+
+        <ArtifactsAreaModal
           visible={artifactsModalVisible}
           onClose={() => setArtifactsModalVisible(false)}
         />

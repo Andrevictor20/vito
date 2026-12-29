@@ -77,7 +77,7 @@ export const ShareIntakeSheet: React.FC<ShareIntakeSheetProps> = ({
 };
 
 const styles = StyleSheet.create({
-  preview: { fontSize: 13, marginBottom: 14, lineHeight: 18 },
+  preview: { fontFamily: 'Inter_400Regular', fontSize: 13, marginBottom: 14, lineHeight: 18 },
   list: { gap: 10, paddingBottom: 8 },
   option: {
     borderRadius: 14,
@@ -87,6 +87,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  optionLabel: { fontSize: 15, fontWeight: '600' },
-  badge: { fontSize: 11, fontWeight: '700', opacity: 0.8 },
+  optionLabel: { fontFamily: 'Inter_600SemiBold', fontSize: 15, fontWeight: '600' },
+  badge: { fontFamily: 'Inter_700Bold', fontSize: 11, fontWeight: '700', opacity: 0.8 },
 });

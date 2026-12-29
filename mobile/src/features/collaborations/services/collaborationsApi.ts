@@ -70,6 +70,7 @@ export interface Space {
   kind: 'booking' | 'poll' | 'trip' | 'goal' | 'custom_artifact';
   title: string;
   visibility: 'private' | 'link_guest' | 'public';
+  artifact_code?: string;
   state_json: string;
   state_version: number;
   updated_at: string;
@@ -116,6 +117,9 @@ export const declineNegotiation = (id: string) =>
 
 export const fetchSpaces = () =>
   api.get<{ spaces: Space[] }>('/api/v1/spaces').then((r) => r.spaces ?? []);
+
+export const fetchSpace = (slug: string) =>
+  api.get<Space>(`/api/v1/spaces/${encodeURIComponent(slug)}`);
 
 export const createSpace = (payload: {
   kind: Space['kind'];

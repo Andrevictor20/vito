@@ -332,11 +332,11 @@ const localStyles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 18,
   },
-  noticeText: { flex: 1, fontSize: 13.5, lineHeight: 19 },
+  noticeText: { flex: 1, fontFamily: 'Inter_400Regular', fontSize: 13.5, lineHeight: 19 },
   connTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   statusPill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 },
   statusDot: { width: 6, height: 6, borderRadius: 3 },
-  statusText: { fontSize: 12, fontWeight: '600' },
+  statusText: { fontFamily: 'Inter_600SemiBold', fontSize: 12, fontWeight: '600' },
   connAccountsList: { marginTop: 10 },
   connAccRow: {
     flexDirection: 'row',
@@ -362,7 +362,7 @@ const localStyles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 999,
   },
-  connRefreshText: { fontFamily: 'Geist_500Medium', fontSize: 12.5 },
+  connRefreshText: { fontFamily: 'Inter_500Medium', fontSize: 12.5 },
   outlineWrap: { marginTop: 10, width: '100%' },
   outlinePillBtn: {
     height: 46,
@@ -372,5 +372,5 @@ const localStyles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 23,
   },
-  outlinePillBtnText: { fontFamily: 'Geist_600SemiBold', fontSize: 14 },
+  outlinePillBtnText: { fontFamily: 'Inter_600SemiBold', fontSize: 14 },
 });

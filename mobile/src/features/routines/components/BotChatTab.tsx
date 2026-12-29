@@ -268,7 +268,7 @@ const styles = StyleSheet.create({
   },
   contextText: {
     flex: 1,
-    fontSize: 12,
+    fontFamily: 'Inter_400Regular', fontSize: 12,
     lineHeight: 16,
   },
   centerBox: {
@@ -293,16 +293,16 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   bubbleText: {
-    fontSize: 14,
+    fontFamily: 'Inter_400Regular', fontSize: 14,
     lineHeight: 20,
   },
   bubbleTime: {
-    fontSize: 10.5,
+    fontFamily: 'Inter_400Regular', fontSize: 10.5,
     alignSelf: 'flex-end',
   },
   emptyHint: {
     textAlign: 'center',
-    fontSize: 13,
+    fontFamily: 'Inter_400Regular', fontSize: 13,
     lineHeight: 19,
     paddingVertical: 18,
   },
@@ -316,14 +316,14 @@ const styles = StyleSheet.create({
     borderRadius: 16,
   },
   typingText: {
-    fontSize: 12.5,
+    fontFamily: 'Inter_400Regular', fontSize: 12.5,
   },
   errorBox: {
     padding: 10,
     borderRadius: 12,
   },
   errorText: {
-    fontSize: 12.5,
+    fontFamily: 'Inter_400Regular', fontSize: 12.5,
   },
   footer: {
     borderTopWidth: StyleSheet.hairlineWidth,
@@ -343,7 +343,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   chipText: {
-    fontSize: 12,
+    fontFamily: 'Inter_500Medium', fontSize: 12,
     fontWeight: '500',
   },
   inputRow: {
@@ -359,7 +359,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingHorizontal: 14,
     paddingVertical: 9,
-    fontSize: 14,
+    fontFamily: 'Inter_400Regular', fontSize: 14,
   },
   sendBtn: {
     width: 40,

@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
   },
   message: {
     flex: 1,
-    fontSize: 13,
+    fontFamily: 'Inter_500Medium', fontSize: 13,
     fontWeight: '500',
   },
   button: {
@@ -113,7 +113,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   buttonText: {
-    fontSize: 12,
+    fontFamily: 'Inter_700Bold', fontSize: 12,
     fontWeight: '700',
   },
 });

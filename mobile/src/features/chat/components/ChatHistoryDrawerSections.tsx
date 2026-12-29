@@ -149,6 +149,12 @@ interface ChatHistoryDrawerFooterProps {
   onPressSettings: () => void;
 }
 
+function getInitials(label: string): string {
+  const parts = label.trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  return (parts[0]?.slice(0, 2) || 'V').toUpperCase();
+}
+
 export const ChatHistoryDrawerFooter: React.FC<ChatHistoryDrawerFooterProps> = ({
   name,
   email,
@@ -157,20 +163,20 @@ export const ChatHistoryDrawerFooter: React.FC<ChatHistoryDrawerFooterProps> = (
   const { colors } = useTheme();
   const displayName = name || email || 'Você';
   const showEmail = !!email && email !== displayName;
-  const initial = displayName.trim().charAt(0).toUpperCase() || 'V';
+  const initial = getInitials(displayName);
 
   return (
-    <View
-      style={[
-        footerStyles.row,
-        { borderTopColor: colors.hairline },
-      ]}
-    >
-      <View style={footerStyles.userInfo}>
+    <View style={[footerStyles.wrap, { borderTopColor: colors.hairline }]}>
+      <PressableScale
+        onPress={onPressSettings}
+        accessibilityLabel="Seu perfil e configurações"
+        accessibilityRole="button"
+        style={footerStyles.row}
+      >
         <View
           style={[
             footerStyles.avatar,
-            { backgroundColor: colors.surfaceContainerLow },
+            { backgroundColor: colors.surfaceContainerHigh, borderColor: colors.line },
           ]}
         >
           <Text style={[footerStyles.avatarText, { color: colors.ink }]}>
@@ -187,64 +193,50 @@ export const ChatHistoryDrawerFooter: React.FC<ChatHistoryDrawerFooterProps> = (
             </Text>
           ) : null}
         </View>
-      </View>
-      <PressableScale
-        onPress={onPressSettings}
-        accessibilityLabel="Abrir perfil e configurações"
-        accessibilityRole="button"
-        style={footerStyles.settingsBtn}
-      >
-        <ProtoUiIcon name="tune" size={18} color={colors.muted} />
+        <ProtoUiIcon name="tune" size={19} color={colors.muted} />
       </PressableScale>
     </View>
   );
 };
 
 const footerStyles = StyleSheet.create({
+  wrap: {
+    paddingTop: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 12,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  userInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    flex: 1,
-    minWidth: 0,
+    gap: 12,
+    minHeight: 60,
+    paddingHorizontal: 6,
+    paddingVertical: 6,
+    borderRadius: 16,
   },
   avatar: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
   },
   avatarText: {
-    fontFamily: 'Geist_600SemiBold',
-    fontSize: 13.5,
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 14,
   },
   textCol: {
     flex: 1,
     minWidth: 0,
   },
   name: {
-    fontFamily: 'Geist_600SemiBold',
-    fontSize: 14,
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 16,
   },
   email: {
-    fontFamily: 'Geist',
-    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    fontSize: 14,
     marginTop: 1,
-  },
-  settingsBtn: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
   },
 });

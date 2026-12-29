@@ -128,4 +128,28 @@ describe('Plano 09 Onda V3 — Splash, Onboarding, Login v5 e Permissões (Mobil
     assert.deepEqual(result, { notif: true, cal: false, mic: false })
     assert.deepEqual(savedPrefs, { notif: true, cal: false, mic: false })
   })
+
+  it('Onboarding segue paridade 1:1 com o protótipo reorganizado (palco contínuo, mascote viajante e 5 cenas)', () => {
+    const onbSrc = fs.readFileSync(path.join(mobileSrc, 'features/auth/screens/OnboardingScreen.tsx'), 'utf8')
+    assert.ok(onbSrc.includes('OB_ANCHOR'), 'Onboarding deve interpolar âncoras OB_ANCHOR do mascote no palco')
+    assert.ok(onbSrc.includes('de 5'), 'Onboarding deve exibir contador X de 5 junto à barra segmentada')
+    assert.ok(onbSrc.includes('Arraste para o lado ou toque em Continuar'))
+    assert.ok(onbSrc.includes('ob-back'), 'Botão voltar deve permanecer montado desde a primeira cena')
+
+    const artSrc = fs.readFileSync(path.join(mobileSrc, 'features/auth/components/OnboardingSlideArt.tsx'), 'utf8')
+    for (const marker of [
+      'Me lembra de pagar o boleto sexta e resume meus e-mails',
+      'Pronto, organizado',
+      'Sexta · 3 planos',
+      'Rotinas de hoje',
+      'Saldo livre estimado',
+      'Fatura fecha amanhã',
+      '3 online agora',
+      'Viagem em grupo',
+      'Praia',
+      'Serra',
+    ]) {
+      assert.ok(artSrc.includes(marker), `OnboardingSlideArt deve conter "${marker}" do protótipo`)
+    }
+  })
 })

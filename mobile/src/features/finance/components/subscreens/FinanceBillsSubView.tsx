@@ -170,7 +170,7 @@ export const FinanceBillsSubView: React.FC<FinanceBillsSubViewProps> = ({
                   style={[localStyles.actionChip, { borderColor: colors.hairline }]}
                   onPress={() => void handleCopyCode(b)}
                 >
-                  <Text style={{ fontSize: 12, fontWeight: '600', color: colors.ink }}>
+                  <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 12, fontWeight: '600', color: colors.ink }}>
                     {copiedId === b.id ? 'Copiado!' : 'Copiar código'}
                   </Text>
                 </TouchableOpacity>
@@ -180,7 +180,7 @@ export const FinanceBillsSubView: React.FC<FinanceBillsSubViewProps> = ({
                   style={[localStyles.actionChip, { backgroundColor: colors.greenBg, borderColor: colors.greenBg }]}
                   onPress={() => void handleMarkPaid(b.id!)}
                 >
-                  <Text style={{ fontSize: 12, fontWeight: '600', color: colors.acc }}>Marcar como pago</Text>
+                  <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 12, fontWeight: '600', color: colors.acc }}>Marcar como pago</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -215,8 +215,8 @@ export const FinanceBillsSubView: React.FC<FinanceBillsSubViewProps> = ({
 const localStyles = StyleSheet.create({
   topActions: { flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap' },
   pillBtn: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999 },
-  pillText: { fontSize: 12.5, fontWeight: '600' },
-  input: { height: 40, borderRadius: 10, borderWidth: 1, paddingHorizontal: 10, fontSize: 13.5 },
+  pillText: { fontFamily: 'Inter_600SemiBold', fontSize: 12.5, fontWeight: '600' },
+  input: { height: 40, borderRadius: 10, borderWidth: 1, paddingHorizontal: 10, fontFamily: 'Inter_400Regular', fontSize: 13.5 },
   cardActions: { flexDirection: 'row', gap: 8, marginTop: 10 },
   actionChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1 },
 });

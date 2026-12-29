@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Linking,
   Modal,
   Platform,
@@ -19,15 +18,23 @@ import * as Clipboard from 'expo-clipboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { buildPublicSpaceUrl } from '../../../config/publicUrl';
+import { useAuth } from '../../../context/AuthContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { VitoArea } from '../../../components/ui/VitoArea';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
+import { chatPromptBus } from '../../../services/dataSync';
 import {
   Space,
   applySpaceOp,
   askSpaceVito,
   remindSpaceParticipants,
 } from '../services/collaborationsApi';
+import { resolveSpaceTitle } from '../services/collaborationsTypes';
+import { CollaborationActionSheet } from './CollaborationActionSheet';
+import { SpaceChecklistSection } from './SpaceChecklistSection';
+import { SpaceEditEntrySheet, type EditingEntryTarget } from './SpaceEditEntrySheet';
+import { SpacePollSection } from './SpacePollSection';
+import { SpacePresenceBanner } from './SpacePresenceBanner';
 
 interface SpaceDetailModalProps {
   visible: boolean;
@@ -55,14 +62,16 @@ export const SpaceDetailModal: React.FC<SpaceDetailModalProps> = ({
   onUpdated,
 }) => {
   const { colors } = useTheme();
+  const { user } = useAuth();
   const insets = useSafeAreaInsets();
   const { width: winWidth } = useWindowDimensions();
   const webOverlayWidth = Math.min(winWidth, 520);
   const [newEntry, setNewEntry] = useState('');
-  const [vitoPrompt, setVitoPrompt] = useState('');
   const [vitoReply, setVitoReply] = useState<string | null>(null);
   const [askingVito, setAskingVito] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [editingEntry, setEditingEntry] = useState<EditingEntryTarget | null>(null);
+  const [menuVisible, setMenuVisible] = useState(false);
 
   const state = useMemo<ParsedSpaceState>(() => {
     if (!space?.state_json) return {};
@@ -81,9 +90,19 @@ export const SpaceDetailModal: React.FC<SpaceDetailModalProps> = ({
       ? Math.max((StatusBar.currentHeight || 0) + 12, insets.top + 8, 36)
       : Math.max(insets.top + 8, 16);
 
+  const members = space.members ?? [];
+  const memberById = new Map(members.map((m) => [m.id, m]));
+  const currentMember =
+    members.find((m) => user?.id && m.user_id === user.id) ??
+    members.find((m) => m.role === 'owner');
+  const myMemberId = currentMember?.id;
+
   const options = state.options ?? [];
   const votes = state.votes ?? {};
   const totalVotes = options.reduce((acc, opt) => acc + (votes[opt]?.length ?? 0), 0);
+  const hasUserVoted = myMemberId
+    ? options.some((opt) => (votes[opt] ?? []).includes(myMemberId))
+    : false;
   const leaderOpt = options.reduce<{ opt: string; count: number }>(
     (best, opt) => {
       const c = votes[opt]?.length ?? 0;
@@ -112,11 +131,12 @@ export const SpaceDetailModal: React.FC<SpaceDetailModalProps> = ({
       if (space.kind === 'poll') {
         await applySpaceOp(space.slug, { type: 'push', path: 'options', value: label });
       } else {
+        const id = `item-${Date.now()}`;
         await applySpaceOp(space.slug, {
           type: 'upsert_item',
           path: 'items',
-          item_id: `item-${Date.now()}`,
-          value: { id: `item-${Date.now()}`, title: label, done: false },
+          item_id: id,
+          value: { id, title: label, done: false },
         });
       }
       setNewEntry('');
@@ -142,6 +162,48 @@ export const SpaceDetailModal: React.FC<SpaceDetailModalProps> = ({
     }
   };
 
+  const handleSaveEntry = async (target: EditingEntryTarget, nextLabel: string) => {
+    if (target.mode === 'option') {
+      const nextOptions = options.map((o) => (o === target.id ? nextLabel : o));
+      const nextVotes = { ...votes };
+      if (nextLabel !== target.id && nextVotes[target.id]) {
+        nextVotes[nextLabel] = nextVotes[target.id];
+        delete nextVotes[target.id];
+      }
+      await applySpaceOp(space.slug, { type: 'set', path: 'options', value: nextOptions });
+      await applySpaceOp(space.slug, { type: 'set', path: 'votes', value: nextVotes });
+      onUpdated('Opção atualizada.');
+      return;
+    }
+    const existing = (state.items ?? []).find((it) => it.id === target.id);
+    if (!existing) return;
+    await applySpaceOp(space.slug, {
+      type: 'upsert_item',
+      path: 'items',
+      item_id: existing.id,
+      value: { ...existing, title: nextLabel },
+    });
+    onUpdated('Item atualizado.');
+  };
+
+  const handleDeleteEntry = async (target: EditingEntryTarget) => {
+    if (target.mode === 'option') {
+      const nextOptions = options.filter((o) => o !== target.id);
+      const nextVotes = { ...votes };
+      delete nextVotes[target.id];
+      await applySpaceOp(space.slug, { type: 'set', path: 'options', value: nextOptions });
+      await applySpaceOp(space.slug, { type: 'set', path: 'votes', value: nextVotes });
+      onUpdated('Opção excluída.');
+      return;
+    }
+    await applySpaceOp(space.slug, {
+      type: 'remove',
+      path: 'items',
+      item_id: target.id,
+    });
+    onUpdated('Item excluído.');
+  };
+
   const handleConfirmWinner = async () => {
     if (!leaderOpt.opt || busy) return;
     setBusy(true);
@@ -161,7 +223,7 @@ export const SpaceDetailModal: React.FC<SpaceDetailModalProps> = ({
       onUpdated(
         res.reminded > 0
           ? `Lembrete enviado para ${res.reminded} participante(s).`
-          : 'Compartilhe o link para lembrar convidados.',
+          : 'Lembrete preparado · compartilhe o link se quiser chamar mais gente.',
       );
     } catch {
       await Share.share({ message: `Lembrete: participe em "${space.title}" — ${publicUrl}`, url: publicUrl });
@@ -171,62 +233,68 @@ export const SpaceDetailModal: React.FC<SpaceDetailModalProps> = ({
   };
 
   const handleAskVito = async () => {
-    const q = vitoPrompt.trim() || 'Resuma o status atual e sugira o próximo passo.';
+    const title = resolveSpaceTitle(space);
+    const prompt =
+      space.kind === 'poll'
+        ? `Resume a votação "${title}" pra mim?`
+        : `Me ajuda com o plano "${title}"?`;
     setAskingVito(true);
     try {
-      const res = await askSpaceVito(space.slug, q);
+      const res = await askSpaceVito(space.slug, prompt);
       setVitoReply(res.reply);
-      setVitoPrompt('');
     } catch {
-      setVitoReply('Não foi possível consultar o Vito agora.');
+      onClose();
+      chatPromptBus.askAssistant(prompt);
     } finally {
       setAskingVito(false);
     }
   };
 
   const handleMoreMenu = () => {
-    Alert.alert(space.title, 'Opções da colaboração', [
-      { text: 'Copiar link', onPress: () => void Clipboard.setStringAsync(publicUrl).then(() => onUpdated('Link copiado.')) },
-      { text: 'Abrir no navegador', onPress: () => void Linking.openURL(publicUrl) },
-      { text: 'Apagar', style: 'destructive', onPress: () => { onClose(); onDelete(space); } },
-      { text: 'Cancelar', style: 'cancel' },
-    ]);
+    setMenuVisible(true);
   };
 
+  const handleRenameTitle = async (sp: Space, newTitle: string) => {
+    await applySpaceOp(sp.slug, { type: 'set', path: 'title', value: newTitle });
+    onUpdated('Nome atualizado.');
+  };
+
+  const peerNames = members
+    .filter((m) => m.id !== myMemberId && (m.guest_name || m.user_id))
+    .map((m) => m.guest_name || 'Convidado')
+    .slice(0, 3);
+
   const content = (
-      <VitoArea visible={visible} onBack={onClose} style={{ backgroundColor: colors.bg, width: Platform.OS === 'web' ? webOverlayWidth : '100%', alignSelf: 'center', flex: 1 }}>
+    <VitoArea
+      visible={visible}
+      onBack={onClose}
+      style={{
+        backgroundColor: colors.bg,
+        width: Platform.OS === 'web' ? webOverlayWidth : '100%',
+        alignSelf: 'center',
+        flex: 1,
+      }}
+    >
       <View style={[styles.root, { backgroundColor: colors.bg }]}>
         <View style={[styles.header, { paddingTop: topPad, borderBottomColor: colors.hairline }]}>
-          <TouchableOpacity
-            onPress={onClose}
-            style={styles.roundBtn}
-            accessibilityLabel="Voltar"
-          >
+          <TouchableOpacity onPress={onClose} style={styles.roundBtn} accessibilityLabel="Voltar">
             <ProtoUiIcon name="chevron-left" size={22} color={colors.ink} />
           </TouchableOpacity>
           <View style={styles.headerCenter}>
             <Text style={[styles.headerTitle, { color: colors.ink }]} numberOfLines={1}>
-              {space.title}
+              {resolveSpaceTitle(space)}
             </Text>
             <View style={styles.liveRow}>
               <View style={[styles.liveDot, { backgroundColor: isCompleted ? colors.muted : colors.acc }]} />
               <Text style={[styles.headerSub, { color: colors.muted }]}>
-                {isCompleted ? 'Concluída' : 'Ao vivo'} · {(space.members?.length ?? 1)} participante(s)
+                {isCompleted ? 'Concluída' : 'Ao vivo'} · {Math.max(1, members.length)} participante(s)
               </Text>
             </View>
           </View>
-          <TouchableOpacity
-            onPress={() => onShare(space)}
-            style={styles.roundBtn}
-            accessibilityLabel="Compartilhar"
-          >
+          <TouchableOpacity onPress={() => onShare(space)} style={styles.roundBtn} accessibilityLabel="Compartilhar">
             <ProtoUiIcon name="share" size={18} color={colors.ink} />
           </TouchableOpacity>
-          <TouchableOpacity
-            onPress={handleMoreMenu}
-            style={styles.roundBtn}
-            accessibilityLabel="Mais opções"
-          >
+          <TouchableOpacity onPress={handleMoreMenu} style={styles.roundBtn} accessibilityLabel="Mais opções">
             <ProtoUiIcon name="more-horiz" size={18} color={colors.ink} />
           </TouchableOpacity>
         </View>
@@ -240,6 +308,13 @@ export const SpaceDetailModal: React.FC<SpaceDetailModalProps> = ({
           />
         ) : (
           <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+            <SpacePresenceBanner
+              kind={space.kind}
+              members={members}
+              hasUserVoted={hasUserVoted}
+              isCompleted={isCompleted}
+            />
+
             {isCompleted && state.winner ? (
               <View style={[styles.winnerBanner, { borderBottomColor: colors.hairline }]}>
                 <ProtoUiIcon name="check-circle" size={18} color={colors.acc} />
@@ -250,91 +325,36 @@ export const SpaceDetailModal: React.FC<SpaceDetailModalProps> = ({
             ) : null}
 
             {space.kind === 'poll' && (
-              <View style={styles.section}>
-                {options.map((opt) => {
-                  const voters = votes[opt] ?? [];
-                  const pct = totalVotes > 0 ? Math.round((voters.length / totalVotes) * 100) : 0;
-                  const isLeader = leaderOpt.count > 0 && leaderOpt.opt === opt;
-                  return (
-                    <TouchableOpacity
-                      key={opt}
-                      onPress={() => void handleVote(opt)}
-                      style={[
-                        styles.pollCard,
-                        { borderBottomColor: colors.hairline },
-                      ]}
-                    >
-                      <View style={styles.pollTop}>
-                        <Text style={[styles.pollLabel, { color: colors.ink }]}>{opt}</Text>
-                        <Text style={[styles.pollCount, { color: colors.muted }]}>
-                          {voters.length} {voters.length === 1 ? 'voto' : 'votos'}
-                        </Text>
-                      </View>
-                      <View style={[styles.barTrack, { backgroundColor: colors.surf }]}>
-                        <View
-                          style={[
-                            styles.barFill,
-                            {
-                              width: `${pct}%`,
-                              backgroundColor: isLeader ? colors.acc : colors.ink,
-                            },
-                          ]}
-                        />
-                      </View>
-                    </TouchableOpacity>
-                  );
-                })}
-
-                {!isCompleted && leaderOpt.count > 0 && (
-                  <TouchableOpacity
-                    onPress={() => void handleConfirmWinner()}
-                    style={[styles.primaryBtn, { backgroundColor: colors.ink }]}
-                  >
-                    <Text style={[styles.primaryBtnText, { color: colors.bg }]}>
-                      Confirmar "{leaderOpt.opt}" → Agendar
-                    </Text>
-                  </TouchableOpacity>
-                )}
-              </View>
+              <SpacePollSection
+                options={options}
+                votes={votes}
+                totalVotes={totalVotes}
+                isCompleted={isCompleted}
+                myMemberId={myMemberId}
+                memberById={memberById}
+                leaderOpt={leaderOpt}
+                onVote={(opt) => void handleVote(opt)}
+                onEditOption={setEditingEntry}
+                onConfirmWinner={() => void handleConfirmWinner()}
+              />
             )}
 
             {(space.kind === 'trip' || space.kind === 'goal' || space.kind === 'booking') && (
-              <View style={styles.section}>
-                {(state.items ?? []).length === 0 ? (
-                  <View style={styles.emptyBox}>
-                    <Text style={[styles.emptyText, { color: colors.muted }]}>
-                      Nenhum item ainda. Adicione o primeiro abaixo.
-                    </Text>
-                  </View>
-                ) : (
-                  (state.items ?? []).map((item) => (
-                    <TouchableOpacity
-                      key={item.id}
-                      onPress={() => void handleToggleItem(item)}
-                      style={[styles.checkCard, { borderBottomColor: colors.hairline }]}
-                    >
-                      <ProtoUiIcon
-                        name={item.done ? 'check-circle' : 'radio-button-unchecked'}
-                        size={20}
-                        color={item.done ? colors.acc : colors.muted}
-                      />
-                      <Text
-                        style={[
-                          styles.checkTitle,
-                          { color: item.done ? colors.muted : colors.ink },
-                          item.done && styles.strike,
-                        ]}
-                      >
-                        {item.title}
-                      </Text>
-                    </TouchableOpacity>
-                  ))
-                )}
-              </View>
+              <SpaceChecklistSection
+                items={state.items ?? []}
+                isCompleted={isCompleted}
+                onToggleItem={(item) => void handleToggleItem(item)}
+                onEditItem={setEditingEntry}
+              />
             )}
 
             {!isCompleted && (
-              <View style={[styles.addRow, { borderBottomColor: colors.hairline }]}>
+              <View
+                style={[
+                  styles.addItemPill,
+                  { backgroundColor: colors.surfaceContainer, borderColor: colors.hairline },
+                ]}
+              >
                 <TextInput
                   value={newEntry}
                   onChangeText={setNewEntry}
@@ -345,27 +365,28 @@ export const SpaceDetailModal: React.FC<SpaceDetailModalProps> = ({
                 />
                 <TouchableOpacity
                   onPress={() => void handleAddOptionOrItem()}
-                  style={[styles.addBtn, { backgroundColor: colors.ink }]}
+                  style={[styles.addBtn, { backgroundColor: colors.primary }]}
+                  accessibilityLabel={space.kind === 'poll' ? 'Adicionar opção' : 'Adicionar item'}
                 >
-                  <ProtoUiIcon name="add" size={18} color={colors.bg} />
+                  <ProtoUiIcon name="add" size={19} color={colors.onPrimary} />
                 </TouchableOpacity>
               </View>
             )}
 
-            <View style={styles.quickRow}>
+            <View style={styles.duoRow}>
               <TouchableOpacity
                 onPress={() => void handleRemind()}
-                style={[styles.secondaryBtn, { borderColor: colors.hairline }]}
+                style={[styles.ghostActionBtn, { backgroundColor: colors.surfaceContainer }]}
               >
                 <ProtoUiIcon name="notifications-none" size={16} color={colors.ink} />
-                <Text style={[styles.secondaryBtnText, { color: colors.ink }]}>Lembrar</Text>
+                <Text style={[styles.ghostActionText, { color: colors.ink }]}>Lembrar</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => void handleAskVito()}
-                style={[styles.secondaryBtn, { borderColor: colors.hairline }]}
+                style={[styles.ghostActionBtn, { backgroundColor: colors.surfaceContainer }]}
               >
                 <ProtoUiIcon name="auto-awesome" size={16} color={colors.ink} />
-                <Text style={[styles.secondaryBtnText, { color: colors.ink }]}>
+                <Text style={[styles.ghostActionText, { color: colors.ink }]}>
                   {askingVito ? 'Consultando...' : 'Perguntar ao Vito'}
                 </Text>
               </TouchableOpacity>
@@ -377,19 +398,95 @@ export const SpaceDetailModal: React.FC<SpaceDetailModalProps> = ({
                 <Text style={[styles.vitoText, { color: colors.ink }]}>{vitoReply}</Text>
               </View>
             )}
+
+            <View style={styles.kickerRow}>
+              <Text style={[styles.kickerText, { color: colors.muted }]}>Participantes</Text>
+            </View>
+            <TouchableOpacity
+              activeOpacity={0.82}
+              onPress={() => onShare(space)}
+              style={styles.participantsRow}
+            >
+              <View style={[styles.participantsTile, { backgroundColor: colors.surfaceContainer }]}>
+                <ProtoUiIcon name="groups" size={18} color={colors.muted} />
+              </View>
+              <View style={styles.participantsInfo}>
+                <Text style={[styles.participantsTitle, { color: colors.ink }]} numberOfLines={1}>
+                  {peerNames.length > 0
+                    ? `Você e ${peerNames.join(', ')}`
+                    : 'Você · toque para convidar'}
+                </Text>
+                <Text style={[styles.participantsSub, { color: colors.muted }]} numberOfLines={1}>
+                  {space.kind === 'poll'
+                    ? 'Quem já votou aparece na hora, pousando na opção'
+                    : 'Os Vitos acompanham este plano ao vivo'}
+                </Text>
+              </View>
+              <View
+                style={[
+                  styles.statusPill,
+                  {
+                    backgroundColor:
+                      space.kind === 'poll' && !isCompleted
+                        ? colors.finBg
+                        : isCompleted
+                          ? colors.surfaceContainerHigh
+                          : colors.greenBg,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.statusPillText,
+                    {
+                      color:
+                        space.kind === 'poll' && !isCompleted
+                          ? colors.fin
+                          : isCompleted
+                            ? colors.muted
+                            : colors.acc,
+                    },
+                  ]}
+                >
+                  {space.kind === 'poll' && !isCompleted
+                    ? 'Aberta'
+                    : isCompleted
+                      ? 'Concluída'
+                      : 'Ao vivo'}
+                </Text>
+              </View>
+            </TouchableOpacity>
           </ScrollView>
         )}
       </View>
-      </VitoArea>
+
+      <SpaceEditEntrySheet
+        target={editingEntry}
+        onClose={() => setEditingEntry(null)}
+        onSave={handleSaveEntry}
+        onDelete={handleDeleteEntry}
+      />
+      <CollaborationActionSheet
+        visible={menuVisible}
+        target={menuVisible ? { kind: 'space', space } : null}
+        onClose={() => setMenuVisible(false)}
+        onRenameSpace={handleRenameTitle}
+        onShareSpace={onShare}
+        onCopySpaceLink={() =>
+          void Clipboard.setStringAsync(publicUrl).then(() => onUpdated('Link copiado.'))
+        }
+        onOpenBrowser={() => void Linking.openURL(publicUrl)}
+        onDeleteSpace={(sp) => {
+          onClose();
+          onDelete(sp);
+        }}
+      />
+    </VitoArea>
   );
 
   if (Platform.OS === 'web') {
     if (!visible) return null;
-    return (
-      <View style={styles.webOverlay}>
-        {content}
-      </View>
-    );
+    return <View style={styles.webOverlay}>{content}</View>;
   }
 
   return (

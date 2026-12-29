@@ -18,12 +18,15 @@ import { formatBRL } from '../../utils/financeHelpers';
 const DAY_SHORT = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const DAY_FULL = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 
-interface WeekSpendDay {
+export interface WeekSpendDay {
   dateKey: string;
   short: string;
   full: string;
   amount: number;
+  endBalance: number;
 }
+
+type WeekSpendBase = Omit<WeekSpendDay, 'endBalance'>;
 
 type TxWithFallbackDate = FinanceTransaction & {
   date?: string;
@@ -32,7 +35,7 @@ type TxWithFallbackDate = FinanceTransaction & {
 };
 
 interface WeekSpendResult {
-  days: WeekSpendDay[];
+  days: WeekSpendBase[];
   isFallback: boolean;
 }
 
@@ -71,7 +74,7 @@ function buildWeekSpend(transactions: FinanceTransaction[]): WeekSpendResult {
   }
 
   const today = new Date();
-  const rollingDays: WeekSpendDay[] = [];
+  const rollingDays: WeekSpendBase[] = [];
   for (let offset = 6; offset >= 0; offset -= 1) {
     const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - offset);
     const y = date.getFullYear();
@@ -135,9 +138,10 @@ const AnimatedSpendBar: React.FC<{
   targetHeight: number;
   index: number;
   color: string;
+  selected: boolean;
   dimmed: boolean;
   reduceMotion: boolean;
-}> = ({ targetHeight, index, color, dimmed, reduceMotion }) => {
+}> = ({ targetHeight, index, color, selected, dimmed, reduceMotion }) => {
   const height = useSharedValue(reduceMotion ? targetHeight : 0);
 
   useEffect(() => {
@@ -150,6 +154,7 @@ const AnimatedSpendBar: React.FC<{
 
   const animatedStyle = useAnimatedStyle(() => ({
     height: Math.max(0, height.value),
+    transform: [{ scaleY: selected ? 1.05 : 1 }],
   }));
 
   return (
@@ -160,7 +165,7 @@ const AnimatedSpendBar: React.FC<{
           animatedStyle,
           {
             backgroundColor: color,
-            opacity: dimmed ? 0.35 : 1,
+            opacity: dimmed ? 0.32 : 1,
           },
         ]}
       />
@@ -171,10 +176,21 @@ const AnimatedSpendBar: React.FC<{
 export const FinanceLensWeekScrubChart: React.FC<{
   transactions: FinanceTransaction[];
   isPrivacyHidden: boolean;
-}> = ({ transactions, isPrivacyHidden }) => {
+  freeBalance?: number;
+  onSelectDay?: (day: WeekSpendDay | null) => void;
+}> = ({ transactions, isPrivacyHidden, freeBalance = 0, onSelectDay }) => {
   const { colors } = useTheme();
   const reduceMotion = useReduceMotion();
-  const { days, isFallback } = useMemo(() => buildWeekSpend(transactions), [transactions]);
+  const { days: rawDays, isFallback } = useMemo(() => buildWeekSpend(transactions), [transactions]);
+  const days = useMemo<WeekSpendDay[]>(() => {
+    const out: WeekSpendDay[] = new Array(rawDays.length);
+    let running = freeBalance;
+    for (let i = rawDays.length - 1; i >= 0; i -= 1) {
+      out[i] = { ...rawDays[i], endBalance: running };
+      running += rawDays[i].amount;
+    }
+    return out;
+  }, [rawDays, freeBalance]);
   const barCount = Math.max(1, days.length);
   const [selectedIdx, setSelectedIdx] = useState(-1);
   const [barWidth, setBarWidth] = useState(0);
@@ -187,6 +203,11 @@ export const FinanceLensWeekScrubChart: React.FC<{
     },
     [],
   );
+
+  useEffect(() => {
+    if (!onSelectDay) return;
+    onSelectDay(selectedIdx >= 0 && selectedIdx < days.length ? days[selectedIdx] : null);
+  }, [selectedIdx, days, onSelectDay]);
 
   const commitIdx = useCallback((idx: number) => {
     if (resetTimer.current) {
@@ -285,13 +306,16 @@ export const FinanceLensWeekScrubChart: React.FC<{
               day.amount > 0 ? Math.max(8, Math.round((day.amount / maxAmount) * 56)) : 4;
             const active = selectedIdx === idx;
             const dimmed = selectedIdx >= 0 && !active;
-            const barColor = resolveBarColor(day.amount, avgActive, maxActive, hasVariation, colors);
+            const barColor = active
+              ? colors.ink
+              : resolveBarColor(day.amount, avgActive, maxActive, hasVariation, colors);
             return (
               <AnimatedSpendBar
                 key={day.dateKey}
                 targetHeight={targetHeight}
                 index={idx}
                 color={barColor}
+                selected={active}
                 dimmed={dimmed}
                 reduceMotion={reduceMotion}
               />
@@ -321,21 +345,21 @@ export const FinanceLensWeekScrubChart: React.FC<{
 
 
 const styles = StyleSheet.create({
-  scrub: { marginTop: 2 },
+  scrub: { marginTop: 18 },
   scrubHead: {
     flexDirection: 'row',
     alignItems: 'baseline',
     justifyContent: 'space-between',
     gap: 12,
-    marginBottom: 8,
+    marginBottom: 10,
   },
-  scrubLabel: { fontSize: 14, fontWeight: '600' },
-  scrubValue: { fontSize: 16, fontWeight: '700' },
-  scrubBars: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, height: 64 },
-  barSlot: { flex: 1, height: 64, justifyContent: 'flex-end' },
+  scrubLabel: { fontFamily: 'Inter_600SemiBold', fontSize: 14, fontWeight: '600' },
+  scrubValue: { fontFamily: 'Inter_700Bold', fontSize: 16, fontWeight: '700' },
+  scrubBars: { flexDirection: 'row', alignItems: 'flex-end', gap: 7, height: 68 },
+  barSlot: { flex: 1, height: 68, justifyContent: 'flex-end' },
   bar: { width: '100%', borderTopLeftRadius: 6, borderTopRightRadius: 6 },
-  daysRow: { flexDirection: 'row', gap: 6, marginTop: 6 },
-  dayLabel: { flex: 1, textAlign: 'center', fontSize: 12, fontWeight: '600' },
-  scrubHint: { fontSize: 12, marginTop: 6, fontWeight: '500' },
-  fallbackNote: { fontSize: 11.5, marginTop: -4, marginBottom: 8 },
+  daysRow: { flexDirection: 'row', gap: 7, marginTop: 8 },
+  dayLabel: { flex: 1, textAlign: 'center', fontFamily: 'Inter_600SemiBold', fontSize: 12, fontWeight: '600' },
+  scrubHint: { fontFamily: 'Inter_500Medium', fontSize: 12, marginTop: 8, fontWeight: '500' },
+  fallbackNote: { fontFamily: 'Inter_400Regular', fontSize: 11.5, marginTop: -4, marginBottom: 8 },
 });

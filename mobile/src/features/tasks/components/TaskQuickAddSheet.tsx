@@ -262,7 +262,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1,
     paddingHorizontal: 14,
-    fontSize: 15,
+    fontFamily: 'Inter_400Regular', fontSize: 15,
   },
   previewRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
   pill: {
@@ -273,7 +273,7 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: 999,
   },
-  pillText: { fontSize: 12, fontWeight: '600' },
+  pillText: { fontFamily: 'Inter_600SemiBold', fontSize: 12, fontWeight: '600' },
   dot: { width: 8, height: 8, borderRadius: 4 },
   quickTokens: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   tokenBtn: {
@@ -283,9 +283,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     justifyContent: 'center',
   },
-  tokenText: { fontSize: 12.5, fontWeight: '600' },
+  tokenText: { fontFamily: 'Inter_600SemiBold', fontSize: 12.5, fontWeight: '600' },
   sectionLabel: {
-    fontSize: 12,
+    fontFamily: 'Inter_600SemiBold', fontSize: 12,
     fontWeight: '600',
     textTransform: 'uppercase',
     letterSpacing: 0.6,
@@ -302,8 +302,8 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
   },
-  listChipText: { fontSize: 12.5, fontWeight: '600' },
-  feedback: { fontSize: 13, fontWeight: '600', marginTop: 12 },
+  listChipText: { fontFamily: 'Inter_600SemiBold', fontSize: 12.5, fontWeight: '600' },
+  feedback: { fontFamily: 'Inter_600SemiBold', fontSize: 13, fontWeight: '600', marginTop: 12 },
   submitBtn: {
     height: 50,
     borderRadius: 999,
@@ -311,5 +311,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: 16,
   },
-  submitBtnText: { fontSize: 15, fontWeight: '600' },
+  submitBtnText: { fontFamily: 'Inter_600SemiBold', fontSize: 15, fontWeight: '600' },
 });

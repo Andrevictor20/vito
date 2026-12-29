@@ -194,7 +194,7 @@ export const AgendaFilterModal: React.FC<AgendaFilterModalProps> = ({
 
 const styles = StyleSheet.create({
   sheetGroupLabel: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 12,
     fontWeight: '500',
     letterSpacing: 0.4,
@@ -215,7 +215,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   sheetChipText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 13,
     fontWeight: '500',
   },
@@ -233,7 +233,7 @@ const styles = StyleSheet.create({
     minHeight: 46,
   },
   sheetClearText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 14,
     fontWeight: '500',
   },
@@ -245,7 +245,7 @@ const styles = StyleSheet.create({
     minHeight: 46,
   },
   sheetApplyText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 14,
     fontWeight: '500',
   },

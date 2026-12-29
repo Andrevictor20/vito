@@ -277,7 +277,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   } as ViewStyle,
   wordmark: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: SPLASH_WORD_SIZE,
     lineHeight: SPLASH_WORD_SIZE + 6,
     letterSpacing: -0.5,

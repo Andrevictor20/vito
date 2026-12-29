@@ -196,6 +196,9 @@ export function useVoiceOverlayLifecycle({
           .then((s) => s?.preferred_voice || 'Puck')
           .catch(() => 'Puck')
           .then(startLive);
+      } else if (Platform.OS === 'web') {
+        setState('IDLE');
+        setTranscript('Conversa por voz em tempo real está disponível no aplicativo mobile. No navegador, toque em Texto e use o microfone do compositor para transcrição ao vivo.');
       } else {
         VitoDuplexAudioModule?.startRecording?.().catch(() => {});
       }

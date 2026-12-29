@@ -13,6 +13,7 @@ import { MainTabs } from './MainTabs';
 import { HomeDataProvider } from './HomeDataProvider';
 import { AiProvidersScreen } from '../features/profile/screens/AiProvidersScreen';
 import { FeedScreen } from '../features/feed/screens/FeedScreen';
+import { VitoSheet } from '../components/ui/VitoSheet';
 import { RoutineDetail2Screen } from '../features/routines/screens/RoutineDetail2Screen';
 import { api } from '../services/api';
 import { ProfileScreen } from '../features/profile/screens/ProfileScreen';
@@ -136,13 +137,21 @@ export const RootNavigator: React.FC<RootNavigatorProps> = ({ serverUrl, onToggl
       <View style={{ flex: 1 }}>
         <Stack.Navigator screenOptions={screenOptions}>
           <Stack.Screen name="main" component={MainTabs} />
-          <Stack.Screen name="notifications">
+          <Stack.Screen name="notifications" options={{ presentation: 'transparentModal' }}>
             {({ navigation }) => (
-              <FeedScreen
-                client={api}
-                onBack={() => navigation.goBack()}
-                onOpenChat={() => navigation.navigate('main')}
-              />
+              <VitoSheet
+                visible
+                onClose={() => navigation.goBack()}
+                title="Notificações"
+                subtitle="Feed do Vito · o que mudou e o que pede decisão"
+              >
+                <FeedScreen
+                  client={api}
+                  variant="sheet"
+                  onBack={() => navigation.goBack()}
+                  onOpenChat={() => navigation.navigate('main')}
+                />
+              </VitoSheet>
             )}
           </Stack.Screen>
           <Stack.Screen name="feed">

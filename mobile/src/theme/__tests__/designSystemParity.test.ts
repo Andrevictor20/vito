@@ -50,11 +50,14 @@ describe('Onda 3 — Design System unificado + ícones + transições', () => {
     assert.equal('SPK' in iconsJson, false)
   })
 
-  it('AppRoot registra Geist e Geist Mono reais (sem alias para Inter)', () => {
+  it('AppRoot registra Inter (400..800) conforme protótipo', () => {
     const appRoot = fs.readFileSync(path.join(srcDir, 'AppRoot.tsx'), 'utf8')
-    assert.ok(appRoot.includes('@expo-google-fonts/geist'))
-    assert.ok(appRoot.includes('@expo-google-fonts/geist-mono'))
-    assert.ok(!appRoot.includes('Geist: Inter_400Regular'))
-    assert.ok(!appRoot.includes("'Geist Mono': Inter_500Medium"))
+    assert.ok(appRoot.includes('@expo-google-fonts/inter'))
+    assert.ok(appRoot.includes('Inter_400Regular'))
+    assert.ok(appRoot.includes('Inter_500Medium'))
+    assert.ok(appRoot.includes('Inter_600SemiBold'))
+    assert.ok(appRoot.includes('Inter_700Bold'))
+    assert.ok(appRoot.includes('Inter_800ExtraBold'))
+    assert.ok(!appRoot.includes('@expo-google-fonts/geist\''))
   })
 })

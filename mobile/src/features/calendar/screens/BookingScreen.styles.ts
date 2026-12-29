@@ -31,7 +31,7 @@ export const bookingStyles = StyleSheet.create({
     elevation: 2,
   },
   segmentTabText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 13.5,
   },
   badge: {
@@ -40,7 +40,7 @@ export const bookingStyles = StyleSheet.create({
     borderRadius: 9,
   },
   badgeText: {
-    fontSize: 11.5,
+    fontFamily: 'Inter_400Regular', fontSize: 11.5,
   },
   centerContainer: {
     flex: 1,

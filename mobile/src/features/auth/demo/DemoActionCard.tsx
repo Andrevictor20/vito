@@ -246,7 +246,7 @@ const styles = StyleSheet.create({
   } as ViewStyle,
   colHeader: {
     fontSize: 12.5,
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
   } as TextStyle,
   waBubble: {
     borderRadius: 12,
@@ -257,12 +257,12 @@ const styles = StyleSheet.create({
   } as ViewStyle,
   bubbleTitle: {
     fontSize: 13,
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     marginBottom: 2,
   } as TextStyle,
   bubbleText: {
     fontSize: 13.5,
-    fontFamily: 'Geist_400Regular',
+    fontFamily: 'Inter_400Regular',
     lineHeight: 19,
   } as TextStyle,
   chip: {
@@ -278,13 +278,13 @@ const styles = StyleSheet.create({
     minWidth: 0,
   } as ViewStyle,
   title: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 14,
     lineHeight: 19,
     letterSpacing: -0.14,
   } as TextStyle,
   subtitle: {
-    fontFamily: 'Geist_400Regular',
+    fontFamily: 'Inter_400Regular',
     fontSize: 12.5,
     marginTop: 2,
   } as TextStyle,
@@ -294,7 +294,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   } as ViewStyle,
   trailingValue: {
-    fontFamily: 'Geist_700Bold',
+    fontFamily: 'Inter_700Bold',
     fontSize: 14,
     fontVariant: ['tabular-nums'],
   } as TextStyle,
@@ -305,7 +305,7 @@ const styles = StyleSheet.create({
   } as ViewStyle,
   statusText: {
     fontSize: 11.5,
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
   } as TextStyle,
   tag: {
     paddingHorizontal: 9,
@@ -316,6 +316,6 @@ const styles = StyleSheet.create({
   } as ViewStyle,
   tagText: {
     fontSize: 11.5,
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
   } as TextStyle,
 })

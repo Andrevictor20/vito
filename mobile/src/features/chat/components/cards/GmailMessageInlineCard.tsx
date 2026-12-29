@@ -189,7 +189,7 @@ export const GmailMessageInlineCard: React.FC<GmailMessageInlineCardProps> = ({
 const styles = StyleSheet.create({
   chip: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   subjectRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10, paddingTop: 8, borderTopWidth: 1, borderTopColor: 'rgba(0,0,0,0.06)' },
-  subjectLabel: { fontFamily: 'Geist_600SemiBold', fontSize: 12 },
-  subjectText: { fontFamily: 'Geist_600SemiBold', fontSize: 13, flex: 1 },
-  subjectInput: { fontFamily: 'Geist_600SemiBold', fontSize: 13, flex: 1, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 6, borderWidth: 1 },
+  subjectLabel: { fontFamily: 'Inter_600SemiBold', fontSize: 12 },
+  subjectText: { fontFamily: 'Inter_600SemiBold', fontSize: 13, flex: 1 },
+  subjectInput: { fontFamily: 'Inter_600SemiBold', fontSize: 13, flex: 1, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 6, borderWidth: 1 },
 });

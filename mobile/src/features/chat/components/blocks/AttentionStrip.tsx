@@ -83,7 +83,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   pulseText: {
-    fontSize: 12,
+    fontFamily: 'Inter_500Medium', fontSize: 12,
     fontWeight: '500',
   },
   container: {
@@ -100,12 +100,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   sectionTitle: {
-    fontSize: 11,
+    fontFamily: 'Inter_600SemiBold', fontSize: 11,
     fontWeight: '600',
     letterSpacing: 0.6,
   },
   updatedText: {
-    fontSize: 11,
+    fontFamily: 'Inter_400Regular', fontSize: 11,
     fontWeight: '400',
   },
   cardsStack: {

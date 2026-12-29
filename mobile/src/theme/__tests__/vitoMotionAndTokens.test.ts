@@ -53,9 +53,23 @@ describe('Design System v5 & Global vito-motion (Mobile)', () => {
     assert.equal(darkColors.fin, '#ffb938');
   });
 
-  test('Onda V1: Geist + Geist Mono + tabular-nums + raios v5 configurados', () => {
-    assert.equal(tokens.typography.family.sans, 'Geist');
+  test('Onda V1: Inter + escala fechada do protótipo + tabular-nums + raios v5 configurados', () => {
+    assert.equal(tokens.typography.family.sans, 'Inter');
+    assert.equal(tokens.typography.family.regular, 'Inter_400Regular');
+    assert.equal(tokens.typography.family.medium, 'Inter_500Medium');
+    assert.equal(tokens.typography.family.semibold, 'Inter_600SemiBold');
+    assert.equal(tokens.typography.family.bold, 'Inter_700Bold');
     assert.equal(tokens.typography.family.mono, 'Geist Mono');
+    assert.equal(tokens.typography.size.display, 40);
+    assert.equal(tokens.typography.size.headlineLarge, 32);
+    assert.equal(tokens.typography.size.headline, 28);
+    assert.equal(tokens.typography.size.headlineSmall, 24);
+    assert.equal(tokens.typography.size.titleLarge, 22);
+    assert.equal(tokens.typography.size.titleMedium, 16);
+    assert.equal(tokens.typography.size.body, 16);
+    assert.equal(tokens.typography.size.bodySmall, 14);
+    assert.equal(tokens.typography.size.label, 14);
+    assert.equal(tokens.typography.size.labelSmall, 12);
     assert.deepEqual(tabularNumbers.fontVariant, ['tabular-nums']);
     assert.equal(v5Radii.card, 22);
     assert.equal(v5Radii.sheet, 28);

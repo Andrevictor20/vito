@@ -229,14 +229,14 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   bigValue: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 22,
     fontWeight: '700',
     letterSpacing: -0.4,
     fontVariant: ['tabular-nums'],
   },
   subText: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 12.5,
     flexShrink: 1,
   },
@@ -272,7 +272,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   routeText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 12,
     fontWeight: '500',
     flexShrink: 1,

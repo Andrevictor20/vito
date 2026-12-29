@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import {
   View,
   Text,
@@ -7,16 +7,12 @@ import {
   useColorScheme,
 } from 'react-native';
 import Animated, {
-  cancelAnimation,
-  Easing,
   useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
 import { useTheme } from '../../../context/ThemeContext';
 import { VitoMascot } from '../../../components/common/VitoMascot';
+import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { voiceStateToMascotAnim } from '../../../components/mascot/mascotPalettes';
 import {
   ConversationState,
@@ -29,8 +25,6 @@ import {
 } from './voiceOverlayHelpers';
 import {
   ActionCategoryIcon,
-  MulticolorGradientSvg,
-  EdgeGlowSvg,
   EyeContextIcon,
   MicToggleIcon,
   CloseXIcon,
@@ -125,40 +119,10 @@ export const VoiceCompactView: React.FC<VoiceCompactViewProps> = ({
     state === 'LISTENING' || state === 'THINKING' ? userTranscript || transcript : transcript
   );
 
-  const spinAnim = useSharedValue(0);
-
-  useEffect(() => {
-    cancelAnimation(spinAnim);
-    spinAnim.value = 0;
-    spinAnim.value = withRepeat(
-      withTiming(1, {
-        duration: state === 'THINKING' ? 2200 : 8000,
-        easing: Easing.linear,
-      }),
-      -1,
-      false
-    );
-    return () => cancelAnimation(spinAnim);
-  }, [state, spinAnim]);
-
-  const spinStyle = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${spinAnim.value * 360}deg` }],
-  }));
-
   const dockStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: slideAnim.value }],
     opacity: fadeAnim.value,
   }));
-
-  const edgeOpacity = isMuted
-    ? 0
-    : state === 'THINKING'
-      ? 0.72
-      : state === 'LISTENING' || state === 'SPEAKING'
-        ? 0.48
-        : state === 'IDLE'
-          ? 0.18
-          : 0;
 
   const words = splitReplyWordsForHighlight(replyText);
   const showResponseCard =
@@ -188,16 +152,13 @@ export const VoiceCompactView: React.FC<VoiceCompactViewProps> = ({
     return (
       <View style={styles.container} pointerEvents="box-none">
         <TouchableOpacity
-          style={styles.miniBubbleOuter}
+          style={[styles.miniBubbleOuter, { backgroundColor: theme.ov, borderColor: theme.line }]}
           activeOpacity={0.85}
           onPress={onExpandFromMini || onTapAvatar}
           accessibilityLabel="Expandir Vito"
         >
-          <Animated.View style={[styles.pillGradientBg, spinStyle]}>
-            <MulticolorGradientSvg id="miniGrad" theme={theme} />
-          </Animated.View>
           <View style={[styles.miniBubbleInner, { backgroundColor: theme.ov }]}>
-            <VitoMascot size={26} animated state="idle" />
+            <VitoMascot size={28} animated state="idle" />
           </View>
         </TouchableOpacity>
       </View>
@@ -212,10 +173,6 @@ export const VoiceCompactView: React.FC<VoiceCompactViewProps> = ({
         onPress={onClose}
         accessibilityLabel="Fechar modo conversa fora do app"
       />
-
-      <View pointerEvents="none" style={[styles.edgeGlowWrapper, { opacity: edgeOpacity }]}>
-        <EdgeGlowSvg theme={theme} accentColor={accentColor} />
-      </View>
 
       <Animated.View style={[styles.overlayDock, dockStyle]}>
         {showSuggestions && (
@@ -277,7 +234,8 @@ export const VoiceCompactView: React.FC<VoiceCompactViewProps> = ({
 
             {hasSources && (
               <View style={[styles.searchBadge, { backgroundColor: theme.surf, borderColor: theme.line }]}>
-                <Text style={[styles.searchBadgeText, { color: theme.blue }]}>🔍 Pesquisa Web</Text>
+                <ProtoUiIcon name="search" size={12} color={theme.blue} />
+                <Text style={[styles.searchBadgeText, { color: theme.blue }]}>Pesquisa Web</Text>
               </View>
             )}
 
@@ -370,19 +328,16 @@ export const VoiceCompactView: React.FC<VoiceCompactViewProps> = ({
           </View>
         )}
 
-        <View style={styles.pillBorderWrapper}>
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              styles.pillGradientBg,
-              { opacity: isMuted ? 0.25 : state === 'IDLE' ? 0.45 : 0.92 },
-              spinStyle,
-            ]}
-          >
-            <MulticolorGradientSvg id="pillBorderGrad" theme={theme} />
-          </Animated.View>
-
-          <View style={[styles.pillInner, { backgroundColor: theme.ov }]}>
+        <View
+          style={[
+            styles.pillBorderWrapper,
+            {
+              backgroundColor: theme.ov,
+              borderColor: isMuted ? theme.line : state === 'IDLE' ? theme.line : accentColor,
+            },
+          ]}
+        >
+          <View style={[styles.pillInner, { backgroundColor: 'transparent' }]}>
             <TouchableOpacity
               style={[styles.avatarBtn, { backgroundColor: theme.bg, borderColor: theme.line }]}
               onPress={onTapAvatar}

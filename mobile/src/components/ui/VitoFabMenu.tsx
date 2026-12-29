@@ -8,17 +8,24 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '../../context/ThemeContext';
+import { ProtoUiIcon, type ProtoUiIconName } from '../../icons/ProtoUiIcons';
 import { hapticFeedback, motionTiming, springs } from '../../theme/motion';
 import { useReduceMotion } from '../../theme/useReduceMotion';
 
 export interface VitoFabAction {
   key: string;
   label: string;
+  subtitle?: string;
+  icon?: ProtoUiIconName;
+  tileColor?: string;
+  tileBg?: string;
   onPress: () => void;
 }
 
 export interface VitoFabMenuProps {
   actions: ReadonlyArray<VitoFabAction>;
+  fabLabel?: string;
+  openLabel?: string;
   style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
 }
@@ -28,6 +35,8 @@ export interface VitoFabMenuProps {
  */
 export const VitoFabMenu: React.FC<VitoFabMenuProps> = ({
   actions,
+  fabLabel,
+  openLabel = 'Fechar',
   style,
   accessibilityLabel = 'Abrir ações rápidas',
 }) => {
@@ -63,7 +72,7 @@ export const VitoFabMenu: React.FC<VitoFabMenuProps> = ({
           {actions.map((action, idx) => (
             <FabActionPill
               key={action.key}
-              label={action.label}
+              action={action}
               index={idx}
               total={actions.length}
               reduceMotion={reduceMotion}
@@ -78,25 +87,31 @@ export const VitoFabMenu: React.FC<VitoFabMenuProps> = ({
         accessibilityRole="button"
         accessibilityLabel={open ? 'Fechar ações rápidas' : accessibilityLabel}
         style={({ pressed }) => [
-          styles.fab,
-          { backgroundColor: colors.primary, transform: [{ scale: pressed ? 0.94 : 1 }] },
+          fabLabel ? styles.fabExtended : styles.fab,
+          open && fabLabel ? { borderRadius: 999 } : null,
+          { backgroundColor: colors.primary, transform: [{ scale: pressed ? 0.95 : 1 }] },
         ]}
       >
         <Animated.Text style={[styles.plus, { color: colors.onPrimary }, iconStyle]}>+</Animated.Text>
+        {fabLabel ? (
+          <Text style={[styles.fabLabelText, { color: colors.onPrimary }]}>
+            {open ? openLabel : fabLabel}
+          </Text>
+        ) : null}
       </Pressable>
     </View>
   );
 };
 
 interface FabActionPillProps {
-  label: string;
+  action: VitoFabAction;
   index: number;
   total: number;
   reduceMotion: boolean;
   onPress: () => void;
 }
 
-const FabActionPill: React.FC<FabActionPillProps> = ({ label, index, total, reduceMotion, onPress }) => {
+const FabActionPill: React.FC<FabActionPillProps> = ({ action, index, total, reduceMotion, onPress }) => {
   const { colors } = useTheme();
   const enter = useSharedValue(reduceMotion ? 1 : 0);
 
@@ -118,14 +133,27 @@ const FabActionPill: React.FC<FabActionPillProps> = ({ label, index, total, redu
         accessibilityRole="button"
         style={({ pressed }) => [
           styles.pill,
+          Boolean(action.subtitle || action.icon) && styles.pillRich,
           {
             backgroundColor: colors.surfaceContainerHigh,
             borderColor: colors.line,
-            opacity: pressed ? 0.85 : 1,
+            opacity: pressed ? 0.86 : 1,
           },
         ]}
       >
-        <Text style={[styles.pillText, { color: colors.ink }]}>{label}</Text>
+        {action.icon ? (
+          <View style={[styles.pillTile, { backgroundColor: action.tileBg ?? colors.surfaceContainerHighest }]}>
+            <ProtoUiIcon name={action.icon} size={17} color={action.tileColor ?? colors.ink} />
+          </View>
+        ) : null}
+        <View style={styles.pillTexts}>
+          <Text style={[styles.pillText, { color: colors.ink }]}>{action.label}</Text>
+          {action.subtitle ? (
+            <Text style={[styles.pillSubText, { color: colors.muted }]} numberOfLines={1}>
+              {action.subtitle}
+            </Text>
+          ) : null}
+        </View>
       </Pressable>
     </Animated.View>
   );
@@ -145,12 +173,34 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  pillRich: {
+    minHeight: 52,
+    paddingLeft: 10,
+    paddingRight: 16,
+    paddingVertical: 7,
+  },
+  pillTile: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  pillTexts: {
+    justifyContent: 'center',
+  },
   pillText: {
-    fontSize: 14,
-    fontWeight: '500',
+    fontFamily: 'Inter_600SemiBold', fontSize: 14,
+    fontWeight: '600',
+  },
+  pillSubText: {
+    fontFamily: 'Inter_400Regular', fontSize: 12,
+    marginTop: 1,
   },
   fab: {
     width: 56,
@@ -164,8 +214,27 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.18,
     shadowRadius: 10,
   },
+  fabExtended: {
+    minHeight: 54,
+    paddingHorizontal: 20,
+    borderRadius: 18,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.18,
+    shadowRadius: 10,
+  },
+  fabLabelText: {
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 15,
+    fontWeight: '600',
+  },
   plus: {
-    fontSize: 28,
+    fontFamily: 'Inter_400Regular', fontSize: 28,
     lineHeight: 30,
     fontWeight: '400',
   },

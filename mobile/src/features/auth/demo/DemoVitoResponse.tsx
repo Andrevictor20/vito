@@ -150,7 +150,7 @@ const styles = StyleSheet.create({
     width: '100%',
   } as ViewStyle,
   vitoText: {
-    fontFamily: 'Geist_400Regular',
+    fontFamily: 'Inter_400Regular',
     fontSize: 15,
     lineHeight: 21.75,
   } as TextStyle,

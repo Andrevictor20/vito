@@ -1,4 +1,7 @@
 import * as Location from 'expo-location';
+import { shouldAttachLocation } from './locationKeywords';
+
+export { shouldAttachLocation };
 
 export interface UserLocationCoords {
   lat: number;
@@ -8,46 +11,8 @@ export interface UserLocationCoords {
 const LOCATION_CACHE_TTL_MS = 5 * 60 * 1000;
 const LOCATION_TIMEOUT_MS = 4000;
 
-const LOCATION_KEYWORDS = [
-  'daqui',
-  'aqui',
-  'perto',
-  'próximo',
-  'proximo',
-  'quanto demora',
-  'quanto tempo',
-  'como chegar',
-  'chegar em',
-  'chegar no',
-  'chegar na',
-  'trânsito',
-  'transito',
-  'tráfego',
-  'trafego',
-  'rota',
-  'trajeto',
-  'deslocamento',
-  'distância',
-  'distancia',
-  'mapa',
-  'maps',
-  'localização',
-  'localizacao',
-  'clima',
-  'tempo agora',
-  'previsão',
-  'previsao',
-  'rua ',
-  'avenida',
-];
-
 let cachedCoords: UserLocationCoords | null = null;
 let cachedAt = 0;
-
-export function shouldAttachLocation(text: string): boolean {
-  const lower = (text || '').toLowerCase();
-  return LOCATION_KEYWORDS.some((kw) => lower.includes(kw));
-}
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
   return new Promise((resolve) => {

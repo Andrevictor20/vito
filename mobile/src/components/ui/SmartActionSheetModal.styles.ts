@@ -50,17 +50,17 @@ export const styles = StyleSheet.create({
     marginBottom: 6,
   },
   tagText: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 10.5,
     letterSpacing: 0.8,
   },
   title: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 17,
     lineHeight: 22,
   },
   subtitle: {
-    fontFamily: 'Geist_400Regular',
+    fontFamily: 'Inter_400Regular',
     fontSize: 12.5,
     marginTop: 3,
     lineHeight: 17,
@@ -106,12 +106,12 @@ export const styles = StyleSheet.create({
     gap: 6,
   },
   actionTitle: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 14.5,
     lineHeight: 19,
   },
   actionSubtitle: {
-    fontFamily: 'Geist_400Regular',
+    fontFamily: 'Inter_400Regular',
     fontSize: 12,
     marginTop: 2,
     lineHeight: 16,
@@ -128,7 +128,7 @@ export const styles = StyleSheet.create({
     marginTop: 0.5,
   },
   actionBadgeText: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 10,
     letterSpacing: 0.4,
   },
@@ -145,7 +145,7 @@ export const styles = StyleSheet.create({
     marginTop: 8,
   },
   cancelButtonText: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 14,
   },
 });

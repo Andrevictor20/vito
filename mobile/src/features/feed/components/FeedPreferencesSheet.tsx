@@ -1,6 +1,7 @@
 import React from 'react';
-import { ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { VitoSheet } from '../../../components/ui/VitoSheet';
+import { VitoSwitch } from '../../../components/ui/VitoSwitch';
 import { useTheme } from '../../../context/ThemeContext';
 import { tokens } from '../../../theme/tokens';
 import { FeedItem, FeedPreference } from '../types/feed';
@@ -32,27 +33,31 @@ export function FeedPreferencesSheet({
   const { colors } = useTheme();
 
   return (
-    <VitoSheet visible={visible} onClose={onClose} title="Preferências do Feed">
+    <VitoSheet
+      visible={visible}
+      onClose={onClose}
+      title="Ajustes de notificação"
+      subtitle="O que o Vito prioriza e silencia no feed"
+    >
       <ScrollView style={styles.list} showsVerticalScrollIndicator={false}>
         <Text style={[styles.sectionLabel, { color: colors.muted }]}>Tópicos aprendidos</Text>
         {preferences.length === 0 ? (
           <Text style={[styles.empty, { color: colors.muted }]}>
-            Use a barra no topo do Feed ou toque em "Menos disso" para ensinar suas preferências.
+            Segure em uma notificação ou peça no chat para o Vito silenciar ou agrupar assuntos.
           </Text>
         ) : (
           preferences.map((pref) => (
-            <View key={pref.topic} style={[styles.row, { borderBottomColor: colors.line }]}>
+            <View key={pref.topic} style={[styles.row, { borderBottomColor: colors.hairline }]}>
               <View style={styles.rowText}>
                 <Text style={[styles.topic, { color: colors.ink }]}>{pref.topic}</Text>
                 <Text style={[styles.weight, { color: colors.muted }]}>
                   {humanPreferenceLabel(pref)}
                 </Text>
               </View>
-              <Switch
+              <VitoSwitch
                 value={!pref.muted}
                 onValueChange={(enabled) => onToggleMute(pref.topic, !enabled)}
-                trackColor={{ false: colors.line, true: colors.ink }}
-                thumbColor={colors.bg}
+                accessibilityLabel={`Ativar tópico ${pref.topic}`}
               />
             </View>
           ))
@@ -63,7 +68,7 @@ export function FeedPreferencesSheet({
               Pausados ({snoozedItems.length})
             </Text>
             {snoozedItems.map((it) => (
-              <View key={it.id} style={[styles.row, { borderBottomColor: colors.line }]}>
+              <View key={it.id} style={[styles.row, { borderBottomColor: colors.hairline }]}>
                 <View style={styles.rowText}>
                   <Text style={[styles.topic, { color: colors.ink }]} numberOfLines={1}>
                     {it.title}
@@ -74,7 +79,7 @@ export function FeedPreferencesSheet({
                 </View>
                 {onUnsnooze && (
                   <TouchableOpacity
-                    style={[styles.reactivateBtn, { backgroundColor: colors.surf }]}
+                    style={[styles.reactivateBtn, { backgroundColor: colors.surfaceContainerHigh }]}
                     onPress={() => onUnsnooze(it.id)}
                   >
                     <Text style={[styles.reactivateText, { color: colors.ink }]}>Reativar</Text>
@@ -93,10 +98,8 @@ const styles = StyleSheet.create({
   list: { maxHeight: 420, marginBottom: 4 },
   sectionLabel: {
     fontFamily: tokens.typography.family.semibold,
-    fontSize: 12,
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
-    marginBottom: 8,
+    fontSize: 13,
+    marginBottom: 6,
   },
   empty: { fontFamily: tokens.typography.family.regular, fontSize: 14, lineHeight: 20, paddingVertical: 8 },
   row: {

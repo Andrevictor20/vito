@@ -93,11 +93,11 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   title: {
-    fontSize: 15,
+    fontFamily: 'Inter_500Medium', fontSize: 15,
     fontWeight: '500',
   },
   subtitle: {
-    fontSize: 13,
+    fontFamily: 'Inter_400Regular', fontSize: 13,
     lineHeight: 18,
   },
   trailing: {

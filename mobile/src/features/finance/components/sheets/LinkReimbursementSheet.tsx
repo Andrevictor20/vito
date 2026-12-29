@@ -125,13 +125,13 @@ export const LinkReimbursementSheet: React.FC<LinkReimbursementSheetProps> = ({
 
 const styles = StyleSheet.create({
   content: { gap: 12 },
-  sub: { fontSize: 13 },
+  sub: { fontFamily: 'Inter_400Regular', fontSize: 13 },
   candRow: { flexDirection: 'row', alignItems: 'center', padding: 12, borderRadius: 14, borderWidth: 1, marginBottom: 8, gap: 10 },
-  candTitle: { fontSize: 14, fontWeight: '600' },
-  candSub: { fontSize: 12, marginTop: 2 },
-  candAmt: { fontSize: 14, fontWeight: '700' },
+  candTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 14, fontWeight: '600' },
+  candSub: { fontFamily: 'Inter_400Regular', fontSize: 12, marginTop: 2 },
+  candAmt: { fontFamily: 'Inter_700Bold', fontSize: 14, fontWeight: '700' },
   manualRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
-  input: { flex: 1, height: 42, borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, fontSize: 14 },
+  input: { flex: 1, height: 42, borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, fontFamily: 'Inter_400Regular', fontSize: 14 },
   btn: { height: 42, paddingHorizontal: 16, borderRadius: 12, justifyContent: 'center' },
-  btnText: { fontSize: 13.5, fontWeight: '700' },
+  btnText: { fontFamily: 'Inter_700Bold', fontSize: 13.5, fontWeight: '700' },
 });

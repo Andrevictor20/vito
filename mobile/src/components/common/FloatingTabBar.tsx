@@ -3,12 +3,9 @@ import {
   DeviceEventEmitter,
   Image,
   type LayoutChangeEvent,
-  LayoutAnimation,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
-  UIManager,
   View,
 } from 'react-native';
 import Animated, {
@@ -33,7 +30,6 @@ import {
   resolveEffectiveAvatarUrl,
 } from '../../features/profile/services/profileAvatarStorage';
 import { MOTION_CURVES, MOTION_DURATIONS, PRESS_SCALE, hapticFeedback } from '../../theme/motion';
-import { v5Radii } from '../../theme/tokens';
 import { useReduceMotion } from '../../theme/vitoMotion';
 import { useResponsiveLayout } from '../../utils/device/responsiveLayout';
 import type { MainTabType } from '../../utils/navigation/pagerNavigation';
@@ -63,38 +59,34 @@ interface FloatingTabBarProps {
   visible?: boolean;
 }
 
-if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
-
-const DockSvgIcon: React.FC<{ id: DockTabType; color: string }> = ({ id, color }) => {
+const DockSvgIcon: React.FC<{ id: DockTabType; color: string; size: number }> = ({ id, color, size }) => {
   switch (id) {
     case 'calendar':
       return (
-        <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
-          <Path d="M7 2h2v2h6V2h2v2h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2zM5 9v11h14V9z" fill={color} />
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Path d="M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5zM3 10h18M8 3v4M16 3v4" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
         </Svg>
       );
     case 'finance':
       return (
-        <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
-          <Path d="M3 7a2 2 0 0 1 2-2h12v3M3 7v11a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1H5a2 2 0 0 1-2-2z" stroke={color} strokeWidth={2.1} strokeLinecap="round" strokeLinejoin="round" />
-          <Circle cx={16.5} cy={14} r={1.2} fill={color} />
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Path d="M3 7a2 2 0 0 1 2-2h13a1 1 0 0 1 1 1v2M3 7v10a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1H5a2 2 0 0 1-2-2z" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+          <Circle cx={16.5} cy={14} r={1.3} fill={color} />
         </Svg>
       );
     case 'triggers':
       return (
-        <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
-          <Path d="M3 12a9 9 0 1 0 3-6.7L3 8" stroke={color} strokeWidth={2.1} strokeLinecap="round" strokeLinejoin="round" />
-          <Path d="M3 3v5h5" stroke={color} strokeWidth={2.1} strokeLinecap="round" strokeLinejoin="round" />
-          <Path d="M12 7v5l4 2" stroke={color} strokeWidth={2.1} strokeLinecap="round" strokeLinejoin="round" />
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+          <Path d="M3 3v5h5" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+          <Path d="M12 7v5l4 2" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
         </Svg>
       );
     case 'profile':
       return (
-        <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
-          <Circle cx={12} cy={8} r={3.6} stroke={color} strokeWidth={2.1} />
-          <Path d="M5 19.5c0-3.2 3.1-5.5 7-5.5s7 2.3 7 5.5" stroke={color} strokeWidth={2.1} strokeLinecap="round" />
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Circle cx={12} cy={8} r={4} stroke={color} strokeWidth={2} />
+          <Path d="M4.5 20.5a7.5 7.5 0 0 1 15 0" stroke={color} strokeWidth={2} strokeLinecap="round" />
         </Svg>
       );
     default:
@@ -102,22 +94,23 @@ const DockSvgIcon: React.FC<{ id: DockTabType; color: string }> = ({ id, color }
   }
 };
 
-const DOCK_SPRING = { damping: 21, stiffness: 250, mass: 1 };
-const ICON_SPRING = { damping: 12, stiffness: 320, mass: 1 };
+const DOCK_SPRING = { damping: 22, stiffness: 260, mass: 1 };
+const ICON_SPRING = { damping: 14, stiffness: 320, mass: 1 };
 
 const DockTabButton: React.FC<{
   tab: (typeof DOCK_TABS)[number];
   isActive: boolean;
   onPress: () => void;
-  onMeasure: (id: DockTabType, x: number, width: number) => void;
+  tabHeight: number;
+  iconSize: number;
+  labelFontSize: number;
   bg: string;
-  ink: string;
   muted: string;
   line: string;
   avatarUrl?: string | null;
   onAvatarError?: () => void;
   reduceMotion: boolean;
-}> = ({ tab, isActive, onPress, onMeasure, bg, ink, muted, line, avatarUrl, onAvatarError, reduceMotion }) => {
+}> = ({ tab, isActive, onPress, tabHeight, iconSize, labelFontSize, bg, muted, line, avatarUrl, onAvatarError, reduceMotion }) => {
   const expand = useSharedValue(isActive ? 1 : 0);
   const iconScale = useSharedValue(1);
   const iconRotate = useSharedValue(0);
@@ -136,68 +129,43 @@ const DockTabButton: React.FC<{
       return;
     }
 
-    expand.value =
-      Platform.OS === 'android'
-        ? withTiming(isActive ? 1 : 0, {
-            duration: 170,
-            easing: Easing.out(Easing.cubic),
-          })
-        : withSpring(isActive ? 1 : 0, DOCK_SPRING);
+    expand.value = withSpring(isActive ? 1 : 0, DOCK_SPRING);
 
-    if (isActive && !prevActive.current && Platform.OS !== 'android') {
+    if (isActive && !prevActive.current) {
       iconScale.value = withSequence(
-        withTiming(0.82, { duration: 75, easing: Easing.out(Easing.quad) }),
+        withTiming(0.84, { duration: 70, easing: Easing.out(Easing.quad) }),
+        withSpring(1.1, ICON_SPRING),
         withSpring(1, ICON_SPRING),
       );
       iconRotate.value = withSequence(
-        withTiming(-11, { duration: 75, easing: Easing.out(Easing.quad) }),
+        withTiming(-8, { duration: 70, easing: Easing.out(Easing.quad) }),
         withSpring(0, ICON_SPRING),
       );
     }
     prevActive.current = isActive;
   }, [isActive, reduceMotion, expand, iconScale, iconRotate]);
 
-  const handleLayout = useCallback(
-    (e: LayoutChangeEvent) => {
-      const { x, width } = e.nativeEvent.layout;
-      onMeasure(tab.id, x, width);
-    },
-    [onMeasure, tab.id],
-  );
+  const outerFlexStyle = useAnimatedStyle(() => ({
+    flexGrow: interpolate(expand.value, [0, 1], [1, 2.2], Extrapolation.CLAMP),
+  }));
 
   const pressStyle = useAnimatedStyle(() => ({
     transform: [{ scale: pressScale.value }],
   }));
 
-  const buttonStyle = useAnimatedStyle(() => {
-    if (Platform.OS === 'android') {
-      return { paddingHorizontal: isActive ? 14 : 11 };
-    }
-    return {
-      paddingHorizontal: interpolate(expand.value, [0, 1], [12, 16], Extrapolation.CLAMP),
-    };
-  }, [isActive]);
-
   const iconStyle = useAnimatedStyle(() => ({
     transform: [{ scale: iconScale.value }, { rotate: `${iconRotate.value}deg` }],
   }));
 
-  const labelStyle = useAnimatedStyle(() => {
-    if (Platform.OS === 'android') {
-      return isActive
-        ? { marginLeft: 7, opacity: 1 }
-        : { width: 0, opacity: 0, overflow: 'hidden' };
-    }
-    return {
-      maxWidth: interpolate(expand.value, [0, 1], [0, 88], Extrapolation.CLAMP),
-      marginLeft: interpolate(expand.value, [0, 1], [0, 8], Extrapolation.CLAMP),
-      opacity: interpolate(expand.value, [0, 0.28, 1], [0, 0, 1], Extrapolation.CLAMP),
-      transform: [
-        { translateX: interpolate(expand.value, [0, 1], [-6, 0], Extrapolation.CLAMP) },
-      ],
-      overflow: 'hidden',
-    };
-  }, [isActive]);
+  const labelStyle = useAnimatedStyle(() => ({
+    maxWidth: interpolate(expand.value, [0, 1], [0, 88], Extrapolation.CLAMP),
+    marginLeft: interpolate(expand.value, [0, 1], [0, 7], Extrapolation.CLAMP),
+    opacity: interpolate(expand.value, [0, 0.25, 1], [0, 0, 1], Extrapolation.CLAMP),
+    transform: [
+      { translateX: interpolate(expand.value, [0, 1], [-4, 0], Extrapolation.CLAMP) },
+    ],
+    overflow: 'hidden',
+  }));
 
   const stdEase = Easing.bezier(MOTION_CURVES.std[0], MOTION_CURVES.std[1], MOTION_CURVES.std[2], MOTION_CURVES.std[3]);
 
@@ -207,64 +175,42 @@ const DockTabButton: React.FC<{
         source={{ uri: avatarUrl }}
         onError={onAvatarError}
         style={{
-          width: 24,
-          height: 24,
-          borderRadius: 12,
+          width: iconSize,
+          height: iconSize,
+          borderRadius: iconSize / 2,
           borderWidth: isActive ? 1.5 : StyleSheet.hairlineWidth,
           borderColor: isActive ? bg : line,
         }}
       />
     ) : (
-      <DockSvgIcon id={tab.id} color={color} />
+      <DockSvgIcon id={tab.id} color={color} size={iconSize} />
     );
 
-  if (Platform.OS === 'android') {
-    return (
+  return (
+    <Animated.View style={[styles.tabOuter, outerFlexStyle]}>
       <Pressable
         onPress={onPress}
+        onPressIn={() => {
+          if (reduceMotion) return;
+          pressScale.value = withTiming(PRESS_SCALE, { duration: MOTION_DURATIONS.press, easing: stdEase });
+        }}
+        onPressOut={() => {
+          if (reduceMotion) return;
+          pressScale.value = withSpring(1, ICON_SPRING);
+        }}
         accessibilityRole="tab"
         accessibilityState={{ selected: isActive }}
         accessibilityLabel={tab.accessibilityLabel}
-        style={[
-          styles.tabButton,
-          { paddingHorizontal: isActive ? 16 : 12, backgroundColor: isActive ? ink : 'transparent' },
-        ]}
+        style={styles.tabPressable}
       >
-        {renderIcon(isActive ? bg : muted)}
-        {isActive ? (
-          <Text style={[styles.tabLabel, { color: bg, marginLeft: 7 }]} numberOfLines={1}>
-            {tab.label}
-          </Text>
-        ) : null}
-      </Pressable>
-    );
-  }
-
-  return (
-    <Pressable
-      onLayout={handleLayout}
-      onPress={onPress}
-      onPressIn={() => {
-        if (reduceMotion) return;
-        pressScale.value = withTiming(PRESS_SCALE, { duration: MOTION_DURATIONS.press, easing: stdEase });
-      }}
-      onPressOut={() => {
-        if (reduceMotion) return;
-        pressScale.value = withSpring(1, ICON_SPRING);
-      }}
-      accessibilityRole="tab"
-      accessibilityState={{ selected: isActive }}
-      accessibilityLabel={tab.accessibilityLabel}
-    >
-      <Animated.View style={pressStyle}>
-        <Animated.View style={[styles.tabButton, buttonStyle]}>
+        <Animated.View style={[styles.tabButton, { height: tabHeight }, pressStyle]}>
           <Animated.View style={iconStyle}>{renderIcon(isActive ? bg : muted)}</Animated.View>
           <Animated.View style={labelStyle}>
-            <Text style={[styles.tabLabel, { color: bg }]} numberOfLines={1}>{tab.label}</Text>
+            <Text style={[styles.tabLabel, { color: bg, fontSize: labelFontSize }]} numberOfLines={1}>{tab.label}</Text>
           </Animated.View>
         </Animated.View>
-      </Animated.View>
-    </Pressable>
+      </Pressable>
+    </Animated.View>
   );
 };
 
@@ -282,6 +228,16 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [avatarError, setAvatarError] = useState(false);
 
+  const isCompact = layout.isCompact;
+  const dockH = isCompact ? 60 : 64;
+  const tabH = isCompact ? 48 : 52;
+  const iconSize = isCompact ? 20 : 24;
+  const labelFontSize = isCompact ? 13 : 14;
+  const fabCollapsedW = isCompact ? 60 : 64;
+  const fabExpandedW = isCompact ? 104 : 112;
+  const mascotSize = isCompact ? 37 : 40;
+  const isChatActive = activeTab === 'chat';
+
   const userWithAvatar = user as (typeof user & { avatar_url?: string | null; picture?: string | null }) | null;
   const googleAvatar = userWithAvatar?.avatar_url ?? userWithAvatar?.picture ?? null;
   const syncAvatar = useCallback(async () => {
@@ -297,19 +253,21 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
     return () => sub.remove();
   }, [syncAvatar]);
 
-  // `.dock` (L984–985): entra com transform 420ms ease-q + opacity 280ms ease-std;
-  // sai com transform 280ms ease-in + opacity 200ms ease-in. Nunca desmonta.
   const slide = useSharedValue(visible ? 1 : 0);
   const fade = useSharedValue(visible ? 1 : 0);
+  const chatExpand = useSharedValue(isChatActive ? 1 : 0);
+  const chatPressScale = useSharedValue(1);
 
-  // Pílula deslizante dos 4 destinos da cápsula (Dock 4+1 DS v6)
-  const { handleMeasureTab, indicatorStyle } = useDockIndicator(CAPSULE_TABS, activeTab, pagerProgress, reduceMotion);
+  const { handleMeasurePill, indicatorStyle } = useDockIndicator(CAPSULE_TABS, activeTab, pagerProgress, reduceMotion);
 
   useEffect(() => {
-    if (!reduceMotion) {
-      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    if (reduceMotion) {
+      cancelAnimation(chatExpand);
+      chatExpand.value = isChatActive ? 1 : 0;
+      return;
     }
-  }, [activeTab, reduceMotion]);
+    chatExpand.value = withSpring(isChatActive ? 1 : 0, DOCK_SPRING);
+  }, [isChatActive, reduceMotion, chatExpand]);
 
   useEffect(() => {
     if (reduceMotion) {
@@ -342,6 +300,32 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
     ],
   }));
 
+  const chatFabAnimStyle = useAnimatedStyle(() => ({
+    width: interpolate(chatExpand.value, [0, 1], [fabCollapsedW, fabExpandedW], Extrapolation.CLAMP),
+    transform: [{ scale: chatPressScale.value }],
+  }));
+
+  const chatMascotStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: interpolate(chatExpand.value, [0, 1], [1, 0.875], Extrapolation.CLAMP) }],
+  }));
+
+  const chatLabelStyle = useAnimatedStyle(() => ({
+    maxWidth: interpolate(chatExpand.value, [0, 1], [0, 64], Extrapolation.CLAMP),
+    marginLeft: interpolate(chatExpand.value, [0, 1], [0, 7], Extrapolation.CLAMP),
+    opacity: interpolate(chatExpand.value, [0, 0.25, 1], [0, 0, 1], Extrapolation.CLAMP),
+    transform: [
+      { translateX: interpolate(chatExpand.value, [0, 1], [-4, 0], Extrapolation.CLAMP) },
+    ],
+    overflow: 'hidden',
+  }));
+
+  const handlePillLayout = useCallback(
+    (e: LayoutChangeEvent) => {
+      handleMeasurePill(e.nativeEvent.layout.width);
+    },
+    [handleMeasurePill],
+  );
+
   const handleTabPress = (tab: DockTabType) => {
     if (tab !== activeTab) {
       hapticFeedback.selection();
@@ -349,53 +333,65 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
     onSelectTab(tab);
   };
 
+  const stdEase = Easing.bezier(MOTION_CURVES.std[0], MOTION_CURVES.std[1], MOTION_CURVES.std[2], MOTION_CURVES.std[3]);
+
   return (
     <Animated.View
       style={[
         styles.dockContainer,
-        { paddingTop: 18, paddingBottom: (insets.bottom || 8) + 8 },
+        {
+          paddingHorizontal: isCompact ? 12 : 16,
+          paddingTop: 18,
+          paddingBottom: Math.max(insets.bottom, 8) + 6,
+        },
         dockStyle,
       ]}
       pointerEvents={visible ? 'box-none' : 'none'}
       accessibilityElementsHidden={!visible}
       importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}
     >
-      <Animated.View style={styles.dockRow}>
+      <View
+        style={[
+          styles.dockRow,
+          {
+            gap: isCompact ? 8 : 10,
+            maxWidth: layout.isTablet ? 480 : undefined,
+          },
+        ]}
+      >
         <View
+          onLayout={handlePillLayout}
           accessibilityRole="tablist"
           style={[
             styles.dockPill,
             {
-              backgroundColor: isDark ? '#17171A' : '#FFFFFF',
-              borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)',
-              borderRadius: v5Radii.dock,
-              maxWidth: layout.dockMaxWidth - 68,
-              paddingHorizontal: layout.isCompact ? 5 : 7,
-              gap: layout.isCompact ? 2 : 4,
+              height: dockH,
+              backgroundColor: isDark ? 'rgba(28, 28, 30, 0.94)' : 'rgba(244, 244, 245, 0.94)',
+              borderColor: isDark ? 'rgba(255,255,255,0.09)' : 'rgba(17,17,19,0.09)',
             },
           ]}
         >
-          {Platform.OS !== 'android' && activeTab !== 'chat' ? (
-            <Animated.View
-              pointerEvents="none"
-              style={[
-                styles.slidingIndicator,
-                {
-                  backgroundColor: colors.ink,
-                },
-                indicatorStyle,
-              ]}
-            />
-          ) : null}
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.slidingIndicator,
+              {
+                height: tabH,
+                backgroundColor: colors.ink,
+              },
+              indicatorStyle,
+            ]}
+          />
           {CAPSULE_TABS.map((tab) => (
             <DockTabButton
               key={tab.id}
               tab={tab}
               isActive={activeTab === tab.id}
               onPress={() => handleTabPress(tab.id)}
-              onMeasure={handleMeasureTab}
+              tabHeight={tabH}
+              iconSize={iconSize}
+              labelFontSize={labelFontSize}
               bg={colors.onPrimary}
-              ink={colors.ink}
               muted={colors.muted}
               line={colors.line}
               avatarUrl={tab.id === 'profile' && !avatarError ? avatarUrl : null}
@@ -407,39 +403,50 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
 
         <Pressable
           onPress={() => handleTabPress('chat')}
+          onPressIn={() => {
+            if (reduceMotion) return;
+            chatPressScale.value = withTiming(0.94, { duration: MOTION_DURATIONS.press, easing: stdEase });
+          }}
+          onPressOut={() => {
+            if (reduceMotion) return;
+            chatPressScale.value = withSpring(1, ICON_SPRING);
+          }}
           accessibilityRole="tab"
-          accessibilityState={{ selected: activeTab === 'chat' }}
+          accessibilityState={{ selected: isChatActive }}
           accessibilityLabel="Chat com o Vito"
-          style={({ pressed }) => [
-            styles.chatFab,
-            {
-              width: activeTab === 'chat' ? (layout.isCompact ? 96 : 112) : 60,
-              flexDirection: 'row',
-              overflow: 'hidden',
-              backgroundColor: activeTab === 'chat' ? colors.ink : colors.surfaceContainer,
-              borderColor: colors.line,
-              transform: [{ scale: pressed ? 0.94 : 1 }],
-            },
-          ]}
         >
-          <MascotVectorRig
-            size={36}
-            animated={activeTab !== 'chat'}
-            darkStage={activeTab === 'chat' ? !isDark : isDark}
-          />
-          {activeTab === 'chat' ? (
-            <Text
-              style={[
-                styles.tabLabel,
-                { color: colors.onPrimary, fontSize: 14, fontWeight: '700', marginLeft: 6 },
-              ]}
-              numberOfLines={1}
-            >
-              Vito
-            </Text>
-          ) : null}
+          <Animated.View
+            style={[
+              styles.chatFab,
+              {
+                height: dockH,
+                backgroundColor: isDark ? 'rgba(245, 245, 247, 0.97)' : 'rgba(17, 17, 19, 0.97)',
+                borderColor: isDark ? 'rgba(255,255,255,0.09)' : 'rgba(17,17,19,0.09)',
+              },
+              chatFabAnimStyle,
+            ]}
+          >
+            <Animated.View style={chatMascotStyle}>
+              <MascotVectorRig
+                size={mascotSize}
+                animated={!isChatActive}
+                darkStage={!isDark}
+              />
+            </Animated.View>
+            <Animated.View style={chatLabelStyle}>
+              <Text
+                style={[
+                  styles.tabLabel,
+                  { color: colors.onPrimary, fontFamily: 'Inter_700Bold', fontSize: 14 },
+                ]}
+                numberOfLines={1}
+              >
+                Vito
+              </Text>
+            </Animated.View>
+          </Animated.View>
         </Pressable>
-      </Animated.View>
+      </View>
     </Animated.View>
   );
 };

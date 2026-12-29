@@ -138,11 +138,11 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   title: {
-    fontSize: 18,
+    fontFamily: 'Inter_600SemiBold', fontSize: 18,
     fontWeight: '600',
   },
   message: {
-    fontSize: 14,
+    fontFamily: 'Inter_400Regular', fontSize: 14,
     lineHeight: 20,
   },
   actions: {
@@ -159,7 +159,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   btnText: {
-    fontSize: 14,
+    fontFamily: 'Inter_600SemiBold', fontSize: 14,
     fontWeight: '600',
   },
 });

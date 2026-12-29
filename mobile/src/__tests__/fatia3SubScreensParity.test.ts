@@ -17,10 +17,10 @@ describe('Fatia 3 — Paridade Visual de Perfil, Sub-telas de Finanças e Sub-te
     const profileStyles = readSrc('features/profile/screens/ProfileScreen.styles.ts');
     assert.equal(profileStyles.includes('borderBottomWidth'), false, 'Profile sbar não deve ter borderBottomWidth');
     assert.equal(profileStyles.includes("marginLeft: 'auto'"), true, 'themeSeg deve ser alinhado à direita');
-    assert.equal(profileStyles.includes('fontSize: 26'), true, 'sbarTitle do Perfil deve usar 26px');
+    assert.equal(profileStyles.includes('fontSize: 24'), true, 'sbarTitle do Perfil deve usar 24px (headline-sm)');
 
     const userCard = readSrc('features/profile/components/ProfileUserCard.tsx');
-    assert.equal(userCard.includes('width: 38'), true, 'Avatar .pf .av deve ter 38px');
+    assert.equal(userCard.includes('width: 48'), true, 'Avatar .profile-card .avatar deve ter 48px conforme protótipo');
     assert.equal(userCard.includes("fontWeight: '800'"), false, 'ProfileUserCard não deve usar peso 800');
 
     const aiSection = readSrc('features/profile/components/AiSection.tsx');

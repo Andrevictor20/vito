@@ -19,6 +19,8 @@ import {
   toChatWhatsAppMessage,
   toChatGmailMessage,
 } from './chatCards';
+import { formatToolCallStepLabel } from './chatMessageBuilder';
+import { shouldAttachLocation } from '../../../services/locationKeywords';
 
 describe('Chat Cards helpers (TDD)', () => {
   describe('formatEventDuration', () => {
@@ -277,6 +279,20 @@ describe('Chat Cards helpers (TDD)', () => {
       assert.equal(gm?.subject, 'Consulta sobre o repositório do aplicativo Vito');
       assert.ok(gm?.body.includes('Prezado(a)'));
       assert.equal(gm?.status, 'sent');
+    });
+  });
+
+  describe('maps route steps and location keywords', () => {
+    it('traduz tools de rotas do Google Maps sem cair em fallback genérico', () => {
+      assert.equal(formatToolCallStepLabel({ tool: 'maps_commute', operation: 'check_route' }), 'Calculando rota e trânsito');
+      assert.equal(formatToolCallStepLabel({ tool: 'maps_check_route' }), 'Calculando rota e trânsito');
+      assert.equal(formatToolCallStepLabel({ tool: 'maps_leave_alert' }), 'Calculando horário de saída');
+    });
+
+    it('detecta consultas como "ir pro shopping" para anexar GPS', () => {
+      assert.equal(shouldAttachLocation('E se eu quiser ir pro shopping rio anil?'), true);
+      assert.equal(shouldAttachLocation('E se eu quiser ir pra avenida litorânea?'), true);
+      assert.equal(shouldAttachLocation('Qual meu saldo hoje?'), false);
     });
   });
 });

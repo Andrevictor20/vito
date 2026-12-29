@@ -289,7 +289,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   truthBadgeText: {
-    fontSize: 10,
+    fontFamily: 'Inter_700Bold', fontSize: 10,
     fontWeight: "700",
     letterSpacing: 0.5,
   },
@@ -305,16 +305,16 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   bentoTag: {
-    fontSize: 10,
+    fontFamily: 'Inter_700Bold', fontSize: 10,
     fontWeight: "700",
     letterSpacing: 0.5,
   },
   modalNarrativeText: {
-    fontSize: 14,
+    fontFamily: 'Inter_400Regular', fontSize: 14,
     lineHeight: 21,
   },
   modalSectionHeading: {
-    fontSize: 14,
+    fontFamily: 'Inter_700Bold', fontSize: 14,
     fontWeight: "700",
     marginTop: 8,
   },
@@ -332,7 +332,7 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   dailyBarValue: {
-    fontSize: 11,
+    fontFamily: 'Inter_600SemiBold', fontSize: 11,
     fontWeight: "600",
     marginBottom: 4,
   },
@@ -348,7 +348,7 @@ const styles = StyleSheet.create({
     borderRadius: 7,
   },
   dailyBarDay: {
-    fontSize: 11,
+    fontFamily: 'Inter_400Regular', fontSize: 11,
     marginTop: 4,
   },
   dailyBarDayToday: {
@@ -361,7 +361,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   holidayBadgeText: {
-    fontSize: 8,
+    fontFamily: 'Inter_700Bold', fontSize: 8,
     fontWeight: "700",
   },
   categoriesList: {
@@ -384,7 +384,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   categoryName: {
-    fontSize: 13,
+    fontFamily: 'Inter_400Regular', fontSize: 13,
   },
   categoryRight: {
     flexDirection: "row",
@@ -392,11 +392,11 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   categoryHours: {
-    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold', fontSize: 13,
     fontWeight: "600",
   },
   categoryPct: {
-    fontSize: 12,
+    fontFamily: 'Inter_400Regular', fontSize: 12,
   },
   tipsList: {
     gap: 8,
@@ -410,7 +410,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   tipNumber: {
-    fontSize: 16,
+    fontFamily: 'Inter_700Bold', fontSize: 16,
     fontWeight: "700",
   },
   tipBody: {
@@ -418,11 +418,11 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   tipTitle: {
-    fontSize: 13,
+    fontFamily: 'Inter_700Bold', fontSize: 13,
     fontWeight: "700",
   },
   tipText: {
-    fontSize: 12,
+    fontFamily: 'Inter_400Regular', fontSize: 12,
     lineHeight: 16,
   },
   modalChatButton: {
@@ -435,7 +435,7 @@ const styles = StyleSheet.create({
     marginTop: 16,
   },
   modalChatButtonText: {
-    fontSize: 14,
+    fontFamily: 'Inter_700Bold', fontSize: 14,
     fontWeight: "700",
   },
 });

@@ -13,7 +13,7 @@ export const styles = StyleSheet.create({
   },
   loadingText: {
     marginTop: tokens.spacing.sm,
-    fontSize: tokens.typography.size.sm,
+    fontFamily: 'Inter_400Regular', fontSize: tokens.typography.size.sm,
   },
   section: {
     gap: tokens.spacing.md,
@@ -38,16 +38,16 @@ export const styles = StyleSheet.create({
     borderRadius: tokens.radii.full,
   },
   statusBadgeText: {
-    fontSize: tokens.typography.size.xs,
+    fontFamily: 'Inter_700Bold', fontSize: tokens.typography.size.xs,
     fontWeight: '700',
     letterSpacing: 0.5,
   },
   phoneLabel: {
-    fontSize: tokens.typography.size.md,
+    fontFamily: 'Inter_700Bold', fontSize: tokens.typography.size.md,
     fontWeight: '700',
   },
   cardDescription: {
-    fontSize: tokens.typography.size.sm,
+    fontFamily: 'Inter_400Regular', fontSize: tokens.typography.size.sm,
     lineHeight: 20,
   },
   featuresList: {
@@ -60,7 +60,7 @@ export const styles = StyleSheet.create({
   },
   featureText: {
     flex: 1,
-    fontSize: tokens.typography.size.sm,
+    fontFamily: 'Inter_400Regular', fontSize: tokens.typography.size.sm,
     lineHeight: 18,
   },
   disconnectBtn: {
@@ -74,7 +74,7 @@ export const styles = StyleSheet.create({
     marginTop: tokens.spacing.xs,
   },
   disconnectBtnText: {
-    fontSize: tokens.typography.size.sm,
+    fontFamily: 'Inter_600SemiBold', fontSize: tokens.typography.size.sm,
     fontWeight: '600',
   },
   pairingCard: {
@@ -84,11 +84,11 @@ export const styles = StyleSheet.create({
     gap: tokens.spacing.sm,
   },
   inputLabel: {
-    fontSize: tokens.typography.size.sm,
+    fontFamily: 'Inter_600SemiBold', fontSize: tokens.typography.size.sm,
     fontWeight: '600',
   },
   inputHint: {
-    fontSize: tokens.typography.size.xs,
+    fontFamily: 'Inter_400Regular', fontSize: tokens.typography.size.xs,
   },
   inputBox: {
     flexDirection: 'row',
@@ -102,11 +102,11 @@ export const styles = StyleSheet.create({
   },
   textInput: {
     flex: 1,
-    fontSize: tokens.typography.size.md,
+    fontFamily: 'Inter_400Regular', fontSize: tokens.typography.size.md,
     paddingVertical: tokens.spacing.xs,
   },
   errorMsg: {
-    fontSize: tokens.typography.size.xs,
+    fontFamily: 'Inter_400Regular', fontSize: tokens.typography.size.xs,
     marginTop: 2,
   },
   primaryBtn: {
@@ -119,7 +119,7 @@ export const styles = StyleSheet.create({
     marginTop: tokens.spacing.sm,
   },
   primaryBtnText: {
-    fontSize: tokens.typography.size.sm,
+    fontFamily: 'Inter_600SemiBold', fontSize: tokens.typography.size.sm,
     fontWeight: '600',
   },
   codeDisplayCard: {
@@ -131,7 +131,7 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
   },
   codeCardTitle: {
-    fontSize: tokens.typography.size.sm,
+    fontFamily: 'Inter_700Bold', fontSize: tokens.typography.size.sm,
     fontWeight: '700',
     letterSpacing: 0.5,
     textTransform: 'uppercase',
@@ -157,7 +157,7 @@ export const styles = StyleSheet.create({
     borderRadius: tokens.radii.full,
   },
   copyBtnText: {
-    fontSize: tokens.typography.size.sm,
+    fontFamily: 'Inter_600SemiBold', fontSize: tokens.typography.size.sm,
     fontWeight: '600',
   },
   instructionsBox: {
@@ -166,12 +166,12 @@ export const styles = StyleSheet.create({
     paddingTop: tokens.spacing.xs,
   },
   instructionsTitle: {
-    fontSize: tokens.typography.size.sm,
+    fontFamily: 'Inter_700Bold', fontSize: tokens.typography.size.sm,
     fontWeight: '700',
     marginBottom: 2,
   },
   instructionStep: {
-    fontSize: tokens.typography.size.xs,
+    fontFamily: 'Inter_400Regular', fontSize: tokens.typography.size.xs,
     lineHeight: 18,
   },
   actionRow: {
@@ -191,7 +191,7 @@ export const styles = StyleSheet.create({
     borderWidth: 1,
   },
   secondaryActionText: {
-    fontSize: tokens.typography.size.xs,
+    fontFamily: 'Inter_600SemiBold', fontSize: tokens.typography.size.xs,
     fontWeight: '600',
   },
 });

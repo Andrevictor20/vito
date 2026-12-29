@@ -161,12 +161,12 @@ export const FinanceTagsManagerSheet: React.FC<FinanceTagsManagerSheetProps> = (
 
 const styles = StyleSheet.create({
   content: { gap: 10 },
-  sub: { fontSize: 12.5, marginTop: 2 },
-  input: { height: 42, borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, fontSize: 14 },
+  sub: { fontFamily: 'Inter_400Regular', fontSize: 12.5, marginTop: 2 },
+  input: { height: 42, borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, fontFamily: 'Inter_400Regular', fontSize: 14 },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1 },
-  rowTitle: { fontSize: 14, fontWeight: '600' },
+  rowTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 14, fontWeight: '600' },
   datesRow: { flexDirection: 'row', gap: 8 },
   saveBtn: { height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
-  saveBtnText: { fontSize: 14, fontWeight: '700' },
+  saveBtnText: { fontFamily: 'Inter_700Bold', fontSize: 14, fontWeight: '700' },
   tagItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1 },
 });

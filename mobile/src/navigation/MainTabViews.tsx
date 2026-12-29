@@ -81,9 +81,9 @@ export const ChatTabScreen: React.FC<{
         activeTab="chat"
         title="Conversas"
         onPressNewChat={() => chatRef.current?.startNewChat()}
-        onPressCollaborations={() => chatRef.current?.openCollaborations()}
         onPressMenu={() => chatRef.current?.openHistory()}
         onPressNotifications={onOpenNotifications}
+        onPressArtifacts={() => chatRef.current?.openArtifacts()}
         unreadNotificationsCount={unreadNotificationsCount}
         onPressProfile={onOpenProfile}
         profileInitials={profileInitials}

@@ -89,8 +89,17 @@ func (s *FinanceService) IngestSyncPayload(ctx context.Context, userID string, p
 		if isGenericInstitutionName(instName) && !isGenericInstitutionName(existingInstName) {
 			instName = existingInstName
 		}
-		if instName == "" && len(payload.Accounts) > 0 {
-			instName = payload.Accounts[0].InstitutionName
+		if isGenericInstitutionName(instName) && len(payload.Accounts) > 0 {
+			for _, a := range payload.Accounts {
+				if cand := normalizeShortIssuer(a.InstitutionName); cand != "" {
+					instName = cand
+					break
+				}
+				if cand := normalizeShortIssuer(a.Name); cand != "" && (cand == "Nubank" || cand == "Inter") {
+					instName = cand
+					break
+				}
+			}
 		}
 		if instName == "" {
 			instName = "Meu Pluggy"

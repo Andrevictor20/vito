@@ -217,7 +217,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   barText: {
-    fontSize: 14,
+    fontFamily: 'Inter_600SemiBold', fontSize: 14,
     fontWeight: '600',
   },
   listContainer: {
@@ -243,7 +243,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   doneTitle: {
-    fontSize: 14.5,
+    fontFamily: 'Inter_400Regular', fontSize: 14.5,
     textDecorationLine: 'line-through',
     opacity: 0.8,
   },

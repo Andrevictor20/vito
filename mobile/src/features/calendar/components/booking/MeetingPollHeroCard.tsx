@@ -143,7 +143,7 @@ const styles = StyleSheet.create({
     borderRadius: MD3Shapes.large,
   },
   tagText: {
-    fontSize: 12,
+    fontFamily: 'Inter_700Bold', fontSize: 12,
     fontWeight: '700',
   },
   statusBadge: {
@@ -161,16 +161,16 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   statusText: {
-    fontSize: 12,
+    fontFamily: 'Inter_700Bold', fontSize: 12,
     fontWeight: '700',
   },
   heroTitle: {
-    fontSize: 20,
+    fontFamily: 'Inter_800ExtraBold', fontSize: 20,
     fontWeight: '800',
     lineHeight: 26,
   },
   heroDesc: {
-    fontSize: 14,
+    fontFamily: 'Inter_400Regular', fontSize: 14,
     lineHeight: 20,
   },
   metaRow: {
@@ -188,7 +188,7 @@ const styles = StyleSheet.create({
     borderRadius: MD3Shapes.large,
   },
   metaChipText: {
-    fontSize: 12,
+    fontFamily: 'Inter_600SemiBold', fontSize: 12,
     fontWeight: '600',
   },
   linkBox: {
@@ -206,12 +206,12 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   linkLabel: {
-    fontSize: 10,
+    fontFamily: 'Inter_700Bold', fontSize: 10,
     fontWeight: '700',
     letterSpacing: 0.6,
   },
   linkValue: {
-    fontSize: 12,
+    fontFamily: 'Inter_500Medium', fontSize: 12,
     fontWeight: '500',
   },
   copyBtn: {
@@ -223,7 +223,7 @@ const styles = StyleSheet.create({
     borderRadius: MD3Shapes.large,
   },
   copyBtnText: {
-    fontSize: 12,
+    fontFamily: 'Inter_700Bold', fontSize: 12,
     fontWeight: '700',
   },
 });

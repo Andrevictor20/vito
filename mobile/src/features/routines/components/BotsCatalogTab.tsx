@@ -306,7 +306,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   subTabText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 13.5,
     fontWeight: '500',
   },
@@ -322,7 +322,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   filterChipText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 12.5,
     fontWeight: '500',
   },
@@ -340,12 +340,12 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   heroCreateTitle: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 15,
     fontWeight: '500',
   },
   heroCreateSub: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 12.5,
     lineHeight: 17,
   },
@@ -366,24 +366,24 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   tileCategory: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 11,
     fontWeight: '500',
     textTransform: 'uppercase',
     letterSpacing: 0.2,
   },
   tileName: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 15,
     fontWeight: '500',
   },
   tileGoal: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 12.5,
     lineHeight: 17,
   },
   addActionLabel: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 13,
     fontWeight: '600',
   },
@@ -391,7 +391,7 @@ const styles = StyleSheet.create({
     gap: 0,
   },
   skillsLead: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 13.5,
     marginBottom: 6,
   },
@@ -409,17 +409,17 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   skillTitle: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 15,
     fontWeight: '500',
   },
   skillDesc: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 12.5,
     lineHeight: 17,
   },
   skillActions: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 11.5,
     fontWeight: '500',
     marginTop: 2,

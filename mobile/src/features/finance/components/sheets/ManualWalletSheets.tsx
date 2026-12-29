@@ -195,8 +195,8 @@ const styles = StyleSheet.create({
   body: { gap: 12, paddingTop: 4 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth },
-  chipText: { fontSize: 12.5, fontWeight: '600' },
-  input: { height: 42, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 12, fontSize: 14 },
+  chipText: { fontFamily: 'Inter_600SemiBold', fontSize: 12.5, fontWeight: '600' },
+  input: { height: 42, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 12, fontFamily: 'Inter_400Regular', fontSize: 14 },
   btn: { height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
-  btnText: { fontSize: 14.5, fontWeight: '700' },
+  btnText: { fontFamily: 'Inter_700Bold', fontSize: 14.5, fontWeight: '700' },
 });

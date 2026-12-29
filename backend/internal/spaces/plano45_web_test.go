@@ -35,3 +35,28 @@ func TestRenderHostHTML_Plano45DesignSystemAndOpenGraph(t *testing.T) {
 		t.Errorf("RenderICS deveria usar scheduled_at do state_json, obteve:\n%s", ics)
 	}
 }
+
+func TestRenderHostHTML_CustomArtifactFullscreenClean(t *testing.T) {
+	sp := &Space{
+		ID:           "art-1",
+		Slug:         "calc-app",
+		OwnerID:      "u1",
+		Kind:         KindCustomArtifact,
+		Title:        "Calculadora",
+		Visibility:   VisLinkGuest,
+		ArtifactCode: `<!doctype html><html><body><h1>App</h1></body></html>`,
+		StateJSON:    `{}`,
+		StateVersion: 1,
+	}
+	out := RenderHostHTML(sp, false)
+	for _, want := range []string{`sandbox="allow-scripts allow-forms"`, `window.VitoSpace`, `&lt;h1&gt;App&lt;/h1&gt;`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("CustomArtifact deveria conter %q", want)
+		}
+	}
+	for _, unwanted := range []string{`SEM INSTALAR`, `COLABORAÇÃO COMPARTILHADA`, `guestEmail`, `vito-frame-bar`, `allow-same-origin`} {
+		if strings.Contains(out, unwanted) {
+			t.Errorf("CustomArtifact não deveria conter poluição %q", unwanted)
+		}
+	}
+}

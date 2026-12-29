@@ -325,13 +325,13 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   centerTitle: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 17,
     fontWeight: '600',
     textAlign: 'center',
   },
   centerSub: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 13,
     textAlign: 'center',
     lineHeight: 19,
@@ -346,7 +346,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   offlineText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 12,
     fontWeight: '500',
     flex: 1,
@@ -358,7 +358,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   sectionLabel: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 13,
     fontWeight: '500',
     letterSpacing: 0,
@@ -366,7 +366,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   askLabel: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 14,
     fontWeight: '400',
     marginBottom: 10,
@@ -385,7 +385,7 @@ const styles = StyleSheet.create({
     borderWidth: 0,
   },
   chipText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 13,
     fontWeight: '500',
   },
@@ -396,13 +396,13 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   emptyTitle: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 17,
     fontWeight: '600',
     textAlign: 'center',
   },
   emptySub: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 13,
     textAlign: 'center',
     lineHeight: 19,
@@ -418,7 +418,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   primaryBtnText: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 13,
     fontWeight: '600',
   },
@@ -428,7 +428,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   secondaryBtnText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 13,
     fontWeight: '500',
   },

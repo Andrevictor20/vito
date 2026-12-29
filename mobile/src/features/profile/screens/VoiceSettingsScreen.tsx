@@ -115,8 +115,8 @@ export const VoiceSettingsScreen: React.FC = () => {
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
       <SubScreenHeader
-        title="Voz e Ativação"
-        subtitle="Voz do assistente e atalho no aparelho"
+        title="Voz e ativação"
+        subtitle="Como o Vito fala e escuta"
         onPressBack={() => navigation.goBack()}
         rightAction={
           <HeaderRoundButton
@@ -251,16 +251,16 @@ export const VoiceSettingsScreen: React.FC = () => {
 const styles = StyleSheet.create({
   safe: { flex: 1, position: 'relative' },
   content: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 60 },
-  sectionLabel: { fontFamily: 'Geist_500Medium', fontSize: 12.5, fontWeight: '500', letterSpacing: 0.1, marginTop: 26, marginBottom: 8, paddingHorizontal: 4 },
-  statusCard: { paddingHorizontal: 0, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth },
-  statusRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  sectionLabel: { fontFamily: 'Inter_600SemiBold', fontSize: 14, fontWeight: '600', letterSpacing: 0, marginTop: 28, marginBottom: 8, paddingHorizontal: 2 },
+  statusCard: { paddingHorizontal: 2, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth },
+  statusRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 13 },
   statusIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   statusInfo: { flex: 1 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  statusTitle: { fontFamily: 'Geist_500Medium', fontSize: 15, fontWeight: '500' },
+  statusTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 16, fontWeight: '600' },
   okBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: v6Radii.pill },
-  okBadgeText: { fontFamily: 'Geist_500Medium', fontSize: 11 },
-  statusDesc: { fontFamily: 'Geist', fontSize: 13, marginTop: 4, lineHeight: 19 },
+  okBadgeText: { fontFamily: 'Inter_600SemiBold', fontSize: 12 },
+  statusDesc: { fontFamily: 'Inter_400Regular', fontSize: 14, marginTop: 4, lineHeight: 20 },
   priBtn: {
     height: 46,
     borderRadius: v6Radii.pill,
@@ -270,7 +270,7 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: 16,
   },
-  priBtnText: { fontFamily: 'Geist_500Medium', fontSize: 14.5 },
+  priBtnText: { fontFamily: 'Inter_500Medium', fontSize: 14.5 },
   secBtnWrap: { marginTop: 10, width: '100%' },
   secBtn: {
     height: 46,
@@ -281,13 +281,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderColor: 'transparent',
   },
-  secBtnText: { fontFamily: 'Geist_500Medium', fontSize: 14 },
+  secBtnText: { fontFamily: 'Inter_500Medium', fontSize: 14 },
   toast: { position: 'absolute', bottom: 24, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 10, borderRadius: v6Radii.pill },
-  toastText: { fontFamily: 'Geist_500Medium', fontSize: 13 },
+  toastText: { fontFamily: 'Inter_500Medium', fontSize: 13 },
   presetHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingRight: 4 },
-  previewLink: { fontFamily: 'Geist_500Medium', fontSize: 13, marginTop: 14 },
+  previewLink: { fontFamily: 'Inter_500Medium', fontSize: 13, marginTop: 14 },
   presetRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingVertical: 4 },
   presetChip: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: v6Radii.md, alignItems: 'flex-start' },
-  presetLabel: { fontFamily: 'Geist_500Medium', fontSize: 13 },
-  presetTone: { fontFamily: 'Geist', fontSize: 11 },
+  presetLabel: { fontFamily: 'Inter_500Medium', fontSize: 13 },
+  presetTone: { fontFamily: 'Inter_400Regular', fontSize: 11 },
 });

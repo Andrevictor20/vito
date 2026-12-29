@@ -178,7 +178,7 @@ export const AddRecurringBillSheet: React.FC<AddRecurringBillSheetProps> = ({
 };
 
 const styles = StyleSheet.create({
-  label: { fontSize: 12, fontWeight: '600' },
+  label: { fontFamily: 'Inter_600SemiBold', fontSize: 12, fontWeight: '600' },
   chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   presetChip: {
     paddingHorizontal: 12,
@@ -186,13 +186,13 @@ const styles = StyleSheet.create({
     borderRadius: v5Radii.pill,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  presetText: { fontSize: 12, fontWeight: '600' },
+  presetText: { fontFamily: 'Inter_600SemiBold', fontSize: 12, fontWeight: '600' },
   input: {
     height: 44,
     borderRadius: 12,
     borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 12,
-    fontSize: 15,
+    fontFamily: 'Inter_400Regular', fontSize: 15,
   },
   rowInputs: { flexDirection: 'row', gap: 10 },
   saveBtn: {
@@ -202,5 +202,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  saveBtnText: { fontSize: 15, fontWeight: '700' },
+  saveBtnText: { fontFamily: 'Inter_700Bold', fontSize: 15, fontWeight: '700' },
 });

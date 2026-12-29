@@ -14,11 +14,9 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import Svg, { Path } from 'react-native-svg';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { ConversationSession } from '../../../types';
 import { useTheme } from '../../../context/ThemeContext';
-import { withHexAlpha } from '../../finance/utils/financeHelpers';
 import { humanizePreview } from '../utils/chatPreview';
 import {
   formatDrawerRowTime,
@@ -246,8 +244,7 @@ export const SwipeableConversationRow: React.FC<SwipeableConversationRowProps> =
           style={[
             styles.row,
             {
-              backgroundColor: isActive ? withHexAlpha(colors.ink, 0.06) : 'transparent',
-              borderBottomColor: colors.hairline,
+              backgroundColor: isActive ? colors.surfaceContainer : 'transparent',
             },
           ]}
           activeOpacity={0.82}
@@ -255,18 +252,6 @@ export const SwipeableConversationRow: React.FC<SwipeableConversationRowProps> =
           accessibilityRole="button"
           accessibilityLabel={`Abrir conversa ${conversation.title || 'Conversa'}`}
         >
-          <View style={styles.iconBox}>
-            <Svg width={19} height={19} viewBox="0 0 24 24" fill="none">
-              <Path
-                d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8l-5 4V6a2 2 0 0 1 1-2z"
-                stroke={isActive ? colors.ink : colors.muted}
-                strokeWidth={1.7}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </Svg>
-          </View>
-
           <View style={styles.textCol}>
             <Text
               style={[styles.title, { color: colors.ink }]}
@@ -334,37 +319,31 @@ const styles = StyleSheet.create({
     marginLeft: 'auto',
   },
   actionLabel: {
-    fontSize: 12,
+    fontFamily: 'Inter_700Bold', fontSize: 12,
     fontWeight: '700',
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 2,
-    borderRadius: 0,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  iconBox: {
-    width: 28,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-    backgroundColor: 'transparent',
+    gap: 10,
+    minHeight: 56,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 16,
   },
   textCol: {
     flex: 1,
     minWidth: 0,
   },
   title: {
-    fontSize: 14.5,
-    fontWeight: '600',
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 16,
+    lineHeight: 21,
   },
   preview: {
-    fontSize: 12.5,
-    marginTop: 2,
+    fontFamily: 'Inter_400Regular',
+    fontSize: 14,
+    marginTop: 1,
   },
   metaCol: {
     flexDirection: 'row',
@@ -376,6 +355,7 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   time: {
-    fontSize: 11.5,
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 12,
   },
 });

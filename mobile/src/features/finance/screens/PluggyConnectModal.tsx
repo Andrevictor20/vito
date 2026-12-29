@@ -1,20 +1,13 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useCallback } from 'react';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
-import { BrandLogo } from '../../../icons/IconRegistry';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PressableScale } from '../../../theme/vitoMotion';
 import { useTheme } from '../../../context/ThemeContext';
 import { getCenteredContentStyle, useResponsiveLayout } from '../../../utils/device/responsiveLayout';
 import { hapticFeedback } from '../../../theme/motion';
-import { api } from '../../../services/api';
 import { dataSync } from '../../../services/dataSync';
-import type { FinanceAccount, FinanceConnection } from '../types/finance';
-import { cleanMerchantName } from '../utils/transactionHygiene';
 import { useByokSetup } from '../hooks/useByokSetup';
-import { authenticate } from '../services/pluggyService';
-import { syncPluggyItem } from '../services/pluggySync';
-import * as byokStore from '../services/byokStore';
 import { ByokTutorialCards } from '../components/byok/ByokTutorialCards';
 import { ByokStepper } from '../components/byok/ByokStepper';
 import { ByokShortcut } from '../components/byok/ByokShortcut';
@@ -30,8 +23,8 @@ interface PluggyConnectModalProps {
 }
 
 /**
- * Tela cheia `#s-fon` do fluxo BYOK Pluggy (Plano 26 v2.0):
- * tutorial → stepper com WebView de captura → progresso em 6 etapas → atalho pós-configuração.
+ * Tela cheia `#s-fon` do fluxo BYOK Pluggy (DS v6 / protótipo):
+ * onboarding financeiro → stepper limpo → progresso em 6 etapas → atalho pós-configuração.
  */
 export const PluggyConnectModal: React.FC<PluggyConnectModalProps> = ({
   visible,
@@ -42,144 +35,15 @@ export const PluggyConnectModal: React.FC<PluggyConnectModalProps> = ({
   const { colors, isDark } = useTheme();
   const layout = useResponsiveLayout();
   const insets = useSafeAreaInsets();
-  const [connections, setConnections] = useState<FinanceConnection[]>([]);
-  const [accounts, setAccounts] = useState<FinanceAccount[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [syncingId, setSyncingId] = useState<string | null>(null);
-
-  const loadConnections = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [connRes, accRes] = await Promise.allSettled([
-        api.finance.getConnections(),
-        api.finance.getAccounts(),
-      ]);
-      setConnections(connRes.status === 'fulfilled' && Array.isArray(connRes.value) ? connRes.value : []);
-      setAccounts(accRes.status === 'fulfilled' && Array.isArray(accRes.value) ? accRes.value : []);
-    } catch {
-      setConnections([]);
-      setAccounts([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const resolveDisplayBankName = useCallback(
-    (item: FinanceConnection): string => {
-      const simplify = (raw?: string | null): string => {
-        const s = (raw ?? '').trim();
-        if (!s || /^meu\s*pluggy$/i.test(s) || /^pluggy$/i.test(s)) return '';
-        if (/nu\s+pagamentos|nubank/i.test(s)) return 'Nubank';
-        if (/banco\s+inter|\binter\b/i.test(s)) return 'Inter';
-        if (/ita[uú]/i.test(s)) return 'Itaú';
-        if (/bradesco/i.test(s)) return 'Bradesco';
-        if (/santander/i.test(s)) return 'Santander';
-        if (/banco\s+do\s+brasil/i.test(s)) return 'Banco do Brasil';
-        if (/caixa/i.test(s)) return 'Caixa';
-        if (/c6\s*bank|\bc6\b/i.test(s)) return 'C6 Bank';
-        return cleanMerchantName(s);
-      };
-      const direct = simplify(item.institution_name);
-      if (direct) return direct;
-      // Fallback: busca o nome real da instituição nas contas vinculadas à conexão MeuPluggy.
-      const linkedNames = Array.from(
-        new Set(
-          accounts
-            .filter((a) => a.connection_id === item.id)
-            .map((a) => simplify(a.institution_name || a.name))
-            .filter(Boolean)
-        )
-      );
-      if (linkedNames.length > 0) return linkedNames.join(' · ');
-      return 'Conta conectada';
-    },
-    [accounts]
-  );
-
-  useEffect(() => {
-    if (visible) void loadConnections();
-  }, [visible, loadConnections]);
 
   const handleSynced = useCallback(() => {
     hapticFeedback.selection();
     dataSync.notify('refresh_finance');
-    void loadConnections();
     onConnectionSuccess?.();
-  }, [loadConnections, onConnectionSuccess]);
+  }, [onConnectionSuccess]);
 
   const setup = useByokSetup({ visible, isDark, onSynced: handleSynced });
-
-  const handleSyncConnection = async (conn: FinanceConnection) => {
-    setSyncingId(conn.id);
-    hapticFeedback.light();
-    try {
-      const keys = await byokStore.getKeys();
-      if (!keys) throw new Error('Chaves não configuradas. Refaça o cadastro das chaves da Pluggy.');
-      const apiKey = await authenticate(keys.clientId, keys.clientSecret);
-      const res = await syncPluggyItem(apiKey, conn.pluggy_item_id, undefined, {
-        mode: 'manual',
-        connectionId: conn.id,
-        lastSyncAt: conn.last_sync_at,
-        lastBankRefreshAt: conn.last_bank_refresh_at,
-        onRefreshApiKey: () => authenticate(keys.clientId, keys.clientSecret),
-      });
-      dataSync.notify('refresh_finance');
-      await loadConnections();
-      if (res.needsReconnect) {
-        Alert.alert(
-          'Reconexão necessária',
-          `O banco "${res.institutionName || conn.institution_name}" precisa de nova autorização no Pluggy Connect.`,
-          [
-            { text: 'Depois', style: 'cancel' },
-            { text: 'Reconectar', onPress: () => void setup.openReconnectWidget(conn.pluggy_item_id) },
-            { text: 'Abrir no navegador', onPress: () => void setup.openReconnectExternal(conn.pluggy_item_id) },
-          ],
-        );
-        return;
-      }
-      Alert.alert(
-        'Sincronização concluída',
-        `${res.accountsCount} contas e ${res.transactionsCount} transações de "${res.institutionName || conn.institution_name}".`,
-      );
-    } catch (err) {
-      Alert.alert('Erro na sincronização', err instanceof Error ? err.message : 'Falha ao sincronizar com a Pluggy.');
-    } finally {
-      setSyncingId(null);
-    }
-  };
-
-  const handleDeleteConnection = (conn: FinanceConnection) => {
-    Alert.alert('Desconectar banco', `Deseja remover a conexão com "${conn.institution_name}"?`, [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Desconectar',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            hapticFeedback.medium();
-            await api.finance.deleteConnection(conn.id);
-            dataSync.notify('refresh_finance');
-            void loadConnections();
-          } catch (err) {
-            Alert.alert('Erro', err instanceof Error ? err.message : 'Falha ao desconectar.');
-          }
-        },
-      },
-    ]);
-  };
-
   const inSyncScreen = setup.syncPhase !== 'idle';
-  const contextLabel =
-    setup.step === 'tutorial'
-      ? 'Como funciona'
-      : inSyncScreen
-        ? setup.syncPhase === 'done'
-          ? 'Conectar bancos'
-          : 'Sincronizando'
-        : 'Conectar seus bancos';
-
-  const showConnectionsSection =
-    setup.ready && setup.step !== 'tutorial' && !inSyncScreen && (setup.shortcut || connections.length > 0);
 
   const handleConfirmResetAll = () => {
     Alert.alert(
@@ -191,6 +55,59 @@ export const PluggyConnectModal: React.FC<PluggyConnectModalProps> = ({
       ],
     );
   };
+
+  const renderOptionsList = () => (
+    <View style={[styles.optionsGroup, { borderTopColor: colors.hairline }]}>
+      <View style={styles.actionList}>
+        {setup.validated ? (
+          <Pressable
+            onPress={setup.changeKeys}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.actionRow, { borderBottomColor: colors.hairline, opacity: pressed ? 0.72 : 1 }]}
+          >
+            <View style={[styles.actionTile, { backgroundColor: colors.surfaceContainer }]}>
+              <ProtoUiIcon name="vpn-key" size={18} color={colors.ink} />
+            </View>
+            <View style={styles.flexOne}>
+              <Text style={[styles.actionTitle, { color: colors.ink }]}>Trocar chaves da Pluggy</Text>
+              <Text style={[styles.actionSub, { color: colors.muted }]}>Informar outro Client ID ou Secret</Text>
+            </View>
+            <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
+          </Pressable>
+        ) : null}
+
+        <Pressable
+          onPress={setup.showTutorial}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.actionRow, { borderBottomColor: colors.hairline, opacity: pressed ? 0.72 : 1 }]}
+        >
+          <View style={[styles.actionTile, { backgroundColor: colors.surfaceContainer }]}>
+            <ProtoUiIcon name="help-outline" size={18} color={colors.ink} />
+          </View>
+          <View style={styles.flexOne}>
+            <Text style={[styles.actionTitle, { color: colors.ink }]}>Ver tutorial novamente</Text>
+            <Text style={[styles.actionSub, { color: colors.muted }]}>Como funciona a conexão segura</Text>
+          </View>
+          <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
+        </Pressable>
+
+        <Pressable
+          onPress={handleConfirmResetAll}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.actionRow, { borderBottomColor: colors.hairline, opacity: pressed ? 0.72 : 1 }]}
+        >
+          <View style={[styles.actionTile, { backgroundColor: colors.redBg }]}>
+            <ProtoUiIcon name="delete-outline" size={18} color={colors.red} />
+          </View>
+          <View style={styles.flexOne}>
+            <Text style={[styles.actionTitle, { color: colors.red }]}>Apagar chaves e recomeçar</Text>
+            <Text style={[styles.actionSub, { color: colors.muted }]}>Remove as credenciais salvas neste aparelho</Text>
+          </View>
+          <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
+        </Pressable>
+      </View>
+    </View>
+  );
 
   const renderFlow = () => {
     if (!setup.ready) return <ActivityIndicator size="small" color={colors.ink} style={{ marginVertical: 32 }} />;
@@ -221,21 +138,8 @@ export const PluggyConnectModal: React.FC<PluggyConnectModalProps> = ({
 
     return (
       <>
-        {setup.shortcut ? (
-          <ByokShortcut setup={setup} />
-        ) : (
-          <>
-            <ByokStepper setup={setup} />
-            {setup.validated && (
-              <TouchableOpacity onPress={setup.changeKeys} style={styles.linkBtn} accessibilityRole="button">
-                <Text style={[styles.linkBtnText, { color: colors.muted }]}>Trocar chaves</Text>
-              </TouchableOpacity>
-            )}
-          </>
-        )}
-        <TouchableOpacity onPress={handleConfirmResetAll} style={styles.linkBtn} accessibilityRole="button">
-          <Text style={[styles.linkBtnText, { color: colors.red }]}>Apagar chaves e dados de navegação</Text>
-        </TouchableOpacity>
+        {setup.shortcut ? <ByokShortcut setup={setup} /> : <ByokStepper setup={setup} />}
+        {renderOptionsList()}
       </>
     );
   };
@@ -262,17 +166,21 @@ export const PluggyConnectModal: React.FC<PluggyConnectModalProps> = ({
               style={[
                 styles.closeCircle,
                 {
-                  borderRadius: 21,
-                  borderWidth: StyleSheet.hairlineWidth,
                   borderColor: colors.hairline,
-                  backgroundColor: colors.bg,
+                  backgroundColor: colors.surfaceContainer,
                 },
               ]}
             >
               <ProtoUiIcon name="close" size={20} color={colors.ink} />
             </View>
           </PressableScale>
-          <Text style={[styles.contextLabel, { color: colors.muted }]}>{contextLabel}</Text>
+          <Text style={[styles.contextLabel, { color: colors.muted }]}>
+            {inSyncScreen
+              ? 'Sincronizando via Pluggy'
+              : setup.step === 'tutorial'
+                ? 'Como funciona'
+                : 'Open Finance · Pluggy'}
+          </Text>
         </View>
 
         <KeyboardAvoidingView
@@ -284,85 +192,13 @@ export const PluggyConnectModal: React.FC<PluggyConnectModalProps> = ({
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
             automaticallyAdjustKeyboardInsets
-            contentContainerStyle={[styles.scrollContent, getCenteredContentStyle(layout), { paddingBottom: 140 }]}
+            contentContainerStyle={[
+              styles.scrollContent,
+              getCenteredContentStyle(layout),
+              setup.step === 'tutorial' ? styles.tutorialScroll : styles.stepScroll,
+            ]}
           >
-          {renderFlow()}
-
-          {showConnectionsSection && (
-            <View style={styles.connSection}>
-              <Text style={[styles.section, { color: colors.muted }]}>INSTITUIÇÕES CONECTADAS</Text>
-              {loading ? (
-                <ActivityIndicator size="small" color={colors.ink} style={{ marginTop: 12 }} />
-              ) : connections.length === 0 ? (
-                <Text style={[styles.empty, { color: colors.muted }]}>Nenhum banco conectado ainda.</Text>
-              ) : (
-                connections.map((item) => {
-                  const ok = item.status === 'UPDATED';
-                  const displayName = resolveDisplayBankName(item);
-                  const knownBanks = ['Nubank', 'Itaú', 'Inter', 'Banco do Brasil', 'Bradesco', 'Santander', 'C6 Bank', 'Caixa'];
-                  const logoName = knownBanks.find((b) => displayName.includes(b));
-                  return (
-                    <View
-                      key={item.id}
-                      style={[
-                        styles.connCard,
-                        {
-                          borderRadius: 20,
-                          borderWidth: StyleSheet.hairlineWidth,
-                          borderColor: colors.hairline,
-                          backgroundColor: colors.bg,
-                        },
-                      ]}
-                    >
-                      <View style={{ marginRight: 12 }}>
-                        {logoName ? (
-                          <BrandLogo group="bank" id={logoName} size={22} color={colors.ink} />
-                        ) : (
-                          <ProtoUiIcon name="account-balance" size={20} color={colors.ink} />
-                        )}
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={[styles.connName, { color: colors.ink }]}>
-                          {displayName}
-                        </Text>
-                        <Text style={[styles.connStatus, { color: ok ? colors.acc : colors.red }]}>
-                          {ok ? 'Sincronizado' : 'Atenção necessária'}
-                        </Text>
-                      </View>
-                      {!ok && (
-                        <PressableScale
-                          onPress={() => void setup.openReconnectWidget(item.pluggy_item_id)}
-                          style={[styles.reconnectBtn, { borderColor: colors.red }]}
-                          accessibilityLabel="Reconectar banco"
-                        >
-                          <Text style={[styles.reconnectText, { color: colors.red }]}>Reconectar</Text>
-                        </PressableScale>
-                      )}
-                      <PressableScale
-                        onPress={() => handleSyncConnection(item)}
-                        disabled={syncingId === item.id}
-                        style={styles.iconBtn}
-                        accessibilityLabel="Sincronizar banco"
-                      >
-                        {syncingId === item.id ? (
-                          <ActivityIndicator size="small" color={colors.ink} />
-                        ) : (
-                          <ProtoUiIcon name="sync" size={22} color={colors.ink} />
-                        )}
-                      </PressableScale>
-                      <PressableScale
-                        onPress={() => handleDeleteConnection(item)}
-                        style={styles.iconBtn}
-                        accessibilityLabel="Desconectar banco"
-                      >
-                        <ProtoUiIcon name="delete-outline" size={22} color={colors.red} />
-                      </PressableScale>
-                    </View>
-                  );
-                })
-              )}
-            </View>
-          )}
+            {renderFlow()}
           </ScrollView>
         </KeyboardAvoidingView>
       </View>
@@ -383,19 +219,24 @@ export const PluggyConnectModal: React.FC<PluggyConnectModalProps> = ({
 
 const styles = StyleSheet.create({
   screen: { flex: 1, paddingHorizontal: 22 },
+  flexOne: { flex: 1, minWidth: 0 },
   ftop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
-  closeCircle: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
-  contextLabel: { fontSize: 12.5, fontWeight: '500' },
-  scrollContent: { flexGrow: 1, paddingBottom: 28 },
-  linkBtn: { minHeight: 40, justifyContent: 'center', alignItems: 'center', marginTop: 4 },
-  linkBtnText: { fontSize: 14, fontWeight: '600' },
-  connSection: { marginTop: 22 },
-  section: { fontSize: 11.5, fontWeight: '600', letterSpacing: 0.7, marginBottom: 10 },
-  empty: { fontSize: 13 },
-  connCard: { flexDirection: 'row', alignItems: 'center', padding: 14, marginBottom: 8 },
-  connName: { fontSize: 14.5, fontWeight: '600' },
-  connStatus: { fontSize: 12, fontWeight: '600', marginTop: 2 },
-  reconnectBtn: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, marginRight: 4 },
-  reconnectText: { fontSize: 12, fontWeight: '700' },
-  iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  closeCircle: { width: 42, height: 42, borderRadius: 21, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
+  contextLabel: { fontFamily: 'Inter_500Medium', fontSize: 13, fontWeight: '500' },
+  scrollContent: { flexGrow: 1 },
+  tutorialScroll: { paddingBottom: 18 },
+  stepScroll: { paddingBottom: 72 },
+  optionsGroup: { marginTop: 28, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth },
+  actionList: {},
+  actionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 58,
+    paddingVertical: 11,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  actionTile: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  actionTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 14.5 },
+  actionSub: { fontFamily: 'Inter_400Regular', fontSize: 12.5, marginTop: 1 },
 });

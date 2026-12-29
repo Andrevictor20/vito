@@ -1,24 +1,28 @@
 import React, { useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   RefreshControl,
   SectionList,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../../../context/ThemeContext';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { ApiClient } from '../../../services/api/client';
+import { tabNavigationBus } from '../../../services/dataSync';
 import { tokens } from '../../../theme/tokens';
 import { VitoSkeleton } from '../../../components/ui/VitoSkeleton';
 import { FeedCard } from '../components/FeedCard';
 import { FeedPreferencesSheet } from '../components/FeedPreferencesSheet';
 import {
   VitoDecisionCard,
+  type DecisionActionOverrides,
   deduplicateFeedItems,
-  sanitizeFeedSource,
+  formatRelativeTime,
 } from '../components/VitoDecisionCard';
 import { useFeed } from '../hooks/useFeed';
 import { FeedItem } from '../types/feed';
@@ -75,9 +79,8 @@ export function FeedScreen({
   onOpenSpace,
 }: FeedScreenProps) {
   const { colors } = useTheme();
+  const { height: winHeight } = useWindowDimensions();
   const {
-    filter,
-    setFilter,
     items,
     snoozedItems,
     preferences,
@@ -87,7 +90,6 @@ export function FeedScreen({
     clearBanner,
     reload,
     loadPreferences,
-    handleCalibrate,
     handleFeedback,
     handleDismiss,
     handleMarkAllRead,
@@ -99,8 +101,6 @@ export function FeedScreen({
     handleToggleTopicMute,
   } = useFeed(client, 'para_voce');
 
-  const [instruction, setInstruction] = useState('');
-  const [inputFocused, setInputFocused] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
 
   const sections = useMemo<FeedSection[]>(() => {
@@ -120,14 +120,6 @@ export function FeedScreen({
     return out;
   }, [items]);
 
-  const submitCalibration = async (value?: string) => {
-    const val = (value ?? instruction).trim();
-    if (!val) return;
-    setInstruction('');
-    setInputFocused(false);
-    await handleCalibrate(val);
-  };
-
   const openPrefs = async () => {
     await loadPreferences();
     setPrefsOpen(true);
@@ -140,8 +132,24 @@ export function FeedScreen({
     }
   };
 
-  const onPrimary = async (item: FeedItem) => {
-    if (item.kind === 'proactive_idea') {
+  const onPrimary = async (item: FeedItem, keepVisible = false, overrides?: DecisionActionOverrides) => {
+    const entityKind = String(item.provenance?._entityKind || '');
+    if (entityKind === 'routine') {
+      onBack?.();
+      tabNavigationBus.notify('triggers');
+      return;
+    }
+    if (entityKind === 'finance_card') {
+      onBack?.();
+      tabNavigationBus.notify('finance');
+      return;
+    }
+    if (entityKind === 'overdue_tasks') {
+      onBack?.();
+      tabNavigationBus.notify('tasks');
+      return;
+    }
+    if (item.kind === 'proactive_idea' && !item.action_block_id) {
       await handlePromote(item.id);
       return;
     }
@@ -152,8 +160,8 @@ export function FeedScreen({
         return;
       }
     }
-    if (item.action_block_id) {
-      const handled = await handleExecuteBlockAction(item);
+    if (entityKind || item.action_block_id) {
+      const handled = await handleExecuteBlockAction(item, keepVisible, overrides);
       if (handled) return;
     }
     await onDiscuss(item);
@@ -190,97 +198,140 @@ export function FeedScreen({
         </View>
       ) : null}
 
-      <View style={styles.actionsBar}>
-        {unreadCount > 0 ? (
-          <TouchableOpacity
-            style={styles.barBtn}
-            onPress={() => void handleMarkAllRead()}
-            accessibilityRole="button"
-          >
-            <ProtoUiIcon name="done-all" size={15} color={colors.muted} />
-            <Text style={[styles.barLabel, { color: colors.muted }]}>Marcar lidas</Text>
-          </TouchableOpacity>
-        ) : (
-          <View />
-        )}
+      {banner ? (
         <TouchableOpacity
-          style={styles.barBtn}
-          onPress={() => void openPrefs()}
-          accessibilityRole="button"
-        >
-          <ProtoUiIcon name="tune" size={15} color={colors.ink} />
-          <Text style={[styles.barLabel, { color: colors.ink }]}>Ajustes de notificação</Text>
-        </TouchableOpacity>
-      </View>
-
-      {banner && (
-        <TouchableOpacity
-          style={[styles.banner, { borderBottomColor: colors.line }]}
+          style={[
+            styles.banner,
+            variant === 'screen' && styles.bannerInset,
+            { borderBottomColor: colors.hairline },
+          ]}
           onPress={clearBanner}
         >
           <Text style={[styles.bannerText, { color: colors.ink }]}>{banner}</Text>
           <ProtoUiIcon name="close" size={14} color={colors.muted} />
         </TouchableOpacity>
-      )}
+      ) : null}
 
       <SectionList<FeedItem, FeedSection>
         sections={sections}
         keyExtractor={(it) => it.id}
         stickySectionHeadersEnabled={false}
-        style={variant === 'sheet' ? styles.sheetList : undefined}
-        contentContainerStyle={styles.listContent}
+        style={variant === 'sheet' ? { maxHeight: Math.round(winHeight * 0.72) } : undefined}
+        contentContainerStyle={variant === 'sheet' ? styles.sheetListContent : styles.listContent}
+        showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void reload()} />}
         renderSectionHeader={({ section }) => (
-          <Text style={[styles.sectionHeader, { color: colors.muted }]}>{section.title}</Text>
+          <View style={styles.sectionHeadRow}>
+            <Text style={[styles.sectionHeader, { color: colors.muted }]}>{section.title}</Text>
+            {section.key === 'decision' && unreadCount > 0 && (
+              <TouchableOpacity onPress={() => void handleMarkAllRead()} hitSlop={8}>
+                <Text style={[styles.markReadLink, { color: colors.ink }]}>Marcar lidas</Text>
+              </TouchableOpacity>
+            )}
+          </View>
         )}
-        renderItem={({ item, section }) => {
+        renderItem={({ item, index, section }) => {
           if (section.key === 'decision') {
+            if (item.provenance?._compactDecision) {
+              const prev = index > 0 ? section.data[index - 1] : null;
+              return (
+                <FeedCard
+                  item={item}
+                  compactDecision
+                  showDivider={Boolean(prev?.provenance?._compactDecision)}
+                  onPrimaryAction={(it) => void onPrimary(it)}
+                  onDiscuss={(it) => void onDiscuss(it)}
+                  onDismiss={(id) => void handleDismiss(id)}
+                  onLessFrequent={(id) => void handleFeedback(id, 'less_frequent')}
+                  onMute={(id) => void handleFeedback(id, 'muted')}
+                  onSnooze={(id, dur) => void handleSnooze(id, dur)}
+                />
+              );
+            }
             return (
               <VitoDecisionCard
                 item={item}
-                onConfirm={(it) => void onPrimary(it)}
+                onConfirm={(it, overrides) => void onPrimary(it, true, overrides)}
                 onDiscuss={(it) => void onDiscuss(it)}
                 onDismiss={(id) => void handleDismiss(id)}
+                onSnooze={(id) => void handleSnooze(id, '24h')}
               />
             );
           }
           if (section.key === 'in_progress') {
-            const src = sanitizeFeedSource(item.provenance?.source || item.provenance?.toolkit);
+            const isReady =
+              item.provenance?.status === 'done' || item.provenance?.status === 'ready';
             return (
               <TouchableOpacity
                 style={[
                   styles.progressRow,
-                  { backgroundColor: colors.surfaceContainerLow, borderColor: colors.hairline },
+                  index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
                 ]}
-                onPress={() => void onDiscuss(item)}
+                onPress={() => void onPrimary(item)}
                 accessibilityRole="button"
               >
-                <View style={[styles.progressDot, { backgroundColor: colors.acc }]} />
+                {isReady ? (
+                  <View style={[styles.progressTile, { backgroundColor: colors.greenBg }]}>
+                    <ProtoUiIcon name="check" size={18} color={colors.acc} />
+                  </View>
+                ) : (
+                  <View style={[styles.progressTile, { backgroundColor: colors.blueBg }]}>
+                    <ActivityIndicator size="small" color={colors.blue} />
+                  </View>
+                )}
                 <View style={styles.progressText}>
                   <Text style={[styles.progressTitle, { color: colors.ink }]} numberOfLines={1}>
                     {item.title}
                   </Text>
                   <Text style={[styles.progressSub, { color: colors.muted }]} numberOfLines={1}>
-                    {src ? `${src} · Em andamento` : 'Em andamento'}
+                    {item.body_markdown || 'Em andamento'}
                   </Text>
+                  <View style={styles.progressStateRow}>
+                    <View
+                      style={[
+                        styles.progressStateDot,
+                        { backgroundColor: isReady ? colors.acc : colors.blue },
+                      ]}
+                    />
+                    <Text
+                      style={[
+                        styles.progressStateText,
+                        { color: isReady ? colors.acc : colors.blue },
+                      ]}
+                    >
+                      {isReady ? 'Pronta pra revisar' : 'Trabalhando'}
+                    </Text>
+                  </View>
                 </View>
-                <ProtoUiIcon name="chevron-right" size={16} color={colors.muted} />
+                <Text style={[styles.progressTime, { color: colors.muted }]}>
+                  {formatRelativeTime(item.created_at)}
+                </Text>
+                <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
               </TouchableOpacity>
             );
           }
           return (
             <FeedCard
               item={item}
+              showDivider={index > 0}
               onPrimaryAction={(it) => void onPrimary(it)}
               onDiscuss={(it) => void onDiscuss(it)}
               onDismiss={(id) => void handleDismiss(id)}
-              onLike={(id) => void handleFeedback(id, 'liked')}
               onLessFrequent={(id) => void handleFeedback(id, 'less_frequent')}
               onMute={(id) => void handleFeedback(id, 'muted')}
               onSnooze={(id, dur) => void handleSnooze(id, dur)}
             />
           );
         }}
+        ListFooterComponent={
+          <TouchableOpacity
+            style={[styles.footerBtn, { backgroundColor: colors.surfaceContainer }]}
+            onPress={() => void openPrefs()}
+            accessibilityRole="button"
+          >
+            <Text style={[styles.footerBtnLabel, { color: colors.ink }]}>Ajustes de notificação</Text>
+          </TouchableOpacity>
+        }
         ListEmptyComponent={
           loading ? (
             <FeedLoadingSkeleton />
@@ -333,86 +384,38 @@ const styles = StyleSheet.create({
   },
   titleCol: { flex: 1 },
   heading: { fontFamily: tokens.typography.family.semibold, fontSize: 26, letterSpacing: -0.6 },
-  calibrateRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginHorizontal: 16,
-    marginTop: 2,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 2,
-    paddingVertical: 10,
-    gap: 10,
-  },
-  calibrateInput: { flex: 1, fontFamily: tokens.typography.family.regular, fontSize: 15, paddingVertical: 2 },
-  sendPill: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  examplesWrap: { flexShrink: 0, marginTop: 6 },
-  examplesRow: { paddingHorizontal: 16, gap: 4, alignItems: 'center' },
-  exampleChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    justifyContent: 'center',
-  },
-  exampleText: { fontFamily: tokens.typography.family.medium, fontSize: 13, lineHeight: 17 },
-  orgControl: { marginHorizontal: 16, marginTop: 4 },
   banner: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginHorizontal: 16,
     marginBottom: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 2,
     paddingVertical: 10,
     gap: 8,
   },
+  bannerInset: { marginHorizontal: 16 },
   bannerText: { fontFamily: tokens.typography.family.medium, fontSize: 13, flex: 1 },
-  sectionHeader: {
-    fontFamily: tokens.typography.family.semibold,
-    fontSize: 13,
-    letterSpacing: 0,
-    marginTop: 18,
-    marginBottom: 2,
-  },
-  separator: {
-    height: StyleSheet.hairlineWidth,
-    width: '100%',
-  },
-  listContent: { paddingHorizontal: 16, paddingBottom: 32 },
-  sheetRoot: { flexShrink: 1, maxHeight: 540 },
-  sheetList: { maxHeight: 460 },
-  actionsBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingBottom: 6,
-  },
-  barBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6 },
-  barLabel: { fontFamily: tokens.typography.family.medium, fontSize: 13 },
-  progressRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    padding: 14,
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    marginBottom: 10,
-  },
-  progressDot: { width: 8, height: 8, borderRadius: 4 },
+  sectionHeadRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 18, marginBottom: 6 },
+  sectionHeader: { fontFamily: tokens.typography.family.semibold, fontSize: 13 },
+  markReadLink: { fontFamily: tokens.typography.family.semibold, fontSize: 12.5 },
+  listContent: { paddingHorizontal: 16, paddingBottom: 28 },
+  sheetListContent: { paddingBottom: 16 },
+  sheetRoot: { flexShrink: 1 },
+  footerBtn: { marginTop: 22, minHeight: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
+  footerBtnLabel: { fontFamily: tokens.typography.family.semibold, fontSize: 15 },
+  progressRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13 },
+  progressTile: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   progressText: { flex: 1, gap: 2 },
-  progressTitle: { fontFamily: tokens.typography.family.semibold, fontSize: 14 },
-  progressSub: { fontFamily: tokens.typography.family.regular, fontSize: 12.5 },
+  progressTitle: { fontFamily: tokens.typography.family.semibold, fontSize: 15 },
+  progressSub: { fontFamily: tokens.typography.family.regular, fontSize: 13 },
+  progressStateRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3 },
+  progressStateDot: { width: 7, height: 7, borderRadius: 3.5 },
+  progressStateText: { fontFamily: tokens.typography.family.bold, fontSize: 12 },
+  progressTime: { fontFamily: tokens.typography.family.regular, fontSize: 12 },
   skeletonWrap: { paddingTop: 12, gap: 10 },
   skeletonGap: { marginTop: 10 },
-  emptyState: { marginTop: 40 },
-  emptyCard: {
-    marginTop: 24,
-    paddingVertical: 32,
-    paddingHorizontal: 16,
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'transparent',
-  },
+  emptyCard: { marginTop: 24, paddingVertical: 32, paddingHorizontal: 16, alignItems: 'center', gap: 6 },
   emptyIcon: { alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
   emptyTitle: { fontFamily: tokens.typography.family.bold, fontSize: 16 },
   emptyText: { fontFamily: tokens.typography.family.regular, textAlign: 'center', fontSize: 13.5, lineHeight: 19 },

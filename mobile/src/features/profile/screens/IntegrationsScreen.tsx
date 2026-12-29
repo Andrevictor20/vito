@@ -266,17 +266,8 @@ export const IntegrationsScreen: React.FC = () => {
           <RefreshControl refreshing={refreshing} onRefresh={() => void loadStatuses(true)} tintColor={colors.ink} />
         }
       >
-        <View style={{ marginBottom: 12 }}>
-          <AiSection
-            providers={aiModel.providers}
-            defaultModelName={aiModel.defaultModelName}
-            onPressProviders={() => navigateToScreen('aiProviders')}
-            onPressDefaultModel={() => aiModel.setPickerVisible(true)}
-          />
-        </View>
-
-        <View style={[styles.searchBox, { borderBottomColor: colors.hairline }]}>
-          <ProtoUiIcon name="search" size={18} color={colors.muted} />
+        <View style={[styles.searchBox, { backgroundColor: colors.surfaceContainerHigh }]}>
+          <ProtoUiIcon name="search" size={20} color={colors.muted} />
           <TextInput
             style={[styles.searchInput, { color: colors.ink }]}
             value={query}
@@ -286,7 +277,7 @@ export const IntegrationsScreen: React.FC = () => {
           />
           {!!query && (
             <TouchableOpacity onPress={() => setQuery('')}>
-              <ProtoUiIcon name="close" size={16} color={colors.muted} />
+              <ProtoUiIcon name="close" size={18} color={colors.muted} />
             </TouchableOpacity>
           )}
         </View>
@@ -305,6 +296,15 @@ export const IntegrationsScreen: React.FC = () => {
           />
         )}
 
+        <View style={{ marginTop: 4 }}>
+          <AiSection
+            providers={aiModel.providers}
+            defaultModelName={aiModel.defaultModelName}
+            onPressProviders={() => navigateToScreen('aiProviders')}
+            onPressDefaultModel={() => aiModel.setPickerVisible(true)}
+          />
+        </View>
+
         <View style={styles.section}>
           <View style={styles.secHeader}>
             <Text style={[styles.secTitle, { color: colors.ink }]}>Conexões avançadas</Text>
@@ -314,7 +314,7 @@ export const IntegrationsScreen: React.FC = () => {
                 if (mcpSpec) setVaultSheetProvider(mcpSpec);
               }}
             >
-              <Text style={{ color: colors.acc, fontSize: 13, fontWeight: '600' }}>+ Adicionar conexão</Text>
+              <Text style={{ color: colors.acc, fontFamily: 'Inter_600SemiBold', fontSize: 13, fontWeight: '600' }}>+ Adicionar conexão</Text>
             </TouchableOpacity>
           </View>
           {mcpServers.length > 0 ? (
@@ -333,7 +333,7 @@ export const IntegrationsScreen: React.FC = () => {
                       showToast(`${srv.display_name} removido`);
                     }}
                   >
-                    <Text style={{ color: colors.red, fontSize: 12, fontWeight: '600' }}>Remover</Text>
+                    <Text style={{ color: colors.red, fontFamily: 'Inter_600SemiBold', fontSize: 12, fontWeight: '600' }}>Remover</Text>
                   </TouchableOpacity>
                 </View>
               ))}

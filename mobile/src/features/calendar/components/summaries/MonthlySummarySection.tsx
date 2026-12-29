@@ -267,17 +267,17 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   big: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 40,
     lineHeight: 42,
     letterSpacing: -1.6,
   },
   bigSmall: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 15,
   },
   subText: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 14,
     marginTop: 8,
   },
@@ -289,7 +289,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   eventsChipText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 12,
   },
   balanceRow: {
@@ -313,16 +313,16 @@ const styles = StyleSheet.create({
     borderRadius: 5,
   },
   legendText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 13.5,
   },
   focusHint: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 12,
     marginTop: 2,
   },
   diagnosisLine: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 12.5,
     lineHeight: 18,
     marginTop: 14,
@@ -335,7 +335,7 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   priBtnText: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 14.5,
   },
   lnkBtnWrap: {
@@ -352,7 +352,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   lnkText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 14.5,
   },
 });

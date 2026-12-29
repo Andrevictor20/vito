@@ -4,8 +4,10 @@ import type { ChatMessage, TimeSlot } from '../../../types';
 import { buildPromptWithConnectors } from '../utils/chatConnectorMention';
 import type { ConnectorMentionItem } from '../utils/chatConnectorMention';
 import type { ChatInputDockRef } from '../components/ChatInputDock';
-import { LiveVoiceSession, startChatDictationSession } from '../overlay/liveVoiceSession';
-import { SafeAudioRecorder } from '../services/audioRecorder';
+import {
+  type LiveDictationHandle,
+  startComposerVoiceCapture,
+} from '../services/liveDictation';
 import { pagerSwipeLockBus } from '../../../services/dataSync';
 import { resolveKeyboardHeight } from '../../../utils/device/keyboardHeight';
 
@@ -65,10 +67,12 @@ export function useChatScreenController({
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const [deckGestureActive, setDeckGestureActive] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
+  const [liveFinalTranscript, setLiveFinalTranscript] = useState('');
+  const [liveInterimTranscript, setLiveInterimTranscript] = useState('');
 
   const keyboardOpenRef = useRef(false);
   const keyboardHeightRef = useRef(0);
-  const dictationRef = useRef<LiveVoiceSession | null>(null);
+  const voiceCaptureRef = useRef<LiveDictationHandle | null>(null);
 
   useEffect(() => {
     return pagerSwipeLockBus.subscribe((locked) => {
@@ -181,55 +185,80 @@ export function useChatScreenController({
     }
   };
 
-  const handleToggleRecording = async () => {
-    if (dictationRef.current) {
-      dictationRef.current.close();
-      dictationRef.current = null;
-      setIsRecording(false);
-      return;
-    }
-    if (loading) return;
-    if (!isRecording) {
-      if (!SafeAudioRecorder.isAudioSupported()) {
-        Alert.alert('Gravação de Áudio', 'O módulo de gravação de áudio nativo não está disponível neste ambiente.');
-        return;
-      }
-      const granted = await SafeAudioRecorder.requestPermissions();
-      if (!granted) {
-        Alert.alert('Microfone Necessário', 'Por favor, conceda permissão de microfone para enviar mensagens de voz ao Vito.');
-        return;
-      }
-      const started = await SafeAudioRecorder.startRecording();
-      if (started) setIsRecording(true);
-      else Alert.alert('Gravação', 'Não foi possível iniciar a gravação de áudio no momento.');
-    } else {
-      setIsRecording(false);
-      const result = await SafeAudioRecorder.stopRecording();
-      if (result?.uri) await sendAudio(result.uri);
-    }
+  const resetLiveTranscript = () => {
+    setLiveFinalTranscript('');
+    setLiveInterimTranscript('');
   };
 
-  const handleLiveDictation = async () => {
-    if (loading || isRecording) return;
-    if (!(await SafeAudioRecorder.requestPermissions())) return;
-    const started = startChatDictationSession(
-      (txt, isFinal) => { if (isFinal) inputRef.current?.insertTranscript(txt); },
-      () => { dictationRef.current = null; setIsRecording(false); },
-    );
-    if (started) {
-      dictationRef.current = started;
+  const commitTextAndFocus = (text: string) => {
+    const clean = text.trim();
+    if (clean) {
+      inputRef.current?.insertTranscript(clean);
+    }
+    requestAnimationFrame(() => inputRef.current?.focus());
+  };
+
+  const startCapture = async () => {
+    if (loading || isRecording || voiceCaptureRef.current) return;
+    resetLiveTranscript();
+    const handle = await startComposerVoiceCapture({
+      onUpdate: ({ finalText, interimText }) => {
+        setLiveFinalTranscript(finalText);
+        setLiveInterimTranscript(interimText);
+      },
+      onError: (reason) => {
+        voiceCaptureRef.current = null;
+        setIsRecording(false);
+        resetLiveTranscript();
+        Alert.alert('Gravação de Voz', reason);
+      },
+      onAutoEnd: (committed) => {
+        voiceCaptureRef.current = null;
+        setIsRecording(false);
+        resetLiveTranscript();
+        commitTextAndFocus(committed);
+      },
+    });
+    if (handle) {
+      voiceCaptureRef.current = handle;
       setIsRecording(true);
     }
   };
 
-  const handleCancelRecording = async () => {
-    if (!isRecording) return;
-    setIsRecording(false);
-    try {
-      await SafeAudioRecorder.stopRecording();
-    } catch {
-      // ignore
+  const handleToggleRecording = async () => {
+    if (loading) return;
+    if (!isRecording && !voiceCaptureRef.current) {
+      await startCapture();
+      return;
     }
+    const active = voiceCaptureRef.current;
+    voiceCaptureRef.current = null;
+    setIsRecording(false);
+    resetLiveTranscript();
+    if (!active) return;
+
+    const result = await active.stopAndCommit();
+    if (result.committedText) {
+      commitTextAndFocus(result.committedText);
+    } else if (result.audioUri) {
+      await sendAudio(result.audioUri);
+    }
+  };
+
+  const handleLiveDictation = async () => {
+    await startCapture();
+  };
+
+  const handleCancelRecording = async () => {
+    if (!isRecording && !voiceCaptureRef.current) return;
+    const active = voiceCaptureRef.current;
+    voiceCaptureRef.current = null;
+    setIsRecording(false);
+    resetLiveTranscript();
+    if (active) {
+      await active.cancel();
+    }
+    requestAnimationFrame(() => inputRef.current?.focus());
   };
 
   return {
@@ -237,6 +266,8 @@ export function useChatScreenController({
     keyboardHeight,
     deckGestureActive,
     isRecording,
+    liveFinalTranscript,
+    liveInterimTranscript,
     activeFile,
     activeImageUri,
     handleSend,

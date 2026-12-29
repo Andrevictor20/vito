@@ -13,6 +13,7 @@ import { VitoOrgControl } from '../../../components/ui';
 import { MOTION_CURVES, hapticFeedback } from '../../../theme/motion';
 import { useTheme } from '../../../context/ThemeContext';
 import { useReduceMotion } from '../../../theme/vitoMotion';
+import type { PlansWeekDay } from '../../../services/plansApi';
 import { Event } from '../../../types';
 import { agendaWeekStripStyles as styles } from './AgendaWeekStrip.styles';
 
@@ -22,6 +23,7 @@ export interface AgendaWeekStripProps {
   onExpandCalendar: () => void;
   eventDates?: Set<string>;
   events?: Event[];
+  weekStrip?: PlansWeekDay[];
 }
 
 const DN = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
@@ -44,6 +46,7 @@ export const AgendaWeekStrip: React.FC<AgendaWeekStripProps> = ({
   onExpandCalendar,
   eventDates = new Set(),
   events = [],
+  weekStrip = [],
 }) => {
   const { colors } = useTheme();
   const reduceMotion = useReduceMotion();
@@ -133,198 +136,147 @@ export const AgendaWeekStrip: React.FC<AgendaWeekStripProps> = ({
     }
   };
 
-  // Resolução de cores dos dots de eventos para cada dia
+  const weekMap = useMemo(() => {
+    const map = new Map<string, PlansWeekDay>();
+    weekStrip.forEach((w) => map.set(w.date, w));
+    return map;
+  }, [weekStrip]);
+
+  // Resolução de cores dos dots de eventos e tarefas para cada dia
   const getDayDots = (d: Date): string[] => {
     const key = toDateKey(d);
+    if (isSameDay(d, today)) return [colors.blue];
+    const ws = weekMap.get(key);
+    if (ws && (ws.event_count > 0 || ws.task_count > 0 || ws.has_holiday)) {
+      return [colors.fin];
+    }
     if (events.length > 0) {
-      const dayEvs = events.filter((ev) => {
+      const hasEv = events.some((ev) => {
         try {
-          const evDate = new Date(ev.start_at);
-          return isSameDay(evDate, d);
+          return isSameDay(new Date(ev.start_at), d);
         } catch {
           return false;
         }
       });
-      if (dayEvs.length === 0) return [];
-
-      const colorSet = new Set<string>();
-      dayEvs.forEach((ev) => {
-        const cat = (ev.category || '').toLowerCase();
-        if (cat === 'work' || cat === 'trabalho') colorSet.add(colors.teal);
-        else if (cat === 'personal' || cat === 'pessoal') colorSet.add(colors.purple);
-        else if (cat === 'study' || cat === 'estudo') colorSet.add(colors.orange);
-        else if (cat === 'health' || cat === 'saude' || cat === 'saúde') colorSet.add(colors.blue);
-        else if (cat === 'leisure' || cat === 'lazer') colorSet.add(colors.acc);
-        else if (cat === 'finance' || cat === 'financas' || cat === 'finanças' || cat === 'financeiro') colorSet.add(colors.red);
-        else if (ev.color) colorSet.add(ev.color);
-        else colorSet.add(colors.blue);
-      });
-      return Array.from(colorSet).slice(0, 3);
+      if (hasEv) return [colors.fin];
     }
-
-    if (eventDates.has(key)) {
-      return [colors.blue];
-    }
+    if (eventDates.has(key)) return [colors.fin];
     return [];
   };
 
   return (
     <View style={styles.container}>
-      {/* Cabeçalho .mh */}
       <View style={styles.mh}>
-        <TouchableOpacity
-          style={styles.mhTitleContainer}
-          onPress={onExpandCalendar}
-          activeOpacity={0.7}
-          accessibilityLabel="Abrir calendário em tela cheia"
-          accessibilityRole="button"
-        >
-          <Text style={[styles.mhTitle, { color: colors.ink }]}>
-            {capitalizedMonth}
-            <Text style={[styles.mhYear, { color: colors.muted, fontVariant: ['tabular-nums'] }]}> {yearStr}</Text>
-          </Text>
-        </TouchableOpacity>
-
-        <View style={styles.mhActions}>
-          <View
-            style={[
-              styles.stepCapsule,
-              { backgroundColor: colors.surf, borderColor: colors.hairline },
-            ]}
-          >
-            <TouchableOpacity
-              style={styles.miniSq}
-              onPress={() => handleStep(-1)}
-              activeOpacity={0.7}
-              accessibilityLabel="Anterior"
-              accessibilityRole="button"
-            >
-              <ProtoUiIcon name="chevron-left" size={18} color={colors.ink} />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.miniSq}
-              onPress={() => handleStep(1)}
-              activeOpacity={0.7}
-              accessibilityLabel="Próxima"
-              accessibilityRole="button"
-            >
-              <ProtoUiIcon name="chevron-right" size={18} color={colors.ink} />
-            </TouchableOpacity>
-          </View>
-
-          <VitoOrgControl<'week' | 'month'>
-            variant="segmented"
-            options={[
-              { key: 'week', label: 'Semana' },
-              { key: 'month', label: 'Mês' },
-            ]}
-            value={isMonthView ? 'month' : 'week'}
-            onChange={(next) => {
-              setIsMonthView(next === 'month');
-            }}
-          />
-
+        <View style={styles.mhLeft}>
           <TouchableOpacity
-            style={[styles.miniSq, { backgroundColor: colors.surf, borderColor: colors.hairline }]}
-            onPress={() => {
-              void hapticFeedback.light();
-              onExpandCalendar();
-            }}
+            style={styles.mhTitleContainer}
+            onPress={onExpandCalendar}
             activeOpacity={0.7}
-            accessibilityLabel="Abrir calendário infinito"
+            accessibilityLabel="Abrir calendário completo"
             accessibilityRole="button"
           >
-            <ProtoUiIcon name="open-in-full" size={16} color={colors.ink} />
+            <Text style={[styles.mhTitle, { color: colors.ink }]}>
+              {capitalizedMonth}
+              <Text style={[styles.mhYear, { color: colors.muted }]}> {yearStr}</Text>
+            </Text>
           </TouchableOpacity>
+
+          <View style={styles.navGroup}>
+            <TouchableOpacity
+              style={styles.navArrowBtn}
+              onPress={() => handleStep(-1)}
+              activeOpacity={0.7}
+              accessibilityLabel={isMonthView ? 'Mês anterior' : 'Semana anterior'}
+              accessibilityRole="button"
+            >
+              <ProtoUiIcon name="chevron-left" size={16} color={colors.muted} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.navArrowBtn}
+              onPress={() => handleStep(1)}
+              activeOpacity={0.7}
+              accessibilityLabel={isMonthView ? 'Próximo mês' : 'Próxima semana'}
+              accessibilityRole="button"
+            >
+              <ProtoUiIcon name="chevron-right" size={16} color={colors.muted} />
+            </TouchableOpacity>
+          </View>
         </View>
+
+        <VitoOrgControl<'week' | 'month'>
+          variant="segmented"
+          options={[
+            { key: 'week', label: 'Semana' },
+            { key: 'month', label: 'Mês' },
+          ]}
+          value={isMonthView ? 'month' : 'week'}
+          onChange={(next) => setIsMonthView(next === 'month')}
+        />
       </View>
 
-      {/* Visualização de Semana (.week) */}
       {!isMonthView ? (
         <View style={styles.weekRow}>
           {weekDays.map((d, idx) => {
             const isSelected = isSameDay(d, selectedDate);
-            const isToday = isSameDay(d, today);
             const dots = getDayDots(d);
 
             return (
               <TouchableOpacity
                 key={idx}
-                style={styles.dayBtn}
+                style={{ flex: 1 }}
                 onPress={() => {
                   void hapticFeedback.selection();
                   onSelectDate(d);
                 }}
-                activeOpacity={0.7}
+                activeOpacity={0.75}
                 accessibilityLabel={`${DN[d.getDay()]}, dia ${d.getDate()}`}
                 accessibilityRole="button"
               >
-                <Text
-                  style={[
-                    styles.dayLabel,
-                    { color: colors.muted, textTransform: 'none', letterSpacing: 0, fontWeight: '500' },
-                  ]}
-                >
-                  {DN[d.getDay()]}
-                </Text>
-
                 <Animated.View
                   style={[
-                    styles.dayCell,
-                    isSelected && {
-                      backgroundColor: colors.surfaceContainerHighest,
-                    },
+                    styles.dayBtn,
+                    isSelected && { backgroundColor: colors.primaryContainer },
                     isSelected && dayPopAnimatedStyle,
                   ]}
                 >
                   <Text
                     style={[
+                      styles.dayLabel,
+                      { color: isSelected ? colors.onPrimaryContainer : colors.muted },
+                    ]}
+                  >
+                    {DN[d.getDay()]}
+                  </Text>
+                  <Text
+                    style={[
                       styles.dayNumber,
-                      {
-                        color: colors.ink,
-                        fontWeight: isSelected || isToday ? '700' : '500',
-                        fontVariant: ['tabular-nums'],
-                      },
+                      { color: isSelected ? colors.onPrimaryContainer : colors.ink },
                     ]}
                   >
                     {d.getDate()}
                   </Text>
-                </Animated.View>
-
-                {/* Dots coloridos */}
-                <View style={styles.dotsRow}>
-                  {dots.map((dotColor, dotIdx) => (
+                  <View style={styles.dotsRow}>
                     <View
-                      key={dotIdx}
-                      style={[styles.dot, { backgroundColor: dotColor }]}
+                      style={[
+                        styles.dot,
+                        { backgroundColor: dots[0] ?? 'transparent' },
+                      ]}
                     />
-                  ))}
-                </View>
+                  </View>
+                </Animated.View>
               </TouchableOpacity>
             );
           })}
         </View>
       ) : (
-        /* Visualização de Mês (.grid) */
         <View style={styles.monthGridContainer}>
-          {/* Cabeçalho dos dias da semana */}
           <View style={styles.gridWeekdayHeader}>
             {DN.map((weekday, idx) => (
               <View key={idx} style={styles.gridWeekdayCol}>
-                <Text
-                  style={[
-                    styles.dayLabel,
-                    { color: colors.muted, textTransform: 'none', letterSpacing: 0, fontWeight: '500' },
-                  ]}
-                >
-                  {weekday}
-                </Text>
+                <Text style={[styles.dayLabel, { color: colors.muted }]}>{weekday}</Text>
               </View>
             ))}
           </View>
-
-          {/* Células dos dias */}
           <View style={styles.gridBody}>
             {monthGridDays.map((d, idx) => {
               const isSelected = isSameDay(d, selectedDate);
@@ -337,19 +289,18 @@ export const AgendaWeekStrip: React.FC<AgendaWeekStripProps> = ({
                   key={idx}
                   style={styles.gridDayCol}
                   onPress={() => {
-                  void hapticFeedback.selection();
-                  onSelectDate(d);
-                }}
-                  activeOpacity={0.7}
+                    void hapticFeedback.selection();
+                    onSelectDate(d);
+                  }}
+                  activeOpacity={0.75}
                   accessibilityLabel={`${d.getDate()} de ${MN[d.getMonth()]}`}
                   accessibilityRole="button"
                 >
                   <Animated.View
                     style={[
                       styles.monthDayCircle,
-                      isSelected && {
-                        backgroundColor: colors.surfaceContainerHighest,
-                      },
+                      isSelected && { backgroundColor: colors.primary },
+                      !isSelected && isToday && { borderWidth: 1.5, borderColor: colors.primary },
                       isSelected && dayPopAnimatedStyle,
                     ]}
                   >
@@ -357,25 +308,24 @@ export const AgendaWeekStrip: React.FC<AgendaWeekStripProps> = ({
                       style={[
                         styles.monthDayNumber,
                         {
-                          color: isDim && !isSelected ? colors.muted : colors.ink,
-                          opacity: isDim && !isSelected ? 0.45 : 1,
-                          fontWeight: isSelected || isToday ? '700' : '500',
-                          fontVariant: ['tabular-nums'],
+                          color: isSelected
+                            ? colors.onPrimary
+                            : isDim
+                              ? colors.muted
+                              : colors.ink,
+                          opacity: isDim && !isSelected ? 0.42 : 1,
                         },
                       ]}
                     >
                       {d.getDate()}
                     </Text>
                   </Animated.View>
-
-                  <View style={styles.dotsRow}>
-                    {dots.map((dotColor, dotIdx) => (
-                      <View
-                        key={dotIdx}
-                        style={[styles.dot, { backgroundColor: dotColor }]}
-                      />
-                    ))}
-                  </View>
+                  <View
+                    style={[
+                      styles.monthDot,
+                      { backgroundColor: dots[0] ?? 'transparent' },
+                    ]}
+                  />
                 </TouchableOpacity>
               );
             })}

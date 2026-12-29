@@ -61,8 +61,8 @@ const styles = StyleSheet.create({
   list: { paddingHorizontal: 20, paddingBottom: 24 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   av: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  avText: { color: '#ffffff', fontSize: 13, fontWeight: '600' },
+  avText: { color: '#ffffff', fontFamily: 'Inter_600SemiBold', fontSize: 13, fontWeight: '600' },
   textCol: { flex: 1 },
-  name: { fontSize: 14.5, fontWeight: '500' },
-  meta: { fontSize: 12.5, marginTop: 1 },
+  name: { fontFamily: 'Inter_500Medium', fontSize: 14.5, fontWeight: '500' },
+  meta: { fontFamily: 'Inter_400Regular', fontSize: 12.5, marginTop: 1 },
 });

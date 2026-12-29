@@ -163,14 +163,14 @@ const styles = StyleSheet.create({
     gap: 1,
   },
   title: {
-    fontSize: 15.5,
+    fontFamily: 'Inter_700Bold', fontSize: 15.5,
     fontWeight: '700',
   },
   subtitle: {
-    fontSize: 12,
+    fontFamily: 'Inter_400Regular', fontSize: 12,
   },
   emptyText: {
-    fontSize: 13.5,
+    fontFamily: 'Inter_400Regular', fontSize: 13.5,
     lineHeight: 19,
   },
   emptyBtn: {
@@ -182,7 +182,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
   },
   emptyBtnText: {
-    fontSize: 13.5,
+    fontFamily: 'Inter_600SemiBold', fontSize: 13.5,
     fontWeight: '600',
   },
 });

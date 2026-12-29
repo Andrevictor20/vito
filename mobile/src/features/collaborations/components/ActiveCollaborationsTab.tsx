@@ -1,22 +1,23 @@
 import React, { useState } from 'react';
-import { Alert, Text, TouchableOpacity, View } from 'react-native';
+import { Share, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../../../context/ThemeContext';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import type { Negotiation, Space } from '../services/collaborationsApi';
+import { resolveSpaceTitle } from '../services/collaborationsTypes';
 import { styles } from './CollaborationsModal.styles';
 
 interface ActiveCollaborationsTabProps {
   negotiations: Negotiation[];
   activeSpaces: Space[];
-  privateArtifacts: Space[];
+  onOpenNegotiation: (neg: Negotiation) => void;
   onApproveNeg: (id: string) => void;
   onDeclineNeg: (id: string) => void;
+  onOpenNegMenu: (neg: Negotiation) => void;
   onOpenCreate: () => void;
   onOpenStartNeg: () => void;
   onOpenSpace: (space: Space) => void;
   onShareSpace: (space: Space) => void;
-  onCopySpaceLink: (space: Space) => void;
-  onDeleteSpace: (space: Space) => void;
+  onOpenSpaceMenu: (space: Space) => void;
 }
 
 function parseSpaceMeta(sp: Space): {
@@ -81,42 +82,28 @@ function getAvatarColor(ch: string, palette: string[]): string {
 export const ActiveCollaborationsTab: React.FC<ActiveCollaborationsTabProps> = ({
   negotiations,
   activeSpaces,
-  privateArtifacts,
+  onOpenNegotiation,
   onApproveNeg,
   onDeclineNeg,
+  onOpenNegMenu,
   onOpenCreate,
   onOpenStartNeg,
   onOpenSpace,
   onShareSpace,
-  onCopySpaceLink,
-  onDeleteSpace,
+  onOpenSpaceMenu,
 }) => {
   const { colors } = useTheme();
   const avatarPalette = [colors.blue, colors.purple, colors.acc, colors.orange, colors.ink];
   const [showCompleted, setShowCompleted] = useState(false);
-  const [showPrivateArtifacts, setShowPrivateArtifacts] = useState(false);
 
   const ongoing = activeSpaces.filter((s) => !parseSpaceMeta(s).completed);
   const completed = activeSpaces.filter((s) => parseSpaceMeta(s).completed);
-
-  const openSpaceMenu = (sp: Space) => {
-    Alert.alert(sp.title, 'Ações', [
-      { text: 'Abrir', onPress: () => onOpenSpace(sp) },
-      { text: 'Compartilhar', onPress: () => onShareSpace(sp) },
-      { text: 'Copiar link', onPress: () => onCopySpaceLink(sp) },
-      { text: 'Apagar', style: 'destructive', onPress: () => onDeleteSpace(sp) },
-      { text: 'Cancelar', style: 'cancel' },
-    ]);
-  };
 
   return (
     <>
       <View style={styles.sectionHeader}>
         <Text style={[styles.sectionTitle, { color: colors.muted }]}>Negociações Vito ⇄ Vito</Text>
-        <TouchableOpacity
-          onPress={onOpenStartNeg}
-          style={styles.sectionActionGhost}
-        >
+        <TouchableOpacity onPress={onOpenStartNeg} style={styles.sectionActionGhost}>
           <Text style={[styles.sectionActionText, { color: colors.ink }]}>+ Marcar</Text>
         </TouchableOpacity>
       </View>
@@ -132,11 +119,11 @@ export const ActiveCollaborationsTab: React.FC<ActiveCollaborationsTabProps> = (
           </View>
           <Text style={[styles.emptyTitle, { color: colors.ink }]}>Nenhum encontro pendente</Text>
           <Text style={[styles.emptySub, { color: colors.muted }]}>
-            Toque aqui ou em "+ Marcar" para negociar um horário com suas conexões.
+            Toque aqui para negociar um horário entre Vitos com suas conexões.
           </Text>
         </TouchableOpacity>
       ) : (
-        negotiations.map((neg) => {
+        negotiations.map((neg, index) => {
           const isConf = neg.status === 'confirmed';
           const isWait = neg.status === 'awaiting_approval';
           const slotLabel = neg.selected_slot
@@ -154,10 +141,18 @@ export const ActiveCollaborationsTab: React.FC<ActiveCollaborationsTabProps> = (
                 : 'Aguardando sua confirmação'
               : 'Encerrada';
           return (
-            <View key={neg.id} style={[styles.card, { borderBottomColor: colors.hairline }]}>
+            <TouchableOpacity
+              key={neg.id}
+              activeOpacity={0.82}
+              onPress={() => onOpenNegotiation(neg)}
+              style={[
+                styles.flatRow,
+                index > 0 && [styles.stackDivider, { borderTopColor: colors.hairline }],
+              ]}
+            >
               <View style={styles.cardRow}>
                 <View style={styles.cardInfo}>
-                  <Text style={[styles.cardTitle, { color: colors.ink }]}>
+                  <Text style={[styles.cardTitle, { color: colors.ink }]} numberOfLines={2}>
                     {neg.topic}
                     {slotLabel ? ` · ${slotLabel}` : ''}
                   </Text>
@@ -168,54 +163,64 @@ export const ActiveCollaborationsTab: React.FC<ActiveCollaborationsTabProps> = (
                         { backgroundColor: isConf || isWait ? colors.acc : colors.muted },
                       ]}
                     />
-                    <Text style={[styles.statusInlineText, { color: isConf || isWait ? colors.acc : colors.muted }]}>
+                    <Text
+                      style={[
+                        styles.statusInlineText,
+                        { color: isConf || isWait ? colors.acc : colors.muted },
+                      ]}
+                    >
                       {statusLabel}
                     </Text>
                   </View>
                 </View>
                 <TouchableOpacity
-                  onPress={onOpenStartNeg}
-                  style={styles.iconPillBtn}
-                  accessibilityLabel="Compartilhar"
+                  onPress={() =>
+                    void Share.share({
+                      message: `Negociação Vito ⇄ Vito: ${neg.topic}${slotLabel ? ` · ${slotLabel}` : ''}`,
+                    })
+                  }
+                  style={styles.iconActionFlat}
+                  accessibilityLabel={`Compartilhar ${neg.topic}`}
                 >
-                  <ProtoUiIcon name="share" size={15} color={colors.ink} />
+                  <ProtoUiIcon name="share" size={18} color={colors.ink} />
                 </TouchableOpacity>
                 <TouchableOpacity
-                  onPress={() => onDeclineNeg(neg.id)}
-                  style={styles.iconPillBtn}
-                  accessibilityLabel="Mais opções"
+                  onPress={() => onOpenNegMenu(neg)}
+                  style={styles.iconActionFlat}
+                  accessibilityLabel={`Mais ações de ${neg.topic}`}
                 >
-                  <ProtoUiIcon name="more-horiz" size={16} color={colors.ink} />
+                  <ProtoUiIcon name="more-horiz" size={18} color={colors.ink} />
                 </TouchableOpacity>
               </View>
               {isWait && (
                 <View style={styles.rowBtns}>
                   <TouchableOpacity
                     onPress={() => onApproveNeg(neg.id)}
-                    style={[styles.btnPrimary, { backgroundColor: colors.ink }]}
+                    style={[styles.btnPrimary, { backgroundColor: colors.primary }]}
                   >
-                    <Text style={[styles.btnPrimaryText, { color: colors.bg }]}>Confirmar</Text>
+                    <Text style={[styles.btnPrimaryText, { color: colors.onPrimary }]}>Confirmar</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     onPress={() => onDeclineNeg(neg.id)}
-                    style={[styles.btnGhost, { backgroundColor: colors.surf }]}
+                    style={[styles.btnGhost, { backgroundColor: colors.surfaceContainer }]}
                   >
                     <Text style={[styles.btnGhostText, { color: colors.ink }]}>Recusar</Text>
                   </TouchableOpacity>
                 </View>
               )}
-            </View>
+            </TouchableOpacity>
           );
         })
       )}
 
-      <View style={[styles.sectionHeader, { marginTop: 14 }]}>
+      <View style={[styles.sectionHeader, { marginTop: 22 }]}>
         <Text style={[styles.sectionTitle, { color: colors.muted }]}>Em andamento</Text>
         <TouchableOpacity
           onPress={onOpenCreate}
-          style={[styles.sectionActionPill, { backgroundColor: colors.ink }]}
+          style={[styles.sectionActionPill, { backgroundColor: colors.primary }]}
         >
-          <Text style={[styles.sectionActionText, { color: colors.onPrimary }]}>+ Nova</Text>
+          <ProtoUiIcon name="add" size={15} color={colors.onPrimary} />
+          <Text style={[styles.sectionActionText, { color: colors.onPrimary }]}>Nova</Text>
         </TouchableOpacity>
       </View>
 
@@ -230,35 +235,49 @@ export const ActiveCollaborationsTab: React.FC<ActiveCollaborationsTabProps> = (
           </Text>
         </View>
       ) : (
-        ongoing.map((sp) => {
+        ongoing.map((sp, index) => {
           const meta = parseSpaceMeta(sp);
           return (
             <TouchableOpacity
               key={sp.id}
-              activeOpacity={0.85}
+              activeOpacity={0.82}
               onPress={() => onOpenSpace(sp)}
-              style={[styles.card, { borderBottomColor: colors.hairline }]}
+              style={[
+                styles.flatRow,
+                index > 0 && [styles.stackDivider, { borderTopColor: colors.hairline }],
+              ]}
             >
               <View style={styles.cardRow}>
                 <View style={styles.cardInfo}>
-                  <Text style={[styles.cardTitle, { color: colors.ink }]} numberOfLines={1}>
-                    {sp.title} · {kindLabel(sp.kind)}
+                  <Text style={[styles.cardTitle, { color: colors.ink }]} numberOfLines={2}>
+                    {resolveSpaceTitle(sp)} · {kindLabel(sp.kind)}
                   </Text>
                   <View style={styles.avatarMetaRow}>
                     <View style={styles.avatarStack}>
                       {meta.initials.map((ch, idx) => (
                         <View
                           key={`${sp.id}-av-${idx}`}
-                          style={[
-                            styles.miniAvatar,
-                            {
-                              backgroundColor: getAvatarColor(ch, avatarPalette),
-                              borderColor: colors.bg,
-                              marginLeft: idx === 0 ? 0 : -8,
-                            },
-                          ]}
+                          style={[styles.miniAvatarWrap, { marginLeft: idx === 0 ? 0 : -8 }]}
                         >
-                          <Text style={[styles.miniAvatarText, { color: colors.bg }]}>{ch}</Text>
+                          <View
+                            style={[
+                              styles.miniAvatar,
+                              {
+                                backgroundColor: getAvatarColor(ch, avatarPalette),
+                                borderColor: colors.bg,
+                              },
+                            ]}
+                          >
+                            <Text style={[styles.miniAvatarText, { color: colors.bg }]}>{ch}</Text>
+                          </View>
+                          {idx === 0 && (
+                            <View
+                              style={[
+                                styles.onlineDotSm,
+                                { backgroundColor: colors.acc, borderColor: colors.bg },
+                              ]}
+                            />
+                          )}
                         </View>
                       ))}
                     </View>
@@ -269,17 +288,17 @@ export const ActiveCollaborationsTab: React.FC<ActiveCollaborationsTabProps> = (
                 </View>
                 <TouchableOpacity
                   onPress={() => onShareSpace(sp)}
-                  style={styles.iconPillBtn}
-                  accessibilityLabel="Compartilhar"
+                  style={styles.iconActionFlat}
+                  accessibilityLabel={`Compartilhar ${resolveSpaceTitle(sp)}`}
                 >
-                  <ProtoUiIcon name="share" size={15} color={colors.ink} />
+                  <ProtoUiIcon name="share" size={18} color={colors.ink} />
                 </TouchableOpacity>
                 <TouchableOpacity
-                  onPress={() => openSpaceMenu(sp)}
-                  style={styles.iconPillBtn}
-                  accessibilityLabel="Mais opções"
+                  onPress={() => onOpenSpaceMenu(sp)}
+                  style={styles.iconActionFlat}
+                  accessibilityLabel={`Mais ações de ${resolveSpaceTitle(sp)}`}
                 >
-                  <ProtoUiIcon name="more-horiz" size={16} color={colors.ink} />
+                  <ProtoUiIcon name="more-horiz" size={18} color={colors.ink} />
                 </TouchableOpacity>
               </View>
             </TouchableOpacity>
@@ -291,22 +310,25 @@ export const ActiveCollaborationsTab: React.FC<ActiveCollaborationsTabProps> = (
         <>
           <TouchableOpacity
             onPress={() => setShowCompleted((v) => !v)}
-            style={[styles.accordionHeader, { borderBottomColor: colors.hairline }]}
+            style={[styles.accordionHeader, { borderTopColor: colors.hairline }]}
           >
-            <Text style={[styles.accordionTitle, { color: colors.ink }]}>
+            <Text style={[styles.accordionTitle, { color: colors.muted }]}>
               Concluídas ({completed.length})
             </Text>
             <ProtoUiIcon name={showCompleted ? 'expand-less' : 'chevron-right'} size={18} color={colors.muted} />
           </TouchableOpacity>
           {showCompleted &&
-            completed.map((sp) => (
+            completed.map((sp, index) => (
               <TouchableOpacity
                 key={sp.id}
                 onPress={() => onOpenSpace(sp)}
-                style={styles.card}
+                style={[
+                  styles.flatRow,
+                  index > 0 && [styles.stackDivider, { borderTopColor: colors.hairline }],
+                ]}
               >
                 <Text style={[styles.cardTitle, { color: colors.ink }]} numberOfLines={1}>
-                  {sp.title}
+                  {resolveSpaceTitle(sp)}
                 </Text>
                 <Text style={[styles.cardSub, { color: colors.muted }]}>
                   {parseSpaceMeta(sp).subtitle}
@@ -315,37 +337,6 @@ export const ActiveCollaborationsTab: React.FC<ActiveCollaborationsTabProps> = (
             ))}
         </>
       )}
-
-      <TouchableOpacity
-        onPress={() => setShowPrivateArtifacts((v) => !v)}
-        style={[styles.accordionHeader, { borderBottomColor: colors.hairline }]}
-      >
-        <Text style={[styles.accordionTitle, { color: colors.ink }]}>
-          Artefatos ({privateArtifacts.length})
-        </Text>
-        <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
-      </TouchableOpacity>
-      {showPrivateArtifacts &&
-        privateArtifacts.map((art) => (
-          <TouchableOpacity
-            key={art.id}
-            onPress={() => onOpenSpace(art)}
-            style={[styles.card, { borderBottomColor: colors.hairline }]}
-          >
-            <View style={styles.cardRow}>
-              <View style={styles.iconTile}>
-                <ProtoUiIcon name="description" size={18} color={colors.muted} />
-              </View>
-              <View style={styles.cardInfo}>
-                <Text style={[styles.cardTitle, { color: colors.ink }]} numberOfLines={1}>
-                  {art.title}
-                </Text>
-                <Text style={[styles.cardSub, { color: colors.muted }]}>/s/{art.slug}</Text>
-              </View>
-              <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
-            </View>
-          </TouchableOpacity>
-        ))}
     </>
   );
 };

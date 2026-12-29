@@ -1,125 +1,190 @@
-import React, { useEffect } from 'react'
-import { Platform, StyleSheet, type TextStyle, type ViewStyle } from 'react-native'
-import Animated, {
-  Easing,
-  Extrapolation,
-  cancelAnimation,
-  interpolate,
-  useAnimatedStyle,
-  useSharedValue,
-  withDelay,
-  withSpring,
-  withTiming,
-} from 'react-native-reanimated'
-import { springs } from '../../../theme/motion'
+import React from 'react'
+import { StyleSheet, Text, View, type TextStyle, type ViewStyle } from 'react-native'
+import Animated, { type SharedValue, useAnimatedStyle } from 'react-native-reanimated'
+import { LinearGradient } from 'expo-linear-gradient'
+import { OnboardingSlideArt } from '../components/OnboardingSlideArt'
+import type { LoginPalette } from '../utils/loginPalette'
+import type { OnboardingSlide } from '../utils/onboardingSlides'
 
-/** obUp: translateY 14 -> 0 + escala sutil + fade na UI thread (só quando o slide está ativo). */
-export const RiseText: React.FC<{
-  active: boolean
-  delay: number
-  reduceMotion: boolean
-  style: TextStyle[]
-  children: string
-}> = ({ active, delay, reduceMotion, style, children }) => {
-  const v = useSharedValue(active ? 1 : 0)
-  useEffect(() => {
-    cancelAnimation(v)
-    if (!active) {
-      v.value = 0
-      return
-    }
-    if (reduceMotion) {
-      v.value = 1
-      return
-    }
-    v.value = Platform.OS === 'android' ? 0.85 : 0
-    v.value = withDelay(
-      Platform.OS === 'android' ? Math.min(delay, 60) : delay,
-      Platform.OS === 'android'
-        ? withTiming(1, { duration: 180, easing: Easing.out(Easing.cubic) })
-        : withSpring(1, springs.entrance),
-    )
-    return () => cancelAnimation(v)
-  }, [active, delay, reduceMotion, v])
+export const OB_ANCHOR = [
+  { x: 0.25, y: 90, s: 1.08, r: -3 },
+  { x: 0.76, y: 26, s: 0.84, r: 4 },
+  { x: 0.23, y: 22, s: 0.88, r: -4 },
+  { x: 0.78, y: 20, s: 0.82, r: 3 },
+  { x: 0.50, y: 12, s: 0.94, r: 0 },
+] as const
 
+export const OnboardingWashLayer: React.FC<{
+  idx: number
+  pair: readonly [string, string]
+  isDark: boolean
+  slideProgress: SharedValue<number>
+}> = ({ idx, pair, isDark, slideProgress }) => {
   const animStyle = useAnimatedStyle(() => ({
-    opacity: v.value,
-    transform: [
-      { translateY: interpolate(v.value, [0, 1], [14, 0], Extrapolation.CLAMP) },
-      { scale: interpolate(v.value, [0, 1], [0.985, 1], Extrapolation.CLAMP) },
-    ],
-  }))
-
-  return <Animated.Text style={[...style, animStyle]}>{children}</Animated.Text>
-}
-
-/** .ob-dots button: escala horizontal na GPU (sem reflow de layout em Android fraco). */
-export const Dot: React.FC<{ active: boolean; on: string; off: string }> = ({ active, on, off }) => {
-  const s = useSharedValue(active ? 1 : 0.3)
-  useEffect(() => {
-    cancelAnimation(s)
-    s.value =
-      Platform.OS === 'android'
-        ? withTiming(active ? 1 : 0.3, { duration: 160, easing: Easing.out(Easing.cubic) })
-        : withSpring(active ? 1 : 0.3, springs.liquidTab)
-    return () => cancelAnimation(s)
-  }, [active, s])
-  const animStyle = useAnimatedStyle(() => ({
-    transform: [{ scaleX: s.value }],
-    opacity: interpolate(s.value, [0.3, 1], [0.55, 1], Extrapolation.CLAMP),
+    opacity: Math.max(0, Math.min(1, 1 - Math.abs(idx - slideProgress.value))) * (isDark ? 0.35 : 0.78),
   }))
   return (
-    <Animated.View
-      style={[
-        onboardingStyles.dot,
-        { width: active ? 22 : 10, backgroundColor: active ? on : off },
-        animStyle,
-      ]}
-    />
+    <Animated.View style={[StyleSheet.absoluteFill, animStyle]}>
+      <LinearGradient
+        colors={pair}
+        locations={[0, 0.75]}
+        start={{ x: 0.5, y: 0 }}
+        end={{ x: 0.5, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
+    </Animated.View>
+  )
+}
+
+export const OnboardingProgressSeg: React.FC<{
+  idx: number
+  slideProgress: SharedValue<number>
+  trackColor: string
+  fillColor: string
+}> = ({ idx, slideProgress, trackColor, fillColor }) => {
+  const fillStyle = useAnimatedStyle(() => {
+    const raw = slideProgress.value - idx + 1
+    const ratio = raw < 0 ? 0 : raw > 1 ? 1 : raw
+    return { transform: [{ scaleX: ratio }] }
+  })
+  return (
+    <View style={[onboardingStyles.segTrack, { backgroundColor: trackColor }]}>
+      <Animated.View style={[onboardingStyles.segFill, { backgroundColor: fillColor }, fillStyle]} />
+    </View>
+  )
+}
+
+export const OnboardingSlideSlot: React.FC<{
+  slide: OnboardingSlide
+  idx: number
+  active: boolean
+  reduceMotion: boolean
+  compact: boolean
+  maxCopyWidth?: number
+  stageWidthSV: SharedValue<number>
+  slideProgress: SharedValue<number>
+  palette: LoginPalette
+}> = ({
+  slide,
+  idx,
+  active,
+  reduceMotion,
+  compact,
+  maxCopyWidth,
+  stageWidthSV,
+  slideProgress,
+  palette,
+}) => {
+  const slideStyle = useAnimatedStyle(() => {
+    const w = stageWidthSV.value > 0 ? stageWidthSV.value : 320
+    const d = idx - slideProgress.value
+    return { transform: [{ translateX: d * w }], opacity: Math.abs(d) > 1.15 ? 0 : 1 }
+  })
+  const sceneParallax = useAnimatedStyle(() => {
+    const d = idx - slideProgress.value
+    const ad = Math.min(1, Math.abs(d))
+    return { transform: [{ translateX: -d * 26 }, { scale: 1 - ad * 0.04 }] }
+  })
+  const copyParallax = useAnimatedStyle(() => {
+    const d = idx - slideProgress.value
+    const op = Math.max(0, Math.min(1, 1 - Math.abs(d) * 0.92))
+    return { opacity: op, transform: [{ translateX: d * 18 }] }
+  })
+
+  return (
+    <Animated.View pointerEvents={active ? 'auto' : 'none'} style={[onboardingStyles.slide, slideStyle]}>
+      <Animated.View style={[onboardingStyles.sceneWrap, sceneParallax]}>
+        <OnboardingSlideArt slideIndex={idx} active={active} reduceMotion={reduceMotion} palette={palette} />
+      </Animated.View>
+      <Animated.View style={[onboardingStyles.copyWrap, copyParallax]}>
+        <Text
+          style={[
+            onboardingStyles.title,
+            compact ? { fontSize: 27, lineHeight: 31 } : {},
+            maxCopyWidth ? { maxWidth: maxCopyWidth } : {},
+            { color: palette.ink },
+          ]}
+        >
+          {slide.title}
+        </Text>
+        <Text
+          style={[
+            onboardingStyles.description,
+            maxCopyWidth ? { maxWidth: maxCopyWidth } : {},
+            { color: palette.muted },
+          ]}
+        >
+          {slide.description}
+        </Text>
+      </Animated.View>
+    </Animated.View>
   )
 }
 
 export const onboardingStyles = StyleSheet.create({
   root: { flex: 1 } as ViewStyle,
-  topbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 28, paddingRight: 20, paddingTop: 4 } as ViewStyle,
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 8 } as ViewStyle,
-  brandName: { fontFamily: 'Geist_700Bold', fontSize: 20, letterSpacing: -0.8 } as TextStyle,
+  topbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48 } as ViewStyle,
+  brandName: { fontFamily: 'Inter_600SemiBold', fontSize: 22, letterSpacing: -0.44 } as TextStyle,
   skipPill: {
-    height: 36,
-    paddingHorizontal: 14,
+    minHeight: 44,
+    paddingHorizontal: 18,
     borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
     justifyContent: 'center',
     alignItems: 'center',
   } as ViewStyle,
-  skipText: { fontFamily: 'Geist_500Medium', fontSize: 13.5 } as TextStyle,
-  pager: { flex: 1, overflow: 'hidden' } as ViewStyle,
-  trackRow: { flex: 1, flexDirection: 'row' } as ViewStyle,
-  slide: { flex: 1, paddingHorizontal: 28, justifyContent: 'flex-end', paddingBottom: 18 } as ViewStyle,
-  artContainer: { flex: 1, alignItems: 'center', justifyContent: 'center' } as ViewStyle,
-  title: { fontFamily: 'Geist_600SemiBold', fontSize: 28, lineHeight: 32, letterSpacing: -0.98, marginBottom: 10 } as TextStyle,
-  description: { fontFamily: 'Geist_400Regular', fontSize: 15.5, lineHeight: 23 } as TextStyle,
-  footer: { paddingHorizontal: 28, paddingTop: 6, paddingBottom: 8 } as ViewStyle,
-  dotsCenter: { alignItems: 'center', marginBottom: 18 } as ViewStyle,
-  dotsPill: {
-    paddingHorizontal: 12,
+  skipText: { fontFamily: 'Inter_600SemiBold', fontSize: 14 } as TextStyle,
+  progRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 10 } as ViewStyle,
+  segRow: { flex: 1, flexDirection: 'row', gap: 6 } as ViewStyle,
+  segTrack: { flex: 1, height: 4, borderRadius: 999, overflow: 'hidden' } as ViewStyle,
+  segFill: { width: '100%', height: '100%', borderRadius: 999, transformOrigin: 'left center' } as ViewStyle,
+  stepLabel: { fontFamily: 'Inter_600SemiBold', fontSize: 12, fontVariant: ['tabular-nums'] } as TextStyle,
+  stage: { flex: 1, minHeight: 0, marginTop: 4, position: 'relative', overflow: 'hidden' } as ViewStyle,
+  slide: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'flex-end' } as ViewStyle,
+  sceneWrap: { flex: 1, minHeight: 0 } as ViewStyle,
+  copyWrap: { paddingTop: 12, paddingBottom: 2, minHeight: 184 } as ViewStyle,
+  title: { fontFamily: 'Inter_500Medium', fontSize: 30, lineHeight: 35, letterSpacing: -0.6, maxWidth: 340 } as TextStyle,
+  description: { fontFamily: 'Inter_500Medium', fontSize: 16, lineHeight: 24, marginTop: 9, maxWidth: 350 } as TextStyle,
+  mascotHero: { position: 'absolute', left: 0, top: 0, zIndex: 8 } as ViewStyle,
+  mascotShadow: {
+    position: 'absolute',
+    left: '16%',
+    right: '16%',
+    bottom: -6,
+    height: 12,
+    borderRadius: 999,
+    backgroundColor: 'rgba(0, 0, 0, 0.20)',
+  } as ViewStyle,
+  speechBubble: {
+    position: 'absolute',
+    top: -4,
     paddingVertical: 8,
+    paddingHorizontal: 13,
     borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
   } as ViewStyle,
-  dotsRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 } as ViewStyle,
-  dot: { height: 7, borderRadius: 4 } as ViewStyle,
-  ctaBtn: { flex: 1, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center' } as ViewStyle,
-  ctaText: { fontFamily: 'Geist_600SemiBold', fontSize: 16 } as TextStyle,
-  segRow: { flexDirection: 'row', gap: 6, paddingHorizontal: 24, marginBottom: 8 } as ViewStyle,
-  segTrack: { flex: 1, height: 3, borderRadius: 2, overflow: 'hidden' } as ViewStyle,
-  segFill: { height: '100%', borderRadius: 2 } as ViewStyle,
-  washWrap: { position: 'absolute', top: 0, left: 0, right: 0, height: 280, overflow: 'hidden' } as ViewStyle,
-  heroRow: { alignItems: 'center', justifyContent: 'center', paddingTop: 6, paddingBottom: 4, gap: 8 } as ViewStyle,
-  mascotBubble: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth } as ViewStyle,
-  mascotBubbleText: { fontFamily: 'Geist_500Medium', fontSize: 13 } as TextStyle,
-  footerRow: { flexDirection: 'row', alignItems: 'center', gap: 10 } as ViewStyle,
-  backBtn: { width: 54, height: 54, borderRadius: 27, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' } as ViewStyle,
-  backText: { fontFamily: 'Geist_600SemiBold', fontSize: 20 } as TextStyle,
-  footerHint: { fontFamily: 'Geist_400Regular', fontSize: 12, textAlign: 'center', marginTop: 10 } as TextStyle,
+  speechRight: { left: '78%' } as ViewStyle,
+  speechLeft: { right: '78%' } as ViewStyle,
+  speechText: { fontFamily: 'Inter_600SemiBold', fontSize: 14 } as TextStyle,
+  footer: { paddingTop: 8, paddingBottom: 4 } as ViewStyle,
+  footerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 } as ViewStyle,
+  backBtn: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  } as ViewStyle,
+  ctaContainer: { flex: 1 } as ViewStyle,
+  ctaBtn: { width: '100%', height: 54, paddingHorizontal: 22, borderRadius: 27, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' } as ViewStyle,
+  ctaText: { fontFamily: 'Inter_600SemiBold', fontSize: 16 } as TextStyle,
+  footerHint: {
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 12,
+    textAlign: 'center',
+    marginTop: 10,
+    minHeight: 16,
+  } as TextStyle,
+  washWrap: { position: 'absolute', top: 0, left: 0, right: 0, height: 320, overflow: 'hidden' } as ViewStyle,
 })

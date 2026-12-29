@@ -294,7 +294,7 @@ const styles = StyleSheet.create({
     gap: tokens.spacing.md,
   },
   description: {
-    fontSize: 13,
+    fontFamily: 'Inter_400Regular', fontSize: 13,
     lineHeight: 19,
   },
   suggestionChip: {
@@ -307,13 +307,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   suggestionText: {
-    fontSize: 13,
+    fontFamily: 'Inter_400Regular', fontSize: 13,
   },
   inputContainer: {
     gap: 6,
   },
   label: {
-    fontSize: 11,
+    fontFamily: 'Inter_700Bold', fontSize: 11,
     fontWeight: '700',
     letterSpacing: 0.6,
   },
@@ -330,13 +330,13 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    fontSize: 16,
+    fontFamily: 'Inter_600SemiBold', fontSize: 16,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
   codeInput: {
     letterSpacing: 4,
-    fontSize: 18,
+    fontFamily: 'Inter_700Bold', fontSize: 18,
     fontWeight: '700',
   },
   verifyCard: {
@@ -351,17 +351,17 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   verifyPhoneText: {
-    fontSize: 16,
+    fontFamily: 'Inter_700Bold', fontSize: 16,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
   changePhoneLink: {
-    fontSize: 12,
+    fontFamily: 'Inter_600SemiBold', fontSize: 12,
     fontWeight: '600',
     textDecorationLine: 'underline',
   },
   verifyHint: {
-    fontSize: 12,
+    fontFamily: 'Inter_400Regular', fontSize: 12,
     lineHeight: 18,
   },
   actions: {
@@ -378,7 +378,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   cancelBtnText: {
-    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold', fontSize: 13,
     fontWeight: '600',
   },
   primaryBtn: {
@@ -390,7 +390,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   primaryBtnText: {
-    fontSize: 13,
+    fontFamily: 'Inter_700Bold', fontSize: 13,
     fontWeight: '700',
   },
 });

@@ -50,16 +50,15 @@ describe('BYOK fixes & cleanup', () => {
     assert.equal(hookSrc.includes('setWebViewOpen'), false, 'useByokSetup não deve manter webViewOpen morto');
   });
 
-  it('PluggyConnectModal usa mode manual + connectionId no sync e oferece Reconectar via widget oficial', () => {
+  it('PluggyConnectModal remove lista redundante de conectadas e integra widget oficial + lista DS v6', () => {
     const modalSrc = fs.readFileSync(path.join(MOBILE_SRC, 'features/finance/screens/PluggyConnectModal.tsx'), 'utf8');
-    assert.equal(modalSrc.includes("mode: 'manual'"), true, 'handleSyncConnection deve usar mode: manual');
-    assert.equal(modalSrc.includes('connectionId: conn.id'), true, 'handleSyncConnection deve passar connectionId');
-    assert.equal(modalSrc.includes('openReconnectExternal'), true, 'PluggyConnectModal deve oferecer fallback externo no alerta');
     assert.equal(
-      modalSrc.includes('setup.openReconnectWidget(item.pluggy_item_id)'),
-      true,
-      'Botão Reconectar do card deve abrir o widget oficial no app',
+      modalSrc.includes('INSTITUIÇÕES CONECTADAS'),
+      false,
+      'PluggyConnectModal não deve duplicar a lista de instituições já exibida na aba Bancos',
     );
+    assert.equal(modalSrc.includes('PluggyConnectWidgetModal'), true, 'PluggyConnectModal deve abrir o widget oficial');
+    assert.equal(modalSrc.includes('Trocar chaves da Pluggy'), true, 'PluggyConnectModal deve expor ação organizada para trocar chaves');
     assert.equal(modalSrc.includes('navegador interno'), false, 'Alerta de reset não deve citar navegador interno');
   });
 

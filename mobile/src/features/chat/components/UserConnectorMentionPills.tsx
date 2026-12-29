@@ -86,7 +86,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   label: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 12.5,
   },
 });

@@ -153,11 +153,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   rowMeta: { flex: 1, minWidth: 0 },
-  rowTitle: { fontSize: 15, fontWeight: '600' },
-  rowSub: { fontSize: 12, marginTop: 2 },
+  rowTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 15, fontWeight: '600' },
+  rowSub: { fontFamily: 'Inter_400Regular', fontSize: 12, marginTop: 2 },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  cardAmount: { fontSize: 14, fontWeight: '600' },
-  empty: { fontSize: 13, textAlign: 'center', paddingVertical: 20, lineHeight: 19 },
+  cardAmount: { fontFamily: 'Inter_600SemiBold', fontSize: 14, fontWeight: '600' },
+  empty: { fontFamily: 'Inter_400Regular', fontSize: 13, textAlign: 'center', paddingVertical: 20, lineHeight: 19 },
   primaryBtn: {
     marginTop: 8,
     height: 48,
@@ -167,7 +167,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
   },
-  primaryBtnText: { fontSize: 15, fontWeight: '600' },
+  primaryBtnText: { fontFamily: 'Inter_600SemiBold', fontSize: 15, fontWeight: '600' },
   secondaryBtn: {
     marginTop: 8,
     height: 42,
@@ -176,5 +176,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  secondaryBtnText: { fontSize: 13, fontWeight: '600' },
+  secondaryBtnText: { fontFamily: 'Inter_600SemiBold', fontSize: 13, fontWeight: '600' },
 });

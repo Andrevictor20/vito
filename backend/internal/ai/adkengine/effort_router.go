@@ -216,7 +216,7 @@ func extractLastUserText(llmReq *model.LLMRequest) string {
 			}
 		}
 		trimmed := strings.TrimSpace(candidate.String())
-		if trimmed == "" || strings.HasPrefix(trimmed, "for context:") {
+		if isSyntheticTurnContextText(trimmed) {
 			continue
 		}
 		return trimmed
@@ -242,7 +242,7 @@ func extractRecentTurnContextText(llmReq *model.LLMRequest, maxUserTurns int) st
 			}
 		}
 		trimmed := strings.TrimSpace(candidate.String())
-		if trimmed == "" || strings.HasPrefix(trimmed, "for context:") {
+		if isSyntheticTurnContextText(trimmed) {
 			continue
 		}
 		collected = append(collected, trimmed)
@@ -268,8 +268,14 @@ func resolveTurnUserText(ctx agent.Context, llmReq *model.LLMRequest) string {
 		}
 	}
 	trimmed := strings.TrimSpace(candidate.String())
-	if strings.HasPrefix(trimmed, "for context:") {
+	if isSyntheticTurnContextText(trimmed) {
 		return ""
 	}
 	return trimmed
+}
+
+func isSyntheticTurnContextText(trimmed string) bool {
+	return trimmed == "" ||
+		strings.HasPrefix(trimmed, "for context:") ||
+		strings.HasPrefix(trimmed, "[contexto do turno]")
 }

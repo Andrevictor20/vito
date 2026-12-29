@@ -19,19 +19,19 @@ function walkTs(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-describe('Fatia 2 — Paridade Visual das 5 Abas Principais & Tipografia Geist Global', () => {
-  it('Zero fontes não registradas (Inter_ / Montserrat_ / Roboto_) em mobile/src', () => {
+describe('Fatia 2 — Paridade Visual das 5 Abas Principais & Tipografia Inter Global', () => {
+  it('Zero fontes legadas (Geist_ / Montserrat_ / Roboto_) em mobile/src e Inter aplicada globalmente', () => {
     const offenders: string[] = [];
     for (const file of walkTs(SRC)) {
       const content = fs.readFileSync(file, 'utf8');
-      if (/fontFamily:\s*['"](?:Inter_|Montserrat_|Roboto_)/.test(content)) {
+      if (/fontFamily:\s*['"](?:Geist_|Geist['"]|Montserrat_|Roboto_)/.test(content)) {
         offenders.push(path.relative(SRC, file));
       }
     }
-    assert.deepEqual(offenders, [], `Fontes não registradas encontradas em: ${offenders.join(', ')}`);
+    assert.deepEqual(offenders, [], `Fontes legadas encontradas em: ${offenders.join(', ')}`);
 
     const vitoSheet = fs.readFileSync(path.join(SRC, 'components/ui/VitoSheet.tsx'), 'utf8');
-    assert.equal(vitoSheet.includes("fontFamily: 'Geist_500Medium'"), true);
+    assert.equal(vitoSheet.includes("fontFamily: 'Inter_600SemiBold'"), true);
   });
 
   it('Dock sem corte de label, ChatIdeasDeck com tríade de cores e TasksScreen com faixa única de listas', () => {

@@ -238,15 +238,23 @@ export const TaskRow: React.FC<{ active: boolean; reduceMotion: boolean; palette
   )
 }
 
-/** obBar: cada barra cresce de baixo (700ms, atraso .35s + i*70ms). */
-export const Bar: React.FC<{ active: boolean; reduceMotion: boolean; idx: number; pct: number; color: string }> = ({
+/** Bar vertical animada do onboarding (`.ob-bars i`), crescimento de baixo em Reanimated 4. */
+export const Bar: React.FC<{
+  active: boolean
+  reduceMotion: boolean
+  idx: number
+  pct: number
+  color: string
+  maxHeight?: number
+}> = ({
   active,
   reduceMotion,
   idx,
   pct,
   color,
+  maxHeight = 46,
 }) => {
-  const target = (84 * pct) / 100
+  const target = Math.max(8, (maxHeight * pct) / 100)
   const k = useSharedValue(0)
   useEffect(() => {
     cancelAnimation(k)
@@ -257,8 +265,8 @@ export const Bar: React.FC<{ active: boolean; reduceMotion: boolean; idx: number
       return
     }
     k.value = withDelay(
-      350 + idx * 70,
-      withTiming(1, { duration: 700, easing: EASE_Q }),
+      120 + idx * 45,
+      withTiming(1, { duration: 600, easing: EASE_Q }),
     )
     return () => cancelAnimation(k)
   }, [active, reduceMotion, idx, k])
@@ -330,11 +338,60 @@ export const CountUpText: React.FC<{
   return <Text style={style}>{display}</Text>
 }
 
-/** Switch visual compacto para o slide 3 (rotinas). */
-export const MiniSwitch: React.FC<{ on: boolean; onColor: string; offColor: string }> = ({
+/** Dots de digitação animados (`.ob-typing`) na UI thread. */
+export const TypingDots: React.FC<{ active: boolean; reduceMotion: boolean; color: string }> = ({
+  active,
+  reduceMotion,
+  color,
+}) => {
+  return (
+    <View style={styles.typingWrap}>
+      {[0, 1, 2].map((i) => (
+        <TypingDot key={i} active={active} reduceMotion={reduceMotion} delay={i * 150} color={color} />
+      ))}
+    </View>
+  )
+}
+
+const TypingDot: React.FC<{
+  active: boolean
+  reduceMotion: boolean
+  delay: number
+  color: string
+}> = ({ active, reduceMotion, delay, color }) => {
+  const v = useSharedValue(0)
+  useEffect(() => {
+    cancelAnimation(v)
+    v.value = 0
+    if (!active || reduceMotion) return
+    v.value = withDelay(
+      delay,
+      withRepeat(
+        withSequence(
+          withTiming(1, { duration: 550, easing: EASE_IO }),
+          withTiming(0, { duration: 550, easing: EASE_IO }),
+        ),
+        -1,
+        false,
+      ),
+    )
+    return () => cancelAnimation(v)
+  }, [active, reduceMotion, delay, v])
+
+  const animStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(v.value, [0, 1], [0.45, 1], Extrapolation.CLAMP),
+    transform: [{ translateY: interpolate(v.value, [0, 1], [0, -3], Extrapolation.CLAMP) }],
+  }))
+
+  return <Reanimated.View style={[styles.typingDot, { backgroundColor: color }, animStyle]} />
+}
+
+/** Switch visual do protótipo (`.ob-switch`): pill primária 46x28 com thumb à direita. */
+export const MiniSwitch: React.FC<{ on: boolean; onColor: string; offColor: string; thumbColor?: string }> = ({
   on,
   onColor,
   offColor,
+  thumbColor = '#FFFFFF',
 }) => (
   <View
     style={[
@@ -345,7 +402,7 @@ export const MiniSwitch: React.FC<{ on: boolean; onColor: string; offColor: stri
     <View
       style={[
         styles.switchThumb,
-        { transform: [{ translateX: on ? 14 : 2 }] },
+        { backgroundColor: thumbColor, transform: [{ translateX: on ? 20 : 3 }] },
       ]}
     />
   </View>
@@ -369,23 +426,33 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   } as ViewStyle,
   taskLabel: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 15,
   } as TextStyle,
   barItem: {
     flex: 1,
-    borderRadius: 6,
+    borderTopLeftRadius: 5,
+    borderTopRightRadius: 5,
+  } as ViewStyle,
+  typingWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  } as ViewStyle,
+  typingDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   } as ViewStyle,
   switchTrack: {
-    width: 34,
-    height: 20,
-    borderRadius: 10,
+    width: 46,
+    height: 28,
+    borderRadius: 14,
     justifyContent: 'center',
   } as ViewStyle,
   switchThumb: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: '#FFFFFF',
+    width: 22,
+    height: 22,
+    borderRadius: 11,
   } as ViewStyle,
 })

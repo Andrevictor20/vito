@@ -39,8 +39,8 @@ export const ActionButton: React.FC<ActionButtonProps> = ({
       style={[
         styles.btn,
         primary
-          ? { backgroundColor: colors.ink, borderColor: colors.ink }
-          : { backgroundColor: colors.bg, borderColor: colors.ink },
+          ? { backgroundColor: colors.ink, borderColor: 'transparent' }
+          : { backgroundColor: colors.surfaceContainerHigh, borderColor: colors.line },
         off && { opacity: 0.5 },
         style,
       ]}
@@ -147,36 +147,36 @@ export const VerticalStep: React.FC<{
 
 const styles = StyleSheet.create({
   btn: {
-    height: 46,
-    borderRadius: 23,
-    borderWidth: 1.5,
+    height: 50,
+    borderRadius: 25,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 18,
     marginTop: 12,
   },
   btnInner: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  btnText: { fontSize: 14.5, fontWeight: '600' },
+  btnText: { fontFamily: 'Inter_600SemiBold', fontSize: 14.5, fontWeight: '600' },
   err: { flexDirection: 'row', gap: 6, alignItems: 'flex-start', marginTop: 10 },
-  errText: { flex: 1, fontSize: 12.5, lineHeight: 17 },
+  errText: { flex: 1, fontFamily: 'Inter_400Regular', fontSize: 12.5, lineHeight: 17 },
   sst: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', marginTop: 14, padding: 12, borderRadius: 14 },
   sstSpinner: { marginTop: 2 },
   sstBody: { flex: 1 },
-  sstTitle: { fontSize: 14, fontWeight: '600' },
-  sstSub: { fontSize: 12.5, marginTop: 2, lineHeight: 17 },
+  sstTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 14, fontWeight: '600' },
+  sstSub: { fontFamily: 'Inter_400Regular', fontSize: 12.5, marginTop: 2, lineHeight: 17 },
   seal: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  sealBang: { fontWeight: '700', fontSize: 14 },
+  sealBang: { fontWeight: '700', fontFamily: 'Inter_700Bold', fontSize: 14 },
   vs: { flexDirection: 'row', gap: 14 },
   vn: { width: 32, alignItems: 'center' },
   badge: { width: 32, height: 32, borderRadius: 16, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  badgeNum: { fontSize: 14, fontWeight: '700' },
+  badgeNum: { fontFamily: 'Inter_700Bold', fontSize: 14, fontWeight: '700' },
   connector: { width: 2, flex: 1, marginTop: 4, marginBottom: 4, minHeight: 16 },
   vb: { flex: 1, minWidth: 0, paddingBottom: 22 },
   vbLast: { paddingBottom: 4 },
   vh: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 32, flexWrap: 'wrap' },
-  vhTitle: { fontSize: 16, fontWeight: '600' },
+  vhTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 16, fontWeight: '600' },
   pillst: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 10 },
   pillDot: { width: 6, height: 6, borderRadius: 3 },
-  pillText: { fontSize: 12, fontWeight: '600' },
+  pillText: { fontFamily: 'Inter_600SemiBold', fontSize: 12, fontWeight: '600' },
   stepBody: { marginTop: 4 },
 });

@@ -282,7 +282,7 @@ const styles = StyleSheet.create({
   },
   headerLine: {
     fontWeight: '700',
-    fontSize: 17,
+    fontFamily: 'Inter_700Bold', fontSize: 17,
     lineHeight: 26,
     marginTop: 8,
     marginBottom: 4,
@@ -295,13 +295,13 @@ const styles = StyleSheet.create({
     marginVertical: 2,
   },
   bulletSymbol: {
-    fontSize: 16,
+    fontFamily: 'Inter_700Bold', fontSize: 16,
     lineHeight: 25,
     marginRight: 8,
     fontWeight: '700',
   },
   numberedSymbol: {
-    fontSize: 15,
+    fontFamily: 'Inter_600SemiBold', fontSize: 15,
     lineHeight: 25,
     marginRight: 6,
     fontWeight: '600',
@@ -309,11 +309,11 @@ const styles = StyleSheet.create({
   bulletContent: {
     flex: 1,
     lineHeight: 25,
-    fontSize: 16,
+    fontFamily: 'Inter_400Regular', fontSize: 16,
   },
   normalLine: {
     lineHeight: 25,
-    fontSize: 16,
+    fontFamily: 'Inter_400Regular', fontSize: 16,
   },
   inlineCode: {
     fontFamily: 'monospace',
@@ -363,12 +363,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   tableHeaderText: {
-    fontSize: 13,
+    fontFamily: 'Inter_700Bold', fontSize: 13,
     fontWeight: '700',
     lineHeight: 18,
   },
   tableCellText: {
-    fontSize: 13.5,
+    fontFamily: 'Inter_400Regular', fontSize: 13.5,
     lineHeight: 19,
     fontVariant: ['tabular-nums'],
   },

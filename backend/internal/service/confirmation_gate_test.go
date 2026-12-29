@@ -35,6 +35,7 @@ func setupConfirmationTestDB(t *testing.T) (*service.ConfirmationGateService, st
 	})
 
 	_, _ = db.Exec(`INSERT INTO conversation_threads (id, user_id, channel, title) VALUES ('thread-1', ?, 'app_mobile', 'Test Thread')`, userID)
+	_, _ = db.Exec(`INSERT INTO conversation_threads (id, user_id, channel, title) VALUES ('thread-other', ?, 'app_mobile', 'Other Thread')`, userID)
 
 	gateService := service.NewConfirmationGateService(db)
 	return gateService, userID
@@ -382,5 +383,102 @@ func TestIsShortConfirmationReply_NaturalPortuguesePhrases(t *testing.T) {
 		if service.IsShortConfirmationReply(phrase) {
 			t.Errorf("esperava IsShortConfirmationReply(%q) == false", phrase)
 		}
+	}
+}
+
+func TestIsExplicitSendCancellationText_IgnoresNonCancellationSentences(t *testing.T) {
+	nonCancellations := []string{
+		"Não entendi por que trouxe o mapa da avenida litorânea",
+		"Não sei onde fica esse lugar",
+		"Não era esse endereço que eu queria",
+		"Não consegui abrir o link",
+		"Cancela a reunião de amanhã?",
+		"Esquece o que eu falei ontem, quanto tempo até lá?",
+	}
+	for _, phrase := range nonCancellations {
+		if service.IsExplicitSendCancellationText(phrase) {
+			t.Errorf("esperava IsExplicitSendCancellationText(%q) == false", phrase)
+		}
+	}
+
+	cancellations := []string{
+		"não",
+		"nao",
+		"Não!",
+		"não, obrigado",
+		"não obrigado",
+		"cancela",
+		"cancelar",
+		"cancela isso",
+		"cancela o envio",
+		"não envia",
+		"não manda",
+		"deixa pra lá",
+		"esquece",
+		"abortar",
+		"não quero enviar",
+	}
+	for _, phrase := range cancellations {
+		if !service.IsExplicitSendCancellationText(phrase) {
+			t.Errorf("esperava IsExplicitSendCancellationText(%q) == true", phrase)
+		}
+	}
+}
+
+func TestIsExplicitSendConfirmationText_IgnoresAmbiguousSentences(t *testing.T) {
+	nonConfirmations := []string{
+		"Sim, mas quanto tempo demora até lá?",
+		"Sim ou não?",
+		"Confirmar se o shopping abre hoje?",
+		"Confirmo amanhã depois do almoço",
+		"Pode ir pro shopping rio anil?",
+		"Pode fazer uma rota até lá?",
+	}
+	for _, phrase := range nonConfirmations {
+		if service.IsExplicitSendConfirmationText(phrase) {
+			t.Errorf("esperava IsExplicitSendConfirmationText(%q) == false", phrase)
+		}
+	}
+
+	confirmations := []string{
+		"sim",
+		"sim!",
+		"sim.",
+		"confirmo",
+		"confirmar",
+		"sim, pode enviar",
+		"pode criar",
+		"sim, pode criar",
+		"cria o bot",
+		"pode fazer",
+		"enviar e-mail para joao@example.com",
+	}
+	for _, phrase := range confirmations {
+		if !service.IsExplicitSendConfirmationText(phrase) {
+			t.Errorf("esperava IsExplicitSendConfirmationText(%q) == true", phrase)
+		}
+	}
+}
+
+func TestConfirmationGate_GetLatestPending_DoesNotLeakAcrossThreads(t *testing.T) {
+	gate, userID := setupConfirmationTestDB(t)
+	ctx := context.Background()
+
+	_, err := gate.CreatePending(ctx, &service.CreatePendingRequest{
+		UserID:        userID,
+		ThreadID:      "thread-other",
+		Channel:       "app_mobile",
+		ToolsetName:   "task_and_pending_manager",
+		Operation:     "delete_todo",
+		ArgumentsJSON: `{"todo_id":"todo-1"}`,
+		TTL:           30 * time.Minute,
+	})
+	if err != nil {
+		t.Fatalf("falha ao criar pendência em thread-other: %v", err)
+	}
+
+	got, err := gate.GetLatestPending(ctx, userID, "thread-1")
+	if err == nil && got != nil {
+		t.Fatalf("GetLatestPending(thread-1) vazou pendência de outra thread (%s): %+v", got.ThreadID, got)
 	}
 }

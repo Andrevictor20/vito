@@ -160,7 +160,7 @@ export const MemoryScreen: React.FC = () => {
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
       <SubScreenHeader
         title="Memória do Vito"
-        subtitle="O que o Vito sabe sobre mim"
+        subtitle="O que ele lembra de você · tudo editável"
         onPressBack={() => navigation.goBack()}
         rightAction={
           <HeaderRoundButton
@@ -174,33 +174,6 @@ export const MemoryScreen: React.FC = () => {
       />
 
       <View style={[styles.segWrap, getCenteredContentStyle(layout)]}>
-        <View style={styles.linksGroup}>
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel="Regras aprendidas e o que o Vito fez"
-            onPress={() => (navigation as unknown as { navigate: (r: string) => void }).navigate('vitoMemory')}
-            style={styles.linkRow}
-            activeOpacity={0.7}
-          >
-            <Text style={[styles.linkText, { color: colors.ink }]}>
-              Regras aprendidas & O que o Vito fez
-            </Text>
-            <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
-          </TouchableOpacity>
-          <View style={[styles.divider, { backgroundColor: colors.hairline }]} />
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel="Conexões de Agentes (MCP)"
-            onPress={() => (navigation as unknown as { navigate: (r: string) => void }).navigate('mcpAccess')}
-            style={styles.linkRow}
-            activeOpacity={0.7}
-          >
-            <Text style={[styles.linkText, { color: colors.ink }]}>
-              Conexões de Agentes (MCP)
-            </Text>
-            <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
-          </TouchableOpacity>
-        </View>
         <VitoOrgControl<MemTab>
           variant="segmented"
           options={[
@@ -302,6 +275,34 @@ export const MemoryScreen: React.FC = () => {
           ))
         )}
 
+        <View style={[styles.linksGroup, { marginTop: 22, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline }]}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Regras aprendidas e o que o Vito fez"
+            onPress={() => (navigation as unknown as { navigate: (r: string) => void }).navigate('vitoMemory')}
+            style={styles.linkRow}
+            activeOpacity={0.7}
+          >
+            <Text style={[styles.linkText, { color: colors.ink }]}>
+              Regras aprendidas & O que o Vito fez
+            </Text>
+            <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
+          </TouchableOpacity>
+          <View style={[styles.divider, { backgroundColor: colors.hairline }]} />
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Conexões de Agentes (MCP)"
+            onPress={() => (navigation as unknown as { navigate: (r: string) => void }).navigate('mcpAccess')}
+            style={styles.linkRow}
+            activeOpacity={0.7}
+          >
+            <Text style={[styles.linkText, { color: colors.ink }]}>
+              Conexões de Agentes (MCP)
+            </Text>
+            <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
+          </TouchableOpacity>
+        </View>
+
         <TouchableOpacity
           style={[styles.resetBtn, { borderColor: colors.hairline }]}
           onPress={() => {
@@ -374,27 +375,27 @@ const styles = StyleSheet.create({
   segWrap: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 4, gap: 12 },
   linksGroup: { backgroundColor: 'transparent' },
   linkRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 0, paddingVertical: 14, minHeight: 52 },
-  linkText: { fontFamily: 'Geist_500Medium', fontSize: 14, fontWeight: '500' },
+  linkText: { fontFamily: 'Inter_600SemiBold', fontSize: 15.5, fontWeight: '600' },
   divider: { height: StyleSheet.hairlineWidth, marginLeft: 0 },
   content: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 60 },
-  card: { paddingHorizontal: 0, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, gap: 8 },
+  card: { paddingHorizontal: 2, paddingVertical: 15, borderBottomWidth: StyleSheet.hairlineWidth, gap: 6 },
   cardHd: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
-  cardTitle: { flex: 1, fontFamily: 'Geist_500Medium', fontSize: 15, fontWeight: '500' },
-  cardBody: { fontFamily: 'Geist', fontSize: 13.5, lineHeight: 19 },
+  cardTitle: { flex: 1, fontFamily: 'Inter_600SemiBold', fontSize: 16, fontWeight: '600' },
+  cardBody: { fontFamily: 'Inter_400Regular', fontSize: 14, lineHeight: 20 },
   metaRow: { flexDirection: 'row', gap: 12, flexWrap: 'wrap' },
-  pillText: { fontFamily: 'Geist_500Medium', fontSize: 12 },
-  factCard: { paddingHorizontal: 0, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  pillText: { fontFamily: 'Inter_500Medium', fontSize: 12.5 },
+  factCard: { paddingHorizontal: 2, paddingVertical: 15, borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', gap: 12 },
   factCol: { flex: 1, gap: 3 },
-  factCat: { fontFamily: 'Geist_500Medium', fontSize: 11.5 },
-  factText: { fontFamily: 'Geist', fontSize: 14, fontWeight: '500', lineHeight: 19 },
-  empty: { fontFamily: 'Geist', textAlign: 'center', marginTop: 32, fontSize: 14 },
+  factCat: { fontFamily: 'Inter_600SemiBold', fontSize: 12.5 },
+  factText: { fontFamily: 'Inter_600SemiBold', fontSize: 15.5, fontWeight: '600', lineHeight: 21 },
+  empty: { fontFamily: 'Inter_400Regular', textAlign: 'center', marginTop: 32, fontSize: 14 },
   sheetBody: { paddingHorizontal: 20, paddingBottom: 24 },
-  fieldLabel: { fontFamily: 'Geist_500Medium', fontSize: 12.5, marginBottom: 6 },
-  input: { height: 46, borderRadius: v6Radii.md, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 14, fontSize: 14.5 },
+  fieldLabel: { fontFamily: 'Inter_500Medium', fontSize: 12.5, marginBottom: 6 },
+  input: { height: 46, borderRadius: v6Radii.md, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 14, fontFamily: 'Inter_400Regular', fontSize: 14.5 },
   saveBtn: { height: 46, borderRadius: v6Radii.pill, alignItems: 'center', justifyContent: 'center', marginTop: 16 },
-  saveBtnText: { fontFamily: 'Geist_500Medium', fontSize: 14.5 },
+  saveBtnText: { fontFamily: 'Inter_500Medium', fontSize: 14.5 },
   toast: { position: 'absolute', bottom: 24, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 10, borderRadius: v6Radii.pill },
-  toastText: { fontFamily: 'Geist_500Medium', fontSize: 13 },
+  toastText: { fontFamily: 'Inter_500Medium', fontSize: 13 },
   resetBtn: { marginTop: 28, height: 44, borderRadius: v6Radii.pill, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
-  resetBtnText: { fontFamily: 'Geist_500Medium', fontSize: 13.5, fontWeight: '500' },
+  resetBtnText: { fontFamily: 'Inter_500Medium', fontSize: 13.5, fontWeight: '500' },
 });

@@ -397,17 +397,17 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   todayTasksTitle: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 15,
     fontWeight: '500',
   },
   todayTasksLink: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 13,
     fontWeight: '500',
   },
   todayTasksEmpty: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 13,
   },
   todayTaskRow: {
@@ -425,7 +425,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   todayTaskText: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 14,
   },
   todayTaskVitoBtn: {

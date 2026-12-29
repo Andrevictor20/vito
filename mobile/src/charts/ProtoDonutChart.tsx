@@ -180,13 +180,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 32,
   },
   subtitle: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 11,
     lineHeight: 14,
     textAlign: 'center',
   },
   total: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 18,
     lineHeight: 22,
     letterSpacing: -0.4,

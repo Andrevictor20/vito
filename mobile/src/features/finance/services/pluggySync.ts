@@ -6,6 +6,7 @@ import {
   type PluggyItem,
 } from './pluggyService';
 import { fetchInvestmentsAndLoans } from './pluggyWealthSync';
+import { isGenericPluggyName, resolveConnectionInstitutionName } from '../utils/bankBrands';
 import {
   extractDay,
   extractPluggyResults,
@@ -198,7 +199,14 @@ export async function syncPluggyItem(
     accounts.push(mapPluggyAccount(a, instFallback, latestBill));
   }
 
-  const institutionName = accounts[0]?.institution_name || instFallback;
+  const institutionName = resolveConnectionInstitutionName(instFallback, accounts);
+  if (institutionName && !isGenericPluggyName(institutionName)) {
+    for (const acc of accounts) {
+      if (isGenericPluggyName(acc.institution_name)) {
+        acc.institution_name = institutionName;
+      }
+    }
+  }
   onProgress?.(4);
 
   const { cutoffMs, createdAtFromIso } = computeIncrementalCutoff(options?.mode, options?.lastSyncAt);

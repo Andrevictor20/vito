@@ -27,7 +27,7 @@ test('Onda 11 — Zero @expo/vector-icons em mobile/src e integridade de mascote
   assert.deepEqual(offenders, [], `Nenhum arquivo de produção deve importar @expo/vector-icons: ${offenders.join(', ')}`)
 
   const builders = fs.readFileSync(path.join(MOBILE_SRC, 'components/mascot/mascotAnimationBuilders.ts'), 'utf8')
-  assert.equal(builders.includes('mascotSpecs'), true, 'mascotAnimationBuilders deve consumir mascotSpecs')
+  assert.equal(builders.includes('MASCOT_TRACKS'), true, 'mascotAnimationBuilders deve consumir MASCOT_TRACKS')
 
   const aiLogo = fs.readFileSync(path.join(MOBILE_SRC, 'features/profile/components/ai/AiProviderLogo.tsx'), 'utf8')
   assert.equal(aiLogo.includes('MascotVectorRig'), true, 'AiProviderLogo deve usar MascotVectorRig para Servidor do Vito')

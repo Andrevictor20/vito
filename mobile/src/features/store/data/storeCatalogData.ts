@@ -136,7 +136,7 @@ export const LEGAL_DOCS = {
       { heading: 'Go (backend)', body: 'BSD 3-Clause License' },
       { heading: 'React & React Native', body: 'MIT License' },
       { heading: 'Expo & React Native Skia', body: 'MIT License' },
-      { heading: 'Geist / Geist Mono', body: 'SIL Open Font License 1.1' },
+      { heading: 'Inter / Geist Mono', body: 'SIL Open Font License 1.1' },
       { heading: 'SQLite', body: 'Domínio público' },
     ],
   },

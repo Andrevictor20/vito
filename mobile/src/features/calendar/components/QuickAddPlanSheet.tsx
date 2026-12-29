@@ -227,14 +227,14 @@ const styles = StyleSheet.create({
   content: { gap: 12 },
   switchRow: { flexDirection: 'row', borderRadius: v5Radii.pill, padding: 3, gap: 4 },
   switchBtn: { flex: 1, height: 36, borderRadius: v5Radii.pill, alignItems: 'center', justifyContent: 'center' },
-  switchText: { fontSize: 13, fontWeight: '700' },
-  label: { fontSize: 12, fontWeight: '600' },
+  switchText: { fontFamily: 'Inter_700Bold', fontSize: 13, fontWeight: '700' },
+  label: { fontFamily: 'Inter_600SemiBold', fontSize: 12, fontWeight: '600' },
   input: {
     height: 44,
     borderRadius: 12,
     borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 12,
-    fontSize: 15,
+    fontFamily: 'Inter_400Regular', fontSize: 15,
   },
   rowInputs: { flexDirection: 'row', gap: 10 },
   chipsRow: { flexDirection: 'row', gap: 8 },
@@ -244,7 +244,7 @@ const styles = StyleSheet.create({
     borderRadius: v5Radii.pill,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  chipText: { fontSize: 13, fontWeight: '600' },
+  chipText: { fontFamily: 'Inter_600SemiBold', fontSize: 13, fontWeight: '600' },
   saveBtn: {
     marginTop: 4,
     height: 48,
@@ -252,5 +252,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  saveText: { fontSize: 15, fontWeight: '700' },
+  saveText: { fontFamily: 'Inter_700Bold', fontSize: 15, fontWeight: '700' },
 });

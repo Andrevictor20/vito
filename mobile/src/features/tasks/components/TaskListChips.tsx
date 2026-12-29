@@ -214,21 +214,21 @@ const styles = StyleSheet.create({
   chipText: {
     fontSize: 13,
     fontWeight: '500',
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
   },
   countText: {
-    fontSize: 11.5,
+    fontFamily: 'Inter_400Regular', fontSize: 11.5,
     fontVariant: ['tabular-nums'],
     opacity: 0.78,
   },
   sheetBody: { paddingHorizontal: 20, paddingBottom: 24 },
-  fieldLabel: { fontSize: 12.5, fontWeight: '600', marginBottom: 6 },
+  fieldLabel: { fontFamily: 'Inter_600SemiBold', fontSize: 12.5, fontWeight: '600', marginBottom: 6 },
   input: {
     height: 46,
     borderRadius: 14,
     borderWidth: 1,
     paddingHorizontal: 14,
-    fontSize: 14.5,
+    fontFamily: 'Inter_400Regular', fontSize: 14.5,
   },
   colorsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
   colorChip: {
@@ -240,7 +240,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
   },
-  colorText: { fontSize: 12.5, fontWeight: '600' },
+  colorText: { fontFamily: 'Inter_600SemiBold', fontSize: 12.5, fontWeight: '600' },
   saveBtn: {
     height: 48,
     borderRadius: 999,
@@ -248,5 +248,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: 18,
   },
-  saveBtnText: { fontSize: 14.5, fontWeight: '600' },
+  saveBtnText: { fontFamily: 'Inter_600SemiBold', fontSize: 14.5, fontWeight: '600' },
 });

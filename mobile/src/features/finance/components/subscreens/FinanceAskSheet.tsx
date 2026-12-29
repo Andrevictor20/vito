@@ -110,14 +110,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   title: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 20,
     lineHeight: 25,
     fontWeight: '500',
     letterSpacing: -0.5,
   },
   subtitle: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 13.5,
     marginTop: 4,
   },
@@ -134,7 +134,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
   },
   questionText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 15,
     fontWeight: '500',
     flex: 1,

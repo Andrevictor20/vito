@@ -32,7 +32,7 @@ export const styles = StyleSheet.create({
     zIndex: 20,
   },
   modelToastText: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_500Medium',
     fontSize: 12.5,
     fontWeight: '500',
   },

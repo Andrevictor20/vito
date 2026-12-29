@@ -76,13 +76,13 @@ export const ByokQuickLimitsCard: React.FC<ByokQuickLimitsCardProps> = ({
 
 const styles = StyleSheet.create({
   card: { borderRadius: 20, borderWidth: 1, padding: 16, gap: 10 },
-  title: { fontSize: 16, fontWeight: '600' },
-  sub: { fontSize: 13, lineHeight: 18 },
+  title: { fontFamily: 'Inter_600SemiBold', fontSize: 16, fontWeight: '600' },
+  sub: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 18 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 8, borderTopWidth: 1 },
-  itemTitle: { fontSize: 14, fontWeight: '600' },
-  itemReason: { fontSize: 12, marginTop: 2 },
+  itemTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 14, fontWeight: '600' },
+  itemReason: { fontFamily: 'Inter_400Regular', fontSize: 12, marginTop: 2 },
   btn: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999 },
-  btnText: { fontSize: 12, fontWeight: '700' },
+  btnText: { fontFamily: 'Inter_700Bold', fontSize: 12, fontWeight: '700' },
   customLink: { paddingTop: 4, alignItems: 'center' },
-  customLinkText: { fontSize: 13, fontWeight: '600' },
+  customLinkText: { fontFamily: 'Inter_600SemiBold', fontSize: 13, fontWeight: '600' },
 });

@@ -71,7 +71,7 @@ const flatStyles = StyleSheet.create({
     justifyContent: 'center',
   },
   badgeText: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_700Bold',
     fontSize: 10,
     lineHeight: 12,
     fontWeight: '700',
@@ -172,6 +172,7 @@ export interface HeaderProps {
   activeTab?: MainTabType;
   onPressNewChat?: () => void;
   onPressCollaborations?: () => void;
+  onPressArtifacts?: () => void;
   onPressMenu?: () => void;
   onPressNotifications?: () => void;
   unreadNotificationsCount?: number;
@@ -205,6 +206,7 @@ export const Header: React.FC<HeaderProps> = ({
   align = 'left',
   onPressNewChat,
   onPressCollaborations,
+  onPressArtifacts,
   showSearchButton,
   searchOpen,
   onToggleSearch,
@@ -257,14 +259,13 @@ export const Header: React.FC<HeaderProps> = ({
     showSearchButton !== undefined
       ? showSearchButton
       : !!onSearchChange || !!onPressFilter;
-  const collabPress = onPressCollaborations ?? onPressNewChat;
 
   const titleBlock = displayTitle ? (
     <View style={styles.titleContainer}>
       <Text
         style={[
           styles.h1Title,
-          layout.isCompact && { fontSize: 27, lineHeight: 30, letterSpacing: -0.8 },
+          layout.isCompact && { fontFamily: 'Inter_400Regular', fontSize: 27, lineHeight: 30, letterSpacing: -0.8 },
           centered && styles.titleCenter,
           { color: colors.ink },
         ]}
@@ -343,13 +344,33 @@ export const Header: React.FC<HeaderProps> = ({
             />
           ) : null}
 
-          {isChat && collabPress ? (
+          {isChat && onPressArtifacts ? (
+            <FlatActionButton
+              icon="artifacts"
+              onPress={onPressArtifacts}
+              accessibilityLabel="Artefatos"
+              size={20}
+              testID="c-artifacts"
+            />
+          ) : null}
+
+          {isChat && onPressNewChat ? (
+            <FlatActionButton
+              icon="add"
+              onPress={onPressNewChat}
+              accessibilityLabel="Nova conversa"
+              size={20}
+              testID="c-new"
+            />
+          ) : null}
+
+          {onPressCollaborations ? (
             <FlatActionButton
               icon="groups"
-              onPress={collabPress}
+              onPress={onPressCollaborations}
               accessibilityLabel="Colaborações"
               size={20}
-              testID={onPressNotifications ? 'c-collab' : 'c-new'}
+              testID={isChat ? 'c-collab' : 'planos-collab'}
             />
           ) : null}
 

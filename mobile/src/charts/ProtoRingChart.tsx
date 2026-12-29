@@ -144,13 +144,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   label: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontWeight: '600',
     letterSpacing: -0.4,
     fontVariant: ['tabular-nums'],
   },
   subtitle: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 11,
     marginTop: 2,
   },

@@ -113,7 +113,7 @@ export const RecurringBillsHubCard: React.FC<RecurringBillsHubCardProps> = React
               style={{ paddingTop: 6, alignItems: 'center' }}
               onPress={() => setDetailOpen(true)}
             >
-              <Text style={{ fontSize: 12, fontWeight: '700', color: colors.muted }}>
+              <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 12, fontWeight: '700', color: colors.muted }}>
                 Ver todas ({activeItems.length}) ›
               </Text>
             </TouchableOpacity>
@@ -161,15 +161,15 @@ export const RecurringBillsHubCard: React.FC<RecurringBillsHubCardProps> = React
 const styles = StyleSheet.create({
   card: { paddingVertical: 14, gap: 12, borderTopWidth: StyleSheet.hairlineWidth },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  title: { fontSize: 15, fontWeight: '700' },
-  sub: { fontSize: 12, marginTop: 2 },
+  title: { fontFamily: 'Inter_700Bold', fontSize: 15, fontWeight: '700' },
+  sub: { fontFamily: 'Inter_400Regular', fontSize: 12, marginTop: 2 },
   addBtn: {
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: v5Radii.pill,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  addBtnText: { fontSize: 12, fontWeight: '700' },
+  addBtnText: { fontFamily: 'Inter_700Bold', fontSize: 12, fontWeight: '700' },
   suggestBox: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -178,15 +178,15 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  suggestTitle: { fontSize: 13, fontWeight: '700' },
-  suggestSub: { fontSize: 11, marginTop: 1 },
+  suggestTitle: { fontFamily: 'Inter_700Bold', fontSize: 13, fontWeight: '700' },
+  suggestSub: { fontFamily: 'Inter_400Regular', fontSize: 11, marginTop: 1 },
   okBtn: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: v5Radii.pill },
-  okBtnText: { fontSize: 11, fontWeight: '700' },
+  okBtnText: { fontFamily: 'Inter_700Bold', fontSize: 11, fontWeight: '700' },
   noBtn: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: v5Radii.pill, borderWidth: StyleSheet.hairlineWidth },
-  noBtnText: { fontSize: 11, fontWeight: '600' },
+  noBtnText: { fontFamily: 'Inter_600SemiBold', fontSize: 11, fontWeight: '600' },
   groupHd: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
   groupDot: { width: 8, height: 8, borderRadius: 4 },
-  groupLabel: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
+  groupLabel: { fontFamily: 'Inter_700Bold', fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -194,8 +194,8 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     gap: 10,
   },
-  rowName: { fontSize: 14, fontWeight: '600' },
-  rowMeta: { fontSize: 11, marginTop: 1 },
-  rowVal: { fontSize: 14, fontWeight: '700' },
-  empty: { fontSize: 12, lineHeight: 18 },
+  rowName: { fontFamily: 'Inter_600SemiBold', fontSize: 14, fontWeight: '600' },
+  rowMeta: { fontFamily: 'Inter_400Regular', fontSize: 11, marginTop: 1 },
+  rowVal: { fontFamily: 'Inter_700Bold', fontSize: 14, fontWeight: '700' },
+  empty: { fontFamily: 'Inter_400Regular', fontSize: 12, lineHeight: 18 },
 });

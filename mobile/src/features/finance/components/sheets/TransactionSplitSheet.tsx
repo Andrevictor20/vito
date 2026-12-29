@@ -137,11 +137,11 @@ export const TransactionSplitSheet: React.FC<TransactionSplitSheetProps> = ({
 const styles = StyleSheet.create({
   content: { gap: 12 },
   row: { flexDirection: 'row', gap: 8, marginBottom: 8 },
-  catInput: { flex: 1.5, height: 42, borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, fontSize: 14 },
-  amtInput: { flex: 1, height: 42, borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, fontSize: 14 },
+  catInput: { flex: 1.5, height: 42, borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, fontFamily: 'Inter_400Regular', fontSize: 14 },
+  amtInput: { flex: 1, height: 42, borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, fontFamily: 'Inter_400Regular', fontSize: 14 },
   addBtn: { height: 38, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  addBtnText: { fontSize: 13, fontWeight: '600' },
-  err: { fontSize: 12.5, fontWeight: '600' },
+  addBtnText: { fontFamily: 'Inter_600SemiBold', fontSize: 13, fontWeight: '600' },
+  err: { fontFamily: 'Inter_600SemiBold', fontSize: 12.5, fontWeight: '600' },
   saveBtn: { height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
-  saveText: { fontSize: 14.5, fontWeight: '700' },
+  saveText: { fontFamily: 'Inter_700Bold', fontSize: 14.5, fontWeight: '700' },
 });

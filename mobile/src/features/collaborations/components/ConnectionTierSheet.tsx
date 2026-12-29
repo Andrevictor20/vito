@@ -3,7 +3,7 @@ import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { VitoSheet } from '../../../components/ui/VitoSheet';
 import { useTheme } from '../../../context/ThemeContext';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
-import { tokens, v5Radii } from '../../../theme/tokens';
+import { tokens, v6Radii } from '../../../theme/tokens';
 import { ConnectionTier, ConnectionView, TIER_LABELS } from '../services/collaborationsApi';
 
 interface ConnectionTierSheetProps {
@@ -92,14 +92,14 @@ export const ConnectionTierSheet: React.FC<ConnectionTierSheetProps> = ({
             onClose();
             onStartNeg(connection);
           }}
-          style={[styles.primaryBtn, { backgroundColor: colors.ink }]}
+          style={[styles.primaryBtn, { backgroundColor: colors.primary }]}
         >
-          <ProtoUiIcon name="calendar-today" size={16} color={colors.bg} />
-          <Text style={[styles.primaryBtnText, { color: colors.bg }]}>Marcar encontro</Text>
+          <ProtoUiIcon name="calendar-today" size={16} color={colors.onPrimary} />
+          <Text style={[styles.primaryBtnText, { color: colors.onPrimary }]}>Marcar encontro</Text>
         </TouchableOpacity>
 
         <Text style={[styles.sectionLabel, { color: colors.muted }]}>Nível de confiança</Text>
-        {TIER_INFO.map((item) => {
+        {TIER_INFO.map((item, idx) => {
           const active = connection.my_tier === item.tier;
           return (
             <TouchableOpacity
@@ -110,10 +110,8 @@ export const ConnectionTierSheet: React.FC<ConnectionTierSheetProps> = ({
               }}
               style={[
                 styles.tierRow,
-                {
-                  backgroundColor: active ? colors.surf : colors.bg,
-                  borderColor: active ? colors.ink : colors.line,
-                },
+                idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
+                active && { backgroundColor: colors.surfaceContainer, borderRadius: v6Radii.md },
               ]}
             >
               <View style={{ flex: 1 }}>
@@ -130,9 +128,9 @@ export const ConnectionTierSheet: React.FC<ConnectionTierSheetProps> = ({
         <View style={styles.dangerRow}>
           <TouchableOpacity
             onPress={confirmRemove}
-            style={[styles.dangerBtn, { backgroundColor: colors.surf }]}
+            style={[styles.dangerBtn, { backgroundColor: colors.surfaceContainer }]}
           >
-            <Text style={[styles.dangerText, { color: colors.red }]}>Remover conexão</Text>
+            <Text style={[styles.dangerText, { color: colors.red }]}>Remover da rede</Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={confirmBlock}
@@ -153,32 +151,28 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     borderRadius: 999,
-    minHeight: 44,
+    minHeight: 46,
     marginBottom: 16,
   },
   primaryBtnText: { fontFamily: tokens.typography.family.semibold, fontSize: 14 },
   sectionLabel: {
-    fontFamily: tokens.typography.family.semibold,
-    fontSize: 12,
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
-    marginBottom: 8,
+    fontFamily: tokens.typography.family.medium,
+    fontSize: 13,
+    marginBottom: 6,
   },
   tierRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    borderRadius: v5Radii.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 12,
-    marginBottom: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 12,
   },
-  tierTitle: { fontFamily: tokens.typography.family.semibold, fontSize: 14 },
-  tierDesc: { fontFamily: tokens.typography.family.regular, fontSize: 12, lineHeight: 17, marginTop: 2 },
-  dangerRow: { flexDirection: 'row', gap: 10, marginTop: 10 },
+  tierTitle: { fontFamily: tokens.typography.family.semibold, fontSize: 14.5 },
+  tierDesc: { fontFamily: tokens.typography.family.regular, fontSize: 12.5, lineHeight: 18, marginTop: 2 },
+  dangerRow: { flexDirection: 'row', gap: 10, marginTop: 14 },
   dangerBtn: {
     flex: 1,
-    minHeight: 42,
+    minHeight: 44,
     borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',

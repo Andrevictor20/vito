@@ -1,22 +1,31 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { VitoSheet } from '../../../../components/ui/VitoSheet';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../../context/ThemeContext';
-import { tabularNumbers, v5Radii } from '../../../../theme/tokens';
+import { v5Radii } from '../../../../theme/tokens';
 import type { FinanceAccount } from '../../types/finance';
 import { formatCardDisplayName } from '../../utils/transactionHygiene';
+import {
+  fmtMoneyInt,
+  fmtMoneyNum,
+  formatRelativeSync,
+  getCardLast4,
+} from '../../utils/financeProtoFormat';
+import {
+  FinanceOriginNote,
+  FinanceSheetKV,
+  PayCardVisual,
+} from '../lens/FinanceProtoPrimitives';
 
 export interface FinanceCardDetailSheetProps {
   visible: boolean;
   card: FinanceAccount | null;
   isPrivacyHidden: boolean;
   onClose: () => void;
-}
-
-function fmtMoney(value: number, hidden: boolean): string {
-  if (hidden) return 'R$ ••••';
-  return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  onViewCardTransactions?: (card: FinanceAccount) => void;
+  onSyncNow?: () => void;
+  onManageConsent?: () => void;
 }
 
 export const FinanceCardDetailSheet: React.FC<FinanceCardDetailSheetProps> = ({
@@ -24,6 +33,9 @@ export const FinanceCardDetailSheet: React.FC<FinanceCardDetailSheetProps> = ({
   card,
   isPrivacyHidden,
   onClose,
+  onViewCardTransactions,
+  onSyncNow,
+  onManageConsent,
 }) => {
   const { colors } = useTheme();
   if (!card) return null;
@@ -34,70 +46,86 @@ export const FinanceCardDetailSheet: React.FC<FinanceCardDetailSheetProps> = ({
     typeof card.available_credit_limit === 'number'
       ? card.available_credit_limit
       : Math.max(0, limit - bill);
-  const pct = limit > 0 ? Math.min(100, Math.round((bill / limit) * 100)) : 0;
+  const pct = limit > 0 ? Math.round((bill / limit) * 100) : 0;
   const bestDay = card.closing_day ? (card.closing_day >= 31 ? 1 : card.closing_day + 1) : null;
   const displayName = formatCardDisplayName(card);
-  const last4 = (card.pluggy_account_id || card.id).replace(/\D/g, '').slice(-4) || card.id.slice(-4);
+  const last4 = getCardLast4(card);
+  const closingDue = `${card.closing_day ? `Dia ${card.closing_day}` : '—'} · ${card.due_day ? `Dia ${card.due_day}` : '—'}`;
+  const syncText = formatRelativeSync(card.updated_at);
 
   return (
     <VitoSheet
       visible={visible}
       onClose={onClose}
       title={displayName}
-      subtitle={`${card.institution_name || 'Cartão de crédito'} · •••• ${last4}`}
+      subtitle={`${card.institution_name || 'Cartão de crédito'} · •••• ${last4} · via Pluggy`}
     >
       <View style={styles.container}>
-        <View style={styles.hero}>
-          <Text style={[styles.eyebrow, { color: colors.muted }]}>Fatura atual</Text>
-          <Text style={[styles.heroValue, tabularNumbers, { color: colors.ink }]}>
-            {fmtMoney(bill, isPrivacyHidden)}
-          </Text>
-          {limit > 0 ? (
-            <>
-              <View style={[styles.track, { backgroundColor: colors.surfaceContainerHighest }]}>
-                <View
-                  style={[
-                    styles.fill,
-                    {
-                      width: `${pct}%`,
-                      backgroundColor: pct >= 85 ? colors.red : pct >= 70 ? colors.fin : colors.ink,
-                    },
-                  ]}
-                />
-              </View>
-              <Text style={[styles.subText, tabularNumbers, { color: colors.muted }]}>
-                {`Usado ${fmtMoney(bill, isPrivacyHidden)} · Disponível ${fmtMoney(available, isPrivacyHidden)}`}
-              </Text>
-            </>
+        <PayCardVisual card={card} isPrivacyHidden={isPrivacyHidden} />
+
+        <View style={styles.kvGroup}>
+          <FinanceSheetKV isFirst label="Fatura atual" value={fmtMoneyNum(bill, isPrivacyHidden)} />
+          <FinanceSheetKV
+            label="Limite total"
+            value={limit > 0 ? fmtMoneyInt(limit, isPrivacyHidden) : '—'}
+          />
+          <FinanceSheetKV
+            label="Usado · disponível"
+            value={limit > 0 ? `${pct}% · ${fmtMoneyInt(available, isPrivacyHidden)} livres` : '—'}
+          />
+          <FinanceSheetKV label="Fecha · vence" value={closingDue} />
+          <FinanceSheetKV
+            label="Melhor dia de compra"
+            value={bestDay ? `Dia ${bestDay}` : '—'}
+            valueColor={bestDay ? colors.acc : colors.ink}
+          />
+          <FinanceSheetKV label="Última sincronização" value={syncText} />
+        </View>
+
+        <FinanceOriginNote
+          text="Fatura, limite e datas vêm direto do banco pelo Pluggy — por isso não há editar cartão aqui."
+        />
+
+        <View style={styles.actions}>
+          {onViewCardTransactions ? (
+            <Pressable
+              onPress={() => {
+                onClose();
+                onViewCardTransactions(card);
+              }}
+              accessibilityRole="button"
+              style={[styles.btnDark, { backgroundColor: colors.ink }]}
+            >
+              <Text style={[styles.btnDarkText, { color: colors.bg }]}>Ver lançamentos deste cartão</Text>
+            </Pressable>
           ) : null}
-        </View>
 
-        <View style={styles.rows}>
-          <View style={[styles.row, { borderBottomColor: colors.hairline }]}>
-            <Text style={[styles.rowLabel, { color: colors.muted }]}>Limite total</Text>
-            <Text style={[styles.rowValue, tabularNumbers, { color: colors.ink }]}>
-              {limit > 0 ? fmtMoney(limit, isPrivacyHidden) : '—'}
-            </Text>
-          </View>
-          <View style={[styles.row, { borderBottomColor: colors.hairline }]}>
-            <Text style={[styles.rowLabel, { color: colors.muted }]}>Fecha · Vence</Text>
-            <Text style={[styles.rowValue, tabularNumbers, { color: colors.ink }]}>
-              {`${card.closing_day ? `Dia ${card.closing_day}` : '—'} · ${card.due_day ? `Dia ${card.due_day}` : '—'}`}
-            </Text>
-          </View>
-          <View style={[styles.row, { borderBottomColor: colors.hairline }]}>
-            <Text style={[styles.rowLabel, { color: colors.muted }]}>Melhor dia de compra</Text>
-            <Text style={[styles.rowValue, tabularNumbers, { color: colors.acc }]}>
-              {bestDay ? `Dia ${bestDay}` : '—'}
-            </Text>
-          </View>
-        </View>
+          {onSyncNow ? (
+            <Pressable
+              onPress={() => {
+                onClose();
+                onSyncNow();
+              }}
+              accessibilityRole="button"
+              style={[styles.btnSoft, { backgroundColor: colors.surfaceContainerHigh }]}
+            >
+              <ProtoUiIcon name="refresh" size={18} color={colors.ink} />
+              <Text style={[styles.btnSoftText, { color: colors.ink }]}>Sincronizar agora</Text>
+            </Pressable>
+          ) : null}
 
-        <View style={[styles.badge, { borderColor: colors.hairline, backgroundColor: colors.surfaceContainerLow }]}>
-          <ProtoUiIcon name="verified-user" size={16} color={colors.acc} />
-          <Text style={[styles.badgeText, { color: colors.muted }]}>
-            Via Pluggy · Open Finance, somente leitura
-          </Text>
+          {onManageConsent ? (
+            <Pressable
+              onPress={() => {
+                onClose();
+                onManageConsent();
+              }}
+              accessibilityRole="button"
+              style={[styles.btnSoft, { backgroundColor: colors.surfaceContainerHigh }]}
+            >
+              <Text style={[styles.btnSoftText, { color: colors.ink }]}>Gerenciar consentimento</Text>
+            </Pressable>
+          ) : null}
         </View>
       </View>
     </VitoSheet>
@@ -105,31 +133,18 @@ export const FinanceCardDetailSheet: React.FC<FinanceCardDetailSheetProps> = ({
 };
 
 const styles = StyleSheet.create({
-  container: { gap: 16, paddingBottom: 12 },
-  hero: { gap: 6 },
-  eyebrow: { fontSize: 13, fontWeight: '500' },
-  heroValue: { fontSize: 32, fontWeight: '700', letterSpacing: -0.6 },
-  track: { height: 6, borderRadius: 999, overflow: 'hidden', marginTop: 4 },
-  fill: { height: 6, borderRadius: 999 },
-  subText: { fontSize: 13, marginTop: 2 },
-  rows: { gap: 0 },
-  row: {
-    minHeight: 46,
+  container: { gap: 14, paddingBottom: 14 },
+  kvGroup: { marginTop: 2 },
+  actions: { gap: 10, marginTop: 4 },
+  btnDark: { minHeight: 52, borderRadius: v5Radii.pill, alignItems: 'center', justifyContent: 'center' },
+  btnDarkText: { fontFamily: 'Inter_600SemiBold', fontSize: 15, fontWeight: '600' },
+  btnSoft: {
+    minHeight: 50,
+    borderRadius: v5Radii.pill,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  rowLabel: { fontSize: 14 },
-  rowValue: { fontSize: 14, fontWeight: '600' },
-  badge: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    justifyContent: 'center',
     gap: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: v5Radii.card,
-    borderWidth: StyleSheet.hairlineWidth,
   },
-  badgeText: { fontSize: 12.5, fontWeight: '500' },
+  btnSoftText: { fontFamily: 'Inter_600SemiBold', fontSize: 15, fontWeight: '600' },
 });

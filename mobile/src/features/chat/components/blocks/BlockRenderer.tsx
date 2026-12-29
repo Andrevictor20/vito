@@ -230,22 +230,22 @@ const styles = StyleSheet.create({
   },
   title: {
     flex: 1,
-    fontSize: 14,
+    fontFamily: 'Inter_600SemiBold', fontSize: 14,
     fontWeight: '600',
   },
   titleCompact: {
-    fontSize: 13,
+    fontFamily: 'Inter_400Regular', fontSize: 13,
   },
   subtitle: {
-    fontSize: 13,
+    fontFamily: 'Inter_400Regular', fontSize: 13,
     lineHeight: 18,
   },
   subtitleCompact: {
-    fontSize: 12,
+    fontFamily: 'Inter_400Regular', fontSize: 12,
     lineHeight: 16,
   },
   statusTag: {
-    fontSize: 11,
+    fontFamily: 'Inter_600SemiBold', fontSize: 11,
     fontWeight: '600',
     borderWidth: 1,
     borderRadius: 999,
@@ -264,7 +264,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   primaryPillText: {
-    fontSize: 12,
+    fontFamily: 'Inter_600SemiBold', fontSize: 12,
     fontWeight: '600',
   },
   secondaryPill: {
@@ -274,7 +274,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   secondaryPillText: {
-    fontSize: 12,
+    fontFamily: 'Inter_500Medium', fontSize: 12,
     fontWeight: '500',
   },
 });

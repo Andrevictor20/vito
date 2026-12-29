@@ -1,3 +1,4 @@
+import { isGenericPluggyName, normalizeInstitutionName } from '../utils/bankBrands';
 import type { FinanceAccount, FinanceConnection, FinanceSyncPayload } from '../types/finance';
 
 export interface RawRecord {
@@ -84,14 +85,19 @@ export function mapPluggyAccount(
   }
 
   const rawConnector = String(instFallback || '').trim();
-  const isGenericConnector = !rawConnector || /^meu\s*pluggy$/i.test(rawConnector);
+  const isGenericConnector = isGenericPluggyName(rawConnector);
   const accMarketing = String(a.marketingName || '').trim();
   const accRawName = String(a.name || '').trim();
-  const derivedInst = !isGenericConnector
-    ? rawConnector
-    : accMarketing && accMarketing.toLowerCase() !== accRawName.toLowerCase()
-      ? accMarketing
-      : '';
+  const normalizedFromAcc =
+    normalizeInstitutionName(accMarketing) || normalizeInstitutionName(accRawName);
+  const normalizedConnector = !isGenericConnector ? normalizeInstitutionName(rawConnector) : '';
+  const isKnownFromName = ['Inter', 'Nubank', 'Itaú', 'Bradesco', 'Santander', 'Banco do Brasil', 'Caixa', 'C6 Bank', 'PicPay'].includes(normalizedFromAcc);
+  const derivedInst = normalizedConnector
+    || (accMarketing && !isGenericPluggyName(accMarketing) && accMarketing.toLowerCase() !== accRawName.toLowerCase()
+      ? normalizeInstitutionName(accMarketing)
+      : isKnownFromName
+        ? normalizedFromAcc
+        : '');
 
   return {
     pluggy_account_id: String(a.id),

@@ -14,6 +14,8 @@ import { useTheme } from '../../../context/ThemeContext';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { VitoMascot } from '../../../components/common/VitoMascot';
 import { VitoSheet } from '../../../components/ui/VitoSheet';
+import { hapticFeedback } from '../../../theme/motion';
+import { PressableScale } from '../../../theme/vitoMotion';
 import { formatPhoneNumber } from '../../../utils/formatting/phoneFormat';
 
 interface ProfileUserCardProps {
@@ -47,6 +49,13 @@ export const ProfileUserCard: React.FC<ProfileUserCardProps> = ({
   const { colors } = useTheme();
   const [imgFailed, setImgFailed] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [mascotReacting, setMascotReacting] = useState(false);
+
+  const handleMascotPress = () => {
+    hapticFeedback.selection();
+    setMascotReacting(true);
+    setTimeout(() => setMascotReacting(false), 760);
+  };
 
   useEffect(() => {
     setImgFailed(false);
@@ -111,7 +120,7 @@ export const ProfileUserCard: React.FC<ProfileUserCardProps> = ({
   return (
     <View style={[styles.pf, { borderBottomColor: colors.hairline }]}>
       <TouchableOpacity
-        style={[styles.av, { backgroundColor: colors.ink }]}
+        style={[styles.av, { backgroundColor: colors.surfaceContainerHighest, borderColor: colors.line }]}
         onPress={handleAvatarPress}
         disabled={!canEditAvatar}
         activeOpacity={0.75}
@@ -125,7 +134,7 @@ export const ProfileUserCard: React.FC<ProfileUserCardProps> = ({
             onError={() => setImgFailed(true)}
           />
         ) : (
-          <Text style={[styles.avText, { color: colors.bg }]}>{initials}</Text>
+          <Text style={[styles.avText, { color: colors.ink }]}>{initials}</Text>
         )}
       </TouchableOpacity>
 
@@ -139,7 +148,7 @@ export const ProfileUserCard: React.FC<ProfileUserCardProps> = ({
           numberOfLines={1}
           ellipsizeMode="middle"
         >
-          {email}
+          {`${email} · conta verificada`}
         </Text>
 
         {onEditPhone ? (
@@ -162,20 +171,24 @@ export const ProfileUserCard: React.FC<ProfileUserCardProps> = ({
         ) : null}
       </View>
 
-      <TouchableOpacity
+      <PressableScale
         style={styles.iconBtn}
         onPress={onEditProfile || onEditPhone}
         disabled={!(onEditProfile || onEditPhone)}
-        activeOpacity={0.7}
         accessibilityRole="button"
         accessibilityLabel="Editar perfil"
       >
-        <ProtoUiIcon name="edit" size={19} color={colors.muted} />
-      </TouchableOpacity>
+        <ProtoUiIcon name="edit" size={20} color={colors.muted} />
+      </PressableScale>
 
-      <View style={styles.mascotSlot}>
-        <VitoMascot size={38} animated={false} state="idle" />
-      </View>
+      <PressableScale
+        style={styles.mascotSlot}
+        onPress={handleMascotPress}
+        accessibilityRole="button"
+        accessibilityLabel="Vito, toque para ele reagir"
+      >
+        <VitoMascot size={46} animated state={mascotReacting ? 'greet' : 'idle'} />
+      </PressableScale>
 
       <VitoSheet
         visible={sheetOpen}
@@ -236,27 +249,29 @@ const styles = StyleSheet.create({
   pf: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingVertical: 14,
-    paddingHorizontal: 4,
+    gap: 10,
+    paddingTop: 8,
+    paddingBottom: 18,
+    paddingHorizontal: 2,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   av: {
-    width: 38,
-    height: 38,
+    width: 48,
+    height: 48,
     borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
   avImg: {
-    width: 38,
-    height: 38,
+    width: 48,
+    height: 48,
     borderRadius: 999,
   },
   avText: {
-    fontSize: 14,
-    fontFamily: 'Geist_600SemiBold',
+    fontSize: 16,
+    fontFamily: 'Inter_600SemiBold',
     fontWeight: '600',
   },
   sheetBody: {
@@ -275,7 +290,7 @@ const styles = StyleSheet.create({
   },
   sheetBtnText: {
     fontSize: 14,
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontWeight: '500',
   },
   infoCol: {
@@ -284,14 +299,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   name: {
-    fontSize: 20,
-    fontFamily: 'Geist_500Medium',
-    fontWeight: '500',
-    letterSpacing: -0.4,
+    fontSize: 16,
+    lineHeight: 21,
+    fontFamily: 'Inter_600SemiBold',
+    fontWeight: '600',
+    letterSpacing: -0.2,
   },
   email: {
-    fontFamily: 'Geist',
-    fontSize: 13,
+    fontFamily: 'Inter_500Medium',
+    fontSize: 12.5,
+    lineHeight: 17,
     marginTop: 2,
     flexShrink: 1,
   },
@@ -300,7 +317,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     alignSelf: 'flex-start',
-    marginTop: 6,
+    marginTop: 5,
   },
   statusDot: {
     width: 6,
@@ -313,14 +330,15 @@ const styles = StyleSheet.create({
     fontFamily: tokens.typography.family.medium,
   },
   iconBtn: {
-    width: 32,
-    height: 32,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
   },
   mascotSlot: {
-    width: 38,
-    height: 38,
+    width: 48,
+    height: 46,
     alignItems: 'center',
     justifyContent: 'center',
   },

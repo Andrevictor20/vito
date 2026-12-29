@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -44,11 +44,25 @@ export function VitoOrgControl<T extends string>({
 }: VitoOrgControlProps<T>) {
   const { colors } = useTheme();
   const reduceMotion = useReduceMotion();
-  const [layouts, setLayouts] = useState<Record<string, { x: number; width: number }>>({});
+  const [widths, setWidths] = useState<Record<string, number>>({});
   const indicatorX = useSharedValue(0);
   const indicatorW = useSharedValue(0);
 
-  const activeLayout = layouts[value];
+  const activeLayout = useMemo(() => {
+    const targetW = widths[value];
+    if (!targetW) return null;
+    const activeIdx = options.findIndex((o) => o.key === value);
+    if (activeIdx < 0) return null;
+    const gap = variant === 'underline' ? 20 : 0;
+    const basePad = variant === 'underline' ? 4 : 0;
+    let offsetX = basePad;
+    for (let i = 0; i < activeIdx; i += 1) {
+      const prevW = widths[options[i].key];
+      if (!prevW) return null;
+      offsetX += prevW + gap;
+    }
+    return { x: offsetX, width: targetW };
+  }, [options, value, variant, widths]);
 
   useEffect(() => {
     if (!activeLayout) return;
@@ -62,11 +76,12 @@ export function VitoOrgControl<T extends string>({
   }, [activeLayout, indicatorX, indicatorW, reduceMotion]);
 
   const onItemLayout = useCallback((key: string, event: LayoutChangeEvent) => {
-    const { x, width } = event.nativeEvent.layout;
-    setLayouts((prev) => {
+    const { width } = event.nativeEvent.layout;
+    if (!width) return;
+    setWidths((prev) => {
       const cur = prev[key];
-      if (cur && Math.abs(cur.x - x) < 0.5 && Math.abs(cur.width - width) < 0.5) return prev;
-      return { ...prev, [key]: { x, width } };
+      if (cur !== undefined && Math.abs(cur - width) < 0.5) return prev;
+      return { ...prev, [key]: width };
     });
   }, []);
 
@@ -117,7 +132,7 @@ export function VitoOrgControl<T extends string>({
                 <Text
                   style={[
                     styles.segmentedText,
-                    { color: active ? colors.ink : colors.muted, fontWeight: active ? '600' : '500' },
+                    { color: active ? colors.ink : colors.muted },
                   ]}
                   numberOfLines={1}
                 >
@@ -190,7 +205,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   underlineText: {
-    fontSize: 14,
+    fontFamily: 'Inter_400Regular', fontSize: 14,
   },
   underlineBar: {
     position: 'absolute',
@@ -228,6 +243,6 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   segmentedText: {
-    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold', fontSize: 13,
   },
 });

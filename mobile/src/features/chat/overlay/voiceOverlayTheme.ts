@@ -18,34 +18,34 @@ export interface OverlayThemeTokens {
 
 export const OVERLAY_LIGHT_THEME: OverlayThemeTokens = {
   mode: 'light',
-  bg: '#ffffff',
-  ink: '#17191b',
-  muted: '#69706d',
-  line: '#d6dbd8',
-  surf: '#f2f4f3',
-  ov: 'rgba(255,255,255,0.92)',
-  blue: '#2b7fd4',
-  red: '#d6355a',
-  orange: '#d9681a',
-  acc: '#0b9a5f',
-  purple: '#7a4fe0',
-  fin: '#a8710a',
+  bg: '#FFFFFF',
+  ink: '#111113',
+  muted: '#55555C',
+  line: '#DCDCE0',
+  surf: '#F4F4F5',
+  ov: 'rgba(247,247,248,0.96)',
+  blue: '#1D6FCE',
+  red: '#B3261E',
+  orange: '#9A5B00',
+  acc: '#0B7A3E',
+  purple: '#6543C4',
+  fin: '#9A5B00',
 };
 
 export const OVERLAY_DARK_THEME: OverlayThemeTokens = {
   mode: 'dark',
-  bg: '#121416',
-  ink: '#f1f3f2',
-  muted: '#9aa3a0',
-  line: '#2c3134',
-  surf: '#1c1f21',
-  ov: 'rgba(28,31,33,0.92)',
-  blue: '#5aa2ee',
-  red: '#ff6b8a',
-  orange: '#ff9a52',
-  acc: '#34d399',
-  purple: '#a58bff',
-  fin: '#f5b93d',
+  bg: '#0A0A0A',
+  ink: '#F5F5F7',
+  muted: '#B8B8BE',
+  line: 'rgba(255,255,255,0.12)',
+  surf: '#171717',
+  ov: 'rgba(23,23,23,0.96)',
+  blue: '#6FAEFF',
+  red: '#FF7A86',
+  orange: '#F5B04C',
+  acc: '#4ADE9A',
+  purple: '#B9A2FF',
+  fin: '#F5B04C',
 };
 
 export function getOverlayTheme(mode: 'light' | 'dark' | boolean): OverlayThemeTokens {
@@ -99,21 +99,22 @@ export function getStateLabel(state: ConversationState): string {
   }
 }
 
-export function getPrototypeStateColor(state: ConversationState): string {
+export function getPrototypeStateColor(state: ConversationState, isDark = false): string {
+  const palette = isDark ? OVERLAY_DARK_THEME : OVERLAY_LIGHT_THEME;
   switch (state) {
     case 'LISTENING':
-      return '#2B7FD4';
+      return palette.blue;
     case 'THINKING':
-      return '#D9681A';
+      return palette.orange;
     case 'SPEAKING':
-      return '#0B9A5F';
+      return palette.acc;
     default:
-      return '#69706D';
+      return palette.muted;
   }
 }
 
-export function getPrototypeSpeakerLabel(state: ConversationState): 'VOCÊ' | 'VITO' {
-  return state === 'SPEAKING' ? 'VITO' : 'VOCÊ';
+export function getPrototypeSpeakerLabel(state: ConversationState): 'Você' | 'Vito' {
+  return state === 'SPEAKING' ? 'Vito' : 'Você';
 }
 
 export function getPrototypeHint(state: ConversationState, isMuted: boolean): string {

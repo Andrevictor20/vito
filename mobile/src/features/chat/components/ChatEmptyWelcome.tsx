@@ -359,19 +359,19 @@ export const ChatEmptyWelcome: React.FC<ChatEmptyWelcomeProps> = ({
 };
 
 const styles = StyleSheet.create({
-  container: { width: '100%', paddingHorizontal: 2, paddingTop: 4 },
+  container: { width: '100%', paddingHorizontal: 2, paddingTop: 10 },
   heroRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 4 },
-  mascotBtn: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  mascotBtn: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   heroText: { flex: 1, minWidth: 0 },
-  greeting: { fontFamily: 'Geist_700Bold', fontSize: 28, lineHeight: 32, letterSpacing: -0.7 },
+  greeting: { fontFamily: 'Inter_500Medium', fontSize: 24, lineHeight: 29, letterSpacing: -0.48 },
   statusPill: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2, minHeight: 22, alignSelf: 'flex-start', maxWidth: '100%' },
   statusDot: { width: 8, height: 8, borderRadius: 4, flexShrink: 0 },
-  statusText: { fontFamily: 'Geist_500Medium', fontSize: 14, flexShrink: 1 },
-  sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, marginTop: 8 },
-  sectionTitle: { fontFamily: 'Geist_600SemiBold', fontSize: 13, letterSpacing: 0.2 },
+  statusText: { fontFamily: 'Inter_500Medium', fontSize: 14, lineHeight: 20, flexShrink: 1 },
+  sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, marginTop: 14 },
+  sectionTitle: { fontFamily: 'Inter_500Medium', fontSize: 14, lineHeight: 19, letterSpacing: 0 },
   viewAllBtn: { paddingLeft: 12, minHeight: 32, justifyContent: 'center' },
-  todayRow: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingVertical: 12, minHeight: 56 },
+  todayRow: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingVertical: 11, minHeight: 58 },
   todayRowText: { flex: 1, minWidth: 0 },
-  todayRowTitle: { fontFamily: 'Geist_600SemiBold', fontSize: 15.5, lineHeight: 20 },
-  todayRowSub: { fontFamily: 'Geist', fontSize: 13, lineHeight: 18, marginTop: 2 },
+  todayRowTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 16, lineHeight: 21 },
+  todayRowSub: { fontFamily: 'Inter_400Regular', fontSize: 14, lineHeight: 20, marginTop: 2 },
 });

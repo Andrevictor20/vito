@@ -9,12 +9,13 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { VitoOrgControl } from '../../../components/ui/VitoOrgControl';
 import { VitoSheet } from '../../../components/ui/VitoSheet';
 import * as Clipboard from 'expo-clipboard';
 import { buildPublicSpaceUrl } from '../../../config/publicUrl';
 import { useTheme } from '../../../context/ThemeContext';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
-import { tokens, v5Radii } from '../../../theme/tokens';
+import { tokens, v6Radii } from '../../../theme/tokens';
 import {
   addSpaceMember,
   inviteSpaceByEmail,
@@ -126,21 +127,21 @@ export const ShareSpaceSheet: React.FC<ShareSpaceSheetProps> = ({
         <View style={styles.shareActions}>
           <TouchableOpacity
             onPress={() => void handleCopy()}
-            style={[styles.shareBtn, { backgroundColor: colors.surf }]}
+            style={[styles.shareBtn, { backgroundColor: colors.surfaceContainer }]}
           >
             <ProtoUiIcon name="content-copy" size={15} color={colors.ink} />
             <Text style={[styles.shareBtnText, { color: colors.ink }]}>Copiar link</Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => void handleWhatsApp()}
-            style={[styles.shareBtn, { backgroundColor: colors.ink }]}
+            style={[styles.shareBtn, { backgroundColor: colors.primary }]}
           >
-            <ProtoUiIcon name="send" size={15} color={colors.bg} />
-            <Text style={[styles.shareBtnText, { color: colors.bg }]}>WhatsApp</Text>
+            <ProtoUiIcon name="send" size={15} color={colors.onPrimary} />
+            <Text style={[styles.shareBtnText, { color: colors.onPrimary }]}>WhatsApp</Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => void handleNativeShare()}
-            style={[styles.iconBtn, { backgroundColor: colors.surf }]}
+            style={[styles.iconBtn, { backgroundColor: colors.surfaceContainer }]}
             accessibilityLabel="Mais opções de compartilhamento"
           >
             <ProtoUiIcon name="share" size={16} color={colors.ink} />
@@ -150,7 +151,7 @@ export const ShareSpaceSheet: React.FC<ShareSpaceSheetProps> = ({
         <Text style={[styles.sectionLabel, { color: colors.muted, marginTop: 16 }]}>
           Convidar por @handle ou e-mail
         </Text>
-        <View style={[styles.inviteRow, { backgroundColor: colors.surf, borderColor: colors.line }]}>
+        <View style={[styles.inviteRow, { backgroundColor: colors.surfaceContainerHigh }]}>
           <TextInput
             value={inviteInput}
             onChangeText={setInviteInput}
@@ -164,9 +165,9 @@ export const ShareSpaceSheet: React.FC<ShareSpaceSheetProps> = ({
           <TouchableOpacity
             disabled={busyId === 'direct' || !inviteInput.trim()}
             onPress={() => void handleInviteDirect()}
-            style={[styles.inviteSendBtn, { backgroundColor: colors.ink }]}
+            style={[styles.inviteSendBtn, { backgroundColor: colors.primary }]}
           >
-            <Text style={[styles.inviteSendText, { color: colors.bg }]}>
+            <Text style={[styles.inviteSendText, { color: colors.onPrimary }]}>
               {busyId === 'direct' ? '...' : 'Enviar'}
             </Text>
           </TouchableOpacity>
@@ -176,26 +177,12 @@ export const ShareSpaceSheet: React.FC<ShareSpaceSheetProps> = ({
           Papel do convidado
         </Text>
         <View style={styles.roleRow}>
-          {ROLE_OPTIONS.map((opt) => {
-            const active = role === opt.value;
-            return (
-              <TouchableOpacity
-                key={opt.value}
-                onPress={() => setRole(opt.value)}
-                style={[
-                  styles.rolePill,
-                  {
-                    backgroundColor: active ? colors.ink : colors.surf,
-                    borderColor: active ? colors.ink : colors.line,
-                  },
-                ]}
-              >
-                <Text style={[styles.roleText, { color: active ? colors.bg : colors.ink }]}>
-                  {opt.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
+          <VitoOrgControl
+            variant="segmented"
+            value={role}
+            onChange={(val) => setRole(val)}
+            options={ROLE_OPTIONS.map((opt) => ({ key: opt.value, label: opt.label }))}
+          />
         </View>
 
         <Text style={[styles.sectionLabel, { color: colors.muted }]}>
@@ -208,11 +195,17 @@ export const ShareSpaceSheet: React.FC<ShareSpaceSheetProps> = ({
             </Text>
           </View>
         ) : (
-          connections.map((conn) => {
+          connections.map((conn, idx) => {
             const existing = memberByUserId.get(conn.peer_user_id);
             const isBusy = busyId === conn.peer_user_id || (existing ? busyId === existing.id : false);
             return (
-              <View key={conn.id} style={[styles.row, { backgroundColor: colors.surf }]}>
+              <View
+                key={conn.id}
+                style={[
+                  styles.row,
+                  idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
+                ]}
+              >
                 <View style={styles.rowInfo}>
                   <Text style={[styles.rowTitle, { color: colors.ink }]} numberOfLines={1}>
                     {conn.peer_name}
@@ -235,9 +228,9 @@ export const ShareSpaceSheet: React.FC<ShareSpaceSheetProps> = ({
                   <TouchableOpacity
                     disabled={isBusy}
                     onPress={() => void handleAdd(conn)}
-                    style={[styles.rowBtn, { backgroundColor: colors.ink }]}
+                    style={[styles.rowBtn, { backgroundColor: colors.primary }]}
                   >
-                    <Text style={[styles.rowBtnText, { color: colors.bg }]}>
+                    <Text style={[styles.rowBtnText, { color: colors.onPrimary }]}>
                       {isBusy ? '...' : 'Convidar'}
                     </Text>
                   </TouchableOpacity>
@@ -253,10 +246,8 @@ export const ShareSpaceSheet: React.FC<ShareSpaceSheetProps> = ({
 
 const styles = StyleSheet.create({
   sectionLabel: {
-    fontFamily: tokens.typography.family.semibold,
-    fontSize: 11,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    fontFamily: tokens.typography.family.medium,
+    fontSize: 13,
     marginBottom: 8,
   },
   shareActions: { flexDirection: 'row', gap: 8 },
@@ -266,49 +257,38 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    minHeight: 40,
+    minHeight: 42,
     borderRadius: 999,
     paddingHorizontal: 12,
   },
   shareBtnText: { fontFamily: tokens.typography.family.semibold, fontSize: 13 },
-  iconBtn: { width: 40, height: 40, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  iconBtn: { width: 42, height: 42, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   inviteRow: {
     flexDirection: 'row',
     alignItems: 'center',
     borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingLeft: 14,
+    paddingLeft: 16,
     paddingRight: 5,
     paddingVertical: 5,
     gap: 8,
   },
-  inviteInput: { flex: 1, fontFamily: tokens.typography.family.regular, fontSize: 14 },
+  inviteInput: { flex: 1, fontFamily: tokens.typography.family.regular, fontSize: 14.5 },
   inviteSendBtn: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999 },
-  inviteSendText: { fontFamily: tokens.typography.family.semibold, fontSize: 12 },
-  roleRow: { flexDirection: 'row', gap: 8, marginBottom: 16 },
-  rolePill: {
-    flex: 1,
-    minHeight: 36,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  roleText: { fontFamily: tokens.typography.family.semibold, fontSize: 12 },
+  inviteSendText: { fontFamily: tokens.typography.family.semibold, fontSize: 12.5 },
+  roleRow: { marginBottom: 16 },
   list: { flexGrow: 0 },
-  emptyBox: { borderRadius: v5Radii.md, padding: 14 },
+  emptyBox: { borderRadius: v6Radii.md, padding: 14 },
   emptyText: { fontFamily: tokens.typography.family.regular, fontSize: 13, lineHeight: 19 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: v5Radii.md,
-    padding: 12,
-    marginBottom: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 2,
     gap: 10,
   },
   rowInfo: { flex: 1 },
-  rowTitle: { fontFamily: tokens.typography.family.semibold, fontSize: 14 },
-  rowSub: { fontFamily: tokens.typography.family.regular, fontSize: 12, marginTop: 2 },
-  rowBtn: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999 },
-  rowBtnText: { fontFamily: tokens.typography.family.semibold, fontSize: 12 },
+  rowTitle: { fontFamily: tokens.typography.family.semibold, fontSize: 14.5 },
+  rowSub: { fontFamily: tokens.typography.family.regular, fontSize: 12.5, marginTop: 2 },
+  rowBtn: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999 },
+  rowBtnText: { fontFamily: tokens.typography.family.semibold, fontSize: 12.5 },
 });

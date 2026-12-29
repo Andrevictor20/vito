@@ -43,7 +43,7 @@ export const ElicitationSchemaFields: React.FC<ElicitationSchemaFieldsProps> = (
                     ]}
                     onPress={() => onChange(key, opt)}
                   >
-                    <Text style={{ fontSize: 12, color: selected ? colors.bg : colors.ink }}>{opt}</Text>
+                    <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 12, color: selected ? colors.bg : colors.ink }}>{opt}</Text>
                   </TouchableOpacity>
                 );
               })}
@@ -66,8 +66,8 @@ export const ElicitationSchemaFields: React.FC<ElicitationSchemaFieldsProps> = (
 const styles = StyleSheet.create({
   wrap: { gap: 8 },
   field: { gap: 4 },
-  label: { fontSize: 12, fontWeight: '600' },
-  input: { height: 40, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 10, fontSize: 13 },
+  label: { fontFamily: 'Inter_600SemiBold', fontSize: 12, fontWeight: '600' },
+  input: { height: 40, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 10, fontFamily: 'Inter_400Regular', fontSize: 13 },
   enumRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   enumChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth },
 });

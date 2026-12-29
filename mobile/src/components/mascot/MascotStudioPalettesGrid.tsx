@@ -44,22 +44,14 @@ export const MascotStudioPalettesGrid: React.FC<MascotStudioPalettesGridProps> =
               style={[
                 styles.presetBtn,
                 {
-                  backgroundColor: selected ? colors.ink : colors.surfaceContainerLow,
-                  borderColor: selected ? colors.ink : colors.line,
+                  backgroundColor: selected ? colors.ink : 'transparent',
+                  borderColor: selected ? 'transparent' : colors.hairline,
                 },
               ]}
             >
-              <View
-                style={[
-                  styles.miniStage,
-                  {
-                    backgroundColor: preset.darkStage ? '#0F1318' : colors.bg,
-                    borderColor: selected ? 'rgba(255,255,255,0.22)' : colors.line,
-                  },
-                ]}
-              >
+              <View style={styles.miniStage}>
                 <MascotVectorRig
-                  size={28}
+                  size={40}
                   skin={previewSkin}
                   state="idle"
                   animated={false}
@@ -70,7 +62,7 @@ export const MascotStudioPalettesGrid: React.FC<MascotStudioPalettesGridProps> =
                 <Text style={[styles.presetName, { color: selected ? colors.bg : colors.ink }]} numberOfLines={1}>
                   {preset.name}
                 </Text>
-                <Text style={[styles.presetTag, { color: selected ? colors.line : colors.muted }]} numberOfLines={1}>
+                <Text style={[styles.presetTag, { color: selected ? colors.bg : colors.muted, opacity: selected ? 0.72 : 1 }]} numberOfLines={1}>
                   {preset.tag}
                 </Text>
               </View>
@@ -86,29 +78,28 @@ const styles = StyleSheet.create({
   presetsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 14,
+    gap: 10,
+    marginBottom: 16,
   },
-  presetWrap: { width: '48.5%' },
+  presetWrap: { width: '48.3%' },
   presetBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    minHeight: 68,
     borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
     width: '100%',
-    gap: 8,
+    gap: 10,
   },
   miniStage: {
-    width: 34,
-    height: 34,
-    borderRadius: 11,
-    borderWidth: StyleSheet.hairlineWidth,
+    width: 42,
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
-    overflow: 'hidden',
   },
   presetMeta: { flex: 1, minWidth: 0 },
-  presetName: { fontFamily: 'Geist_500Medium', fontSize: 13, fontWeight: '500' },
-  presetTag: { fontFamily: 'Geist', fontSize: 11, marginTop: 1 },
+  presetName: { fontFamily: 'Inter_600SemiBold', fontSize: 15, fontWeight: '600' },
+  presetTag: { fontFamily: 'Inter_500Medium', fontSize: 12, marginTop: 1 },
 });

@@ -214,13 +214,13 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   emptyTitle: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 18,
     fontWeight: '500',
     letterSpacing: -0.3,
   },
   emptySub: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 13.5,
     lineHeight: 20,
     marginTop: 6,
@@ -237,7 +237,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   emptyCtaText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 15,
     fontWeight: '500',
   },
@@ -249,7 +249,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   planTitle: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 15,
     fontWeight: '500',
     letterSpacing: -0.25,
@@ -273,21 +273,21 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   planRowTitle: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 14.5,
     fontWeight: '500',
     letterSpacing: -0.2,
   },
   planRowSub: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 12.5,
     marginTop: 2,
   },
   askWrap: { marginTop: 14 },
-  askTitle: { fontFamily: 'Geist_500Medium', fontSize: 16, marginBottom: 10 },
+  askTitle: { fontFamily: 'Inter_500Medium', fontSize: 16, marginBottom: 10 },
   askScroll: { gap: 8, paddingRight: 16 },
   askChip: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth },
-  askChipText: { fontFamily: 'Geist_500Medium', fontSize: 13 },
+  askChipText: { fontFamily: 'Inter_500Medium', fontSize: 13 },
 });
 
 export const FinanceAskChipsBar: React.FC<{

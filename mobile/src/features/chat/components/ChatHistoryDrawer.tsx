@@ -71,7 +71,7 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
   activeConversationId,
 }) => {
   const { width: windowWidth } = useWindowDimensions();
-  const panelWidth = Math.min(windowWidth * 0.86, 340);
+  const panelWidth = Math.min(windowWidth * 0.84, 330);
   const { colors, isDark } = useTheme();
   const { user } = useAuth();
   const reduceMotion = useReduceMotion();
@@ -226,8 +226,8 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
             >
               <View style={[styles.headerRow, { alignItems: 'center' }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  <VitoMascot size={28} state="idle" />
-                  <Text style={{ fontFamily: 'Geist_600SemiBold', fontSize: 20, letterSpacing: -0.4, color: colors.ink }}>
+                  <VitoMascot size={36} state="idle" animated />
+                  <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 24, letterSpacing: -0.48, color: colors.ink }}>
                     vito
                   </Text>
                 </View>
@@ -235,23 +235,24 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
                   onPress={onClose}
                   accessibilityLabel="Fechar conversas"
                   accessibilityRole="button"
-                  style={[styles.closeBtn, { borderRadius: 0, borderWidth: 0, backgroundColor: 'transparent' }]}
+                  style={[styles.closeBtn, { borderRadius: 999, borderWidth: 0, backgroundColor: 'transparent' }]}
                 >
                   <ProtoUiIcon name="close" size={20} color={colors.ink} />
                 </PressableScale>
               </View>
 
               <PressableScale
+                containerStyle={{ marginTop: 14 }}
                 style={{
-                  marginTop: 14, height: 44, borderRadius: 999, backgroundColor: colors.ink,
-                  flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+                  width: '100%', height: 52, borderRadius: 16, paddingHorizontal: 16, backgroundColor: colors.ink,
+                  flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 12,
                 }}
                 onPress={() => { onClose(); onNewChat(); }}
                 accessibilityLabel="Iniciar nova conversa"
                 accessibilityRole="button"
               >
-                <ProtoUiIcon name="edit" size={16} color={colors.onPrimary} />
-                <Text style={{ fontFamily: 'Geist_600SemiBold', fontSize: 14.5, color: colors.onPrimary }}>
+                <ProtoUiIcon name="edit" size={20} color={colors.onPrimary} />
+                <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 16, color: colors.onPrimary }}>
                   Nova conversa
                 </Text>
               </PressableScale>
@@ -260,12 +261,13 @@ export const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
                 style={[
                   styles.searchBox,
                   {
-                    marginTop: 10, height: 40, paddingHorizontal: 14,
-                    borderRadius: 999, borderBottomWidth: 0, backgroundColor: colors.surfaceContainerLow,
+                    marginTop: 10, height: 48, paddingHorizontal: 16,
+                    borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line,
+                    backgroundColor: colors.surfaceContainerLow,
                   },
                 ]}
               >
-                <ProtoUiIcon name="search" size={16} color={colors.muted} />
+                <ProtoUiIcon name="search" size={19} color={colors.muted} />
                 <TextInput
                   value={searchQuery}
                   onChangeText={setSearchQuery}

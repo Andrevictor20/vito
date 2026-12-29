@@ -258,13 +258,13 @@ export const FinanceDailyBarsChart: React.FC<FinanceDailyBarsChartProps> = ({
           <Line x1={leftPad} x2={W} y1={H * 0.5} y2={H * 0.5} stroke={colors.line} strokeWidth={0.7} strokeDasharray="3,4" />
           <Line x1={leftPad} x2={W} y1={H} y2={H} stroke={colors.line} strokeWidth={1} />
 
-          <SvgText x={leftPad - 5} y={4} textAnchor="end" fontSize={9} fontFamily="Geist" fill={colors.muted}>
+          <SvgText x={leftPad - 5} y={4} textAnchor="end" fontSize={9} fontFamily="Inter" fill={colors.muted}>
             {isPrivacyHidden ? '••' : formatCompactAxisBRL(maxVal)}
           </SvgText>
-          <SvgText x={leftPad - 5} y={H * 0.5 + 3} textAnchor="end" fontSize={9} fontFamily="Geist" fill={colors.muted}>
+          <SvgText x={leftPad - 5} y={H * 0.5 + 3} textAnchor="end" fontSize={9} fontFamily="Inter" fill={colors.muted}>
             {isPrivacyHidden ? '••' : formatCompactAxisBRL(maxVal * 0.5)}
           </SvgText>
-          <SvgText x={leftPad - 5} y={H + 3} textAnchor="end" fontSize={9} fontFamily="Geist" fill={colors.muted}>
+          <SvgText x={leftPad - 5} y={H + 3} textAnchor="end" fontSize={9} fontFamily="Inter" fill={colors.muted}>
             R$0
           </SvgText>
 
@@ -317,7 +317,7 @@ export const FinanceDailyBarsChart: React.FC<FinanceDailyBarsChartProps> = ({
               y={Math.max(-4, H - activeH - 5)}
               textAnchor="middle"
               fontSize={9.5}
-              fontFamily="Geist_600SemiBold"
+              fontFamily="Inter_600SemiBold"
               fill={pal[4]}
             >
               R$ {Math.round(activeVal)}
@@ -333,7 +333,7 @@ export const FinanceDailyBarsChart: React.FC<FinanceDailyBarsChartProps> = ({
                 y={H + 15}
                 textAnchor="middle"
                 fontSize={10}
-                fontFamily="Geist"
+                fontFamily="Inter"
                 fill={colors.muted}
               >
                 {item.label}
@@ -367,10 +367,10 @@ const styles = StyleSheet.create({
   donutWrap: { alignItems: 'center', justifyContent: 'center', marginTop: 6 },
   chartHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10, flexWrap: 'wrap' },
   detailPill: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10 },
-  detailText: { fontFamily: 'Geist_500Medium', fontSize: 12 },
+  detailText: { fontFamily: 'Inter_500Medium', fontSize: 12 },
   avgPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
   avgDash: { width: 12, borderTopWidth: 1.5, borderStyle: 'dashed' },
-  avgPillText: { fontFamily: 'Geist_500Medium', fontSize: 11 },
+  avgPillText: { fontFamily: 'Inter_500Medium', fontSize: 11 },
   svgTouchWrap: { position: 'relative', width: '100%' },
   touchGrid: { ...StyleSheet.absoluteFill, flexDirection: 'row' },
   touchCol: { flex: 1, height: '100%' },

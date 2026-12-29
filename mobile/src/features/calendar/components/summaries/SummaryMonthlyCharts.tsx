@@ -175,13 +175,13 @@ export const SummaryTrendLineChart: React.FC<{
           <Line x1={32} x2={292} y1={chartTop} y2={chartTop} stroke={colors.line} strokeWidth={0.8} strokeDasharray="3,4" />
           <Line x1={32} x2={292} y1={midY} y2={midY} stroke={colors.line} strokeWidth={0.8} strokeDasharray="3,4" />
           <Line x1={32} x2={292} y1={chartBottom} y2={chartBottom} stroke={colors.line} strokeWidth={1} />
-          <SvgText x={26} y={chartTop + 3} textAnchor="end" fontSize={9.5} fontFamily="Geist" fill={colors.muted}>
+          <SvgText x={26} y={chartTop + 3} textAnchor="end" fontSize={9.5} fontFamily="Inter" fill={colors.muted}>
             {axisMax.toFixed(0)}h
           </SvgText>
-          <SvgText x={26} y={midY + 3} textAnchor="end" fontSize={9.5} fontFamily="Geist" fill={colors.muted}>
+          <SvgText x={26} y={midY + 3} textAnchor="end" fontSize={9.5} fontFamily="Inter" fill={colors.muted}>
             {Number.isInteger(axisMax / 2) ? `${axisMax / 2}h` : `${(axisMax / 2).toFixed(1).replace('.', ',')}h`}
           </SvgText>
-          <SvgText x={26} y={chartBottom + 3} textAnchor="end" fontSize={9.5} fontFamily="Geist" fill={colors.muted}>
+          <SvgText x={26} y={chartBottom + 3} textAnchor="end" fontSize={9.5} fontFamily="Inter" fill={colors.muted}>
             0h
           </SvgText>
 
@@ -228,7 +228,7 @@ export const SummaryTrendLineChart: React.FC<{
                   y={Math.max(14, pt.y - 12)}
                   textAnchor="middle"
                   fontSize={isSel ? 11.5 : 10.5}
-                  fontFamily={isSel ? 'Geist_600SemiBold' : 'Geist_500Medium'}
+                  fontFamily={isSel ? 'Inter_600SemiBold' : 'Inter_500Medium'}
                   fill={isSel ? colors.ink : colors.muted}
                 >
                   {pt.value.toFixed(1).replace('.', ',')}h
@@ -238,7 +238,7 @@ export const SummaryTrendLineChart: React.FC<{
                   y={128}
                   textAnchor="middle"
                   fontSize={10.5}
-                  fontFamily={isSel ? 'Geist_600SemiBold' : 'Geist_500Medium'}
+                  fontFamily={isSel ? 'Inter_600SemiBold' : 'Inter_500Medium'}
                   fill={isSel ? colors.ink : colors.muted}
                 >
                   {pt.label}
@@ -366,9 +366,9 @@ const styles = StyleSheet.create({
   trendTouchRow: { ...StyleSheet.absoluteFill, flexDirection: 'row', paddingLeft: 24 },
   trendTouchCol: { flex: 1, height: '100%' },
   trendMetaRow: { marginTop: 4, alignItems: 'center' },
-  trendMetaText: { fontFamily: 'Geist', fontSize: 11.5 },
+  trendMetaText: { fontFamily: 'Inter_400Regular', fontSize: 11.5 },
   donutBox: { width: 112, height: 112, position: 'relative', alignItems: 'center', justifyContent: 'center' },
   donutCenter: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
-  donutPct: { fontFamily: 'Geist_500Medium', fontSize: 20, letterSpacing: -0.4 },
-  donutSub: { fontFamily: 'Geist', fontSize: 10.5, marginTop: 1 },
+  donutPct: { fontFamily: 'Inter_500Medium', fontSize: 20, letterSpacing: -0.4 },
+  donutSub: { fontFamily: 'Inter_400Regular', fontSize: 10.5, marginTop: 1 },
 });

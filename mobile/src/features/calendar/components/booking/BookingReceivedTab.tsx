@@ -229,7 +229,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   secTitle: {
-    fontSize: 16,
+    fontFamily: 'Inter_400Regular', fontSize: 16,
   },
   cnt: {
     fontSize: 12.5,
@@ -250,7 +250,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   emptyTitle: {
-    fontSize: 16,
+    fontFamily: 'Inter_400Regular', fontSize: 16,
     textAlign: 'center',
     marginBottom: 8,
   },

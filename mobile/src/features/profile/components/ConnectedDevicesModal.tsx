@@ -134,8 +134,8 @@ export const ConnectedDevicesModal: React.FC<ConnectedDevicesModalProps> = ({
     <VitoSheet
       visible={visible}
       onClose={onClose}
-      title="Dispositivos Conectados"
-      subtitle="Gerencie suas sessões ativas e proteja sua conta"
+      title="Dispositivos"
+      subtitle="Aparelhos com acesso à sua conta"
     >
       {loading ? (
         <View style={styles.loadingContainer}>
@@ -256,13 +256,13 @@ export const ConnectedDevicesModal: React.FC<ConnectedDevicesModalProps> = ({
 
 const styles = StyleSheet.create({
   loadingContainer: { padding: 40, alignItems: 'center', justifyContent: 'center', gap: 12 },
-  loadingText: { fontFamily: 'Geist', fontSize: 13 },
+  loadingText: { fontFamily: 'Inter_400Regular', fontSize: 13 },
   scrollContent: { paddingVertical: 4, gap: 12, paddingBottom: 12 },
   group: { backgroundColor: 'transparent' },
   emptyCard: { paddingVertical: 22, alignItems: 'center', gap: 8 },
   emptyIconBox: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  emptyTitle: { fontFamily: 'Geist_500Medium', fontSize: 14.5, fontWeight: '500', textAlign: 'center' },
-  emptyText: { fontFamily: 'Geist', fontSize: 12.5, lineHeight: 18, textAlign: 'center' },
+  emptyTitle: { fontFamily: 'Inter_500Medium', fontSize: 14.5, fontWeight: '500', textAlign: 'center' },
+  emptyText: { fontFamily: 'Inter_400Regular', fontSize: 12.5, lineHeight: 18, textAlign: 'center' },
   sessionCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -275,18 +275,18 @@ const styles = StyleSheet.create({
   iconBox: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
   sessionMeta: { flex: 1, minWidth: 0, gap: 2 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  deviceName: { fontFamily: 'Geist_500Medium', fontSize: 14.5, fontWeight: '500' },
+  deviceName: { fontFamily: 'Inter_600SemiBold', fontSize: 16, fontWeight: '600' },
   currentBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: v6Radii.pill },
-  currentBadgeText: { fontFamily: 'Geist_500Medium', fontSize: 10.5 },
-  subInfo: { fontFamily: 'Geist', fontSize: 12, flexShrink: 1 },
-  lastUsedText: { fontFamily: 'Geist', fontSize: 11.5 },
+  currentBadgeText: { fontFamily: 'Inter_600SemiBold', fontSize: 11.5 },
+  subInfo: { fontFamily: 'Inter_400Regular', fontSize: 13.5, flexShrink: 1 },
+  lastUsedText: { fontFamily: 'Inter_400Regular', fontSize: 12.5 },
   revokeButton: {
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: v6Radii.pill,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  revokeButtonText: { fontFamily: 'Geist_500Medium', fontSize: 12 },
+  revokeButtonText: { fontFamily: 'Inter_500Medium', fontSize: 12 },
   revokeAllButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -298,5 +298,5 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     marginTop: 4,
   },
-  revokeAllText: { fontFamily: 'Geist_500Medium', fontSize: 13 },
+  revokeAllText: { fontFamily: 'Inter_500Medium', fontSize: 13 },
 });

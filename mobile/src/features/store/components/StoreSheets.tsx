@@ -243,13 +243,13 @@ export const StoreSheets: React.FC<StoreSheetsProps> = ({
 
           {exportPeriod === 'all' && (
             <View style={[styles.warnBox, { backgroundColor: colors.surf }]}>
-              <Text style={[styles.docP, { color: colors.muted, fontSize: 12.5 }]}>
+              <Text style={[styles.docP, { color: colors.muted, fontFamily: 'Inter_400Regular', fontSize: 12.5 }]}>
                 Pode gerar um arquivo maior e levar alguns segundos a mais.
               </Text>
             </View>
           )}
 
-          <Text style={[styles.docP, { color: colors.muted, fontSize: 12.5 }]}>
+          <Text style={[styles.docP, { color: colors.muted, fontFamily: 'Inter_400Regular', fontSize: 12.5 }]}>
             Dados atuais da conta (perfil, privacidade, contas e metas) sempre são incluídos. Credenciais e segredos são omitidos.
           </Text>
 
@@ -353,32 +353,32 @@ export const StoreSheets: React.FC<StoreSheetsProps> = ({
 const styles = StyleSheet.create({
   body: { paddingHorizontal: 20, paddingBottom: 28, gap: 12 },
   docSec: { gap: 4 },
-  docH: { fontSize: 15, fontWeight: '600', marginTop: 4 },
-  docP: { fontSize: 13.5, lineHeight: 20 },
+  docH: { fontFamily: 'Inter_600SemiBold', fontSize: 15, fontWeight: '600', marginTop: 4 },
+  docP: { fontFamily: 'Inter_400Regular', fontSize: 13.5, lineHeight: 20 },
   textarea: {
     height: 110,
     borderRadius: 14,
     borderWidth: 1,
     padding: 12,
-    fontSize: 14,
+    fontFamily: 'Inter_400Regular', fontSize: 14,
     textAlignVertical: 'top',
   },
-  input: { height: 46, borderRadius: 14, borderWidth: 1, paddingHorizontal: 14, fontSize: 14.5 },
+  input: { height: 46, borderRadius: 14, borderWidth: 1, paddingHorizontal: 14, fontFamily: 'Inter_400Regular', fontSize: 14.5 },
   priBtn: { height: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  priBtnText: { fontSize: 14.5, fontWeight: '600' },
+  priBtnText: { fontFamily: 'Inter_600SemiBold', fontSize: 14.5, fontWeight: '600' },
   secBtn: { height: 46, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  secBtnText: { fontSize: 14, fontWeight: '600' },
+  secBtnText: { fontFamily: 'Inter_600SemiBold', fontSize: 14, fontWeight: '600' },
   delBtn: { height: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  delBtnText: { color: '#fff', fontSize: 14.5, fontWeight: '600' },
+  delBtnText: { color: '#fff', fontFamily: 'Inter_600SemiBold', fontSize: 14.5, fontWeight: '600' },
   warnBox: { borderRadius: 16, padding: 12 },
   lst: { borderRadius: 18, borderWidth: 1, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 14 },
-  rowTitle: { fontSize: 14.5, fontWeight: '500' },
+  rowTitle: { fontFamily: 'Inter_500Medium', fontSize: 14.5, fontWeight: '500' },
   starsRow: { flexDirection: 'row', justifyContent: 'center', gap: 10, paddingVertical: 8 },
   starBtn: { padding: 4 },
   chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1 },
-  chipText: { fontSize: 12.5, fontWeight: '600' },
+  chipText: { fontFamily: 'Inter_600SemiBold', fontSize: 12.5, fontWeight: '600' },
   dateRow: { flexDirection: 'row', gap: 8 },
   dateInput: { flex: 1 },
 });

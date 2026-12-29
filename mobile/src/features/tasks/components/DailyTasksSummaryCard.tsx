@@ -111,7 +111,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   ringPct: {
-    fontSize: 13,
+    fontFamily: 'Inter_700Bold', fontSize: 13,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
@@ -120,17 +120,17 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   eyebrow: {
-    fontSize: 12,
+    fontFamily: 'Inter_500Medium', fontSize: 12,
     fontWeight: '500',
   },
   title: {
-    fontSize: 15.5,
+    fontFamily: 'Inter_600SemiBold', fontSize: 15.5,
     fontWeight: '600',
     marginTop: 2,
     fontVariant: ['tabular-nums'],
   },
   subtitle: {
-    fontSize: 12.5,
+    fontFamily: 'Inter_500Medium', fontSize: 12.5,
     fontWeight: '500',
     marginTop: 2,
   },

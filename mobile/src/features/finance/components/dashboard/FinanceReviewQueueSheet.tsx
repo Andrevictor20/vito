@@ -75,15 +75,15 @@ export const FinanceReviewQueueSheet: React.FC<FinanceReviewQueueSheetProps> = (
 
 const styles = StyleSheet.create({
   list: { maxHeight: 420 },
-  muted: { fontSize: 14, paddingVertical: 14 },
+  muted: { fontFamily: 'Inter_400Regular', fontSize: 14, paddingVertical: 14 },
   card: { borderRadius: 12, padding: 12, marginBottom: 10 },
   row: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 },
-  merchant: { fontSize: 15, fontWeight: '600', flex: 1 },
-  amount: { fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  meta: { fontSize: 12, marginBottom: 10 },
+  merchant: { fontFamily: 'Inter_600SemiBold', fontSize: 15, fontWeight: '600', flex: 1 },
+  amount: { fontFamily: 'Inter_700Bold', fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  meta: { fontFamily: 'Inter_400Regular', fontSize: 12, marginBottom: 10 },
   actions: { flexDirection: 'row', gap: 8 },
   confirmBtn: { borderRadius: 8, paddingVertical: 6, paddingHorizontal: 12 },
-  confirmText: { fontSize: 13, fontWeight: '700' },
+  confirmText: { fontFamily: 'Inter_700Bold', fontSize: 13, fontWeight: '700' },
   dismissBtn: { borderRadius: 8, paddingVertical: 6, paddingHorizontal: 12 },
-  dismissText: { fontSize: 13, fontWeight: '600' },
+  dismissText: { fontFamily: 'Inter_600SemiBold', fontSize: 13, fontWeight: '600' },
 });

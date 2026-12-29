@@ -108,7 +108,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   headerText: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 11.5,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   iconFallbackText: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 11,
   },
   textWrap: {
@@ -143,18 +143,18 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   name: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 14,
     flexShrink: 1,
   },
   badge: {
-    fontSize: 11,
+    fontFamily: 'Inter_400Regular', fontSize: 11,
   },
   slug: {
-    fontSize: 11.5,
+    fontFamily: 'Inter_400Regular', fontSize: 11.5,
   },
   empty: {
-    fontSize: 13,
+    fontFamily: 'Inter_400Regular', fontSize: 13,
     paddingHorizontal: 12,
     paddingVertical: 12,
   },
@@ -167,7 +167,7 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   footerText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 12.5,
   },
 });

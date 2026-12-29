@@ -128,13 +128,13 @@ export const SpendingLimitFormSheet: React.FC<SpendingLimitFormSheetProps> = ({ 
 
 const styles = StyleSheet.create({
   content: { gap: 12 },
-  input: { height: 42, borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, fontSize: 14 },
+  input: { height: 42, borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, fontFamily: 'Inter_400Regular', fontSize: 14 },
   rollRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 14, borderWidth: 1 },
-  rollTitle: { fontSize: 13.5, fontWeight: '600' },
-  rollSub: { fontSize: 12, marginTop: 2 },
+  rollTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 13.5, fontWeight: '600' },
+  rollSub: { fontFamily: 'Inter_400Regular', fontSize: 12, marginTop: 2 },
   chipRow: { flexDirection: 'row', gap: 8 },
   chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1 },
-  chipText: { fontSize: 12.5, fontWeight: '600' },
+  chipText: { fontFamily: 'Inter_600SemiBold', fontSize: 12.5, fontWeight: '600' },
   btn: { height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
-  btnText: { fontSize: 14.5, fontWeight: '700' },
+  btnText: { fontFamily: 'Inter_700Bold', fontSize: 14.5, fontWeight: '700' },
 });

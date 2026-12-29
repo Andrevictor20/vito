@@ -253,11 +253,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   label: {
-    fontSize: 12.5,
+    fontFamily: 'Inter_500Medium', fontSize: 12.5,
     fontWeight: '500',
   },
   dateHint: {
-    fontSize: 12.5,
+    fontFamily: 'Inter_600SemiBold', fontSize: 12.5,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
@@ -266,7 +266,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 14,
-    fontSize: 15,
+    fontFamily: 'Inter_400Regular', fontSize: 15,
   },
   actions: {
     flexDirection: 'row',
@@ -283,7 +283,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   secondaryBtnText: {
-    fontSize: 14,
+    fontFamily: 'Inter_500Medium', fontSize: 14,
     fontWeight: '500',
   },
   primaryBtn: {
@@ -294,7 +294,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   primaryBtnText: {
-    fontSize: 14,
+    fontFamily: 'Inter_600SemiBold', fontSize: 14,
     fontWeight: '600',
   },
 });

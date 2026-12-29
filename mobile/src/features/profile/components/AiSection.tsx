@@ -74,13 +74,13 @@ export const AiSection: React.FC<AiSectionProps> = ({
 
 const styles = StyleSheet.create({
   lbl: {
-    fontFamily: 'Geist_500Medium',
-    fontSize: 12.5,
-    fontWeight: '500',
-    letterSpacing: 0.1,
-    marginTop: 26,
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 14,
+    fontWeight: '600',
+    letterSpacing: 0,
+    marginTop: 28,
     marginBottom: 8,
-    marginHorizontal: 4,
+    marginHorizontal: 2,
   },
   lst: {
     backgroundColor: 'transparent',
@@ -88,35 +88,35 @@ const styles = StyleSheet.create({
   li: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    paddingHorizontal: 0,
+    gap: 13,
+    paddingHorizontal: 2,
     paddingVertical: 14,
-    minHeight: 60,
+    minHeight: 64,
   },
   stackBox: {
-    minWidth: 24,
+    minWidth: 40,
     alignItems: 'flex-start',
     justifyContent: 'center',
   },
   liIconSlot: {
-    width: 24,
-    height: 24,
+    width: 40,
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
   },
   textCol: { flex: 1 },
   liTitle: {
-    fontSize: 15,
-    fontWeight: '500',
-    fontFamily: tokens.typography.family.medium,
+    fontSize: 16,
+    fontWeight: '600',
+    fontFamily: tokens.typography.family.semibold,
   },
   liSub: {
-    fontFamily: 'Geist',
-    fontSize: 13,
-    marginTop: 1,
+    fontFamily: 'Inter_400Regular',
+    fontSize: 14,
+    marginTop: 2,
   },
   divider: {
     height: StyleSheet.hairlineWidth,
-    marginLeft: 38,
+    marginLeft: 0,
   },
 });

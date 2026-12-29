@@ -296,7 +296,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headerTitle: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 18,
     fontWeight: '500',
     letterSpacing: -0.36,
@@ -313,7 +313,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   todayButtonText: {
-    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold', fontSize: 13,
     fontWeight: '600',
   },
   addBtn: {
@@ -334,7 +334,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   weekdayText: {
-    fontSize: 12,
+    fontFamily: 'Inter_700Bold', fontSize: 12,
     fontWeight: '700',
     letterSpacing: 0.3,
   },

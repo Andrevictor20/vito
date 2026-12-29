@@ -28,10 +28,8 @@ export const VoiceFullscreenControls: React.FC<VoiceFullscreenControlsProps> = (
           style={[
             styles.vbCircle,
             {
-              borderRadius: 29,
-              borderWidth: 1,
-              borderColor: isMuted ? colors.ink : colors.line,
-              backgroundColor: isMuted ? colors.ink : colors.bg,
+              borderColor: isMuted ? colors.ink : colors.hairline,
+              backgroundColor: isMuted ? colors.ink : colors.surfaceContainerLow,
             },
           ]}
         >
@@ -70,7 +68,7 @@ export const VoiceFullscreenControls: React.FC<VoiceFullscreenControlsProps> = (
       {/* Botão Encerrar */}
       <View style={styles.vbCol}>
         <TouchableOpacity
-          style={styles.vbEndCircle}
+          style={[styles.vbEndCircle, { backgroundColor: colors.red }]}
           onPress={() => {
             void hapticFeedback.medium();
             onClose();
@@ -78,16 +76,16 @@ export const VoiceFullscreenControls: React.FC<VoiceFullscreenControlsProps> = (
           activeOpacity={0.8}
           accessibilityLabel="Encerrar conversa por voz"
         >
-          <Svg width={28} height={28} viewBox="0 0 24 24" fill="none">
+          <Svg width={26} height={26} viewBox="0 0 24 24" fill="none">
             <Path
               d="M6 6l12 12M18 6L6 18"
-              stroke={colors.onPrimary}
-              strokeWidth={2.8}
+              stroke={colors.onError}
+              strokeWidth={2.5}
               strokeLinecap="round"
             />
           </Svg>
         </TouchableOpacity>
-        <Text style={[styles.vbLabel, { color: colors.red, fontWeight: '700' }]}>
+        <Text style={[styles.vbLabel, { color: colors.red, fontFamily: 'Inter_600SemiBold' }]}>
           Encerrar
         </Text>
       </View>
@@ -98,10 +96,8 @@ export const VoiceFullscreenControls: React.FC<VoiceFullscreenControlsProps> = (
           style={[
             styles.vbCircle,
             {
-              borderRadius: 29,
-              borderWidth: 1,
-              borderColor: colors.line,
-              backgroundColor: colors.bg,
+              borderColor: colors.hairline,
+              backgroundColor: colors.surfaceContainerLow,
             },
           ]}
         >

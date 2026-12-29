@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
   },
   msg: {
     flex: 1,
-    fontSize: 13.5,
+    fontFamily: 'Inter_500Medium', fontSize: 13.5,
     fontWeight: '500',
   },
   action: {
@@ -130,7 +130,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   actionText: {
-    fontSize: 13.5,
+    fontFamily: 'Inter_600SemiBold', fontSize: 13.5,
     fontWeight: '600',
   },
 });

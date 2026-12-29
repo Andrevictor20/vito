@@ -130,6 +130,16 @@ export const FinanceModalsHost: React.FC<FinanceModalsHostProps> = ({
     <TransactionDetailSheet
       visible={Boolean(selectedTx)}
       transaction={selectedTx}
+      accountLabel={(() => {
+        if (!selectedTx) return undefined;
+        const acc = accounts.find((a) => a.id === selectedTx.account_id);
+        if (!acc) return undefined;
+        if (acc.account_type === 'CREDIT') {
+          const digits = (acc.pluggy_account_id || acc.id).replace(/\D/g, '').slice(-4);
+          return `${acc.name}${digits ? ` · •••• ${digits}` : ''}`;
+        }
+        return `${acc.institution_name || acc.name} · conta`;
+      })()}
       isPrivacyHidden={isPrivacyHidden}
       onClose={() => onSetSelectedTx(null)}
       onOpenSplit={(tx) => onSetSplitTx(tx)}

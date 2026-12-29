@@ -216,7 +216,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   microLabel: {
-    fontSize: 11,
+    fontFamily: 'Inter_600SemiBold', fontSize: 11,
     fontWeight: '600',
     letterSpacing: -0.2,
   },
@@ -227,12 +227,12 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   modelVia: {
-    fontSize: 11,
+    fontFamily: 'Inter_400Regular', fontSize: 11,
     opacity: 0.7,
     flexShrink: 1,
   },
   timestamp: {
-    fontSize: 11,
+    fontFamily: 'Inter_400Regular', fontSize: 11,
     opacity: 0.55,
   },
 });

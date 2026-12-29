@@ -137,7 +137,7 @@ export const IntegrationAppIcon: React.FC<IntegrationAppIconProps> = ({
 
   const fallback = (
     <View style={[styles.mono, { width: boxSize, height: boxSize, borderRadius: radius, backgroundColor: `${resolvedColor}22` }]}>
-      <Text style={[styles.monoText, { color: resolvedColor, fontSize: Math.max(9, Math.round(size * 0.42)) }]}>
+      <Text style={[styles.monoText, { color: resolvedColor, fontFamily: 'Inter_400Regular', fontSize: Math.max(9, Math.round(size * 0.42)) }]}>
         {getInitials(name)}
       </Text>
     </View>

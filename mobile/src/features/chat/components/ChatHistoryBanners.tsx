@@ -38,7 +38,7 @@ export const ChatHistoryBanners: React.FC<ChatHistoryBannersProps> = ({
             onClose();
             onOpenArtifacts();
           }}
-          accessibilityLabel="Abrir Colaborações"
+          accessibilityLabel="Abrir Artefatos"
           accessibilityRole="button"
         >
           <View
@@ -51,11 +51,11 @@ export const ChatHistoryBanners: React.FC<ChatHistoryBannersProps> = ({
               },
             ]}
           >
-            <ProtoUiIcon name="auto-awesome" size={18} color={colors.ink} />
+            <ProtoUiIcon name="artifacts" size={18} color={colors.ink} />
             <View style={styles.artifactsTextCol}>
-              <Text style={[styles.artifactsTitle, { color: colors.ink }]}>Colaborações</Text>
+              <Text style={[styles.artifactsTitle, { color: colors.ink }]}>Artefatos</Text>
               <Text style={[styles.artifactsSub, { color: colors.muted }]} numberOfLines={1}>
-                Rede, negociações e artefatos
+                Apresentações, guias e páginas criadas
               </Text>
             </View>
             <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />

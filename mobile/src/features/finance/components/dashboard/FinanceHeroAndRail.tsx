@@ -200,7 +200,7 @@ export const FinanceHeroAndRail: React.FC<FinanceHeroAndRailProps> = ({
                 </Text>
                 {acc.source === 'MANUAL' && (
                   <View style={{ paddingHorizontal: 5, paddingVertical: 1, borderRadius: 5, backgroundColor: colors.bg }}>
-                    <Text style={{ fontSize: 9.5, fontWeight: '600', color: colors.muted }}>Manual</Text>
+                    <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 9.5, fontWeight: '600', color: colors.muted }}>Manual</Text>
                   </View>
                 )}
               </View>
@@ -254,14 +254,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   lab: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 14,
   },
   sal: {
-    fontFamily: 'Geist_500Medium',
-    fontSize: 44,
-    lineHeight: 48,
-    letterSpacing: -2,
+    fontFamily: 'Inter_500Medium',
+    fontSize: 40,
+    lineHeight: 42,
+    letterSpacing: -1.2,
     marginTop: 8,
     marginBottom: 14,
   },
@@ -280,7 +280,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   deltaText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 13,
   },
   syncRow: {
@@ -294,7 +294,7 @@ const styles = StyleSheet.create({
     borderRadius: 3.5,
   },
   syncText: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 13,
   },
   railWrapper: {
@@ -329,21 +329,21 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   bankInitials: {
-    fontSize: 12,
+    fontFamily: 'Inter_700Bold', fontSize: 12,
     fontWeight: '700',
   },
   accName: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 13.5,
   },
   accVal: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 19,
     letterSpacing: -0.6,
     marginTop: 2,
   },
   accSub: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 12.5,
     marginTop: 6,
   },
@@ -363,7 +363,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   addLabel: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 13.5,
     textAlign: 'center',
   },

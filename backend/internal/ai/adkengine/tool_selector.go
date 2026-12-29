@@ -179,7 +179,8 @@ func inferRelevantToolsets(lower string) []domain.ToolsetName {
 	if containsAnyCue(lower,
 		"maps", "mapa", "trânsito", "transito", "rota", "deslocamento", "tráfego", "trafego",
 		"quanto demora", "quanto tempo", "sair daqui", "sair de", "como chegar", "chegar em",
-		"chegar no", "chegar na", "ir para", "ir pra", "distância", "distancia", "trajeto",
+		"chegar no", "chegar na", "ir para", "ir pra", "ir pro", "ir pros", "ir pras",
+		"rota pro", "rota pra", "distância", "distancia", "trajeto",
 		"caminho", "endereço", "endereco", "rua ", "avenida", "aeroporto", "shopping",
 		"perto", "localização", "localizacao", "gps",
 	) {
@@ -209,7 +210,8 @@ func inferRelevantToolsets(lower string) []domain.ToolsetName {
 	if containsAnyCue(lower,
 		"tema", "modo escuro", "modo claro", "modo sistema", "dark mode", "light mode", "dark", "light",
 		"escurec", "clareia", "clarear", "fundo preto", "fundo branco", "troca a cor", "interface", "layout", "cor do app", "aparência", "aparencia",
-		"abre ", "abra ", "abrir ", "vai para", "ir para", "ir pra", "me leva", "navega", "mostra a tela", "mostre a tela",
+		"abre a tela", "abra a tela", "abrir a tela", "abre as configurações", "abre configurações",
+		"vai para a tela", "vai pra tela", "ir para a tela", "ir pra tela", "navega", "mostra a tela", "mostre a tela",
 		"desconectar", "conectar app", "alias", "chamamento", "configuraç", "configurac", "config",
 		"exportar dados", "exportação", "lgpd", "privacidade", "suporte", "ajuda", "sobre o app",
 		"notificaç", "notificac", "silencia", "muta", "autonomia", "emoji", "voz", "proativo", "assistido",
@@ -414,6 +416,9 @@ func scoreToolDeclaration(name string, relevant map[domain.ToolsetName]bool) int
 		return 2
 	}
 	if strings.HasPrefix(n, "app_") && relevant[domain.ToolsetAppSettings] {
+		return 2
+	}
+	if strings.HasPrefix(n, "maps_") && relevant[domain.ToolsetMapsCommute] {
 		return 2
 	}
 	ts := inferToolsetFromDeclName(n)

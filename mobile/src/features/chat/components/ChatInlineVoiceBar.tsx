@@ -12,14 +12,16 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useTheme } from '../../../context/ThemeContext';
 import { useReduceMotion } from '../../../theme/useReduceMotion';
-import { tokens } from '../../../theme/tokens';
+import { tabularNumbers, tokens } from '../../../theme/tokens';
 
 export interface ChatInlineVoiceBarProps {
+  liveFinalText?: string;
+  liveInterimText?: string;
   onCancel: () => void;
   onDone: () => void;
 }
 
-const BAR_HEIGHTS = [10, 18, 24, 16, 22, 12, 20, 14] as const;
+const BAR_HEIGHTS = [12, 22, 28, 16, 26, 14, 24, 18, 28, 14, 22, 26, 16, 24, 18, 28] as const;
 
 const VoiceWaveBar: React.FC<{
   baseHeight: number;
@@ -27,12 +29,12 @@ const VoiceWaveBar: React.FC<{
   color: string;
   reduceMotion: boolean;
 }> = ({ baseHeight, delay, color, reduceMotion }) => {
-  const scaleY = useSharedValue(0.45);
+  const scaleY = useSharedValue(0.32);
 
   useEffect(() => {
     cancelAnimation(scaleY);
     if (reduceMotion) {
-      scaleY.value = 0.7;
+      scaleY.value = 0.6;
       return;
     }
     scaleY.value = withDelay(
@@ -40,7 +42,7 @@ const VoiceWaveBar: React.FC<{
       withRepeat(
         withSequence(
           withTiming(1, { duration: 360, easing: Easing.inOut(Easing.ease) }),
-          withTiming(0.35, { duration: 360, easing: Easing.inOut(Easing.ease) })
+          withTiming(0.22, { duration: 360, easing: Easing.inOut(Easing.ease) })
         ),
         -1,
         false
@@ -71,16 +73,20 @@ function formatTimer(seconds: number): string {
 }
 
 /**
- * ChatInlineVoiceBar — Barra de voz inline no composer com ondas animadas,
- * timer (`0:02`), botões `Cancelar` e `Pronto`.
+ * ChatInlineVoiceBar — Paridade 1:1 com #voiceLive + #voiceRow do protótipo:
+ * transcrição ao vivo com cursor + ponto pulsante + ondas animadas + timer + Cancelar/Pronto.
  */
 export const ChatInlineVoiceBar: React.FC<ChatInlineVoiceBarProps> = ({
+  liveFinalText = '',
+  liveInterimText = '',
   onCancel,
   onDone,
 }) => {
   const { colors } = useTheme();
   const reduceMotion = useReduceMotion();
   const [elapsedSec, setElapsedSec] = useState(0);
+  const pulseScale = useSharedValue(1);
+  const cursorOpacity = useSharedValue(1);
 
   useEffect(() => {
     setElapsedSec(0);
@@ -90,108 +96,183 @@ export const ChatInlineVoiceBar: React.FC<ChatInlineVoiceBarProps> = ({
     return () => clearInterval(id);
   }, []);
 
-  return (
-    <View
-      style={[
-        styles.container,
-        { backgroundColor: colors.surfaceContainerLow, borderColor: colors.line },
-      ]}
-      testID="chat-inline-voice-bar"
-    >
-      <TouchableOpacity
-        onPress={onCancel}
-        hitSlop={tokens.hitSlop.sm}
-        activeOpacity={0.7}
-        accessibilityRole="button"
-        accessibilityLabel="Cancelar gravação de voz"
-        style={styles.textBtn}
-      >
-        <Text style={[styles.cancelText, { color: colors.muted }]}>Cancelar</Text>
-      </TouchableOpacity>
+  useEffect(() => {
+    cancelAnimation(pulseScale);
+    cancelAnimation(cursorOpacity);
+    if (reduceMotion) {
+      pulseScale.value = 1;
+      cursorOpacity.value = 1;
+      return;
+    }
+    pulseScale.value = withRepeat(
+      withSequence(
+        withTiming(1.35, { duration: 550, easing: Easing.inOut(Easing.ease) }),
+        withTiming(1, { duration: 550, easing: Easing.inOut(Easing.ease) })
+      ),
+      -1,
+      false
+    );
+    cursorOpacity.value = withRepeat(
+      withSequence(withTiming(0.15, { duration: 420 }), withTiming(1, { duration: 420 })),
+      -1,
+      false
+    );
+    return () => {
+      cancelAnimation(pulseScale);
+      cancelAnimation(cursorOpacity);
+    };
+  }, [cursorOpacity, pulseScale, reduceMotion]);
 
-      <View style={styles.center}>
+  const dotAnimStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: pulseScale.value }],
+  }));
+  const cursorAnimStyle = useAnimatedStyle(() => ({
+    opacity: cursorOpacity.value,
+  }));
+
+  const trimmedFinal = liveFinalText.trim();
+  const trimmedInterim = liveInterimText.trim();
+  const hasAnyWords = trimmedFinal.length > 0 || trimmedInterim.length > 0;
+
+  return (
+    <View style={styles.container} testID="chat-inline-voice-bar">
+      <View style={styles.voiceLive} testID="chat-voice-live">
+        <Text style={[styles.liveText, { color: hasAnyWords ? colors.ink : colors.muted }]}>
+          {trimmedFinal || null}
+          {trimmedFinal && trimmedInterim ? ' ' : null}
+          {trimmedInterim ? (
+            <Text style={[styles.interimText, { color: colors.ink, textDecorationColor: colors.orange }]}>
+              {trimmedInterim}
+            </Text>
+          ) : null}
+          {!hasAnyWords ? 'Ouvindo você...' : null}
+          {' '}
+        </Text>
+        <Animated.View style={[styles.cursor, { backgroundColor: colors.muted }, cursorAnimStyle]} />
+      </View>
+
+      <View style={styles.voiceRow}>
+        <Animated.View style={[styles.voiceDot, { backgroundColor: colors.red }, dotAnimStyle]} />
+
         <View style={styles.waveRow}>
           {BAR_HEIGHTS.map((h, idx) => (
             <VoiceWaveBar
               key={idx}
               baseHeight={h}
-              delay={idx * 70}
-              color={colors.red}
+              delay={(idx % 8) * 70}
+              color={colors.ink}
               reduceMotion={reduceMotion}
             />
           ))}
         </View>
-        <Text style={[styles.timerText, { color: colors.ink }]}>
+
+        <Text style={[styles.timerText, tabularNumbers, { color: colors.muted }]}>
           {formatTimer(elapsedSec)}
         </Text>
-      </View>
 
-      <TouchableOpacity
-        onPress={onDone}
-        hitSlop={tokens.hitSlop.sm}
-        activeOpacity={0.75}
-        accessibilityRole="button"
-        accessibilityLabel="Concluir gravação de voz"
-        style={[styles.doneBtn, { backgroundColor: colors.ink }]}
-      >
-        <Text style={[styles.doneText, { color: colors.onPrimary }]}>Pronto</Text>
-      </TouchableOpacity>
+        <TouchableOpacity
+          onPress={onCancel}
+          hitSlop={tokens.hitSlop.sm}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel="Cancelar gravação de voz"
+          style={styles.textBtn}
+        >
+          <Text style={[styles.cancelText, { color: colors.muted }]}>Cancelar</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={onDone}
+          hitSlop={tokens.hitSlop.sm}
+          activeOpacity={0.8}
+          accessibilityRole="button"
+          accessibilityLabel="Concluir gravação de voz"
+          style={[styles.doneBtn, { backgroundColor: colors.ink }]}
+        >
+          <Text style={[styles.doneText, { color: colors.onPrimary }]}>Pronto</Text>
+        </TouchableOpacity>
+      </View>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
+    paddingTop: 6,
+    gap: 6,
+  },
+  voiceLive: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    paddingHorizontal: 4,
+    paddingTop: 2,
+    minHeight: 26,
+  },
+  liveText: {
+    fontFamily: 'Inter_400Regular',
+    fontSize: 16,
+    lineHeight: 23,
+  },
+  interimText: {
+    textDecorationLine: 'underline',
+    textDecorationStyle: 'dotted',
+  },
+  cursor: {
+    width: 6,
+    height: 16,
+    borderRadius: 2,
+  },
+  voiceRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: 52,
-    borderRadius: 26,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
     gap: 10,
+    paddingHorizontal: 2,
+    paddingTop: 4,
+    minHeight: 46,
+  },
+  voiceDot: {
+    width: 9,
+    height: 9,
+    borderRadius: 4.5,
+    flexShrink: 0,
   },
   textBtn: {
-    minHeight: 36,
+    minHeight: 40,
     justifyContent: 'center',
-    paddingHorizontal: 4,
+    paddingHorizontal: 8,
   },
   cancelText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 14,
   },
-  center: {
+  waveRow: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-  },
-  waveRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 3,
-    height: 24,
+    height: 32,
+    overflow: 'hidden',
   },
   waveBar: {
-    width: 3,
-    borderRadius: 2,
+    flex: 1,
+    maxWidth: 3,
+    borderRadius: 999,
   },
   timerText: {
-    fontFamily: 'Geist_600SemiBold',
-    fontSize: 13.5,
-    fontVariant: ['tabular-nums'],
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 14,
   },
   doneBtn: {
-    minHeight: 34,
-    paddingHorizontal: 14,
-    borderRadius: 17,
+    minHeight: 40,
+    paddingHorizontal: 18,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },
   doneText: {
-    fontFamily: 'Geist_600SemiBold',
-    fontSize: 13.5,
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 14,
   },
 });

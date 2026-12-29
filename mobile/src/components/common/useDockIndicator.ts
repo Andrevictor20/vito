@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { Platform } from 'react-native';
 import {
   Easing,
   type SharedValue,
@@ -8,8 +7,33 @@ import {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { springs } from '../../theme/motion';
 import type { MainTabType } from '../../utils/navigation/pagerNavigation';
+
+const ACTIVE_FLEX = 2.2;
+const INACTIVE_FLEX = 1;
+const DOCK_PILL_PADDING = 6;
+const DOCK_PILL_GAP = 2;
+const INDICATOR_SPRING = { damping: 22, stiffness: 260, mass: 1 };
+
+function computeSlotGeometry(
+  pillWidth: number,
+  count: number,
+  activeIdx: number,
+  pad = DOCK_PILL_PADDING,
+  gap = DOCK_PILL_GAP,
+) {
+  const usable = Math.max(0, pillWidth - pad * 2 - gap * Math.max(0, count - 1));
+  if (usable <= 0 || count <= 0) return { x: pad, width: 0, inactiveW: 0, activeW: 0 };
+  if (activeIdx < 0) {
+    const eqW = usable / count;
+    return { x: pad, width: eqW, inactiveW: eqW, activeW: eqW };
+  }
+  const totalFlex = ACTIVE_FLEX + INACTIVE_FLEX * Math.max(0, count - 1);
+  const activeW = usable * (ACTIVE_FLEX / totalFlex);
+  const inactiveW = usable * (INACTIVE_FLEX / totalFlex);
+  const x = pad + activeIdx * (inactiveW + gap);
+  return { x, width: activeW, inactiveW, activeW };
+}
 
 export function useDockIndicator<T extends string>(
   tabs: readonly { id: T }[],
@@ -17,81 +41,77 @@ export function useDockIndicator<T extends string>(
   pagerProgress: SharedValue<number> | undefined,
   reduceMotion: boolean,
 ) {
-  const layoutsRef = useRef<Partial<Record<T, { x: number; width: number }>>>({});
-  const indicatorReadyRef = useRef(false);
-  const indicatorX = useSharedValue(8);
+  const pillWidthRef = useRef(0);
+  const readyRef = useRef(false);
+  const pillWidthSV = useSharedValue(0);
+  const indicatorX = useSharedValue(DOCK_PILL_PADDING);
   const indicatorW = useSharedValue(0);
   const indicatorOpacity = useSharedValue(0);
-  const tabXsSV = useSharedValue<number[]>([0, 0, 0, 0]);
-  const tabWsSV = useSharedValue<number[]>([0, 0, 0, 0]);
 
-  const syncIndicator = useCallback(
-    (tabId: T, animate: boolean) => {
-      const m = layoutsRef.current[tabId];
-      if (!m || m.width <= 0) return;
-      if (!indicatorReadyRef.current || !animate || reduceMotion) {
-        indicatorReadyRef.current = true;
-        indicatorX.value = m.x;
-        indicatorW.value = m.width;
+  const syncToTab = useCallback(
+    (tabId: MainTabType, animate: boolean) => {
+      const w = pillWidthRef.current;
+      if (w <= 0) return;
+      const idx = tabs.findIndex((t) => t.id === tabId);
+      if (idx < 0) {
+        indicatorOpacity.value = reduceMotion || !animate
+          ? 0
+          : withTiming(0, { duration: 160, easing: Easing.out(Easing.cubic) });
+        return;
+      }
+
+      const { x, width } = computeSlotGeometry(w, tabs.length, idx);
+      if (!readyRef.current || !animate || reduceMotion) {
+        readyRef.current = true;
+        indicatorX.value = x;
+        indicatorW.value = width;
         indicatorOpacity.value = 1;
         return;
       }
-      indicatorX.value =
-        Platform.OS === 'android'
-          ? withTiming(m.x, { duration: 180, easing: Easing.out(Easing.cubic) })
-          : withSpring(m.x, springs.liquidTab);
-      indicatorW.value =
-        Platform.OS === 'android'
-          ? withTiming(m.width, { duration: 180, easing: Easing.out(Easing.cubic) })
-          : withSpring(m.width, springs.liquidTab);
-      indicatorOpacity.value = 1;
+
+      indicatorX.value = withSpring(x, INDICATOR_SPRING);
+      indicatorW.value = withSpring(width, INDICATOR_SPRING);
+      indicatorOpacity.value = withTiming(1, { duration: 140, easing: Easing.out(Easing.cubic) });
     },
-    [indicatorOpacity, indicatorW, indicatorX, reduceMotion],
+    [indicatorOpacity, indicatorW, indicatorX, reduceMotion, tabs],
   );
 
-  const handleMeasureTab = useCallback(
-    (id: T, x: number, width: number) => {
-      layoutsRef.current[id] = { x, width };
-      const idx = tabs.findIndex((t) => t.id === id);
-      if (idx >= 0) {
-        const nextXs = [...tabXsSV.value];
-        const nextWs = [...tabWsSV.value];
-        nextXs[idx] = x;
-        nextWs[idx] = width;
-        tabXsSV.value = nextXs;
-        tabWsSV.value = nextWs;
-      }
-      if (id === activeTab) {
-        syncIndicator(id, indicatorReadyRef.current);
-      }
+  const handleMeasurePill = useCallback(
+    (width: number) => {
+      if (width <= 0 || Math.abs(width - pillWidthRef.current) < 0.5) return;
+      const wasReady = readyRef.current;
+      pillWidthRef.current = width;
+      pillWidthSV.value = width;
+      syncToTab(activeTab, wasReady);
     },
-    [activeTab, syncIndicator, tabs, tabWsSV, tabXsSV],
+    [activeTab, pillWidthSV, syncToTab],
   );
 
   useEffect(() => {
-    if (tabs.some((t) => t.id === activeTab)) {
-      syncIndicator(activeTab as T, true);
-    }
-  }, [activeTab, syncIndicator, tabs]);
+    syncToTab(activeTab, readyRef.current);
+  }, [activeTab, syncToTab]);
 
   const indicatorStyle = useAnimatedStyle(() => {
-    if (Platform.OS !== 'android' && pagerProgress && indicatorOpacity.value > 0) {
-      const maxIdx = tabs.length - 1;
+    const pillW = pillWidthSV.value;
+    const count = tabs.length;
+    if (pagerProgress && pillW > 0 && indicatorOpacity.value > 0.05) {
+      const maxIdx = count - 1;
       const clamped = Math.max(0, Math.min(maxIdx, pagerProgress.value));
       const nearest = Math.round(clamped);
       if (Math.abs(clamped - nearest) >= 0.005) {
         const baseIdx = Math.min(maxIdx - 1, Math.floor(clamped));
-        const nextIdx = baseIdx + 1;
         const frac = clamped - baseIdx;
-        const xs = tabXsSV.value;
-        const ws = tabWsSV.value;
-        if (ws[baseIdx] > 0 && ws[nextIdx] > 0) {
-          return {
-            opacity: indicatorOpacity.value,
-            width: ws[baseIdx] + (ws[nextIdx] - ws[baseIdx]) * frac,
-            transform: [{ translateX: xs[baseIdx] + (xs[nextIdx] - xs[baseIdx]) * frac }],
-          };
-        }
+        const usable = Math.max(0, pillW - DOCK_PILL_PADDING * 2 - DOCK_PILL_GAP * Math.max(0, count - 1));
+        const totalFlex = ACTIVE_FLEX + INACTIVE_FLEX * Math.max(0, count - 1);
+        const activeW = usable * (ACTIVE_FLEX / totalFlex);
+        const inactiveW = usable * (INACTIVE_FLEX / totalFlex);
+        const baseX = DOCK_PILL_PADDING + baseIdx * (inactiveW + DOCK_PILL_GAP);
+        const nextX = DOCK_PILL_PADDING + (baseIdx + 1) * (inactiveW + DOCK_PILL_GAP);
+        return {
+          opacity: indicatorOpacity.value,
+          width: activeW,
+          transform: [{ translateX: baseX + (nextX - baseX) * frac }],
+        };
       }
     }
     return {
@@ -101,5 +121,5 @@ export function useDockIndicator<T extends string>(
     };
   });
 
-  return { handleMeasureTab, indicatorStyle };
+  return { handleMeasurePill, indicatorStyle };
 }

@@ -23,27 +23,27 @@ export const chatMessageBubbleStyles = StyleSheet.create({
     paddingHorizontal: 0,
     paddingVertical: 2,
   },
-  // Balão do usuário: pílula moderna e discreta
+  // Balão do usuário (.bubble do protótipo): tonal neutro sem borda pesada
   bubbleUser: {
-    maxWidth: '84%',
+    maxWidth: '85%',
     alignSelf: 'flex-end',
-    borderRadius: 22,
-    borderBottomRightRadius: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderWidth: 1,
+    borderRadius: 20,
+    borderBottomRightRadius: 4,
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    borderWidth: 0,
   },
   messageTextUser: {
-    fontFamily: 'Geist',
-    fontSize: 15,
-    lineHeight: 21,
-    letterSpacing: -0.08,
+    fontFamily: 'Inter_500Medium',
+    fontSize: 16,
+    lineHeight: 23,
+    letterSpacing: -0.1,
   },
   messageTextVito: {
-    fontFamily: 'Geist',
-    fontSize: 15,
-    lineHeight: 22,
-    letterSpacing: -0.08,
+    fontFamily: 'Inter_400Regular',
+    fontSize: 16,
+    lineHeight: 24.8,
+    letterSpacing: -0.1,
   },
   metaRow: {
     flexDirection: 'row',
@@ -64,11 +64,11 @@ export const chatMessageBubbleStyles = StyleSheet.create({
     marginRight: 4,
   },
   actionButtonText: {
-    fontSize: 11,
+    fontFamily: 'Inter_600SemiBold', fontSize: 11,
     fontWeight: '600',
   },
   timestampUser: {
-    fontSize: 11,
+    fontFamily: 'Inter_400Regular', fontSize: 11,
     opacity: 0.7,
   },
   voiceTextRow: {
@@ -92,7 +92,7 @@ export const chatMessageBubbleStyles = StyleSheet.create({
     borderRadius: MD3Shapes.medium,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    fontSize: 15,
+    fontFamily: 'Inter_400Regular', fontSize: 15,
     lineHeight: 22,
     textAlignVertical: 'top',
     minHeight: 56,
@@ -125,7 +125,7 @@ export const chatMessageBubbleStyles = StyleSheet.create({
     shadowRadius: 2,
   },
   inlineEditButtonText: {
-    fontSize: 12,
+    fontFamily: 'Inter_400Regular', fontSize: 12,
   },
   byokWarnBox: {
     marginTop: 8,
@@ -140,7 +140,7 @@ export const chatMessageBubbleStyles = StyleSheet.create({
   },
   byokWarnText: {
     flex: 1,
-    fontSize: 12,
+    fontFamily: 'Inter_400Regular', fontSize: 12,
     lineHeight: 16,
   },
   byokWarnBtn: {
@@ -149,7 +149,7 @@ export const chatMessageBubbleStyles = StyleSheet.create({
     paddingHorizontal: 6,
   },
   byokWarnLink: {
-    fontSize: 12,
+    fontFamily: 'Inter_700Bold', fontSize: 12,
     fontWeight: '700',
   },
 });

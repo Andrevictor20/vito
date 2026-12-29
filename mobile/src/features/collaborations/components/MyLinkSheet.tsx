@@ -15,7 +15,7 @@ import * as Clipboard from 'expo-clipboard';
 import { buildPublicHandleUrl } from '../../../config/publicUrl';
 import { useTheme } from '../../../context/ThemeContext';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
-import { tokens, v5Radii } from '../../../theme/tokens';
+import { tokens, v6Radii } from '../../../theme/tokens';
 import {
   NetworkProfile,
   fetchNetworkProfile,
@@ -106,7 +106,7 @@ export const MyLinkSheet: React.FC<MyLinkSheetProps> = ({ visible, onClose, onUp
         <ActivityIndicator color={colors.ink} style={styles.loader} />
       ) : (
         <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
-          <View style={[styles.qrCard, { backgroundColor: colors.surf, borderColor: colors.line }]}>
+          <View style={[styles.qrCard, { borderBottomColor: colors.hairline }]}>
             <QrCodeSvg value={publicUrl} size={120} color={colors.ink} backgroundColor={colors.bg} />
             <Text style={[styles.qrHandle, { color: colors.ink }]}>@{currentHandle}</Text>
             <Text style={[styles.qrUrl, { color: colors.muted }]} numberOfLines={1}>
@@ -115,17 +115,17 @@ export const MyLinkSheet: React.FC<MyLinkSheetProps> = ({ visible, onClose, onUp
             <View style={styles.qrActions}>
               <TouchableOpacity
                 onPress={() => void handleCopy()}
-                style={[styles.qrBtn, { backgroundColor: colors.bg, borderColor: colors.line }]}
+                style={[styles.qrBtn, { backgroundColor: colors.surfaceContainer }]}
               >
                 <ProtoUiIcon name="content-copy" size={14} color={colors.ink} />
                 <Text style={[styles.qrBtnText, { color: colors.ink }]}>Copiar</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => void handleShare()}
-                style={[styles.qrBtn, { backgroundColor: colors.ink, borderColor: colors.ink }]}
+                style={[styles.qrBtn, { backgroundColor: colors.primary }]}
               >
-                <ProtoUiIcon name="share" size={14} color={colors.bg} />
-                <Text style={[styles.qrBtnText, { color: colors.bg }]}>Compartilhar</Text>
+                <ProtoUiIcon name="share" size={14} color={colors.onPrimary} />
+                <Text style={[styles.qrBtnText, { color: colors.onPrimary }]}>Compartilhar</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -198,6 +198,21 @@ export const MyLinkSheet: React.FC<MyLinkSheetProps> = ({ visible, onClose, onUp
             />
           </View>
 
+          <View style={[styles.switchRow, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline, paddingTop: 10 }]}>
+            <View style={[styles.shieldIcon, { backgroundColor: colors.greenBg }]}>
+              <ProtoUiIcon name="shield" size={16} color={colors.acc} />
+            </View>
+            <View style={styles.switchText}>
+              <Text style={[styles.switchTitle, { color: colors.ink }]}>Só com aprovação</Text>
+              <Text style={[styles.switchSub, { color: colors.muted }]}>
+                Toda negociação pede seu ok antes de fechar
+              </Text>
+            </View>
+            <View style={[styles.alwaysPill, { backgroundColor: colors.greenBg }]}>
+              <Text style={[styles.alwaysPillText, { color: colors.acc }]}>Sempre</Text>
+            </View>
+          </View>
+
           {feedback && (
             <Text style={[styles.feedback, { color: colors.ink }]}>{feedback}</Text>
           )}
@@ -208,16 +223,16 @@ export const MyLinkSheet: React.FC<MyLinkSheetProps> = ({ visible, onClose, onUp
           <TouchableOpacity
             onPress={onClose}
             activeOpacity={0.85}
-            style={[styles.secondaryBtn, { borderColor: colors.hairline }]}
+            style={[styles.secondaryBtn, { backgroundColor: colors.surfaceContainer }]}
           >
             <Text style={[styles.secondaryBtnText, { color: colors.ink }]}>Cancelar</Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => void handleSave()}
             activeOpacity={0.85}
-            style={[styles.primaryBtn, { backgroundColor: colors.ink }]}
+            style={[styles.primaryBtn, { backgroundColor: colors.primary }]}
           >
-            <Text style={[styles.primaryBtnText, { color: colors.bg }]}>
+            <Text style={[styles.primaryBtnText, { color: colors.onPrimary }]}>
               {saving ? 'Salvando...' : 'Salvar alterações'}
             </Text>
           </TouchableOpacity>
@@ -233,53 +248,53 @@ const styles = StyleSheet.create({
   body: { gap: 10, paddingBottom: 8 },
   qrCard: {
     alignItems: 'center',
-    borderRadius: v5Radii.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 16,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingTop: 6,
+    paddingBottom: 18,
     gap: 8,
-    marginBottom: 4,
+    marginBottom: 6,
   },
   qrHandle: { fontFamily: tokens.typography.family.bold, fontSize: 16, letterSpacing: -0.2 },
-  qrUrl: { fontFamily: tokens.typography.family.regular, fontSize: 12 },
-  qrActions: { flexDirection: 'row', gap: 8, marginTop: 4 },
+  qrUrl: { fontFamily: tokens.typography.family.regular, fontSize: 13 },
+  qrActions: { flexDirection: 'row', gap: 10, marginTop: 4 },
   qrBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingHorizontal: 16,
+    minHeight: 42,
     borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
   },
-  qrBtnText: { fontFamily: tokens.typography.family.semibold, fontSize: 12 },
+  qrBtnText: { fontFamily: tokens.typography.family.semibold, fontSize: 13 },
   label: {
-    fontFamily: tokens.typography.family.semibold,
-    fontSize: 12,
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
+    fontFamily: tokens.typography.family.medium,
+    fontSize: 13,
     marginTop: 4,
   },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: v5Radii.md,
+    borderRadius: v6Radii.md,
     borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 12,
   },
   atPrefix: { fontFamily: tokens.typography.family.semibold, fontSize: 15, marginRight: 4 },
-  input: { flex: 1, fontFamily: tokens.typography.family.regular, paddingVertical: 10, fontSize: 15 },
+  input: { flex: 1, fontFamily: tokens.typography.family.regular, paddingVertical: 11, fontSize: 15 },
   fullInput: {
     fontFamily: tokens.typography.family.regular,
-    borderRadius: v5Radii.md,
+    borderRadius: v6Radii.md,
     borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 11,
     fontSize: 15,
   },
-  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 },
-  switchText: { flex: 1, paddingRight: 12 },
-  switchTitle: { fontFamily: tokens.typography.family.medium, fontSize: 14 },
-  switchSub: { fontFamily: tokens.typography.family.regular, fontSize: 12, marginTop: 2 },
+  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 6, gap: 10 },
+  shieldIcon: { width: 34, height: 34, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  alwaysPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
+  alwaysPillText: { fontFamily: tokens.typography.family.semibold, fontSize: 12 },
+  switchText: { flex: 1, paddingRight: 8 },
+  switchTitle: { fontFamily: tokens.typography.family.semibold, fontSize: 14.5 },
+  switchSub: { fontFamily: tokens.typography.family.regular, fontSize: 12.5, marginTop: 2 },
   feedback: { fontFamily: tokens.typography.family.medium, fontSize: 13, textAlign: 'center', marginTop: 4 },
   footerRow: {
     flexDirection: 'row',
@@ -291,7 +306,6 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 46,
     borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -21,6 +21,7 @@ export interface VitoSwipeRowProps {
   deferLabel?: string;
   threshold?: number;
   disabled?: boolean;
+  flat?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -41,6 +42,7 @@ export const VitoSwipeRow: React.FC<VitoSwipeRowProps> = ({
   deferLabel = 'Adiar',
   threshold = 84,
   disabled = false,
+  flat = false,
   style,
 }) => {
   const { colors } = useTheme();
@@ -121,7 +123,7 @@ export const VitoSwipeRow: React.FC<VitoSwipeRowProps> = ({
       onAccessibilityAction={hasActions ? handleAccessibilityAction : undefined}
     >
       <Pressable
-        style={styles.container}
+        style={[styles.container, flat && styles.containerFlat]}
         onHoverIn={isWeb && hasActions ? () => setHovered(true) : undefined}
         onHoverOut={isWeb && hasActions ? () => setHovered(false) : undefined}
       >
@@ -180,6 +182,9 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderRadius: 16,
   },
+  containerFlat: {
+    borderRadius: 0,
+  },
   bgLeft: {
     position: 'absolute',
     top: 0,
@@ -202,7 +207,7 @@ const styles = StyleSheet.create({
   },
   actionText: {
     color: '#ffffff',
-    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold', fontSize: 13,
     fontWeight: '600',
   },
   foreground: {
@@ -226,7 +231,7 @@ const styles = StyleSheet.create({
   },
   webBtnText: {
     color: '#ffffff',
-    fontSize: 11,
+    fontFamily: 'Inter_600SemiBold', fontSize: 11,
     fontWeight: '600',
   },
 });

@@ -90,12 +90,12 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   alertTitle: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 15,
     lineHeight: 20,
   },
   alertDesc: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 13,
     lineHeight: 18,
     marginTop: 2,
@@ -106,7 +106,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   countText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 11.5,
   },
   optsRow: {
@@ -124,7 +124,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   optBtnText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 13,
   },
 });

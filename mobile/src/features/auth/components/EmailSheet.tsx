@@ -297,7 +297,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 14,
-    fontFamily: 'Geist_400Regular',
+    fontFamily: 'Inter_400Regular',
     fontSize: 15,
   } as TextStyle,
   eyeBtn: {
@@ -310,7 +310,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   } as ViewStyle,
   feedbackText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 12.5,
     marginBottom: 8,
   } as TextStyle,
@@ -323,7 +323,7 @@ const styles = StyleSheet.create({
     marginTop: 6,
   } as ViewStyle,
   ctaText: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 15.5,
   } as TextStyle,
   footerLinks: {
@@ -335,7 +335,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   } as ViewStyle,
   switchModeText: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 14,
   } as TextStyle,
   forgotWrap: {
@@ -343,7 +343,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   } as ViewStyle,
   forgotText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 13.5,
   } as TextStyle,
 })

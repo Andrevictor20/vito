@@ -19,15 +19,15 @@ export const ProfileAccountSection: React.FC<ProfileAccountSectionProps> = ({
 }) => {
   const { colors } = useTheme();
   const items = [
-    { page: 'priv' as const, icon: 'verified-user' as const, title: 'Privacidade e dados', sub: 'Permissões, IA e exclusão de conta' },
-    { page: 'notif' as const, icon: 'notifications-none' as const, title: 'Notificações', sub: 'Escolha o que receber' },
-    { page: 'help' as const, icon: 'help-outline' as const, title: 'Ajuda e suporte', sub: 'FAQ, contato e denúncias' },
-    { page: 'about' as const, icon: 'info-outline' as const, title: 'Sobre o Vito', sub: `Versão ${appVersion} · termos e licenças` },
+    { page: 'priv' as const, icon: 'verified-user' as const, title: 'Privacidade e dados', sub: 'O que o Vito guarda e por quanto tempo' },
+    { page: 'notif' as const, icon: 'notifications-none' as const, title: 'Notificações', sub: 'Resumo diário e avisos do Vito' },
+    { page: 'help' as const, icon: 'help-outline' as const, title: 'Ajuda', sub: 'Guias rápidos e suporte' },
+    { page: 'about' as const, icon: 'info-outline' as const, title: 'Sobre e termos', sub: `Versão ${appVersion}, termos de uso e privacidade` },
   ];
 
   return (
     <>
-      <StaggerItem index={6}>
+      <StaggerItem index={3}>
         <Text style={[styles.lbl, { color: colors.muted }]}>Privacidade e ajuda</Text>
         <View style={styles.lst}>
           {items.map((item, idx) => (
@@ -41,7 +41,7 @@ export const ProfileAccountSection: React.FC<ProfileAccountSectionProps> = ({
                 accessibilityLabel={item.title}
               >
                 <View style={styles.liIconSlot}>
-                  <ProtoUiIcon name={item.icon} size={19} color={colors.muted} />
+                  <ProtoUiIcon name={item.icon} size={22} color={colors.muted} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.liTitle, { color: colors.ink }]}>{item.title}</Text>
@@ -54,10 +54,10 @@ export const ProfileAccountSection: React.FC<ProfileAccountSectionProps> = ({
         </View>
       </StaggerItem>
 
-      <StaggerItem index={7}>
+      <StaggerItem index={4}>
         <View style={styles.out}>
           <TouchableOpacity
-            style={[styles.outBtn, { borderColor: colors.line }]}
+            style={[styles.outBtn, { backgroundColor: colors.surfaceContainerHigh, borderColor: 'transparent' }]}
             onPress={onLogout}
             accessibilityRole="button"
             accessibilityLabel="Trocar de conta"
@@ -65,7 +65,7 @@ export const ProfileAccountSection: React.FC<ProfileAccountSectionProps> = ({
             <Text style={[styles.outBtnText, { color: colors.ink }]}>Trocar de conta</Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.outBtn, styles.outBtnDanger, { borderColor: colors.red }]}
+            style={[styles.outBtn, styles.outBtnDanger, { borderColor: colors.hairline }]}
             onPress={onOpenLogoutSheet}
             accessibilityRole="button"
             accessibilityLabel="Encerrar sessão"

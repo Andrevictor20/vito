@@ -1,11 +1,12 @@
 import React from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
-import { ProtoUiIcon } from '../../icons/ProtoUiIcons';
+import { Linking, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { MascotVectorRig } from '../../components/mascot/MascotVectorRig';
+import { ProtoUiIcon, type ProtoUiIconName } from '../../icons/ProtoUiIcons';
 import { VitoSwipeRow } from '../../components/ui';
 import { useTheme } from '../../context/ThemeContext';
 import { hapticFeedback } from '../../theme/motion';
 import type { PlansItem } from '../../services/plansApi';
-import { formatDayBadge, formatHourRange, getPlanItemVisual } from './plansHelpers';
+import { extractMeetingInfo, formatDayBadge, formatHourRange, getPlanItemVisual } from './plansHelpers';
 import { plansStyles as styles } from './PlansTab.styles';
 
 interface StaleTaskCardProps {
@@ -48,6 +49,81 @@ const ItemTag: React.FC<{ label: string; color: string }> = ({ label, color }) =
   </View>
 );
 
+export type TodayCategoryFilter = 'all' | 'event' | 'task' | 'reminder';
+
+interface TodayFilterBarProps {
+  value: TodayCategoryFilter;
+  onChange: (next: TodayCategoryFilter) => void;
+  counts: { all: number; event: number; task: number; reminder: number };
+}
+
+export const TodayFilterBar: React.FC<TodayFilterBarProps> = ({ value, onChange, counts }) => {
+  const { colors } = useTheme();
+  const chips: Array<{ key: TodayCategoryFilter; label: string; count: number; dot?: string }> = [
+    { key: 'all', label: 'Tudo', count: counts.all },
+    { key: 'event', label: 'Eventos', count: counts.event, dot: colors.blue },
+    { key: 'task', label: 'Tarefas', count: counts.task, dot: colors.acc },
+    { key: 'reminder', label: 'Lembretes', count: counts.reminder, dot: colors.teal },
+  ];
+
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.filterRow}
+    >
+      {chips.map((c) => {
+        if (c.key !== 'all' && c.count === 0) return null;
+        const active = value === c.key;
+        return (
+          <TouchableOpacity
+            key={c.key}
+            activeOpacity={0.75}
+            onPress={() => {
+              hapticFeedback.selection();
+              onChange(c.key);
+            }}
+            style={[
+              styles.filterChip,
+              {
+                backgroundColor: active ? colors.primary : colors.surfaceContainer,
+                borderColor: active ? colors.primary : colors.hairline,
+              },
+            ]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
+          >
+            {c.dot && !active ? <View style={[styles.statusDot, { backgroundColor: c.dot }]} /> : null}
+            <Text style={[styles.filterChipText, { color: active ? colors.onPrimary : colors.muted }]}>
+              {c.label} · {c.count}
+            </Text>
+          </TouchableOpacity>
+        );
+      })}
+    </ScrollView>
+  );
+};
+
+interface TodayGroupHeaderProps {
+  icon: ProtoUiIconName;
+  label: string;
+  count: number;
+  color: string;
+}
+
+export const TodayGroupHeader: React.FC<TodayGroupHeaderProps> = ({ icon, label, count, color }) => {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.groupHeaderRow}>
+      <View style={styles.groupHeaderLeft}>
+        <ProtoUiIcon name={icon} size={14} color={color} />
+        <Text style={[styles.groupHeaderText, { color: colors.muted }]}>{label}</Text>
+      </View>
+      <Text style={[styles.groupHeaderText, { color: colors.muted }]}>{count}</Text>
+    </View>
+  );
+};
+
 interface TodayItemCardProps {
   item: PlansItem;
   onSelect: (item: PlansItem) => void;
@@ -56,6 +132,7 @@ interface TodayItemCardProps {
   selectionMode?: boolean;
   selected?: boolean;
   onToggleSelect?: (id: string) => void;
+  showDivider?: boolean;
 }
 
 export const TodayItemCard: React.FC<TodayItemCardProps> = ({
@@ -66,10 +143,14 @@ export const TodayItemCard: React.FC<TodayItemCardProps> = ({
   selectionMode = false,
   selected = false,
   onToggleSelect,
+  showDivider = false,
 }) => {
   const { colors } = useTheme();
   const vis = getPlanItemVisual(it, colors);
   const isDone = it.status === 'completed' || it.status === 'done';
+  const isRoutine = it.id.startsWith('trig_');
+  const meetingInfo = extractMeetingInfo(it.subtitle);
+  const dividerStyle = showDivider ? [styles.rowDivider, { borderBottomColor: colors.hairline }] : undefined;
 
   const handlePress = () => {
     if (selectionMode && onToggleSelect) {
@@ -81,8 +162,8 @@ export const TodayItemCard: React.FC<TodayItemCardProps> = ({
 
   if (it.kind === 'holiday') {
     return (
-      <View style={[styles.holidayBar, { backgroundColor: colors.bg, borderBottomColor: colors.hairline }]}>
-        <ProtoUiIcon name="event" size={16} color={colors.muted} />
+      <View style={[styles.holidayBar, { backgroundColor: colors.bg }, dividerStyle]}>
+        <ProtoUiIcon name="event" size={16} color={colors.orange} />
         <Text style={[styles.holidayText, { color: colors.ink, flex: 1 }]}>{it.title}</Text>
         <ItemTag label={vis.tag} color={vis.accent} />
       </View>
@@ -92,12 +173,13 @@ export const TodayItemCard: React.FC<TodayItemCardProps> = ({
   if (it.kind === 'event') {
     return (
       <VitoSwipeRow
+        flat
         disabled={selectionMode}
         onDefer={onDefer ? () => onDefer(it) : undefined}
         deferLabel="Adiar"
       >
         <TouchableOpacity
-          style={[styles.eventRow, { backgroundColor: colors.bg, borderBottomColor: colors.hairline }]}
+          style={[styles.eventRow, { backgroundColor: colors.bg }, dividerStyle]}
           activeOpacity={0.75}
           onPress={handlePress}
         >
@@ -111,10 +193,25 @@ export const TodayItemCard: React.FC<TodayItemCardProps> = ({
               </Text>
               <ItemTag label={vis.tag} color={vis.accent} />
             </View>
-            {!!it.subtitle && (
-              <Text style={[styles.itemSub, { color: colors.muted }]} numberOfLines={1}>
-                {it.subtitle}
-              </Text>
+            {!!meetingInfo.displaySubtitle && (
+              <TouchableOpacity
+                disabled={!meetingInfo.meetingUrl}
+                onPress={() => meetingInfo.meetingUrl && void Linking.openURL(meetingInfo.meetingUrl)}
+                style={styles.meetRow}
+              >
+                {meetingInfo.meetingUrl ? (
+                  <ProtoUiIcon name="videocam" size={13} color={colors.blue} />
+                ) : null}
+                <Text
+                  style={[
+                    styles.itemSub,
+                    { color: meetingInfo.meetingUrl ? colors.blue : colors.muted, marginTop: 0 },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {meetingInfo.displaySubtitle}
+                </Text>
+              </TouchableOpacity>
             )}
           </View>
         </TouchableOpacity>
@@ -123,77 +220,148 @@ export const TodayItemCard: React.FC<TodayItemCardProps> = ({
   }
 
   const checked = selectionMode ? selected : isDone;
+  const fallbackSub =
+    it.kind === 'reminder'
+      ? it.subtitle || 'Lembrete programado'
+      : it.subtitle || (it.is_overdue ? 'Pendente de data anterior' : 'Sem horário definido');
 
   return (
     <VitoSwipeRow
-      disabled={selectionMode}
-      onComplete={() => onComplete(it)}
-      onDefer={onDefer ? () => onDefer(it) : undefined}
+      flat
+      disabled={selectionMode || isRoutine}
+      onComplete={isRoutine ? undefined : () => onComplete(it)}
+      onDefer={!isRoutine && onDefer ? () => onDefer(it) : undefined}
       completeLabel="Concluir"
       deferLabel="Adiar"
     >
       <TouchableOpacity
         activeOpacity={0.75}
         onPress={handlePress}
-        style={[styles.taskCard, { backgroundColor: colors.bg, borderBottomColor: colors.hairline }]}
+        style={[styles.taskCard, { backgroundColor: colors.bg }, dividerStyle]}
       >
-        <TouchableOpacity
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          onPress={() => (selectionMode && onToggleSelect ? onToggleSelect(it.id) : onComplete(it))}
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked }}
-          accessibilityLabel={
-            selectionMode ? 'Selecionar item' : isDone ? 'Reabrir tarefa' : 'Concluir tarefa'
-          }
-        >
-          <View
+        {isRoutine && !selectionMode ? (
+          <View style={[styles.reminderIconTile, { backgroundColor: vis.tileBg }]}>
+            <ProtoUiIcon name="notifications-active" size={17} color={vis.accent} />
+          </View>
+        ) : (
+          <TouchableOpacity
+            style={styles.checkHitTarget}
+            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+            onPress={() => (selectionMode && onToggleSelect ? onToggleSelect(it.id) : onComplete(it))}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked }}
+            accessibilityLabel={
+              selectionMode ? 'Selecionar item' : isDone ? 'Reabrir tarefa' : 'Concluir tarefa'
+            }
+          >
+            <View
+              style={[
+                styles.checkSquare,
+                {
+                  borderColor: checked ? colors.acc : colors.outline,
+                  backgroundColor: checked ? colors.acc : 'transparent',
+                },
+              ]}
+            >
+              {checked && <ProtoUiIcon name="check" size={13} color="#ffffff" />}
+            </View>
+          </TouchableOpacity>
+        )}
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text
             style={[
-              styles.checkSquare,
+              styles.itemTitle,
               {
-                borderColor: checked ? colors.acc : colors.muted,
-                backgroundColor: checked ? colors.acc : 'transparent',
+                color: isDone ? colors.muted : colors.ink,
+                textDecorationLine: isDone ? 'line-through' : 'none',
               },
             ]}
+            numberOfLines={1}
           >
-            {checked && <ProtoUiIcon name="check" size={12} color="#ffffff" />}
-          </View>
-        </TouchableOpacity>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={[styles.itemTitle, { color: colors.ink }]} numberOfLines={1}>
             {it.title}
           </Text>
-          {!!it.subtitle && (
+          {!!fallbackSub && (
             <Text style={[styles.itemSub, { color: colors.muted }]} numberOfLines={1}>
-              {it.subtitle}
+              {fallbackSub}
             </Text>
           )}
         </View>
-        <ItemTag label={vis.tag} color={vis.accent} />
+        <ItemTag label={isRoutine ? 'Rotina' : vis.tag} color={vis.accent} />
       </TouchableOpacity>
     </VitoSwipeRow>
+  );
+};
+
+export const PlansEmptyDayCard: React.FC<{ onCreate: () => void }> = ({ onCreate }) => {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.emptyStateBox}>
+      <View style={[styles.emptyStateTile, { backgroundColor: colors.surfaceContainerHigh }]}>
+        <ProtoUiIcon name="calendar-today" size={26} color={colors.muted} />
+      </View>
+      <Text style={[styles.emptyStateTitle, { color: colors.ink }]}>Nada em Planos hoje</Text>
+      <Text style={[styles.emptyStateSub, { color: colors.muted }]}>
+        Crie um item ou peça ao Vito — ele lembra na hora certa.
+      </Text>
+      <TouchableOpacity
+        activeOpacity={0.8}
+        onPress={() => {
+          hapticFeedback.selection();
+          onCreate();
+        }}
+        style={[styles.emptyStateBtn, { backgroundColor: colors.surfaceContainerHigh }]}
+        accessibilityRole="button"
+      >
+        <Text style={[styles.emptyStateBtnText, { color: colors.ink }]}>Criar item</Text>
+      </TouchableOpacity>
+    </View>
+  );
+};
+
+export const AllDoneSleepNote: React.FC = () => {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.sleepNote}>
+      <MascotVectorRig state="sleeping" size={48} animated />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={[styles.sleepTitle, { color: colors.ink }]}>Tudo feito por hoje.</Text>
+        <Text style={[styles.sleepSub, { color: colors.muted }]}>
+          Sem pendência, o Vito dorme até a próxima.
+        </Text>
+      </View>
+    </View>
   );
 };
 
 interface UpNextItemCardProps {
   item: PlansItem;
   onSelect: (item: PlansItem) => void;
+  showDivider?: boolean;
 }
 
-export const UpNextItemCard: React.FC<UpNextItemCardProps> = ({ item: it, onSelect }) => {
+export const UpNextItemCard: React.FC<UpNextItemCardProps> = ({
+  item: it,
+  onSelect,
+  showDivider = false,
+}) => {
   const { colors } = useTheme();
   const badge = formatDayBadge(it.start_at || it.due_date);
   const vis = getPlanItemVisual(it, colors);
-  const monLabel = badge.mon ? badge.mon.charAt(0) + badge.mon.slice(1).toLowerCase() : '';
+  const meetingInfo = extractMeetingInfo(it.subtitle);
 
   return (
     <TouchableOpacity
       activeOpacity={0.75}
       onPress={() => onSelect(it)}
-      style={[styles.nextCard, { backgroundColor: colors.bg, borderBottomColor: colors.hairline }]}
+      style={[
+        styles.nextCard,
+        { backgroundColor: colors.bg },
+        showDivider && [styles.rowDivider, { borderBottomColor: colors.hairline }],
+      ]}
     >
-      <View style={[styles.dayBadge, { backgroundColor: colors.surfaceContainerHighest }]}>
-        <Text style={[styles.badgeDay, { color: colors.ink }]}>{badge.day}</Text>
-        <Text style={[styles.badgeMon, { color: colors.muted }]}>{monLabel}</Text>
+      <View style={[styles.dayBadge, { backgroundColor: vis.tileBg }]}>
+        <Text style={[styles.badgeDay, { color: vis.accent }]}>{badge.day}</Text>
+        <Text style={[styles.badgeMon, { color: vis.accent }]}>{badge.mon}</Text>
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={styles.titleTagRow}>
@@ -202,45 +370,14 @@ export const UpNextItemCard: React.FC<UpNextItemCardProps> = ({ item: it, onSele
           </Text>
           <ItemTag label={vis.tag} color={vis.accent} />
         </View>
-        {!!it.subtitle && (
+        {!!meetingInfo.displaySubtitle && (
           <Text style={[styles.itemSub, { color: colors.muted }]} numberOfLines={1}>
-            {it.subtitle}
+            {meetingInfo.displaySubtitle}
           </Text>
         )}
       </View>
       <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
     </TouchableOpacity>
-  );
-};
-
-interface SharedPlansSectionProps {
-  onOpenCollaborations: () => void;
-}
-
-export const SharedPlansSection: React.FC<SharedPlansSectionProps> = ({ onOpenCollaborations }) => {
-  const { colors } = useTheme();
-  return (
-    <>
-      <Text style={[styles.sectionTitle, { color: colors.ink, marginTop: 28 }]}>Planos compartilhados</Text>
-      <TouchableOpacity
-        activeOpacity={0.75}
-        onPress={() => {
-          hapticFeedback.selection();
-          onOpenCollaborations();
-        }}
-        style={[styles.sharedCard, { borderBottomColor: colors.hairline }]}
-        accessibilityRole="button"
-        accessibilityLabel="Abrir Colaborações"
-      >
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={[styles.sharedTitle, { color: colors.ink }]}>Colaborações e agendas</Text>
-          <Text style={[styles.sharedSub, { color: colors.muted }]}>
-            Veja convites, listas e compromissos compartilhados
-          </Text>
-        </View>
-        <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
-      </TouchableOpacity>
-    </>
   );
 };
 
@@ -311,7 +448,7 @@ export const BacklogAccordion: React.FC<BacklogAccordionProps> = ({
                 >
                   {it.title}
                 </Text>
-                <Text style={{ fontSize: 12, fontWeight: '500', color: isDone ? colors.acc : colors.muted }}>
+                <Text style={{ fontFamily: 'Inter_500Medium', fontSize: 12, fontWeight: '500', color: isDone ? colors.acc : colors.muted }}>
                   {isDone ? 'Reabrir' : 'Editar'}
                 </Text>
               </TouchableOpacity>

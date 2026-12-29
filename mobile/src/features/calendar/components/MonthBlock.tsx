@@ -219,7 +219,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
   },
   monthSectionTitle: {
-    fontSize: 18,
+    fontFamily: 'Inter_800ExtraBold', fontSize: 18,
     fontWeight: '800',
     letterSpacing: -0.3,
     marginBottom: tokens.spacing.md,
@@ -254,7 +254,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   dayNumberText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 13,
     letterSpacing: -0.2,
     fontVariant: ['tabular-nums'],
@@ -277,12 +277,12 @@ const styles = StyleSheet.create({
     borderRadius: 2.5,
   },
   dotPlus: {
-    fontSize: 9,
+    fontFamily: 'Inter_700Bold', fontSize: 9,
     fontWeight: '700',
     marginLeft: 1,
   },
   moreBadgeText: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 9,
     fontVariant: ['tabular-nums'],
     alignSelf: 'flex-start',
@@ -296,12 +296,12 @@ const styles = StyleSheet.create({
     paddingVertical: 2.5,
   },
   eventTitle: {
-    fontSize: 9.5,
+    fontFamily: 'Inter_700Bold', fontSize: 9.5,
     fontWeight: '700',
     lineHeight: 12,
   },
   eventTime: {
-    fontSize: 8.5,
+    fontFamily: 'Inter_500Medium', fontSize: 8.5,
     fontWeight: '500',
     marginTop: 1,
   },

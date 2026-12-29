@@ -105,3 +105,48 @@ func TestSyncAlignment_IssuerNormalization_BestCard_And_RecurringMilestone(t *te
 		t.Fatalf("esperava milestone RECURRING_SUBSCRIPTION para Spotify, obteve: %+v", milestones)
 	}
 }
+
+func TestSyncAlignment_GenericMeuPluggyResolvesToInter(t *testing.T) {
+	router, userID, finRepo, _ := setupP1TestEnv(t)
+	ctx := t.Context()
+
+	payload := domain.FinanceSyncPayload{
+		PluggyItemID:    "item-inter-via-meupluggy",
+		ConnectorID:     200,
+		InstitutionName: "MeuPluggy",
+		Status:          domain.ConnectionStatusUpdated,
+		Accounts: []domain.FinanceAccount{
+			{
+				ID:              "acc-inter-checking",
+				PluggyAccountID: "pluggy-inter-chk",
+				InstitutionName: "MeuPluggy",
+				AccountType:     domain.AccountTypeBank,
+				Name:            "Conta Corrente",
+				Balance:         1200,
+			},
+			{
+				ID:              "acc-inter-gold",
+				PluggyAccountID: "pluggy-inter-card",
+				InstitutionName: "Inter",
+				AccountType:     domain.AccountTypeCredit,
+				Name:            "Inter GOLD",
+				Balance:         -1112,
+			},
+		},
+	}
+
+	body, _ := json.Marshal(payload)
+	syncRec := httptest.NewRecorder()
+	router.ServeHTTP(syncRec, withAuth(httptest.NewRequest(http.MethodPost, "/finance/sync", strings.NewReader(string(body))), userID))
+	if syncRec.Code != http.StatusOK {
+		t.Fatalf("POST /finance/sync falhou: %d %s", syncRec.Code, syncRec.Body.String())
+	}
+
+	conn, err := finRepo.GetConnectionByPluggyItemID(ctx, userID, "item-inter-via-meupluggy")
+	if err != nil || conn == nil {
+		t.Fatalf("GetConnectionByPluggyItemID falhou: %v", err)
+	}
+	if conn.InstitutionName != "Inter" {
+		t.Fatalf("esperava connection InstitutionName='Inter', obteve: %q", conn.InstitutionName)
+	}
+}

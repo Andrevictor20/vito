@@ -2,8 +2,15 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { dataSync } from '../../services/dataSync';
 import { api } from '../../services/api';
 import { fetchPlansOverview, type PlansItem, type PlansOverviewResponse } from '../../services/plansApi';
+import {
+  fetchNegotiations,
+  fetchSpaces,
+  type Negotiation,
+  type Space,
+} from '../collaborations/services/collaborationsApi';
 import { hapticFeedback } from '../../theme/motion';
-import { toDateKey } from './plansHelpers';
+import { groupTodayItems, toDateKey } from './plansHelpers';
+import type { TodayCategoryFilter } from './PlansSectionCards';
 import type { PlanFormKind, PlanItemFormValues } from './PlanItemFormSheet';
 
 export function usePlansTab() {
@@ -22,6 +29,22 @@ export function usePlansTab() {
   const [backlogOpen, setBacklogOpen] = useState(false);
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [categoryFilter, setCategoryFilter] = useState<TodayCategoryFilter>('all');
+  const [spaces, setSpaces] = useState<Space[]>([]);
+  const [negotiations, setNegotiations] = useState<Negotiation[]>([]);
+  const [collabOpen, setCollabOpen] = useState(false);
+  const [collabSpaceId, setCollabSpaceId] = useState<string | null>(null);
+  const [collabOpenCreate, setCollabOpenCreate] = useState(false);
+
+  const loadSharedPlans = useCallback(async () => {
+    try {
+      const [sp, neg] = await Promise.all([fetchSpaces(), fetchNegotiations()]);
+      setSpaces((sp || []).filter((s) => s.kind !== 'custom_artifact'));
+      setNegotiations(neg);
+    } catch {
+      // Silencioso para não bloquear Planos se offline/sem sessão.
+    }
+  }, []);
 
   const loadOverview = useCallback(async (dateKey: string) => {
     try {
@@ -39,20 +62,38 @@ export function usePlansTab() {
   }, [loadOverview, selectedDate]);
 
   useEffect(() => {
+    void loadSharedPlans();
+  }, [loadSharedPlans]);
+
+  useEffect(() => {
     const unsub1 = dataSync.subscribe('refresh_events', () => void loadOverview(selectedDate));
     const unsub2 = dataSync.subscribe('refresh_todos', () => void loadOverview(selectedDate));
+    const unsub3 = dataSync.subscribe('refresh_collaborations', () => void loadSharedPlans());
     return () => {
       unsub1();
       unsub2();
+      unsub3();
     };
-  }, [loadOverview, selectedDate]);
+  }, [loadOverview, loadSharedPlans, selectedDate]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     hapticFeedback.light();
-    await loadOverview(selectedDate);
+    await Promise.all([loadOverview(selectedDate), loadSharedPlans()]);
     setRefreshing(false);
-  }, [loadOverview, selectedDate]);
+  }, [loadOverview, loadSharedPlans, selectedDate]);
+
+  const openCollaborations = useCallback((initialSpaceId?: string, openCreate = false) => {
+    setCollabSpaceId(initialSpaceId ?? null);
+    setCollabOpenCreate(openCreate);
+    setCollabOpen(true);
+  }, []);
+
+  const closeCollaborations = useCallback(() => {
+    setCollabOpen(false);
+    void loadSharedPlans();
+    void loadOverview(selectedDate);
+  }, [loadOverview, loadSharedPlans, selectedDate]);
 
   const handleTaskAction = useCallback(
     async (task: PlansItem, action: 'complete' | 'reschedule' | 'archive') => {
@@ -106,10 +147,19 @@ export function usePlansTab() {
 
   const rescheduleTomorrow = useCallback(
     async (it: PlansItem) => {
-      const tmr = new Date();
-      tmr.setDate(tmr.getDate() + 1);
-      await api.updateTodo(it.id, { due_date: tmr.toISOString() });
-      dataSync.notify('refresh_todos');
+      if (it.kind === 'event' && it.start_at) {
+        const st = new Date(it.start_at);
+        const en = it.end_at ? new Date(it.end_at) : new Date(st.getTime() + 60 * 60 * 1000);
+        st.setDate(st.getDate() + 1);
+        en.setDate(en.getDate() + 1);
+        await api.updateEvent(it.id, { start_at: st.toISOString(), end_at: en.toISOString() });
+        dataSync.notify('refresh_events');
+      } else {
+        const tmr = new Date();
+        tmr.setDate(tmr.getDate() + 1);
+        await api.updateTodo(it.id, { due_date: tmr.toISOString() });
+        dataSync.notify('refresh_todos');
+      }
       await loadOverview(selectedDate);
     },
     [loadOverview, selectedDate]
@@ -194,6 +244,7 @@ export function usePlansTab() {
         await api.createTodo({
           title: values.title,
           due_date: values.dateISO,
+          remind_at: values.kind === 'reminder' ? values.dateISO : undefined,
           priority: values.priority,
         });
         dataSync.notify('refresh_todos');
@@ -260,6 +311,20 @@ export function usePlansTab() {
   );
 
   const todayItems = useMemo(() => filterItems(overview?.today), [filterItems, overview?.today]);
+  const groupedToday = useMemo(() => groupTodayItems(todayItems), [todayItems]);
+  const categoryCounts = useMemo(
+    () => ({
+      all: todayItems.length,
+      event: groupedToday.events.length + groupedToday.holidays.length,
+      task: groupedToday.tasks.length,
+      reminder: groupedToday.reminders.length,
+    }),
+    [todayItems.length, groupedToday]
+  );
+  const allActionableDone = useMemo(() => {
+    const actionable = todayItems.filter((it) => it.kind === 'task' || (it.kind === 'reminder' && !it.id.startsWith('trig_')));
+    return actionable.length > 0 && actionable.every((it) => it.status === 'completed' || it.status === 'done');
+  }, [todayItems]);
   const upNextItems = useMemo(() => filterItems(overview?.up_next), [filterItems, overview?.up_next]);
   const backlogItems = useMemo(
     () => filterItems(overview?.backlog_and_done),
@@ -297,6 +362,19 @@ export function usePlansTab() {
     toggleSelectId,
     clearSelection,
     bulkAction,
+    categoryFilter,
+    setCategoryFilter,
+    groupedToday,
+    categoryCounts,
+    allActionableDone,
+    spaces,
+    negotiations,
+    collabOpen,
+    collabSpaceId,
+    collabOpenCreate,
+    openCollaborations,
+    closeCollaborations,
+    reloadSharedPlans: loadSharedPlans,
     onRefresh,
     handleTaskAction,
     toggleTodoDone,

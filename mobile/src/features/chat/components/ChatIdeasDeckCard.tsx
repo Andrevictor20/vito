@@ -253,7 +253,7 @@ const cardStyles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   tagText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 11.5,
   },
   zcMiddle: {
@@ -263,14 +263,14 @@ const cardStyles = StyleSheet.create({
     gap: 4,
   },
   zcTitle: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 18.5,
     fontWeight: '600',
     lineHeight: 22.5,
     letterSpacing: -0.35,
   },
   zcSubtitle: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 13,
     lineHeight: 17.5,
   },
@@ -287,7 +287,7 @@ const cardStyles = StyleSheet.create({
     gap: 6,
   },
   useButtonText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 13.5,
     fontWeight: '500',
   },

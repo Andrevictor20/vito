@@ -16,10 +16,10 @@ func normalizeShortIssuer(raw string) string {
 	if s == "" || l == "meu pluggy" || l == "meupluggy" || l == "pluggy" {
 		return ""
 	}
-	if strings.Contains(l, "nu pagamentos") || strings.Contains(l, "nubank") {
+	if strings.Contains(l, "nu pagamentos") || strings.Contains(l, "nubank") || l == "nu" {
 		return "Nubank"
 	}
-	if strings.Contains(l, "banco inter") || l == "inter" {
+	if strings.Contains(l, "banco inter") || l == "inter" || strings.HasPrefix(l, "inter ") || strings.Contains(l, " inter") {
 		return "Inter"
 	}
 	return s

@@ -80,7 +80,7 @@ export const FinanceTaxSubView: React.FC<FinanceTaxSubViewProps> = ({
               }}
               onPress={() => setYear(y)}
             >
-              <Text style={{ fontSize: 12.5, fontWeight: '600', color: active ? colors.bg : colors.ink }}>
+              <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 12.5, fontWeight: '600', color: active ? colors.bg : colors.ink }}>
                 IRPF {y}
               </Text>
             </TouchableOpacity>
@@ -137,7 +137,7 @@ export const FinanceTaxSubView: React.FC<FinanceTaxSubViewProps> = ({
         style={{ height: 42, borderRadius: 21, borderWidth: 1.5, borderColor: colors.ink, alignItems: 'center', justifyContent: 'center', marginTop: 10 }}
         onPress={() => void handleExportZip()}
       >
-        <Text style={{ fontSize: 14, fontWeight: '600', color: colors.ink }}>Exportar ZIP + CSV ({year})</Text>
+        <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 14, fontWeight: '600', color: colors.ink }}>Exportar ZIP + CSV ({year})</Text>
       </TouchableOpacity>
       {!!exportMsg && (
         <Text style={[styles.rowMeta, { color: colors.muted, marginTop: 8, textAlign: 'center' }]}>{exportMsg}</Text>

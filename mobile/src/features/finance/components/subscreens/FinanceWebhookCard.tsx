@@ -371,5 +371,5 @@ const localStyles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
   },
-  smallBtnText: { fontFamily: 'Geist_500Medium', fontSize: 12.5 },
+  smallBtnText: { fontFamily: 'Inter_500Medium', fontSize: 12.5 },
 });

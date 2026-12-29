@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Alert,
   RefreshControl,
   SafeAreaView,
   ScrollView,
@@ -9,7 +8,6 @@ import {
   View,
 } from 'react-native';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
-import * as Updates from 'expo-updates';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../../context/AuthContext';
@@ -39,13 +37,11 @@ import {
 } from '../services/profileAvatarStorage';
 import { navigateToScreen } from '../../../navigation/screensNav';
 import { ProfileUserCard } from '../components/ProfileUserCard';
-import { ProfileSystemSection } from '../components/sections/ProfileSystemSection';
 import { ProfileAccountSection } from '../components/sections/ProfileAccountSection';
 import { PhoneEditModal } from '../components/PhoneEditModal';
 import { ProfileEditSheet } from '../components/ProfileEditSheet';
 import { ConnectedDevicesModal } from '../components/ConnectedDevicesModal';
 import { ProfileLogoutSheet } from '../components/ProfileLogoutSheet';
-import { ProfileThemeRow } from '../components/ProfileThemeRow';
 import { profileStyles as styles } from './ProfileScreen.styles';
 import appJson from '../../../../app.json';
 
@@ -92,7 +88,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
     initialProf?.planLabel || 'Plano gratuito · 7 dias grátis'
   );
   const [planCta, setPlanCta] = useState(initialProf?.planCta || 'Assinar');
-  const [checking, setChecking] = useState(false);
   const [avatarOverride, setAvatarOverride] = useState<{ customUri: string | null; hideGoogle: boolean }>({
     customUri: null,
     hideGoogle: false,
@@ -163,27 +158,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
     }, [loadStatuses])
   );
 
-  const handleCheckUpdate = async () => {
-    setChecking(true);
-    try {
-      if (!Updates.isEnabled) {
-        Alert.alert('Atualizações OTA', 'Ativo apenas em builds standalone.');
-        return;
-      }
-      const res = await Updates.checkForUpdateAsync();
-      if (res.isAvailable) {
-        await Updates.fetchUpdateAsync();
-        await Updates.reloadAsync();
-      } else {
-        Alert.alert('Aplicativo Atualizado', 'Você já está na versão mais recente.');
-      }
-    } catch {
-      Alert.alert('Atualizações', 'Não foi possível verificar atualizações agora.');
-    } finally {
-      setChecking(false);
-    }
-  };
-
   const name = user?.name?.trim() || 'Usuário';
   const email = user?.email?.trim() || 'Sem e-mail cadastrado';
   const googleAvatarUrl =
@@ -250,7 +224,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         <Text style={[styles.lbl, { color: colors.muted }]}>Conta e autonomia</Text>
         <View style={styles.lst}>
           <TouchableOpacity style={styles.li} onPress={() => navigateToScreen('behavior')} activeOpacity={0.7}>
-            <View style={styles.liIconSlot}><ProtoUiIcon name="tune" size={19} color={colors.muted} /></View>
+            <View style={styles.liIconSlot}><ProtoUiIcon name="tune" size={22} color={colors.muted} /></View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.liTitle, { color: colors.ink }]}>Autonomia e comportamento</Text>
               <Text style={[styles.liMeta, { color: colors.muted }]}>{autonomyLabel}</Text>
@@ -260,23 +234,14 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 
           <View style={[styles.divider, { backgroundColor: colors.hairline }]} />
 
-          <TouchableOpacity style={styles.li} onPress={() => Alert.alert('Meu link', 'Quem pode negociar com o seu Vito.')} activeOpacity={0.7}>
-            <View style={styles.liIconSlot}><ProtoUiIcon name="link" size={19} color={colors.muted} /></View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.liTitle, { color: colors.ink }]}>Meu link</Text>
-              <Text style={[styles.liMeta, { color: colors.muted }]}>Quem pode negociar com o seu Vito</Text>
-            </View>
-            <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
-          </TouchableOpacity>
-
-          <View style={[styles.divider, { backgroundColor: colors.hairline }]} />
-
           <TouchableOpacity style={styles.li} onPress={() => setDevicesVisible(true)} activeOpacity={0.7}>
-            <View style={styles.liIconSlot}><ProtoUiIcon name="devices" size={19} color={colors.muted} /></View>
+            <View style={styles.liIconSlot}><ProtoUiIcon name="devices" size={22} color={colors.muted} /></View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.liTitle, { color: colors.ink }]}>Dispositivos</Text>
               <Text style={[styles.liMeta, { color: colors.muted }]}>
-                {sessionsCount !== null ? `${sessionsCount} ${sessionsCount === 1 ? 'ativo' : 'ativos'}` : '1 ativo'}
+                {sessionsCount !== null
+                  ? `${sessionsCount} aparelho(s) conectado(s)`
+                  : '1 aparelho conectado'}
               </Text>
             </View>
             <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
@@ -285,7 +250,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           <View style={[styles.divider, { backgroundColor: colors.hairline }]} />
 
           <TouchableOpacity style={styles.li} onPress={() => navigateToScreen('integrations')} activeOpacity={0.7}>
-            <View style={styles.liIconSlot}><ProtoUiIcon name="extension" size={19} color={colors.muted} /></View>
+            <View style={styles.liIconSlot}><ProtoUiIcon name="extension" size={22} color={colors.muted} /></View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.liTitle, { color: colors.ink }]}>Conexões</Text>
               <Text style={[styles.liMeta, { color: colors.muted }]}>
@@ -306,12 +271,12 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         <View style={styles.lst}>
           <TouchableOpacity style={styles.li} onPress={() => navigateToScreen('memory', { from: 'profile' })} activeOpacity={0.7}>
             <View style={styles.liIconSlot}>
-              <ProtoUiIcon name="psychology" size={19} color={colors.muted} />
+              <ProtoUiIcon name="psychology" size={22} color={colors.muted} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.liTitle, { color: colors.ink }]}>Memória do Vito</Text>
               <Text style={[styles.liMeta, { color: colors.muted }]}>
-                {memorySummary ? `${memorySummary} · Ver e editar` : 'Ver e editar'}
+                {memorySummary ? `${memorySummary} · ver e editar` : 'Temas, episódios e fatos · ver e editar'}
               </Text>
             </View>
             <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
@@ -321,10 +286,10 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 
           <TouchableOpacity style={styles.li} onPress={() => navigateToScreen('voiceSettings')} activeOpacity={0.7}>
             <View style={styles.liIconSlot}>
-              <ProtoUiIcon name="record-voice-over" size={19} color={colors.muted} />
+              <ProtoUiIcon name="record-voice-over" size={22} color={colors.muted} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.liTitle, { color: colors.ink }]}>Voz e Ativação</Text>
+              <Text style={[styles.liTitle, { color: colors.ink }]}>Voz e ativação</Text>
               <Text style={[styles.liMeta, { color: colors.muted }]}>{voiceLabel}</Text>
             </View>
             <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
@@ -334,30 +299,20 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 
           <TouchableOpacity style={styles.li} onPress={() => setMascotStudioVisible(true)} activeOpacity={0.7}>
             <View style={styles.liIconSlot}>
-              <ProtoUiIcon name="palette" size={19} color={colors.muted} />
+              <ProtoUiIcon name="palette" size={22} color={colors.muted} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.liTitle, { color: colors.ink }]}>Aparência do Vito</Text>
+              <Text style={[styles.liTitle, { color: colors.ink }]}>Aparência</Text>
               <Text style={[styles.liMeta, { color: colors.muted }]}>
-                Personalizar cores e estilo do mascote
+                Tema e personalização do mascote
               </Text>
             </View>
             <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
           </TouchableOpacity>
-
-          <View style={[styles.divider, { backgroundColor: colors.hairline }]} />
-
-          <ProfileThemeRow />
         </View>
       </StaggerItem>
 
-      {/* Sistema */}
-      <ProfileSystemSection
-        checking={checking}
-        onCheckUpdate={handleCheckUpdate}
-      />
-
-      {/* Conta e configurações -> #s-store & Rodapé */}
+      {/* Privacidade e ajuda -> #s-store & Rodapé */}
       <ProfileAccountSection
         appVersion={appVersion}
         onLogout={logout}
@@ -418,8 +373,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           <ProtoUiIcon name="arrow-back" size={20} color={colors.ink} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.sbarTitle, { color: colors.ink }]}>Perfil</Text>
-          <Text style={[styles.sbarSub, { color: colors.muted }]}>Conta, autonomia e integrações</Text>
+          <Text style={[styles.sbarTitle, { color: colors.ink }]}>Você</Text>
+          <Text style={[styles.sbarSub, { color: colors.muted }]}>Conta, conexões e o seu Vito</Text>
         </View>
       </View>
       {body}

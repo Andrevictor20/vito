@@ -125,12 +125,12 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   selectedDayTitle: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: tokens.typography.size.titleMedium,
     fontWeight: '500',
   },
   selectedDayMeta: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: tokens.typography.size.bodySmall,
     marginTop: 2,
   },
@@ -144,7 +144,7 @@ const styles = StyleSheet.create({
     borderWidth: 0,
   },
   viewInAgendaText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 12.5,
     fontWeight: '500',
   },
@@ -167,12 +167,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   emptyTitle: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: tokens.typography.size.titleSmall,
     fontWeight: '500',
   },
   emptySub: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: tokens.typography.size.bodySmall,
     marginTop: 2,
   },
@@ -186,7 +186,7 @@ const styles = StyleSheet.create({
     borderWidth: 0,
   },
   quickAddText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 12.5,
     fontWeight: '500',
   },

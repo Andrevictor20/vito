@@ -234,7 +234,7 @@ const styles = StyleSheet.create({
   },
   infoBannerText: {
     flex: 1,
-    fontSize: 12,
+    fontFamily: 'Inter_400Regular', fontSize: 12,
     lineHeight: 16,
   },
   card: {
@@ -262,11 +262,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   cardTitle: {
-    fontSize: 15,
+    fontFamily: 'Inter_700Bold', fontSize: 15,
     fontWeight: '700',
   },
   cardSub: {
-    fontSize: 12,
+    fontFamily: 'Inter_400Regular', fontSize: 12,
     marginTop: 2,
   },
   badgeActive: {
@@ -283,7 +283,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   badgeText: {
-    fontSize: 11,
+    fontFamily: 'Inter_700Bold', fontSize: 11,
     fontWeight: '700',
   },
   connectedActions: {
@@ -291,7 +291,7 @@ const styles = StyleSheet.create({
     paddingTop: 8,
   },
   syncTimeText: {
-    fontSize: 11,
+    fontFamily: 'Inter_400Regular', fontSize: 11,
   },
   actionRow: {
     flexDirection: 'row',
@@ -306,7 +306,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   primaryActionText: {
-    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold', fontSize: 13,
     fontWeight: '600',
   },
   secondaryActionBtn: {
@@ -316,7 +316,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   secondaryActionText: {
-    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold', fontSize: 13,
     fontWeight: '600',
   },
   disconnectedActions: {
@@ -331,7 +331,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   connectBtnText: {
-    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold', fontSize: 13,
     fontWeight: '600',
   },
 });

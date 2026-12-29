@@ -134,9 +134,9 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: 999,
   },
-  leaveText: { fontSize: 12.5, fontWeight: '600' },
+  leaveText: { fontFamily: 'Inter_600SemiBold', fontSize: 12.5, fontWeight: '600' },
   statusBadge: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
-  statusText: { fontSize: 12, fontWeight: '500' },
+  statusText: { fontFamily: 'Inter_500Medium', fontSize: 12, fontWeight: '500' },
   stopsBox: {
     borderRadius: 16,
     paddingHorizontal: 12,
@@ -167,7 +167,7 @@ const styles = StyleSheet.create({
     borderLeftWidth: 1.5,
     borderStyle: 'dotted',
   },
-  stopText: { flex: 1, fontSize: 13, fontWeight: '400' },
+  stopText: { flex: 1, fontFamily: 'Inter_400Regular', fontSize: 13, fontWeight: '400' },
   destText: { fontWeight: '600' },
-  summary: { fontSize: 13, lineHeight: 19, paddingHorizontal: 2 },
+  summary: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 19, paddingHorizontal: 2 },
 });

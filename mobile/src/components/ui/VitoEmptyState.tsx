@@ -55,12 +55,12 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   title: {
-    fontSize: 16,
+    fontFamily: 'Inter_500Medium', fontSize: 16,
     fontWeight: '500',
     textAlign: 'center',
   },
   subtitle: {
-    fontSize: 13.5,
+    fontFamily: 'Inter_400Regular', fontSize: 13.5,
     lineHeight: 19,
     textAlign: 'center',
     maxWidth: 280,
@@ -74,7 +74,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   btnText: {
-    fontSize: 14,
+    fontFamily: 'Inter_600SemiBold', fontSize: 14,
     fontWeight: '600',
   },
 });

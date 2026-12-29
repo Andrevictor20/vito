@@ -128,7 +128,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   vitoActionsTitle: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 13,
     fontWeight: '500',
   },
@@ -138,7 +138,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   vitoActionText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 13.5,
     lineHeight: 19,
   },
@@ -153,7 +153,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   vitoBtnPriText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 12.5,
     fontWeight: '500',
   },
@@ -163,7 +163,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   vitoBtnSecText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 12.5,
     fontWeight: '500',
   },

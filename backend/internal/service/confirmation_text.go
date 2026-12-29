@@ -2,10 +2,41 @@ package service
 
 import "strings"
 
+var politeActionSuffixes = map[string]bool{
+	"":          true,
+	"agora":     true,
+	"por favor": true,
+	"pfv":       true,
+	"já":        true,
+	"ja":        true,
+	"logo":      true,
+	"aqui":      true,
+}
+
+func normalizeConfirmationInput(text string) (lower, clean string) {
+	fields := strings.Fields(strings.ToLower(strings.TrimSpace(text)))
+	lower = strings.Join(fields, " ")
+	clean = strings.TrimRight(lower, ".!?,;: ")
+	return lower, clean
+}
+
+func matchesPhraseExactOrPolite(clean, phrase string) bool {
+	if clean == phrase {
+		return true
+	}
+	if strings.HasPrefix(clean, phrase+" ") {
+		rest := strings.TrimSpace(strings.TrimPrefix(clean, phrase))
+		return politeActionSuffixes[rest]
+	}
+	return false
+}
+
 // IsExplicitSendConfirmationText avalia se o texto em si é uma confirmação expressa (para AgentLoop / Chat / Voz).
 func IsExplicitSendConfirmationText(text string) bool {
-	raw := strings.TrimSpace(text)
-	lower := strings.ToLower(raw)
+	lower, clean := normalizeConfirmationInput(text)
+	if clean == "" || strings.HasSuffix(lower, "?") {
+		return false
+	}
 
 	if strings.HasPrefix(lower, "enviar e-mail para ") ||
 		strings.HasPrefix(lower, "enviar email para ") ||
@@ -20,26 +51,40 @@ func IsExplicitSendConfirmationText(text string) bool {
 		return true
 	}
 
-	explicitPhrases := []string{
+	actionConfirmPhrases := []string{
 		"sim, pode enviar", "sim pode enviar", "pode enviar", "pode mandar",
 		"pode disparar", "sim, pode mandar", "sim pode mandar", "confirmo o envio",
 		"confirmar envio", "confirmar e enviar", "aprovo o envio", "aprovado, envie",
 		"está aprovado, pode mandar", "envie agora", "mande agora", "dispare agora",
 		"envia agora", "manda agora", "pode enviar a mensagem", "pode enviar o e-mail",
 		"pode enviar o email", "pode mandar o email", "pode mandar o e-mail",
-		"pode mandar a mensagem", "sim", "confirmo", "manda ver", "pode ir",
-		"beleza, manda", "sim, confirmo", "sim confirmo",
-		"pode criar", "sim, pode criar", "sim pode criar",
-		"cria o bot", "crie o bot", "pode fazer", "sim, pode fazer", "sim pode fazer",
-		"confirmar", "confirma", "beleza, pode criar", "ok, pode criar", "sim, cria",
+		"pode mandar a mensagem", "pode criar", "sim, pode criar", "sim pode criar",
+		"cria o bot", "crie o bot", "beleza, pode criar", "ok, pode criar", "sim, cria",
 	}
-	for _, phrase := range explicitPhrases {
-		if lower == phrase || strings.HasPrefix(lower, phrase+" ") || strings.HasPrefix(lower, phrase+",") || strings.HasPrefix(lower, phrase+"!") || strings.HasPrefix(lower, phrase+".") {
+	for _, phrase := range actionConfirmPhrases {
+		if matchesPhraseExactOrPolite(clean, phrase) {
+			return true
+		}
+		if strings.HasPrefix(clean, phrase+" ") && len(strings.Fields(clean)) <= 8 && !strings.Contains(clean, " mas ") {
 			return true
 		}
 	}
 
-	if strings.Contains(lower, "agora") &&
+	shortOnlyConfirmPhrases := []string{
+		"sim", "confirmo", "confirmar", "confirma",
+		"manda ver", "pode ir", "beleza, manda",
+		"sim, confirmo", "sim confirmo",
+		"pode fazer", "sim, pode fazer", "sim pode fazer",
+	}
+	for _, phrase := range shortOnlyConfirmPhrases {
+		if matchesPhraseExactOrPolite(clean, phrase) {
+			return true
+		}
+	}
+
+	if !strings.Contains(clean, "não ") && !strings.Contains(clean, "nao ") &&
+		len(strings.Fields(clean)) <= 8 &&
+		strings.Contains(lower, "agora") &&
 		(strings.Contains(lower, "manda") || strings.Contains(lower, "envia") ||
 			strings.Contains(lower, "mande") || strings.Contains(lower, "envie") ||
 			strings.Contains(lower, "dispare")) {
@@ -54,8 +99,10 @@ func IsShortConfirmationReply(text string) bool {
 	if IsExplicitSendConfirmationText(text) {
 		return true
 	}
-	clean := strings.TrimSpace(strings.ToLower(text))
-	clean = strings.TrimRight(clean, ".!? ")
+	lower, clean := normalizeConfirmationInput(text)
+	if clean == "" || strings.HasSuffix(lower, "?") {
+		return false
+	}
 	shortReplies := map[string]bool{
 		"ok": true, "okay": true, "beleza": true, "blz": true,
 		"pode": true, "claro": true, "bora": true, "perfeito": true,
@@ -72,15 +119,38 @@ func IsShortConfirmationReply(text string) bool {
 
 // IsExplicitSendCancellationText avalia se o usuário está cancelando a ação pendente.
 func IsExplicitSendCancellationText(text string) bool {
-	raw := strings.TrimSpace(text)
-	lower := strings.ToLower(raw)
-	cancelPhrases := []string{
-		"não", "nao", "cancela", "cancelar", "cancela o envio", "não envia", "nao envia",
-		"não manda", "nao manda", "deixa pra lá", "deixa pra la", "esquece", "abortar",
-		"cancela isso", "não quero enviar", "nao quero enviar",
+	lower, clean := normalizeConfirmationInput(text)
+	if clean == "" || strings.HasSuffix(lower, "?") {
+		return false
 	}
-	for _, phrase := range cancelPhrases {
-		if lower == phrase || strings.HasPrefix(lower, phrase+" ") || strings.HasPrefix(lower, phrase+",") || strings.HasPrefix(lower, phrase+"!") || strings.HasPrefix(lower, phrase+".") {
+	shortOnlyCancelPhrases := []string{
+		"não", "nao", "não quero", "nao quero",
+		"cancela", "cancelar", "cancele",
+		"esquece", "abortar",
+		"não obrigado", "nao obrigado", "não, obrigado", "nao, obrigado",
+		"não precisa", "nao precisa", "melhor não", "melhor nao",
+		"não confirma", "nao confirma",
+	}
+	for _, phrase := range shortOnlyCancelPhrases {
+		if matchesPhraseExactOrPolite(clean, phrase) {
+			return true
+		}
+	}
+	explicitCancelPhrases := []string{
+		"cancela o envio", "cancela a exclusão", "cancela a exclusao",
+		"cancela isso", "cancela tudo", "cancela essa ação", "cancela essa acao",
+		"não envia", "nao envia", "não manda", "nao manda",
+		"não apaga", "nao apaga", "não exclui", "nao exclui",
+		"não faz", "nao faz", "deixa pra lá", "deixa pra la",
+		"não quero enviar", "nao quero enviar",
+		"não quero apagar", "nao quero apagar",
+		"não quero excluir", "nao quero excluir",
+		"pode cancelar",
+		"não, cancela", "nao, cancela",
+		"não, pode cancelar", "nao, pode cancelar",
+	}
+	for _, phrase := range explicitCancelPhrases {
+		if matchesPhraseExactOrPolite(clean, phrase) {
 			return true
 		}
 	}

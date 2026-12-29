@@ -2,16 +2,17 @@ import React, { useState } from 'react';
 import {
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { VitoOrgControl } from '../../../components/ui/VitoOrgControl';
 import { VitoSheet } from '../../../components/ui/VitoSheet';
+import { VitoSwitch } from '../../../components/ui/VitoSwitch';
 import { useTheme } from '../../../context/ThemeContext';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
-import { tokens, v5Radii } from '../../../theme/tokens';
+import { tokens, v6Radii } from '../../../theme/tokens';
 import type { Space } from '../services/collaborationsApi';
 
 interface CreateCollaborationSheetProps {
@@ -110,27 +111,14 @@ export const CreateCollaborationSheet: React.FC<CreateCollaborationSheetProps> =
   return (
     <VitoSheet visible={visible} onClose={onClose} title="Nova colaboração">
       <View>
+        <Text style={[styles.label, { color: colors.muted }]}>Tipo</Text>
         <View style={styles.kindRow}>
-          {KINDS.map((k) => {
-            const active = kind === k.key;
-            return (
-              <TouchableOpacity
-                key={k.key}
-                onPress={() => setKind(k.key)}
-                style={[
-                  styles.kindPill,
-                  {
-                    backgroundColor: active ? colors.ink : colors.surf,
-                    borderColor: active ? colors.ink : colors.line,
-                  },
-                ]}
-              >
-                <Text style={[styles.kindText, { color: active ? colors.bg : colors.ink }]}>
-                  {k.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
+          <VitoOrgControl
+            variant="segmented"
+            value={kind}
+            onChange={(val) => setKind(val)}
+            options={KINDS.map((k) => ({ key: k.key, label: k.label }))}
+          />
         </View>
 
         <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
@@ -193,55 +181,52 @@ export const CreateCollaborationSheet: React.FC<CreateCollaborationSheetProps> =
                   Participantes podem votar em mais de uma opção
                 </Text>
               </View>
-              <Switch
+              <VitoSwitch
                 value={multiChoice}
                 onValueChange={setMultiChoice}
-                trackColor={{ false: colors.line, true: colors.ink }}
-                thumbColor={colors.bg}
+                accessibilityLabel="Permitir múltipla escolha"
               />
             </View>
           )}
         </ScrollView>
 
-        <TouchableOpacity
-          disabled={!canSubmit}
-          onPress={() => void handleSubmit()}
-          style={[
-            styles.submitBtn,
-            { backgroundColor: canSubmit ? colors.ink : colors.btn },
-          ]}
-        >
-          <Text style={[styles.submitText, { color: canSubmit ? colors.bg : colors.muted }]}>
-            {saving ? 'Criando...' : 'Criar colaboração'}
-          </Text>
-        </TouchableOpacity>
+        <View style={styles.footerActions}>
+          <TouchableOpacity
+            onPress={onClose}
+            style={[styles.cancelBtn, { backgroundColor: colors.surfaceContainer }]}
+          >
+            <Text style={[styles.cancelText, { color: colors.ink }]}>Cancelar</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            disabled={!canSubmit}
+            onPress={() => void handleSubmit()}
+            style={[
+              styles.submitBtn,
+              { backgroundColor: canSubmit ? colors.primary : colors.btn },
+            ]}
+          >
+            <Text style={[styles.submitText, { color: canSubmit ? colors.onPrimary : colors.muted }]}>
+              {saving ? 'Criando...' : 'Criar colaboração'}
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
     </VitoSheet>
   );
 };
 
 const styles = StyleSheet.create({
-  kindRow: { flexDirection: 'row', gap: 8, marginBottom: 14 },
-  kindPill: {
-    flex: 1,
-    paddingVertical: 8,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-  },
-  kindText: { fontFamily: tokens.typography.family.semibold, fontSize: 13 },
+  kindRow: { marginBottom: 14 },
   scroll: { maxHeight: 340 },
   label: {
-    fontFamily: tokens.typography.family.semibold,
-    fontSize: 12,
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
+    fontFamily: tokens.typography.family.medium,
+    fontSize: 13,
     marginBottom: 6,
   },
   input: {
     fontFamily: tokens.typography.family.regular,
     fontSize: 15,
-    borderRadius: v5Radii.md,
+    borderRadius: v6Radii.md,
     borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 14,
     paddingVertical: 11,
@@ -250,8 +235,8 @@ const styles = StyleSheet.create({
   optInput: {
     flex: 1,
     fontFamily: tokens.typography.family.regular,
-    fontSize: 14,
-    borderRadius: v5Radii.md,
+    fontSize: 14.5,
+    borderRadius: v6Radii.md,
     borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -262,24 +247,32 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    borderRadius: v5Radii.md,
+    borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
-    borderStyle: 'dashed',
     paddingVertical: 10,
     marginTop: 2,
     marginBottom: 12,
   },
-  addOptText: { fontFamily: tokens.typography.family.medium, fontSize: 13 },
+  addOptText: { fontFamily: tokens.typography.family.medium, fontSize: 13.5 },
   switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 },
   switchInfo: { flex: 1, paddingRight: 12 },
-  switchTitle: { fontFamily: tokens.typography.family.medium, fontSize: 14 },
+  switchTitle: { fontFamily: tokens.typography.family.semibold, fontSize: 14 },
   switchSub: { fontFamily: tokens.typography.family.regular, fontSize: 12, marginTop: 2 },
-  submitBtn: {
-    marginTop: 14,
+  footerActions: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  cancelBtn: {
+    flex: 1,
     borderRadius: 999,
-    minHeight: 46,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  submitText: { fontFamily: tokens.typography.family.semibold, fontSize: 15 },
+  cancelText: { fontFamily: tokens.typography.family.medium, fontSize: 14 },
+  submitBtn: {
+    flex: 1.4,
+    borderRadius: 999,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  submitText: { fontFamily: tokens.typography.family.semibold, fontSize: 14.5 },
 });

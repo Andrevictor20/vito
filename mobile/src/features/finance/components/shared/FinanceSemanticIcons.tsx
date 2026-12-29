@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { BrandLogo } from '../../../../icons/IconRegistry';
-import { getBankBrand } from '../../utils/bankBrands';
+import { getBankBrand, resolveBankLogoId } from '../../utils/bankBrands';
 import { withHexAlpha } from '../../utils/financeHelpers';
 import {
   detectMerchantKey,
@@ -54,7 +54,7 @@ export function resolveCategoryVisual(
     icon,
   });
 
-  if (/(moradia|casa|aluguel|condom[ií]nio|luz|energia|[aá]gua|internet|iptu|housing|rent)/i.test(c)) {
+  if (/(moradia|casa|aluguel|condom[ií]nio|luz|energia|[aá]gua|internet|iptu|g[aá]s|telecom|celular|housing|rent)/i.test(c)) {
     return pick(pal[0], 'home'); // blue
   }
   if (/(delivery|ifood|rappi|entrega)/i.test(c)) {
@@ -75,7 +75,7 @@ export function resolveCategoryVisual(
   if (/(assinatura|streaming|software|nuvem|servi[cç]o|subscription)/i.test(c)) {
     return pick(pal[4], 'subscriptions'); // orange
   }
-  if (/(compra|vestu[aá]rio|roupa|eletr[oô]nico|shopping|loja|shop)/i.test(c)) {
+  if (/(compra|vestu[aá]rio|roupa|eletr[oô]nico|shopping|parc|loja|shop)/i.test(c)) {
     return pick(pal[7], 'shopping'); // sky blue
   }
   if (/(educa[cç][aã]o|curso|livro|faculdade|escola|education)/i.test(c)) {
@@ -274,7 +274,8 @@ export const TransactionSemanticBadge: React.FC<{
   isDark: boolean;
   index?: number;
   size?: number;
-}> = ({ merchant, category, isCredit = false, isPix = false, isDark, index = 0, size = 38 }) => {
+  rounded?: boolean;
+}> = ({ merchant, category, isCredit = false, isPix = false, isDark, index = 0, size = 38, rounded = false }) => {
   const brand = detectMerchantKey(merchant, isPix && isCredit);
   if (brand) {
     return (
@@ -284,19 +285,25 @@ export const TransactionSemanticBadge: React.FC<{
           {
             width: size,
             height: size,
-            borderRadius: Math.round(size * 0.32),
+            borderRadius: rounded ? Math.round(size / 2) : Math.round(size * 0.32),
             backgroundColor: MERCHANT_BG[brand],
           },
         ]}
       >
-        <MerchantBrandGlyph brand={brand} size={Math.round(size * 0.58)} />
+        <MerchantBrandGlyph brand={brand} size={Math.round(size * 0.6)} />
       </View>
     );
   }
 
+  const bankId = resolveBankLogoId(merchant);
+  if (bankId) {
+    return <FinanceBankBadge institutionName={merchant} size={size} rounded={rounded} />;
+  }
+
+  const hintedCategory = category || merchant;
   return (
     <CategorySemanticBadge
-      category={isCredit ? 'Entrada' : category}
+      category={isCredit ? 'Entrada' : hintedCategory}
       isDark={isDark}
       index={index}
       size={size}
@@ -304,18 +311,7 @@ export const TransactionSemanticBadge: React.FC<{
   );
 };
 
-export function resolveBankLogoId(name?: string): string | null {
-  const n = (name || '').toLowerCase();
-  if (n.includes('nubank') || n.includes('nu ')) return 'Nubank';
-  if (n.includes('itaú') || n.includes('itau')) return 'Itaú';
-  if (n.includes('inter')) return 'Inter';
-  if (n.includes('brasil') || n === 'bb') return 'Banco do Brasil';
-  if (n.includes('bradesco')) return 'Bradesco';
-  if (n.includes('santander')) return 'Santander';
-  if (n.includes('c6')) return 'C6 Bank';
-  if (n.includes('caixa')) return 'Caixa';
-  return null;
-}
+export { resolveBankLogoId };
 
 export const FinanceBankBadge: React.FC<{
   institutionName?: string;
@@ -353,7 +349,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   bankInitials: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 12,
     fontWeight: '700',
   },

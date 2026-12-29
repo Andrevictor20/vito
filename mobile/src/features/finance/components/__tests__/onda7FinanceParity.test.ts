@@ -29,6 +29,6 @@ test('Onda 7 — Finanças usa ProtoDonutChart, BrandLogo e SVGs próprios sem @
   const charts = fs.readFileSync(path.join(MOBILE_SRC, 'features/finance/components/subscreens/FinanceSubScreenCharts.tsx'), 'utf8')
   assert.equal(charts.includes('ProtoDonutChart'), true, 'FinanceSubScreenCharts deve usar ProtoDonutChart')
 
-  const pluggy = fs.readFileSync(path.join(MOBILE_SRC, 'features/finance/screens/PluggyConnectModal.tsx'), 'utf8')
-  assert.equal(pluggy.includes('BrandLogo'), true, 'PluggyConnectModal deve usar BrandLogo para bancos')
+  const banksTab = fs.readFileSync(path.join(MOBILE_SRC, 'features/finance/components/lens/FinanceBanksTab.tsx'), 'utf8')
+  assert.equal(banksTab.includes('FinanceBankBadge'), true, 'FinanceBanksTab deve usar FinanceBankBadge para bancos')
 })

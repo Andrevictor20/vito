@@ -150,12 +150,12 @@ const styles = StyleSheet.create({
     gap: 1,
   },
   eyebrow: {
-    fontSize: 11,
+    fontFamily: 'Inter_600SemiBold', fontSize: 11,
     fontWeight: '600',
     letterSpacing: 0.2,
   },
   title: {
-    fontSize: 15,
+    fontFamily: 'Inter_600SemiBold', fontSize: 15,
     fontWeight: '600',
     letterSpacing: -0.2,
   },
@@ -168,7 +168,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   leaveText: {
-    fontSize: 11.5,
+    fontFamily: 'Inter_600SemiBold', fontSize: 11.5,
     fontWeight: '600',
   },
   stopsBox: {
@@ -204,7 +204,7 @@ const styles = StyleSheet.create({
   },
   stopText: {
     flex: 1,
-    fontSize: 13,
+    fontFamily: 'Inter_400Regular', fontSize: 13,
     fontWeight: '400',
   },
   destText: {

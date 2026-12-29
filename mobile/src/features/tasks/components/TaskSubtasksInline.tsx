@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
   },
   subTitle: {
     flex: 1,
-    fontSize: 13,
+    fontFamily: 'Inter_400Regular', fontSize: 13,
   },
   struck: {
     textDecorationLine: 'line-through',
@@ -141,7 +141,7 @@ const styles = StyleSheet.create({
   },
   subInput: {
     flex: 1,
-    fontSize: 13,
+    fontFamily: 'Inter_400Regular', fontSize: 13,
     paddingVertical: 4,
     paddingHorizontal: 8,
     borderWidth: 1,

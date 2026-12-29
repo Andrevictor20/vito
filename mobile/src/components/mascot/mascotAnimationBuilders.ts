@@ -128,26 +128,31 @@ export function startStateAnimations(
   }
 
   if (state === 'gentleman') {
-    const startDelay = d(repeat ? 540 : 120);
-    const hold = d(repeat ? 600 : 320);
-    const tail = d(repeat ? 500 : 120);
-    startTrack(v.wholeY, [[4, d(540), stdEase, startDelay], [0, d(660), stdEase, hold], [0, tail]], repeat);
-    startTrack(v.wholeRotate, [[2.5, d(540), stdEase, startDelay], [0, d(660), stdEase, hold], [0, tail]], repeat);
-    startTrack(v.eyesX, [[3, d(540), stdEase, startDelay], [0, d(660), stdEase, hold], [0, tail]], repeat);
-    startTrack(v.eyesY, [[4, d(540), stdEase, startDelay], [0, d(660), stdEase, hold], [0, tail]], repeat);
-    startTrack(v.hatX, [[16, d(600), tipEase, startDelay], [0, d(660), stdEase, hold], [0, tail]], repeat);
-    startTrack(v.hatY, [[-25, d(600), tipEase, startDelay], [0, d(660), stdEase, hold], [0, tail]], repeat);
-    startTrack(v.hatRotate, [[21, d(600), tipEase, startDelay], [0, d(660), stdEase, hold], [0, tail]], repeat);
+    const startDelay = d(repeat ? 480 : 120);
+    const hold = d(repeat ? 380 : 240);
+    const tail = d(repeat ? 640 : 140);
+    startTrack(v.wholeY, [[4, d(380), stdEase, startDelay], [0, d(480), stdEase, hold], [0, tail]], repeat);
+    startTrack(v.wholeRotate, [[2.5, d(380), stdEase, startDelay], [0, d(480), stdEase, hold], [0, tail]], repeat);
+    startTrack(v.eyesX, [[2, d(380), stdEase, startDelay], [0, d(480), stdEase, hold], [0, tail]], repeat);
+    startTrack(v.eyesY, [[3, d(380), stdEase, startDelay], [0, d(480), stdEase, hold], [0, tail]], repeat);
+    startTrack(v.hatX, [[12, d(440), tipEase, startDelay], [0, d(520), stdEase, hold], [0, tail]], repeat);
+    startTrack(v.hatY, [[-26, d(440), tipEase, startDelay], [0, d(520), stdEase, hold], [0, tail]], repeat);
+    startTrack(v.hatRotate, [[16, d(440), tipEase, startDelay], [0, d(520), stdEase, hold], [0, tail]], repeat);
+    startTrack(v.eyeLeftScaleY, [
+      [0.08, d(115), blinkEase, startDelay + d(120)],
+      [1, d(135), blinkEase],
+      [1, hold + d(280) + tail],
+    ], repeat);
     startTrack(v.eyeRightScaleY, [
-      [0.08, d(240), stdEase, startDelay],
-      [1, d(240), stdEase, hold],
-      [1, tail],
+      [0.08, d(115), blinkEase, startDelay + d(120)],
+      [1, d(135), blinkEase],
+      [1, hold + d(280) + tail],
     ], repeat);
     startTrack(v.bowtieRotate, [
-      [-7, d(240), stdEase, startDelay],
-      [7, d(240)],
-      [-4, d(240)],
-      [0, d(240)],
+      [-6, d(200), stdEase, startDelay],
+      [6, d(200)],
+      [-3, d(200)],
+      [0, d(200)],
       [0, tail],
     ], repeat);
     return;

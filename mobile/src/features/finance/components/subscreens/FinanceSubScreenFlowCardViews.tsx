@@ -335,7 +335,7 @@ const localStyles = StyleSheet.create({
     fontWeight: '800',
   },
   f3Lbl: {
-    fontSize: 11.5,
+    fontFamily: 'Inter_400Regular', fontSize: 11.5,
     marginTop: 2,
   },
   flowLegendRow: {

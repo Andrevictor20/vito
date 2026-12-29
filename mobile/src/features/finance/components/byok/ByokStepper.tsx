@@ -2,7 +2,7 @@ import React from 'react';
 import { Keyboard, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../../context/ThemeContext';
-import { tokens } from '../../../../theme/tokens';
+import { tabularNumbers } from '../../../../theme/tokens';
 import type { useByokSetup } from '../../hooks/useByokSetup';
 import { isStepUnlocked } from '../../utils/byokFlow';
 import { canValidate, isPluggyUuid, maskClientIdShort } from '../../utils/pluggyKeys';
@@ -69,30 +69,31 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
     : '';
 
   return (
-    <View style={{ gap: 14 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Text style={[styles.heading, { color: colors.ink, marginBottom: 0 }]}>Conectar banco</Text>
-        <Text style={{ fontSize: 12, fontWeight: '700', color: colors.muted }}>{stepNum} de 5</Text>
-      </View>
-
-      <View style={{ flexDirection: 'row', gap: 6 }}>
-        {[1, 2, 3, 4, 5].map((n) => (
-          <View
-            key={n}
-            style={{
-              flex: 1,
-              height: 5,
-              borderRadius: 3,
-              backgroundColor: n <= stepNum ? colors.ink : colors.hairline,
-            }}
-          />
-        ))}
+    <View style={{ gap: 16 }}>
+      <View style={styles.headerBlock}>
+        <Text style={[styles.heading, { color: colors.ink }]}>Conectar banco</Text>
+        <View style={styles.progRow}>
+          <View style={styles.segTrackRow}>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <View
+                key={n}
+                style={[
+                  styles.segBar,
+                  { backgroundColor: n <= stepNum ? colors.ink : colors.line },
+                ]}
+              />
+            ))}
+          </View>
+          <Text style={[styles.stepCounter, tabularNumbers, { color: colors.muted }]}>
+            {`${stepNum} de 5`}
+          </Text>
+        </View>
       </View>
 
       {/* PASSO 1: Client ID */}
       {!showWebhookStep && s.step === '1' && authSubStep === 1 && (
-        <View style={[styles.guideBox, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
-          <Text style={[styles.guideBoxHeading, { color: colors.ink, fontSize: 18 }]}>
+        <View style={[styles.guideBox, { backgroundColor: colors.surfaceContainerLow, borderColor: colors.line }]}>
+          <Text style={[styles.guideBoxHeading, { color: colors.ink }]}>
             1. Copie o Client ID
           </Text>
           <Text style={[styles.vp, { color: colors.muted, marginBottom: 12 }]}>
@@ -135,11 +136,11 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
 
       {/* PASSO 2: Client Secret */}
       {!showWebhookStep && s.step === '1' && authSubStep === 2 && (
-        <View style={[styles.guideBox, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
-          <TouchableOpacity onPress={() => setAuthSubStep(1)} style={{ marginBottom: 6 }}>
-            <Text style={{ fontSize: 13, fontWeight: '600', color: colors.muted }}>← Voltar para Client ID</Text>
+        <View style={[styles.guideBox, { backgroundColor: colors.surfaceContainerLow, borderColor: colors.line }]}>
+          <TouchableOpacity onPress={() => setAuthSubStep(1)} style={{ marginBottom: 8 }}>
+            <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 13.5, fontWeight: '600', color: colors.muted }}>← Voltar para Client ID</Text>
           </TouchableOpacity>
-          <Text style={[styles.guideBoxHeading, { color: colors.ink, fontSize: 18 }]}>
+          <Text style={[styles.guideBoxHeading, { color: colors.ink }]}>
             2. Copie o Client Secret
           </Text>
           <Text style={[styles.vp, { color: colors.muted, marginBottom: 10 }]}>
@@ -190,8 +191,8 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
 
       {/* PASSO 3: Escolher seu banco */}
       {!showWebhookStep && s.step === '2' && (
-        <View style={[styles.guideBox, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
-          <Text style={[styles.guideBoxHeading, { color: colors.ink, fontSize: 18 }]}>
+        <View style={[styles.guideBox, { backgroundColor: colors.surfaceContainerLow, borderColor: colors.line }]}>
+          <Text style={[styles.guideBoxHeading, { color: colors.ink }]}>
             3. Escolha seu banco
           </Text>
           <Text style={[styles.vp, { color: colors.muted, marginBottom: 14 }]}>
@@ -221,7 +222,7 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
             </TouchableOpacity>
           )}
           <TouchableOpacity onPress={() => setShowManualCode((p) => !p)} style={{ marginTop: 12 }}>
-            <Text style={{ fontSize: 12, fontWeight: '600', color: colors.muted, textAlign: 'center' }}>
+            <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 12, fontWeight: '600', color: colors.muted, textAlign: 'center' }}>
               {showManualCode ? 'Ocultar código manual' : 'Colar código manualmente'}
             </Text>
           </TouchableOpacity>
@@ -246,8 +247,8 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
 
       {/* PASSO 4: Finalizar */}
       {!showWebhookStep && s.step === '3' && (
-        <View style={[styles.guideBox, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
-          <Text style={[styles.guideBoxHeading, { color: colors.ink, fontSize: 18 }]}>
+        <View style={[styles.guideBox, { backgroundColor: colors.surfaceContainerLow, borderColor: colors.line }]}>
+          <Text style={[styles.guideBoxHeading, { color: colors.ink }]}>
             4. Importar saldos
           </Text>
           <Text style={[styles.vp, { color: colors.muted, marginBottom: 14 }]}>
@@ -272,11 +273,11 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
 
       {/* PASSO 5: Webhook (opcional) */}
       {showWebhookStep && (
-        <View style={{ gap: 10 }}>
+        <View style={[styles.guideBox, { backgroundColor: colors.surfaceContainerLow, borderColor: colors.line, gap: 10 }]}>
           <TouchableOpacity onPress={() => setShowWebhookStep(false)}>
-            <Text style={{ fontSize: 13, fontWeight: '600', color: colors.muted }}>← Voltar</Text>
+            <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 13.5, fontWeight: '600', color: colors.muted }}>← Voltar</Text>
           </TouchableOpacity>
-          <Text style={[styles.guideBoxHeading, { color: colors.ink, fontSize: 18 }]}>
+          <Text style={[styles.guideBoxHeading, { color: colors.ink }]}>
             5. Atualização em tempo real (opcional)
           </Text>
           <FinanceWebhookCard />
@@ -290,34 +291,35 @@ export const ByokStepper: React.FC<{ setup: Setup }> = ({ setup: s }) => {
           />
         </View>
       )}
-
-      <TouchableOpacity onPress={s.showTutorial} style={styles.tutorialLink} accessibilityRole="button">
-        <Text style={[styles.tutorialLinkText, { color: colors.muted }]}>Ver tutorial</Text>
-      </TouchableOpacity>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
+  headerBlock: { gap: 12, marginTop: 6 },
   heading: {
     fontSize: 28,
-    lineHeight: 33,
-    fontFamily: tokens.typography.family.montserratBold,
+    lineHeight: 34,
+    fontFamily: 'Inter_500Medium',
     letterSpacing: -0.6,
-    marginTop: 18,
   },
-  sub: { fontSize: 15, lineHeight: 22, marginTop: 8, marginBottom: 20 },
-  vp: { fontSize: 14, lineHeight: 21, marginBottom: 8 },
+  progRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  segTrackRow: { flex: 1, flexDirection: 'row', gap: 6 },
+  segBar: { flex: 1, height: 4, borderRadius: 999 },
+  stepCounter: { fontFamily: 'Inter_600SemiBold', fontSize: 12 },
+  sub: { fontFamily: 'Inter_400Regular', fontSize: 15, lineHeight: 22, marginTop: 8, marginBottom: 20 },
+  vp: { fontFamily: 'Inter_400Regular', fontSize: 14.5, lineHeight: 21, marginBottom: 10 },
   guideBox: {
     borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 22,
-    padding: 14,
-    marginBottom: 12,
+    borderRadius: 24,
+    padding: 18,
   },
   guideBoxHeading: {
-    fontSize: 13.5,
-    fontWeight: '700',
-    marginBottom: 12,
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 18,
+    lineHeight: 24,
+    letterSpacing: -0.2,
+    marginBottom: 8,
   },
   guideRow: {
     flexDirection: 'row',
@@ -335,19 +337,19 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   guideNumText: {
-    fontSize: 12,
+    fontFamily: 'Inter_700Bold', fontSize: 12,
     fontWeight: '700',
   },
   guideTextCol: {
     flex: 1,
   },
   guideTitle: {
-    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold', fontSize: 13,
     fontWeight: '600',
     marginBottom: 2,
   },
   guideDesc: {
-    fontSize: 12.5,
+    fontFamily: 'Inter_400Regular', fontSize: 12.5,
     lineHeight: 18,
   },
   cchip: {
@@ -361,7 +363,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderStyle: 'dashed',
   },
-  cchipText: { flex: 1, fontSize: 13, fontWeight: '600' },
+  cchipText: { flex: 1, fontFamily: 'Inter_600SemiBold', fontSize: 13, fontWeight: '600' },
   tutorialLink: { height: 40, alignItems: 'center', justifyContent: 'center', marginTop: 10 },
-  tutorialLinkText: { fontSize: 14, fontWeight: '600' },
+  tutorialLinkText: { fontFamily: 'Inter_600SemiBold', fontSize: 14, fontWeight: '600' },
 });

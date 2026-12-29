@@ -32,7 +32,7 @@ function renderFormattedReasoning(text: string, baseColor: string, boldColor: st
   return parts.map((part, idx) => {
     if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
       return (
-        <Text key={idx} style={{ fontFamily: 'Geist_600SemiBold', color: boldColor }}>
+        <Text key={idx} style={{ fontFamily: 'Inter_600SemiBold', color: boldColor }}>
           {part.slice(2, -2)}
         </Text>
       );
@@ -263,7 +263,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headerText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 13,
     flexShrink: 1,
   },
@@ -287,7 +287,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   reasoningText: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 12.5,
     lineHeight: 18,
     marginBottom: 2,
@@ -310,11 +310,11 @@ const styles = StyleSheet.create({
   },
   stepText: {
     flex: 1,
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 12.5,
     lineHeight: 18,
   },
   stepTextActive: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
   },
 });

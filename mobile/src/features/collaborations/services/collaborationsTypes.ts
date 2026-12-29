@@ -23,3 +23,17 @@ export function formatSummarySubtitle(s: CollabSummary | null): string {
   if (s.pending_invites > 0) parts.push(`${s.pending_invites} ${s.pending_invites === 1 ? 'convite' : 'convites'}`);
   return parts.length > 0 ? parts.join(' · ') : 'Rede, negociações e artefatos';
 }
+
+export function resolveSpaceTitle(
+  sp: Pick<{ title: string; state_json?: string }, 'title' | 'state_json'>,
+): string {
+  try {
+    const parsed = JSON.parse(sp.state_json || '{}') as { title?: unknown };
+    if (typeof parsed.title === 'string' && parsed.title.trim()) {
+      return parsed.title.trim();
+    }
+  } catch {
+    // ignore invalid state_json
+  }
+  return sp.title;
+}

@@ -31,12 +31,12 @@ export const ProfileEditSheet: React.FC<ProfileEditSheetProps> = ({
       visible={visible}
       onClose={onClose}
       title="Editar perfil"
-      subtitle="Seus dados da conta e telefone do WhatsApp."
+      subtitle="Seus dados da conta e telefone do WhatsApp"
     >
       <View style={styles.body}>
         <View style={styles.field}>
           <Text style={[styles.label, { color: colors.muted }]}>Nome</Text>
-          <View style={[styles.inputBox, { borderColor: colors.hairline }]}>
+          <View style={[styles.inputBox, { backgroundColor: colors.surfaceContainerLow, borderColor: colors.hairline }]}>
             <TextInput
               style={[styles.input, { color: colors.ink }]}
               value={name}
@@ -48,7 +48,7 @@ export const ProfileEditSheet: React.FC<ProfileEditSheetProps> = ({
 
         <View style={styles.field}>
           <Text style={[styles.label, { color: colors.muted }]}>E-mail</Text>
-          <View style={[styles.inputBox, { borderColor: colors.hairline }]}>
+          <View style={[styles.inputBox, { backgroundColor: colors.surfaceContainerLow, borderColor: colors.hairline }]}>
             <TextInput
               style={[styles.input, { color: colors.ink }]}
               value={email}
@@ -59,7 +59,7 @@ export const ProfileEditSheet: React.FC<ProfileEditSheetProps> = ({
         </View>
 
         <TouchableOpacity
-          style={[styles.phoneRow, { borderColor: colors.hairline }]}
+          style={[styles.phoneRow, { borderTopColor: colors.hairline }]}
           onPress={() => {
             onClose();
             onEditPhone();
@@ -69,12 +69,12 @@ export const ProfileEditSheet: React.FC<ProfileEditSheetProps> = ({
           accessibilityLabel={hasPhone ? 'Trocar telefone WhatsApp' : 'Confirmar telefone WhatsApp'}
         >
           <View style={styles.phoneIcon}>
-            <ProtoUiIcon name="phone" size={18} color={hasPhone ? colors.acc : colors.muted} />
+            <ProtoUiIcon name="phone" size={20} color={hasPhone ? colors.acc : colors.muted} />
           </View>
           <View style={styles.phoneMeta}>
             <Text style={[styles.phoneTitle, { color: colors.ink }]}>Telefone WhatsApp</Text>
             <Text style={[styles.phoneSub, { color: hasPhone ? colors.acc : colors.muted }]} numberOfLines={1}>
-              {hasPhone ? `${formatPhoneNumber(phone ?? '')} · Trocar` : 'Confirmar número'}
+              {hasPhone ? `${formatPhoneNumber(phone ?? '')} · trocar número` : 'Confirmar número'}
             </Text>
           </View>
           <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
@@ -94,30 +94,30 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   label: {
-    fontFamily: 'Geist_500Medium',
-    fontSize: 12,
-    letterSpacing: 0.1,
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 13.5,
+    fontWeight: '600',
   },
   inputBox: {
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: v6Radii.md,
-    paddingHorizontal: 14,
-    height: 46,
+    paddingHorizontal: 16,
+    height: 52,
     justifyContent: 'center',
   },
   input: {
-    fontFamily: 'Geist',
-    fontSize: 14.5,
+    fontFamily: 'Inter_400Regular',
+    fontSize: 16,
   },
   phoneRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingVertical: 13,
-    paddingHorizontal: 14,
-    borderRadius: v6Radii.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    marginTop: 4,
+    gap: 13,
+    paddingVertical: 14,
+    paddingHorizontal: 2,
+    minHeight: 60,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    marginTop: 6,
   },
   phoneIcon: {
     width: 24,
@@ -130,13 +130,13 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   phoneTitle: {
-    fontFamily: 'Geist_500Medium',
-    fontSize: 14,
-    fontWeight: '500',
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 16,
+    fontWeight: '600',
   },
   phoneSub: {
-    fontFamily: 'Geist',
-    fontSize: 12.5,
-    marginTop: 1,
+    fontFamily: 'Inter_400Regular',
+    fontSize: 14,
+    marginTop: 2,
   },
 });

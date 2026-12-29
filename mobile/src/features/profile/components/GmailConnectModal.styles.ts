@@ -13,7 +13,7 @@ export const styles = StyleSheet.create({
     gap: tokens.spacing.sm,
   },
   loadingText: {
-    fontSize: 13,
+    fontFamily: 'Inter_400Regular', fontSize: 13,
   },
   disconnectedBox: {
     gap: tokens.spacing.md,
@@ -27,12 +27,12 @@ export const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   heroTitle: {
-    fontSize: 17,
+    fontFamily: 'Inter_700Bold', fontSize: 17,
     fontWeight: '700',
     textAlign: 'center',
   },
   heroSubtitle: {
-    fontSize: 13,
+    fontFamily: 'Inter_400Regular', fontSize: 13,
     lineHeight: 18,
     textAlign: 'center',
   },
@@ -46,7 +46,7 @@ export const styles = StyleSheet.create({
     gap: tokens.spacing.sm,
   },
   featureText: {
-    fontSize: 13,
+    fontFamily: 'Inter_400Regular', fontSize: 13,
     lineHeight: 18,
     flex: 1,
   },
@@ -58,7 +58,7 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 0,
   },
   privacyText: {
-    fontSize: 11,
+    fontFamily: 'Inter_400Regular', fontSize: 11,
     lineHeight: 16,
     flex: 1,
   },
@@ -90,11 +90,11 @@ export const styles = StyleSheet.create({
     borderRadius: 4,
   },
   badgeText: {
-    fontSize: 12,
+    fontFamily: 'Inter_700Bold', fontSize: 12,
     fontWeight: '700',
   },
   emailText: {
-    fontSize: 15,
+    fontFamily: 'Inter_600SemiBold', fontSize: 15,
     fontWeight: '600',
   },
   disconnectBtn: {
@@ -102,11 +102,11 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 10,
   },
   disconnectText: {
-    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold', fontSize: 13,
     fontWeight: '600',
   },
   lastScannedText: {
-    fontSize: 11,
+    fontFamily: 'Inter_400Regular', fontSize: 11,
     marginTop: 4,
   },
   resultsContainer: {
@@ -114,7 +114,7 @@ export const styles = StyleSheet.create({
     gap: tokens.spacing.sm,
   },
   resultsHeader: {
-    fontSize: 14,
+    fontFamily: 'Inter_700Bold', fontSize: 14,
     fontWeight: '700',
     marginBottom: 4,
   },
@@ -137,16 +137,16 @@ export const styles = StyleSheet.create({
     marginRight: 8,
   },
   cardTitle: {
-    fontSize: 14,
+    fontFamily: 'Inter_700Bold', fontSize: 14,
     fontWeight: '700',
     flex: 1,
   },
   amountTag: {
-    fontSize: 14,
+    fontFamily: 'Inter_800ExtraBold', fontSize: 14,
     fontWeight: '800',
   },
   dueDateText: {
-    fontSize: 12,
+    fontFamily: 'Inter_400Regular', fontSize: 12,
   },
   codeBox: {
     flexDirection: 'row',
@@ -169,7 +169,7 @@ export const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   copyText: {
-    fontSize: 12,
+    fontFamily: 'Inter_700Bold', fontSize: 12,
     fontWeight: '700',
   },
   locatorBadge: {
@@ -178,18 +178,18 @@ export const styles = StyleSheet.create({
     borderRadius: 4,
   },
   locatorText: {
-    fontSize: 11,
+    fontFamily: 'Inter_700Bold', fontSize: 11,
     fontWeight: '700',
   },
   flightRouteText: {
-    fontSize: 12,
+    fontFamily: 'Inter_400Regular', fontSize: 12,
   },
   urgentReasonText: {
-    fontSize: 12,
+    fontFamily: 'Inter_700Bold', fontSize: 12,
     fontWeight: '700',
   },
   snippetText: {
-    fontSize: 12,
+    fontFamily: 'Inter_400Regular', fontSize: 12,
     lineHeight: 16,
   },
 });

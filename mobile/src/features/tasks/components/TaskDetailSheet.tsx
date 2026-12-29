@@ -301,7 +301,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
 const styles = StyleSheet.create({
   body: { paddingHorizontal: 20, paddingBottom: 28 },
   label: {
-    fontSize: 12,
+    fontFamily: 'Inter_600SemiBold', fontSize: 12,
     fontWeight: '600',
     textTransform: 'uppercase',
     letterSpacing: 0.6,
@@ -320,9 +320,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  chipText: { fontSize: 12.5, fontWeight: '600' },
+  chipText: { fontFamily: 'Inter_600SemiBold', fontSize: 12.5, fontWeight: '600' },
   emptyBox: { borderRadius: 14, padding: 12 },
-  emptyText: { fontSize: 13 },
+  emptyText: { fontFamily: 'Inter_400Regular', fontSize: 13 },
   subList: { borderRadius: 16, padding: 12, gap: 10 },
   subRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   subChk: {
@@ -333,7 +333,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  subTitle: { flex: 1, fontSize: 13.5 },
+  subTitle: { flex: 1, fontFamily: 'Inter_400Regular', fontSize: 13.5 },
   struck: { textDecorationLine: 'line-through', opacity: 0.6 },
   subAddRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
   subInput: {
@@ -342,7 +342,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     paddingHorizontal: 12,
-    fontSize: 13.5,
+    fontFamily: 'Inter_400Regular', fontSize: 13.5,
   },
   subAddBtn: {
     height: 42,
@@ -351,7 +351,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     justifyContent: 'center',
   },
-  subAddBtnText: { fontSize: 13, fontWeight: '600' },
+  subAddBtnText: { fontFamily: 'Inter_600SemiBold', fontSize: 13, fontWeight: '600' },
   footerActions: { flexDirection: 'row', gap: 10, marginTop: 18 },
   secBtn: {
     flex: 1,
@@ -363,7 +363,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
   },
-  secBtnText: { fontSize: 13.5, fontWeight: '600' },
+  secBtnText: { fontFamily: 'Inter_600SemiBold', fontSize: 13.5, fontWeight: '600' },
   priBtn: {
     flex: 1,
     height: 46,
@@ -371,7 +371,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  priBtnText: { fontSize: 14, fontWeight: '600' },
+  priBtnText: { fontFamily: 'Inter_600SemiBold', fontSize: 14, fontWeight: '600' },
   delBtn: {
     height: 44,
     borderRadius: 999,
@@ -380,7 +380,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: 10,
   },
-  delBtnText: { fontSize: 13.5, fontWeight: '600' },
+  delBtnText: { fontFamily: 'Inter_600SemiBold', fontSize: 13.5, fontWeight: '600' },
   vitoBtn: {
     height: 44,
     borderRadius: 999,
@@ -390,5 +390,5 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: 12,
   },
-  vitoBtnText: { fontSize: 13.5, fontWeight: '600' },
+  vitoBtnText: { fontFamily: 'Inter_600SemiBold', fontSize: 13.5, fontWeight: '600' },
 });

@@ -199,12 +199,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   ringValue: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 17,
     fontWeight: '700',
   },
   ringLabel: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 10.5,
     fontWeight: '500',
   },
@@ -213,14 +213,14 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   title: {
-    fontFamily: 'Geist_600SemiBold',
-    fontSize: 15,
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 16,
     fontWeight: '600',
   },
   subtitle: {
-    fontFamily: 'Geist',
-    fontSize: 12.5,
-    lineHeight: 17,
+    fontFamily: 'Inter_500Medium',
+    fontSize: 14,
+    lineHeight: 20,
     marginTop: 2,
   },
   weekStrip: {
@@ -236,10 +236,9 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   wsLabel: {
-    fontFamily: 'Geist_600SemiBold',
-    fontSize: 9.5,
-    fontWeight: '700',
-    textTransform: 'uppercase',
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 12,
+    fontWeight: '600',
   },
   wsTrack: {
     width: 10,

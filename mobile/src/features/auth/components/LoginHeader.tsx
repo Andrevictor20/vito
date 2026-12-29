@@ -130,9 +130,9 @@ const styles = StyleSheet.create({
     gap: 10,
   } as ViewStyle,
   wordmark: {
-    fontFamily: 'Geist_700Bold',
-    fontSize: 22,
-    letterSpacing: -0.88,
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 24,
+    letterSpacing: -0.48,
   } as TextStyle,
   themeButton: {
     width: THEME_BTN_SIZE,
@@ -146,10 +146,10 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   } as ViewStyle,
   l1: {
-    fontFamily: 'Geist_500Medium',
-    fontSize: 21,
-    lineHeight: 26,
-    letterSpacing: -0.4,
+    fontFamily: 'Inter_500Medium',
+    fontSize: 32,
+    lineHeight: 39,
+    letterSpacing: -0.64,
     marginBottom: 2,
     textAlign: 'left',
   } as TextStyle,

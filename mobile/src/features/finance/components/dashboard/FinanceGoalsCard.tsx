@@ -209,7 +209,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   title: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 16,
     letterSpacing: -0.2,
   },
@@ -222,11 +222,11 @@ const styles = StyleSheet.create({
   },
   glName: {
     flex: 1,
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 14.5,
   },
   glPct: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 14.5,
   },
   progressTrack: {
@@ -240,7 +240,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   goalMeta: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 12.5,
     marginTop: 8,
   },
@@ -251,7 +251,7 @@ const styles = StyleSheet.create({
     marginTop: 16,
   },
   budHeadLabel: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 13,
   },
   statusPill: {
@@ -260,7 +260,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   statusPillText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 12,
   },
   budList: {
@@ -293,11 +293,11 @@ const styles = StyleSheet.create({
     marginBottom: 5,
   },
   budTitle: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 13.5,
   },
   budPct: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 13,
   },
   budTrack: {
@@ -310,7 +310,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   budSub: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 12,
     marginTop: 4,
   },

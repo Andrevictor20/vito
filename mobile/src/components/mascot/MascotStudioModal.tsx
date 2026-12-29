@@ -18,6 +18,7 @@ import {
   saveCustomAvatar,
 } from '../../features/profile/services/profileAvatarStorage';
 import { PressableScale } from '../../theme/vitoMotion';
+import { VitoOrgControl } from '../ui/VitoOrgControl';
 import { VitoSheet } from '../ui/VitoSheet';
 import { MascotVectorRig } from './MascotVectorRig';
 import { MascotStudioPalettesGrid } from './MascotStudioPalettesGrid';
@@ -62,7 +63,7 @@ export const MascotStudioModal: React.FC<MascotStudioModalProps> = ({
   initialSkin,
   onSaveSkin,
 }) => {
-  const { colors } = useTheme();
+  const { colors, themeMode, setThemeMode } = useTheme();
   const { user } = useAuth();
   const [skin, setSkin] = useState<MascotSkin>(initialSkin ?? DEFAULT_MASCOT_SKIN);
   const [activePose, setActivePose] = useState<CanonicalMascotPose>('idle');
@@ -160,7 +161,7 @@ export const MascotStudioModal: React.FC<MascotStudioModalProps> = ({
       visible={visible}
       onClose={onClose}
       title="Personalizar meu Vito"
-      subtitle="Teste as 15 reações, escolha a paleta e sua foto"
+      subtitle="Escolha o tema, a paleta de cores e teste reações"
     >
       <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={[styles.stageBox, { backgroundColor: stageBg, borderColor: colors.line }]}>
@@ -209,6 +210,29 @@ export const MascotStudioModal: React.FC<MascotStudioModalProps> = ({
           </PressableScale>
         </View>
 
+        <Text style={[styles.label, { color: colors.muted }]}>Tema</Text>
+        <View style={styles.themeWrap}>
+          <VitoOrgControl<'light' | 'dark' | 'system'>
+            variant="segmented"
+            value={themeMode}
+            onChange={(nextMode) => setThemeMode(nextMode)}
+            options={[
+              { key: 'light', label: 'Claro' },
+              { key: 'dark', label: 'Escuro' },
+              { key: 'system', label: 'Sistema' },
+            ]}
+          />
+        </View>
+
+        <Text style={[styles.label, { color: colors.muted }]}>Estilos de cores</Text>
+        <MascotStudioPalettesGrid
+          selectedPreset={skin.preset}
+          onSelectPreset={(nextSkin, nextDarkStage) => {
+            setSkin(nextSkin);
+            setDarkStage(nextDarkStage);
+          }}
+        />
+
         <Text style={[styles.label, { color: colors.muted }]}>15 reações do Vito</Text>
         <View style={styles.chipsWrap}>
           {POSE_CHIPS.map((pose) => {
@@ -225,7 +249,7 @@ export const MascotStudioModal: React.FC<MascotStudioModalProps> = ({
                     styles.poseChip,
                     {
                       backgroundColor: selected ? colors.ink : colors.surfaceContainerLow,
-                      borderColor: selected ? colors.ink : colors.line,
+                      borderColor: selected ? colors.ink : colors.hairline,
                     },
                   ]}
                 >
@@ -237,15 +261,6 @@ export const MascotStudioModal: React.FC<MascotStudioModalProps> = ({
             );
           })}
         </View>
-
-        <Text style={[styles.label, { color: colors.muted }]}>Paletas</Text>
-        <MascotStudioPalettesGrid
-          selectedPreset={skin.preset}
-          onSelectPreset={(nextSkin, nextDarkStage) => {
-            setSkin(nextSkin);
-            setDarkStage(nextDarkStage);
-          }}
-        />
 
         <View style={[styles.photoRow, { backgroundColor: colors.surfaceContainerLow, borderColor: colors.line }]}>
           <View style={styles.photoInfo}>
@@ -323,7 +338,7 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: 999,
   },
-  stagePillText: { fontSize: 11, fontWeight: '600' },
+  stagePillText: { fontFamily: 'Inter_600SemiBold', fontSize: 11, fontWeight: '600' },
   poseMono: { fontFamily: 'Geist Mono', fontSize: 10, opacity: 0.65 },
   rigWrap: { paddingVertical: 10 },
   reactBtn: {
@@ -331,8 +346,9 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     borderRadius: 999,
   },
-  reactBtnText: { fontSize: 12, fontWeight: '600' },
-  label: { fontFamily: 'Geist_500Medium', fontSize: 12, fontWeight: '500', marginBottom: 8 },
+  reactBtnText: { fontFamily: 'Inter_600SemiBold', fontSize: 12, fontWeight: '600' },
+  label: { fontFamily: 'Inter_600SemiBold', fontSize: 14, fontWeight: '600', marginBottom: 8 },
+  themeWrap: { marginBottom: 18 },
   chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 14 },
   poseChip: {
     paddingHorizontal: 11,
@@ -340,10 +356,10 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  poseChipText: { fontFamily: 'Geist_500Medium', fontSize: 12, fontWeight: '500' },
+  poseChipText: { fontFamily: 'Inter_500Medium', fontSize: 12, fontWeight: '500' },
   presetMeta: { flex: 1, minWidth: 0 },
-  presetName: { fontFamily: 'Geist_500Medium', fontSize: 13, fontWeight: '500' },
-  presetTag: { fontFamily: 'Geist', fontSize: 11, marginTop: 1 },
+  presetName: { fontFamily: 'Inter_500Medium', fontSize: 13, fontWeight: '500' },
+  presetTag: { fontFamily: 'Inter_400Regular', fontSize: 11, marginTop: 1 },
   photoRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -371,12 +387,12 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  photoBtnText: { fontSize: 11, fontWeight: '600' },
+  photoBtnText: { fontFamily: 'Inter_600SemiBold', fontSize: 11, fontWeight: '600' },
   saveBtn: {
     paddingVertical: 13,
     borderRadius: 999,
     alignItems: 'center',
     marginBottom: 8,
   },
-  saveBtnText: { fontSize: 14, fontWeight: '700' },
+  saveBtnText: { fontFamily: 'Inter_700Bold', fontSize: 14, fontWeight: '700' },
 });

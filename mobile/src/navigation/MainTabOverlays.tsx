@@ -7,6 +7,7 @@ import { VitoSheet } from '../components/ui/VitoSheet';
 import { FeedScreen } from '../features/feed/screens/FeedScreen';
 import { ProfileScreen } from '../features/profile/screens/ProfileScreen';
 import { api } from '../services/api';
+import { chatPromptBus, tabNavigationBus } from '../services/dataSync';
 
 export type OverlaySubScreen = 'booking' | 'profile' | 'notifications' | null;
 
@@ -89,9 +90,16 @@ export const MainTabOverlays: React.FC<MainTabOverlaysProps> = ({
         client={api}
         variant="sheet"
         onBack={onClose}
-        onOpenChat={() => {
+        onOpenChat={(_conversationId, injectedPrompt) => {
           onClose();
           onOpenChat();
+          if (injectedPrompt) {
+            chatPromptBus.askAssistant(injectedPrompt);
+          }
+        }}
+        onOpenSpace={(_slug) => {
+          onClose();
+          tabNavigationBus.notify('chat');
         }}
       />
     </VitoSheet>

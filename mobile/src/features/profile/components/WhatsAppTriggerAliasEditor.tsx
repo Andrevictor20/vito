@@ -84,8 +84,8 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     gap: 6,
   },
-  label: { fontSize: 13, fontWeight: '600' },
-  hint: { fontSize: 11.5, lineHeight: 16 },
+  label: { fontFamily: 'Inter_600SemiBold', fontSize: 13, fontWeight: '600' },
+  hint: { fontFamily: 'Inter_400Regular', fontSize: 11.5, lineHeight: 16 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
   inputWrap: {
     flex: 1,
@@ -96,8 +96,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     height: 40,
   },
-  prefix: { fontSize: 14, fontWeight: '600', marginRight: 2 },
-  input: { flex: 1, fontSize: 14, paddingVertical: 0 },
+  prefix: { fontFamily: 'Inter_600SemiBold', fontSize: 14, fontWeight: '600', marginRight: 2 },
+  input: { flex: 1, fontFamily: 'Inter_400Regular', fontSize: 14, paddingVertical: 0 },
   btn: {
     height: 40,
     paddingHorizontal: 16,
@@ -105,5 +105,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  btnText: { fontSize: 13, fontWeight: '600' },
+  btnText: { fontFamily: 'Inter_600SemiBold', fontSize: 13, fontWeight: '600' },
 });

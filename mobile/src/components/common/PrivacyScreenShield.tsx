@@ -68,13 +68,13 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   brandTitle: {
-    fontSize: 20,
+    fontFamily: 'Inter_700Bold', fontSize: 20,
     fontWeight: '700',
     color: '#FAFAFA',
     letterSpacing: -0.4,
   },
   brandSub: {
-    fontSize: 13,
+    fontFamily: 'Inter_400Regular', fontSize: 13,
     color: '#71717A',
   },
 });

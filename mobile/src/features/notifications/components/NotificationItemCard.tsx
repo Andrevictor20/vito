@@ -155,17 +155,17 @@ const styles = StyleSheet.create({
     paddingRight: 14,
   },
   title: {
-    fontSize: 14.5,
+    fontFamily: 'Inter_600SemiBold', fontSize: 14.5,
     fontWeight: '600',
     lineHeight: 19,
   },
   desc: {
-    fontSize: 13,
+    fontFamily: 'Inter_400Regular', fontSize: 13,
     lineHeight: 18,
     marginTop: 3,
   },
   time: {
-    fontSize: 11.5,
+    fontFamily: 'Inter_400Regular', fontSize: 11.5,
     marginTop: 5,
     fontVariant: ['tabular-nums'],
   },
@@ -186,7 +186,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   actBtnText: {
-    fontSize: 12.5,
+    fontFamily: 'Inter_600SemiBold', fontSize: 12.5,
     fontWeight: '600',
   },
 });

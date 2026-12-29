@@ -56,6 +56,8 @@ interface ChatInputDockProps {
   onLongPressMic?: () => void;
   onPressLiveVoice?: () => void;
   isRecording?: boolean;
+  liveFinalText?: string;
+  liveInterimText?: string;
   onCancelRecording?: () => void;
   onPressAttach?: () => void;
   selectedImageUri?: string | null;
@@ -88,6 +90,8 @@ export const ChatInputDock = forwardRef<ChatInputDockRef, ChatInputDockProps>(
       onLongPressMic,
       onPressLiveVoice,
       isRecording = false,
+      liveFinalText = '',
+      liveInterimText = '',
       onCancelRecording,
       onPressAttach,
       selectedImageUri,
@@ -243,13 +247,7 @@ export const ChatInputDock = forwardRef<ChatInputDockRef, ChatInputDockProps>(
           onClear={onClearQueue}
         />
 
-        {/* Compositor flutuante flat DS v6: superfície tonal + hairline, opções em texto */}
-        {isRecording && onCancelRecording && onPressMic ? (
-          <ChatInlineVoiceBar
-            onCancel={onCancelRecording}
-            onDone={onPressMic}
-          />
-        ) : (
+        {/* Compositor flutuante DS v6 / protótipo: #composer + #voiceLive + #voiceRow */}
         <View
           style={[
             styles.cmp,
@@ -257,17 +255,18 @@ export const ChatInputDock = forwardRef<ChatInputDockRef, ChatInputDockProps>(
             getFloatingSurfaceShadow(isDark),
           ]}
         >
-          <View style={styles.crowTop}>
-            {onPressAttach && !isRecording && (
+          <View style={[styles.crowTop, isRecording && styles.crowTopDim]}>
+            {onPressAttach && (
               <TouchableOpacity
                 style={styles.iconBtn}
                 onPress={onPressAttach}
+                disabled={isRecording}
                 activeOpacity={0.7}
                 hitSlop={tokens.hitSlop.sm}
                 accessibilityLabel="Anexar arquivo ou imagem"
                 testID="c-attach"
               >
-                <PlusSvgIcon size={21} color={colors.ink} />
+                <PlusSvgIcon size={20} color={colors.muted} />
               </TouchableOpacity>
             )}
 
@@ -275,6 +274,7 @@ export const ChatInputDock = forwardRef<ChatInputDockRef, ChatInputDockProps>(
               <TouchableOpacity
                 style={styles.miniChip}
                 onPress={onPressModel}
+                disabled={isRecording}
                 onLongPress={() => {
                   if (onToggleThinkMore) {
                     hapticFeedback.light();
@@ -299,6 +299,7 @@ export const ChatInputDock = forwardRef<ChatInputDockRef, ChatInputDockProps>(
 
             <TouchableOpacity
               style={styles.miniChip}
+              disabled={isRecording}
               onPress={() => {
                 hapticFeedback.light();
                 const next = inputText.endsWith('@') || inputText.length === 0 ? `${inputText}@` : `${inputText} @`;
@@ -320,31 +321,16 @@ export const ChatInputDock = forwardRef<ChatInputDockRef, ChatInputDockProps>(
             <TextInput
               ref={textInputRef}
               style={[styles.fieldInput, { color: colors.ink }]}
-              placeholder={
-                isRecording
-                  ? 'Gravando áudio... toque para enviar'
-                  : 'Pergunte ao Vito...'
-              }
-              placeholderTextColor={isRecording ? colors.red : colors.muted}
+              placeholder="Pergunte ao Vito..."
+              placeholderTextColor={colors.muted}
               value={inputText}
               onChangeText={updateInputText}
+              editable={!isRecording}
               multiline
               maxLength={1000}
               blurOnSubmit={false}
               returnKeyType="default"
             />
-
-            {isRecording && onCancelRecording && (
-              <TouchableOpacity
-                style={styles.micBtn}
-                onPress={onCancelRecording}
-                activeOpacity={0.7}
-                hitSlop={tokens.hitSlop.sm}
-                accessibilityLabel="Cancelar gravação"
-              >
-                <ProtoUiIcon name="delete-outline" size={20} color={colors.red} />
-              </TouchableOpacity>
-            )}
 
             <TouchableOpacity
               style={styles.micBtn}
@@ -352,14 +338,10 @@ export const ChatInputDock = forwardRef<ChatInputDockRef, ChatInputDockProps>(
               onLongPress={onLongPressMic}
               activeOpacity={0.7}
               hitSlop={tokens.hitSlop.sm}
-              accessibilityLabel={isRecording ? 'Concluir gravação' : 'Gravar áudio'}
+              accessibilityLabel={isRecording ? 'Concluir gravação' : 'Falar com o Vito'}
               testID="c-mic"
             >
-              {isRecording ? (
-                <ProtoUiIcon name="check" size={20} color={colors.red} />
-              ) : (
-                <MicSvgIcon size={20} color={colors.muted} />
-              )}
+              <MicSvgIcon size={20} color={isRecording ? colors.red : colors.muted} />
             </TouchableOpacity>
 
             {/* Slot dinâmico: Parar (loading) | Enviar (.send) | Voz (.wv) */}
@@ -402,8 +384,16 @@ export const ChatInputDock = forwardRef<ChatInputDockRef, ChatInputDockProps>(
               </TouchableOpacity>
             )}
           </View>
+
+          {isRecording && onCancelRecording && onPressMic && (
+            <ChatInlineVoiceBar
+              liveFinalText={liveFinalText}
+              liveInterimText={liveInterimText}
+              onCancel={onCancelRecording}
+              onDone={onPressMic}
+            />
+          )}
         </View>
-        )}
       </View>
     );
   }

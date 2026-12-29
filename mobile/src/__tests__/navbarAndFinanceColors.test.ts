@@ -22,12 +22,16 @@ describe('Polimento — Transições Direcionais, Navbar Animada, Gráficos Mult
     assert.equal(pager.includes('leavingIndex'), false, 'AdaptivePager não deve usar estado bifurcado leavingIndex que causa flash');
   });
 
-  it('FloatingTabBar: indicador de pílula deslizante com withSpring + bounce elástico no ícone', () => {
+  it('FloatingTabBar: indicador de pílula deslizante com withSpring, largura proporcional ao protótipo e bounce elástico no ícone', () => {
     const dock = readSrc('components/common/FloatingTabBar.tsx');
+    const dockStyles = readSrc('components/common/FloatingTabBar.styles.ts');
     assert.equal(dock.includes('slidingIndicator'), true, 'FloatingTabBar deve ter pílula deslizante animada');
     assert.equal(dock.includes('withSpring'), true, 'FloatingTabBar deve animar com withSpring na UI thread');
     assert.equal(dock.includes('withSequence'), true, 'FloatingTabBar deve aplicar bounce elástico no ícone ativo');
     assert.equal(dock.includes('mass: 1'), true, 'Springs Reanimated 4 devem definir mass: 1 explicitamente');
+    assert.equal(dock.includes('[1, 2.2]'), true, 'Aba ativa na cápsula deve expandir proporcionalmente (flexGrow 2.2)');
+    assert.equal(dockStyles.includes('flex: 1'), true, 'dockPill deve preencher largura proporcional ao chat');
+    assert.equal(dock.includes("Platform.OS === 'android'"), false, 'Android não deve desabilitar animações da navbar');
   });
 
   it('Gráficos financeiros usam paleta multicolorida variada e animações Reanimated 4 (sem escala monocromática)', () => {

@@ -122,12 +122,12 @@ const styles = StyleSheet.create({
     gap: 1,
   },
   eyebrow: {
-    fontFamily: 'Geist_700Bold',
+    fontFamily: 'Inter_700Bold',
     fontSize: 10,
     letterSpacing: 0.6,
   },
   title: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 14.5,
   },
   badge: {
@@ -139,7 +139,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   badgeText: {
-    fontFamily: 'Geist_700Bold',
+    fontFamily: 'Inter_700Bold',
     fontSize: 11.5,
     fontVariant: ['tabular-nums'],
   },
@@ -157,21 +157,21 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   sender: {
-    fontFamily: 'Geist_700Bold',
+    fontFamily: 'Inter_700Bold',
     fontSize: 13,
     flex: 1,
   },
   date: {
-    fontFamily: 'Geist_400Regular',
+    fontFamily: 'Inter_400Regular',
     fontSize: 11,
     fontVariant: ['tabular-nums'],
   },
   subject: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 12.5,
   },
   snippet: {
-    fontFamily: 'Geist_400Regular',
+    fontFamily: 'Inter_400Regular',
     fontSize: 12,
     lineHeight: 16,
   },

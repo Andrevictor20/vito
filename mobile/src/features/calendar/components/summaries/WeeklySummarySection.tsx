@@ -275,13 +275,13 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   big: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 40,
     lineHeight: 42,
     letterSpacing: -1.6,
   },
   bigSmall: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 14,
   },
   deltaChip: {
@@ -292,11 +292,11 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   deltaText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 12,
   },
   tapHint: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 12,
     textAlign: 'center',
     marginTop: 10,
@@ -309,12 +309,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   statVal: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 22,
     letterSpacing: -0.4,
   },
   statLbl: {
-    fontFamily: 'Geist',
+    fontFamily: 'Inter_400Regular',
     fontSize: 12,
     marginTop: 2,
   },
@@ -335,7 +335,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   lnkText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 14.5,
   },
   dayDetailPill: {
@@ -346,7 +346,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   dayDetailText: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 12,
   },
 });

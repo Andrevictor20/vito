@@ -179,12 +179,12 @@ export const ExtractSubView: React.FC<SubViewCommonProps & {
                         </Text>
                         {tx.status === 'PENDING' && (
                           <View style={{ backgroundColor: colors.surf, borderColor: colors.hairline, borderWidth: 1, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6 }}>
-                            <Text style={{ fontSize: 10, fontWeight: '600', color: colors.orange }}>Pendente</Text>
+                            <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 10, fontWeight: '600', color: colors.orange }}>Pendente</Text>
                           </View>
                         )}
                         {tx.is_internal_transfer && (
                           <View style={{ backgroundColor: colors.surf, borderColor: colors.hairline, borderWidth: 1, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6 }}>
-                            <Text style={{ fontSize: 10, fontWeight: '600', color: colors.muted }}>Transf. interna</Text>
+                            <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 10, fontWeight: '600', color: colors.muted }}>Transf. interna</Text>
                           </View>
                         )}
                       </View>

@@ -160,31 +160,35 @@ const MascotSvgWebRig: React.FC<MascotSvgWebRigProps> = ({
   style,
 }) => {
   const isWeb = Platform.OS === 'web';
-  const wholeProps = useAnimatedProps<Partial<GProps>>(() => ({
-    x: anim.wholeX.value,
-    y: anim.wholeY.value,
-    rotation: anim.wholeRotate.value,
-  }));
+  const wholeProps = useAnimatedProps<Partial<GProps>>(() =>
+    isWeb
+      ? ({ transform: `translate(${anim.wholeX.value.toFixed(1)}, ${anim.wholeY.value.toFixed(1)}) rotate(${anim.wholeRotate.value.toFixed(1)} 250 280)` } as Partial<GProps>)
+      : { x: anim.wholeX.value, y: anim.wholeY.value, rotation: anim.wholeRotate.value }
+  );
 
-  const bowtieProps = useAnimatedProps<Partial<GProps>>(() => ({
-    x: anim.bowtieX.value,
-    y: anim.bowtieY.value,
-    rotation: anim.bowtieRotate.value,
-    scale: anim.bowtieScale.value,
-  }));
+  const bowtieProps = useAnimatedProps<Partial<GProps>>(() =>
+    isWeb
+      ? ({ transform: `translate(${(anim.bowtieX.value + 250).toFixed(1)}, ${(anim.bowtieY.value + 316).toFixed(1)}) rotate(${anim.bowtieRotate.value.toFixed(1)}) scale(${anim.bowtieScale.value.toFixed(3)}) translate(-250, -316)` } as Partial<GProps>)
+      : { x: anim.bowtieX.value, y: anim.bowtieY.value, rotation: anim.bowtieRotate.value, scale: anim.bowtieScale.value }
+  );
 
-  const eyesProps = useAnimatedProps<Partial<GProps>>(() => ({
-    x: anim.eyesX.value,
-    y: anim.eyesY.value,
-  }));
+  const eyesProps = useAnimatedProps<Partial<GProps>>(() =>
+    isWeb
+      ? ({ transform: `translate(${anim.eyesX.value.toFixed(1)}, ${anim.eyesY.value.toFixed(1)})` } as Partial<GProps>)
+      : { x: anim.eyesX.value, y: anim.eyesY.value }
+  );
 
-  const eyeLeftGroupProps = useAnimatedProps<Partial<GProps>>(() => ({
-    scale: anim.eyeLeftScale.value,
-  }));
+  const eyeLeftGroupProps = useAnimatedProps<Partial<GProps>>(() =>
+    isWeb
+      ? ({ transform: `translate(209, 211.5) scale(${anim.eyeLeftScale.value.toFixed(3)}) translate(-209, -211.5)` } as Partial<GProps>)
+      : { scale: anim.eyeLeftScale.value }
+  );
 
-  const eyeRightGroupProps = useAnimatedProps<Partial<GProps>>(() => ({
-    scale: anim.eyeRightScale.value,
-  }));
+  const eyeRightGroupProps = useAnimatedProps<Partial<GProps>>(() =>
+    isWeb
+      ? ({ transform: `translate(291, 211.5) scale(${anim.eyeRightScale.value.toFixed(3)}) translate(-291, -211.5)` } as Partial<GProps>)
+      : { scale: anim.eyeRightScale.value }
+  );
 
   const eyeLeftRectProps = useAnimatedProps<Partial<RectProps>>(() => ({
     y: interpolate(anim.eyeLeftScaleY.value, [0.06, 1], [209.25, 176], Extrapolation.CLAMP),
@@ -196,39 +200,43 @@ const MascotSvgWebRig: React.FC<MascotSvgWebRigProps> = ({
     height: interpolate(anim.eyeRightScaleY.value, [0.06, 1], [4.5, 71], Extrapolation.CLAMP),
   }));
 
-  const hatProps = useAnimatedProps<Partial<GProps>>(() => ({
-    x: anim.hatX.value,
-    y: anim.hatY.value,
-    rotation: anim.hatRotate.value,
-  }));
+  const hatProps = useAnimatedProps<Partial<GProps>>(() =>
+    isWeb
+      ? ({ transform: `translate(${(anim.hatX.value + 332).toFixed(1)}, ${(anim.hatY.value + 104).toFixed(1)}) rotate(${anim.hatRotate.value.toFixed(1)}) translate(-332, -104)` } as Partial<GProps>)
+      : { x: anim.hatX.value, y: anim.hatY.value, rotation: anim.hatRotate.value }
+  );
 
-  const sparkleProps = useAnimatedProps<Partial<GProps>>(() => ({
-    y: anim.fxSparkleY.value,
-    scale: anim.fxSparkleScale.value,
-    opacity: anim.fxSparkleOpacity.value,
-  }));
+  const sparkleProps = useAnimatedProps<Partial<GProps>>(() =>
+    isWeb
+      ? ({ transform: `translate(250, ${(180 + anim.fxSparkleY.value).toFixed(1)}) scale(${anim.fxSparkleScale.value.toFixed(3)}) translate(-250, -180)`, opacity: anim.fxSparkleOpacity.value } as Partial<GProps>)
+      : { y: anim.fxSparkleY.value, scale: anim.fxSparkleScale.value, opacity: anim.fxSparkleOpacity.value }
+  );
 
-  const alertProps = useAnimatedProps<Partial<GProps>>(() => ({
-    scale: anim.fxAlertScale.value,
-    opacity: anim.fxAlertOpacity.value,
-  }));
+  const alertProps = useAnimatedProps<Partial<GProps>>(() =>
+    isWeb
+      ? ({ transform: `translate(120, 90) scale(${anim.fxAlertScale.value.toFixed(3)}) translate(-120, -90)`, opacity: anim.fxAlertOpacity.value } as Partial<GProps>)
+      : { scale: anim.fxAlertScale.value, opacity: anim.fxAlertOpacity.value }
+  );
 
-  const dot1Props = useAnimatedProps<Partial<GProps>>(() => ({
-    y: anim.fxDot1Y.value,
-    opacity: anim.fxDot1Opacity.value,
-  }));
-  const dot2Props = useAnimatedProps<Partial<GProps>>(() => ({
-    y: anim.fxDot2Y.value,
-    opacity: anim.fxDot2Opacity.value,
-  }));
-  const dot3Props = useAnimatedProps<Partial<GProps>>(() => ({
-    y: anim.fxDot3Y.value,
-    opacity: anim.fxDot3Opacity.value,
-  }));
+  const dot1Props = useAnimatedProps<Partial<GProps>>(() =>
+    isWeb ? ({ transform: `translate(0, ${anim.fxDot1Y.value.toFixed(1)})`, opacity: anim.fxDot1Opacity.value } as Partial<GProps>) : { y: anim.fxDot1Y.value, opacity: anim.fxDot1Opacity.value }
+  );
+  const dot2Props = useAnimatedProps<Partial<GProps>>(() =>
+    isWeb ? ({ transform: `translate(0, ${anim.fxDot2Y.value.toFixed(1)})`, opacity: anim.fxDot2Opacity.value } as Partial<GProps>) : { y: anim.fxDot2Y.value, opacity: anim.fxDot2Opacity.value }
+  );
+  const dot3Props = useAnimatedProps<Partial<GProps>>(() =>
+    isWeb ? ({ transform: `translate(0, ${anim.fxDot3Y.value.toFixed(1)})`, opacity: anim.fxDot3Opacity.value } as Partial<GProps>) : { y: anim.fxDot3Y.value, opacity: anim.fxDot3Opacity.value }
+  );
 
-  const z1Props = useAnimatedProps<Partial<GProps>>(() => ({ x: anim.fxZ1X.value, y: anim.fxZ1Y.value, opacity: anim.fxZ1Opacity.value }));
-  const z2Props = useAnimatedProps<Partial<GProps>>(() => ({ x: anim.fxZ2X.value, y: anim.fxZ2Y.value, opacity: anim.fxZ2Opacity.value }));
-  const z3Props = useAnimatedProps<Partial<GProps>>(() => ({ x: anim.fxZ3X.value, y: anim.fxZ3Y.value, opacity: anim.fxZ3Opacity.value }));
+  const z1Props = useAnimatedProps<Partial<GProps>>(() =>
+    isWeb ? ({ transform: `translate(${anim.fxZ1X.value.toFixed(1)}, ${anim.fxZ1Y.value.toFixed(1)})`, opacity: anim.fxZ1Opacity.value } as Partial<GProps>) : { x: anim.fxZ1X.value, y: anim.fxZ1Y.value, opacity: anim.fxZ1Opacity.value }
+  );
+  const z2Props = useAnimatedProps<Partial<GProps>>(() =>
+    isWeb ? ({ transform: `translate(${anim.fxZ2X.value.toFixed(1)}, ${anim.fxZ2Y.value.toFixed(1)})`, opacity: anim.fxZ2Opacity.value } as Partial<GProps>) : { x: anim.fxZ2X.value, y: anim.fxZ2Y.value, opacity: anim.fxZ2Opacity.value }
+  );
+  const z3Props = useAnimatedProps<Partial<GProps>>(() =>
+    isWeb ? ({ transform: `translate(${anim.fxZ3X.value.toFixed(1)}, ${anim.fxZ3Y.value.toFixed(1)})`, opacity: anim.fxZ3Opacity.value } as Partial<GProps>) : { x: anim.fxZ3X.value, y: anim.fxZ3Y.value, opacity: anim.fxZ3Opacity.value }
+  );
 
   const showHappyEyes = resolvedState === 'happy' || resolvedState === 'celebrate' || resolvedState === 'greet';
   const showSleepingEyes = resolvedState === 'sleeping' || resolvedState === 'sleep' || resolvedState === 'privacy';

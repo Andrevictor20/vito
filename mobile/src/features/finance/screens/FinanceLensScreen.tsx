@@ -4,15 +4,21 @@ import { Header } from '../../../components/common/Header';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { VitoOrgControl } from '../../../components/ui/VitoOrgControl';
 import {
+  DEFAULT_STATEMENT_FILTER,
   FinanceBanksTab,
   FinanceCardsTab,
   FinanceGoalsTab,
   FinanceStatementTab,
+  type LensBankRowItem,
+  type LensGoalRowItem,
+  type LensSubscriptionRow,
+  type StatementFilterState,
 } from '../components/lens/FinanceLensTabs';
+import { FinanceLensSheetsHost } from '../components/lens/FinanceLensSheetsHost';
 import { useTheme } from '../../../context/ThemeContext';
 import { hapticFeedback } from '../../../theme/motion';
 import { getCenteredContentStyle, useResponsiveLayout } from '../../../utils/device/responsiveLayout';
-import { api } from '../../../services/api';
+import { api as _unusedApi } from '../../../services/api';
 import { chatPromptBus, dataSync } from '../../../services/dataSync';
 import type {
   FinanceAccount,
@@ -25,42 +31,30 @@ import type {
 import { FinanceModalsHost } from '../components/FinanceModalsHost';
 import { FinanceBanksAndCardsSheet } from '../components/sheets/FinanceBanksAndCardsSheet';
 import { AddRecurringBillSheet } from '../components/sheets/AddRecurringBillSheet';
-import { FinanceCardDetailSheet } from '../components/sheets/FinanceCardDetailSheet';
-import { FinanceBudgetSheet, type EditableBudgetItem } from '../components/sheets/FinanceBudgetSheet';
+import type { EditableBudgetItem } from '../components/sheets/FinanceBudgetSheet';
 import {
-  FinanceLensAttentionList,
   FinanceLensBudgetSection,
   FinanceLensEmptyCard,
-  FinanceLensLatestTransactionsCard,
   FinanceLensLoadingCard,
   FinanceLensMonthRecap,
   FinanceLensPulseBlock,
-  FinanceLensQuickChips,
   FinanceLensWeekScrubChart,
-  type LensAttentionItem,
 } from '../components/lens/FinanceLensSections';
-import {
-  createRecurringBill,
-  fetchRecurringBills,
-  updateRecurringBillStatus,
-  type RecurringBillItem,
-} from '../../../services/recurringBillsApi';
-import { EMPTY_FINANCIAL_SUMMARY, normalizeSummary } from '../utils/financeHelpers';
-import { syncAllUserConnections } from '../services/financeSyncRunner';
-import { useFinanceAutoSync } from '../hooks/useFinanceAutoSync';
-import { mergeLimitsIntoSummary } from '../components/dashboard/FinancePromptChipsBar';
+import type { WeekSpendDay } from '../components/lens/FinanceLensWeekChart';
+import { createRecurringBill } from '../../../services/recurringBillsApi';
+import { useFinanceLensData } from '../hooks/useFinanceLensData';
 import { voiceLensBus } from '../../../services/voiceLensBus';
 
 export const FinanceLensScreen: React.FC = () => {
   const { colors } = useTheme();
   const layout = useResponsiveLayout();
-  const [summary, setSummary] = useState<FinancialSummary>(EMPTY_FINANCIAL_SUMMARY);
-  const [accounts, setAccounts] = useState<FinanceAccount[]>([]);
-  const [transactions, setTransactions] = useState<FinanceTransaction[]>([]);
-  const [connections, setConnections] = useState<FinanceConnection[]>([]);
-  const [wealthSummary, setWealthSummary] = useState<FinanceWealthSummary | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const {
+    summary, accounts, transactions, connections, wealthSummary, recurringItems,
+    loading, refreshing, freeBalance, connectedCount, hasConnectedData, syncLabel,
+    budgetItems, goalItems, subReminderOverrides,
+    setGoalContribOverrides, setSubReminderOverrides,
+    loadAllFinanceData, onRefresh, handleSaveBudget, handleRemoveBudget, handleCreateGoal,
+  } = useFinanceLensData();
   const [isPrivacyHidden, setIsPrivacyHidden] = useState(false);
 
   const [banksSheetVisible, setBanksSheetVisible] = useState(false);
@@ -79,133 +73,33 @@ export const FinanceLensScreen: React.FC = () => {
   const [selectedCard, setSelectedCard] = useState<FinanceAccount | null>(null);
   const [budgetSheetVisible, setBudgetSheetVisible] = useState(false);
   const [editingBudget, setEditingBudget] = useState<EditableBudgetItem | null>(null);
-  const [budgetOverrides, setBudgetOverrides] = useState<Record<string, { limit: number; alertAt80: boolean } | null>>({});
   const [financeTab, setFinanceTab] = useState<'geral' | 'cartoes' | 'extrato' | 'metas' | 'bancos'>('geral');
-  const [recurringItems, setRecurringItems] = useState<RecurringBillItem[]>([]);
-  const [recurringTotalCents, setRecurringTotalCents] = useState(0);
-
-  const loadAllFinanceData = useCallback(async () => {
-    try {
-      const [sumRes, accRes, txRes, connRes, limitsRes, wealthRes, recRes] = await Promise.allSettled([
-        api.finance.getSummary(), api.finance.getAccounts(), api.finance.getTransactions(100, 0),
-        api.finance.getConnections(), api.finance.getLimits(), api.finance.getWealthSummary(), fetchRecurringBills(),
-      ]);
-      const baseSummary = sumRes.status === 'fulfilled' && sumRes.value ? normalizeSummary(sumRes.value)
-        : sumRes.status === 'rejected' ? EMPTY_FINANCIAL_SUMMARY : null;
-      if (baseSummary) {
-        setSummary(limitsRes.status === 'fulfilled' && Array.isArray(limitsRes.value) ? mergeLimitsIntoSummary(baseSummary, limitsRes.value) : baseSummary);
-      }
-      if (accRes.status === 'fulfilled' && Array.isArray(accRes.value)) setAccounts(accRes.value);
-      if (txRes.status === 'fulfilled' && Array.isArray(txRes.value)) setTransactions(txRes.value);
-      if (connRes.status === 'fulfilled' && Array.isArray(connRes.value)) setConnections(connRes.value);
-      if (wealthRes.status === 'fulfilled' && wealthRes.value) setWealthSummary(wealthRes.value);
-      if (recRes.status === 'fulfilled' && recRes.value) {
-        setRecurringItems(Array.isArray(recRes.value.items) ? recRes.value.items : []);
-        setRecurringTotalCents(recRes.value.monthly_total_cents || 0);
-      }
-    } finally { setLoading(false); }
-  }, []);
+  const [scrubbedDay, setScrubbedDay] = useState<WeekSpendDay | null>(null);
+  const [recapSheetVisible, setRecapSheetVisible] = useState(false);
+  const [selectedSub, setSelectedSub] = useState<LensSubscriptionRow | null>(null);
+  const [selectedGoal, setSelectedGoal] = useState<LensGoalRowItem | null>(null);
+  const [newGoalVisible, setNewGoalVisible] = useState(false);
+  const [selectedBank, setSelectedBank] = useState<LensBankRowItem | null>(null);
+  const [pluggyInfoVisible, setPluggyInfoVisible] = useState(false);
+  const [bankSplitMenuVisible, setBankSplitMenuVisible] = useState(false);
+  const [statementFilterVisible, setStatementFilterVisible] = useState(false);
+  const [statementFilter, setStatementFilter] = useState<StatementFilterState>(DEFAULT_STATEMENT_FILTER);
+  const [statementQuery, setStatementQuery] = useState('');
+  const [statementMonth, setStatementMonth] = useState(() => {
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() };
+  });
 
   useEffect(() => {
     voiceLensBus.setContext({ scope: '@financas', isPrivacyHidden });
   }, [isPrivacyHidden]);
-
-  useEffect(() => {
-    void loadAllFinanceData();
-    const unsub = dataSync.subscribe('refresh_finance', loadAllFinanceData);
-    return () => unsub();
-  }, [loadAllFinanceData]);
-
-  useFinanceAutoSync({ connections, enabled: !loading && connections.length > 0 });
-
-  const onRefresh = useCallback(async () => {
-    setRefreshing(true);
-    hapticFeedback.light();
-    await syncAllUserConnections();
-    await loadAllFinanceData();
-    setRefreshing(false);
-  }, [loadAllFinanceData]);
 
   const sendPromptToVito = useCallback((prompt: string) => {
     hapticFeedback.selection();
     chatPromptBus.notify(prompt);
   }, []);
 
-  const bankTotal = useMemo(
-    () => accounts.filter((a) => a.account_type !== 'CREDIT').reduce((s, a) => s + (a.balance || 0), 0),
-    [accounts]
-  );
-  const billsTotal = useMemo(
-    () => accounts.filter((a) => a.account_type === 'CREDIT').reduce((s, a) => s + Math.abs(a.balance || 0), 0),
-    [accounts]
-  );
-  const freeBalance =
-    bankTotal > 0 || billsTotal > 0 ? bankTotal - billsTotal : summary.safe_to_spend_total || summary.total_balance;
-  const connectedCount = Math.max(summary.connected_institutions_count, connections.length);
-  const hasConnectedData = connectedCount > 0 || accounts.length > 0 || transactions.length > 0;
-  const dailyPace = Math.max(
-    0,
-    Math.round((summary.month_expenses || 0) / Math.max(1, new Date().getDate())),
-  );
-  const flowRatio = Math.min(
-    1,
-    Math.max(0, (summary.month_expenses || 0) / Math.max(1, summary.month_income || bankTotal || 1)),
-  );
-  const paceColor = flowRatio >= 0.9 ? colors.red : flowRatio >= 0.7 ? colors.orange : colors.acc;
-
-  const attentionItems = useMemo<LensAttentionItem[]>(() => {
-    const list: LensAttentionItem[] = [];
-    for (const card of accounts.filter((a) => a.account_type === 'CREDIT' && Math.abs(a.balance) > 0)) {
-      const inst = (card.institution_name || '').toLowerCase();
-      const matchingBank = accounts
-        .filter((a) => a.account_type !== 'CREDIT' && (a.institution_name || '').toLowerCase() === inst)
-        .reduce((s, a) => s + (a.balance || 0), 0);
-      if (matchingBank > 0 && matchingBank < Math.abs(card.balance)) {
-        list.push({
-          id: `liq_${card.id}`,
-          label: 'Saldo abaixo da fatura',
-          title: `Saldo ${card.institution_name || 'do banco'} abaixo da fatura`,
-          cta: 'Simular',
-          onPress: () => setCanIBuyVisible(true),
-        });
-      }
-      if (list.length >= 2) break;
-    }
-    if (list.length < 2 && summary.subscriptions.length > 0 && billsTotal > 0) {
-      const n = summary.subscriptions.length;
-      list.push({
-        id: 'upcoming_bills_hint',
-        label: 'Assinaturas deste mês',
-        title: `${n} ${n === 1 ? 'assinatura ativa' : 'assinaturas ativas'} este mês`,
-        cta: 'Ver',
-        onPress: () => setSubScreenKey('sub'),
-      });
-    }
-    return list.slice(0, 2);
-  }, [accounts, billsTotal, summary.subscriptions.length]);
-
   const monthLabel = useMemo(() => new Date().toLocaleDateString('pt-BR', { month: 'long' }), []);
-  const budgetItems = useMemo(() => {
-    const map = new Map<string, EditableBudgetItem>();
-    for (const b of summary.budgets || []) {
-      const key = (b.title || '').trim();
-      if (!key) continue;
-      const ov = budgetOverrides[key];
-      if (ov === null) continue;
-      map.set(key, {
-        category: key,
-        spent: b.used_amount || 0,
-        limit: ov ? ov.limit : b.effective_limit || b.target_amount || 0,
-        alertAt80: ov ? ov.alertAt80 : true,
-      });
-    }
-    for (const [key, ov] of Object.entries(budgetOverrides)) {
-      if (ov && !map.has(key)) map.set(key, { category: key, spent: 0, limit: ov.limit, alertAt80: ov.alertAt80 });
-    }
-    return Array.from(map.values());
-  }, [summary.budgets, budgetOverrides]);
-
-  const latestTransactions = useMemo(() => transactions.slice(0, 3), [transactions]);
 
   return (
     <View style={[styles.container, { backgroundColor: 'transparent' }]}>
@@ -262,7 +156,7 @@ export const FinanceLensScreen: React.FC = () => {
             { key: 'cartoes', label: 'Cartões' },
             { key: 'extrato', label: 'Extrato' },
             { key: 'metas', label: 'Metas' },
-            { key: 'bancos', label: 'Bancos', badge: connectedCount },
+            { key: 'bancos', label: 'Bancos' },
           ]}
         />
 
@@ -274,85 +168,89 @@ export const FinanceLensScreen: React.FC = () => {
           <>
             {financeTab === 'geral' ? (
               <>
-                <FinanceLensPulseBlock
-                  freeBalance={freeBalance}
-                  bankTotal={bankTotal}
-                  billsTotal={billsTotal}
-                  dailyPace={dailyPace}
-                  flowRatio={flowRatio}
-                  paceColor={paceColor}
-                  isPrivacyHidden={isPrivacyHidden}
-                />
+                <View style={styles.geralStack}>
+                  <View style={styles.plainHero}>
+                    <FinanceLensPulseBlock
+                      freeBalance={freeBalance}
+                      isPrivacyHidden={isPrivacyHidden}
+                      syncLabel={syncLabel}
+                      scrubbedDay={scrubbedDay}
+                    />
+                    <FinanceLensWeekScrubChart
+                      transactions={transactions}
+                      isPrivacyHidden={isPrivacyHidden}
+                      freeBalance={freeBalance}
+                      onSelectDay={setScrubbedDay}
+                    />
+                  </View>
 
-                <FinanceLensWeekScrubChart
-                  transactions={transactions}
-                  isPrivacyHidden={isPrivacyHidden}
-                />
+                  <FinanceLensMonthRecap
+                    summary={summary}
+                    accounts={accounts}
+                    transactions={transactions}
+                    isPrivacyHidden={isPrivacyHidden}
+                    onOpenDetail={() => setRecapSheetVisible(true)}
+                  />
 
-                <FinanceLensMonthRecap
-                  summary={summary}
-                  isPrivacyHidden={isPrivacyHidden}
-                  onOpenDetail={() => setSubScreenKey('flow')}
-                />
-
-                <FinanceLensAttentionList items={attentionItems} />
-
-                <FinanceLensBudgetSection
-                  monthLabel={monthLabel}
-                  items={budgetItems}
-                  isPrivacyHidden={isPrivacyHidden}
-                  onEditBudget={(item) => { setEditingBudget(item); setBudgetSheetVisible(true); }}
-                  onAddBudget={() => { setEditingBudget(null); setBudgetSheetVisible(true); }}
-                />
-
-                <FinanceLensLatestTransactionsCard
-                  transactions={latestTransactions}
-                  isPrivacyHidden={isPrivacyHidden}
-                  onViewStatement={() => setFinanceTab('extrato')}
-                  onSelectTransaction={setSelectedTx}
-                />
-
-                <FinanceLensQuickChips
-                  onOpenCanIBuy={() => setCanIBuyVisible(true)}
-                  onAskSummary={() => sendPromptToVito('@financas Faça o resumo do meu mês')}
-                  onOpenCards={() => setFinanceTab('cartoes')}
-                />
+                  <FinanceLensBudgetSection
+                    monthLabel={monthLabel}
+                    items={budgetItems}
+                    isPrivacyHidden={isPrivacyHidden}
+                    onEditBudget={(item) => { setEditingBudget(item); setBudgetSheetVisible(true); }}
+                    onAddBudget={() => { setEditingBudget(null); setBudgetSheetVisible(true); }}
+                  />
+                </View>
               </>
             ) : null}
 
             {financeTab === 'cartoes' ? (
               <FinanceCardsTab
                 accounts={accounts}
+                subscriptions={summary.subscriptions || []}
                 recurringItems={recurringItems}
-                recurringTotalCents={recurringTotalCents}
+                reminderOverrides={subReminderOverrides}
+                syncLabel={syncLabel}
+                isSyncing={refreshing}
                 isPrivacyHidden={isPrivacyHidden}
-                onOpenBanksSheet={() => setBanksSheetVisible(true)}
-                onSelectCard={setSelectedCard}
-                onAddRecurring={() => setAddRecurringVisible(true)}
-                onConfirmRecurring={(id) => {
-                  void updateRecurringBillStatus(id, 'active').then(() => loadAllFinanceData());
-                }}
-                onDismissRecurring={(id) => {
-                  void updateRecurringBillStatus(id, 'dismissed').then(() => loadAllFinanceData());
-                }}
+                onRefresh={() => void onRefresh()}
+                onSelectCard={(card) => setSelectedCard(card)}
+                onSelectSubscription={(sub) => setSelectedSub(sub)}
+                onConnectBank={() => setConnectModalVisible(true)}
               />
             ) : null}
 
             {financeTab === 'extrato' ? (
               <FinanceStatementTab
                 transactions={transactions}
+                accounts={accounts}
+                syncLabel={syncLabel}
                 isPrivacyHidden={isPrivacyHidden}
+                monthDate={statementMonth}
+                onChangeMonth={(next) => {
+                  setStatementMonth(next);
+                  setStatementFilter((prev) => ({ ...prev, day: null }));
+                }}
+                filter={statementFilter}
+                onChangeFilter={setStatementFilter}
+                query={statementQuery}
+                onChangeQuery={setStatementQuery}
+                onOpenFilterSheet={() => setStatementFilterVisible(true)}
+                onClearAll={() => {
+                  setStatementFilter(DEFAULT_STATEMENT_FILTER);
+                  setStatementQuery('');
+                }}
                 onSelectTransaction={setSelectedTx}
-                onOpenFullStatement={() => setSubScreenKey('ext')}
               />
             ) : null}
 
             {financeTab === 'metas' ? (
               <FinanceGoalsTab
                 summary={summary}
+                goals={goalItems}
+                freeBalance={freeBalance}
                 isPrivacyHidden={isPrivacyHidden}
-                onOpenNewLimit={() => setNewLimitVisible(true)}
-                onOpenCanIBuy={() => setCanIBuyVisible(true)}
+                onSelectGoal={(goal) => setSelectedGoal(goal)}
+                onOpenNewGoal={() => setNewGoalVisible(true)}
               />
             ) : null}
 
@@ -360,32 +258,68 @@ export const FinanceLensScreen: React.FC = () => {
               <FinanceBanksTab
                 connections={connections}
                 accounts={accounts}
-                isPrivacyHidden={isPrivacyHidden}
+                syncLabel={syncLabel}
                 isSyncing={refreshing}
-                onConnectBank={() => setConnectModalVisible(true)}
-                onOpenBanksSheet={() => setBanksSheetVisible(true)}
                 onRefresh={() => void onRefresh()}
+                onSelectBank={(bank) => setSelectedBank(bank)}
+                onConnectBank={() => setConnectModalVisible(true)}
+                onOpenSplitMenu={() => setBankSplitMenuVisible(true)}
               />
             ) : null}
           </>
         )}
       </ScrollView>
 
-      <FinanceCardDetailSheet
-        visible={Boolean(selectedCard)}
-        card={selectedCard}
+      <FinanceLensSheetsHost
+        summary={summary}
+        accounts={accounts}
+        transactions={transactions}
         isPrivacyHidden={isPrivacyHidden}
-        onClose={() => setSelectedCard(null)}
-      />
-
-      <FinanceBudgetSheet
-        visible={budgetSheetVisible}
-        budget={editingBudget}
-        onClose={() => setBudgetSheetVisible(false)}
-        onSave={({ category, limit, alertAt80 }) =>
-          setBudgetOverrides((prev) => ({ ...prev, [category]: { limit, alertAt80 } }))
-        }
-        onRemove={(category) => setBudgetOverrides((prev) => ({ ...prev, [category]: null }))}
+        recapSheetVisible={recapSheetVisible}
+        onCloseRecap={() => setRecapSheetVisible(false)}
+        selectedCard={selectedCard}
+        onCloseCard={() => setSelectedCard(null)}
+        onViewCardTransactions={(card) => {
+          setStatementFilter({ ...DEFAULT_STATEMENT_FILTER, accountId: card.id });
+          setStatementQuery('');
+          setFinanceTab('extrato');
+        }}
+        selectedSub={selectedSub}
+        onCloseSub={() => setSelectedSub(null)}
+        onToggleSubReminder={(subId, nextValue) => {
+          setSubReminderOverrides((prev) => ({ ...prev, [subId]: nextValue }));
+          setSelectedSub((prev) => (prev && prev.id === subId ? { ...prev, remindBefore: nextValue } : prev));
+        }}
+        statementFilterVisible={statementFilterVisible}
+        statementMonth={statementMonth}
+        statementFilter={statementFilter}
+        statementQuery={statementQuery}
+        onCloseStatementFilter={() => setStatementFilterVisible(false)}
+        onApplyStatementFilter={setStatementFilter}
+        selectedGoal={selectedGoal}
+        onCloseGoal={() => setSelectedGoal(null)}
+        onSaveGoalContribution={(goalId, next) => {
+          setGoalContribOverrides((prev) => ({ ...prev, [goalId]: next }));
+        }}
+        newGoalVisible={newGoalVisible}
+        onCloseNewGoal={() => setNewGoalVisible(false)}
+        onCreateGoal={handleCreateGoal}
+        selectedBank={selectedBank}
+        onCloseBank={() => setSelectedBank(null)}
+        pluggyInfoVisible={pluggyInfoVisible}
+        onClosePluggyInfo={() => setPluggyInfoVisible(false)}
+        bankSplitMenuVisible={bankSplitMenuVisible}
+        onCloseBankSplitMenu={() => setBankSplitMenuVisible(false)}
+        onOpenPluggyInfo={() => setPluggyInfoVisible(true)}
+        budgetSheetVisible={budgetSheetVisible}
+        editingBudget={editingBudget}
+        onCloseBudget={() => setBudgetSheetVisible(false)}
+        onSaveBudget={(payload) => void handleSaveBudget(payload)}
+        onRemoveBudget={handleRemoveBudget}
+        onSwitchTab={setFinanceTab}
+        onRefresh={() => void onRefresh()}
+        onConnectBank={() => setConnectModalVisible(true)}
+        onAskVito={sendPromptToVito}
       />
 
       <AddRecurringBillSheet
@@ -427,7 +361,9 @@ export const FinanceLensScreen: React.FC = () => {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scroll: { paddingHorizontal: 16, paddingTop: 6, gap: 16 },
+  scroll: { paddingHorizontal: 18, paddingTop: 10, gap: 18 },
+  geralStack: { gap: 28, paddingTop: 4 },
+  plainHero: { paddingHorizontal: 2, gap: 4 },
   headerIcon: {
     width: 40,
     height: 40,

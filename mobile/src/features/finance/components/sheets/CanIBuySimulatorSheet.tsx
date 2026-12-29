@@ -87,13 +87,13 @@ export const CanIBuySimulatorSheet: React.FC<CanIBuySimulatorSheetProps> = ({
         {result && (
           <View style={[styles.resCard, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
             <Text style={[styles.verdict, { color: verdictColor }]}>{verdictLabel}</Text>
-            <Text style={{ fontSize: 13.5, color: colors.ink }}>{result.summary}</Text>
-            <Text style={{ fontSize: 12.5, color: colors.muted }}>
+            <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 13.5, color: colors.ink }}>{result.summary}</Text>
+            <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 12.5, color: colors.muted }}>
               Livre por dia: {maskBRL(isPrivacyHidden, formatBRL(result.safe_to_spend_before))} →{' '}
               {maskBRL(isPrivacyHidden, formatBRL(result.safe_to_spend_after))}/dia
             </Text>
             {result.recommended_card && (
-              <Text style={{ fontSize: 12.5, color: colors.acc, fontWeight: '600' }}>
+              <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 12.5, color: colors.acc, fontWeight: '600' }}>
                 Melhor cartão hoje: {result.recommended_card.reason}
               </Text>
             )}
@@ -106,12 +106,12 @@ export const CanIBuySimulatorSheet: React.FC<CanIBuySimulatorSheetProps> = ({
 
 const styles = StyleSheet.create({
   content: { gap: 10 },
-  input: { height: 42, borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, fontSize: 14 },
+  input: { height: 42, borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, fontFamily: 'Inter_400Regular', fontSize: 14 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1 },
-  chipText: { fontSize: 12, fontWeight: '600' },
+  chipText: { fontFamily: 'Inter_600SemiBold', fontSize: 12, fontWeight: '600' },
   btn: { height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  btnText: { fontSize: 14, fontWeight: '700' },
+  btnText: { fontFamily: 'Inter_700Bold', fontSize: 14, fontWeight: '700' },
   resCard: { padding: 14, borderRadius: 14, borderWidth: 1, gap: 6, marginTop: 4 },
-  verdict: { fontSize: 15, fontWeight: '800' },
+  verdict: { fontFamily: 'Inter_800ExtraBold', fontSize: 15, fontWeight: '800' },
 });

@@ -382,15 +382,16 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   title: {
-    fontFamily: 'Geist_500Medium',
-    fontSize: 21,
-    fontWeight: '500',
-    letterSpacing: -0.5,
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 22,
+    lineHeight: 28,
+    fontWeight: '600',
+    letterSpacing: -0.22,
   },
   subtitle: {
-    fontFamily: 'Geist',
-    fontSize: 13,
-    lineHeight: 18,
+    fontFamily: 'Inter_500Medium',
+    fontSize: 14,
+    lineHeight: 20,
   },
   closeBtn: {
     width: 38,

@@ -34,12 +34,12 @@ export const attachMenuStyles = StyleSheet.create({
     overflow: 'hidden',
   },
   rowLabel: {
-    fontFamily: 'Geist_500Medium',
+    fontFamily: 'Inter_500Medium',
     fontSize: 15,
     flex: 1,
   },
   rowMeta: {
-    fontSize: 12,
+    fontFamily: 'Inter_400Regular', fontSize: 12,
   },
   divider: {
     height: StyleSheet.hairlineWidth,
@@ -56,7 +56,7 @@ export const attachMenuStyles = StyleSheet.create({
     marginBottom: 4,
   },
   subTitle: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 13.5,
     flex: 1,
   },
@@ -64,7 +64,7 @@ export const attachMenuStyles = StyleSheet.create({
     maxHeight: 240,
   },
   emptyConnectors: {
-    fontSize: 13,
+    fontFamily: 'Inter_400Regular', fontSize: 13,
     paddingHorizontal: 16,
     paddingVertical: 12,
   },

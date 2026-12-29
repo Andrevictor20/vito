@@ -59,7 +59,7 @@ export const modelPickerStyles = StyleSheet.create({
     height: 44,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  searchInput: { flex: 1, fontSize: 13.5, paddingVertical: 0 },
+  searchInput: { flex: 1, fontFamily: 'Inter_400Regular', fontSize: 13.5, paddingVertical: 0 },
   modelList: { flex: 1, paddingVertical: 6, paddingHorizontal: 6 },
   modelRow: {
     flexDirection: 'row',
@@ -72,9 +72,9 @@ export const modelPickerStyles = StyleSheet.create({
   },
   rowLogo: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
   rowTextWrap: { flex: 1, minWidth: 0 },
-  modelTitle: { fontFamily: 'Geist_500Medium', fontSize: 14 },
-  modelSub: { fontSize: 11.5, marginTop: 1 },
-  emptyText: { fontSize: 13, textAlign: 'center', paddingVertical: 24, paddingHorizontal: 12 },
+  modelTitle: { fontFamily: 'Inter_500Medium', fontSize: 14 },
+  modelSub: { fontFamily: 'Inter_400Regular', fontSize: 11.5, marginTop: 1 },
+  emptyText: { fontFamily: 'Inter_400Regular', fontSize: 13, textAlign: 'center', paddingVertical: 24, paddingHorizontal: 12 },
   thinkingPane: { paddingHorizontal: 10, paddingVertical: 10 },
   thinkingHeader: {
     flexDirection: 'row',
@@ -85,12 +85,12 @@ export const modelPickerStyles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   thinkingTitle: {
-    fontFamily: 'Geist_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 11.5,
     textTransform: 'uppercase',
     letterSpacing: 0.4,
   },
-  thinkingModel: { fontSize: 11, flexShrink: 1 },
+  thinkingModel: { fontFamily: 'Inter_400Regular', fontSize: 11, flexShrink: 1 },
   effortCol: { width: 128, gap: 4 },
   effortRow: { flexDirection: 'row', gap: 6 },
   effortItemCol: {
@@ -108,8 +108,8 @@ export const modelPickerStyles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 10,
   },
-  effortText: { fontFamily: 'Geist_500Medium', fontSize: 12.5 },
-  effortTextActive: { fontFamily: 'Geist_600SemiBold' },
+  effortText: { fontFamily: 'Inter_500Medium', fontSize: 12.5 },
+  effortTextActive: { fontFamily: 'Inter_600SemiBold' },
   footerLink: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -118,5 +118,5 @@ export const modelPickerStyles = StyleSheet.create({
     paddingVertical: 12,
     marginTop: 4,
   },
-  footerLinkText: { fontFamily: 'Geist_500Medium', fontSize: 13 },
+  footerLinkText: { fontFamily: 'Inter_500Medium', fontSize: 13 },
 });

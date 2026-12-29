@@ -146,14 +146,14 @@ const styles = StyleSheet.create({
     marginBottom: tokens.spacing.md,
   },
   title: {
-    fontSize: tokens.typography.size.xl,
+    fontFamily: 'Inter_400Regular', fontSize: tokens.typography.size.xl,
     fontWeight: tokens.typography.weight.bold,
     color: tokens.colors.textPrimary,
     textAlign: 'center',
     marginBottom: tokens.spacing.xs,
   },
   message: {
-    fontSize: tokens.typography.size.sm,
+    fontFamily: 'Inter_400Regular', fontSize: tokens.typography.size.sm,
     color: tokens.colors.textSecondary,
     textAlign: 'center',
     lineHeight: 20,
@@ -183,7 +183,7 @@ const styles = StyleSheet.create({
   primaryButtonText: {
     color: '#FFFFFF',
     fontWeight: tokens.typography.weight.semibold,
-    fontSize: tokens.typography.size.xs,
+    fontFamily: 'Inter_400Regular', fontSize: tokens.typography.size.xs,
   },
   secondaryButton: {
     backgroundColor: 'transparent',
@@ -193,13 +193,13 @@ const styles = StyleSheet.create({
   secondaryButtonText: {
     color: tokens.colors.primary,
     fontWeight: tokens.typography.weight.semibold,
-    fontSize: tokens.typography.size.xs,
+    fontFamily: 'Inter_400Regular', fontSize: tokens.typography.size.xs,
   },
   detailsToggle: {
     paddingVertical: tokens.spacing.xs,
   },
   detailsToggleText: {
-    fontSize: tokens.typography.size.xs,
+    fontFamily: 'Inter_400Regular', fontSize: tokens.typography.size.xs,
     color: tokens.colors.textMuted,
   },
   detailsScroll: {
