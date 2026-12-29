@@ -19,7 +19,7 @@ import (
 const (
 	defaultBaseURL     = "https://backend.composio.dev"
 	defaultLogoTTL     = 24 * time.Hour
-	defaultAccountsTTL = 60 * time.Second
+	defaultAccountsTTL = 5 * time.Minute
 	maxResponseBody    = 2 << 20
 )
 

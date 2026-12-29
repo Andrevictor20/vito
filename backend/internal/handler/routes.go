@@ -66,6 +66,7 @@ func (h *MemoryHandler) RegisterRoutes(r chi.Router) {
 	r.Route("/memories", func(mr chi.Router) {
 		mr.Get("/", h.ListMemories)
 		mr.Post("/facts", h.CreateFact)
+		mr.Post("/reset", h.ResetMemories)
 		mr.Delete("/episodes/{id}", h.DeleteEpisode)
 		mr.Delete("/themes/{slug}", h.DeleteThematicSummary)
 		mr.Delete("/facts/{id}", h.DeleteFact)

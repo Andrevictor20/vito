@@ -8,23 +8,27 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/andrevmp/vito/backend/internal/ai/senso"
 	"github.com/andrevmp/vito/backend/internal/domain"
+	"github.com/andrevmp/vito/backend/internal/repository"
 	"github.com/andrevmp/vito/backend/internal/service"
 )
 
 // Config agrupa dependências do servidor MCP do Vito (sem acoplar lógica de negócio).
 type Config struct {
-	ReadDB    *sql.DB
-	WriteDB   *sql.DB
-	AuthSvc   *service.AuthService
-	Engine    service.AssistantEngine
-	Senso     senso.DecisionEngine
-	UndoSvc   *service.AutonomousLogService
+	ReadDB          *sql.DB
+	WriteDB         *sql.DB
+	AuthSvc         *service.AuthService
+	Engine          service.AssistantEngine
+	Senso           senso.DecisionEngine
+	UndoSvc         *service.AutonomousLogService
+	MemoryHierarchy *repository.MemoryHierarchyRepository
+	MemoryFactRepo  *repository.MemoryRepositorySQLite
 }
 
 // TurnTrace guarda telemetria recente de um turno executado via MCP para vito_inspect_turn.
@@ -49,10 +53,11 @@ type TurnTrace struct {
 
 // Server expõe o servidor MCP Streamable HTTP (JSON-RPC 2.0) e OAuth 2.1 + PKCE.
 type Server struct {
-	cfg     Config
-	oauth   *OAuthStore
-	traceMu sync.RWMutex
-	traces  map[string]TurnTrace
+	cfg        Config
+	oauth      *OAuthStore
+	traceMu    sync.RWMutex
+	traces     map[string]TurnTrace
+	traceCount atomic.Int64
 }
 
 // NewServer cria o servidor MCP pronto para montar no router chi/v5.
@@ -99,6 +104,13 @@ func (s *Server) recordTrace(tr TurnTrace) {
 				`INSERT OR REPLACE INTO mcp_turn_traces (turn_id, user_id, payload_json, created_at) VALUES (?, ?, ?, ?)`,
 				tr.TurnID, tr.UserID, string(raw), createdAt,
 			)
+			if s.traceCount.Add(1)%25 == 0 {
+				cutoff := time.Now().UTC().AddDate(0, 0, -14).Format(time.RFC3339)
+				_, _ = s.cfg.WriteDB.Exec(
+					`DELETE FROM mcp_turn_traces WHERE created_at < ? OR turn_id NOT IN (SELECT turn_id FROM mcp_turn_traces ORDER BY created_at DESC LIMIT 500)`,
+					cutoff,
+				)
+			}
 		}
 	}
 }

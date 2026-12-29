@@ -61,7 +61,14 @@ func (g *GuardrailPlugin) AfterTool(ctx agent.Context, t tool.Tool, args, result
 	}
 
 	if col := turnCollectorFromAgentContext(ctx); col != nil {
+		var toolElapsedMs int64
+		var hasToolStart bool
 		col.Mu.Lock()
+		if start, ok := col.ToolStarts[t.Name()]; ok {
+			toolElapsedMs = time.Since(start).Milliseconds()
+			delete(col.ToolStarts, t.Name())
+			hasToolStart = true
+		}
 		if tainted {
 			col.Tainted = true
 		}
@@ -111,6 +118,11 @@ func (g *GuardrailPlugin) AfterTool(ctx agent.Context, t tool.Tool, args, result
 			col.Entities.Merge(ExtractedToolEntities{ActionPerformed: actionOp})
 		}
 		col.Mu.Unlock()
+		if hasToolStart {
+			if meta := TurnExecutionMetaFromContext(ctx); meta != nil {
+				meta.AddStageTiming("tools_ms", toolElapsedMs)
+			}
+		}
 	}
 	delete(result, "_entity_data")
 	delete(result, "_action_performed")

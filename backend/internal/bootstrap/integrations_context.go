@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"strings"
 	"sync"
@@ -47,6 +48,35 @@ func newConnectedIntegrationsContextBuilder(vaultSvc *vault.VaultService, compos
 		composioClient: composioClient,
 		cache:          make(map[string]cachedIntContext),
 	}
+}
+
+// PrewarmAsync aquece em background o cache de integrações dos últimos 5 usuários ativos.
+func (b *connectedIntegrationsContextBuilder) PrewarmAsync(db *sql.DB) {
+	if b == nil || db == nil {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		rows, err := db.QueryContext(ctx, `SELECT id FROM users ORDER BY updated_at DESC LIMIT 5`)
+		if err != nil {
+			return
+		}
+		var userIDs []string
+		for rows.Next() {
+			var uid string
+			if scanErr := rows.Scan(&uid); scanErr == nil && strings.TrimSpace(uid) != "" {
+				userIDs = append(userIDs, strings.TrimSpace(uid))
+			}
+		}
+		_ = rows.Close()
+		for _, uid := range userIDs {
+			if ctx.Err() != nil {
+				return
+			}
+			_ = b.BuildConnectedIntegrationsContext(ctx, uid)
+		}
+	}()
 }
 
 func (b *connectedIntegrationsContextBuilder) BuildConnectedIntegrationsContext(ctx context.Context, userID string) string {
@@ -142,7 +172,7 @@ func (b *connectedIntegrationsContextBuilder) BuildConnectedIntegrationsContext(
 		b.cache[userID] = cachedIntContext{
 			value:          result,
 			vaultConnected: vaultConnected,
-			expiresAt:      time.Now().Add(60 * time.Second),
+			expiresAt:      time.Now().Add(5 * time.Minute),
 		}
 		b.mu.Unlock()
 		return result, nil

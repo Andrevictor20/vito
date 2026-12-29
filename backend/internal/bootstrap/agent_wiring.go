@@ -30,6 +30,7 @@ import (
 	"github.com/andrevmp/vito/backend/internal/domain"
 	"github.com/andrevmp/vito/backend/internal/handler"
 	"github.com/andrevmp/vito/backend/internal/platform/config"
+	"github.com/andrevmp/vito/backend/internal/platform/database"
 	"github.com/andrevmp/vito/backend/internal/repository"
 	"github.com/andrevmp/vito/backend/internal/routines/catalog"
 	"github.com/andrevmp/vito/backend/internal/service"
@@ -282,6 +283,20 @@ func setupAgentSubsystem(
 	// 6.5 Motor Google ADK Go v2 (ADKLoopFacade) plugado ao WhatsAppService, HTTP e Voz
 	var assistantEngine service.AssistantEngine
 	privacyRepo := repository.NewStoreComplianceRepository(db)
+	intCtxBuilder := newConnectedIntegrationsContextBuilder(intRT.VaultSvc, intRT.ComposioClient)
+	if intRT.ComposioClient != nil && intRT.ComposioClient.IsConfigured() && db != nil {
+		intCtxBuilder.PrewarmAsync(db)
+	}
+	if db != nil {
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+			defer cancel()
+			_ = database.ExecuteQueuedWrite(ctx, func() error {
+				_, err := db.ExecContext(ctx, `DELETE FROM ai_traces WHERE created_at < datetime('now', '-30 days')`)
+				return err
+			})
+		}()
+	}
 	adkFacade, adkErr := adkengine.NewADKLoopFacade(adkengine.FacadeConfig{
 		ServerPool:          serverPool,
 		Registry:            registry,
@@ -294,7 +309,7 @@ func setupAgentSubsystem(
 		PrivacyChecker:      privacyRepo,
 		ContextEnricher:     contextEnricher,
 		RoutineContext:      bots.NewRoutineContextBuilder(botRepo, triggerSvc, botCat),
-		IntegrationsContext: newConnectedIntegrationsContextBuilder(intRT.VaultSvc, intRT.ComposioClient),
+		IntegrationsContext: intCtxBuilder,
 		ConsolidationWorker: consolidationWorker,
 		MemoryService:       sqliteMemorySvc,
 		ModelResolver:       aiProviderRT.Resolver,

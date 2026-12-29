@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"strings"
+	"time"
 
 	"google.golang.org/adk/v2/agent"
 	"google.golang.org/adk/v2/tool"
@@ -168,6 +169,14 @@ func (g *GuardrailPlugin) BeforeTool(ctx agent.Context, t tool.Tool, args map[st
 	}
 
 	emitStepStart(ctx, t.Name(), args)
+	if col := turnCollectorFromAgentContext(ctx); col != nil {
+		col.Mu.Lock()
+		if col.ToolStarts == nil {
+			col.ToolStarts = make(map[string]time.Time)
+		}
+		col.ToolStarts[t.Name()] = time.Now()
+		col.Mu.Unlock()
+	}
 
 	return nil, nil
 }

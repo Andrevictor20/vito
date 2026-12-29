@@ -26,6 +26,13 @@ func (r *MemoryRepositorySQLite) getVecCache() *memoryVectorLRU {
 	return r.vecCache
 }
 
+// InvalidateUserVecCache limpa os vetores em memória do usuário (ex.: após reset de memórias).
+func (r *MemoryRepositorySQLite) InvalidateUserVecCache(userID string) {
+	if r != nil && r.vecCache != nil {
+		r.vecCache.InvalidateUser(userID)
+	}
+}
+
 // NewMemoryRepository instancia um repositório de memórias de longo prazo.
 func NewMemoryRepository(db *sql.DB) *MemoryRepositorySQLite {
 	return &MemoryRepositorySQLite{db: db}

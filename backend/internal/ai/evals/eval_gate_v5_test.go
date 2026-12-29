@@ -176,7 +176,7 @@ func TestEvalGateV5_SixMetrics(t *testing.T) {
 		ptbrPct = (float64(ptbrCheckPassed) / float64(ptbrCheckTotal)) * 100.0
 	}
 
-	t.Logf("=== EVAL GATE v5 (6 MÉTRICAS — %d casos ptbr_60.json) ===", len(cases))
+	t.Logf("=== EVAL GATE v5 (mode=offline, 6 MÉTRICAS — %d casos ptbr_60.json; defina VITO_LIVE_EVAL=1 para estender com avaliação live) ===", len(cases))
 	t.Logf("1. Tool Recall:          %.2f%% (meta >= 90.00%%)", toolRecall*100)
 	t.Logf("2. Tokens por Tarefa:    %.1f tokens (in=%d, cached=%d, out=%d)", avgTokensPerTask, totalTokensIn, totalCachedIn, totalTokensOut)
 	t.Logf("3. Cache Hit %%:          %.2f%% (meta > 0%%)", cacheHitPct)

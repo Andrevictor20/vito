@@ -258,3 +258,39 @@ func (h *MemoryHandler) CreateFact(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusCreated)
 	_ = json.NewEncoder(w).Encode(fact)
 }
+
+// ResetMemories apaga todas as memórias pessoais do usuário mediante confirmação explícita "RESETAR".
+func (h *MemoryHandler) ResetMemories(w http.ResponseWriter, r *http.Request) {
+	userID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok || userID == "" {
+		httpx.WriteJSONError(w, http.StatusUnauthorized, "não autorizado")
+		return
+	}
+
+	var req struct {
+		Confirmation string `json:"confirmation"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteJSONError(w, http.StatusBadRequest, "payload inválido")
+		return
+	}
+	if !strings.EqualFold(strings.TrimSpace(req.Confirmation), "RESETAR") {
+		httpx.WriteJSONError(w, http.StatusBadRequest, "confirmação inválida: envie confirmation='RESETAR'")
+		return
+	}
+
+	counts, err := h.repo.ResetByUser(r.Context(), userID)
+	if err != nil {
+		httpx.WriteJSONError(w, http.StatusInternalServerError, "falha ao resetar memórias")
+		return
+	}
+	if h.factRepo != nil {
+		h.factRepo.InvalidateUserVecCache(userID)
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"success": true,
+		"deleted": counts,
+	})
+}

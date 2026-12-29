@@ -55,6 +55,7 @@ func (s *Server) listToolDefinitions() []toolDef {
 		{Name: "vito_event_update", Description: "Atualiza título ou horário de um evento (escopo: write:reversible).", InputSchema: obj(map[string]any{"id": map[string]any{"type": "string"}, "title": map[string]any{"type": "string"}, "start_time": map[string]any{"type": "string"}, "end_time": map[string]any{"type": "string"}}, "id")},
 		{Name: "vito_memory_update", Description: "Atualiza conteúdo de uma memória (escopo: write:reversible).", InputSchema: obj(map[string]any{"id": map[string]any{"type": "string"}, "content": map[string]any{"type": "string"}}, "id", "content")},
 		{Name: "vito_memory_forget", Description: "Remove uma memória aprendida (escopo: write:reversible).", InputSchema: obj(map[string]any{"id": map[string]any{"type": "string"}}, "id")},
+		{Name: "vito_memory_reset", Description: "Apaga todas as memórias pessoais do usuário (NÃO apaga bot_memories, conversas, agenda, tarefas ou finanças). Exige confirmation='RESETAR' (escopo: write:reversible).", InputSchema: obj(map[string]any{"confirmation": map[string]any{"type": "string"}}, "confirmation")},
 		{Name: "vito_chat_cancel", Description: "Cancela turno em andamento (escopo: chat).", InputSchema: obj(map[string]any{"turn_id": map[string]any{"type": "string"}}, "turn_id")},
 	}
 }

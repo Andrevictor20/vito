@@ -3,6 +3,7 @@ package adkengine
 import (
 	"strings"
 	"sync"
+	"time"
 
 	"google.golang.org/adk/v2/agent"
 	"google.golang.org/adk/v2/model"
@@ -30,6 +31,7 @@ type TurnCollector struct {
 	GmailMessage          *domain.ChatGmailMessage
 	Entities              ExtractedToolEntities
 	RepairAttempts        map[string]int
+	ToolStarts            map[string]time.Time
 	Tainted               bool
 }
 

@@ -20,85 +20,14 @@ import { api } from '../../../services/api';
 import { v6Radii } from '../../../theme/tokens';
 import { PressableScale } from '../../../theme/vitoMotion';
 import { MemoriesApi, MemoriesResponse } from '../services/memoriesApi';
+import { ResetMemoriesSheet } from '../components/ResetMemoriesSheet';
+import {
+  formatMemoryCategory,
+  formatMemoryChannel,
+  formatMemoryTitle,
+} from '../utils/memoryFormatters';
 
 type MemTab = 'themes' | 'episodes' | 'facts';
-
-const MEMORY_CATEGORY_MAP: Record<string, string> = {
-  FINANCE: 'Finanças',
-  FINANCAS: 'Finanças',
-  APP_FEATURES: 'Recursos do app',
-  USER_ROUTINE: 'Rotina',
-  ROUTINE: 'Rotina',
-  TECHNOLOGY: 'Tecnologia',
-  TECH: 'Tecnologia',
-  WORK: 'Trabalho',
-  PERSONAL: 'Pessoal',
-  HEALTH: 'Saúde',
-  PREFERENCE: 'Preferências',
-  PREFERENCES: 'Preferências',
-  CONTACT: 'Contatos',
-  CONTACTS: 'Contatos',
-  TRAVEL: 'Viagens',
-  STUDY: 'Estudos',
-  SHOPPING: 'Compras',
-  FAMILY: 'Família',
-  GOALS: 'Metas',
-  GENERAL: 'Geral',
-  PRODUCTIVITY: 'Produtividade',
-  CALENDAR: 'Agenda',
-  TASKS: 'Tarefas',
-  TASK: 'Tarefa',
-  SCHEDULE: 'Agenda',
-  REQUEST: 'Pedido',
-  SCHEDULE_REQUEST: 'Pedido de agenda',
-  MEETING_SCHEDULING: 'Agendamento de reunião',
-  INTEGRATION_STATUS: 'Status da integração',
-};
-
-const MEMORY_CHANNEL_MAP: Record<string, string> = {
-  app: 'Aplicativo',
-  app_mobile: 'Aplicativo',
-  mobile: 'Aplicativo',
-  whatsapp: 'WhatsApp',
-  voice: 'Voz',
-  web: 'Web',
-  telegram: 'Telegram',
-  bot: 'Rotina',
-};
-
-function formatMemoryCategory(raw?: string): string {
-  const clean = (raw || '').trim();
-  if (!clean) return 'Geral';
-  const upper = clean.toUpperCase().replace(/[\s-]+/g, '_');
-  if (MEMORY_CATEGORY_MAP[upper]) return MEMORY_CATEGORY_MAP[upper];
-  const spaced = clean.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
-  return spaced.charAt(0).toUpperCase() + spaced.slice(1).toLowerCase();
-}
-
-const MEMORY_TITLE_MAP: Record<string, string> = {
-  'meeting scheduling': 'Agendamento de reunião',
-  'integration status': 'Status da integração',
-  task: 'Tarefa',
-  schedule: 'Agenda',
-  request: 'Pedido',
-  'schedule request': 'Pedido de agenda',
-};
-
-function formatMemoryTitle(raw?: string): string {
-  const clean = (raw || '').trim();
-  if (!clean) return 'Memória';
-  const mapped = MEMORY_TITLE_MAP[clean.toLowerCase()];
-  if (mapped) return mapped;
-  if (clean.includes('_')) return formatMemoryCategory(clean);
-  return clean;
-}
-
-function formatMemoryChannel(raw?: string): string {
-  const clean = (raw || '').trim().toLowerCase();
-  if (!clean) return 'Conversa';
-  if (MEMORY_CHANNEL_MAP[clean]) return MEMORY_CHANNEL_MAP[clean];
-  return formatMemoryCategory(raw);
-}
 
 export const MemoryScreen: React.FC = () => {
   const { colors } = useTheme();
@@ -111,6 +40,9 @@ export const MemoryScreen: React.FC = () => {
   const [factCat, setFactCat] = useState('Preferência');
   const [factText, setFactText] = useState('');
   const [toast, setToast] = useState('');
+  const [resetOpen, setResetOpen] = useState(false);
+  const [resetLoading, setResetLoading] = useState(false);
+  const [resetError, setResetError] = useState('');
 
   const memoriesClient = new MemoriesApi(api);
 
@@ -206,6 +138,21 @@ export const MemoryScreen: React.FC = () => {
     } catch {
       setData((prev) => ({ ...prev, facts: prev.facts.filter((f) => f.id !== tempId) }));
       showToast('Falha ao salvar fato');
+    }
+  };
+
+  const handleResetMemories = async (confirmation: string) => {
+    setResetLoading(true);
+    setResetError('');
+    try {
+      await memoriesClient.resetAllMemories(confirmation);
+      setData({ themes: [], episodes: [], facts: [] });
+      setResetOpen(false);
+      showToast('Memórias resetadas');
+    } catch {
+      setResetError('Não foi possível resetar suas memórias agora. Tente novamente.');
+    } finally {
+      setResetLoading(false);
     }
   };
 
@@ -354,6 +301,19 @@ export const MemoryScreen: React.FC = () => {
             </View>
           ))
         )}
+
+        <TouchableOpacity
+          style={[styles.resetBtn, { borderColor: colors.hairline }]}
+          onPress={() => {
+            setResetError('');
+            setResetOpen(true);
+          }}
+          activeOpacity={0.75}
+          accessibilityRole="button"
+          accessibilityLabel="Resetar memórias"
+        >
+          <Text style={[styles.resetBtnText, { color: colors.danger }]}>Resetar memórias</Text>
+        </TouchableOpacity>
       </ScrollView>
 
       <VitoSheet
@@ -388,6 +348,17 @@ export const MemoryScreen: React.FC = () => {
           </PressableScale>
         </View>
       </VitoSheet>
+
+      <ResetMemoriesSheet
+        visible={resetOpen}
+        onClose={() => {
+          setResetOpen(false);
+          setResetError('');
+        }}
+        onConfirm={handleResetMemories}
+        loading={resetLoading}
+        error={resetError}
+      />
 
       {!!toast && (
         <View style={[styles.toast, { backgroundColor: colors.ink }]}>
@@ -424,4 +395,6 @@ const styles = StyleSheet.create({
   saveBtnText: { fontFamily: 'Geist_500Medium', fontSize: 14.5 },
   toast: { position: 'absolute', bottom: 24, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 10, borderRadius: v6Radii.pill },
   toastText: { fontFamily: 'Geist_500Medium', fontSize: 13 },
+  resetBtn: { marginTop: 28, height: 44, borderRadius: v6Radii.pill, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
+  resetBtnText: { fontFamily: 'Geist_500Medium', fontSize: 13.5, fontWeight: '500' },
 });

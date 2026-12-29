@@ -139,6 +139,29 @@ func (s *Server) callExtraTool(ctx context.Context, tok *AuthTokenInfo, name str
 		s.logMCPAction(ctx, tok, "memory_forgotten", "Memória esquecida via MCP", args.ID)
 		return map[string]any{"id": args.ID, "deleted": true}, false, true
 
+	case "vito_memory_reset":
+		if !tok.HasScope("write:reversible") {
+			return deny("write:reversible")
+		}
+		var args struct {
+			Confirmation string `json:"confirmation"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil || !strings.EqualFold(strings.TrimSpace(args.Confirmation), "RESETAR") {
+			return map[string]any{"error": "confirmação inválida: envie confirmation='RESETAR'"}, true, true
+		}
+		if s.cfg.MemoryHierarchy == nil {
+			return map[string]any{"error": "MemoryHierarchy não configurado"}, true, true
+		}
+		counts, err := s.cfg.MemoryHierarchy.ResetByUser(ctx, tok.UserID)
+		if err != nil {
+			return map[string]any{"error": err.Error()}, true, true
+		}
+		if s.cfg.MemoryFactRepo != nil {
+			s.cfg.MemoryFactRepo.InvalidateUserVecCache(tok.UserID)
+		}
+		s.logMCPAction(ctx, tok, "memory_reset", "Memórias pessoais resetadas via MCP", "RESETAR")
+		return map[string]any{"success": true, "deleted": counts}, false, true
+
 	case "vito_finance_upcoming_months":
 		if !tok.HasScope("read") {
 			return deny("read")

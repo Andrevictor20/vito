@@ -59,6 +59,19 @@ func (m *TurnExecutionMeta) RecordStageTiming(stage string, ms int64) {
 	m.Mu.Unlock()
 }
 
+// AddStageTiming acumula um delta (ex.: ms de múltiplas chamadas de ferramenta) de forma thread-safe.
+func (m *TurnExecutionMeta) AddStageTiming(stage string, delta int64) {
+	if m == nil || strings.TrimSpace(stage) == "" {
+		return
+	}
+	m.Mu.Lock()
+	if m.StageTimings == nil {
+		m.StageTimings = make(map[string]int64)
+	}
+	m.StageTimings[stage] += delta
+	m.Mu.Unlock()
+}
+
 // WithTurnExecutionMeta anexa metadados do turno ao context.Context.
 func WithTurnExecutionMeta(ctx context.Context, meta *TurnExecutionMeta) context.Context {
 	return context.WithValue(ctx, turnContextKey{}, meta)

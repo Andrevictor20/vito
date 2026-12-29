@@ -53,7 +53,7 @@ jobs:
   backend:
     name: Test, Build & Push Backend
     needs: changes
-    if: needs.changes.outputs.backend == 'true'
+    if: needs.changes.outputs.backend == 'true' && (github.event_name != 'workflow_dispatch' || !inputs.diagnostics)
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -139,7 +139,7 @@ jobs:
   test-mobile:
     name: Test Mobile
     needs: changes
-    if: needs.changes.outputs.mobile == 'true'
+    if: needs.changes.outputs.mobile == 'true' && (github.event_name != 'workflow_dispatch' || !inputs.diagnostics)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
@@ -167,7 +167,7 @@ jobs:
   desktop:
     name: Test, Build & Push Desktop
     needs: changes
-    if: needs.changes.outputs.desktop == 'true'
+    if: needs.changes.outputs.desktop == 'true' && (github.event_name != 'workflow_dispatch' || !inputs.diagnostics)
     runs-on: ubuntu-latest
     permissions:
       contents: read

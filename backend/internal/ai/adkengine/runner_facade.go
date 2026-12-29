@@ -121,7 +121,9 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 	if f.cfg.Senso != nil && f.cfg.Senso.Ready() {
 		sensoDec = f.cfg.Senso.Evaluate(req.Message, req.Channel, BuildSensoMultiTurnContext(req))
 	}
-	sensoMs := time.Since(sensoStart).Milliseconds()
+	sensoDur := time.Since(sensoStart)
+	sensoMs := sensoDur.Milliseconds()
+	sensoUs := sensoDur.Microseconds()
 	probeStart := time.Now()
 	probeRes := RunInvestigativeProbeWithDecision(ctx, sensoDec, f.cfg.Registry, &domain.ToolExecutionContext{
 		UserID:    userID,
@@ -198,7 +200,11 @@ func (f *ADKLoopFacade) RunStream(ctx context.Context, req domain.UnifiedAssista
 	}
 	meta.RecordStageTiming("context_ms", contextMs)
 	meta.RecordStageTiming("senso_ms", sensoMs)
+	meta.RecordStageTiming("senso_us", sensoUs)
 	meta.RecordStageTiming("probe_ms", probeMs)
+	if fanOutRes.ElapsedMs > 0 {
+		meta.RecordStageTiming("fanout_ms", fanOutRes.ElapsedMs)
+	}
 	runCtx := WithTurnExecutionMeta(ctx, meta)
 	runCtx = context.WithValue(runCtx, collectorContextKey{}, collector)
 

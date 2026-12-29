@@ -413,7 +413,7 @@ func Run() {
 		SandboxToolset:   agentSys.SandboxToolset,
 	})
 
-	regMCPPublic, regMCPProtected := wireMCPRuntime(dbPair, authSvc, agentSys.AssistantEngine, agentSys.Senso)
+	regMCPPublic, regMCPProtected := wireMCPRuntime(dbPair, authSvc, agentSys.AssistantEngine, agentSys.Senso, agentSys.MemoryHierarchy, memoryRepo)
 
 	srv := server.New(server.Config{
 		AuthHandler:            authHandler,
