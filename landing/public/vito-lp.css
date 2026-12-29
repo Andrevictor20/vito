@@ -1600,6 +1600,30 @@ footer{padding:40px 0 48px}
 #appView .tl-item b{font-size:14px}
 #appView .tl-item span{display:block;font-size:12.5px;color:var(--muted)}
 #appView .tl-item .when{font-size:12px;font-weight:800;color:var(--faint);letter-spacing:.04em}
+/* ---------- pagina /security alinhada ao design system ---------- */
+.sec-hero{position:relative;overflow:hidden;padding:132px 0 64px;background:linear-gradient(180deg,#fff 0,#f2f7fe 78%,#fff 100%)}
+.sec-hero-grid{position:relative;z-index:2;display:grid;grid-template-columns:minmax(0,1.18fr) minmax(240px,.82fr);gap:44px;align-items:center}
+.sec-back{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:#fff;border:1px solid var(--border);font-size:14px;font-weight:600;color:var(--muted);margin-bottom:20px;transition:color .18s var(--ease),background-color .18s var(--ease),transform .25s var(--spring-press)}
+.sec-back:hover{color:var(--text);background:var(--surface);transform:translateY(-1px)}
+.sec-hero h1{font-size:clamp(38px,4.8vw,60px);line-height:1.06;letter-spacing:-.032em;font-weight:700}
+.sec-hero h1 span{color:var(--blue)}
+.sec-sub{margin-top:18px;font-size:19px;line-height:1.55;color:var(--muted);max-width:560px;font-weight:500}
+.sec-mascot-card{background:#fff;border:1px solid var(--border);border-radius:28px;padding:28px 24px;box-shadow:0 2px 6px rgba(17,17,19,.04),0 32px 64px -38px rgba(17,17,19,.35);display:grid;justify-items:center;text-align:center;gap:14px}
+.sec-mascot-btn{display:grid;place-items:center;padding:6px;border-radius:24px;transition:transform .3s var(--spring-press)}
+.sec-mascot-btn:hover{transform:translateY(-3px)}
+.sec-mascot-btn .mascot{width:132px;height:124px}
+.sec-mascot-say{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:11px 15px;font-size:14.5px;line-height:1.45;font-weight:560;color:var(--text)}
+.sec-pillars{padding:36px 0 88px}
+.sec-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.sec-card{background:#fff;border:1px solid var(--border);border-radius:26px;padding:24px;box-shadow:0 2px 6px rgba(17,17,19,.03),0 22px 44px -34px rgba(17,17,19,.32);display:flex;flex-direction:column;gap:12px;transition:transform .35s var(--spring-suave),border-color .2s var(--ease)}
+.sec-card:hover{transform:translateY(-3px);border-color:#c8c8d0}
+.sec-card-top{display:flex;align-items:center;gap:12px}
+.sec-kicker{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+.sec-card h2{font-size:20px;line-height:1.25;font-weight:670;letter-spacing:-.02em}
+.sec-card p{font-size:15px;line-height:1.56;color:var(--muted)}
+.sec-stage-foot{padding-top:44px;padding-bottom:36px;background:linear-gradient(180deg,#fff 0,#f4f5f7 100%)}
+@media(max-width:960px){.sec-hero-grid{grid-template-columns:1fr;gap:28px}.sec-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.sec-hero{padding:108px 0 48px}.sec-grid{grid-template-columns:1fr}}
 #appView .create-rot{display:flex;gap:9px;margin-bottom:16px;flex-wrap:wrap}
 #appView .create-rot input{flex:1;min-width:220px;height:44px;border:1.5px solid var(--border);border-radius:13px;padding:0 16px;outline:none;background:#fff}
 #appView .create-rot input:focus{border-color:var(--ink)}
