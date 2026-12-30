@@ -235,6 +235,7 @@ export function useChatScreenController({
     const active = voiceCaptureRef.current;
     voiceCaptureRef.current = null;
     stoppingVoiceRef.current = true;
+    setIsRecording(false);
     resetLiveTranscript();
     try {
       if (!active) return;
