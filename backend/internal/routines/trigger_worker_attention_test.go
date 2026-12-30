@@ -3,7 +3,7 @@ package routines_test
 import (
 	"context"
 	"github.com/andrevmp/vito/backend/internal/calendar"
-	bots "github.com/andrevmp/vito/backend/internal/routines"
+	"github.com/andrevmp/vito/backend/internal/routines"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -63,7 +63,7 @@ func TestTriggerWorker_AttentionBudget_DeferDedupAndCriticalBypass(t *testing.T)
 	}
 
 	eventRepo := calendar.NewEventRepository(db)
-	triggerRepo := bots.NewTriggerRepository(db)
+	triggerRepo := routines.NewTriggerRepository(db)
 	budget := service.NewAttentionBudgetService(db, eventRepo)
 
 	// Evento em andamento 14:30..15:30 -> silencia alertas comuns
@@ -95,7 +95,7 @@ func TestTriggerWorker_AttentionBudget_DeferDedupAndCriticalBypass(t *testing.T)
 		summary: "Fatura Nubank fechou em R$ 1.250",
 		payload: `{"condition_met":true,"confidence":95,"urgency":"normal"}`,
 	}
-	worker := bots.NewTriggerWorker(triggerRepo, push, eval)
+	worker := routines.NewTriggerWorker(triggerRepo, push, eval)
 	worker.SetAttentionBudget(budget)
 
 	if _, err := worker.CheckAndEvaluateTriggers(now); err != nil {
@@ -150,7 +150,7 @@ func TestTriggerWorker_AttentionBudget_DeferDedupAndCriticalBypass(t *testing.T)
 		summary: "Dólar atingiu R$ 5,85 hoje",
 		payload: `{"condition_met":true,"confidence":95,"urgency":"normal"}`,
 	}
-	workerDedup := bots.NewTriggerWorker(triggerRepo, push, evalDedup)
+	workerDedup := routines.NewTriggerWorker(triggerRepo, push, evalDedup)
 	workerDedup.SetAttentionBudget(budget)
 	if _, err := workerDedup.CheckAndEvaluateTriggers(afterMtg.Add(1 * time.Minute)); err != nil {
 		t.Fatalf("erro ao avaliar dedup: %v", err)

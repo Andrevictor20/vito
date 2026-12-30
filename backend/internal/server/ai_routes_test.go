@@ -5,7 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	bots "github.com/andrevmp/vito/backend/internal/routines"
+	"github.com/andrevmp/vito/backend/internal/routines"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -37,7 +37,7 @@ func TestServer_AIRoutesIntegration(t *testing.T) {
 	aiProvRepo := repository.NewAIProviderRepository(db)
 	aiSettingsRepo := repository.NewAISettingsRepository(db)
 	convRepo := repository.NewConversationStoreRepository(db)
-	triggerRepo := bots.NewTriggerRepository(db)
+	triggerRepo := routines.NewTriggerRepository(db)
 	chatRepo := repository.NewChatRepository(db)
 
 	authSvc := service.NewAuthService(userRepo, "server-ai-jwt-secret")
@@ -58,7 +58,7 @@ func TestServer_AIRoutesIntegration(t *testing.T) {
 	aiH := handler.NewAIProviderHandler(aiProvSvc)
 	chatH := handler.NewChatHandler(service.NewChatService(chatRepo))
 	chatH.SetAIProviderService(aiProvSvc)
-	botH := bots.NewBotHandler(db, bots.NewBotRepository(db), nil)
+	botH := routines.NewBotHandler(db, routines.NewBotRepository(db), nil)
 	botH.SetAIProviderService(aiProvSvc)
 
 	srv := server.New(server.Config{

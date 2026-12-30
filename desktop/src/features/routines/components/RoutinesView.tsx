@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
-import { Sparkles, RefreshCw, WifiOff, Undo2 } from 'lucide-react';
+import { Sparkles, RefreshCw, WifiOff, Undo2, AlertCircle, Check, X } from 'lucide-react';
 import { useRoutines } from '../hooks/useRoutines';
-import { BotTemplate, SkillPackage } from '../types/routine';
+import { Bot, BotPendingConfirmation, BotTemplate, CompileRoutineResult, SkillPackage } from '../types/routine';
 import { BotCard } from './RoutineCard';
 import { BotCatalogTab } from './RoutineCatalogTab';
 import { BotDetailView } from './RoutineDetailView';
 import { NewBotSheet, SkillDetailSheet, TemplateSheet } from './RoutineCatalogSheets';
 import { RoutineTimeline24h } from './RoutineTimeline24h';
-import { getBotsHeaderSubtitle, VITO_CHIP_PROMPTS } from './routineHelpers';
+import { getBotArchetype, getBotsHeaderSubtitle, VITO_CHIP_PROMPTS } from './routineHelpers';
 
 interface RoutinesViewProps {
   onOpenChatWithPrompt?: (prompt: string, botId?: string) => void;
@@ -15,61 +15,70 @@ interface RoutinesViewProps {
 
 export const RoutinesView: React.FC<RoutinesViewProps> = ({ onOpenChatWithPrompt }) => {
   const {
-    bots,
-    templates,
-    skills,
-    apps,
-    selectedBotId,
-    setSelectedBotId,
-    selectedBot,
-    memories,
-    loading,
-    error,
-    isOffline,
-    busyBotIds,
-    happyBotIds,
-    undoToast,
-    dismissUndoToast,
-    refresh,
-    createBot,
-    updateBot,
-    toggleBot,
-    deleteBot,
-    runBot,
-    addAction,
-    updateActionPolicy,
-    addSkill,
-    removeSkill,
-    upgradeSkill,
-    addMemory,
-    deleteMemory,
-    resolvePending,
-    updateModel,
-    suggestApp,
+    bots, templates, skills, apps, selectedBotId, setSelectedBotId, selectedBot,
+    memories, loading, error, isOffline, busyBotIds, happyBotIds, undoToast,
+    dismissUndoToast, refresh, createBot, updateBot, toggleBot, deleteBot, runBot,
+    addAction, updateActionPolicy, addSkill, removeSkill, upgradeSkill, addMemory,
+    deleteMemory, resolvePending, updateModel, suggestApp, habitTick, adjustRoutine, compileRoutine,
   } = useRoutines();
 
   const [mainTab, setMainTab] = useState<'mine' | 'catalog'>('mine');
   const [naturalPrompt, setNaturalPrompt] = useState('');
+  const [compiling, setCompiling] = useState(false);
+  const [dryRunPreview, setDryRunPreview] = useState<{ prompt: string; result: CompileRoutineResult } | null>(null);
   const [showNewBotSheet, setShowNewBotSheet] = useState(false);
   const [activeTemplate, setActiveTemplate] = useState<BotTemplate | null>(null);
   const [activeSkill, setActiveSkill] = useState<SkillPackage | null>(null);
 
-  const handleNaturalCreate = (e: React.FormEvent) => {
+  const handleNaturalCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     const text = naturalPrompt.trim();
     if (!text) {
       setShowNewBotSheet(true);
       return;
     }
-    setNaturalPrompt('');
-    if (onOpenChatWithPrompt) {
-      onOpenChatWithPrompt(`Vito, cria uma rotina para: ${text}`);
-    } else {
-      setShowNewBotSheet(true);
+    setCompiling(true);
+    try {
+      const result = await compileRoutine({ prompt: text, confirm_persist: false });
+      setDryRunPreview({ prompt: text, result });
+    } catch {
+      setNaturalPrompt('');
+      if (onOpenChatWithPrompt) {
+        onOpenChatWithPrompt(`Vito, cria uma rotina para: ${text}`);
+      } else {
+        setShowNewBotSheet(true);
+      }
+    } finally {
+      setCompiling(false);
     }
   };
 
-  const activeCount = bots.filter((b) => b.status !== 'paused').length;
+  const handleConfirmDryRun = async () => {
+    if (!dryRunPreview) return;
+    setCompiling(true);
+    try {
+      await compileRoutine({ prompt: dryRunPreview.prompt, confirm_persist: true });
+      setDryRunPreview(null);
+      setNaturalPrompt('');
+      await refresh();
+    } catch {
+      if (onOpenChatWithPrompt) {
+        onOpenChatWithPrompt(`Vito, cria uma rotina para: ${dryRunPreview.prompt}`);
+      }
+      setDryRunPreview(null);
+    } finally {
+      setCompiling(false);
+    }
+  };
+
+  const pendingItems: Array<{ bot: Bot; pending: BotPendingConfirmation }> = [];
+  for (const b of bots) {
+    for (const p of b.pending || []) {
+      pendingItems.push({ bot: b, pending: p });
+    }
+  }
+  const habitBots = bots.filter((b) => getBotArchetype(b) === 'habit');
+  const monitorAndAgentBots = bots.filter((b) => getBotArchetype(b) !== 'habit');
   const subtitle = getBotsHeaderSubtitle(bots);
 
   return (
@@ -148,12 +157,11 @@ export const RoutinesView: React.FC<RoutinesViewProps> = ({ onOpenChatWithPrompt
           ) : mainTab === 'catalog' ? (
             <BotCatalogTab
               templates={templates}
-              skills={skills}
+              apps={apps}
               onCreateFromScratch={() =>
                 onOpenChatWithPrompt?.('Vito, me ajude a criar uma nova rotina personalizada.')
               }
               onSelectTemplate={(tpl) => setActiveTemplate(tpl)}
-              onSelectSkill={(sk) => setActiveSkill(sk)}
               onSuggestApp={suggestApp}
             />
           ) : (
@@ -174,12 +182,55 @@ export const RoutinesView: React.FC<RoutinesViewProps> = ({ onOpenChatWithPrompt
                   />
                   <button
                     type="submit"
-                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[var(--ink)] text-[var(--bg)] text-xs font-bold hover:opacity-90 transition-opacity shrink-0"
+                    disabled={compiling}
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[var(--ink)] text-[var(--bg)] text-xs font-bold hover:opacity-90 disabled:opacity-50 transition-opacity shrink-0"
                   >
                     <Sparkles size={14} />
-                    Criar com Vito
+                    {compiling ? 'Analisando...' : 'Criar com Vito'}
                   </button>
                 </form>
+                {dryRunPreview && (
+                  <div className="p-3 rounded-xl border border-[var(--blue)]/40 bg-[var(--blue-bg)] space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--blue)]">
+                          Prévia Dry-Run
+                        </div>
+                        <div className="text-sm font-bold text-[var(--ink)]">
+                          {dryRunPreview.result.title || dryRunPreview.prompt}
+                        </div>
+                        <p className="text-xs text-[var(--ink)]/80 mt-0.5">
+                          {dryRunPreview.result.summary || dryRunPreview.result.goal || 'Rotina pronta para ativar.'}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setDryRunPreview(null)}
+                        className="p-1 text-[var(--muted)] hover:text-[var(--ink)]"
+                        aria-label="Fechar prévia"
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={compiling}
+                        onClick={handleConfirmDryRun}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--ink)] text-[var(--bg)] text-xs font-bold"
+                      >
+                        <Check size={12} /> Ativar rotina
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDryRunPreview(null)}
+                        className="px-3 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-xs font-semibold text-[var(--ink)]"
+                      >
+                        Descartar
+                      </button>
+                    </div>
+                  </div>
+                )}
                 <div className="flex flex-wrap gap-2">
                   {VITO_CHIP_PROMPTS.map((chip) => (
                     <button
@@ -194,6 +245,56 @@ export const RoutinesView: React.FC<RoutinesViewProps> = ({ onOpenChatWithPrompt
                 </div>
               </section>
 
+              {/* Seção Precisa de você (somente quando há pendências reais) */}
+              {pendingItems.length > 0 && (
+                <section className="space-y-2.5">
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--orange)]">
+                    Precisa de você ({pendingItems.length})
+                  </h2>
+                  <div className="space-y-2">
+                    {pendingItems.map(({ bot, pending }) => (
+                      <div
+                        key={`${bot.id}-${pending.confirmation_id}`}
+                        className="rounded-2xl border border-[var(--orange)]/40 bg-[var(--orange-bg)] p-3.5 space-y-2.5"
+                      >
+                        <div className="flex items-start gap-2">
+                          <AlertCircle size={15} className="text-[var(--orange)] shrink-0 mt-0.5" />
+                          <div className="flex-1 min-w-0">
+                            <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--orange)]">
+                              {bot.title} · {pending.label}
+                            </div>
+                            <p className="text-xs text-[var(--ink)] mt-0.5">{pending.summary}</p>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => resolvePending(bot.id, pending.confirmation_id, 'allow_once', pending.action_key, pending.always_ask)}
+                            className="px-3 py-1.5 rounded-lg bg-[var(--ink)] text-[var(--bg)] text-xs font-bold"
+                          >
+                            Aprovar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedBotId(bot.id)}
+                            className="px-3 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-xs font-semibold text-[var(--ink)]"
+                          >
+                            Ajustar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => resolvePending(bot.id, pending.confirmation_id, 'deny', pending.action_key, pending.always_ask)}
+                            className="px-3 py-1.5 rounded-lg border border-[var(--red)]/30 bg-[var(--bg)] text-xs font-semibold text-[var(--red)]"
+                          >
+                            Recusar
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
               {/* Timeline 24h */}
               {bots.length > 0 && (
                 <RoutineTimeline24h
@@ -202,57 +303,50 @@ export const RoutinesView: React.FC<RoutinesViewProps> = ({ onOpenChatWithPrompt
                 />
               )}
 
-              {/* Seção Ativos x de y */}
-              <section className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
-                    Ativos {activeCount} de {bots.length}
-                  </h2>
-                </div>
-
-                {bots.length === 0 ? (
-                  <div className="p-8 rounded-3xl border border-dashed border-[var(--line)] bg-[var(--bg)] text-center space-y-3">
-                    <div className="w-12 h-12 rounded-2xl bg-[var(--surf)] text-[var(--blue)] flex items-center justify-center mx-auto">
-                      <Sparkles size={24} />
-                    </div>
-                    <div>
-                      <h3 className="text-sm font-bold text-[var(--ink)]">Nenhuma rotina ativa ainda</h3>
-                      <p className="text-xs text-[var(--muted)] mt-1">
-                        O Vito pode acompanhar passagens, boletos, notícias e follow-ups por você.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setMainTab('catalog')}
-                      className="px-4 py-2 rounded-xl bg-[var(--ink)] text-[var(--bg)] text-xs font-bold"
-                    >
-                      Explorar catálogo
-                    </button>
+              {bots.length === 0 ? (
+                <div className="p-8 rounded-3xl border border-dashed border-[var(--line)] bg-[var(--bg)] text-center space-y-3">
+                  <div className="w-12 h-12 rounded-2xl bg-[var(--surf)] text-[var(--blue)] flex items-center justify-center mx-auto">
+                    <Sparkles size={24} />
                   </div>
-                ) : (
-                  <div
-                    className={
-                      selectedBot
-                        ? 'grid grid-cols-1 gap-3'
-                        : 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4'
-                    }
+                  <div>
+                    <h3 className="text-sm font-bold text-[var(--ink)]">Nenhuma rotina ativa ainda</h3>
+                    <p className="text-xs text-[var(--muted)] mt-1">
+                      O Vito pode acompanhar passagens, boletos, notícias e follow-ups por você.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setMainTab('catalog')}
+                    className="px-4 py-2 rounded-xl bg-[var(--ink)] text-[var(--bg)] text-xs font-bold"
                   >
-                    {bots.map((bot) => (
-                      <BotCard
-                        key={bot.id}
-                        bot={bot}
-                        globalApps={apps}
-                        selected={selectedBotId === bot.id}
-                        busy={Boolean(busyBotIds[bot.id])}
-                        happy={Boolean(happyBotIds[bot.id])}
-                        onSelect={(b) => setSelectedBotId(b.id)}
-                        onToggle={toggleBot}
-                        onResolvePending={resolvePending}
-                      />
-                    ))}
-                  </div>
-                )}
-              </section>
+                    Explorar catálogo
+                  </button>
+                </div>
+              ) : (
+                <>
+                  {habitBots.length > 0 && (
+                    <section className="space-y-3">
+                      <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">Hábitos de hoje ({habitBots.length})</h2>
+                      <div className={selectedBot ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4'}>
+                        {habitBots.map((bot) => (
+                          <BotCard key={bot.id} bot={bot} globalApps={apps} selected={selectedBotId === bot.id} busy={Boolean(busyBotIds[bot.id])} happy={Boolean(happyBotIds[bot.id])} onSelect={(b) => setSelectedBotId(b.id)} onResolvePending={resolvePending} onHabitTick={habitTick} hidePendingBox />
+                        ))}
+                      </div>
+                    </section>
+                  )}
+
+                  {monitorAndAgentBots.length > 0 && (
+                    <section className="space-y-3">
+                      <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">Vigilâncias & Agentes ({monitorAndAgentBots.length})</h2>
+                      <div className={selectedBot ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4'}>
+                        {monitorAndAgentBots.map((bot) => (
+                          <BotCard key={bot.id} bot={bot} globalApps={apps} selected={selectedBotId === bot.id} busy={Boolean(busyBotIds[bot.id])} happy={Boolean(happyBotIds[bot.id])} onSelect={(b) => setSelectedBotId(b.id)} onResolvePending={resolvePending} hidePendingBox />
+                        ))}
+                      </div>
+                    </section>
+                  )}
+                </>
+              )}
             </>
           )}
         </div>
@@ -278,6 +372,7 @@ export const RoutinesView: React.FC<RoutinesViewProps> = ({ onOpenChatWithPrompt
               onAddMemory={addMemory}
               onDeleteMemory={deleteMemory}
               onDeleteBot={deleteBot}
+              onAdjustRoutine={adjustRoutine}
               onOpenMainChat={(prompt, botId) => onOpenChatWithPrompt?.(prompt || '', botId)}
             />
           </div>
@@ -317,6 +412,7 @@ export const RoutinesView: React.FC<RoutinesViewProps> = ({ onOpenChatWithPrompt
           apps={apps}
           skills={skills}
           onClose={() => setActiveTemplate(null)}
+          onCompilePreview={(payload) => compileRoutine(payload)}
           onActivate={async (templateKey) => {
             await createBot({
               template_key: templateKey,

@@ -13,7 +13,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { VitoOrgControl } from '../../../components/ui/VitoOrgControl';
 import { MOTION_CURVES } from '../../../theme/motion';
-import { useBots } from '../hooks/useBots';
+import { useBots } from '../hooks/useRoutines';
 import { usePendingItems } from '../../tasks/hooks/usePendingItems';
 import { chatPromptBus, tabNavigationBus } from '../../../services/dataSync';
 import { StaggerItem, useReduceMotion } from '../../../theme/vitoMotion';
@@ -24,16 +24,16 @@ import {
   BotTemplate,
   PendingResolutionDecision,
   SkillPackage,
-} from '../types/bots';
-import { getBotsHeaderSubtitle } from '../utils/botsHelpers';
-import { BotsCatalogTab } from '../components/BotsCatalogTab';
+} from '../types/routines';
+import { getBotsHeaderSubtitle } from '../utils/routineHelpers';
+import { BotsCatalogTab } from '../components/RoutinesCatalogTab';
 import {
   NewBotChoiceSheet,
   SkillDetailSheet,
   SkillPickBotSheet,
-} from '../components/BotCatalogSheets';
-import { BotDetailView } from '../components/BotDetailView';
-import { BotsMyTab } from '../components/BotsMyTab';
+} from '../components/RoutineCatalogSheets';
+import { BotDetailView } from '../components/RoutineDetailView';
+import { BotsMyTab } from '../components/RoutinesMyTab';
 import { TemplateSheet } from '../components/TemplateSheet';
 
 type BotsTab = 'my_bots' | 'catalog';
@@ -80,6 +80,8 @@ export const BotsScreen: React.FC<BotsScreenProps> = ({
     addSkill,
     removeSkill,
     upgradeSkill,
+    habitTick,
+    adjustRoutine,
   } = useBots(user?.id);
 
   const [activeTab, setActiveTab] = useState<BotsTab>('my_bots');
@@ -293,6 +295,16 @@ export const BotsScreen: React.FC<BotsScreenProps> = ({
               void runBot(b.id);
             }}
             onResolvePending={handleResolvePending}
+            onAdjustPending={async (botId, message) => {
+              try {
+                await adjustRoutine(botId, message);
+              } catch {
+                Alert.alert('Erro', 'Não foi possível enviar o ajuste agora.');
+              }
+            }}
+            onHabitTick={(botId, action, delta) => {
+              void habitTick(botId, action, delta);
+            }}
             onResolvePendingItemWithVito={(item) =>
               handleAskVito(
                 `Me ajude a resolver esta pendência: "${item.title}"${item.description ? ` (${item.description})` : ''}.`,
@@ -382,3 +394,5 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
 });
+
+export const RoutinesScreen = BotsScreen;

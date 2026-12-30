@@ -77,8 +77,8 @@ describe('Fatia 3 — Paridade Visual de Perfil, Sub-telas de Finanças e Sub-te
   });
 
   it('Sub-telas de Rotinas: BotDetailView 21px unificado (Opção A), BotDetailsTab em --surf e MascotStudio 152px + Geist Mono', () => {
-    const detail = readSrc('features/routines/components/BotDetailView.tsx');
-    const botsScreen = readSrc('features/routines/screens/BotsScreen.tsx');
+    const detail = readSrc('features/routines/components/RoutineDetailView.tsx');
+    const botsScreen = readSrc('features/routines/screens/RoutinesScreen.tsx');
     assert.equal(detail.includes('fontSize: 21'), true, '#s-rdd h1 deve usar 21px');
     assert.equal(detail.includes('borderBottomWidth'), false, 'BotDetailView sbar não deve ter borderBottomWidth');
     assert.equal(detail.includes('BotActivityTab'), true, 'BotDetailView deve exibir aba de Atividade');

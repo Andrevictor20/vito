@@ -13,8 +13,8 @@ import {
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
 import { api } from '../../../services/api';
-import { formatTimeAgoPt } from '../utils/botsHelpers';
-import type { Bot, BotChatMessage } from '../types/bots';
+import { formatTimeAgoPt } from '../utils/routineHelpers';
+import type { Bot, BotChatMessage } from '../types/routines';
 
 export interface BotChatTabProps {
   bot: Bot;

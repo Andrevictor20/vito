@@ -105,7 +105,7 @@ func TestHubIntentMacros_ReadSanitizedAndWriteRequiresHITL(t *testing.T) {
 	}
 
 	// Verifica lookup em discover_actions
-	res, err := hub.discoverActions(ctx, userID, json.RawMessage(`{"provider":"trello"}`))
+	res, err := hub.discoverActions(ctx, &domain.ToolExecutionContext{UserID: userID}, json.RawMessage(`{"provider":"trello"}`))
 	if err != nil {
 		t.Fatalf("discoverActions falhou: %v", err)
 	}

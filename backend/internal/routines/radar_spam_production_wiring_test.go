@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/andrevmp/vito/backend/internal/domain"
-	bots "github.com/andrevmp/vito/backend/internal/routines"
+	"github.com/andrevmp/vito/backend/internal/routines"
 	"github.com/andrevmp/vito/backend/internal/service"
 )
 
@@ -19,8 +19,8 @@ func TestRadarSpam_AC01_SilentBotReportNeverPushes(t *testing.T) {
 	now := time.Now().UTC()
 
 	push := &fakeBotPush{}
-	triggerRepo := bots.NewTriggerRepository(db)
-	runner := bots.NewBotRunner(
+	triggerRepo := routines.NewTriggerRepository(db)
+	runner := routines.NewBotRunner(
 		botRepo,
 		triggerRepo,
 		convRepo,
@@ -51,7 +51,7 @@ func TestRadarSpam_AC01_SilentBotReportNeverPushes(t *testing.T) {
 		t.Fatalf("botRepo.Create: %v", err)
 	}
 
-	worker := bots.NewTriggerWorker(triggerRepo, push, runner)
+	worker := routines.NewTriggerWorker(triggerRepo, push, runner)
 	if _, err := worker.CheckAndEvaluateTriggers(now); err != nil {
 		t.Fatalf("CheckAndEvaluateTriggers: %v", err)
 	}
@@ -81,8 +81,8 @@ func TestRadarSpam_AC01b_QuietBotNotifiesOnFreshFact(t *testing.T) {
 
 	push := &fakeBotPush{}
 	rt := &fakeBotRuntime{}
-	triggerRepo := bots.NewTriggerRepository(db)
-	runner := bots.NewBotRunner(
+	triggerRepo := routines.NewTriggerRepository(db)
+	runner := routines.NewBotRunner(
 		botRepo,
 		triggerRepo,
 		convRepo,
@@ -98,7 +98,7 @@ func TestRadarSpam_AC01b_QuietBotNotifiesOnFreshFact(t *testing.T) {
 	})
 
 	workerDeltaCalls := 0
-	worker := bots.NewTriggerWorker(triggerRepo, push, runner)
+	worker := routines.NewTriggerWorker(triggerRepo, push, runner)
 	worker.SetDeltaFetcher(func(context.Context, *domain.Trigger) ([]string, []string, error) {
 		workerDeltaCalls++
 		return []string{"hash-fato-novo"}, []string{"hash-fato-novo"}, nil

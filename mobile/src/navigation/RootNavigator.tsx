@@ -14,7 +14,12 @@ import { HomeDataProvider } from './HomeDataProvider';
 import { AiProvidersScreen } from '../features/profile/screens/AiProvidersScreen';
 import { FeedScreen } from '../features/feed/screens/FeedScreen';
 import { VitoSheet } from '../components/ui/VitoSheet';
-import { RoutineDetail2Screen } from '../features/routines/screens/RoutineDetail2Screen';
+import { ActivityIndicator } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { RoutineDetailView } from '../features/routines/components/RoutineDetailView';
+import { Routines2Api } from '../features/routines/services/routinesApi';
+import { normalizeBot } from '../features/routines/utils/routineNormalizers';
+import type { Bot } from '../features/routines/types/routines';
 import { api } from '../services/api';
 import { ProfileScreen } from '../features/profile/screens/ProfileScreen';
 import { BookingScreen } from '../features/calendar/screens/BookingScreen';
@@ -53,6 +58,108 @@ interface RootNavigatorProps {
 
 const ProfileStackWrapper: React.FC = () => <ProfileScreen showBackHeader />;
 const BookingStackWrapper: React.FC = () => <BookingScreen showBackHeader />;
+
+const RoutineDetailRoute: React.FC<{ routineId: string; onBack: () => void }> = ({
+  routineId,
+  onBack,
+}) => {
+  const { colors } = useTheme();
+  const [bot, setBot] = React.useState<Bot | null>(null);
+  const [loading, setLoading] = React.useState(true);
+
+  React.useEffect(() => {
+    let active = true;
+    const load = async () => {
+      try {
+        const res = await new Routines2Api(api).fetchOverview(routineId);
+        if (!active) return;
+        setBot(
+          normalizeBot({
+            id: res.routine.id,
+            title: res.routine.title,
+            category: res.routine.category,
+            goal: res.routine.goal_text,
+            status: res.routine.enabled ? 'active' : 'paused',
+            trigger_label: res.routine.schedule_label,
+            quiet: res.routine.only_on_change,
+            rules: res.routine.rules,
+            last_run_at: res.runs[0]?.ran_at,
+            last_line: res.runs[0]?.summary,
+            last_outcome: res.runs[0]?.outcome,
+          }),
+        );
+      } catch {
+        try {
+          const direct = await api.getBot(routineId);
+          if (active) setBot(direct);
+        } catch {
+          if (active) setBot(null);
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [routineId]);
+
+  if (loading || !bot) {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.page, alignItems: 'center', justifyContent: 'center' }}>
+        <ActivityIndicator color={colors.ink} />
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <RoutineDetailView
+      bot={bot}
+      skills={[]}
+      apps={[]}
+      onBack={onBack}
+      onToggle={async (target) => {
+        const nextStatus = target.status === 'paused' ? 'active' : 'paused';
+        const updated = await api.updateBot(target.id, { status: nextStatus });
+        setBot(updated);
+      }}
+      onUpdateBot={async (id, payload) => {
+        const updated = await api.updateBot(id, payload);
+        setBot(updated);
+      }}
+      onDeleteBot={async (id) => {
+        await api.deleteBot(id);
+        onBack();
+      }}
+      onRunNow={async (id) => {
+        await api.runBot(id);
+        const refreshed = await api.getBot(id);
+        setBot(refreshed);
+      }}
+      onRefreshBot={async (id) => {
+        const refreshed = await api.getBot(id);
+        setBot(refreshed);
+        return refreshed;
+      }}
+      onUpdateActionPolicy={(botId, actionKey, policy, alwaysAsk) => {
+        void api.updateBotAction(botId, actionKey, policy, alwaysAsk).then(setBot).catch(() => {});
+      }}
+      onAddAction={(botId, actionKey, policy, alwaysAsk) => {
+        void api.addBotAction(botId, { action_key: actionKey, policy, always_ask: alwaysAsk }).then(setBot).catch(() => {});
+      }}
+      onAddSkill={(botId, skillKey) => {
+        void api.addBotSkill(botId, skillKey).then(setBot).catch(() => {});
+      }}
+      onRemoveSkill={(botId, skillKey) => {
+        void api.removeBotSkill(botId, skillKey).then(setBot).catch(() => {});
+      }}
+      onUpgradeSkill={(botId, skillKey) => {
+        void api.upgradeBotSkill(botId, skillKey).then(setBot).catch(() => {});
+      }}
+    />
+  );
+};
 
 /**
  * Transições de tela fiéis ao protótipo (#vito-motion):
@@ -167,8 +274,7 @@ export const RootNavigator: React.FC<RootNavigatorProps> = ({ serverUrl, onToggl
             {({ navigation, route }) => {
               const params = (route.params ?? {}) as { routineId?: string };
               return (
-                <RoutineDetail2Screen
-                  client={api}
+                <RoutineDetailRoute
                   routineId={params.routineId ?? ''}
                   onBack={() => navigation.goBack()}
                 />

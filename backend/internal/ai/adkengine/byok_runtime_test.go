@@ -6,7 +6,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	bots "github.com/andrevmp/vito/backend/internal/routines"
+	"github.com/andrevmp/vito/backend/internal/routines"
 	"io"
 	"iter"
 	"log"
@@ -53,7 +53,7 @@ type runtimeFixture struct {
 	providerRepo *repository.AIProviderRepositorySQLite
 	settingsRepo *repository.AISettingsRepositorySQLite
 	convRepo     *repository.ConversationStoreRepository
-	triggerRepo  *bots.TriggerRepositorySQLite
+	triggerRepo  *routines.TriggerRepositorySQLite
 	traceRec     *ai.RingBufferTraceRecorder
 	registry     *service.UserProviderRegistry
 	resolver     *service.ModelResolver
@@ -110,7 +110,7 @@ func setupBYOKRuntime(t *testing.T, routes map[string]http.Handler) *runtimeFixt
 	providerRepo := repository.NewAIProviderRepository(db)
 	settingsRepo := repository.NewAISettingsRepository(db)
 	convRepo := repository.NewConversationStoreRepository(db)
-	triggerRepo := bots.NewTriggerRepository(db)
+	triggerRepo := routines.NewTriggerRepository(db)
 	traceRec := ai.NewRingBufferTraceRecorder(db, 100, time.Hour)
 	t.Cleanup(func() { _ = traceRec.Close() })
 

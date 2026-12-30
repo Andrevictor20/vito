@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../../../context/ThemeContext';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
-import type { BotAgendaItem, BotFinanceResult } from '../../types/bots';
+import type { BotAgendaItem, BotFinanceResult } from '../../types/routines';
 
 export const RoutineFinanceWidget: React.FC<{
   finance: BotFinanceResult;

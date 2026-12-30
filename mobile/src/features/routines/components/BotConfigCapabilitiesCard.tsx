@@ -5,8 +5,8 @@ import { useTheme } from '../../../context/ThemeContext';
 import { PressableScale } from '../../../theme/vitoMotion';
 import { navigateToIntegrations } from '../../../navigation/navigationRef';
 import { withHexAlpha } from '../../finance/utils/financeHelpers';
-import type { ActionPolicy, Bot } from '../types/bots';
-import { getAvailablePoliciesForAction, getPolicyLabel } from '../utils/botsHelpers';
+import type { ActionPolicy, Bot } from '../types/routines';
+import { getAvailablePoliciesForAction, getPolicyLabel } from '../utils/routineHelpers';
 
 export interface BotConfigCapabilitiesCardProps {
   bot: Bot;

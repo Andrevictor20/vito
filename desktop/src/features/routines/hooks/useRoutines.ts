@@ -9,6 +9,7 @@ import {
   BotChatMessage,
   BotMemory,
   BotTemplate,
+  CompileRoutinePayload,
   SkillPackage,
 } from '../types/routine';
 
@@ -58,13 +59,38 @@ export function useRoutines() {
     setLoading(true);
     setError(null);
     try {
-      const [botsData, tplData, skillsData, appsData, activityData] = await Promise.all([
+      const [botsRes, routines2Res, tplRes, skillsRes, appsRes, activityRes] = await Promise.allSettled([
         api.routinesApi.getRoutines(),
-        api.routinesApi.getCatalogTemplates().catch(() => [] as BotTemplate[]),
-        api.routinesApi.getCatalogSkills().catch(() => [] as SkillPackage[]),
-        api.routinesApi.getApps().catch(() => [] as BotAppStatus[]),
-        api.routinesApi.getActivity(20).catch(() => [] as BotActivityItem[]),
+        api.routinesApi.getRoutines2(),
+        api.routinesApi.getCatalogTemplates(),
+        api.routinesApi.getCatalogSkills(),
+        api.routinesApi.getApps(),
+        api.routinesApi.getActivity(20),
       ]);
+
+      if (botsRes.status === 'rejected' && routines2Res.status === 'rejected') {
+        throw botsRes.reason;
+      }
+
+      const legacyBots = botsRes.status === 'fulfilled' ? botsRes.value : [];
+      const routines2 = routines2Res.status === 'fulfilled' ? routines2Res.value : [];
+      const r2Map = new Map<string, Bot>(routines2.map((r) => [r.id, r]));
+      const mergedMap = new Map<string, Bot>();
+      for (const b of legacyBots) {
+        const extra = r2Map.get(b.id);
+        mergedMap.set(b.id, extra ? { ...b, ...extra } : b);
+      }
+      for (const r of routines2) {
+        if (!mergedMap.has(r.id)) {
+          mergedMap.set(r.id, r);
+        }
+      }
+      const botsData = Array.from(mergedMap.values());
+      const tplData = tplRes.status === 'fulfilled' ? tplRes.value : [];
+      const skillsData = skillsRes.status === 'fulfilled' ? skillsRes.value : [];
+      const appsData = appsRes.status === 'fulfilled' ? appsRes.value : [];
+      const activityData = activityRes.status === 'fulfilled' ? activityRes.value : [];
+
       setBots(botsData);
       setTemplates(tplData);
       setSkills(skillsData);
@@ -288,6 +314,67 @@ export function useRoutines() {
     await api.routinesApi.suggestApp(name, reason);
   }, []);
 
+  const habitTick = useCallback(async (
+    id: string,
+    action: 'increment' | 'done' | 'reset' = 'increment',
+    delta = 1
+  ) => {
+    const res = await api.routinesApi.habitTick(id, action, delta);
+    setBots((prev) =>
+      prev.map((b) => {
+        if (b.id !== id) return b;
+        const target = res.habit_target_today ?? b.habit_target_today ?? 1;
+        const nextDone =
+          res.habit_done_today ??
+          (action === 'done' ? target : action === 'reset' ? 0 : (b.habit_done_today ?? 0) + delta);
+        return {
+          ...b,
+          habit_done_today: nextDone,
+          habit_target_today: target,
+          streak_count: res.streak_count ?? b.streak_count,
+        };
+      })
+    );
+    if (selectedBotId === id) {
+      setSelectedBot((prev) => {
+        if (!prev) return prev;
+        const target = res.habit_target_today ?? prev.habit_target_today ?? 1;
+        const nextDone =
+          res.habit_done_today ??
+          (action === 'done' ? target : action === 'reset' ? 0 : (prev.habit_done_today ?? 0) + delta);
+        return {
+          ...prev,
+          habit_done_today: nextDone,
+          habit_target_today: target,
+          streak_count: res.streak_count ?? prev.streak_count,
+        };
+      });
+    }
+    return res;
+  }, [selectedBotId]);
+
+  const adjustRoutine = useCallback(async (id: string, message: string) => {
+    const res = await api.routinesApi.adjustRoutine(id, message);
+    if (res.routine) {
+      setBots((prev) => prev.map((b) => (b.id === id ? { ...b, ...res.routine } : b)));
+      if (selectedBotId === id) {
+        setSelectedBot((prev) => (prev ? { ...prev, ...res.routine } : res.routine || null));
+      }
+    } else {
+      await refreshBotDetail(id);
+    }
+    return res;
+  }, [refreshBotDetail, selectedBotId]);
+
+  const compileRoutine = useCallback(async (payload: CompileRoutinePayload) => {
+    const res = await api.routinesApi.compileRoutine(payload);
+    if (payload.confirm_persist && res.routine) {
+      setBots((prev) => [res.routine!, ...prev.filter((b) => b.id !== res.routine!.id)]);
+      setSelectedBotId(res.routine.id);
+    }
+    return res;
+  }, []);
+
   return {
     bots,
     templates,
@@ -326,5 +413,8 @@ export function useRoutines() {
     resolvePending,
     updateModel,
     suggestApp,
+    habitTick,
+    adjustRoutine,
+    compileRoutine,
   };
 }

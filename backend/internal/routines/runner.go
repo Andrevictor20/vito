@@ -21,9 +21,10 @@ const (
 	botSilentSummary     = "Ficou em silêncio: nada novo"
 )
 
-// BotRunner executa bots autônomos sobre o motor Google ADK v2 e implementa TriggerEvaluator (Plano 04 Fase 3).
-type BotRunner struct {
+// RoutineRunner executa bots autônomos sobre o motor Google ADK v2 e implementa TriggerEvaluator (Plano 04 Fase 3).
+type RoutineRunner struct {
 	botRepo         *BotRepositorySQLite
+	routines2Repo   *Routines2Repo
 	triggerRepo     domain.TriggerRepository
 	convRepo        *repository.ConversationStoreRepository
 	catalog         *catalog.Catalog
@@ -37,15 +38,22 @@ type BotRunner struct {
 	semanticGate    *SemanticNoiseGate
 }
 
+// SetRoutines2Repo conecta o repositório unificado para execução durável e steps em routine_run_steps.
+func (r *RoutineRunner) SetRoutines2Repo(repo *Routines2Repo) {
+	if r != nil {
+		r.routines2Repo = repo
+	}
+}
+
 // SetSemanticGate conecta o gate semântico local (Vito Senso v5) para filtrar ruído antes de acordar o LLM.
-func (r *BotRunner) SetSemanticGate(g *SemanticNoiseGate) {
+func (r *RoutineRunner) SetSemanticGate(g *SemanticNoiseGate) {
 	if r != nil {
 		r.semanticGate = g
 	}
 }
 
-// NewBotRunner instancia o executor autônomo de Bots com semáforo de concorrência = 2.
-func NewBotRunner(
+// NewRoutineRunner instancia o executor autônomo de Bots com semáforo de concorrência = 2.
+func NewRoutineRunner(
 	botRepo *BotRepositorySQLite,
 	triggerRepo domain.TriggerRepository,
 	convRepo *repository.ConversationStoreRepository,
@@ -53,8 +61,8 @@ func NewBotRunner(
 	runtime BotADKRuntime,
 	notifSvc PushDispatcher,
 	attentionBudget *service.AttentionBudgetService,
-) *BotRunner {
-	return &BotRunner{
+) *RoutineRunner {
+	return &RoutineRunner{
 		botRepo:         botRepo,
 		triggerRepo:     triggerRepo,
 		convRepo:        convRepo,
@@ -67,26 +75,26 @@ func NewBotRunner(
 }
 
 // SetDeltaFetcher configura o portão determinístico de novidade pré-LLM (AC-06).
-func (r *BotRunner) SetDeltaFetcher(fn func(ctx context.Context, b *domain.Bot) (fresh []string, all []string, err error)) {
+func (r *RoutineRunner) SetDeltaFetcher(fn func(ctx context.Context, b *domain.Bot) (fresh []string, all []string, err error)) {
 	r.deltaFetcher = fn
 }
 
 // SetPriceFetcher configura o fast-path determinístico de preço-alvo pré-LLM.
-func (r *BotRunner) SetPriceFetcher(fn func(ctx context.Context, b *domain.Bot) (value float64, display string, ok bool, err error)) {
+func (r *RoutineRunner) SetPriceFetcher(fn func(ctx context.Context, b *domain.Bot) (value float64, display string, ok bool, err error)) {
 	r.priceFetcher = fn
 }
 
 // SetAppConnectionChecker configura o verificador de apps conectados para popular `locked` (AC-07).
-func (r *BotRunner) SetAppConnectionChecker(fn func(ctx context.Context, userID string) map[string]bool) {
+func (r *RoutineRunner) SetAppConnectionChecker(fn func(ctx context.Context, userID string) map[string]bool) {
 	r.appChecker = fn
 }
 
 // RunBotNow implementa BotRunnerExecutor disparando uma execução imediata manual do bot.
-func (r *BotRunner) RunBotNow(ctx context.Context, userID, botID string) (*domain.BotRunReport, error) {
+func (r *RoutineRunner) RunBotNow(ctx context.Context, userID, botID string) (*domain.BotRunReport, error) {
 	return r.RunBot(ctx, userID, botID, true)
 }
 
-// botEvalPayload acrescenta ao relatório o gate que o TriggerWorker já sabe
+// botEvalPayload acrescenta ao relatório o gate que o RoutineWorker já sabe
 // interpretar (parseEvalSignal). Sem condition_met/confidence explícitos, o
 // worker considera qualquer payload notificável e empurra até relatórios
 // silenciosos ("Ficou em silêncio: nada novo").
@@ -99,10 +107,10 @@ type botEvalPayload struct {
 	Confidence   int  `json:"confidence"`
 }
 
-// Evaluate implementa TriggerEvaluator para integração transparente com TriggerWorker.
+// Evaluate implementa TriggerEvaluator para integração transparente com RoutineWorker.
 // A entrega agendada (log visível + push) é responsabilidade do worker; o runner
 // cuida do histórico silencioso e do turno de conversa.
-func (r *BotRunner) Evaluate(ctx context.Context, t *domain.Trigger) (string, string, error) {
+func (r *RoutineRunner) Evaluate(ctx context.Context, t *domain.Trigger) (string, string, error) {
 	if t == nil {
 		return "", "", fmt.Errorf("trigger nulo")
 	}
@@ -124,7 +132,7 @@ func (r *BotRunner) Evaluate(ctx context.Context, t *domain.Trigger) (string, st
 }
 
 // TestEvaluate implementa TriggerEvaluator para testes síncronos sob demanda.
-func (r *BotRunner) TestEvaluate(ctx context.Context, t *domain.Trigger) (*domain.TriggerTestResult, error) {
+func (r *RoutineRunner) TestEvaluate(ctx context.Context, t *domain.Trigger) (*domain.TriggerTestResult, error) {
 	if t == nil {
 		return nil, fmt.Errorf("trigger nulo")
 	}
@@ -146,14 +154,14 @@ func (r *BotRunner) TestEvaluate(ctx context.Context, t *domain.Trigger) (*domai
 
 // RunBot executa um Bot (manual = "Executar agora" ou agendado) respeitando semáforo, timeout 45s,
 // portão determinístico (AC-06), Firing Frame, ok_silent, service.AttentionBudgetService e fadiga de 5 falhas (AC-08).
-func (r *BotRunner) RunBot(ctx context.Context, userID, botID string, manual bool) (*domain.BotRunReport, error) {
+func (r *RoutineRunner) RunBot(ctx context.Context, userID, botID string, manual bool) (*domain.BotRunReport, error) {
 	return r.runBot(ctx, userID, botID, manual, false)
 }
 
 // runBot é o núcleo de execução. workerManaged=true indica que a chamada veio do
-// TriggerWorker: nesse caso a entrega agendada (log visível + push) é do worker,
+// RoutineWorker: nesse caso a entrega agendada (log visível + push) é do worker,
 // evitando notificação e histórico duplicados.
-func (r *BotRunner) runBot(ctx context.Context, userID, botID string, manual, workerManaged bool) (*domain.BotRunReport, error) {
+func (r *RoutineRunner) runBot(ctx context.Context, userID, botID string, manual, workerManaged bool) (*domain.BotRunReport, error) {
 	bot, err := r.botRepo.GetByID(ctx, botID, userID)
 	if err != nil {
 		return nil, err
@@ -176,12 +184,19 @@ func (r *BotRunner) runBot(ctx context.Context, userID, botID string, manual, wo
 		return nil, ctx.Err()
 	}
 
-	runCtx, cancel := context.WithTimeout(ctx, botRunnerTimeout)
+	var rt *Routine2
+	if r.routines2Repo != nil {
+		rt, _ = r.routines2Repo.GetRoutine(ctx, userID, botID)
+	}
+	timeout, maxSteps := ExecutionProfile(rt, bot)
+	runCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
 	if r.runtime == nil {
-		return nil, fmt.Errorf("BotADKRuntime não configurado no BotRunner")
+		return nil, fmt.Errorf("BotADKRuntime não configurado no RoutineRunner")
 	}
+
+	durableRun := r.StartDurableRun(ctx, rt, bot, manual)
 
 	threadID := strings.TrimSpace(bot.ThreadID)
 	if threadID == "" {
@@ -207,14 +222,23 @@ func (r *BotRunner) runBot(ctx context.Context, userID, botID string, manual, wo
 		LockedActions:     locked,
 		AllowedActionKeys: allowedKeys,
 		ActionPolicies:    policies,
-		MaxLLMCalls:       botRunnerMaxSteps,
+		MaxLLMCalls:       maxSteps,
 	})
 	if runErr != nil {
+		r.FinalizeDurableRun(ctx, durableRun, res, VerificationVerdict{Outcome: "failed", Status: "failed", HonestSummary: runErr.Error()}, runErr)
 		r.handleRunFailure(ctx, bot, runErr)
 		return nil, runErr
 	}
 
 	report := parseBotRunReport(res)
+	verdict := VerifyRoutineExecution(rt, bot, res, report)
+	if verdict.ShouldOverride {
+		report.Summary = verdict.HonestSummary
+		if verdict.Outcome == "partial_error" || verdict.Outcome == "needs_auth" || verdict.Outcome == "failed" {
+			report.ShouldNotify = true
+		}
+	}
+	r.FinalizeDurableRun(ctx, durableRun, res, verdict, nil)
 	if bot.ConsecutiveFailures > 0 {
 		bot.ConsecutiveFailures = 0
 		_ = r.botRepo.Update(ctx, bot)
@@ -224,7 +248,7 @@ func (r *BotRunner) runBot(ctx context.Context, userID, botID string, manual, wo
 	return report, nil
 }
 
-func (r *BotRunner) runDeterministicGates(ctx context.Context, bot *domain.Bot, workerManaged bool) (bool, *domain.BotRunReport) {
+func (r *RoutineRunner) runDeterministicGates(ctx context.Context, bot *domain.Bot, workerManaged bool) (bool, *domain.BotRunReport) {
 	if r.priceFetcher != nil && (bot.ConditionType == string(domain.ConditionPriceAbove) || bot.ConditionType == string(domain.ConditionPriceBelow)) {
 		target, ok := ParseMoneyValue(bot.TargetValue)
 		if ok {
@@ -274,7 +298,7 @@ func (r *BotRunner) runDeterministicGates(ctx context.Context, bot *domain.Bot, 
 	}
 
 	// O delta gate do próprio runner só vale em execução direta. No fluxo
-	// agendado, o TriggerWorker já buscou o delta e gravou os hashes vistos
+	// agendado, o RoutineWorker já buscou o delta e gravou os hashes vistos
 	// antes de chamar Evaluate; repetir a checagem aqui veria "nada novo" e
 	// silenciaria até execuções legítimas (bot quiet nunca notificaria).
 	if !workerManaged && r.deltaFetcher != nil && bot.QuietOnlyOnChange {

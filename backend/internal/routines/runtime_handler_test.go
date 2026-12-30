@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	bots "github.com/andrevmp/vito/backend/internal/routines"
+	"github.com/andrevmp/vito/backend/internal/routines"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -51,7 +51,7 @@ func TestAC05_ResolvePendingExecutesApprovedTool(t *testing.T) {
 		ID: userID, Name: "AC05", Email: "ac05@vito.local", CreatedAt: time.Now(), UpdatedAt: time.Now(),
 	})
 
-	botRepo := bots.NewBotRepository(db)
+	botRepo := routines.NewBotRepository(db)
 	_ = botRepo.Create(ctx, &domain.Bot{
 		ID: botID, UserID: userID, Title: "Bot AC05", Goal: "Testar", Status: domain.TriggerStatusActive,
 		Frequency: domain.FrequencyDailyMorning, Category: "custom",
@@ -77,7 +77,7 @@ func TestAC05_ResolvePendingExecutesApprovedTool(t *testing.T) {
 	reg := toolsets.NewToolsetsRegistry()
 	reg.Register(spy)
 
-	h := bots.NewBotHandler(db, botRepo, nil)
+	h := routines.NewBotHandler(db, botRepo, nil)
 	h.SetConfirmationGate(confGate)
 	h.SetToolsetRegistry(reg)
 	h.SetConversationStore(convRepo)

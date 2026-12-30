@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../../../context/ThemeContext';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
-import { RoutineContractBlock } from '../services/routines2Api';
+import { RoutineContractBlock } from '../services/routinesApi';
 
 export interface RoutineContractCardProps {
   contract: RoutineContractBlock;

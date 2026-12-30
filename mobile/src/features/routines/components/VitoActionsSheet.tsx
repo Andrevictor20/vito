@@ -4,7 +4,7 @@ import { useTheme } from '../../../context/ThemeContext';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { VitoSheet } from '../../../components/ui/VitoSheet';
 import type { PendingItem } from '../../../types';
-import type { Bot, BotPendingApproval, PendingResolutionDecision } from '../types/bots';
+import type { Bot, BotPendingApproval, PendingResolutionDecision } from '../types/routines';
 
 export interface RoutinePendingApprovalRow {
   bot: Bot;

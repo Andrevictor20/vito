@@ -3,7 +3,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
 import type { PendingItem } from '../../../types';
-import type { Bot, BotPendingApproval, PendingResolutionDecision } from '../types/bots';
+import type { Bot, BotPendingApproval, PendingResolutionDecision } from '../types/routines';
 
 export interface VitoActionsQueueCardProps {
   approvalQueue: Array<{ bot: Bot; pending: BotPendingApproval }>;

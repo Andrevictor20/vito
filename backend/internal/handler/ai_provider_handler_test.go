@@ -5,7 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	bots "github.com/andrevmp/vito/backend/internal/routines"
+	"github.com/andrevmp/vito/backend/internal/routines"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -44,7 +44,7 @@ func setupAIProviderHandlerTest(t *testing.T, verifyStatus int) (*chi.Mux, strin
 	aiProvRepo := repository.NewAIProviderRepository(db)
 	aiSettingsRepo := repository.NewAISettingsRepository(db)
 	convRepo := repository.NewConversationStoreRepository(db)
-	triggerRepo := bots.NewTriggerRepository(db)
+	triggerRepo := routines.NewTriggerRepository(db)
 	chatRepo := repository.NewChatRepository(db)
 
 	vault := service.NewAIKeyVault("0123456789abcdef0123456789abcdef")
@@ -77,7 +77,7 @@ func setupAIProviderHandlerTest(t *testing.T, verifyStatus int) (*chi.Mux, strin
 	aiH := handler.NewAIProviderHandler(svc)
 	chatH := handler.NewChatHandler(service.NewChatService(chatRepo))
 	chatH.SetAIProviderService(svc)
-	botH := bots.NewBotHandler(db, bots.NewBotRepository(db), nil)
+	botH := routines.NewBotHandler(db, routines.NewBotRepository(db), nil)
 	botH.SetAIProviderService(svc)
 
 	r := chi.NewRouter()

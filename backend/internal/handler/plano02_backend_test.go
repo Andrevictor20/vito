@@ -5,7 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	bots "github.com/andrevmp/vito/backend/internal/routines"
+	"github.com/andrevmp/vito/backend/internal/routines"
 	"github.com/andrevmp/vito/backend/internal/tasks"
 	"net/http"
 	"net/http/httptest"
@@ -169,7 +169,7 @@ func TestPlano02_RepositoryUsesDefaultWriterQueue(t *testing.T) {
 		t.Fatalf("todoRepo.DeleteSubtask: %v", err)
 	}
 
-	trigRepo := bots.NewTriggerRepository(db)
+	trigRepo := routines.NewTriggerRepository(db)
 	trig := &domain.Trigger{
 		ID: "trig-wq-1", UserID: "u-wq-1", Title: "Radar WQ", Category: domain.CategoryFinance,
 		Query: "PETR4", ConditionType: domain.ConditionPriceAbove, TargetValue: "40",

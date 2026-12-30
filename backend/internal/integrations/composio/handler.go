@@ -81,6 +81,14 @@ func NewHandler(
 	}
 }
 
+// SetOnTrigger define (ou substitui) o callback invocado ao receber eventos de webhook do Composio.
+func (h *Handler) SetOnTrigger(fn func(ctx context.Context, evt TriggerWebhookEvent)) {
+	if h == nil {
+		return
+	}
+	h.onTrigger = fn
+}
+
 // RegisterPublicRoutes registra callback OAuth e webhook de triggers (sob /api/v1).
 func (h *Handler) RegisterPublicRoutes(r chi.Router) {
 	r.Get("/integrations/composio/callback", h.HandleCallback)

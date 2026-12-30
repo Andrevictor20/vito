@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"github.com/andrevmp/vito/backend/internal/calendar"
-	bots "github.com/andrevmp/vito/backend/internal/routines"
+	"github.com/andrevmp/vito/backend/internal/routines"
 	"github.com/andrevmp/vito/backend/internal/tasks"
 	"path/filepath"
 	"testing"
@@ -119,7 +119,7 @@ func TestNotificationsInbox_BotPendingAndOverdueTodoActions(t *testing.T) {
 	db := setupV5ServiceDB(t)
 	ctx := context.Background()
 
-	botRepo := bots.NewBotRepository(db)
+	botRepo := routines.NewBotRepository(db)
 	todoRepo := tasks.NewTodoRepository(db)
 	convRepo := repository.NewConversationStoreRepository(db)
 	confGate := service.NewConfirmationGateService(db)

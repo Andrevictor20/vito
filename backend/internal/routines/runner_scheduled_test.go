@@ -2,7 +2,7 @@ package routines_test
 
 import (
 	"context"
-	bots "github.com/andrevmp/vito/backend/internal/routines"
+	"github.com/andrevmp/vito/backend/internal/routines"
 	"path/filepath"
 	"testing"
 	"time"
@@ -17,10 +17,10 @@ type spyBotADKRuntime struct {
 	lastLocked []string
 }
 
-func (s *spyBotADKRuntime) ExecuteBotTurn(_ context.Context, req bots.BotRuntimeRequest) (*bots.BotRuntimeResult, error) {
+func (s *spyBotADKRuntime) ExecuteBotTurn(_ context.Context, req routines.BotRuntimeRequest) (*routines.BotRuntimeResult, error) {
 	s.called = true
 	s.lastLocked = req.LockedActions
-	return &bots.BotRuntimeResult{
+	return &routines.BotRuntimeResult{
 		Text: `{"status":"ok_silent","summary":"Nada novo"}`,
 	}, nil
 }
@@ -46,8 +46,8 @@ func TestAC06_ScheduledTriggerRunsViaADKBotRunner(t *testing.T) {
 		ID: userID, Name: "AC06", Email: "ac06@vito.local", CreatedAt: time.Now(), UpdatedAt: time.Now(),
 	})
 
-	botRepo := bots.NewBotRepository(db)
-	triggerRepo := bots.NewTriggerRepository(db)
+	botRepo := routines.NewBotRepository(db)
+	triggerRepo := routines.NewTriggerRepository(db)
 	if err := botRepo.Create(ctx, &domain.Bot{
 		ID: botID, UserID: userID, Title: "Bot Agendado", Goal: "Checar WhatsApp", Query: "Checar WhatsApp",
 		Status: domain.TriggerStatusActive, Frequency: domain.FrequencyDailyMorning, Category: "custom",
@@ -60,12 +60,12 @@ func TestAC06_ScheduledTriggerRunsViaADKBotRunner(t *testing.T) {
 	}
 
 	rt := &spyBotADKRuntime{}
-	runner := bots.NewBotRunner(botRepo, triggerRepo, nil, nil, rt, nil, nil)
+	runner := routines.NewBotRunner(botRepo, triggerRepo, nil, nil, rt, nil, nil)
 	runner.SetAppConnectionChecker(func(_ context.Context, _ string) map[string]bool {
 		return map[string]bool{"wa": false}
 	})
 
-	worker := bots.NewTriggerWorker(triggerRepo, nil, &bots.DefaultTriggerEvaluator{}, time.Minute)
+	worker := routines.NewTriggerWorker(triggerRepo, nil, &routines.DefaultTriggerEvaluator{}, time.Minute)
 	worker.SetEvaluator(runner)
 
 	summary, payload, err := runner.Evaluate(ctx, &domain.Trigger{ID: botID, UserID: userID})
@@ -77,7 +77,7 @@ func TestAC06_ScheduledTriggerRunsViaADKBotRunner(t *testing.T) {
 	}
 
 	bot, _ := botRepo.GetByID(ctx, botID, userID)
-	chatSvc := bots.NewBotChatService(botRepo, triggerRepo, nil, nil, rt, runner)
+	chatSvc := routines.NewBotChatService(botRepo, triggerRepo, nil, nil, rt, runner)
 	_, err = chatSvc.SendMessage(ctx, userID, bot.ID, "olá")
 	if err != nil {
 		t.Fatalf("SendMessage falhou: %v", err)

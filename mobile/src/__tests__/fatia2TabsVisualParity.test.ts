@@ -52,11 +52,11 @@ describe('Fatia 2 — Paridade Visual das 5 Abas Principais & Tipografia Inter G
     const askBar = fs.readFileSync(path.join(SRC, 'features/finance/components/dashboard/FinancePromptChipsBar.tsx'), 'utf8');
     assert.equal(askBar.includes('VitoGlassSurface'), false, 'Chips Pergunte ao Vito seguem DS v6 flat hairline');
 
-    const bots = fs.readFileSync(path.join(SRC, 'features/routines/screens/BotsScreen.tsx'), 'utf8');
+    const bots = fs.readFileSync(path.join(SRC, 'features/routines/screens/RoutinesScreen.tsx'), 'utf8');
     assert.equal(bots.includes("from 'react-native-reanimated'"), true, 'BotsScreen deve usar Reanimated 4');
     assert.equal(bots.includes('new Animated.Value'), false);
 
-    const catalog = fs.readFileSync(path.join(SRC, 'features/routines/components/BotsCatalogTab.tsx'), 'utf8');
+    const catalog = fs.readFileSync(path.join(SRC, 'features/routines/components/RoutinesCatalogTab.tsx'), 'utf8');
     assert.equal(catalog.includes("from 'react-native-reanimated'"), true, 'BotsCatalogTab deve usar Reanimated 4');
     assert.equal(catalog.includes('new Animated.Value'), false);
     assert.equal(catalog.includes('Descreva o que deseja acompanhar e defina os canais'), true);

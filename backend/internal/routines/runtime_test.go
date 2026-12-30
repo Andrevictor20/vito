@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	bots "github.com/andrevmp/vito/backend/internal/routines"
+	"github.com/andrevmp/vito/backend/internal/routines"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -18,8 +18,8 @@ import (
 )
 
 type fakeBotRuntime struct {
-	calls []bots.BotRuntimeRequest
-	res   *bots.BotRuntimeResult
+	calls []routines.BotRuntimeRequest
+	res   *routines.BotRuntimeResult
 	err   error
 }
 
@@ -30,7 +30,7 @@ func (f *fakeBotRuntime) EnsureBotSession(ctx context.Context, userID, botID, th
 	return "bot_" + botID, nil
 }
 
-func (f *fakeBotRuntime) ExecuteBotTurn(ctx context.Context, req bots.BotRuntimeRequest) (*bots.BotRuntimeResult, error) {
+func (f *fakeBotRuntime) ExecuteBotTurn(ctx context.Context, req routines.BotRuntimeRequest) (*routines.BotRuntimeResult, error) {
 	f.calls = append(f.calls, req)
 	if f.err != nil {
 		return nil, f.err
@@ -38,7 +38,7 @@ func (f *fakeBotRuntime) ExecuteBotTurn(ctx context.Context, req bots.BotRuntime
 	if f.res != nil {
 		return f.res, nil
 	}
-	return &bots.BotRuntimeResult{
+	return &routines.BotRuntimeResult{
 		Text:      `{"summary":"Tudo certo","should_notify":true,"verified":["fonte 1"],"did":[],"waiting":[],"cant":[]}`,
 		ModelUsed: "gemini-2.5-flash",
 	}, nil
@@ -53,7 +53,7 @@ func (p *fakeBotPush) SendPushToUser(userID, title, body, priority string, data 
 	return 1, nil
 }
 
-func openBotTestDB(t *testing.T) (*sql.DB, *bots.BotRepositorySQLite, *repository.ConversationStoreRepository, *catalog.Catalog) {
+func openBotTestDB(t *testing.T) (*sql.DB, *routines.BotRepositorySQLite, *repository.ConversationStoreRepository, *catalog.Catalog) {
 	t.Helper()
 	dbPath := filepath.Join(t.TempDir(), "bots_service.db")
 	db, err := database.Open(dbPath)
@@ -69,7 +69,7 @@ func openBotTestDB(t *testing.T) (*sql.DB, *bots.BotRepositorySQLite, *repositor
 	if err != nil {
 		t.Fatalf("LoadDefaultCatalog: %v", err)
 	}
-	return db, bots.NewBotRepository(db), repository.NewConversationStoreRepository(db), cat
+	return db, routines.NewBotRepository(db), repository.NewConversationStoreRepository(db), cat
 }
 
 func TestBotChatService_SeedAndMemoryIsolation_AC05(t *testing.T) {
@@ -94,12 +94,12 @@ func TestBotChatService_SeedAndMemoryIsolation_AC05(t *testing.T) {
 	}
 
 	rt := &fakeBotRuntime{
-		res: &bots.BotRuntimeResult{
+		res: &routines.BotRuntimeResult{
 			Text:      "Anotado! Vou priorizar voos diretos pela manhã.",
 			ModelUsed: "gemini-2.5-flash",
 		},
 	}
-	chatSvc := bots.NewBotChatService(botRepo, nil, convRepo, cat, rt, nil)
+	chatSvc := routines.NewBotChatService(botRepo, nil, convRepo, cat, rt, nil)
 
 	hist, err := chatSvc.GetHistory(ctx, "u1", bot.ID)
 	if err != nil {
@@ -154,7 +154,7 @@ func TestBotRunner_QuietSilent_AC06_And_Fatigue_AC08(t *testing.T) {
 		t.Fatalf("botRepo.Create: %v", err)
 	}
 
-	runner := bots.NewBotRunner(botRepo, nil, convRepo, cat, rt, push, att)
+	runner := routines.NewBotRunner(botRepo, nil, convRepo, cat, rt, push, att)
 	runner.SetDeltaFetcher(func(ctx context.Context, b *domain.Bot) ([]string, []string, error) {
 		return nil, []string{"h1"}, nil // sem novidade
 	})

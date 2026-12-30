@@ -81,12 +81,11 @@ describe('Plano 03 — Feed do Vito e Rotinas 2.0', () => {
       'features/feed/components/VitoDecisionCard.tsx',
       'features/feed/components/FeedPreferencesSheet.tsx',
       'features/feed/screens/FeedScreen.tsx',
-      'features/routines/services/routines2Api.ts',
+      'features/routines/services/routinesApi.ts',
       'features/routines/components/RoutineContractCard.tsx',
-      'features/routines/components/RoutineOverviewTab.tsx',
       'features/routines/components/RoutineConfigTab.tsx',
       'features/routines/components/RoutineAdjustSheet.tsx',
-      'features/routines/screens/RoutineDetail2Screen.tsx',
+      'features/routines/components/RoutineDetailView.tsx',
     ];
     for (const rel of files) {
       const full = path.join(MOBILE_SRC, rel);

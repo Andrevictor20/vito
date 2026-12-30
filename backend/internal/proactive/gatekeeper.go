@@ -57,12 +57,13 @@ type GatekeeperDecision struct {
 	Reason        string `json:"reason"`
 }
 
-// AttentionGatekeeper é o motor determinístico único de silêncio e ritmo (< 300 linhas).
+// AttentionGatekeeper é o motor determinístico único de silêncio e ritmo (< 350 linhas).
 // Fórmula: Score = Base + Prazo + VIP - Ocupado - Fadiga (clampado em 0..100).
 type AttentionGatekeeper struct {
 	mu             sync.Mutex
 	debounceWindow time.Duration
 	pending        map[string][]CandidateAlert
+	morningPending map[string][]CandidateAlert
 	timers         map[string]*time.Timer
 	onFlush        func(userID string, batch []CandidateAlert, digest string)
 }
@@ -75,6 +76,7 @@ func NewAttentionGatekeeper(debounceWindow time.Duration) *AttentionGatekeeper {
 	return &AttentionGatekeeper{
 		debounceWindow: debounceWindow,
 		pending:        make(map[string][]CandidateAlert),
+		morningPending: make(map[string][]CandidateAlert),
 		timers:         make(map[string]*time.Timer),
 	}
 }
@@ -201,6 +203,58 @@ func (g *AttentionGatekeeper) FlushUser(userID string) ([]CandidateAlert, string
 		cb(userID, batch, digest)
 	}
 	return batch, digest
+}
+
+// EnqueueMorningBrief acumula entregas não-urgentes da janela matinal (07:00–09:30 BRT)
+// para consolidação em um único Morning Brief estruturado.
+func (g *AttentionGatekeeper) EnqueueMorningBrief(c CandidateAlert) {
+	if g == nil || strings.TrimSpace(c.UserID) == "" {
+		return
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.morningPending[c.UserID] = append(g.morningPending[c.UserID], c)
+}
+
+// FlushMorningBrief consolida e esvazia os itens matinais pendentes do usuário.
+func (g *AttentionGatekeeper) FlushMorningBrief(userID string) ([]CandidateAlert, string) {
+	if g == nil || strings.TrimSpace(userID) == "" {
+		return nil, ""
+	}
+	g.mu.Lock()
+	batch := g.morningPending[userID]
+	delete(g.morningPending, userID)
+	cb := g.onFlush
+	g.mu.Unlock()
+	if len(batch) == 0 {
+		return nil, ""
+	}
+	digest := BuildMorningBriefDigest(batch)
+	if cb != nil {
+		cb(userID, batch, digest)
+	}
+	return batch, digest
+}
+
+// BuildMorningBriefDigest gera um resumo matinal único e coeso agrupando itens não-urgentes.
+func BuildMorningBriefDigest(batch []CandidateAlert) string {
+	if len(batch) == 0 {
+		return ""
+	}
+	lines := make([]string, 0, len(batch)+2)
+	lines = append(lines, "🌅 Resumo da manhã do Vito")
+	for _, item := range batch {
+		title := strings.TrimSpace(item.Title)
+		if title == "" {
+			continue
+		}
+		if topic := strings.TrimSpace(item.Topic); topic != "" {
+			lines = append(lines, fmt.Sprintf("• [%s] %s", topic, title))
+		} else {
+			lines = append(lines, "• "+title)
+		}
+	}
+	return strings.Join(lines, "\n")
 }
 
 // FormatDebouncedDigest gera um resumo curto (máx 4 linhas) para múltiplos alertas simultâneos.

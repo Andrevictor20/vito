@@ -20,15 +20,21 @@ type TriggerServiceContract interface {
 
 // BotTriggerToolset implementa o toolset do sub-agente vito_bots_architect (substitui RadarTriggerToolset).
 type BotTriggerToolset struct {
-	svc     TriggerServiceContract
-	botRepo *BotRepositorySQLite
-	cat     *catalog.Catalog
+	svc           TriggerServiceContract
+	botRepo       *BotRepositorySQLite
+	routines2Repo *Routines2Repo
+	cat           *catalog.Catalog
 }
 
 // SetBotRepository conecta o repositório v2 de bots e o catálogo para persistir bot_actions e bot_skills na criação via chat.
 func (t *BotTriggerToolset) SetBotRepository(repo *BotRepositorySQLite, cat *catalog.Catalog) {
 	t.botRepo = repo
 	t.cat = cat
+}
+
+// SetRoutines2Repo conecta o repositório unificado `routines` para sincronizar criações estruturadas do chat.
+func (t *BotTriggerToolset) SetRoutines2Repo(repo *Routines2Repo) {
+	t.routines2Repo = repo
 }
 
 // NewBotTriggerToolset cria o toolset de gerenciamento de Bots para o vito_bots_architect.
@@ -110,14 +116,30 @@ func (t *BotTriggerToolset) IsWriteOperation(op string, rawParams json.RawMessag
 
 func (t *BotTriggerToolset) Execute(ctx context.Context, execCtx *domain.ToolExecutionContext, op string, rawParams json.RawMessage) (*domain.ToolExecutionResult, error) {
 	var params struct {
-		Title          string   `json:"title"`
-		Goal           string   `json:"goal"`
-		UserIntent     string   `json:"user_intent"`
-		BotID          string   `json:"bot_id"`
-		TriggerID      string   `json:"trigger_id"`
-		TemplateKey    string   `json:"template_key"`
-		SuggestedSkill string   `json:"suggested_skill"`
-		Actions        []string `json:"actions"`
+		Title            string   `json:"title"`
+		Goal             string   `json:"goal"`
+		UserIntent       string   `json:"user_intent"`
+		BotID            string   `json:"bot_id"`
+		TriggerID        string   `json:"trigger_id"`
+		TemplateKey      string   `json:"template_key"`
+		SuggestedSkill   string   `json:"suggested_skill"`
+		Actions          []string `json:"actions"`
+		Archetype        string   `json:"archetype"`
+		ScheduleMode     string   `json:"schedule_mode"`
+		ScheduledTime    string   `json:"scheduled_time"`
+		IntervalMinutes  int      `json:"interval_minutes"`
+		CronExpr         string   `json:"cron_expr"`
+		EventSource      string   `json:"event_source"`
+		ActiveHoursStart string   `json:"active_hours_start"`
+		ActiveHoursEnd   string   `json:"active_hours_end"`
+		ActiveDays       string   `json:"active_days"`
+		ConditionType    string   `json:"condition_type"`
+		TargetValue      string   `json:"target_value"`
+		TargetURL        string   `json:"target_url"`
+		BoundToolkits    []string `json:"bound_toolkits"`
+		DeliveryChannel  string   `json:"delivery_channel"`
+		OnlyOnChange     *bool    `json:"only_on_change"`
+		HabitTarget      int      `json:"habit_target"`
 	}
 	if len(rawParams) > 0 {
 		_ = json.Unmarshal(rawParams, &params)
@@ -191,10 +213,34 @@ func (t *BotTriggerToolset) Execute(ctx context.Context, execCtx *domain.ToolExe
 			intent = title
 		}
 		if t.botRepo != nil {
-			bot := t.buildBotForCreation(execCtx.UserID, title, intent, params.TemplateKey, params.SuggestedSkill, params.Actions)
+			spec := BotCreateSpec{
+				Title:            title,
+				Intent:           intent,
+				TemplateKey:      params.TemplateKey,
+				SuggestedSkill:   params.SuggestedSkill,
+				ActionKeys:       params.Actions,
+				Archetype:        params.Archetype,
+				ScheduleMode:     params.ScheduleMode,
+				ScheduledTime:    params.ScheduledTime,
+				IntervalMinutes:  params.IntervalMinutes,
+				CronExpr:         params.CronExpr,
+				EventSource:      params.EventSource,
+				ActiveHoursStart: params.ActiveHoursStart,
+				ActiveHoursEnd:   params.ActiveHoursEnd,
+				ActiveDays:       params.ActiveDays,
+				ConditionType:    params.ConditionType,
+				TargetValue:      params.TargetValue,
+				TargetURL:        params.TargetURL,
+				BoundToolkits:    params.BoundToolkits,
+				DeliveryChannel:  params.DeliveryChannel,
+				OnlyOnChange:     params.OnlyOnChange,
+				HabitTarget:      params.HabitTarget,
+			}
+			bot := t.buildBotForCreationStructured(execCtx.UserID, spec)
 			if err := t.botRepo.Create(ctx, bot); err != nil {
 				return nil, err
 			}
+			t.syncUnifiedRoutineFromBot(ctx, bot, spec)
 			tr := triggerFromBot(bot)
 			return &domain.ToolExecutionResult{
 				Status:        "COMPLETED",

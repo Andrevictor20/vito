@@ -1,7 +1,7 @@
 package server_test
 
 import (
-	bots "github.com/andrevmp/vito/backend/internal/routines"
+	"github.com/andrevmp/vito/backend/internal/routines"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -22,14 +22,14 @@ func TestServer_TriggersDeprecationHeaderAndBotsRoutes(t *testing.T) {
 	t.Cleanup(func() { db.Close() })
 
 	userRepo := repository.NewUserRepository(db)
-	botRepo := bots.NewBotRepository(db)
+	botRepo := routines.NewBotRepository(db)
 	cat, err := catalog.LoadDefaultCatalog()
 	if err != nil {
 		t.Fatalf("LoadDefaultCatalog: %v", err)
 	}
 
 	authSvc := service.NewAuthService(userRepo, "bots-route-secret")
-	botH := bots.NewBotHandler(db, botRepo, cat)
+	botH := routines.NewBotHandler(db, botRepo, cat)
 
 	srv := server.New(server.Config{
 		AuthSvc:    authSvc,

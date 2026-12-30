@@ -2,7 +2,6 @@ package routines
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"github.com/andrevmp/vito/backend/internal/platform/worker"
 	"github.com/andrevmp/vito/backend/internal/service"
@@ -27,125 +26,19 @@ const (
 	TriggerNotifyCooldown = 30 * time.Minute
 	// ScheduledReminderCooldown evita disparo duplo no mesmo tick sem bloquear lembretes de 30m.
 	ScheduledReminderCooldown = 2 * time.Minute
-	// TriggerEvalTimeout comporta BotRunner (45s) + margem segura.
+	// TriggerEvalTimeout comporta RoutineRunner (45s) + margem segura.
 	TriggerEvalTimeout = 55 * time.Second
 	// DeltaRetryBackoff agenda um retry curto quando a fonte de dados falha,
 	// sem executar IA nem notificar.
 	DeltaRetryBackoff = 15 * time.Minute
 )
 
-func isScheduledReminderOrBrief(t *domain.Trigger) bool {
-	if t == nil {
-		return false
-	}
-	ct := strings.ToLower(strings.TrimSpace(string(t.ConditionType)))
-	if ct == "reminder" || ct == "scheduled" {
-		return true
-	}
-	freq := strings.ToLower(strings.TrimSpace(string(t.Frequency)))
-	if strings.Contains(freq, "min") || freq == "hourly" || freq == "daily" {
-		title := strings.ToLower(t.Title)
-		if strings.Contains(title, "água") || strings.Contains(title, "agua") ||
-			strings.Contains(title, "hidrata") || strings.Contains(title, "lembrete") ||
-			strings.Contains(title, "resumo") || strings.Contains(title, "controle de gastos") {
-			return true
-		}
-	}
-	return false
-}
-
 // PushDispatcher desacopla o envio de push do worker (testabilidade).
 // PushDispatcher é alias para o contrato service.PushDispatcher.
 type PushDispatcher = service.PushDispatcher
 
-// evalSignal carrega o gate anti-spam + urgência do payload (Fases 0 e 2).
-type evalSignal struct {
-	hasGate    bool
-	met        bool
-	confidence int
-	urgent     bool
-	critical   bool
-}
-
-// parseEvalSignal interpreta o payload de avaliação.
-// Sem campos de gate (legado/default), met=true e o comportamento atual é mantido.
-func parseEvalSignal(payload string) evalSignal {
-	sig := evalSignal{met: true}
-	var raw struct {
-		ConditionMet *bool  `json:"condition_met"`
-		Confidence   *int   `json:"confidence"`
-		Urgency      string `json:"urgency"`
-		Category     string `json:"category"`
-	}
-	if err := json.Unmarshal([]byte(payload), &raw); err != nil {
-		return sig
-	}
-	sig.critical = strings.EqualFold(strings.TrimSpace(raw.Category), "critical_alarm") ||
-		strings.EqualFold(strings.TrimSpace(raw.Urgency), "critical")
-	if raw.ConditionMet == nil && raw.Confidence == nil {
-		if sig.critical {
-			sig.urgent = true
-		}
-		return sig
-	}
-	sig.hasGate = true
-	if raw.ConditionMet != nil {
-		sig.met = *raw.ConditionMet
-	}
-	if raw.Confidence != nil {
-		sig.confidence = *raw.Confidence
-	}
-	sig.urgent = sig.critical ||
-		strings.EqualFold(strings.TrimSpace(raw.Urgency), "high") ||
-		strings.EqualFold(strings.TrimSpace(raw.Urgency), "breaking")
-	return sig
-}
-
-func (s evalSignal) allowsNotify() bool {
-	if !s.hasGate {
-		return true
-	}
-	if s.urgent {
-		return true
-	}
-	if !s.met {
-		return false
-	}
-	return s.confidence >= domain.MinTriggerConfidence
-}
-
-// DefaultTriggerEvaluator gera relatórios informativos e executivos para vigílias ativas.
-type DefaultTriggerEvaluator struct{}
-
-func (e *DefaultTriggerEvaluator) Evaluate(ctx context.Context, t *domain.Trigger) (string, string, error) {
-	timeStr := time.Now().Format("02/01/2006 às 15:04")
-	summary := fmt.Sprintf("Pesquisa inicial agendada para '%s' em %s.", t.Title, timeStr)
-	payload := fmt.Sprintf(`{"status":"pending","query":"%s","data":"Aguardando sincronização de notícias em tempo real.","checked_at":"%s"}`, t.Query, time.Now().UTC().Format(time.RFC3339))
-	return summary, payload, nil
-}
-
-func (e *DefaultTriggerEvaluator) TestEvaluate(ctx context.Context, t *domain.Trigger) (*domain.TriggerTestResult, error) {
-	timeStr := time.Now().Format("02/01/2006 às 15:04")
-	currentData := fmt.Sprintf("Consulta '%s' verificada em %s. Fontes monitoradas ativas.", t.Query, timeStr)
-	summary := fmt.Sprintf("Simulação da vigília '%s': condições normais e estáveis no momento.", t.Title)
-	simulatedNotif := fmt.Sprintf("Alerta Vito: Monitoramento de '%s' detectou alteração relevante!", t.Title)
-
-	return &domain.TriggerTestResult{
-		TriggerID:             t.ID,
-		Title:                 t.Title,
-		Query:                 t.Query,
-		ConditionMet:          false,
-		CurrentData:           currentData,
-		Summary:               summary,
-		SimulatedNotification: simulatedNotif,
-		Confidence:            90,
-		WhyRelevant:           "Avaliação padrão sem IA: monitoramento ativo e fontes disponíveis; nenhuma condição relevante detectada no momento.",
-		TestedAt:              time.Now().UTC(),
-	}, nil
-}
-
-// TriggerWorker orquestra a vigília contínua, cumprimento de horários e despacho de relatórios.
-type TriggerWorker struct {
+// RoutineWorker orquestra a vigília contínua, cumprimento de horários e despacho de relatórios.
+type RoutineWorker struct {
 	triggerRepo     domain.TriggerRepository
 	notifSvc        PushDispatcher
 	evaluator       TriggerEvaluator
@@ -162,38 +55,52 @@ type TriggerWorker struct {
 	priceFetcher func(ctx context.Context, t *domain.Trigger) (value float64, display string, ok bool, err error)
 	// proactiveNotifier grava alertas disparados pela rotina na sua thread dedicada
 	// para garantir continuidade entre push e conversa.
-	proactiveNotifier func(ctx context.Context, userID, triggerID, title, message string) error
+	proactiveNotifier   func(ctx context.Context, userID, triggerID, title, message string) error
+	routines2Repo       *Routines2Repo
+	calendarBusyChecker func(ctx context.Context, userID string, now time.Time) bool
+	appChecker          AppConnectionChecker
 }
 
+// SetRoutines2Repo conecta o repositório unificado v2 (routines / routine_runs).
+func (w *RoutineWorker) SetRoutines2Repo(repo *Routines2Repo) { w.routines2Repo = repo }
+
+// SetCalendarBusyChecker conecta a checagem de conflito de agenda em tempo real.
+func (w *RoutineWorker) SetCalendarBusyChecker(fn func(ctx context.Context, userID string, now time.Time) bool) {
+	w.calendarBusyChecker = fn
+}
+
+// SetAppConnectionChecker conecta o verificador de toolkits OAuth para rotinas agent_routine.
+func (w *RoutineWorker) SetAppConnectionChecker(fn AppConnectionChecker) { w.appChecker = fn }
+
 // SetProactiveNotifier instala o callback que espelha alertas de rotina na thread dedicada.
-func (w *TriggerWorker) SetProactiveNotifier(fn func(ctx context.Context, userID, triggerID, title, message string) error) {
+func (w *RoutineWorker) SetProactiveNotifier(fn func(ctx context.Context, userID, triggerID, title, message string) error) {
 	w.proactiveNotifier = fn
 }
 
-// SetEvaluator substitui o avaliador do TriggerWorker (ex.: pelo BotRunner ADK v2).
-func (w *TriggerWorker) SetEvaluator(eval TriggerEvaluator) {
+// SetEvaluator substitui o avaliador do RoutineWorker (ex.: pelo RoutineRunner ADK v2).
+func (w *RoutineWorker) SetEvaluator(eval TriggerEvaluator) {
 	if eval != nil {
 		w.evaluator = eval
 	}
 }
 
 // SetPriceFetcher instala o fast-path determinístico de preço-alvo (Fase 1).
-func (w *TriggerWorker) SetPriceFetcher(fn func(ctx context.Context, t *domain.Trigger) (float64, string, bool, error)) {
+func (w *RoutineWorker) SetPriceFetcher(fn func(ctx context.Context, t *domain.Trigger) (float64, string, bool, error)) {
 	w.priceFetcher = fn
 }
 
 // SetDeltaFetcher instala o portão de deduplicação pré-IA (§9.3).
-func (w *TriggerWorker) SetDeltaFetcher(fn func(ctx context.Context, t *domain.Trigger) (fresh []string, all []string, err error)) {
+func (w *RoutineWorker) SetDeltaFetcher(fn func(ctx context.Context, t *domain.Trigger) (fresh []string, all []string, err error)) {
 	w.deltaFetcher = fn
 }
 
-// NewTriggerWorker instancia o worker de avaliação autônoma de disparadores.
-func NewTriggerWorker(
+// NewRoutineWorker instancia o worker de avaliação autônoma de disparadores.
+func NewRoutineWorker(
 	triggerRepo domain.TriggerRepository,
 	notifSvc PushDispatcher,
 	evaluator TriggerEvaluator,
 	checkInterval ...time.Duration,
-) *TriggerWorker {
+) *RoutineWorker {
 	interval := 1 * time.Minute
 	if len(checkInterval) > 0 && checkInterval[0] > 0 {
 		interval = checkInterval[0]
@@ -201,7 +108,7 @@ func NewTriggerWorker(
 	if evaluator == nil {
 		evaluator = &DefaultTriggerEvaluator{}
 	}
-	return &TriggerWorker{
+	return &RoutineWorker{
 		triggerRepo:   triggerRepo,
 		notifSvc:      notifSvc,
 		evaluator:     evaluator,
@@ -211,41 +118,41 @@ func NewTriggerWorker(
 }
 
 // Start inicia a goroutine de vigília periódica.
-func (w *TriggerWorker) Start() {
+func (w *RoutineWorker) Start() {
 	if !w.loop.Start(func() {
 		tickTime := time.Now()
 		evaluated, err := w.CheckAndEvaluateTriggers(tickTime)
 		if err != nil {
-			log.Printf("⚠️ [TriggerWorker] Erro ao avaliar disparadores: %v", err)
+			log.Printf("⚠️ [RoutineWorker] Erro ao avaliar disparadores: %v", err)
 		} else if evaluated > 0 {
-			log.Printf("✨ [TriggerWorker] %d disparador(es) avaliado(s) com sucesso.", evaluated)
+			log.Printf("✨ [RoutineWorker] %d disparador(es) avaliado(s) com sucesso.", evaluated)
 		}
 
 		// Vigília contínua de notícias breaking / urgentes fora do horário habitual (Ponto 5)
 		if breakingCount, errB := w.CheckBreakingTriggers(tickTime); errB == nil && breakingCount > 0 {
-			log.Printf("🚨 [TriggerWorker] %d alerta(s) breaking disparado(s) com sucesso.", breakingCount)
+			log.Printf("🚨 [RoutineWorker] %d alerta(s) breaking disparado(s) com sucesso.", breakingCount)
 		}
 	}) {
 		return
 	}
-	log.Printf("🔭 [TriggerWorker] Vigília autônoma iniciada (intervalo: %v)...", w.checkInterval)
+	log.Printf("🔭 [RoutineWorker] Vigília autônoma iniciada (intervalo: %v)...", w.checkInterval)
 }
 
 // Stop encerra graciosamente o worker de vigília.
-func (w *TriggerWorker) Stop() {
+func (w *RoutineWorker) Stop() {
 	if !w.loop.IsRunning() {
 		return
 	}
-	log.Println("🛑 [TriggerWorker] Finalizando goroutine de vigília...")
+	log.Println("🛑 [RoutineWorker] Finalizando goroutine de vigília...")
 	w.loop.Stop()
-	log.Println("✅ [TriggerWorker] Vigília autônoma encerrada.")
+	log.Println("✅ [RoutineWorker] Vigília autônoma encerrada.")
 }
 
 // checkPriceFastPath avalia price_above/price_below de forma determinística
 // contra o valor numérico da fonte (Fase 1). Retorna (handled, notified):
 // handled=true dispensa o fluxo IA; notified=true conta como avaliado.
 // Sem número no alvo ou na fonte, devolve handled=false (cai na IA).
-func (w *TriggerWorker) checkPriceFastPath(ctx context.Context, now time.Time, t *domain.Trigger, loc *time.Location) (bool, bool) {
+func (w *RoutineWorker) checkPriceFastPath(ctx context.Context, now time.Time, t *domain.Trigger, loc *time.Location) (bool, bool) {
 	if w.priceFetcher == nil {
 		return false, false
 	}
@@ -270,7 +177,7 @@ func (w *TriggerWorker) checkPriceFastPath(ctx context.Context, now time.Time, t
 	}
 	last, err := w.triggerRepo.GetLastNotifiedAt(t.ID)
 	if err != nil {
-		log.Printf("[TriggerWorker] Aviso ao ler cooldown do disparador %s: %v", t.ID, err)
+		log.Printf("[RoutineWorker] Aviso ao ler cooldown do disparador %s: %v", t.ID, err)
 	}
 	if PriceNotifyCooldownActive(last, now, PriceNotifyCooldown) {
 		advanceSilent()
@@ -290,7 +197,7 @@ func (w *TriggerWorker) checkPriceFastPath(ctx context.Context, now time.Time, t
 		IsRead:      false,
 	}
 	if err := w.triggerRepo.CreateLog(logEntry); err != nil {
-		log.Printf("[TriggerWorker] Erro ao gravar log de preço do disparador %s: %v", t.ID, err)
+		log.Printf("[RoutineWorker] Erro ao gravar log de preço do disparador %s: %v", t.ID, err)
 	}
 	_ = w.triggerRepo.UpdateFingerprintsAndMetric(t.ID, t.SeenFingerprintsJSON, &current)
 	notified := true
@@ -323,7 +230,7 @@ func (w *TriggerWorker) checkPriceFastPath(ctx context.Context, now time.Time, t
 }
 
 // CheckAndEvaluateTriggers busca disparadores com horário de vigília vencido e gera relatórios.
-func (w *TriggerWorker) CheckAndEvaluateTriggers(now time.Time) (int, error) {
+func (w *RoutineWorker) CheckAndEvaluateTriggers(now time.Time) (int, error) {
 	dueTriggers, err := w.triggerRepo.ListDueTriggers(now)
 	if err != nil {
 		return 0, fmt.Errorf("falha ao listar disparadores elegíveis: %w", err)
@@ -331,9 +238,51 @@ func (w *TriggerWorker) CheckAndEvaluateTriggers(now time.Time) (int, error) {
 
 	evaluatedCount := 0
 	loc := time.FixedZone("BRT", -3*3600)
+	seen := make(map[string]bool, len(dueTriggers))
 
 	for _, t := range dueTriggers {
+		seen[t.ID] = true
 		ctx, cancel := context.WithTimeout(context.Background(), TriggerEvalTimeout)
+
+		rt := w.loadOrSeedRoutine2(ctx, t.UserID, t.ID)
+		if rt != nil {
+			busy := w.calendarBusyChecker != nil && w.calendarBusyChecker(ctx, t.UserID, now)
+			if rt.Archetype == "habit" {
+				nextRun, outcome, _ := ExecuteHabitRoutine(ctx, w.routines2Repo, w.triggerRepo, w.notifSvc, *rt, now, busy)
+				_ = w.triggerRepo.UpdateRunResult(t.ID, t.CurrentValue, t.Status, outcome, now.UTC(), &nextRun)
+				cancel()
+				if outcome == "habit_prompted" {
+					evaluatedCount++
+				}
+				continue
+			}
+			runsToday, _ := w.routines2Repo.CountRunsToday(ctx, rt.ID, now)
+			if dec := EvaluateExecutionPolicy(*rt, now.In(loc), runsToday, busy); !dec.Allowed {
+				nextRun := CalculateUnifiedNextRun(*rt, now, loc)
+				if dec.Outcome == "deferred_busy" {
+					nextRun = now.Add(15 * time.Minute).UTC()
+				}
+				_, _ = w.routines2Repo.RecordRun(ctx, RoutineRun{RoutineID: rt.ID, Outcome: dec.Outcome, Summary: dec.Reason, Status: "skipped", RanAt: now.UTC().Format(time.RFC3339)})
+				rt.NextRunAt = nextRun.Format(time.RFC3339)
+				_, _ = w.routines2Repo.UpsertRoutine(ctx, *rt)
+				_ = w.triggerRepo.UpdateRunResult(t.ID, t.CurrentValue, t.Status, dec.Outcome, now.UTC(), &nextRun)
+				cancel()
+				continue
+			}
+			if rt.Archetype == "agent_routine" {
+				if missing := w.missingBoundToolkits(ctx, t.UserID, rt); len(missing) > 0 {
+					nextRun := CalculateUnifiedNextRun(*rt, now, loc)
+					msg := "Conexão necessária: " + strings.Join(missing, ", ")
+					_, _ = w.routines2Repo.RecordRun(ctx, RoutineRun{RoutineID: rt.ID, Outcome: "needs_auth", Summary: msg, Status: "skipped", RanAt: now.UTC().Format(time.RFC3339)})
+					rt.NextRunAt = nextRun.Format(time.RFC3339)
+					_, _ = w.routines2Repo.UpsertRoutine(ctx, *rt)
+					_ = w.triggerRepo.UpdateRunResult(t.ID, t.CurrentValue, t.Status, "needs_auth", now.UTC(), &nextRun)
+					cancel()
+					continue
+				}
+			}
+		}
+
 		// Fast-path determinístico de preço-alvo (Fase 1): sem custo de IA.
 		if handled, notified := w.checkPriceFastPath(ctx, now, &t, loc); handled {
 			cancel()
@@ -342,18 +291,22 @@ func (w *TriggerWorker) CheckAndEvaluateTriggers(now time.Time) (int, error) {
 			}
 			continue
 		}
-		// Portão de deduplicação pré-IA: apenas para radares de mudança externa (web/RSS).
-		// Lembretes e rotinas agendadas (ex.: beber água, resumo diário) NUNCA são pulados por deltaFetcher.
-		if w.deltaFetcher != nil && !isScheduledReminderOrBrief(&t) {
+		// Portão de deduplicação pré-IA: apenas para monitores (web/RSS).
+		// agent_routine, habit e lembretes agendados NUNCA passam por deltaFetcher web.
+		skipDelta := isScheduledReminderOrBrief(&t) || (rt != nil && rt.Archetype == "agent_routine")
+		if w.deltaFetcher != nil && !skipDelta {
 			fetchCtx, fetchCancel := context.WithTimeout(context.Background(), 15*time.Second)
 			fresh, all, fetchErr := w.deltaFetcher(fetchCtx, &t)
 			fetchCancel()
 			if fetchErr != nil {
-				// Fonte indisponível: não executa IA nem notifica. Sem isso, o
-				// radar cairia no fluxo LLM a cada tick e viraria rajada de push.
-				log.Printf("[TriggerWorker] Fonte indisponível para %s (%q): %v — retry em %v", t.ID, t.Title, fetchErr, DeltaRetryBackoff)
+				log.Printf("[RoutineWorker] Fonte indisponível para %s (%q): %v — retry em %v", t.ID, t.Title, fetchErr, DeltaRetryBackoff)
 				_ = w.triggerRepo.UpdateLastError(t.ID, "Fonte temporariamente indisponível")
 				retry := now.Add(DeltaRetryBackoff).UTC()
+				if rt != nil {
+					_, _ = w.routines2Repo.RecordRun(ctx, RoutineRun{RoutineID: rt.ID, Outcome: "stale_data", Summary: "Fonte temporariamente indisponível", Status: "skipped", RanAt: now.UTC().Format(time.RFC3339)})
+					rt.NextRunAt = retry.Format(time.RFC3339)
+					_, _ = w.routines2Repo.UpsertRoutine(ctx, *rt)
+				}
 				_ = w.triggerRepo.UpdateRunResult(t.ID, t.CurrentValue, t.Status, "skipped", now.UTC(), &retry)
 				cancel()
 				continue
@@ -371,7 +324,7 @@ func (w *TriggerWorker) CheckAndEvaluateTriggers(now time.Time) (int, error) {
 
 		runStatus := "success"
 		if evalErr != nil {
-			log.Printf("[TriggerWorker] Erro ao avaliar disparador %s ('%s'): %v", t.ID, t.Title, evalErr)
+			log.Printf("[RoutineWorker] Erro ao avaliar disparador %s ('%s'): %v", t.ID, t.Title, evalErr)
 			summary = fmt.Sprintf("Aviso: Não foi possível obter novas notícias para '%s' no momento devido a uma oscilação na busca.", t.Title)
 			payload = fmt.Sprintf(`{"status":"failed","query":"%s","data":"Oscilação temporária ao coletar notícias da web.","checked_at":"%s"}`, t.Query, time.Now().UTC().Format(time.RFC3339))
 			runStatus = "failed"
@@ -401,7 +354,7 @@ func (w *TriggerWorker) CheckAndEvaluateTriggers(now time.Time) (int, error) {
 			IsRead:      false,
 		}
 		if err := w.triggerRepo.CreateLog(logEntry); err != nil {
-			log.Printf("[TriggerWorker] Erro ao gravar log do disparador %s: %v", t.ID, err)
+			log.Printf("[RoutineWorker] Erro ao gravar log do disparador %s: %v", t.ID, err)
 		}
 
 		// 2. Despacha notificação push se serviço disponível.
@@ -417,7 +370,7 @@ func (w *TriggerWorker) CheckAndEvaluateTriggers(now time.Time) (int, error) {
 			}
 			last, errLast := w.triggerRepo.GetLastNotifiedAt(t.ID)
 			if errLast != nil {
-				log.Printf("[TriggerWorker] Aviso ao ler cooldown do disparador %s: %v", t.ID, errLast)
+				log.Printf("[RoutineWorker] Aviso ao ler cooldown do disparador %s: %v", t.ID, errLast)
 			}
 			// Cooldown por radar: crítico/urgente sempre fura; lembretes/resumos agendados
 			// usam cooldown curto (2m) para nunca bloquear lembretes recorrentes de 30m.
@@ -435,7 +388,7 @@ func (w *TriggerWorker) CheckAndEvaluateTriggers(now time.Time) (int, error) {
 					"currentValue": summary,
 				}
 				if _, pushErr := w.notifSvc.SendPushToUser(t.UserID, pushTitle, summary, priority, pushData); pushErr != nil {
-					log.Printf("[TriggerWorker] Erro ao enviar push do disparador %s: %v", t.ID, pushErr)
+					log.Printf("[RoutineWorker] Erro ao enviar push do disparador %s: %v", t.ID, pushErr)
 					runStatus = "push_error"
 				} else {
 					runStatus = "push_sent"
@@ -458,7 +411,24 @@ func (w *TriggerWorker) CheckAndEvaluateTriggers(now time.Time) (int, error) {
 
 		// 4. Atualiza o status e próxima checagem do disparador
 		if err := w.triggerRepo.UpdateRunResult(t.ID, summary, t.Status, runStatus, now.UTC(), &nextCheck); err != nil {
-			log.Printf("[TriggerWorker] Erro ao atualizar próxima checagem do disparador %s: %v", t.ID, err)
+			log.Printf("[RoutineWorker] Erro ao atualizar próxima checagem do disparador %s: %v", t.ID, err)
+		}
+		if rt != nil {
+			outcome := "no_change"
+			if evalErr != nil {
+				outcome = "failed"
+			} else if runStatus == "push_sent" || runStatus == "success" {
+				outcome = "notified"
+			}
+			_, _ = w.routines2Repo.RecordRun(context.Background(), RoutineRun{
+				RoutineID: rt.ID,
+				Outcome:   outcome,
+				Summary:   summary,
+				Status:    runStatus,
+				RanAt:     now.UTC().Format(time.RFC3339),
+			})
+			rt.NextRunAt = nextCheck.Format(time.RFC3339)
+			_, _ = w.routines2Repo.UpsertRoutine(context.Background(), *rt)
 		}
 
 		// 5. Persiste fingerprints e métrica atualizada se houve disparo positivo
@@ -469,5 +439,6 @@ func (w *TriggerWorker) CheckAndEvaluateTriggers(now time.Time) (int, error) {
 		evaluatedCount++
 	}
 
+	evaluatedCount += w.evaluateDueRoutines2(now, seen)
 	return evaluatedCount, nil
 }

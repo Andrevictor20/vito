@@ -13,13 +13,13 @@ import (
 	"github.com/andrevmp/vito/backend/internal/domain"
 	"github.com/andrevmp/vito/backend/internal/platform/database"
 	"github.com/andrevmp/vito/backend/internal/repository"
-	bots "github.com/andrevmp/vito/backend/internal/routines"
+	"github.com/andrevmp/vito/backend/internal/routines"
 	"github.com/andrevmp/vito/backend/internal/routines/catalog"
 	"github.com/andrevmp/vito/backend/internal/service"
 	"github.com/andrevmp/vito/backend/internal/service/toolsets"
 )
 
-func setupBotCreationHITLFixture(t *testing.T, provider *fakeADKLLM) (*adkengine.ADKLoopFacade, *bots.BotRepositorySQLite, *service.ConfirmationGateService, *repository.ConversationStoreRepository, string) {
+func setupBotCreationHITLFixture(t *testing.T, provider *fakeADKLLM) (*adkengine.ADKLoopFacade, *routines.BotRepositorySQLite, *service.ConfirmationGateService, *repository.ConversationStoreRepository, string) {
 	t.Helper()
 	db, err := database.Open(filepath.Join(t.TempDir(), "bot_hitl_reg.db"))
 	if err != nil {
@@ -48,11 +48,11 @@ func setupBotCreationHITLFixture(t *testing.T, provider *fakeADKLLM) (*adkengine
 	convRepo := repository.NewConversationStoreRepository(db)
 	confGate := service.NewConfirmationGateService(db)
 	scopeGuard := service.NewScopeGuard()
-	botRepo := bots.NewBotRepository(db)
+	botRepo := routines.NewBotRepository(db)
 	cat, _ := catalog.LoadDefaultCatalog()
-	triggerSvc := bots.NewTriggerService(bots.NewTriggerRepository(db))
+	triggerSvc := routines.NewTriggerService(routines.NewTriggerRepository(db))
 
-	botTS := bots.NewBotTriggerToolset(&testAC03TriggerSvc{svc: triggerSvc})
+	botTS := routines.NewBotTriggerToolset(&testAC03TriggerSvc{svc: triggerSvc})
 	botTS.SetBotRepository(botRepo, cat)
 
 	reg := toolsets.NewToolsetsRegistry()

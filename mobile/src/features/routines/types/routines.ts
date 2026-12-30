@@ -4,6 +4,10 @@ export type BotStatus = 'active' | 'paused' | 'error';
 
 export type BotAnimState = 'idle' | 'thinking' | 'happy' | 'surprised' | 'sleeping';
 
+export type RoutineArchetype = 'habit' | 'monitor' | 'agent_routine';
+
+export type RoutineScheduleMode = 'interval' | 'cron' | 'event' | 'manual';
+
 export interface BotSkin {
   preset?: string;
   fill?: string;
@@ -192,7 +196,7 @@ export interface Bot {
   actions: BotActionSpec[];
   pending: BotPendingApproval[];
   apps: string[];
-  actions_summary?: string;
+  actions_summary?: string | { total?: number; auto?: number; ask?: number; locked?: number };
   last_line?: string;
   last_run_at?: string;
   last_structured?: BotStructuredResult;
@@ -201,6 +205,22 @@ export interface Bot {
   memories?: BotMemoryItem[];
   created_at?: string;
   updated_at?: string;
+  archetype?: RoutineArchetype;
+  schedule_mode?: RoutineScheduleMode;
+  event_source?: string;
+  bound_toolkits?: string[];
+  action_policies?: Record<string, ActionPolicy>;
+  last_outcome?: string;
+  last_error?: string;
+  habit_done_today?: number;
+  habit_target_today?: number;
+  habit_unit?: string;
+  streak_count?: number;
+  active_hours_start?: string;
+  active_hours_end?: string;
+  active_days?: string;
+  calendar_conflict_policy?: 'defer_until_free' | 'skip_if_busy' | 'deliver_normally';
+  next_run_at?: string;
 }
 
 export interface BotTemplate {

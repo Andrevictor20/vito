@@ -2,7 +2,7 @@ import React from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
-import { ActionPolicy, Bot, BotAppInfo, SkillPackage } from '../types/bots';
+import { ActionPolicy, Bot, BotAppInfo, SkillPackage } from '../types/routines';
 import { VitoSheet } from '../../../components/ui/VitoSheet';
 
 export const NewBotChoiceSheet: React.FC<{

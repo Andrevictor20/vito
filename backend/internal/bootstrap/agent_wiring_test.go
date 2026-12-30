@@ -4,7 +4,7 @@ import (
 	"context"
 	"github.com/andrevmp/vito/backend/internal/calendar"
 	"github.com/andrevmp/vito/backend/internal/finance"
-	bots "github.com/andrevmp/vito/backend/internal/routines"
+	"github.com/andrevmp/vito/backend/internal/routines"
 	"github.com/andrevmp/vito/backend/internal/tasks"
 	"github.com/andrevmp/vito/backend/internal/whatsapp"
 	"path/filepath"
@@ -201,7 +201,7 @@ func TestProductionCognitiveWiring_Onda2AndOnda3(t *testing.T) {
 	todoRepo := tasks.NewTodoRepository(db)
 	memoryRepo := repository.NewMemoryRepository(db)
 	aiSettingsRepo := repository.NewAISettingsRepository(db)
-	triggerRepo := bots.NewTriggerRepository(db)
+	triggerRepo := routines.NewTriggerRepository(db)
 	briefingRepo := repository.NewBriefingRepository(db)
 	pendingRepo := tasks.NewPendingRepository(db)
 	notifRepo := repository.NewDeviceTokenRepository(db)
@@ -210,7 +210,7 @@ func TestProductionCognitiveWiring_Onda2AndOnda3(t *testing.T) {
 
 	calSvc := calendar.NewCalendarService(eventRepo)
 	todoSvc := tasks.NewTodoService(todoRepo)
-	triggerSvc := bots.NewTriggerService(triggerRepo)
+	triggerSvc := routines.NewTriggerService(triggerRepo)
 	pendingSvc := tasks.NewPendingService(pendingRepo)
 	notifSvc := service.NewNotificationService(notifRepo)
 	waSvc := whatsapp.NewWhatsAppService(whatsapp.WhatsAppServiceConfig{}, waRepo, &mockEvoClientWiring{})
@@ -226,7 +226,7 @@ func TestProductionCognitiveWiring_Onda2AndOnda3(t *testing.T) {
 	defer agentSys.ConsolidationWorker.Stop()
 
 	reminderWorker := calendar.NewReminderWorker(eventRepo, notifSvc, 15*time.Minute)
-	triggerWorker := bots.NewTriggerWorker(triggerRepo, notifSvc, &bots.DefaultTriggerEvaluator{}, time.Minute)
+	triggerWorker := routines.NewTriggerWorker(triggerRepo, notifSvc, &routines.DefaultTriggerEvaluator{}, time.Minute)
 	morningWorker := service.NewMorningBriefingWorker(briefingRepo, eventRepo, todoRepo, userRepo, notifSvc, time.Minute)
 	behavioralWorker := service.NewBehavioralWorker(todoRepo, eventRepo, memoryRepo)
 

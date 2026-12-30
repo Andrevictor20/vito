@@ -1,7 +1,7 @@
 package routines_test
 
 import (
-	bots "github.com/andrevmp/vito/backend/internal/routines"
+	"github.com/andrevmp/vito/backend/internal/routines"
 	"path/filepath"
 	"testing"
 	"time"
@@ -11,7 +11,7 @@ import (
 	"github.com/andrevmp/vito/backend/internal/repository"
 )
 
-func setupTriggerServiceTest(t *testing.T) (*bots.TriggerService, string) {
+func setupTriggerServiceTest(t *testing.T) (*routines.TriggerService, string) {
 	tmpDir := t.TempDir()
 	dbPath := filepath.Join(tmpDir, "test_vito_trigger_service.db")
 
@@ -22,7 +22,7 @@ func setupTriggerServiceTest(t *testing.T) (*bots.TriggerService, string) {
 	t.Cleanup(func() { db.Close() })
 
 	userRepo := repository.NewUserRepository(db)
-	triggerRepo := bots.NewTriggerRepository(db)
+	triggerRepo := routines.NewTriggerRepository(db)
 
 	userID := "user-svc-1"
 	_ = userRepo.Create(&domain.User{
@@ -34,7 +34,7 @@ func setupTriggerServiceTest(t *testing.T) (*bots.TriggerService, string) {
 		UpdatedAt:    time.Now().UTC(),
 	})
 
-	triggerSvc := bots.NewTriggerService(triggerRepo)
+	triggerSvc := routines.NewTriggerService(triggerRepo)
 	return triggerSvc, userID
 }
 
@@ -59,7 +59,7 @@ func TestHeuristicClassifyCategory(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		got := bots.HeuristicClassifyCategory(tt.input)
+		got := routines.HeuristicClassifyCategory(tt.input)
 		if got != tt.expected {
 			t.Errorf("para '%s', esperava %s, mas obteve %s", tt.input, tt.expected, got)
 		}

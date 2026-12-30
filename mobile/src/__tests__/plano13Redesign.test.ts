@@ -58,10 +58,10 @@ describe('Plano 13 — 4 Abas (Vito · Planos · Finanças · Rotinas), Redesign
     );
 
     for (const rel of [
-      'features/routines/components/BotCard.tsx',
-      'features/routines/components/BotDetailView.tsx',
-      'features/routines/components/BotsCatalogTab.tsx',
-      'features/routines/components/BotsMyTab.tsx',
+      'features/routines/components/AgentRoutineCard.tsx',
+      'features/routines/components/RoutineDetailView.tsx',
+      'features/routines/components/RoutinesCatalogTab.tsx',
+      'features/routines/components/RoutinesMyTab.tsx',
       'features/routines/components/TemplateSheet.tsx',
       'features/notifications/components/NotificationItemCard.tsx',
     ]) {
@@ -70,12 +70,12 @@ describe('Plano 13 — 4 Abas (Vito · Planos · Finanças · Rotinas), Redesign
       assert.equal(src.includes('MascotVectorRig'), false, `${rel} não deve usar MascotVectorRig`);
     }
 
-    assert.equal(readMobile('features/routines/components/BotCard.tsx').includes('RoutineIconBadge'), true);
-    assert.equal(readMobile('features/routines/components/BotDetailView.tsx').includes('RoutineIconBadge'), true);
-    assert.equal(readMobile('features/routines/components/BotsCatalogTab.tsx').includes('RoutineIconBadge'), true);
+    assert.equal(readMobile('features/routines/components/AgentRoutineCard.tsx').includes('RoutineIconBadge'), true);
+    assert.equal(readMobile('features/routines/components/RoutineDetailView.tsx').includes('RoutineIconBadge'), true);
+    assert.equal(readMobile('features/routines/components/RoutinesCatalogTab.tsx').includes('RoutineIconBadge'), true);
 
     // Opção A: detalhe unificado sem chat interno redundante + abertura contextual no chat principal
-    assert.equal(readMobile('features/routines/components/BotDetailView.tsx').includes('BotChatTab'), false);
+    assert.equal(readMobile('features/routines/components/RoutineDetailView.tsx').includes('BotChatTab'), false);
     assert.equal(readMobile('features/routines/components/BotDetailsTab.tsx').includes('Conversar sobre rotina'), true);
     assert.equal(readMobile('features/chat/services/chatApi.ts').includes('bot_id: opts.bot_id'), true);
     assert.equal(readDesktop('components/bots/BotDetailView.tsx').includes('BotDetailChatTab'), false);
@@ -107,11 +107,11 @@ describe('Plano 13 — 4 Abas (Vito · Planos · Finanças · Rotinas), Redesign
   });
 
   test('ROT-07 & ROT-08: Ações do Vito (Rotinas + pílula/sheet Chat), filtros do Catálogo e copy sem Bots/Radares', () => {
-    const myTab = readMobile('features/routines/components/BotsMyTab.tsx');
+    const myTab = readMobile('features/routines/components/RoutinesMyTab.tsx');
     assert.equal(myTab.includes('VitoActionsQueueCard'), false);
     assert.equal(myTab.includes('VitoSwipeRow'), true);
 
-    const catalog = readMobile('features/routines/components/BotsCatalogTab.tsx');
+    const catalog = readMobile('features/routines/components/RoutinesCatalogTab.tsx');
     for (const chip of ['Todos', 'Interesses', 'Finanças', 'Comunicação', 'Rotina & Projetos']) {
       assert.equal(catalog.includes(chip), true, `Catálogo deve incluir filtro ${chip}`);
     }
@@ -125,7 +125,7 @@ describe('Plano 13 — 4 Abas (Vito · Planos · Finanças · Rotinas), Redesign
     const vitoActionsSheet = readMobile('features/routines/components/VitoActionsSheet.tsx');
     assert.equal(vitoActionsSheet.includes('Ações do Vito'), true);
 
-    const botsScreen = readMobile('features/routines/screens/BotsScreen.tsx');
+    const botsScreen = readMobile('features/routines/screens/RoutinesScreen.tsx');
     assert.equal(botsScreen.includes('Minhas rotinas'), true);
     assert.equal(botsScreen.includes('Meus bots'), false);
 
@@ -133,7 +133,7 @@ describe('Plano 13 — 4 Abas (Vito · Planos · Finanças · Rotinas), Redesign
     assert.equal(header.includes("triggers: { title: 'Rotinas'"), true);
     assert.equal(header.includes('O que o Vito acompanha e faz por você'), true);
 
-    const helpers = readMobile('features/routines/utils/botsHelpers.ts');
+    const helpers = readMobile('features/routines/utils/routineHelpers.ts');
     assert.equal(helpers.includes('O que o Vito acompanha e faz por você'), true);
   });
 

@@ -3,7 +3,7 @@ import { Linking, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../../../context/ThemeContext';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { PressableScale } from '../../../../theme/vitoMotion';
-import type { BotNewsItem } from '../../types/bots';
+import type { BotNewsItem } from '../../types/routines';
 
 export interface RoutineNewsWidgetProps {
   items: BotNewsItem[];

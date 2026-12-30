@@ -5,6 +5,8 @@ import {
   Bot,
   BotAppStatus,
   BotTemplate,
+  CompileRoutinePayload,
+  CompileRoutineResult,
   SkillPackage,
 } from '../types/routine';
 import { RoutineIconBadge } from './RoutineIconBadge';
@@ -82,6 +84,7 @@ interface TemplateSheetProps {
   skills: SkillPackage[];
   onClose: () => void;
   onActivate: (templateKey: string) => Promise<void>;
+  onCompilePreview?: (payload: CompileRoutinePayload) => Promise<CompileRoutineResult>;
 }
 
 export const TemplateSheet: React.FC<TemplateSheetProps> = ({
@@ -90,8 +93,11 @@ export const TemplateSheet: React.FC<TemplateSheetProps> = ({
   skills,
   onClose,
   onActivate,
+  onCompilePreview,
 }) => {
   const [activating, setActivating] = useState(false);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [preview, setPreview] = useState<CompileRoutineResult | null>(null);
 
   const templateSkills = template.skills
     .map((skKey) => skills.find((s) => s.key === skKey))
@@ -206,6 +212,48 @@ export const TemplateSheet: React.FC<TemplateSheetProps> = ({
             </p>
           )}
         </div>
+
+        {/* Contrato de Segurança */}
+        <div className="p-3 rounded-xl border border-[var(--acc)]/25 bg-[var(--green-bg)] text-xs space-y-1">
+          <div className="font-bold text-[var(--acc)]">Contrato de Segurança</div>
+          <p className="text-[var(--ink)]/85 leading-snug">
+            Ações de escrita ou envio para terceiros nunca rodam sem sua aprovação explícita. Você pode pausar ou ajustar esta rotina a qualquer momento.
+          </p>
+        </div>
+
+        {/* Prévia Dry-Run */}
+        {onCompilePreview && (
+          <div className="space-y-2">
+            {!preview ? (
+              <button
+                type="button"
+                disabled={previewLoading}
+                onClick={async () => {
+                  setPreviewLoading(true);
+                  try {
+                    const res = await onCompilePreview({
+                      template_key: template.key,
+                      confirm_persist: false,
+                    });
+                    setPreview(res);
+                  } catch {
+                    setPreview({ summary: 'Prévia indisponível no momento — você pode ativar normalmente.' });
+                  } finally {
+                    setPreviewLoading(false);
+                  }
+                }}
+                className="w-full py-2.5 rounded-xl border border-[var(--line)] bg-[var(--surf)] text-xs font-bold text-[var(--ink)] hover:border-[var(--ink)] disabled:opacity-50"
+              >
+                {previewLoading ? 'Gerando prévia...' : 'Simular prévia (Dry-Run)'}
+              </button>
+            ) : (
+              <div className="p-3 rounded-xl border border-[var(--blue)]/30 bg-[var(--blue-bg)] text-xs space-y-1">
+                <div className="font-bold text-[var(--blue)]">Prévia Dry-Run</div>
+                <p className="text-[var(--ink)]">{preview.summary || preview.goal || 'Configuração validada sem efeitos colaterais.'}</p>
+              </div>
+            )}
+          </div>
+        )}
 
         <button
           type="button"

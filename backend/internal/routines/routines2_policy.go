@@ -73,12 +73,35 @@ func isDayAllowed(activeDays string, wd time.Weekday) bool {
 		return wd == time.Saturday || wd == time.Sunday
 	default:
 		short := strings.ToLower(wd.String()[:3])
+		pt := ptWeekdayToken(wd)
 		for _, tok := range strings.Split(norm, ",") {
-			if strings.TrimSpace(tok) == short {
+			t := strings.TrimSpace(tok)
+			if t == short || t == pt || (wd == time.Saturday && t == "sáb") {
 				return true
 			}
 		}
 		return false
+	}
+}
+
+func ptWeekdayToken(wd time.Weekday) string {
+	switch wd {
+	case time.Monday:
+		return "seg"
+	case time.Tuesday:
+		return "ter"
+	case time.Wednesday:
+		return "qua"
+	case time.Thursday:
+		return "qui"
+	case time.Friday:
+		return "sex"
+	case time.Saturday:
+		return "sab"
+	case time.Sunday:
+		return "dom"
+	default:
+		return ""
 	}
 }
 

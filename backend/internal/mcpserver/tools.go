@@ -39,7 +39,15 @@ func (s *Server) listToolDefinitions() []toolDef {
 		{Name: "vito_tasks_list", Description: "Lista tarefas pendentes e concluídas (escopo: read).", InputSchema: obj(map[string]any{"limit": map[string]any{"type": "integer"}})},
 		{Name: "vito_finance_summary", Description: "Resumo financeiro determinístico do mês (escopo: read).", InputSchema: obj(map[string]any{})},
 		{Name: "vito_feed_list", Description: "Lista cards ativos do Feed do Vito (escopo: read).", InputSchema: obj(map[string]any{})},
-		{Name: "vito_routines_list", Description: "Lista rotinas e radares ativos (escopo: read).", InputSchema: obj(map[string]any{})},
+		{Name: "vito_routines_list", Description: "Lista rotinas unificadas (tabela routines) com arquétipo, agenda, progresso de hábito e pendências (escopo: read).", InputSchema: obj(map[string]any{"limit": map[string]any{"type": "integer"}})},
+		{Name: "vito_routine_inspect", Description: "Inspeciona contrato completo de uma rotina, skill, runs, steps e pendências HITL (escopo: inspect:ai).", InputSchema: obj(map[string]any{"routine_id": map[string]any{"type": "string"}, "run_limit": map[string]any{"type": "integer"}}, "routine_id")},
+		{Name: "vito_routine_compile", Description: "Compila rotina via linguagem natural/campos estruturados com validação de toolkits e dry-run opcional (escopo: write:reversible).", InputSchema: obj(map[string]any{"prompt": map[string]any{"type": "string"}, "title": map[string]any{"type": "string"}, "goal": map[string]any{"type": "string"}, "archetype": map[string]any{"type": "string"}, "schedule_mode": map[string]any{"type": "string"}, "schedule_label": map[string]any{"type": "string"}, "toolkits": map[string]any{"type": "array"}, "dry_run": map[string]any{"type": "boolean"}, "confirm_persist": map[string]any{"type": "boolean"}})},
+		{Name: "vito_routine_run", Description: "Simula (dry_run=true padrão) ou executa uma rotina com simulated_now e context_overrides (escopo: write:reversible).", InputSchema: obj(map[string]any{"routine_id": map[string]any{"type": "string"}, "dry_run": map[string]any{"type": "boolean"}, "simulated_now": map[string]any{"type": "string"}, "context_overrides": map[string]any{"type": "object"}, "execute_ai": map[string]any{"type": "boolean"}}, "routine_id")},
+		{Name: "vito_routine_simulate_timeline", Description: "Simula execução de uma rotina ao longo de checkpoints ou intervalo temporal (máx 48 pontos) (escopo: inspect:ai).", InputSchema: obj(map[string]any{"routine_id": map[string]any{"type": "string"}, "checkpoints": map[string]any{"type": "array"}, "from": map[string]any{"type": "string"}, "to": map[string]any{"type": "string"}, "step_minutes": map[string]any{"type": "integer"}}, "routine_id")},
+		{Name: "vito_routine_simulate_event", Description: "Simula disparo de evento (whatsapp/pluggy/composio/calendar) no RoutineEventDispatcher em dry_run (escopo: inspect:ai).", InputSchema: obj(map[string]any{"event_source": map[string]any{"type": "string"}, "event_type": map[string]any{"type": "string"}, "external_ref": map[string]any{"type": "string"}, "text": map[string]any{"type": "string"}, "metadata": map[string]any{"type": "object"}, "simulated_now": map[string]any{"type": "string"}, "context_overrides": map[string]any{"type": "object"}, "dry_run": map[string]any{"type": "boolean"}}, "event_source")},
+		{Name: "vito_routine_adjust", Description: "Ajusta rotina por instrução em linguagem natural (ApplyRoutineMetaTool) ou patch estruturado (escopo: write:reversible).", InputSchema: obj(map[string]any{"routine_id": map[string]any{"type": "string"}, "instruction": map[string]any{"type": "string"}, "enabled": map[string]any{"type": "boolean"}, "schedule_label": map[string]any{"type": "string"}, "schedule_mode": map[string]any{"type": "string"}, "archetype": map[string]any{"type": "string"}, "weekdays": map[string]any{"type": "string"}, "active_window": map[string]any{"type": "object"}, "action_policies": map[string]any{"type": "object"}, "snooze_minutes": map[string]any{"type": "integer"}, "only_on_change": map[string]any{"type": "boolean"}}, "routine_id")},
+		{Name: "vito_routine_habit_tick", Description: "Atualiza progresso diário de um hábito (increment/complete/reset) (escopo: write:reversible).", InputSchema: obj(map[string]any{"routine_id": map[string]any{"type": "string"}, "action": map[string]any{"type": "string"}, "delta": map[string]any{"type": "integer"}}, "routine_id")},
+		{Name: "vito_routine_pending_resolve", Description: "Lista ou resolve pendências HITL de uma rotina (list|allow_once|deny|edit_and_allow) (escopo: confirm:explicit).", InputSchema: obj(map[string]any{"routine_id": map[string]any{"type": "string"}, "pending_id": map[string]any{"type": "string"}, "action": map[string]any{"type": "string"}, "edited_params": map[string]any{"type": "object"}}, "routine_id", "action")},
 		{Name: "vito_memory_list", Description: "Lista regras e memórias aprendidas pelo Vito (escopo: read).", InputSchema: obj(map[string]any{})},
 		{Name: "vito_spaces_list", Description: "Lista colaborações/spaces ativos do usuário (escopo: read).", InputSchema: obj(map[string]any{})},
 		{Name: "vito_task_create", Description: "Cria uma nova tarefa reversível (escopo: write:reversible).", InputSchema: obj(map[string]any{"title": map[string]any{"type": "string"}, "due_date": map[string]any{"type": "string"}}, "title")},
@@ -177,10 +185,8 @@ func (s *Server) callTool(ctx context.Context, tok *AuthTokenInfo, name string, 
 		return s.querySimpleRows(ctx, `SELECT id, title, body_markdown, feedback_state, created_at FROM feed_items WHERE user_id = ? ORDER BY created_at DESC LIMIT 20`, tok.UserID), false
 
 	case "vito_routines_list":
-		if !needScope("read") {
-			return deny("read")
-		}
-		return s.querySimpleRows(ctx, `SELECT id, title, status FROM triggers WHERE user_id = ? ORDER BY created_at DESC LIMIT 30`, tok.UserID), false
+		res, isErr, _ := s.callRoutineTool(ctx, tok, name, rawArgs)
+		return res, isErr
 
 	case "vito_memory_list":
 		if !needScope("read") {
@@ -317,6 +323,9 @@ func (s *Server) callTool(ctx context.Context, tok *AuthTokenInfo, name string, 
 		return map[string]any{"id": args.ID, "dismissed": true}, false
 
 	default:
+		if res, isErr, handled := s.callRoutineTool(ctx, tok, name, rawArgs); handled {
+			return res, isErr
+		}
 		if res, isErr, handled := s.callExtraTool(ctx, tok, name, rawArgs); handled {
 			return res, isErr
 		}

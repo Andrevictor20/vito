@@ -3,7 +3,7 @@ package adkengine
 import (
 	"context"
 	"fmt"
-	bots "github.com/andrevmp/vito/backend/internal/routines"
+	"github.com/andrevmp/vito/backend/internal/routines"
 	"strings"
 
 	"github.com/google/uuid"
@@ -15,7 +15,7 @@ import (
 	"github.com/andrevmp/vito/backend/internal/domain"
 )
 
-// BotRuntimeAdapter implementa bots.BotADKRuntime sobre RoutedLLM, ToolsetBridge, GuardrailPlugin e SQLiteSessionService.
+// BotRuntimeAdapter implementa routines.BotADKRuntime sobre RoutedLLM, ToolsetBridge, GuardrailPlugin e SQLiteSessionService.
 type BotRuntimeAdapter struct {
 	routedLLM      *RoutedLLM
 	sessionService *SQLiteSessionService
@@ -77,7 +77,7 @@ func (a *BotRuntimeAdapter) EnsureBotSession(ctx context.Context, userID, botID,
 }
 
 // ExecuteBotTurn instancia o llmagent isolado do bot e executa um turno via adk/v2/runner.Runner.
-func (a *BotRuntimeAdapter) ExecuteBotTurn(ctx context.Context, req bots.BotRuntimeRequest) (*bots.BotRuntimeResult, error) {
+func (a *BotRuntimeAdapter) ExecuteBotTurn(ctx context.Context, req routines.BotRuntimeRequest) (*routines.BotRuntimeResult, error) {
 	if a.routedLLM == nil {
 		return nil, fmt.Errorf("RoutedLLM não configurado no BotRuntimeAdapter")
 	}
@@ -214,7 +214,7 @@ func (a *BotRuntimeAdapter) ExecuteBotTurn(ctx context.Context, req bots.BotRunt
 	}
 
 	collector.Mu.Lock()
-	res := &bots.BotRuntimeResult{
+	res := &routines.BotRuntimeResult{
 		Cards:                 append([]domain.ChatCard(nil), collector.Cards...),
 		ExecutedTools:         append([]domain.ExecutedTool(nil), collector.ExecutedTools...),
 		RequiresConfirmation:  collector.RequiresConfirmation,
@@ -250,11 +250,47 @@ func buildBotToolExecutionContext(userID string, bot *domain.Bot, policies map[s
 		Channel:           "bot",
 		AllowedOperations: make(map[domain.ToolsetName][]string),
 		ActionPolicies:    policies,
+		HubActionPolicies: make(map[string]domain.ActionPolicy),
 	}
 	tsSeen := make(map[domain.ToolsetName]bool)
+	hubToolkitSeen := make(map[string]bool)
+	addHubToolkit := func(tk string) {
+		tk = strings.ToLower(strings.TrimSpace(tk))
+		if tk == "" || hubToolkitSeen[tk] {
+			return
+		}
+		hubToolkitSeen[tk] = true
+		execCtx.AllowedHubToolkits = append(execCtx.AllowedHubToolkits, tk)
+	}
+	enableHub := false
 	for actKey, pol := range policies {
 		if pol == domain.ActionPolicyOff {
 			continue
+		}
+		if strings.HasPrefix(actKey, "hub:") {
+			enableHub = true
+			tk := strings.TrimPrefix(actKey, "hub:")
+			tk = strings.TrimSuffix(tk, ":write")
+			tk = strings.TrimSuffix(tk, ":read")
+			addHubToolkit(tk)
+			execCtx.HubActionPolicies[strings.ToLower(strings.TrimSpace(actKey))] = pol
+			continue
+		}
+		switch actKey {
+		case "hub_read", "hub_write":
+			enableHub = true
+		case "mailr", "draft", "mailsend":
+			enableHub = true
+			addHubToolkit("gmail")
+		case "gdread", "gdrive":
+			enableHub = true
+			addHubToolkit("googledrive")
+		case "gdocs":
+			enableHub = true
+			addHubToolkit("googledocs")
+		case "gsheets":
+			enableHub = true
+			addHubToolkit("googlesheets")
 		}
 		spec, ok := domain.ActionCatalog[actKey]
 		if !ok || spec.Toolset == "" {
@@ -266,6 +302,16 @@ func buildBotToolExecutionContext(userID string, bot *domain.Bot, policies map[s
 			execCtx.AllowedToolsets = append(execCtx.AllowedToolsets, tsName)
 		}
 		execCtx.AllowedOperations[tsName] = append(execCtx.AllowedOperations[tsName], spec.Operations...)
+	}
+	if enableHub {
+		if !tsSeen[domain.ToolsetConnectedAppsHub] {
+			tsSeen[domain.ToolsetConnectedAppsHub] = true
+			execCtx.AllowedToolsets = append(execCtx.AllowedToolsets, domain.ToolsetConnectedAppsHub)
+		}
+		execCtx.AllowedOperations[domain.ToolsetConnectedAppsHub] = append(
+			execCtx.AllowedOperations[domain.ToolsetConnectedAppsHub],
+			"discover_actions", "describe_action", "invoke_actions",
+		)
 	}
 	return execCtx
 }

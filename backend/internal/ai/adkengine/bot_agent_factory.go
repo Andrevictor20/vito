@@ -55,6 +55,9 @@ func BuildBotLLMAgent(llm model.LLM, bridge *ToolsetBridge, cfg BotAgentConfig) 
 	}
 
 	instruction := BuildBotInstruction(botID, cfg)
+	if len(scopedTools) > 12 || hasHubTool(scopedTools) {
+		instruction += "\n## Uso do Hub de Apps Conectados\nQuando precisar usar um app conectado via hub, siga a sequência: hub_discover_actions -> hub_describe_action (se necessário) -> hub_invoke_actions.\n"
+	}
 
 	ag, err := llmagent.New(llmagent.Config{
 		Name:         "bot_" + botID,
@@ -68,6 +71,15 @@ func BuildBotLLMAgent(llm model.LLM, bridge *ToolsetBridge, cfg BotAgentConfig) 
 		return nil, nil, err
 	}
 	return ag, scopedTools, nil
+}
+
+func hasHubTool(tools []tool.Tool) bool {
+	for _, t := range tools {
+		if t != nil && strings.HasPrefix(t.Name(), "hub_") {
+			return true
+		}
+	}
+	return false
 }
 
 // BuildBotInstruction compõe o system prompt isolado do Bot seguindo o contrato do Plano 04.

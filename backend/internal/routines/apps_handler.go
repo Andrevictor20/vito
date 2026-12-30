@@ -117,7 +117,7 @@ func (c *dbAppConnectionChecker) ConnectedApps(ctx context.Context, userID strin
 }
 
 // ListCatalogTemplates lista os bots prontos do catálogo (GET /api/v1/bots/catalog/templates).
-func (h *BotHandler) ListCatalogTemplates(w http.ResponseWriter, r *http.Request) {
+func (h *RoutineHandler) ListCatalogTemplates(w http.ResponseWriter, r *http.Request) {
 	if h.catalog == nil {
 		httpx.WriteJSON(w, http.StatusOK, map[string]any{"templates": []any{}})
 		return
@@ -126,7 +126,7 @@ func (h *BotHandler) ListCatalogTemplates(w http.ResponseWriter, r *http.Request
 }
 
 // ListCatalogSkills lista os pacotes de habilidades do catálogo (GET /api/v1/bots/catalog/skills).
-func (h *BotHandler) ListCatalogSkills(w http.ResponseWriter, r *http.Request) {
+func (h *RoutineHandler) ListCatalogSkills(w http.ResponseWriter, r *http.Request) {
 	if h.catalog == nil {
 		httpx.WriteJSON(w, http.StatusOK, map[string]any{"skills": []any{}})
 		return
@@ -135,7 +135,7 @@ func (h *BotHandler) ListCatalogSkills(w http.ResponseWriter, r *http.Request) {
 }
 
 // ListApps retorna os apps disponíveis e seu status de conexão para o usuário (GET /api/v1/bots/apps).
-func (h *BotHandler) ListApps(w http.ResponseWriter, r *http.Request) {
+func (h *RoutineHandler) ListApps(w http.ResponseWriter, r *http.Request) {
 	userID, ok := middleware.UserIDFromContext(r.Context())
 	if !ok || userID == "" {
 		httpx.WriteJSONError(w, http.StatusUnauthorized, "não autorizado")
@@ -189,7 +189,7 @@ func actionsForAppKey(appKey string) []BotAppActionDTO {
 }
 
 // SuggestApp registra uma sugestão de novo app integrável (POST /api/v1/bots/apps/suggest).
-func (h *BotHandler) SuggestApp(w http.ResponseWriter, r *http.Request) {
+func (h *RoutineHandler) SuggestApp(w http.ResponseWriter, r *http.Request) {
 	userID, ok := middleware.UserIDFromContext(r.Context())
 	if !ok || userID == "" {
 		httpx.WriteJSONError(w, http.StatusUnauthorized, "não autorizado")
@@ -233,7 +233,7 @@ func mustJSONString(v any) string {
 }
 
 // SetAppConnectionChecker é usado para combinar fontes (banco legado + vault).
-func (h *BotHandler) MergeAppConnectionChecker(extra AppConnectionChecker) {
+func (h *RoutineHandler) MergeAppConnectionChecker(extra AppConnectionChecker) {
 	base := h.appChecker
 	h.appChecker = mergedAppConnectionChecker{base: base, extra: extra}
 }
@@ -262,7 +262,7 @@ func (m mergedAppConnectionChecker) ConnectedApps(ctx context.Context, userID st
 	return out
 }
 
-func (h *BotHandler) userAppConnections(ctx context.Context, userID string) map[string]bool {
+func (h *RoutineHandler) userAppConnections(ctx context.Context, userID string) map[string]bool {
 	if h.appChecker == nil {
 		return map[string]bool{"vito": true, "web": true, "fin": true}
 	}

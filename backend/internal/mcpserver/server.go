@@ -15,7 +15,9 @@ import (
 
 	"github.com/andrevmp/vito/backend/internal/ai/senso"
 	"github.com/andrevmp/vito/backend/internal/domain"
+	"github.com/andrevmp/vito/backend/internal/proactive"
 	"github.com/andrevmp/vito/backend/internal/repository"
+	"github.com/andrevmp/vito/backend/internal/routines"
 	"github.com/andrevmp/vito/backend/internal/service"
 )
 
@@ -29,6 +31,13 @@ type Config struct {
 	UndoSvc         *service.AutonomousLogService
 	MemoryHierarchy *repository.MemoryHierarchyRepository
 	MemoryFactRepo  *repository.MemoryRepositorySQLite
+	RoutinesRepo    *routines.Routines2Repo
+	BotRepo         *routines.BotRepositorySQLite
+	BotRunner       *routines.BotRunner
+	EventDispatcher *routines.RoutineEventDispatcher
+	AppCache        *routines.AppConnectionCache
+	Gatekeeper      *proactive.AttentionGatekeeper
+	EventRepo       domain.EventRepository
 }
 
 // TurnTrace guarda telemetria recente de um turno executado via MCP para vito_inspect_turn.

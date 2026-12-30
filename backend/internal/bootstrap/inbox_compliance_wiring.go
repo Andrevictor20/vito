@@ -6,7 +6,7 @@ import (
 	"github.com/andrevmp/vito/backend/internal/domain"
 	"github.com/andrevmp/vito/backend/internal/handler"
 	"github.com/andrevmp/vito/backend/internal/repository"
-	bots "github.com/andrevmp/vito/backend/internal/routines"
+	"github.com/andrevmp/vito/backend/internal/routines"
 	"github.com/andrevmp/vito/backend/internal/service"
 )
 
@@ -31,7 +31,7 @@ func setupInboxComplianceSubsystem(
 	if agentSys != nil && agentSys.BotRepo != nil {
 		botRepo = agentSys.BotRepo
 	} else {
-		botRepo = bots.NewBotRepository(db)
+		botRepo = routines.NewBotRepository(db)
 	}
 	inboxSvc.SetBotRepository(botRepo)
 	if agentSys != nil && agentSys.ConfGate != nil {

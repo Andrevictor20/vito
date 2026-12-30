@@ -63,7 +63,9 @@ type ToolExecutionContext struct {
 	BotID                   string
 	AllowedToolsets         []ToolsetName
 	AllowedOperations       map[ToolsetName][]string
+	AllowedHubToolkits      []string
 	ActionPolicies          map[string]ActionPolicy // action_key -> "auto" | "ask" | "off"
+	HubActionPolicies       map[string]ActionPolicy // hub:<toolkit> -> "auto" | "ask" | "off"
 	UserLocation            *GeoPoint
 }
 

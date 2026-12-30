@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Bot } from '../../types/bots';
-import { formatRoutineCategoryPt } from '../botsHelpers';
+import type { Bot } from '../../types/routines';
+import { formatRoutineCategoryPt } from '../routineHelpers';
 import { inferRoutineKind, resolveRoutineLastResult } from '../routineResultExtractor';
 import { buildGoogleMapsDirectionsUrl, buildRouteMapHtml } from '../../../../components/maps/routeMapHtml';
 

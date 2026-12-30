@@ -10,7 +10,7 @@ import {
 } from '../../collaborations/services/collaborationsApi';
 import { resolveSpaceTitle } from '../../collaborations/services/collaborationsTypes';
 import { getTaskBucket } from '../../tasks/utils/taskBuckets';
-import type { Bot } from '../../routines/types/bots';
+import type { Bot } from '../../routines/types/routines';
 import type { FeedItem } from '../types/feed';
 import {
   loadCachedGmailHighlights,

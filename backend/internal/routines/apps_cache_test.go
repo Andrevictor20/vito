@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/andrevmp/vito/backend/internal/domain"
-	bots "github.com/andrevmp/vito/backend/internal/routines"
+	"github.com/andrevmp/vito/backend/internal/routines"
 )
 
 type funcAppChecker struct {
@@ -35,7 +35,7 @@ func TestAppConnectionCache_NeverBlocksOnSlowRemote(t *testing.T) {
 			return map[string]bool{"trello": true}
 		},
 	}
-	cache := bots.NewAppConnectionCache(local, remote, 10*time.Minute)
+	cache := routines.NewAppConnectionCache(local, remote, 10*time.Minute)
 
 	start := time.Now()
 	got := cache.ConnectedApps(context.Background(), "user-1")
@@ -80,7 +80,7 @@ func TestAppConnectionCache_RefreshAppsDeduplicatesViaSingleflight(t *testing.T)
 			return map[string]bool{"gmail": true}
 		},
 	}
-	cache := bots.NewAppConnectionCache(local, remote, 10*time.Minute)
+	cache := routines.NewAppConnectionCache(local, remote, 10*time.Minute)
 
 	const workers = 5
 	var wg sync.WaitGroup
@@ -175,7 +175,7 @@ func TestListByUserAndListBots_BatchLoading(t *testing.T) {
 		t.Fatalf("GET /api/v1/bots status=%d body=%s", rec.Code, rec.Body.String())
 	}
 	var payload struct {
-		Bots   []bots.BotResponse `json:"bots"`
+		Bots   []routines.BotResponse `json:"bots"`
 		Counts map[string]int     `json:"counts"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &payload); err != nil {

@@ -17,8 +17,8 @@ import (
 	"github.com/andrevmp/vito/backend/internal/service/toolsets"
 )
 
-// BotHandler expõe os endpoints REST /api/v1/bots (§7 do Plano 04).
-type BotHandler struct {
+// RoutineHandler expõe os endpoints REST /api/v1/bots (§7 do Plano 04).
+type RoutineHandler struct {
 	db            *sql.DB
 	botRepo       *BotRepositorySQLite
 	catalog       *catalog.Catalog
@@ -32,13 +32,13 @@ type BotHandler struct {
 	convRepo      *repository.ConversationStoreRepository
 }
 
-// NewBotHandler instancia o handler REST de bots.
-func NewBotHandler(
+// NewRoutineHandler instancia o handler REST de bots.
+func NewRoutineHandler(
 	db *sql.DB,
 	botRepo *BotRepositorySQLite,
 	cat *catalog.Catalog,
-) *BotHandler {
-	return &BotHandler{
+) *RoutineHandler {
+	return &RoutineHandler{
 		db:         db,
 		botRepo:    botRepo,
 		catalog:    cat,
@@ -46,17 +46,17 @@ func NewBotHandler(
 	}
 }
 
-func (h *BotHandler) SetBotRunner(r BotRunnerExecutor)                       { h.runner = r }
-func (h *BotHandler) SetBotChatService(c BotChatServicer)                    { h.chatSvc = c }
-func (h *BotHandler) SetConfirmationGate(g *service.ConfirmationGateService) { h.confGate = g }
-func (h *BotHandler) SetAIProviderService(s *service.AIProviderService)      { h.aiProviderSvc = s }
-func (h *BotHandler) SetAppConnectionChecker(c AppConnectionChecker)         { h.appChecker = c }
-func (h *BotHandler) SetToolsetRegistry(reg *toolsets.ToolsetsRegistry)      { h.registry = reg }
-func (h *BotHandler) SetConversationStore(repo *repository.ConversationStoreRepository) {
+func (h *RoutineHandler) SetBotRunner(r BotRunnerExecutor)                       { h.runner = r }
+func (h *RoutineHandler) SetBotChatService(c BotChatServicer)                    { h.chatSvc = c }
+func (h *RoutineHandler) SetConfirmationGate(g *service.ConfirmationGateService) { h.confGate = g }
+func (h *RoutineHandler) SetAIProviderService(s *service.AIProviderService)      { h.aiProviderSvc = s }
+func (h *RoutineHandler) SetAppConnectionChecker(c AppConnectionChecker)         { h.appChecker = c }
+func (h *RoutineHandler) SetToolsetRegistry(reg *toolsets.ToolsetsRegistry)      { h.registry = reg }
+func (h *RoutineHandler) SetConversationStore(repo *repository.ConversationStoreRepository) {
 	h.convRepo = repo
 }
 
-func (h *BotHandler) requireOwnedBot(w http.ResponseWriter, r *http.Request) (string, string, *domain.Bot, bool) {
+func (h *RoutineHandler) requireOwnedBot(w http.ResponseWriter, r *http.Request) (string, string, *domain.Bot, bool) {
 	userID, ok := middleware.UserIDFromContext(r.Context())
 	if !ok || userID == "" {
 		httpx.WriteJSONError(w, http.StatusUnauthorized, "não autorizado")
@@ -71,17 +71,17 @@ func (h *BotHandler) requireOwnedBot(w http.ResponseWriter, r *http.Request) (st
 	return userID, botID, bot, true
 }
 
-func (h *BotHandler) respondWithBot(w http.ResponseWriter, r *http.Request, userID string, bot *domain.Bot, includeDetails bool) {
+func (h *RoutineHandler) respondWithBot(w http.ResponseWriter, r *http.Request, userID string, bot *domain.Bot, includeDetails bool) {
 	h.respondWithBotStatus(w, r, http.StatusOK, userID, bot, includeDetails)
 }
 
-func (h *BotHandler) respondWithBotStatus(w http.ResponseWriter, r *http.Request, status int, userID string, bot *domain.Bot, includeDetails bool) {
+func (h *RoutineHandler) respondWithBotStatus(w http.ResponseWriter, r *http.Request, status int, userID string, bot *domain.Bot, includeDetails bool) {
 	connMap := h.userAppConnections(r.Context(), userID)
 	httpx.WriteJSON(w, status, h.buildBotResponse(r.Context(), userID, bot, connMap, includeDetails))
 }
 
 // ListBots lista os bots do usuário enriquecidos com pendências, apps, ações e contadores (GET /api/v1/bots).
-func (h *BotHandler) ListBots(w http.ResponseWriter, r *http.Request) {
+func (h *RoutineHandler) ListBots(w http.ResponseWriter, r *http.Request) {
 	userID, ok := middleware.UserIDFromContext(r.Context())
 	if !ok || userID == "" {
 		httpx.WriteJSONError(w, http.StatusUnauthorized, "não autorizado")
@@ -155,7 +155,7 @@ type createBotRequest struct {
 }
 
 // CreateBot cria um bot a partir de um template do catálogo ou payload customizado (POST /api/v1/bots).
-func (h *BotHandler) CreateBot(w http.ResponseWriter, r *http.Request) {
+func (h *RoutineHandler) CreateBot(w http.ResponseWriter, r *http.Request) {
 	userID, ok := middleware.UserIDFromContext(r.Context())
 	if !ok || userID == "" {
 		httpx.WriteJSONError(w, http.StatusUnauthorized, "não autorizado")
@@ -250,7 +250,7 @@ func (h *BotHandler) CreateBot(w http.ResponseWriter, r *http.Request) {
 	h.respondWithBotStatus(w, r, http.StatusCreated, userID, created, true)
 }
 
-func (h *BotHandler) applyTemplateToBot(bot *domain.Bot, tpl catalog.BotTemplate) {
+func (h *RoutineHandler) applyTemplateToBot(bot *domain.Bot, tpl catalog.BotTemplate) {
 	if bot.Title == "" {
 		bot.Title = tpl.Name
 	}
@@ -295,7 +295,7 @@ func upsertActionSlice(list []domain.BotAction, key string, pol domain.ActionPol
 }
 
 // GetBot retorna detalhes completos de um bot (GET /api/v1/bots/{id}).
-func (h *BotHandler) GetBot(w http.ResponseWriter, r *http.Request) {
+func (h *RoutineHandler) GetBot(w http.ResponseWriter, r *http.Request) {
 	userID, _, bot, ok := h.requireOwnedBot(w, r)
 	if !ok {
 		return
@@ -320,7 +320,7 @@ type updateBotRequest struct {
 }
 
 // UpdateBot atualiza campos editáveis de um bot (PATCH /api/v1/bots/{id}).
-func (h *BotHandler) UpdateBot(w http.ResponseWriter, r *http.Request) {
+func (h *RoutineHandler) UpdateBot(w http.ResponseWriter, r *http.Request) {
 	userID, _, bot, ok := h.requireOwnedBot(w, r)
 	if !ok {
 		return
@@ -381,7 +381,7 @@ func (h *BotHandler) UpdateBot(w http.ResponseWriter, r *http.Request) {
 }
 
 // DeleteBot exclui um bot do usuário (DELETE /api/v1/bots/{id}).
-func (h *BotHandler) DeleteBot(w http.ResponseWriter, r *http.Request) {
+func (h *RoutineHandler) DeleteBot(w http.ResponseWriter, r *http.Request) {
 	userID, ok := middleware.UserIDFromContext(r.Context())
 	if !ok || userID == "" {
 		httpx.WriteJSONError(w, http.StatusUnauthorized, "não autorizado")
@@ -395,7 +395,7 @@ func (h *BotHandler) DeleteBot(w http.ResponseWriter, r *http.Request) {
 }
 
 // RegisterRoutes registra /routines como rota principal e mantém /bots como alias com Deprecation: true.
-func (h *BotHandler) RegisterRoutes(r chi.Router) {
+func (h *RoutineHandler) RegisterRoutes(r chi.Router) {
 	if h == nil {
 		return
 	}
@@ -411,7 +411,7 @@ func (h *BotHandler) RegisterRoutes(r chi.Router) {
 	})
 }
 
-func (h *BotHandler) mountRoutineSubroutes(br chi.Router) {
+func (h *RoutineHandler) mountRoutineSubroutes(br chi.Router) {
 	br.Get("/", h.ListBots)
 	br.Post("/", h.CreateBot)
 	br.Get("/activity", h.GetActivity)

@@ -49,7 +49,13 @@ func TestOndaP3_ReceiptsTax_PayableBills_And_FinanceCalendar(t *testing.T) {
 	finance.RegisterRoutes(router, finance.NewFinanceHandler(finSvc), finance.NewFinanceLimitHandler(limSvc), finance.NewFinanceAnalyticsHandler(finSvc))
 
 	now := time.Now().UTC()
-	dueStr := now.AddDate(0, 0, 2).Format("2006-01-02")
+	dueDate := now.AddDate(0, 0, 2)
+	dueStr := dueDate.Format("2006-01-02")
+	if dueDate.Month() != now.Month() || dueDate.Year() != now.Year() {
+		// Virada de mês: mantém o vencimento no mês corrente (>= hoje) para
+		// calcular o Safe-to-Spend mensal e permanecer na janela de projeção.
+		dueStr = now.Format("2006-01-02")
+	}
 
 	// 1. Sync inicial com saldo R$ 2.000, cartão e consulta médica
 	syncPayload := domain.FinanceSyncPayload{

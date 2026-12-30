@@ -1,13 +1,23 @@
-import React, { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
 import { navigateToIntegrations } from '../../../navigation/navigationRef';
-import { BotAppInfo, BotTemplate, SkillPackage } from '../types/bots';
+import { api } from '../../../services/api';
+import { Routines2Api } from '../services/routinesApi';
+import { BotAppInfo, BotTemplate, SkillPackage } from '../types/routines';
 import {
   buildGoalWithSetupAnswers,
   getSkillDisplayName,
-} from '../utils/botsHelpers';
+} from '../utils/routineHelpers';
 import { VitoSheet } from '../../../components/ui/VitoSheet';
 import { RoutineIconBadge } from './RoutineIconBadge';
 
@@ -35,7 +45,11 @@ export const TemplateSheet: React.FC<TemplateSheetProps> = ({
   onActivate,
 }) => {
   const { colors } = useTheme();
+  const routines2 = useMemo(() => new Routines2Api(api), []);
   const [activating, setActivating] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [dryRunSummary, setDryRunSummary] = useState<string | null>(null);
+  const [dryRunError, setDryRunError] = useState<string | null>(null);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [quietOnlyOnChange, setQuietOnlyOnChange] = useState(false);
 
@@ -43,18 +57,43 @@ export const TemplateSheet: React.FC<TemplateSheetProps> = ({
     if (visible && template) {
       setAnswers({});
       setQuietOnlyOnChange(false);
+      setDryRunSummary(null);
+      setDryRunError(null);
     }
   }, [visible, template]);
 
   if (!template) return null;
 
   const templateActions = template.actions ?? ['notify'];
-  const setupQuestions = (template.setup_questions ?? []).filter((q) => q.trim().length > 0);
-  const missingApps = (apps ?? []).filter((app) => {
-    if (app?.connected) return false;
+  const setupQuestions = (template.setup_questions ?? [])
+    .filter((q) => q.trim().length > 0)
+    .slice(0, 2);
+  const requiredApps = (apps ?? []).filter((app) => {
     const appActions = Array.isArray(app?.actions) ? app.actions : [];
     return appActions.some((a) => templateActions.includes(a.action_key));
   });
+  const missingApps = requiredApps.filter((app) => !app?.connected);
+
+  const handleDryRun = async () => {
+    if (testing) return;
+    setTesting(true);
+    setDryRunError(null);
+    try {
+      const enrichedGoal = buildGoalWithSetupAnswers(template.goal, setupQuestions, answers);
+      const res = await routines2.compileDryRun({
+        title: template.name,
+        goal_text: enrichedGoal,
+        bound_toolkits: requiredApps.map((a) => a.app_key),
+        schedule_label: template.default_triggers?.[0]?.label,
+        confirm_persist: false,
+      });
+      setDryRunSummary(res.contract?.dry_run_summary || 'Prévia concluída com sucesso.');
+    } catch {
+      setDryRunError('Não foi possível gerar a prévia agora. Você ainda pode ativar direto.');
+    } finally {
+      setTesting(false);
+    }
+  };
 
   const handleActivate = async () => {
     if (activating) return;
@@ -92,6 +131,39 @@ export const TemplateSheet: React.FC<TemplateSheetProps> = ({
             <Text style={[styles.goalText, { color: colors.ink }]}>{template.goal}</Text>
           </View>
         </View>
+
+        {requiredApps.length > 0 && (
+          <>
+            <Text style={[styles.sectionLabel, { color: colors.muted }]}>APPS REQUERIDOS</Text>
+            <View style={styles.tagsRow}>
+              {requiredApps.map((app) => {
+                const connected = Boolean(app.connected);
+                return (
+                  <TouchableOpacity
+                    key={app.app_key}
+                    disabled={connected}
+                    onPress={() => {
+                      onClose();
+                      navigateToIntegrations();
+                    }}
+                    style={[
+                      styles.tag,
+                      {
+                        backgroundColor: connected ? colors.greenBg : colors.orangeBg,
+                        borderColor: connected ? colors.acc : colors.orange,
+                        borderWidth: 1,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.tagText, { color: connected ? colors.acc : colors.orange }]}>
+                      {app.name} {connected ? '✓' : '⚠ Conectar'}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </>
+        )}
 
         <Text style={[styles.sectionLabel, { color: colors.muted }]}>HABILIDADES INCLUÍDAS</Text>
         <View style={styles.tagsRow}>
@@ -173,6 +245,16 @@ export const TemplateSheet: React.FC<TemplateSheetProps> = ({
           </TouchableOpacity>
         </View>
 
+        <View style={[styles.safetyBox, { backgroundColor: colors.greenBg, borderColor: colors.acc }]}>
+          <ProtoUiIcon name="verified-user" size={16} color={colors.acc} />
+          <View style={styles.safetyCol}>
+            <Text style={[styles.safetyTitle, { color: colors.ink }]}>Contrato de Segurança</Text>
+            <Text style={[styles.safetyText, { color: colors.muted }]}>
+              Leitura automática · Ações externas só com sua aprovação
+            </Text>
+          </View>
+        </View>
+
         {missingApps.length > 0 && (
           <View
             style={[
@@ -201,15 +283,37 @@ export const TemplateSheet: React.FC<TemplateSheetProps> = ({
           </View>
         )}
 
-        <TouchableOpacity
-          style={[styles.activateBtn, { backgroundColor: colors.ink }]}
-          onPress={handleActivate}
-          disabled={activating}
-        >
-          <Text style={[styles.activateBtnText, { color: colors.bg }]}>
-            {activating ? 'Ativando...' : 'Ativar rotina'}
-          </Text>
-        </TouchableOpacity>
+        {dryRunSummary && (
+          <View style={[styles.dryRunBox, { backgroundColor: colors.blueBg, borderColor: colors.blue }]}>
+            <Text style={[styles.sectionLabel, { color: colors.blue }]}>PRÉVIA DO TESTE</Text>
+            <Text style={[styles.dryRunText, { color: colors.ink }]}>{dryRunSummary}</Text>
+          </View>
+        )}
+        {dryRunError && (
+          <Text style={[styles.dryRunError, { color: colors.orange }]}>{dryRunError}</Text>
+        )}
+        <View style={styles.footerRow}>
+          <TouchableOpacity
+            style={[styles.testBtn, { borderColor: colors.line }]}
+            onPress={handleDryRun}
+            disabled={testing || activating}
+          >
+            {testing ? (
+              <ActivityIndicator size="small" color={colors.ink} />
+            ) : (
+              <Text style={[styles.testBtnText, { color: colors.ink }]}>Testar antes</Text>
+            )}
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.activateBtn, styles.flexActivate, { backgroundColor: colors.ink }]}
+            onPress={handleActivate}
+            disabled={activating}
+          >
+            <Text style={[styles.activateBtnText, { color: colors.bg }]}>
+              {activating ? 'Ativando...' : 'Ativar rotina'}
+            </Text>
+          </TouchableOpacity>
+        </View>
       </ScrollView>
     </VitoSheet>
   );
@@ -293,4 +397,29 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   activateBtnText: { fontFamily: 'Inter_700Bold', fontSize: 14, fontWeight: '700' },
+  safetyBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    padding: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+    marginBottom: 12,
+  },
+  safetyCol: { flex: 1, gap: 2 },
+  safetyTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 12.5, fontWeight: '600' },
+  safetyText: { fontFamily: 'Inter_400Regular', fontSize: 12, lineHeight: 17 },
+  dryRunBox: { borderWidth: 1, borderRadius: 14, padding: 12, marginBottom: 12 },
+  dryRunText: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 18 },
+  dryRunError: { fontFamily: 'Inter_500Medium', fontSize: 12, marginBottom: 10 },
+  footerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 },
+  testBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    borderRadius: 999,
+    borderWidth: 1,
+    alignItems: 'center',
+  },
+  testBtnText: { fontFamily: 'Inter_600SemiBold', fontSize: 13.5, fontWeight: '600' },
+  flexActivate: { flex: 1, marginBottom: 0 },
 });

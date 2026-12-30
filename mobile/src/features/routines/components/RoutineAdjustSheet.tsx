@@ -11,7 +11,7 @@ import { VitoSheet } from '../../../components/ui/VitoSheet';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
 import { ApiClient } from '../../../services/api/client';
-import { RoutineChatResponse, Routines2Api } from '../services/routines2Api';
+import { RoutineChatResponse, Routines2Api } from '../services/routinesApi';
 
 export interface RoutineAdjustSheetProps {
   client: ApiClient;
@@ -34,6 +34,7 @@ export function RoutineAdjustSheet({
   const [text, setText] = useState('');
   const [loading, setLoading] = useState(false);
   const [reply, setReply] = useState<string | null>(null);
+  const [mutations, setMutations] = useState<string[]>([]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const send = async (msg: string) => {
@@ -41,11 +42,13 @@ export function RoutineAdjustSheet({
     if (!clean || loading) return;
     setLoading(true);
     setReply(null);
+    setMutations([]);
     setErrorMsg(null);
     try {
       const api = new Routines2Api(client);
       const res = await api.sendAdjustment(routineId, clean);
       setReply(res.reply);
+      setMutations(Array.isArray(res.mutations) ? res.mutations : []);
       setText('');
       onApplied(res);
     } catch (err) {
@@ -74,6 +77,18 @@ export function RoutineAdjustSheet({
         {reply ? (
           <View style={[styles.replyBox, { backgroundColor: colors.successContainer }]}>
             <Text style={[styles.replyText, { color: colors.onSuccessContainer }]}>{reply}</Text>
+            {mutations.length > 0 && (
+              <View style={styles.mutationsList}>
+                {mutations.map((m, idx) => (
+                  <Text
+                    key={`${m}-${idx}`}
+                    style={[styles.mutationText, { color: colors.onSuccessContainer }]}
+                  >
+                    • {m}
+                  </Text>
+                ))}
+              </View>
+            )}
           </View>
         ) : null}
 
@@ -114,8 +129,10 @@ const styles = StyleSheet.create({
   chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
   chipText: { fontFamily: 'Inter_400Regular', fontSize: 13 },
-  replyBox: { borderRadius: 12, padding: 12 },
+  replyBox: { borderRadius: 12, padding: 12, gap: 6 },
   replyText: { fontFamily: 'Inter_400Regular', fontSize: 13 },
+  mutationsList: { gap: 2, marginTop: 2 },
+  mutationText: { fontFamily: 'Inter_500Medium', fontSize: 12 },
   errorBox: { borderRadius: 12, padding: 12 },
   errorText: { fontFamily: 'Inter_400Regular', fontSize: 13 },
   inputRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },

@@ -98,7 +98,7 @@ export const VitoSwipeRow: React.FC<VitoSwipeRowProps> = ({
   }));
 
   const rightActionStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(translateX.value, [0, -36, -threshold], [0, 0.7, 1], Extrapolation.CLAMP),
+    opacity: interpolate(translateX.value, [-threshold, -36, 0], [1, 0.7, 0], Extrapolation.CLAMP),
   }));
 
   const accessibilityActions = hasActions
@@ -139,7 +139,7 @@ export const VitoSwipeRow: React.FC<VitoSwipeRowProps> = ({
         ) : null}
 
         <GestureDetector gesture={pan}>
-          <Animated.View style={[styles.foreground, { backgroundColor: colors.bg }, contentStyle]}>
+          <Animated.View style={[styles.foreground, contentStyle]}>
             {children}
           </Animated.View>
         </GestureDetector>
@@ -180,7 +180,7 @@ const styles = StyleSheet.create({
   container: {
     position: 'relative',
     overflow: 'hidden',
-    borderRadius: 16,
+    borderRadius: 20,
   },
   containerFlat: {
     borderRadius: 0,
@@ -212,12 +212,13 @@ const styles = StyleSheet.create({
   },
   foreground: {
     width: '100%',
+    backgroundColor: 'transparent',
   },
   webActionsOverlay: {
     position: 'absolute',
-    right: 8,
-    top: 0,
-    bottom: 0,
+    right: 12,
+    top: 10,
+    bottom: undefined,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-end',

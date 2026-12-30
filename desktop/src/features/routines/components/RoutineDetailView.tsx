@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
-import { ActionPolicy, Bot, BotMemory, SkillPackage } from '../types/routine';
+import { ArrowLeft, Send } from 'lucide-react';
+import { ActionPolicy, AdjustRoutineResult, Bot, BotMemory, SkillPackage } from '../types/routine';
 import { Switch } from '../../../components/ui/Switch';
 import { BotDetailDetailsTab } from './RoutineDetailDetailsTab';
 import { AddActionSheet, AddSkillSheet, ModelPickerSheet } from './RoutineActionSheets';
@@ -29,6 +29,7 @@ interface BotDetailViewProps {
   onAddMemory: (id: string, content: string) => Promise<unknown>;
   onDeleteMemory: (id: string, memId: string) => Promise<void>;
   onDeleteBot: (id: string) => Promise<void>;
+  onAdjustRoutine?: (id: string, message: string) => Promise<AdjustRoutineResult>;
   onOpenMainChat?: (prompt?: string, botId?: string) => void;
 }
 
@@ -50,11 +51,37 @@ export const BotDetailView: React.FC<BotDetailViewProps> = ({
   onAddMemory,
   onDeleteMemory,
   onDeleteBot,
+  onAdjustRoutine,
   onOpenMainChat,
 }) => {
   const [showAddAction, setShowAddAction] = useState(false);
   const [showAddSkill, setShowAddSkill] = useState(false);
   const [showModelPicker, setShowModelPicker] = useState(false);
+  const [adjustText, setAdjustText] = useState('');
+  const [adjusting, setAdjusting] = useState(false);
+  const [adjustFeedback, setAdjustFeedback] = useState<string | null>(null);
+
+  const handleAdjustSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const msg = adjustText.trim();
+    if (!msg) return;
+    if (!onAdjustRoutine) {
+      onOpenMainChat?.(`Ajuste na rotina "${bot.title}": ${msg}`, bot.id);
+      setAdjustText('');
+      return;
+    }
+    setAdjusting(true);
+    setAdjustFeedback(null);
+    try {
+      const res = await onAdjustRoutine(bot.id, msg);
+      setAdjustText('');
+      setAdjustFeedback(res.message || 'Ajuste aplicado.');
+    } catch (err) {
+      setAdjustFeedback(err instanceof Error ? err.message : 'Não foi possível aplicar o ajuste.');
+    } finally {
+      setAdjusting(false);
+    }
+  };
 
   const isActive = bot.status !== 'paused';
 
@@ -125,6 +152,34 @@ export const BotDetailView: React.FC<BotDetailViewProps> = ({
           onDeleteBot={() => onDeleteBot(bot.id)}
         />
       </div>
+
+      {/* Barra fixa de ajuste conversacional */}
+      <form
+        onSubmit={handleAdjustSubmit}
+        className="px-4 py-3 border-t border-[var(--line)] bg-[var(--surf)] shrink-0 space-y-1.5"
+      >
+        {adjustFeedback && (
+          <div className="text-[11px] font-semibold text-[var(--acc)] px-1">{adjustFeedback}</div>
+        )}
+        <div className="flex items-center gap-2">
+          <input
+            type="text"
+            value={adjustText}
+            onChange={(e) => setAdjustText(e.target.value)}
+            placeholder="Pedir ajuste nesta rotina..."
+            aria-label="Pedir ajuste nesta rotina"
+            className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-xs text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none focus:border-[var(--ink)]"
+          />
+          <button
+            type="submit"
+            disabled={adjusting || !adjustText.trim()}
+            className="inline-flex items-center justify-center p-2 rounded-xl bg-[var(--ink)] text-[var(--bg)] disabled:opacity-40"
+            aria-label="Enviar ajuste"
+          >
+            <Send size={14} />
+          </button>
+        </div>
+      </form>
 
       {showAddAction && (
         <AddActionSheet

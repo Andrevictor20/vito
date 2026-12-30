@@ -2,11 +2,33 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { BotsApi } from '../features/routines/services/botsApi';
+import { BotsApi } from '../features/routines/services/routinesApi';
 import type { ApiClient } from '../services/api/client';
-import { extractAppKey, normalizeBot, normalizeBotApps } from '../features/routines/utils/botsNormalizers';
+import { extractAppKey, normalizeBot, normalizeBotApps } from '../features/routines/utils/routineNormalizers';
 
 const MOBILE_SRC = path.resolve(__dirname, '..');
+
+function extractOpeningCardBlock(source: string): string {
+  const start = source.search(/<TouchableOpacity[^>]*onPress=\{\(\) => onPress\(bot\)\}/);
+  if (start < 0) return '';
+  let depth = 0;
+  let i = start;
+  while (i < source.length) {
+    if (source.startsWith('<TouchableOpacity', i)) {
+      depth += 1;
+      i += '<TouchableOpacity'.length;
+      continue;
+    }
+    if (source.startsWith('</TouchableOpacity>', i)) {
+      depth -= 1;
+      i += '</TouchableOpacity>'.length;
+      if (depth === 0) return source.slice(start, i);
+      continue;
+    }
+    i += 1;
+  }
+  return '';
+}
 
 describe('Regressão de Contrato e Crash em Bots (BotCard / AddActionSheet / MainTabs)', () => {
   test('BotsApi.listBots normaliza payload real do backend sem quebrar BotCard', async () => {
@@ -43,6 +65,7 @@ describe('Regressão de Contrato e Crash em Bots (BotCard / AddActionSheet / Mai
           created_at: '2026-11-26T10:00:00Z',
         },
       ],
+      actions_summary: { total: 2, auto: 1, ask: 1, locked: 0 },
       last: {
         summary: 'Tudo certo hoje',
         at: '2026-11-26T10:00:00Z',
@@ -84,6 +107,7 @@ describe('Regressão de Contrato e Crash em Bots (BotCard / AddActionSheet / Mai
     assert.equal(bot.pending[0].title, 'Criar evento');
     assert.equal(bot.runs?.length, 1);
     assert.deepEqual(bot.runs?.[0].verified, ['Dólar em R$ 5,40']);
+    assert.deepEqual(bot.actions_summary, { total: 2, auto: 1, ask: 1, locked: 0 });
 
     const normalizedDirect = normalizeBot({
       id: 'b2',
@@ -128,16 +152,62 @@ describe('Regressão de Contrato e Crash em Bots (BotCard / AddActionSheet / Mai
     assert.ok(matches.length >= 4, `MainTabs deve isolar todas as 4 abas com ErrorBoundary (encontrados: ${matches.length})`);
   });
 
+  test('Cards não chamam .trim() direto em actions_summary objeto nem aninham botões de ação', () => {
+    const agentCard = fs.readFileSync(
+      path.join(MOBILE_SRC, 'features/routines/components/AgentRoutineCard.tsx'),
+      'utf8'
+    );
+    assert.equal(
+      /\bbot\.actions_summary(\?)?\.trim\s*\(/.test(agentCard),
+      false,
+      'AgentRoutineCard não deve chamar .trim() direto em bot.actions_summary (payload pode ser objeto)'
+    );
+    assert.ok(
+      /typeof\s+\w+\s*===\s*['"]string['"]/.test(agentCard),
+      'AgentRoutineCard deve validar typeof === string antes de tratar actions_summary como texto'
+    );
+
+    const agentCardPressBlock = extractOpeningCardBlock(agentCard);
+    assert.ok(agentCardPressBlock.length > 0, 'AgentRoutineCard deve ter TouchableOpacity de abertura');
+    assert.equal(
+      agentCardPressBlock.includes('onResolvePending'),
+      false,
+      'Botões de pendência não podem aninhar dentro do TouchableOpacity de abertura do AgentRoutineCard'
+    );
+    assert.equal(
+      agentCardPressBlock.includes('styles.pendActions'),
+      false,
+      'Área de ações de pendência não pode estar dentro do TouchableOpacity de abertura do AgentRoutineCard'
+    );
+
+    const habitCard = fs.readFileSync(
+      path.join(MOBILE_SRC, 'features/routines/components/HabitRoutineCard.tsx'),
+      'utf8'
+    );
+    const habitCardPressBlock = extractOpeningCardBlock(habitCard);
+    assert.ok(habitCardPressBlock.length > 0, 'HabitRoutineCard deve ter TouchableOpacity de abertura');
+    assert.equal(
+      habitCardPressBlock.includes('onHabitTick'),
+      false,
+      'Botões +1/Feito não podem aninhar dentro do TouchableOpacity de abertura do HabitRoutineCard'
+    );
+    assert.equal(
+      habitCardPressBlock.includes('styles.actionsRow'),
+      false,
+      'actionsRow deve ficar fora do TouchableOpacity de abertura do HabitRoutineCard'
+    );
+  });
+
   test('Meus Bots não exibe bloco redundante Atividade Recente no Mobile nem no Desktop', () => {
     const botsMyTab = fs.readFileSync(
-      path.join(MOBILE_SRC, 'features/routines/components/BotsMyTab.tsx'),
+      path.join(MOBILE_SRC, 'features/routines/components/RoutinesMyTab.tsx'),
       'utf8'
     );
     assert.equal(botsMyTab.includes('ATIVIDADE RECENTE'), false);
     assert.equal(botsMyTab.includes('activityBlock'), false);
 
     const desktopBotsView = fs.readFileSync(
-      path.resolve(MOBILE_SRC, '../../desktop/src/components/bots/BotsView.tsx'),
+      path.resolve(MOBILE_SRC, '../../desktop/src/features/routines/components/RoutinesView.tsx'),
       'utf8'
     );
     assert.equal(desktopBotsView.includes('Atividade recente'), false);

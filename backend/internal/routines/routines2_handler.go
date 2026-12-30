@@ -5,10 +5,19 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+)
+
+var (
+	reEveryHours  = regexp.MustCompile(`(?i)a cada\s+(\d+)\s*(?:h|hora|horas)`)
+	reEveryMins   = regexp.MustCompile(`(?i)a cada\s+(\d+)\s*(?:min|minuto|minutos)`)
+	reDailyAtTime = regexp.MustCompile(`(?i)(?:todo dia|di[aá]rio|às|as)\s*(\d{1,2})(?::(\d{2}))?`)
+	reHabitTarget = regexp.MustCompile(`(?i)meta\s+(?:de\s+)?(\d+)`)
 )
 
 // RoutineChatResult é retornado por POST /api/v1/routines/{id}/chat para auto-edição contextual.
@@ -105,6 +114,80 @@ func ApplyRoutineMetaTool(ctx context.Context, repo *Routines2Repo, userID, rout
 			replyParts = append(replyParts, "salva como skill reutilizável")
 		}
 	}
+	if strings.Contains(low, "reativa") || strings.Contains(low, "ativa") {
+		if !strings.Contains(low, "desativa") {
+			rt.Enabled = true
+			mutations = append(mutations, "set_enabled:true")
+			replyParts = append(replyParts, "rotina reativada")
+		}
+	}
+	if strings.Contains(low, "desativa") || (strings.Contains(low, "pausa") && !strings.Contains(low, "segunda")) {
+		rt.Enabled = false
+		mutations = append(mutations, "set_enabled:false")
+		replyParts = append(replyParts, "rotina pausada")
+	}
+	if m := reEveryHours.FindStringSubmatch(low); len(m) == 2 {
+		if h, e := strconv.Atoi(m[1]); e == nil && h > 0 {
+			rt.ScheduleMode = "interval"
+			rt.IntervalMinutes = h * 60
+			rt.ScheduleLabel = fmt.Sprintf("a cada %dh", h)
+			mutations = append(mutations, fmt.Sprintf("set_interval:%dm", rt.IntervalMinutes))
+			replyParts = append(replyParts, fmt.Sprintf("frequência ajustada para a cada %dh", h))
+		}
+	} else if m := reEveryMins.FindStringSubmatch(low); len(m) == 2 {
+		if mins, e := strconv.Atoi(m[1]); e == nil && mins > 0 {
+			rt.ScheduleMode = "interval"
+			rt.IntervalMinutes = mins
+			rt.ScheduleLabel = fmt.Sprintf("a cada %d min", mins)
+			mutations = append(mutations, fmt.Sprintf("set_interval:%dm", mins))
+			replyParts = append(replyParts, fmt.Sprintf("frequência ajustada para a cada %d min", mins))
+		}
+	} else if m := reDailyAtTime.FindStringSubmatch(low); len(m) >= 2 && !strings.Contains(low, "8h às 22h") && !strings.Contains(low, "8h as 22h") {
+		hh, e := strconv.Atoi(m[1])
+		mm := 0
+		if len(m) >= 3 && m[2] != "" {
+			mm, _ = strconv.Atoi(m[2])
+		}
+		if e == nil && hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59 {
+			rt.ScheduleMode = "daily"
+			rt.ScheduleLabel = fmt.Sprintf("%02d:%02d", hh, mm)
+			mutations = append(mutations, "set_schedule:"+rt.ScheduleLabel)
+			replyParts = append(replyParts, "horário ajustado para "+rt.ScheduleLabel)
+		}
+	}
+	if strings.Contains(low, "whatsapp") {
+		rt.DeliveryChannel = "whatsapp"
+		mutations = append(mutations, "set_channel:whatsapp")
+		replyParts = append(replyParts, "entrega pelo WhatsApp")
+	} else if strings.Contains(low, "telegram") {
+		rt.DeliveryChannel = "telegram"
+		mutations = append(mutations, "set_channel:telegram")
+		replyParts = append(replyParts, "entrega pelo Telegram")
+	} else if strings.Contains(low, "no app") {
+		rt.DeliveryChannel = "app"
+		mutations = append(mutations, "set_channel:app")
+		replyParts = append(replyParts, "entrega no app")
+	} else if strings.Contains(low, "no feed") {
+		rt.DeliveryChannel = "feed"
+		mutations = append(mutations, "set_channel:feed")
+		replyParts = append(replyParts, "entrega no feed")
+	}
+	if m := reHabitTarget.FindStringSubmatch(low); len(m) == 2 {
+		if target, e := strconv.Atoi(m[1]); e == nil && target > 0 {
+			rt.HabitTarget = target
+			mutations = append(mutations, fmt.Sprintf("set_habit_target:%d", target))
+			replyParts = append(replyParts, fmt.Sprintf("meta ajustada para %d", target))
+		}
+	}
+	if strings.Contains(low, "sempre avisa") {
+		rt.OnlyOnChange = false
+		mutations = append(mutations, "set_only_on_change:false")
+		replyParts = append(replyParts, "vai avisar sempre")
+	} else if strings.Contains(low, "só se mudar") || strings.Contains(low, "so se mudar") {
+		rt.OnlyOnChange = true
+		mutations = append(mutations, "set_only_on_change:true")
+		replyParts = append(replyParts, "só vai avisar se houver mudança")
+	}
 
 	if len(mutations) > 0 {
 		updated, err := repo.UpsertRoutine(ctx, *rt)
@@ -112,6 +195,14 @@ func ApplyRoutineMetaTool(ctx context.Context, repo *Routines2Repo, userID, rout
 			return nil, err
 		}
 		rt = updated
+		if rt.LegacyTriggerID != "" && repo.db != nil {
+			status := "ACTIVE"
+			if !rt.Enabled {
+				status = "PAUSED"
+			}
+			_, _ = repo.db.ExecContext(ctx, `UPDATE triggers SET status = ?, scheduled_time = ?, updated_at = ? WHERE id = ? AND user_id = ?`,
+				status, rt.ScheduleLabel, time.Now().UTC().Format(time.RFC3339), rt.LegacyTriggerID, userID)
+		}
 	}
 	reply := "Pronto: " + strings.Join(replyParts, "; ") + "."
 	if len(replyParts) == 0 {
@@ -143,17 +234,99 @@ func (h *Routines2Handler) SetConnectedToolkitsResolver(fn func(ctx context.Cont
 }
 
 // RegisterRoutes registra os endpoints de Rotinas 2.0 no router protegido.
-// Usa rotas diretas (sem r.Route("/routines", ...)) e /{id}/adjust para coexistir com BotHandler sem panic no chi.
+// Usa rotas diretas (sem r.Route("/routines", ...)) e /{id}/adjust para coexistir com RoutineHandler sem panic no chi.
 func (h *Routines2Handler) RegisterRoutes(r chi.Router) {
 	if h == nil || h.repo == nil {
 		return
 	}
+	r.Get("/routines", h.ListRoutines)
 	r.Post("/routines/compile", h.Compile)
 	r.Post("/routines/promote-reminder", h.PromoteReminder)
 	r.Get("/routines/{id}/overview", h.Overview)
 	r.Post("/routines/{id}/adjust", h.Chat)
+	r.Post("/routines/{id}/habit-tick", h.HabitTick)
 	r.Get("/routine-skills", h.ListSkills)
 	r.Post("/routine-skills", h.CreateSkill)
+}
+
+// ListRoutines retorna todas as rotinas unificadas (v2) do usuário autenticado.
+func (h *Routines2Handler) ListRoutines(w http.ResponseWriter, r *http.Request) {
+	uid := h.uid(r)
+	items, err := h.repo.ListRoutinesByUser(r.Context(), uid)
+	if err != nil {
+		writeR2JSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	writeR2JSON(w, http.StatusOK, map[string]any{"routines": items})
+}
+
+// HabitTick registra progresso determinístico de um hábito (delta ou action: complete | reset).
+func (h *Routines2Handler) HabitTick(w http.ResponseWriter, r *http.Request) {
+	uid := h.uid(r)
+	id := chi.URLParam(r, "id")
+	var req struct {
+		Delta  int    `json:"delta"`
+		Action string `json:"action"` // complete | reset
+	}
+	_ = json.NewDecoder(r.Body).Decode(&req)
+	rt, err := h.repo.GetRoutine(r.Context(), uid, id)
+	if err != nil {
+		writeR2JSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	if rt == nil {
+		writeR2JSON(w, http.StatusNotFound, map[string]string{"error": "routine not found"})
+		return
+	}
+	todayBRT := time.Now().In(brtLocation()).Format("2006-01-02")
+	delta := req.Delta
+	switch strings.ToLower(strings.TrimSpace(req.Action)) {
+	case "complete":
+		if rt.HabitTarget > 0 {
+			cur := rt.HabitProgressToday
+			if rt.HabitProgressDate != todayBRT {
+				cur = 0
+			}
+			delta = rt.HabitTarget - cur
+			if delta < 0 {
+				delta = 0
+			}
+		} else {
+			delta = 1
+		}
+	case "reset":
+		delta = -rt.HabitProgressToday
+		if delta == 0 {
+			delta = -1000000
+		}
+	default:
+		if delta == 0 {
+			delta = 1
+		}
+	}
+	updated, err := h.repo.IncrementHabitProgress(r.Context(), uid, id, delta, todayBRT)
+	if err != nil {
+		writeR2JSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	label := fmt.Sprintf("%d", updated.HabitProgressToday)
+	if updated.HabitTarget > 0 {
+		label = fmt.Sprintf("%d de %d", updated.HabitProgressToday, updated.HabitTarget)
+	}
+	_, _ = h.repo.RecordRun(r.Context(), RoutineRun{
+		RoutineID: updated.ID,
+		Outcome:   "habit_logged",
+		Summary:   label,
+		Status:    "completed",
+	})
+	if updated.LegacyTriggerID != "" && h.repo.db != nil {
+		_, _ = h.repo.db.ExecContext(r.Context(), `UPDATE triggers SET current_value = ?, updated_at = ? WHERE id = ? AND user_id = ?`,
+			label, time.Now().UTC().Format(time.RFC3339), updated.LegacyTriggerID, uid)
+	}
+	writeR2JSON(w, http.StatusOK, map[string]any{
+		"routine":        updated,
+		"progress_label": label,
+	})
 }
 
 func (h *Routines2Handler) uid(r *http.Request) string {

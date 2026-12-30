@@ -3,7 +3,7 @@ package service_test
 import (
 	"context"
 	"github.com/andrevmp/vito/backend/internal/calendar"
-	bots "github.com/andrevmp/vito/backend/internal/routines"
+	"github.com/andrevmp/vito/backend/internal/routines"
 	"github.com/andrevmp/vito/backend/internal/tasks"
 	"path/filepath"
 	"strings"
@@ -61,8 +61,8 @@ func TestAssistantContextEnricher_BuildLevel1Context(t *testing.T) {
 	todoSvc := tasks.NewTodoService(todoRepo)
 	_, _ = todoSvc.CreateTodo(userID, "Revisar PR de IA", "high", nil)
 
-	triggerRepo := bots.NewTriggerRepository(db)
-	triggerSvc := bots.NewTriggerService(triggerRepo)
+	triggerRepo := routines.NewTriggerRepository(db)
+	triggerSvc := routines.NewTriggerService(triggerRepo)
 	_ = triggerRepo.Create(&domain.Trigger{
 		ID:        uuid.New().String(),
 		UserID:    userID,

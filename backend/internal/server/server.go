@@ -24,7 +24,7 @@ import (
 	"github.com/andrevmp/vito/backend/internal/integrations/gworkspace"
 	"github.com/andrevmp/vito/backend/internal/integrations/telegram"
 	"github.com/andrevmp/vito/backend/internal/integrations/vault"
-	bots "github.com/andrevmp/vito/backend/internal/routines"
+	"github.com/andrevmp/vito/backend/internal/routines"
 	"github.com/andrevmp/vito/backend/internal/service"
 	"github.com/andrevmp/vito/backend/internal/tasks"
 	"github.com/andrevmp/vito/backend/internal/whatsapp"
@@ -51,7 +51,7 @@ type Config struct {
 	NotifInboxHandler       *handler.NotificationsInboxHandler
 	StoreComplianceHandler  *handler.StoreComplianceHandler
 	SyncHandler             *calsync.CalendarSyncHandler
-	BotHandler              *bots.BotHandler
+	BotHandler              *routines.BotHandler
 	BriefingHandler         *handler.BriefingHandler
 	AISettingsHandler       *handler.AISettingsHandler
 	AIProviderHandler       *handler.AIProviderHandler

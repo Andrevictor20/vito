@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import './botsContractCrashRegression.test';
-import { BotsApi } from '../features/routines/services/botsApi';
+import { RoutinesApi } from '../features/routines/services/routinesApi';
 import type { ApiClient } from '../services/api/client';
 import {
   ASK_VITO_CHIPS,
   DEFAULT_BOT_TEMPLATES,
   DEFAULT_SKILL_PACKAGES,
   MASCOT_PRESETS,
-} from '../features/routines/data/botsCatalogFallback';
+} from '../features/routines/data/routinesCatalogFallback';
 import {
   BOTS_DEFAULT_SUBTITLE,
   findRadarCopyViolations,
@@ -19,32 +19,35 @@ import {
   isAlwaysAskAction,
   parseBotSkin,
   resolveBotAnimState,
-} from '../features/routines/utils/botsHelpers';
+} from '../features/routines/utils/routineHelpers';
 import {
   classifyBotsSyncError,
   computeDayRingCopy,
   getSyncBannerCopy,
   isCompletedToday,
+  resolveHonestStatusBadge,
+  resolveRoutineArchetype,
 } from '../features/routines/utils/routinesOnda1Helpers';
+import { normalizeBot } from '../features/routines/utils/routineNormalizers';
 
 const MOBILE_SRC = path.resolve(__dirname, '..');
 
 describe('Plano 04 — Bots UI Mobile (AC-03, AC-13, AC-14 & §7)', () => {
   test('AC-13: zero ocorrências de "radar" ou "radares" nas telas e componentes de Bots', () => {
     const filesToCheck = [
-      'features/routines/screens/BotsScreen.tsx',
+      'features/routines/screens/RoutinesScreen.tsx',
       'components/common/FloatingTabBar.tsx',
       'components/common/Header.tsx',
-      'features/routines/data/botsCatalogFallback.ts',
+      'features/routines/data/routinesCatalogFallback.ts',
       'features/routines/data/botsSkillsFallback.ts',
-      'features/routines/components/BotCard.tsx',
-      'features/routines/components/BotsMyTab.tsx',
-      'features/routines/components/BotsCatalogTab.tsx',
-      'features/routines/components/BotDetailView.tsx',
+      'features/routines/components/AgentRoutineCard.tsx',
+      'features/routines/components/RoutinesMyTab.tsx',
+      'features/routines/components/RoutinesCatalogTab.tsx',
+      'features/routines/components/RoutineDetailView.tsx',
       'features/routines/components/BotDetailsTab.tsx',
       'components/mascot/MascotStudioModal.tsx',
       'features/routines/components/TemplateSheet.tsx',
-      'features/routines/components/BotCatalogSheets.tsx',
+      'features/routines/components/RoutineCatalogSheets.tsx',
     ];
 
     for (const rel of filesToCheck) {
@@ -117,7 +120,7 @@ describe('Plano 04 — Bots UI Mobile (AC-03, AC-13, AC-14 & §7)', () => {
     const client = {
       request: async () => ({}),
     } as unknown as ApiClient;
-    const api = new BotsApi(client);
+    const api = new RoutinesApi(client);
 
     await assert.rejects(() => api.updateBotAction('bot-1', 'wasend', 'auto'));
     await assert.rejects(() => api.resolvePending('bot-1', 'conf-1', 'always_allow', true));
@@ -165,7 +168,7 @@ describe('Plano 04 — Bots UI Mobile (AC-03, AC-13, AC-14 & §7)', () => {
       },
     } as unknown as ApiClient;
 
-    const api = new BotsApi(client);
+    const api = new RoutinesApi(client);
     await api.listBots();
     await api.createBot({ template_key: 'flight_hunter' });
     await api.runBot('b1');
@@ -231,5 +234,69 @@ describe('Plano 04 — Bots UI Mobile (AC-03, AC-13, AC-14 & §7)', () => {
 
     const passiveOnly = computeDayRingCopy(0, 0, 3);
     assert.equal(passiveOnly.title, 'Monitoramentos ativos');
+  });
+
+  test('Lote 5D: arquétipos, badges honestos e componentes canônicos de Rotinas', () => {
+    const habitBot = normalizeBot({
+      id: 'h1',
+      title: 'Beber água',
+      goal: '8 copos por dia',
+      category: 'Saúde',
+      status: 'active',
+    });
+    const monitorBot = normalizeBot({
+      id: 'm1',
+      title: 'Monitor Dólar',
+      goal: 'Avisar quando cair',
+      category: 'Finanças',
+      status: 'active',
+      last_structured: { kind: 'price', price: { best_price: 5.2 } },
+    });
+    const agentBot = normalizeBot({
+      id: 'a1',
+      title: 'Resumo Executivo',
+      goal: 'Enviar resumo no WhatsApp',
+      category: 'Trabalho',
+      status: 'active',
+      pending: [
+        {
+          confirmation_id: 'c1',
+          action_key: 'wasend',
+          title: 'Enviar',
+          summary: 'Resumo',
+          always_ask: true,
+          created_at: '',
+        },
+      ],
+    });
+
+    assert.equal(resolveRoutineArchetype(habitBot), 'habit');
+    assert.equal(resolveRoutineArchetype(monitorBot), 'monitor');
+    assert.equal(resolveRoutineArchetype(agentBot), 'agent_routine');
+
+    const pausedBadge = resolveHonestStatusBadge({ ...habitBot, status: 'paused' });
+    assert.equal(pausedBadge.label, 'Pausada');
+
+    const expectedComponents = [
+      'features/routines/components/ApprovalInboxSection.tsx',
+      'features/routines/components/HabitRoutineCard.tsx',
+      'features/routines/components/MonitorRoutineCard.tsx',
+      'features/routines/components/AgentRoutineCard.tsx',
+      'features/routines/components/RoutinesCatalogTab.tsx',
+      'features/routines/components/RoutineCompileSheet.tsx',
+      'features/routines/components/RoutineDetailView.tsx',
+      'features/routines/components/RoutineConfigTab.tsx',
+      'features/routines/components/RoutineActivityTab.tsx',
+      'features/routines/components/RoutinesMyTab.tsx',
+    ];
+    for (const rel of expectedComponents) {
+      assert.equal(fs.existsSync(path.join(MOBILE_SRC, rel)), true, `Ausente: ${rel}`);
+    }
+
+    const catalogSrc = fs.readFileSync(
+      path.join(MOBILE_SRC, 'features/routines/components/RoutinesCatalogTab.tsx'),
+      'utf8'
+    );
+    assert.equal(catalogSrc.includes("label: 'Habilidades'"), false, 'RoutinesCatalogTab não deve ter sub-aba Habilidades no topo');
   });
 });

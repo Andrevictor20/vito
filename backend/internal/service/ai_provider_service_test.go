@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	bots "github.com/andrevmp/vito/backend/internal/routines"
+	"github.com/andrevmp/vito/backend/internal/routines"
 	"iter"
 	"net/http"
 	"net/http/httptest"
@@ -47,7 +47,7 @@ type svcTestFixture struct {
 	providerRepo *repository.AIProviderRepositorySQLite
 	settingsRepo *repository.AISettingsRepositorySQLite
 	convRepo     *repository.ConversationStoreRepository
-	triggerRepo  *bots.TriggerRepositorySQLite
+	triggerRepo  *routines.TriggerRepositorySQLite
 	vault        *service.AIKeyVault
 	factory      *stubFactory
 	registry     *service.UserProviderRegistry
@@ -73,7 +73,7 @@ func setupAIServiceTest(t *testing.T) *svcTestFixture {
 	providerRepo := repository.NewAIProviderRepository(db)
 	settingsRepo := repository.NewAISettingsRepository(db)
 	convRepo := repository.NewConversationStoreRepository(db)
-	triggerRepo := bots.NewTriggerRepository(db)
+	triggerRepo := routines.NewTriggerRepository(db)
 	vault := service.NewAIKeyVault("0123456789abcdef0123456789abcdef")
 	factory := &stubFactory{}
 	registry := service.NewUserProviderRegistry(vault, factory, providerRepo, 0)

@@ -2,7 +2,7 @@ package routines_test
 
 import (
 	"context"
-	bots "github.com/andrevmp/vito/backend/internal/routines"
+	"github.com/andrevmp/vito/backend/internal/routines"
 	"path/filepath"
 	"testing"
 	"time"
@@ -12,7 +12,7 @@ import (
 	"github.com/andrevmp/vito/backend/internal/repository"
 )
 
-func setupTriggerTestDB(t *testing.T) (*bots.TriggerRepositorySQLite, *repository.UserRepositorySQLite) {
+func setupTriggerTestDB(t *testing.T) (*routines.TriggerRepositorySQLite, *repository.UserRepositorySQLite) {
 	tmpDir := t.TempDir()
 	dbPath := filepath.Join(tmpDir, "test_vito_triggers.db")
 
@@ -23,7 +23,7 @@ func setupTriggerTestDB(t *testing.T) (*bots.TriggerRepositorySQLite, *repositor
 	t.Cleanup(func() { db.Close() })
 
 	userRepo := repository.NewUserRepository(db)
-	triggerRepo := bots.NewTriggerRepository(db)
+	triggerRepo := routines.NewTriggerRepository(db)
 
 	_ = userRepo.Create(&domain.User{
 		ID:           "user-trig-1",

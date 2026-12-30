@@ -15,7 +15,7 @@ import (
 )
 
 // AddAction adiciona ou atualiza uma ação no bot (POST /api/v1/bots/{id}/actions).
-func (h *BotHandler) AddAction(w http.ResponseWriter, r *http.Request) {
+func (h *RoutineHandler) AddAction(w http.ResponseWriter, r *http.Request) {
 	userID, botID, bot, ok := h.requireOwnedBot(w, r)
 	if !ok {
 		return
@@ -51,7 +51,7 @@ func (h *BotHandler) AddAction(w http.ResponseWriter, r *http.Request) {
 }
 
 // UpdateAction altera a política de uma ação do bot (PATCH /api/v1/bots/{id}/actions/{actionKey}).
-func (h *BotHandler) UpdateAction(w http.ResponseWriter, r *http.Request) {
+func (h *RoutineHandler) UpdateAction(w http.ResponseWriter, r *http.Request) {
 	userID, botID, bot, ok := h.requireOwnedBot(w, r)
 	if !ok {
 		return
@@ -77,7 +77,7 @@ func (h *BotHandler) UpdateAction(w http.ResponseWriter, r *http.Request) {
 }
 
 // RemoveAction remove uma ação configurada do bot (DELETE /api/v1/bots/{id}/actions/{actionKey}).
-func (h *BotHandler) RemoveAction(w http.ResponseWriter, r *http.Request) {
+func (h *RoutineHandler) RemoveAction(w http.ResponseWriter, r *http.Request) {
 	userID, botID, bot, ok := h.requireOwnedBot(w, r)
 	if !ok {
 		return
@@ -96,7 +96,7 @@ func (h *BotHandler) RemoveAction(w http.ResponseWriter, r *http.Request) {
 }
 
 // AddSkill anexa um pacote de habilidade ao bot (POST /api/v1/bots/{id}/skills).
-func (h *BotHandler) AddSkill(w http.ResponseWriter, r *http.Request) {
+func (h *RoutineHandler) AddSkill(w http.ResponseWriter, r *http.Request) {
 	userID, botID, bot, ok := h.requireOwnedBot(w, r)
 	if !ok {
 		return
@@ -134,7 +134,7 @@ func (h *BotHandler) AddSkill(w http.ResponseWriter, r *http.Request) {
 }
 
 // RemoveSkill remove uma habilidade mantendo as ações do bot (DELETE /api/v1/bots/{id}/skills/{skillKey}).
-func (h *BotHandler) RemoveSkill(w http.ResponseWriter, r *http.Request) {
+func (h *RoutineHandler) RemoveSkill(w http.ResponseWriter, r *http.Request) {
 	userID, botID, bot, ok := h.requireOwnedBot(w, r)
 	if !ok {
 		return
@@ -153,7 +153,7 @@ func (h *BotHandler) RemoveSkill(w http.ResponseWriter, r *http.Request) {
 }
 
 // UpgradeSkill atualiza a versão da habilidade e concede as ações novas após confirmação (POST /api/v1/bots/{id}/skills/{skillKey}/upgrade).
-func (h *BotHandler) UpgradeSkill(w http.ResponseWriter, r *http.Request) {
+func (h *RoutineHandler) UpgradeSkill(w http.ResponseWriter, r *http.Request) {
 	userID, botID, bot, ok := h.requireOwnedBot(w, r)
 	if !ok {
 		return
@@ -185,7 +185,7 @@ func (h *BotHandler) UpgradeSkill(w http.ResponseWriter, r *http.Request) {
 }
 
 // ListMemories lista as memórias isoladas do bot (GET /api/v1/bots/{id}/memories).
-func (h *BotHandler) ListMemories(w http.ResponseWriter, r *http.Request) {
+func (h *RoutineHandler) ListMemories(w http.ResponseWriter, r *http.Request) {
 	userID, botID, _, ok := h.requireOwnedBot(w, r)
 	if !ok {
 		return
@@ -202,7 +202,7 @@ func (h *BotHandler) ListMemories(w http.ResponseWriter, r *http.Request) {
 }
 
 // AddMemory adiciona uma memória isolada ao bot (POST /api/v1/bots/{id}/memories).
-func (h *BotHandler) AddMemory(w http.ResponseWriter, r *http.Request) {
+func (h *RoutineHandler) AddMemory(w http.ResponseWriter, r *http.Request) {
 	userID, botID, _, ok := h.requireOwnedBot(w, r)
 	if !ok {
 		return
@@ -229,7 +229,7 @@ func (h *BotHandler) AddMemory(w http.ResponseWriter, r *http.Request) {
 }
 
 // DeleteMemory remove uma memória isolada do bot (DELETE /api/v1/bots/{id}/memories/{memId}).
-func (h *BotHandler) DeleteMemory(w http.ResponseWriter, r *http.Request) {
+func (h *RoutineHandler) DeleteMemory(w http.ResponseWriter, r *http.Request) {
 	userID, botID, _, ok := h.requireOwnedBot(w, r)
 	if !ok {
 		return
@@ -255,7 +255,7 @@ type BotActivityItemDTO struct {
 }
 
 // GetActivity lista a atividade recente entre os bots do usuário (GET /api/v1/bots/activity?limit=20).
-func (h *BotHandler) GetActivity(w http.ResponseWriter, r *http.Request) {
+func (h *RoutineHandler) GetActivity(w http.ResponseWriter, r *http.Request) {
 	userID, ok := middleware.UserIDFromContext(r.Context())
 	if !ok || userID == "" {
 		httpx.WriteJSONError(w, http.StatusUnauthorized, "não autorizado")
@@ -271,7 +271,7 @@ func (h *BotHandler) GetActivity(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"activity": items})
 }
 
-func (h *BotHandler) loadRecentActivity(ctx context.Context, userID string, limit int) []BotActivityItemDTO {
+func (h *RoutineHandler) loadRecentActivity(ctx context.Context, userID string, limit int) []BotActivityItemDTO {
 	if h.db == nil {
 		return []BotActivityItemDTO{}
 	}

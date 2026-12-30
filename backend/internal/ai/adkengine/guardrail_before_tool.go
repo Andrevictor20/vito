@@ -95,6 +95,25 @@ func (g *GuardrailPlugin) BeforeTool(ctx agent.Context, t tool.Tool, args map[st
 	}
 
 	decision, reason := evaluateParameterAwareScope(ctx, g.scopeGuard, execCtx, res.Operation, isWrite, res.Params)
+	// Connected Apps Hub em Bots: avalia escrita/política granular antes da execução.
+	if execCtx.BotID != "" && res.Toolset.Name() == domain.ToolsetConnectedAppsHub && res.Operation == "invoke_actions" {
+		hubDec := evaluateHubBotInvocation(execCtx, res.Params)
+		if hubDec.PolicyOff {
+			return map[string]any{
+				"status":          "ERROR",
+				"summary_for_llm": hubDec.Reason,
+				"result":          hubDec.Reason,
+				"error":           "action_policy_off",
+			}, nil
+		}
+		if hubDec.RequireApproval {
+			decision = domain.PolicyRequireApproval
+			reason = hubDec.Reason
+			if len(hubDec.Preview) > 0 {
+				preview = hubDec.Preview
+			}
+		}
+	}
 	// Sentinel: sessão tainted força HITL em escritas externas/financeiras mesmo em modo Proativo.
 	if execCtx.TaintedByUntrustedInput && execCtx.AutonomyLevel != "confirmed" && isSentinelSensitiveWrite(string(res.Toolset.Name()), res.Operation, isWrite, res.Params) {
 		decision = domain.PolicyRequireApproval

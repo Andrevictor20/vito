@@ -11,12 +11,12 @@ import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
 import { PressableScale } from '../../../theme/vitoMotion';
 import { withHexAlpha } from '../../finance/utils/financeHelpers';
-import { ActionPolicy, Bot } from '../types/bots';
+import { ActionPolicy, Bot } from '../types/routines';
 import {
   formatTimeAgoPt,
   getAvailablePoliciesForAction,
   getPolicyLabel,
-} from '../utils/botsHelpers';
+} from '../utils/routineHelpers';
 import { VitoSwitch } from '../../../components/ui/VitoSwitch';
 import { RoutineLastResultCard } from './results/RoutineLastResultCard';
 

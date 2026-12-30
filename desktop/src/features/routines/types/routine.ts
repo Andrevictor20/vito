@@ -1,5 +1,7 @@
 export type ActionPolicy = 'auto' | 'ask' | 'off';
 
+export type RoutineArchetype = 'habit' | 'monitor' | 'agent_routine';
+
 export type BotAnimState = 'idle' | 'thinking' | 'happy' | 'surprised' | 'sleeping';
 
 export interface BotSkin {
@@ -138,6 +140,64 @@ export interface Bot {
   next_check_at?: string;
   created_at?: string;
   updated_at?: string;
+  // Rotinas 2.0
+  archetype?: RoutineArchetype;
+  schedule_mode?: string;
+  habit_done_today?: number;
+  habit_target_today?: number;
+  habit_unit?: string;
+  streak_count?: number;
+  active_hours_start?: string;
+  active_hours_end?: string;
+  active_days?: string[];
+  calendar_conflict_policy?: string;
+  delivery_channel?: string;
+  last_outcome?: string;
+  bound_toolkits?: string[];
+}
+
+export interface CompileRoutinePayload {
+  prompt?: string;
+  template_key?: string;
+  confirm_persist?: boolean;
+  archetype?: RoutineArchetype;
+  title?: string;
+}
+
+export interface CompileRoutineResult {
+  dry_run?: boolean;
+  persisted?: boolean;
+  routine?: Bot;
+  summary?: string;
+  title?: string;
+  goal?: string;
+  archetype?: RoutineArchetype;
+  triggers?: BotTriggerRule[];
+  bound_toolkits?: string[];
+  missing_toolkits?: string[];
+  safety_contract?: string[];
+  message?: string;
+}
+
+export interface HabitTickResult {
+  id?: string;
+  habit_done_today?: number;
+  habit_target_today?: number;
+  streak_count?: number;
+  status?: string;
+}
+
+export interface AdjustRoutineResult {
+  routine?: Bot;
+  message?: string;
+  applied_changes?: string[];
+}
+
+export interface RoutineOverview {
+  routine?: Bot;
+  logs?: BotRunLog[];
+  pending?: BotPendingConfirmation[];
+  metrics?: Record<string, unknown>;
 }
 
 export interface BotTemplate {

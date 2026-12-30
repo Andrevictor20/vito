@@ -13,7 +13,7 @@ import (
 	"github.com/andrevmp/vito/backend/internal/calendar"
 	"github.com/andrevmp/vito/backend/internal/domain"
 	"github.com/andrevmp/vito/backend/internal/finance"
-	bots "github.com/andrevmp/vito/backend/internal/routines"
+	"github.com/andrevmp/vito/backend/internal/routines"
 	"github.com/andrevmp/vito/backend/internal/service"
 	"github.com/andrevmp/vito/backend/internal/tasks"
 	"github.com/andrevmp/vito/backend/internal/whatsapp"
@@ -23,12 +23,12 @@ import (
 type CognitiveRuntimeConfig struct {
 	DB                     *sql.DB
 	EventRepo              domain.EventRepository
-	NotifSvc               bots.PushDispatcher
+	NotifSvc               routines.PushDispatcher
 	PendingSvc             *tasks.PendingService
 	ReminderWorker         *calendar.ReminderWorker
 	TodoReminderWorker     *tasks.TodoReminderWorker
 	PendingNudgeWorker    *tasks.PendingNudgeWorker
-	TriggerWorker         *bots.TriggerWorker
+	TriggerWorker         *routines.TriggerWorker
 	MorningBriefingWorker  *service.MorningBriefingWorker
 	BehavioralWorker       *service.BehavioralWorker
 	AgentSys               *AgentSubsystem
@@ -39,7 +39,7 @@ type CognitiveRuntimeConfig struct {
 }
 
 type financePushNotifierAdapter struct {
-	notif bots.PushDispatcher
+	notif routines.PushDispatcher
 }
 
 func (a financePushNotifierAdapter) SendFinanceAlert(ctx context.Context, userID, title, body, deepLink string) error {

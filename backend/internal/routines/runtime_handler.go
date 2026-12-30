@@ -18,7 +18,7 @@ import (
 )
 
 // RunBot dispara a execução imediata do bot (POST /api/v1/bots/{id}/run).
-func (h *BotHandler) RunBot(w http.ResponseWriter, r *http.Request) {
+func (h *RoutineHandler) RunBot(w http.ResponseWriter, r *http.Request) {
 	userID, botID, _, ok := h.requireOwnedBot(w, r)
 	if !ok {
 		return
@@ -36,7 +36,7 @@ func (h *BotHandler) RunBot(w http.ResponseWriter, r *http.Request) {
 }
 
 // GetBotChat lista o histórico de chat isolado do bot (GET /api/v1/bots/{id}/chat).
-func (h *BotHandler) GetBotChat(w http.ResponseWriter, r *http.Request) {
+func (h *RoutineHandler) GetBotChat(w http.ResponseWriter, r *http.Request) {
 	userID, botID, _, ok := h.requireOwnedBot(w, r)
 	if !ok {
 		return
@@ -57,7 +57,7 @@ func (h *BotHandler) GetBotChat(w http.ResponseWriter, r *http.Request) {
 }
 
 // SendBotChat envia uma mensagem para o chat isolado do bot (POST /api/v1/bots/{id}/chat).
-func (h *BotHandler) SendBotChat(w http.ResponseWriter, r *http.Request) {
+func (h *RoutineHandler) SendBotChat(w http.ResponseWriter, r *http.Request) {
 	userID, botID, _, ok := h.requireOwnedBot(w, r)
 	if !ok {
 		return
@@ -82,15 +82,16 @@ func (h *BotHandler) SendBotChat(w http.ResponseWriter, r *http.Request) {
 }
 
 // ResolvePending aprova ou nega uma confirmação pendente do bot (POST /api/v1/bots/{id}/pending/{confirmationId}/resolve).
-func (h *BotHandler) ResolvePending(w http.ResponseWriter, r *http.Request) {
+func (h *RoutineHandler) ResolvePending(w http.ResponseWriter, r *http.Request) {
 	userID, botID, _, ok := h.requireOwnedBot(w, r)
 	if !ok {
 		return
 	}
 	confID := chi.URLParam(r, "confirmationId")
 	var req struct {
-		Decision string `json:"decision"`
-		Action   string `json:"action"`
+		Decision     string         `json:"decision"`
+		Action       string         `json:"action"`
+		EditedParams map[string]any `json:"edited_params,omitempty"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		httpx.WriteJSONError(w, http.StatusBadRequest, "payload inválido")
@@ -185,7 +186,20 @@ func (h *BotHandler) ResolvePending(w http.ResponseWriter, r *http.Request) {
 			AutonomyLevel:           "confirmed",
 			TaintedByUntrustedInput: resumed.TaintedContext,
 		}
-		res, execErr := ts.Execute(r.Context(), execCtx, resumed.Operation, json.RawMessage(resumed.ArgumentsJSON))
+		argsJSON := resumed.ArgumentsJSON
+		if len(req.EditedParams) > 0 {
+			var merged map[string]any
+			if json.Unmarshal([]byte(argsJSON), &merged) != nil || merged == nil {
+				merged = make(map[string]any, len(req.EditedParams))
+			}
+			for k, v := range req.EditedParams {
+				merged[k] = v
+			}
+			if b, err := json.Marshal(merged); err == nil {
+				argsJSON = string(b)
+			}
+		}
+		res, execErr := ts.Execute(r.Context(), execCtx, resumed.Operation, json.RawMessage(argsJSON))
 		if execErr != nil {
 			_ = h.confGate.SaveExecutionResult(r.Context(), confID, fmt.Sprintf(`{"error":%q}`, execErr.Error()))
 			httpx.WriteJSONError(w, http.StatusInternalServerError, fmt.Sprintf("falha ao executar ação aprovada: %v", execErr))
@@ -221,7 +235,7 @@ func (h *BotHandler) ResolvePending(w http.ResponseWriter, r *http.Request) {
 }
 
 // UpdateBotModelPref atualiza o modelo preferido do bot (PATCH /api/v1/bots/{id}/model).
-func (h *BotHandler) UpdateBotModelPref(w http.ResponseWriter, r *http.Request) {
+func (h *RoutineHandler) UpdateBotModelPref(w http.ResponseWriter, r *http.Request) {
 	userID, botID, bot, ok := h.requireOwnedBot(w, r)
 	if !ok {
 		return

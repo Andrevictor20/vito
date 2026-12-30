@@ -9,46 +9,23 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
-import { PressableScale } from '../../../theme/vitoMotion';
 import { useTheme } from '../../../context/ThemeContext';
-import { ASK_VITO_CHIPS } from '../data/botsCatalogFallback';
 import type { PendingItem } from '../../../types';
-import { Bot, BotPendingApproval, PendingResolutionDecision } from '../types/bots';
-import { BotCard } from './BotCard';
+import { Bot, BotPendingApproval, PendingResolutionDecision } from '../types/routines';
+import { ApprovalInboxSection } from './ApprovalInboxSection';
+import { BotCard } from './AgentRoutineCard';
 import { DayRingCard } from './DayRingCard';
+import { HabitRoutineCard } from './HabitRoutineCard';
+import { MonitorRoutineCard } from './MonitorRoutineCard';
 import { RoutineIconBadge } from './RoutineIconBadge';
 import { VitoSwipeRow } from '../../../components/ui/VitoSwipeRow';
 import {
   BotsSyncStatus,
-  computeDayRingCopy,
+  computeWeekValues,
+  getHabitProgress,
   getSyncBannerCopy,
-  isCompletedToday,
-  isPassiveMonitorBot,
+  resolveRoutineArchetype,
 } from '../utils/routinesOnda1Helpers';
-
-function computeWeekValues(bots: Bot[]): number[] {
-  const trackable = bots.filter(
-    (b) => b.status === 'active' && !isPassiveMonitorBot(b)
-  );
-  const now = new Date();
-  const idx = (now.getDay() + 6) % 7;
-  const monday = new Date(now);
-  monday.setHours(0, 0, 0, 0);
-  monday.setDate(now.getDate() - idx);
-  return Array.from({ length: 7 }, (_, i) => {
-    const start = new Date(monday);
-    start.setDate(monday.getDate() + i);
-    if (start.getTime() > now.getTime() || trackable.length === 0) return 0;
-    const end = new Date(start);
-    end.setDate(start.getDate() + 1);
-    const ran = trackable.filter((b) => {
-      if (!b.last_run_at) return false;
-      const t = new Date(b.last_run_at).getTime();
-      return !Number.isNaN(t) && t >= start.getTime() && t < end.getTime();
-    }).length;
-    return Math.min(1, ran / trackable.length);
-  });
-}
 
 export interface BotsMyTabProps {
   bots: Bot[];
@@ -71,6 +48,8 @@ export interface BotsMyTabProps {
   ) => void;
   onResolvePendingItemWithVito?: (item: PendingItem) => void;
   onDismissPendingItem?: (item: PendingItem) => void;
+  onAdjustPending?: (botId: string, message: string) => Promise<void> | void;
+  onHabitTick?: (botId: string, action?: 'increment' | 'complete' | 'reset', delta?: number) => void;
   onAskVitoChip: (prompt: string) => void;
   onOpenCatalog: () => void;
   onCreateRoutineFromScratch: () => void;
@@ -94,7 +73,8 @@ export const BotsMyTab: React.FC<BotsMyTabProps> = ({
   onResolvePending,
   onResolvePendingItemWithVito,
   onDismissPendingItem,
-  onAskVitoChip,
+  onAdjustPending,
+  onHabitTick,
   onOpenCatalog,
   onCreateRoutineFromScratch,
   resolvingId,
@@ -103,11 +83,17 @@ export const BotsMyTab: React.FC<BotsMyTabProps> = ({
   const insets = useSafeAreaInsets();
   const activeBots = bots.filter((b) => b.status === 'active');
   const pausedBots = bots.filter((b) => b.status !== 'active');
-  const trackableBots = activeBots.filter((b) => !isPassiveMonitorBot(b));
-  const passiveBots = activeBots.filter((b) => isPassiveMonitorBot(b));
-  const today = new Date();
-  const doneToday = trackableBots.filter((b) => isCompletedToday(b, today)).length;
-  const ringCopy = computeDayRingCopy(doneToday, trackableBots.length, passiveBots.length);
+  const habitBots = activeBots.filter((b) => resolveRoutineArchetype(b) === 'habit');
+  const otherBots = activeBots.filter((b) => resolveRoutineArchetype(b) !== 'habit');
+  const doneToday = habitBots.filter((b) => {
+    const progress = getHabitProgress(b);
+    return progress.done >= progress.target;
+  }).length;
+  const ringTitle = 'Hábitos de hoje';
+  const ringSubtitle =
+    habitBots.length === 0
+      ? 'Nenhum hábito configurado ainda'
+      : `${doneToday}/${habitBots.length} ${habitBots.length === 1 ? 'hábito hoje' : 'hábitos hoje'}`;
   const weekValues = computeWeekValues(bots);
   const effectiveSyncStatus: BotsSyncStatus =
     syncStatus ?? (isOfflineCache ? 'offline' : 'ok');
@@ -185,31 +171,25 @@ export const BotsMyTab: React.FC<BotsMyTabProps> = ({
         </View>
       )}
 
+      <ApprovalInboxSection
+        bots={bots}
+        pendingItems={pendingItems}
+        onResolvePending={onResolvePending}
+        onAdjustPending={onAdjustPending}
+        onResolvePendingItemWithVito={onResolvePendingItemWithVito}
+        onDismissPendingItem={onDismissPendingItem}
+        resolvingId={resolvingId}
+      />
+
       {bots.length > 0 && (
         <DayRingCard
           completed={doneToday}
-          total={trackableBots.length}
-          title={ringCopy.title}
-          subtitle={ringCopy.subtitle}
+          total={habitBots.length}
+          title={ringTitle}
+          subtitle={ringSubtitle}
           weekValues={weekValues}
         />
       )}
-
-      {/* Bloco Peça ao Vito */}
-      <View style={styles.sectionBlock}>
-        <Text style={[styles.askLabel, { color: colors.muted }]}>Peça ao Vito</Text>
-        <View style={styles.chipsRow}>
-          {ASK_VITO_CHIPS.map((chip) => (
-            <PressableScale
-              key={chip.label}
-              style={[styles.chip, { backgroundColor: colors.surfaceContainer }]}
-              onPress={() => onAskVitoChip(chip.prompt)}
-            >
-              <Text style={[styles.chipText, { color: colors.ink }]}>{chip.label}</Text>
-            </PressableScale>
-          ))}
-        </View>
-      </View>
 
       {bots.length === 0 ? (
         <View style={styles.emptyCard}>
@@ -240,28 +220,57 @@ export const BotsMyTab: React.FC<BotsMyTabProps> = ({
         </View>
       ) : (
         <>
-          <View style={styles.sectionHeaderRow}>
-            <Text style={[styles.sectionLabel, { color: colors.muted }]}>
-              Ativas · {activeBots.length} de {bots.length}
-            </Text>
-          </View>
-          {activeBots.map((bot) => (
-            <VitoSwipeRow
-              key={bot.id}
-              completeLabel="Executar"
-              deferLabel="Pausar"
-              onComplete={() => (onRunBot ? onRunBot(bot) : onOpenBot(bot))}
-              onDefer={() => onToggleBot(bot)}
-            >
-              <BotCard
-                bot={bot}
-                onPress={onOpenBot}
-                onToggle={onToggleBot}
-                onResolvePending={onResolvePending}
-                resolvingId={resolvingId}
-              />
-            </VitoSwipeRow>
-          ))}
+          {habitBots.length > 0 && (
+            <View style={styles.sectionBlock}>
+              <View style={styles.sectionHeaderRow}>
+                <Text style={[styles.sectionLabel, { color: colors.muted }]}>
+                  Hábitos de hoje · {doneToday}/{habitBots.length}
+                </Text>
+              </View>
+              {habitBots.map((bot) => (
+                <HabitRoutineCard
+                  key={bot.id}
+                  bot={bot}
+                  onPress={onOpenBot}
+                  onHabitTick={(id, action, delta) => onHabitTick?.(id, action, delta)}
+                />
+              ))}
+            </View>
+          )}
+
+          {otherBots.length > 0 && (
+            <View style={styles.sectionBlock}>
+              <View style={styles.sectionHeaderRow}>
+                <Text style={[styles.sectionLabel, { color: colors.muted }]}>
+                  Vigilâncias & Agentes · {otherBots.length}
+                </Text>
+              </View>
+              {otherBots.map((bot) => {
+                const isMonitor = resolveRoutineArchetype(bot) === 'monitor';
+                return (
+                  <VitoSwipeRow
+                    key={bot.id}
+                    completeLabel="Executar"
+                    deferLabel="Pausar"
+                    onComplete={() => (onRunBot ? onRunBot(bot) : onOpenBot(bot))}
+                    onDefer={() => onToggleBot(bot)}
+                  >
+                    {isMonitor ? (
+                      <MonitorRoutineCard bot={bot} onPress={onOpenBot} />
+                    ) : (
+                      <BotCard
+                        bot={bot}
+                        onPress={onOpenBot}
+                        onToggle={onToggleBot}
+                        onResolvePending={onResolvePending}
+                        resolvingId={resolvingId}
+                      />
+                    )}
+                  </VitoSwipeRow>
+                );
+              })}
+            </View>
+          )}
 
           {pausedBots.length > 0 && (
             <View style={styles.pausedBlock}>
@@ -294,11 +303,7 @@ export const BotsMyTab: React.FC<BotsMyTabProps> = ({
 };
 
 const styles = StyleSheet.create({
-  scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 156,
-  },
+  scrollContent: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 156 },
   skeletonCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -308,44 +313,13 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: 'transparent',
   },
-  skeletonAvatar: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-  },
-  skeletonLines: {
-    flex: 1,
-    gap: 8,
-  },
-  skeletonLineLg: {
-    height: 16,
-    borderRadius: 8,
-    width: '70%',
-  },
-  skeletonLineSm: {
-    height: 12,
-    borderRadius: 6,
-    width: '45%',
-  },
-  centerBox: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 28,
-    gap: 10,
-  },
-  centerTitle: {
-    fontFamily: 'Inter_600SemiBold',
-    fontSize: 17,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  centerSub: {
-    fontFamily: 'Inter_400Regular',
-    fontSize: 13,
-    textAlign: 'center',
-    lineHeight: 19,
-  },
+  skeletonAvatar: { width: 60, height: 60, borderRadius: 30 },
+  skeletonLines: { flex: 1, gap: 8 },
+  skeletonLineLg: { height: 16, borderRadius: 8, width: '70%' },
+  skeletonLineSm: { height: 12, borderRadius: 6, width: '45%' },
+  centerBox: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28, gap: 10 },
+  centerTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 17, fontWeight: '600', textAlign: 'center' },
+  centerSub: { fontFamily: 'Inter_400Regular', fontSize: 13, textAlign: 'center', lineHeight: 19 },
   offlineBanner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -355,23 +329,10 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     marginBottom: 12,
   },
-  offlineText: {
-    fontFamily: 'Inter_500Medium',
-    fontSize: 12,
-    fontWeight: '500',
-    flex: 1,
-  },
-  retryLink: {
-    fontFamily: 'Inter_600SemiBold',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  sectionBlock: {
-    marginBottom: 14,
-  },
-  sectionHeaderRow: {
-    marginBottom: 8,
-  },
+  offlineText: { fontFamily: 'Inter_500Medium', fontSize: 12, fontWeight: '500', flex: 1 },
+  retryLink: { fontFamily: 'Inter_600SemiBold', fontSize: 12, fontWeight: '600' },
+  sectionBlock: { marginBottom: 14, gap: 10 },
+  sectionHeaderRow: { marginBottom: 8 },
   sectionLabel: {
     fontFamily: 'Inter_500Medium',
     fontSize: 13,
@@ -380,74 +341,15 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
     marginBottom: 8,
   },
-  askLabel: {
-    fontFamily: 'Inter_400Regular',
-    fontSize: 14,
-    fontWeight: '400',
-    marginBottom: 10,
-  },
-  chipsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    height: 38,
-    paddingHorizontal: 14,
-    borderRadius: 999,
-    borderWidth: 0,
-  },
-  chipText: {
-    fontFamily: 'Inter_500Medium',
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  emptyCard: {
-    paddingVertical: 28,
-    alignItems: 'center',
-    gap: 10,
-    marginTop: 8,
-  },
-  emptyTitle: {
-    fontFamily: 'Inter_600SemiBold',
-    fontSize: 17,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  emptySub: {
-    fontFamily: 'Inter_400Regular',
-    fontSize: 13,
-    textAlign: 'center',
-    lineHeight: 19,
-  },
-  emptyActions: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 8,
-  },
-  primaryBtn: {
-    paddingHorizontal: 18,
-    paddingVertical: 11,
-    borderRadius: 999,
-  },
-  primaryBtnText: {
-    fontFamily: 'Inter_600SemiBold',
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  secondaryBtn: {
-    paddingHorizontal: 18,
-    paddingVertical: 11,
-    borderRadius: 999,
-  },
-  secondaryBtnText: {
-    fontFamily: 'Inter_500Medium',
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  pausedBlock: {
-    marginTop: 8,
-  },
+  emptyCard: { paddingVertical: 28, alignItems: 'center', gap: 10, marginTop: 8 },
+  emptyTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 17, fontWeight: '600', textAlign: 'center' },
+  emptySub: { fontFamily: 'Inter_400Regular', fontSize: 13, textAlign: 'center', lineHeight: 19 },
+  emptyActions: { flexDirection: 'row', gap: 10, marginTop: 8 },
+  primaryBtn: { paddingHorizontal: 18, paddingVertical: 11, borderRadius: 999 },
+  primaryBtnText: { fontFamily: 'Inter_600SemiBold', fontSize: 13, fontWeight: '600' },
+  secondaryBtn: { paddingHorizontal: 18, paddingVertical: 11, borderRadius: 999 },
+  secondaryBtnText: { fontFamily: 'Inter_500Medium', fontSize: 13, fontWeight: '500' },
+  pausedBlock: { marginTop: 8, gap: 10 },
 });
+
+export const RoutinesMyTab = BotsMyTab;

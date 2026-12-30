@@ -2,11 +2,12 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api } from '../../../services/api';
 import { dataSync } from '../../../services/dataSync';
+import { Routines2Api } from '../services/routinesApi';
 import {
   DEFAULT_APPS_CATALOG,
   DEFAULT_BOT_TEMPLATES,
   DEFAULT_SKILL_PACKAGES,
-} from '../data/botsCatalogFallback';
+} from '../data/routinesCatalogFallback';
 import {
   ActionPolicy,
   Bot,
@@ -16,9 +17,9 @@ import {
   PendingResolutionDecision,
   SkillPackage,
   UpdateBotPayload,
-} from '../types/bots';
-import { isAlwaysAskAction } from '../utils/botsHelpers';
-import { normalizeBot } from '../utils/botsNormalizers';
+} from '../types/routines';
+import { isAlwaysAskAction } from '../utils/routineHelpers';
+import { mergeRoutineMeta, normalizeBot } from '../utils/routineNormalizers';
 import {
   BotsSyncStatus,
   classifyBotsSyncError,
@@ -111,7 +112,39 @@ export const useBots = (userId?: string) => {
         });
 
         try {
-          const botsRes = await api.listBots();
+          const [botsSettled, routinesSettled] = await Promise.allSettled([
+            api.listBots(),
+            api.get<unknown>('/api/v1/routines'),
+          ]);
+
+          if (botsSettled.status !== 'fulfilled') {
+            throw botsSettled.reason;
+          }
+
+          let botsRes = botsSettled.value;
+          if (routinesSettled.status === 'fulfilled' && routinesSettled.value) {
+            const payload = routinesSettled.value as
+              | Record<string, unknown>[]
+              | { routines?: Record<string, unknown>[] };
+            const list = Array.isArray(payload)
+              ? payload
+              : Array.isArray(payload.routines)
+                ? payload.routines
+                : [];
+            if (list.length > 0) {
+              const byId = new Map<string, Record<string, unknown>>();
+              for (const item of list) {
+                if (item && typeof item.id === 'string') {
+                  byId.set(item.id, item);
+                }
+              }
+              botsRes = botsRes.map((b) => {
+                const meta = byId.get(b.id);
+                return meta ? mergeRoutineMeta(b, meta) : b;
+              });
+            }
+          }
+
           setBots(botsRes);
           setSyncStatus('ok');
           setSyncWarning(null);
@@ -326,6 +359,58 @@ export const useBots = (userId?: string) => {
     return updated;
   }, []);
 
+  const habitTick = useCallback(
+    async (
+      botId: string,
+      action: 'increment' | 'complete' | 'reset' = 'increment',
+      delta = 1
+    ): Promise<void> => {
+      setBots((prev) => {
+        const next = prev.map((b) => {
+          if (b.id !== botId) return b;
+          const target = Math.max(1, b.habit_target_today ?? 1);
+          const current = Math.max(0, b.habit_done_today ?? 0);
+          const updatedDone =
+            action === 'complete'
+              ? target
+              : action === 'reset'
+                ? 0
+                : Math.min(target, current + delta);
+          const reached = updatedDone >= target && current < target;
+          return {
+            ...b,
+            habit_done_today: updatedDone,
+            habit_target_today: b.habit_target_today ?? target,
+            streak_count: reached ? (b.streak_count ?? 0) + 1 : b.streak_count,
+            last_run_at: new Date().toISOString(),
+            last_line: `${updatedDone} de ${target} ${b.habit_unit ?? 'hoje'}`.trim(),
+          };
+        });
+        void saveCache(next);
+        return next;
+      });
+      try {
+        await api.post(`/api/v1/routines/${encodeURIComponent(botId)}/habit-tick`, {
+          action,
+          delta,
+        });
+      } catch {
+        // Mantém estado otimista no cache local se a rede falhar.
+      }
+    },
+    [saveCache]
+  );
+
+  const adjustRoutine = useCallback(
+    async (botId: string, message: string) => {
+      const routines2 = new Routines2Api(api);
+      const res = await routines2.sendAdjustment(botId, message);
+      await fetchAll(true);
+      return res;
+    },
+    [fetchAll]
+  );
+
   return {
     bots,
     templates,
@@ -356,5 +441,9 @@ export const useBots = (userId?: string) => {
     addSkill,
     removeSkill,
     upgradeSkill,
+    habitTick,
+    adjustRoutine,
   };
 };
+
+export const useRoutines = useBots;

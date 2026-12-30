@@ -10,7 +10,6 @@ import Svg, { Circle } from 'react-native-svg';
 import { useTheme } from '../../../context/ThemeContext';
 import { useReduceMotion } from '../../../theme/useReduceMotion';
 import { tabularNumbers } from '../../../theme/tokens';
-import { VitoWavyBar } from '../../../components/ui';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
@@ -84,7 +83,10 @@ export const DayRingCard: React.FC<DayRingCardProps> = React.memo(({
 
   return (
     <View
-      style={[styles.container, { borderBottomColor: colors.hairline }]}
+      style={[
+        styles.container,
+        { backgroundColor: colors.surfaceContainerLow, borderColor: colors.line },
+      ]}
       accessibilityRole="progressbar"
       accessibilityValue={{ min: 0, max: 100, now: pct }}
     >
@@ -122,50 +124,66 @@ export const DayRingCard: React.FC<DayRingCardProps> = React.memo(({
       </View>
 
       <View style={styles.info}>
-        <Text style={[styles.title, { color: colors.ink }]} numberOfLines={1}>
-          {title}
-        </Text>
+        <View style={styles.titleRow}>
+          <Text style={[styles.title, { color: colors.ink }]} numberOfLines={1}>
+            {title}
+          </Text>
+          <View style={[styles.pill, { backgroundColor: colors.surfaceContainerHigh }]}>
+            <Text
+              style={[
+                styles.pillText,
+                tabularNumbers,
+                { color: pct > 0 ? colors.acc : colors.muted },
+              ]}
+            >
+              {pct}%
+            </Text>
+          </View>
+        </View>
         <Text style={[styles.subtitle, tabularNumbers, { color: colors.muted }]} numberOfLines={2}>
           {resolvedSub}
         </Text>
 
-        <View style={styles.weekStrip}>
-          {WEEK_LABELS.map((label, idx) => {
-            const isToday = idx === todayIdx;
-            const fillPct = Math.round(bars[idx] * 100);
-            return (
-              <View key={label} style={styles.wsDay}>
-                <Text
-                  style={[
-                    styles.wsLabel,
-                    { color: isToday ? colors.ink : colors.muted },
-                  ]}
-                >
-                  {label}
-                </Text>
-                <View
-                  style={[
-                    styles.wsTrack,
-                    {
-                      backgroundColor: colors.surfaceContainerHighest,
-                      borderColor: isToday ? colors.ink : 'transparent',
-                    },
-                  ]}
-                >
+        {safeTotal > 0 && (
+          <View style={styles.weekStrip}>
+            {WEEK_LABELS.map((label, idx) => {
+              const isToday = idx === todayIdx;
+              const fillPct = Math.round(bars[idx] * 100);
+              const todayBorder = bars[idx] > 0 ? colors.acc : colors.line;
+              return (
+                <View key={label} style={styles.wsDay}>
+                  <Text
+                    style={[
+                      styles.wsLabel,
+                      {
+                        color: isToday ? colors.ink : colors.muted,
+                        fontWeight: isToday ? '700' : '600',
+                      },
+                    ]}
+                  >
+                    {label}
+                  </Text>
                   <View
                     style={[
-                      styles.wsFill,
-                      { height: `${fillPct}%`, backgroundColor: colors.acc },
+                      styles.wsTrack,
+                      {
+                        backgroundColor: colors.surfaceContainerHighest,
+                        borderColor: isToday ? todayBorder : 'transparent',
+                      },
                     ]}
-                  />
+                  >
+                    <View
+                      style={[
+                        styles.wsFill,
+                        { height: `${fillPct}%`, backgroundColor: colors.acc },
+                      ]}
+                    />
+                  </View>
                 </View>
-              </View>
-            );
-          })}
-        </View>
-      </View>
-      <View style={styles.wavyWrap}>
-        <VitoWavyBar width={160} height={10} color={colors.acc} trackColor={colors.surfaceContainerHighest} />
+              );
+            })}
+          </View>
+        )}
       </View>
     </View>
   );
@@ -178,14 +196,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     columnGap: 16,
     rowGap: 10,
-    paddingVertical: 14,
-    paddingHorizontal: 0,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  wavyWrap: {
-    width: '100%',
-    alignItems: 'center',
-    paddingTop: 2,
+    padding: 16,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginBottom: 14,
   },
   ringWrap: {
     width: SIZE,
@@ -211,45 +225,62 @@ const styles = StyleSheet.create({
   info: {
     flex: 1,
     minWidth: 0,
+    justifyContent: 'center',
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    columnGap: 8,
   },
   title: {
+    flexShrink: 1,
     fontFamily: 'Inter_600SemiBold',
     fontSize: 16,
     fontWeight: '600',
   },
+  pill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  pillText: {
+    fontFamily: 'Inter_700Bold',
+    fontSize: 12,
+    fontWeight: '700',
+  },
   subtitle: {
     fontFamily: 'Inter_500Medium',
-    fontSize: 14,
-    lineHeight: 20,
-    marginTop: 2,
+    fontSize: 13.5,
+    lineHeight: 19,
+    marginTop: 5,
   },
   weekStrip: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     gap: 6,
-    marginTop: 10,
+    marginTop: 12,
   },
   wsDay: {
     flex: 1,
     alignItems: 'center',
-    gap: 4,
+    gap: 5,
     minWidth: 0,
   },
   wsLabel: {
     fontFamily: 'Inter_600SemiBold',
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '600',
   },
   wsTrack: {
     width: 10,
-    height: 28,
-    borderRadius: 3,
+    height: 30,
+    borderRadius: 5,
     borderWidth: 1,
     overflow: 'hidden',
     justifyContent: 'flex-end',
   },
   wsFill: {
     width: '100%',
-    borderRadius: 2,
+    borderRadius: 4,
   },
 });

@@ -9,7 +9,7 @@ import type {
   BotRunReport,
   BotStructuredResult,
   BotStructuredResultKind,
-} from '../types/bots';
+} from '../types/routines';
 
 export interface ResolvedRoutineResult {
   kind: BotStructuredResultKind;

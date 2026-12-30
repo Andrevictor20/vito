@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/andrevmp/vito/backend/internal/domain"
-	bots "github.com/andrevmp/vito/backend/internal/routines"
+	"github.com/andrevmp/vito/backend/internal/routines"
 	"github.com/andrevmp/vito/backend/internal/service"
 )
 
@@ -19,7 +19,7 @@ func radarSpamBRT() *time.Location {
 }
 
 // newRadarSpamBot cria uma rotina real no SQLite de teste, já vencida para o tick.
-func newRadarSpamBot(t *testing.T, repo *bots.BotRepositorySQLite, id string, quiet bool, now time.Time) *domain.Bot {
+func newRadarSpamBot(t *testing.T, repo *routines.BotRepositorySQLite, id string, quiet bool, now time.Time) *domain.Bot {
 	t.Helper()
 	due := now.Add(-1 * time.Minute)
 	bot := &domain.Bot{
@@ -48,8 +48,8 @@ func TestRadarSpam_AC02_PositiveRunPushesOnceAndLogsOnce(t *testing.T) {
 	now := time.Now().UTC()
 
 	push := &fakeBotPush{}
-	triggerRepo := bots.NewTriggerRepository(db)
-	runner := bots.NewBotRunner(
+	triggerRepo := routines.NewTriggerRepository(db)
+	runner := routines.NewBotRunner(
 		botRepo,
 		triggerRepo,
 		convRepo,
@@ -60,7 +60,7 @@ func TestRadarSpam_AC02_PositiveRunPushesOnceAndLogsOnce(t *testing.T) {
 	)
 
 	bot := newRadarSpamBot(t, botRepo, "bot-radar-ac02", false, now)
-	worker := bots.NewTriggerWorker(triggerRepo, push, runner)
+	worker := routines.NewTriggerWorker(triggerRepo, push, runner)
 	// Fiação real de produção: o worker sempre instala o delta gate.
 	worker.SetDeltaFetcher(func(context.Context, *domain.Trigger) ([]string, []string, error) {
 		return []string{"hash-ac02"}, []string{"hash-ac02"}, nil
@@ -96,10 +96,10 @@ func TestRadarSpam_AC03_EvaluatePayloadCarriesGate(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now().UTC()
 
-	makeRunner := func() *bots.BotRunner {
-		return bots.NewBotRunner(
+	makeRunner := func() *routines.BotRunner {
+		return routines.NewBotRunner(
 			botRepo,
-			bots.NewTriggerRepository(db),
+			routines.NewTriggerRepository(db),
 			convRepo,
 			cat,
 			&fakeBotRuntime{},
@@ -168,7 +168,7 @@ func TestRadarSpam_AC03_EvaluatePayloadCarriesGate(t *testing.T) {
 	}
 }
 
-func cooldownFixture(now time.Time, payload string, lastNotified *time.Time) (*mockTriggerRepo, *mockPushDispatcher, *bots.TriggerWorker) {
+func cooldownFixture(now time.Time, payload string, lastNotified *time.Time) (*mockTriggerRepo, *mockPushDispatcher, *routines.TriggerWorker) {
 	due := now.Add(-1 * time.Minute)
 	repo := &mockTriggerRepo{
 		triggers: []domain.Trigger{
@@ -181,7 +181,7 @@ func cooldownFixture(now time.Time, payload string, lastNotified *time.Time) (*m
 		lastNotifiedAt: lastNotified,
 	}
 	push := &mockPushDispatcher{}
-	worker := bots.NewTriggerWorker(repo, push, &scriptedEvaluator{payload: payload})
+	worker := routines.NewTriggerWorker(repo, push, &scriptedEvaluator{payload: payload})
 	return repo, push, worker
 }
 
@@ -267,7 +267,7 @@ func TestRadarSpam_AC05_DeltaErrorSkipsEvaluation(t *testing.T) {
 	}
 	push := &mockPushDispatcher{}
 	eval := &countingEvaluator{}
-	worker := bots.NewTriggerWorker(repo, push, eval)
+	worker := routines.NewTriggerWorker(repo, push, eval)
 	worker.SetDeltaFetcher(func(context.Context, *domain.Trigger) ([]string, []string, error) {
 		return nil, nil, errors.New("fonte fora do ar")
 	})
@@ -327,7 +327,7 @@ func TestRadarSpam_AC06_CreateBotSchedulesNextCheck(t *testing.T) {
 		if rec.Code != http.StatusCreated {
 			t.Fatalf("create template bot = %d: %s", rec.Code, rec.Body.String())
 		}
-		var created bots.BotResponse
+		var created routines.BotResponse
 		if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
 			t.Fatalf("decode BotResponse: %v", err)
 		}
@@ -368,7 +368,7 @@ func TestRadarSpam_AC08_ConsecutiveTicksAtMostOnePush(t *testing.T) {
 		},
 	}
 	push := &mockPushDispatcher{}
-	worker := bots.NewTriggerWorker(repo, push, &scriptedEvaluator{
+	worker := routines.NewTriggerWorker(repo, push, &scriptedEvaluator{
 		payload: `{"condition_met":true,"confidence":95}`,
 	})
 

@@ -1,4 +1,4 @@
-import { DEFAULT_APPS_CATALOG } from '../data/botsCatalogFallback';
+import { DEFAULT_APPS_CATALOG } from '../data/routinesCatalogFallback';
 import type {
   Bot,
   BotActionSpec,
@@ -8,8 +8,10 @@ import type {
   BotRunReport,
   BotSkillRef,
   BotTemplate,
+  RoutineArchetype,
+  RoutineScheduleMode,
   SkillPackage,
-} from '../types/bots';
+} from '../types/routines';
 
 function asRecord(val: unknown): Record<string, unknown> {
   return val && typeof val === 'object' ? (val as Record<string, unknown>) : {};
@@ -213,6 +215,39 @@ export function normalizeBot(raw: unknown): Bot {
         : undefined),
     runs: runsSource ? runsSource.map((item) => normalizeRunReport(item, id)) : undefined,
     memories: Array.isArray(r.memories) ? r.memories : undefined,
+    archetype:
+      r.archetype === 'habit' || r.archetype === 'monitor' || r.archetype === 'agent_routine'
+        ? (r.archetype as RoutineArchetype)
+        : undefined,
+    schedule_mode:
+      r.schedule_mode === 'interval' ||
+      r.schedule_mode === 'cron' ||
+      r.schedule_mode === 'event' ||
+      r.schedule_mode === 'manual'
+        ? (r.schedule_mode as RoutineScheduleMode)
+        : undefined,
+    event_source: asString(r.event_source) || undefined,
+    bound_toolkits: asStringArray(r.bound_toolkits),
+    action_policies:
+      r.action_policies && typeof r.action_policies === 'object'
+        ? (r.action_policies as Bot['action_policies'])
+        : undefined,
+    last_outcome: asString(r.last_outcome) || undefined,
+    last_error: asString(r.last_error) || undefined,
+    habit_done_today: typeof r.habit_done_today === 'number' ? r.habit_done_today : undefined,
+    habit_target_today: typeof r.habit_target_today === 'number' ? r.habit_target_today : undefined,
+    habit_unit: asString(r.habit_unit) || undefined,
+    streak_count: typeof r.streak_count === 'number' ? r.streak_count : undefined,
+    active_hours_start: asString(r.active_hours_start) || undefined,
+    active_hours_end: asString(r.active_hours_end) || undefined,
+    active_days: asString(r.active_days) || undefined,
+    calendar_conflict_policy:
+      r.calendar_conflict_policy === 'defer_until_free' ||
+      r.calendar_conflict_policy === 'skip_if_busy' ||
+      r.calendar_conflict_policy === 'deliver_normally'
+        ? r.calendar_conflict_policy
+        : undefined,
+    next_run_at: asString(r.next_run_at) || undefined,
   };
 }
 
@@ -281,6 +316,43 @@ export function normalizeBotTemplates(raw: unknown): BotTemplate[] {
       default_triggers: Array.isArray(r.default_triggers) ? r.default_triggers : [],
     };
   });
+}
+
+export function mergeRoutineMeta(bot: Bot, meta: Record<string, unknown>): Bot {
+  const archetype =
+    meta.archetype === 'habit' || meta.archetype === 'monitor' || meta.archetype === 'agent_routine'
+      ? (meta.archetype as RoutineArchetype)
+      : bot.archetype;
+  const scheduleMode =
+    meta.schedule_mode === 'interval' ||
+    meta.schedule_mode === 'cron' ||
+    meta.schedule_mode === 'event' ||
+    meta.schedule_mode === 'manual'
+      ? (meta.schedule_mode as RoutineScheduleMode)
+      : bot.schedule_mode;
+  return {
+    ...bot,
+    archetype,
+    schedule_mode: scheduleMode,
+    habit_done_today:
+      typeof meta.habit_done_today === 'number' ? meta.habit_done_today : bot.habit_done_today,
+    habit_target_today:
+      typeof meta.habit_target_today === 'number'
+        ? meta.habit_target_today
+        : bot.habit_target_today,
+    habit_unit: typeof meta.habit_unit === 'string' ? meta.habit_unit : bot.habit_unit,
+    streak_count: typeof meta.streak_count === 'number' ? meta.streak_count : bot.streak_count,
+    bound_toolkits: Array.isArray(meta.bound_toolkits)
+      ? meta.bound_toolkits.filter((v): v is string => typeof v === 'string')
+      : bot.bound_toolkits,
+    last_outcome: typeof meta.last_outcome === 'string' ? meta.last_outcome : bot.last_outcome,
+    last_error: typeof meta.last_error === 'string' ? meta.last_error : bot.last_error,
+    action_policies:
+      meta.action_policies && typeof meta.action_policies === 'object'
+        ? (meta.action_policies as Bot['action_policies'])
+        : bot.action_policies,
+    next_run_at: typeof meta.next_run_at === 'string' ? meta.next_run_at : bot.next_run_at,
+  };
 }
 
 export function normalizeSkillPackages(raw: unknown): SkillPackage[] {

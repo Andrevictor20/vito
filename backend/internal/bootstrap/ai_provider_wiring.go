@@ -2,7 +2,7 @@ package bootstrap
 
 import (
 	"database/sql"
-	bots "github.com/andrevmp/vito/backend/internal/routines"
+	"github.com/andrevmp/vito/backend/internal/routines"
 	"strconv"
 
 	"github.com/andrevmp/vito/backend/internal/ai/adkengine"
@@ -41,7 +41,7 @@ func setupAIProviderSubsystem(
 	}
 
 	aiProviderRepo := repository.NewAIProviderRepository(db)
-	triggerRepo := bots.NewTriggerRepository(db)
+	triggerRepo := routines.NewTriggerRepository(db)
 	vault := service.NewAIKeyVault(encKey)
 	registry := service.NewUserProviderRegistry(vault, adkengine.NewADKLLMFactory(), aiProviderRepo, portNum)
 	resolver := service.NewModelResolver(aiProviderRepo, aiSettingsRepo, convRepo, triggerRepo, registry)

@@ -11,7 +11,7 @@ import (
 
 	"github.com/andrevmp/vito/backend/internal/ai"
 	"github.com/andrevmp/vito/backend/internal/domain"
-	bots "github.com/andrevmp/vito/backend/internal/routines"
+	"github.com/andrevmp/vito/backend/internal/routines"
 	"github.com/andrevmp/vito/backend/internal/service/toolsets"
 )
 
@@ -70,7 +70,7 @@ func TestBotRuntime_DoesNotDuplicateSystemInstruction(t *testing.T) {
 	adapter := NewBotRuntimeAdapter(routed, sessSvc, bridge, guard)
 
 	goalMarker := "OBJETIVO_UNICO_BOT_XYZ_991"
-	_, err := adapter.ExecuteBotTurn(context.Background(), bots.BotRuntimeRequest{
+	_, err := adapter.ExecuteBotTurn(context.Background(), routines.BotRuntimeRequest{
 		UserID: "user-1",
 		Bot: &domain.Bot{
 			ID:    "bot-1",

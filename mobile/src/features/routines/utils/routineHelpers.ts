@@ -7,7 +7,7 @@ import {
   BotAppInfo,
   BotSkin,
   SkillPackage,
-} from '../types/bots';
+} from '../types/routines';
 
 export const BOTS_DEFAULT_SUBTITLE = 'O que o Vito acompanha e faz por você';
 

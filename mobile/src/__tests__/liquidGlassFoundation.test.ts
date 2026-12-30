@@ -83,7 +83,7 @@ describe('Liquid Glass & Apple HIG Foundation (Fases 1 e 2)', () => {
   it('Fases 3 e 4: telas e controles adotam DS v6 flat hairline (sem VitoGlassSurface)', () => {
     const vitoSheet = fs.readFileSync(path.join(SRC_DIR, 'components/ui/VitoSheet.tsx'), 'utf8');
     const historyDrawer = fs.readFileSync(path.join(SRC_DIR, 'features/chat/components/ChatHistoryDrawer.tsx'), 'utf8');
-    const botCard = fs.readFileSync(path.join(SRC_DIR, 'features/routines/components/BotCard.tsx'), 'utf8');
+    const botCard = fs.readFileSync(path.join(SRC_DIR, 'features/routines/components/AgentRoutineCard.tsx'), 'utf8');
 
     assert.strictEqual(botCard.includes('firstPending ? colors.orange : colors.line'), false);
     assert.strictEqual(vitoSheet.includes('VitoGlassSurface'), false);

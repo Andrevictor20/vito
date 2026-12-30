@@ -4,7 +4,7 @@ import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg'
 import { useTheme } from '../../../../context/ThemeContext';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { PressableScale } from '../../../../theme/vitoMotion';
-import type { BotPriceResult } from '../../types/bots';
+import type { BotPriceResult } from '../../types/routines';
 import { formatBRL } from '../../utils/routineResultExtractor';
 
 export interface RoutinePriceWidgetProps {

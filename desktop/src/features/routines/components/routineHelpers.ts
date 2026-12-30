@@ -1,6 +1,96 @@
-import { ActionPolicy, Bot, BotAppStatus, isAlwaysAskAction } from '../types/routine';
+import { ActionPolicy, Bot, BotAppStatus, RoutineArchetype, isAlwaysAskAction } from '../types/routine';
 
 export const ROUTINES_DEFAULT_SUBTITLE = 'O que o Vito acompanha e faz por você';
+
+export function getBotArchetype(bot: Bot): RoutineArchetype {
+  if (bot.archetype) return bot.archetype;
+  const hay = `${bot.category || ''} ${bot.title || ''}`.toLowerCase();
+  if (/h[áa]bito|água|agua|treino|leitura|medita|sono|di[áa]rio pessoal/.test(hay)) {
+    return 'habit';
+  }
+  if (/monitor|vigil|pre[çc]o|voo|passag|promo|edital|not[íi]cia|tr[âa]nsito/.test(hay)) {
+    return 'monitor';
+  }
+  return 'agent_routine';
+}
+
+export function getHonestStatusBadge(
+  bot: Bot,
+  globalApps?: BotAppStatus[]
+): { label: string; tone: 'green' | 'blue' | 'orange' | 'red' | 'muted' } {
+  if (bot.status === 'paused') {
+    return { label: 'Pausada', tone: 'muted' };
+  }
+  if (bot.status === 'failed' || (bot.consecutive_failures ?? 0) >= 2) {
+    return { label: 'Falhou na fonte', tone: 'red' };
+  }
+  const apps = getBotAppsFooter(bot, globalApps);
+  const missing = apps.find((a) => !a.connected);
+  if (missing) {
+    return { label: `Precisa conectar ${getAppMeta(missing.app_key).label}`, tone: 'orange' };
+  }
+  const archetype = getBotArchetype(bot);
+  if (archetype === 'monitor') {
+    return { label: 'Monitorando', tone: 'blue' };
+  }
+  return { label: 'Ativa', tone: 'green' };
+}
+
+export function getOutcomeLabel(outcome?: string | null): string {
+  switch ((outcome || '').toLowerCase()) {
+    case 'ok_silent':
+    case 'no_change':
+    case 'sem_novidades':
+      return 'Sem novidades';
+    case 'deferred_meeting':
+    case 'meeting_deferred':
+      return 'Adiada (reunião)';
+    case 'stale_source':
+    case 'source_stale':
+      return 'Fonte desatualizada';
+    case 'needs_connect':
+    case 'auth_required':
+      return 'Precisa conectar';
+    case 'waiting':
+      return 'Aguardando aprovação';
+    case 'error':
+      return 'Erro na execução';
+    case 'ok':
+      return 'Concluída';
+    default:
+      return outcome ? humanizeSlug(outcome) : 'Concluída';
+  }
+}
+
+export function getConflictPolicyLabel(policy?: string | null): string {
+  switch ((policy || '').toLowerCase()) {
+    case 'defer':
+    case 'postpone':
+      return 'Adiar se estiver em reunião';
+    case 'skip':
+      return 'Pular nesta reunião';
+    case 'run':
+    case 'ignore':
+      return 'Executar mesmo em reunião';
+    default:
+      return policy ? humanizeSlug(policy) : 'Adiar se estiver em reunião';
+  }
+}
+
+export function getDeliveryChannelLabel(channel?: string | null): string {
+  switch ((channel || '').toLowerCase()) {
+    case 'push':
+      return 'Notificação push';
+    case 'chat':
+      return 'Chat do Vito';
+    case 'digest':
+      return 'Resumo diário';
+    case 'silent':
+      return 'Silencioso (só histórico)';
+    default:
+      return channel ? humanizeSlug(channel) : 'Chat do Vito';
+  }
+}
 
 /**
  * Gera o subtítulo dinâmico da tela Rotinas (AC-14 / ROT-08).

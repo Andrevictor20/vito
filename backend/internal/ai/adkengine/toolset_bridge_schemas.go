@@ -113,11 +113,27 @@ type MemoryUpdateProfileArgs struct {
 type BotListArgs struct{}
 
 type BotCreateArgs struct {
-	Title          string   `json:"title" jsonschema:"Nome curto do bot proativo."`
-	Goal           string   `json:"goal" jsonschema:"Objetivo ou instrução de monitoramento do bot."`
-	TemplateKey    string   `json:"template_key,omitempty" jsonschema:"Chave opcional de template pronto do catálogo."`
-	SuggestedSkill string   `json:"suggested_skill,omitempty" jsonschema:"Habilidade sugerida para o bot."`
-	Actions        []string `json:"actions,omitempty" jsonschema:"Lista de action_keys permitidas para o bot."`
+	Title            string   `json:"title" jsonschema:"Nome curto do bot proativo."`
+	Goal             string   `json:"goal" jsonschema:"Objetivo ou instrução de monitoramento do bot."`
+	TemplateKey      string   `json:"template_key,omitempty" jsonschema:"Chave opcional de template pronto do catálogo."`
+	SuggestedSkill   string   `json:"suggested_skill,omitempty" jsonschema:"Habilidade sugerida para o bot."`
+	Actions          []string `json:"actions,omitempty" jsonschema:"Lista de action_keys permitidas para o bot."`
+	Archetype        string   `json:"archetype,omitempty" jsonschema:"Arquétipo: habit, monitor ou agent_routine."`
+	ScheduleMode     string   `json:"schedule_mode,omitempty" jsonschema:"Modo de agendamento: daily, interval, cron ou event."`
+	ScheduledTime    string   `json:"scheduled_time,omitempty" jsonschema:"Horário no formato HH:MM (ex.: 08:30)."`
+	IntervalMinutes  int      `json:"interval_minutes,omitempty" jsonschema:"Intervalo em minutos quando schedule_mode=interval."`
+	CronExpr         string   `json:"cron_expr,omitempty" jsonschema:"Expressão cron opcional quando schedule_mode=cron."`
+	EventSource      string   `json:"event_source,omitempty" jsonschema:"Fonte de evento: whatsapp, pluggy, composio, calendar ou telegram."`
+	ActiveHoursStart string   `json:"active_hours_start,omitempty" jsonschema:"Início da janela ativa (ex.: 08:00)."`
+	ActiveHoursEnd   string   `json:"active_hours_end,omitempty" jsonschema:"Fim da janela ativa (ex.: 22:00)."`
+	ActiveDays       string   `json:"active_days,omitempty" jsonschema:"Dias ativos: daily, weekdays, weekends ou CSV."`
+	ConditionType    string   `json:"condition_type,omitempty" jsonschema:"Condição: always, price_below, price_above, change_detected ou event_match."`
+	TargetValue      string   `json:"target_value,omitempty" jsonschema:"Valor alvo opcional da condição."`
+	TargetURL        string   `json:"target_url,omitempty" jsonschema:"URL alvo opcional da condição."`
+	BoundToolkits    []string `json:"bound_toolkits,omitempty" jsonschema:"Toolkits externos vinculados (ex.: gmail, github, pluggy)."`
+	DeliveryChannel  string   `json:"delivery_channel,omitempty" jsonschema:"Canal de entrega: app, whatsapp, telegram ou feed."`
+	OnlyOnChange     *bool    `json:"only_on_change,omitempty" jsonschema:"Se true, só notifica quando houver novidade."`
+	HabitTarget      int      `json:"habit_target,omitempty" jsonschema:"Meta numérica diária quando archetype=habit."`
 }
 
 type BotDeleteArgs struct {

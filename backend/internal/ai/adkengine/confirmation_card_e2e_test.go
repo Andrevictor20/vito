@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"github.com/andrevmp/vito/backend/internal/calendar"
 	"github.com/andrevmp/vito/backend/internal/calendar/booking"
-	bots "github.com/andrevmp/vito/backend/internal/routines"
+	"github.com/andrevmp/vito/backend/internal/routines"
 	"github.com/andrevmp/vito/backend/internal/tasks"
 	"path/filepath"
 	"testing"
@@ -88,7 +88,7 @@ func (a *testAC03BookingSvc) CreateBookingType(ctx context.Context, userID strin
 }
 
 type testAC03TriggerSvc struct {
-	svc *bots.TriggerService
+	svc *routines.TriggerService
 }
 
 func (a *testAC03TriggerSvc) ListTriggers(userID string) ([]*domain.Trigger, error) {
@@ -153,7 +153,7 @@ func TestAC03_ChatToolsReturnRealTypedEntitiesAndCards(t *testing.T) {
 	eventRepo := calendar.NewEventRepository(db)
 	calSvc := calendar.NewCalendarService(eventRepo)
 	bookingSvc := booking.NewBookingService(booking.NewBookingRepositorySQLite(db), eventRepo, userRepo, nil, nil, nil, "https://vito.local")
-	triggerSvc := bots.NewTriggerService(bots.NewTriggerRepository(db))
+	triggerSvc := routines.NewTriggerService(routines.NewTriggerRepository(db))
 	confGate := service.NewConfirmationGateService(db)
 	scopeGuard := service.NewScopeGuard()
 
@@ -161,7 +161,7 @@ func TestAC03_ChatToolsReturnRealTypedEntitiesAndCards(t *testing.T) {
 	reg.Register(tasks.NewTaskPendingToolset(&testAC01TodoSvc{svc: todoSvc}))
 	reg.Register(calendar.NewCalendarToolset(&testAC03CalSvc{svc: calSvc}))
 	reg.Register(booking.NewMeetingBookingToolset(&testAC03BookingSvc{svc: bookingSvc}))
-	reg.Register(bots.NewBotTriggerToolset(&testAC03TriggerSvc{svc: triggerSvc}))
+	reg.Register(routines.NewBotTriggerToolset(&testAC03TriggerSvc{svc: triggerSvc}))
 
 	ctx := context.Background()
 

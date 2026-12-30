@@ -5,7 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	bots "github.com/andrevmp/vito/backend/internal/routines"
+	"github.com/andrevmp/vito/backend/internal/routines"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -35,21 +35,21 @@ func (s *stubBotRunner) RunBotNow(_ context.Context, _, _ string) (*domain.BotRu
 }
 
 type stubBotChat struct {
-	msgs []bots.BotChatMessageDTO
+	msgs []routines.BotChatMessageDTO
 }
 
-func (s *stubBotChat) GetMessages(_ context.Context, _, _ string) ([]bots.BotChatMessageDTO, error) {
+func (s *stubBotChat) GetMessages(_ context.Context, _, _ string) ([]routines.BotChatMessageDTO, error) {
 	return s.msgs, nil
 }
 
-func (s *stubBotChat) SendMessage(_ context.Context, _, _, msg string) (*bots.BotChatMessageDTO, error) {
-	s.msgs = append(s.msgs, bots.BotChatMessageDTO{ID: "u1", Role: "user", Content: msg, CreatedAt: time.Now().UTC().Format(time.RFC3339)})
-	reply := bots.BotChatMessageDTO{ID: "a1", Role: "assistant", Content: "Entendido: " + msg, CreatedAt: time.Now().UTC().Format(time.RFC3339)}
+func (s *stubBotChat) SendMessage(_ context.Context, _, _, msg string) (*routines.BotChatMessageDTO, error) {
+	s.msgs = append(s.msgs, routines.BotChatMessageDTO{ID: "u1", Role: "user", Content: msg, CreatedAt: time.Now().UTC().Format(time.RFC3339)})
+	reply := routines.BotChatMessageDTO{ID: "a1", Role: "assistant", Content: "Entendido: " + msg, CreatedAt: time.Now().UTC().Format(time.RFC3339)}
 	s.msgs = append(s.msgs, reply)
 	return &reply, nil
 }
 
-func setupBotHandlerTest(t *testing.T) (*sql.DB, *bots.BotHandler, *service.ConfirmationGateService, *bots.BotRepositorySQLite, string) {
+func setupBotHandlerTest(t *testing.T) (*sql.DB, *routines.BotHandler, *service.ConfirmationGateService, *routines.BotRepositorySQLite, string) {
 	t.Helper()
 	db, err := database.Open(filepath.Join(t.TempDir(), "bot_handler_test.db"))
 	if err != nil {
@@ -67,9 +67,9 @@ func setupBotHandlerTest(t *testing.T) (*sql.DB, *bots.BotHandler, *service.Conf
 	if err != nil {
 		t.Fatalf("LoadDefaultCatalog: %v", err)
 	}
-	botRepo := bots.NewBotRepository(db)
+	botRepo := routines.NewBotRepository(db)
 	confGate := service.NewConfirmationGateService(db)
-	h := bots.NewBotHandler(db, botRepo, cat)
+	h := routines.NewBotHandler(db, botRepo, cat)
 	h.SetBotRunner(&stubBotRunner{})
 	h.SetBotChatService(&stubBotChat{})
 	h.SetConfirmationGate(confGate)
@@ -90,7 +90,7 @@ func doBotReq(t *testing.T, r chi.Router, userID, method, path string, body any)
 	return rec
 }
 
-func mountBotRoutes(h *bots.BotHandler) chi.Router {
+func mountBotRoutes(h *routines.BotHandler) chi.Router {
 	r := chi.NewRouter()
 	r.Route("/api/v1/bots", func(br chi.Router) {
 		br.Get("/", h.ListBots)
@@ -146,7 +146,7 @@ func TestBotHandler_CRUD_Catalog_Skills_Actions_AC03_AC09_AC10(t *testing.T) {
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("create template bot = %d: %s", rec.Code, rec.Body.String())
 	}
-	var created bots.BotResponse
+	var created routines.BotResponse
 	_ = json.Unmarshal(rec.Body.Bytes(), &created)
 	if created.ID == "" || len(created.Skills) < 2 {
 		t.Fatalf("bot criado inválido: %+v", created)
@@ -178,7 +178,7 @@ func TestBotHandler_CRUD_Catalog_Skills_Actions_AC03_AC09_AC10(t *testing.T) {
 	if delRec.Code != http.StatusOK {
 		t.Fatalf("remove skill inv = %d: %s", delRec.Code, delRec.Body.String())
 	}
-	var afterRemove bots.BotResponse
+	var afterRemove routines.BotResponse
 	_ = json.Unmarshal(delRec.Body.Bytes(), &afterRemove)
 	hasMailr := false
 	for _, a := range afterRemove.Actions {
@@ -300,7 +300,7 @@ func TestBotHandler_ListAppsIncludesActionsAndBotTriggerToolsetCreatesFullBot(t 
 		t.Fatalf("GET /api/v1/bots/apps = %d: %s", rec.Code, rec.Body.String())
 	}
 	var appsResp struct {
-		Apps []bots.BotAppStatusDTO `json:"apps"`
+		Apps []routines.BotAppStatusDTO `json:"apps"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &appsResp); err != nil {
 		t.Fatalf("unmarshal apps: %v", err)
@@ -328,7 +328,7 @@ func TestBotHandler_ListAppsIncludesActionsAndBotTriggerToolsetCreatesFullBot(t 
 	if err != nil {
 		t.Fatalf("LoadDefaultCatalog: %v", err)
 	}
-	ts := bots.NewBotTriggerToolset()
+	ts := routines.NewBotTriggerToolset()
 	ts.SetBotRepository(botRepo, cat)
 
 	res, err := ts.Execute(context.Background(), &domain.ToolExecutionContext{UserID: userID}, "create_bot", json.RawMessage(`{

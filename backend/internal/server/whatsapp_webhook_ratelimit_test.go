@@ -10,7 +10,7 @@ import (
 	"github.com/andrevmp/vito/backend/internal/calendar/p2p"
 	"github.com/andrevmp/vito/backend/internal/domain"
 	"github.com/andrevmp/vito/backend/internal/platform/database"
-	bots "github.com/andrevmp/vito/backend/internal/routines"
+	"github.com/andrevmp/vito/backend/internal/routines"
 	"github.com/andrevmp/vito/backend/internal/server"
 	"github.com/andrevmp/vito/backend/internal/whatsapp"
 )
@@ -64,8 +64,8 @@ func TestWhatsAppWebhook_NotThrottledByGlobalAPIRateLimiter(t *testing.T) {
 	waSvc := whatsapp.NewWhatsAppService(whatsapp.WhatsAppServiceConfig{}, waRepo, noopEvolutionClient{})
 	waHandler := whatsapp.NewWhatsAppHandler(waSvc)
 
-	botRepo := bots.NewBotRepository(db)
-	botHandler := bots.NewBotHandler(db, botRepo, nil)
+	botRepo := routines.NewBotRepository(db)
+	botHandler := routines.NewBotHandler(db, botRepo, nil)
 
 	p2pHandler := p2p.NewP2PMeetingHandler(nil, nil, nil)
 

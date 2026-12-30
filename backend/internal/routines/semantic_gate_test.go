@@ -5,12 +5,12 @@ import (
 	"testing"
 
 	"github.com/andrevmp/vito/backend/internal/ai/senso"
-	bots "github.com/andrevmp/vito/backend/internal/routines"
+	"github.com/andrevmp/vito/backend/internal/routines"
 )
 
 func TestMLY09_SemanticNoiseGateFiltersNoiseAndDegradesGracefully(t *testing.T) {
 	// 1. Degradação graciosa sem binário
-	noopGate := bots.NewSemanticNoiseGate(senso.NoopEngine{}, 0)
+	noopGate := routines.NewSemanticNoiseGate(senso.NoopEngine{}, 0)
 	if wake, _, _ := noopGate.ShouldWakeLLM("Monitorar passagens para Recife", "qualquer texto"); !wake {
 		t.Fatalf("esperava wake=true em degradação graciosa com NoopEngine")
 	}
@@ -21,7 +21,7 @@ func TestMLY09_SemanticNoiseGateFiltersNoiseAndDegradesGracefully(t *testing.T) 
 	if err != nil {
 		t.Fatalf("load senso: %v", err)
 	}
-	gate := bots.NewSemanticNoiseGate(eng, 0.30)
+	gate := routines.NewSemanticNoiseGate(eng, 0.30)
 
 	wakeHit, simHit, _ := gate.ShouldWakeLLM(
 		"Monitorar passagens aéreas para Recife em promoção",

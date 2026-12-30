@@ -102,7 +102,7 @@ func (h *ConnectedAppsHubToolset) Execute(ctx context.Context, execCtx *domain.T
 	}
 	switch operation {
 	case "discover_actions":
-		return h.discoverActions(ctx, execCtx.UserID, rawParams)
+		return h.discoverActions(ctx, execCtx, rawParams)
 	case "describe_action":
 		return h.describeAction(ctx, execCtx.UserID, rawParams)
 	case "invoke_actions":
@@ -112,7 +112,8 @@ func (h *ConnectedAppsHubToolset) Execute(ctx context.Context, execCtx *domain.T
 	}
 }
 
-func (h *ConnectedAppsHubToolset) discoverActions(ctx context.Context, userID string, rawParams json.RawMessage) (*domain.ToolExecutionResult, error) {
+func (h *ConnectedAppsHubToolset) discoverActions(ctx context.Context, execCtx *domain.ToolExecutionContext, rawParams json.RawMessage) (*domain.ToolExecutionResult, error) {
+	userID := execCtx.UserID
 	var params struct {
 		Query    string `json:"query"`
 		Provider string `json:"provider"`
@@ -130,9 +131,17 @@ func (h *ConnectedAppsHubToolset) discoverActions(ctx context.Context, userID st
 	provFilter := strings.ToLower(strings.TrimSpace(params.Provider))
 	provAlias := resolveComposioAlias(provFilter)
 
+	var allowedToolkits []string
+	if execCtx != nil && len(execCtx.AllowedHubToolkits) > 0 {
+		allowedToolkits = execCtx.AllowedHubToolkits
+	}
+
 	out := make([]HubActionSummary, 0)
 	composioFallback := make([]HubActionSummary, 0)
 	for _, entry := range catalog {
+		if len(allowedToolkits) > 0 && !matchesAllowedHubToolkits(entry.detail, allowedToolkits) {
+			continue
+		}
 		if entry.detail.Source == "composio_mcp" {
 			composioFallback = append(composioFallback, entry.detail.HubActionSummary)
 		}
@@ -248,6 +257,11 @@ func (h *ConnectedAppsHubToolset) invokeActions(ctx context.Context, execCtx *do
 				return nil, fmt.Errorf("ação %q não está registrada diretamente — chame discover_actions primeiro e execute o tool_slug através de composio:COMPOSIO_MULTI_EXECUTE_TOOL", call.ActionID)
 			}
 			return nil, fmt.Errorf("ação %q não conectada para o usuário", call.ActionID)
+		}
+		if len(execCtx.AllowedHubToolkits) > 0 {
+			if err := validateCallAllowedHubToolkits(entry.detail, call.Params, execCtx.AllowedHubToolkits); err != nil {
+				return nil, err
+			}
 		}
 		paramBytes, _ := json.Marshal(call.Params)
 		isWrite := entry.detail.IsWrite
@@ -407,4 +421,66 @@ func (h *ConnectedAppsHubToolset) buildUserActionCatalog(ctx context.Context, us
 	h.appendComposioActions(ctx, userID, catalog)
 
 	return catalog, nil
+}
+
+func matchesAllowedHubToolkits(detail HubActionDetail, allowed []string) bool {
+	if detail.ActionID == "composio:COMPOSIO_SEARCH_TOOLS" || detail.ActionID == "composio:COMPOSIO_MULTI_EXECUTE_TOOL" {
+		return true
+	}
+	hay := strings.ToLower(detail.Provider + " " + detail.ActionID + " " + detail.Name + " " + detail.DisplayName)
+	for _, tk := range allowed {
+		tkLower := strings.ToLower(strings.TrimSpace(tk))
+		if tkLower == "" {
+			continue
+		}
+		tkAlias := resolveComposioAlias(tkLower)
+		if strings.Contains(hay, tkLower) || (tkAlias != "" && strings.Contains(hay, tkAlias)) {
+			return true
+		}
+	}
+	return false
+}
+
+func validateCallAllowedHubToolkits(detail HubActionDetail, params map[string]any, allowed []string) error {
+	if strings.EqualFold(detail.Name, "COMPOSIO_SEARCH_TOOLS") {
+		return nil
+	}
+	if strings.EqualFold(detail.Name, "COMPOSIO_MULTI_EXECUTE_TOOL") {
+		if tk, ok := params["toolkit"].(string); ok && strings.TrimSpace(tk) != "" {
+			if !slugMatchesAllowedHubToolkits(tk, allowed) {
+				return fmt.Errorf("toolkit não autorizado para esta rotina: %s", tk)
+			}
+		}
+		if toolsRaw, ok := params["tools"].([]any); ok {
+			for _, item := range toolsRaw {
+				if m, ok := item.(map[string]any); ok {
+					if slug, ok := m["tool_slug"].(string); ok && strings.TrimSpace(slug) != "" {
+						if !slugMatchesAllowedHubToolkits(slug, allowed) {
+							return fmt.Errorf("toolkit não autorizado para esta rotina: %s", slug)
+						}
+					}
+				}
+			}
+		}
+		return nil
+	}
+	if !matchesAllowedHubToolkits(detail, allowed) {
+		return fmt.Errorf("toolkit não autorizado para esta rotina: %s", detail.ActionID)
+	}
+	return nil
+}
+
+func slugMatchesAllowedHubToolkits(slug string, allowed []string) bool {
+	sLower := strings.ToLower(strings.TrimSpace(slug))
+	for _, tk := range allowed {
+		tkLower := strings.ToLower(strings.TrimSpace(tk))
+		if tkLower == "" {
+			continue
+		}
+		tkAlias := resolveComposioAlias(tkLower)
+		if strings.Contains(sLower, tkLower) || (tkAlias != "" && strings.Contains(sLower, tkAlias)) {
+			return true
+		}
+	}
+	return false
 }

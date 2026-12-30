@@ -1,4 +1,4 @@
-import { BotAppInfo, BotTemplate } from '../types/bots';
+import { BotAppInfo, BotTemplate } from '../types/routines';
 
 export {
   MASCOT_PRESETS,
@@ -20,6 +20,7 @@ export const APP_CATALOG_META: Record<
   outlook: { name: 'Outlook', color: '#0284C7', short: 'O', icon: 'mark-email-read' },
   maps: { name: 'Maps', color: '#D9681A', short: 'M', icon: 'directions' },
   trello: { name: 'Trello', color: '#4F46E5', short: 'T', icon: 'view-kanban' },
+  tg: { name: 'Telegram', color: '#0088CC', short: 'TG', icon: 'send' },
 };
 
 export const DEFAULT_BOT_TEMPLATES: BotTemplate[] = [
@@ -262,5 +263,11 @@ export const DEFAULT_APPS_CATALOG: BotAppInfo[] = [
     name: 'Outlook',
     connected: false,
     actions: [{ action_key: 'omail', label: 'Ler e-mails do Outlook', is_write: false, always_ask: false }],
+  },
+  {
+    app_key: 'tg',
+    name: 'Telegram',
+    connected: false,
+    actions: [{ action_key: 'tgnotify', label: 'Avisar no Telegram', is_write: false, always_ask: false }],
   },
 ];

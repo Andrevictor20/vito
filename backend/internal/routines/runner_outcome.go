@@ -14,7 +14,7 @@ import (
 	"github.com/andrevmp/vito/backend/internal/service"
 )
 
-func (r *BotRunner) handleRunFailure(ctx context.Context, bot *domain.Bot, runErr error) {
+func (r *RoutineRunner) handleRunFailure(ctx context.Context, bot *domain.Bot, runErr error) {
 	bot.ConsecutiveFailures++
 	bot.LastError = runErr.Error()
 	bot.LastRunStatus = "failed"
@@ -33,7 +33,7 @@ func (r *BotRunner) handleRunFailure(ctx context.Context, bot *domain.Bot, runEr
 	_ = r.botRepo.Update(ctx, bot)
 }
 
-func (r *BotRunner) recordRunOutcome(ctx context.Context, bot *domain.Bot, rep *domain.BotRunReport, manual, workerManaged bool) {
+func (r *RoutineRunner) recordRunOutcome(ctx context.Context, bot *domain.Bot, rep *domain.BotRunReport, manual, workerManaged bool) {
 	now := time.Now().UTC()
 	isSilent := bot.QuietOnlyOnChange && !rep.ShouldNotify && len(rep.Waiting) == 0 && !manual
 	if isSilent {
@@ -43,7 +43,7 @@ func (r *BotRunner) recordRunOutcome(ctx context.Context, bot *domain.Bot, rep *
 
 	// O log silencioso é histórico honesto do runner (marcado como lido, sem
 	// badge). No fluxo agendado, o log do relatório positivo é criado pelo
-	// TriggerWorker — criá-lo aqui duplicaria o histórico.
+	// RoutineWorker — criá-lo aqui duplicaria o histórico.
 	if r.triggerRepo != nil && (isSilent || !workerManaged) {
 		payloadBytes, _ := json.Marshal(rep)
 		_ = r.triggerRepo.CreateLog(&domain.TriggerLog{
@@ -115,7 +115,7 @@ func (r *BotRunner) recordRunOutcome(ctx context.Context, bot *domain.Bot, rep *
 	}
 }
 
-func (r *BotRunner) buildExecutionInputs(bot *domain.Bot) (
+func (r *RoutineRunner) buildExecutionInputs(bot *domain.Bot) (
 	skillsMD []string,
 	allowedKeys []string,
 	policies map[string]domain.ActionPolicy,
@@ -180,8 +180,26 @@ func parseBotRunReport(res *BotRuntimeResult) *domain.BotRunReport {
 	}
 	rep.Summary = raw
 	if rep.Summary == "" {
-		rep.Summary = "Execução concluída."
+		var verified []string
+		for _, et := range res.ExecutedTools {
+			name := strings.TrimSpace(et.Tool)
+			if name == "" {
+				name = strings.TrimSpace(et.Operation)
+			}
+			if name != "" && !strings.EqualFold(et.Status, "error") && !strings.EqualFold(et.Status, "failed") {
+				if strings.TrimSpace(et.Operation) != "" {
+					name = name + "." + strings.TrimSpace(et.Operation)
+				}
+				verified = append(verified, name)
+			}
+		}
+		if len(verified) > 0 {
+			rep.Verified = append(rep.Verified, verified...)
+			rep.Summary = "Dados verificados: " + strings.Join(verified, " | ")
+		} else {
+			rep.Summary = "Execução concluída."
+		}
 	}
-	rep.ShouldNotify = len(rep.Waiting) > 0 || raw != ""
+	rep.ShouldNotify = len(rep.Waiting) > 0 || raw != "" || len(rep.Verified) > 0
 	return rep
 }

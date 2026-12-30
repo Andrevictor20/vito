@@ -1,6 +1,7 @@
 import { ApiClient } from './client';
 import {
   ActionPolicy,
+  AdjustRoutineResult,
   Bot,
   BotActivityItem,
   BotAppStatus,
@@ -9,6 +10,10 @@ import {
   BotRunLog,
   BotSkin,
   BotTemplate,
+  CompileRoutinePayload,
+  CompileRoutineResult,
+  HabitTickResult,
+  RoutineOverview,
   SkillPackage,
   isAlwaysAskAction,
 } from '../../features/routines/types/routine';
@@ -205,5 +210,36 @@ export class RoutinesApi {
       method: 'POST',
       body: JSON.stringify({ name, reason }),
     });
+  }
+
+  // Rotinas 2.0
+  async getRoutines2(): Promise<Bot[]> {
+    const res = await this.client.request<{ routines?: Bot[]; bots?: Bot[] } | Bot[]>('/api/v1/routines');
+    return Array.isArray(res) ? res : res.routines || res.bots || [];
+  }
+
+  async habitTick(id: string, action: 'increment' | 'done' | 'reset' = 'increment', delta = 1): Promise<HabitTickResult> {
+    return this.client.request<HabitTickResult>(`/api/v1/routines/${id}/habit-tick`, {
+      method: 'POST',
+      body: JSON.stringify({ action, delta }),
+    });
+  }
+
+  async adjustRoutine(id: string, message: string): Promise<AdjustRoutineResult> {
+    return this.client.request<AdjustRoutineResult>(`/api/v1/routines/${id}/adjust`, {
+      method: 'POST',
+      body: JSON.stringify({ message }),
+    });
+  }
+
+  async compileRoutine(payload: CompileRoutinePayload): Promise<CompileRoutineResult> {
+    return this.client.request<CompileRoutineResult>('/api/v1/routines/compile', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async fetchRoutineOverview(id: string): Promise<RoutineOverview> {
+    return this.client.request<RoutineOverview>(`/api/v1/routines/${id}/overview`);
   }
 }

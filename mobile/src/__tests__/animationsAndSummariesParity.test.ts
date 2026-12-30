@@ -33,7 +33,7 @@ describe('Animações de entrada global, Resumos v5 e barras/contadores em Finan
       'features/profile/screens/ProfileScreen.tsx',
       'features/calendar/components/AgendaView.tsx',
       'features/tasks/screens/TasksScreen.tsx',
-      'features/routines/screens/BotsScreen.tsx',
+      'features/routines/screens/RoutinesScreen.tsx',
     ]) {
       const content = readSrc(file);
       assert.equal(content.includes('StaggerItem'), true, `${file} deve usar StaggerItem para entrada em cascata`);

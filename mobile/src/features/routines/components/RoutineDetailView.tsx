@@ -7,7 +7,9 @@ import { PressableScale } from '../../../theme/vitoMotion';
 import { api } from '../../../services/api';
 import { navigateToAiProviders } from '../../../navigation/navigationRef';
 import type { ModelProviderGroup, ReasoningEffort } from '../../../types/aiProviders';
-import { formatRoutineCategoryPt } from '../utils/botsHelpers';
+import { formatRoutineCategoryPt } from '../utils/routineHelpers';
+import { resolveRoutineArchetype } from '../utils/routinesOnda1Helpers';
+import { Routines2Api } from '../services/routinesApi';
 import {
   ActionPolicy,
   Bot,
@@ -16,13 +18,13 @@ import {
   PendingResolutionDecision,
   SkillPackage,
   UpdateBotPayload,
-} from '../types/bots';
+} from '../types/routines';
 import { ModelPickerSheet } from '../../profile/components/ai/ModelPickerSheet';
 import { ConfirmDeleteModal } from '../../../components/ui/ConfirmDeleteModal';
 import { VitoSwitch } from '../../../components/ui/VitoSwitch';
-import { AddActionSheet, AddSkillSheet } from './BotCatalogSheets';
-import { BotActivityTab } from './BotActivityTab';
-import { BotConfigTab } from './BotConfigTab';
+import { AddActionSheet, AddSkillSheet } from './RoutineCatalogSheets';
+import { BotActivityTab } from './RoutineActivityTab';
+import { BotConfigTab } from './RoutineConfigTab';
 import { RoutineAdjustSheet } from './RoutineAdjustSheet';
 import { RoutineIconBadge } from './RoutineIconBadge';
 
@@ -106,6 +108,32 @@ export const BotDetailView: React.FC<BotDetailViewProps> = ({
   };
 
   const isActive = bot.status === 'active';
+  const archetype = resolveRoutineArchetype(bot);
+  const archetypeLabel =
+    archetype === 'habit'
+      ? 'Hábito'
+      : archetype === 'monitor'
+        ? 'Monitor'
+        : 'Agente';
+  const honestStateLabel =
+    !isActive
+      ? 'Pausada'
+      : bot.last_outcome === 'needs_auth'
+        ? 'Precisa conectar'
+        : bot.last_outcome === 'stale_data'
+          ? 'Desatualizada'
+          : bot.last_outcome === 'deferred_busy'
+            ? 'Adiada (reunião)'
+            : 'Ativa';
+
+  const handleQuickAdjust = async (message: string) => {
+    try {
+      await new Routines2Api(api).sendAdjustment(bot.id, message);
+      await onRefreshBot?.(bot.id);
+    } catch {
+      Alert.alert('Ajuste', 'Não foi possível aplicar este ajuste agora.');
+    }
+  };
 
   return (
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
@@ -141,7 +169,7 @@ export const BotDetailView: React.FC<BotDetailViewProps> = ({
             {bot.title}
           </Text>
           <Text style={[styles.subtitle, { color: colors.muted }]} numberOfLines={1}>
-            {formatRoutineCategoryPt(bot.category)} · {isActive ? 'Ativa' : 'Pausada'}
+            {formatRoutineCategoryPt(bot.category)} · {archetypeLabel} · {honestStateLabel}
           </Text>
         </View>
         <VitoSwitch
@@ -173,6 +201,7 @@ export const BotDetailView: React.FC<BotDetailViewProps> = ({
         <BotConfigTab
           bot={bot}
           onUpdateBot={(payload) => onUpdateBot(bot.id, payload)}
+          onQuickAdjust={handleQuickAdjust}
           onOpenAddSkill={() => setShowAddSkill(true)}
           onOpenAddAction={() => setShowAddAction(true)}
           onOpenModelPicker={() => setShowModelPicker(true)}
@@ -315,16 +344,6 @@ const styles = StyleSheet.create({
   },
   subtitle: { fontFamily: 'Inter_400Regular', fontSize: 12.5 },
   segWrap: { paddingHorizontal: 20, paddingVertical: 8 },
-  segTrack: { flexDirection: 'row', padding: 4, borderRadius: 22, gap: 4 },
-  segTab: { flex: 1, height: 38, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  segTabActive: {
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-  },
-  segText: { fontFamily: 'Inter_500Medium', fontSize: 13.5, fontWeight: '500' },
   adjustBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -340,3 +359,5 @@ const styles = StyleSheet.create({
   adjustPlaceholder: { fontFamily: 'Inter_400Regular', fontSize: 14 },
   adjustMicBadge: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
 });
+
+export const RoutineDetailView = BotDetailView;

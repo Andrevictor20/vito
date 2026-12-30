@@ -2,7 +2,7 @@ package routines_test
 
 import (
 	"context"
-	bots "github.com/andrevmp/vito/backend/internal/routines"
+	"github.com/andrevmp/vito/backend/internal/routines"
 	"testing"
 	"time"
 
@@ -257,7 +257,7 @@ func TestTriggerWorker_CheckAndEvaluateTriggers(t *testing.T) {
 	}
 
 	eval := &mockEvaluator{}
-	worker := bots.NewTriggerWorker(repo, nil, eval)
+	worker := routines.NewTriggerWorker(repo, nil, eval)
 
 	count, err := worker.CheckAndEvaluateTriggers(now)
 	if err != nil {
@@ -293,14 +293,14 @@ func TestCalculateNextCheck(t *testing.T) {
 	base := time.Date(2026, 10, 10, 10, 0, 0, 0, loc)
 
 	// Horário futuro no mesmo dia: 15:30 BRT
-	nextFuture := bots.CalculateNextCheck("15:30", domain.FrequencyDailyMorning, base, loc)
+	nextFuture := routines.CalculateNextCheck("15:30", domain.FrequencyDailyMorning, base, loc)
 	expectedFuture := time.Date(2026, 10, 10, 15, 30, 0, 0, loc).UTC()
 	if !nextFuture.Equal(expectedFuture) {
 		t.Errorf("esperava %v, obteve %v", expectedFuture, nextFuture)
 	}
 
 	// Horário passado no mesmo dia: 08:30 BRT -> deve agendar para amanhã 08:30 BRT
-	nextPast := bots.CalculateNextCheck("08:30", domain.FrequencyDailyMorning, base, loc)
+	nextPast := routines.CalculateNextCheck("08:30", domain.FrequencyDailyMorning, base, loc)
 	expectedPast := time.Date(2026, 10, 11, 8, 30, 0, 0, loc).UTC()
 	if !nextPast.Equal(expectedPast) {
 		t.Errorf("esperava %v, obteve %v", expectedPast, nextPast)
@@ -321,7 +321,7 @@ func TestTriggerWorker_DeltaGateSkipsWithoutFresh(t *testing.T) {
 		seenHashes: map[string][]string{},
 	}
 	eval := &mockEvaluator{}
-	worker := bots.NewTriggerWorker(repo, nil, eval)
+	worker := routines.NewTriggerWorker(repo, nil, eval)
 	// Nada novo: IA não deve ser chamada.
 	worker.SetDeltaFetcher(func(ctx context.Context, tr *domain.Trigger) ([]string, []string, error) {
 		return nil, []string{"h1"}, nil
@@ -394,7 +394,7 @@ func (e *scriptedEvaluator) TestEvaluate(ctx context.Context, t *domain.Trigger)
 	return &domain.TriggerTestResult{TriggerID: t.ID, ConditionMet: true, Confidence: 90}, nil
 }
 
-func gateFixture(payload string, failErr error) (*mockTriggerRepo, *mockPushDispatcher, *bots.TriggerWorker) {
+func gateFixture(payload string, failErr error) (*mockTriggerRepo, *mockPushDispatcher, *routines.TriggerWorker) {
 	now := time.Date(2026, 10, 10, 14, 0, 0, 0, time.UTC)
 	dueTime := now.Add(-5 * time.Minute)
 	repo := &mockTriggerRepo{
@@ -407,6 +407,6 @@ func gateFixture(payload string, failErr error) (*mockTriggerRepo, *mockPushDisp
 		},
 	}
 	push := &mockPushDispatcher{}
-	worker := bots.NewTriggerWorker(repo, push, &scriptedEvaluator{payload: payload, failErr: failErr})
+	worker := routines.NewTriggerWorker(repo, push, &scriptedEvaluator{payload: payload, failErr: failErr})
 	return repo, push, worker
 }

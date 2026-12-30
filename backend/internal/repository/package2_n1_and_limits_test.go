@@ -1,7 +1,7 @@
 package repository_test
 
 import (
-	bots "github.com/andrevmp/vito/backend/internal/routines"
+	"github.com/andrevmp/vito/backend/internal/routines"
 	"github.com/andrevmp/vito/backend/internal/tasks"
 	"os"
 	"path/filepath"
@@ -96,7 +96,7 @@ func TestTriggerRepository_ListUnreadLogsByTriggerIDs(t *testing.T) {
 	userRepo := repository.NewUserRepository(db)
 	_ = userRepo.Create(&domain.User{ID: "u-pkg2-2", Name: "RadarUser", Email: "radar@test.com", PasswordHash: "x"})
 
-	trigRepo := bots.NewTriggerRepository(db)
+	trigRepo := routines.NewTriggerRepository(db)
 	now := time.Now().UTC()
 
 	for _, id := range []string{"tr-1", "tr-2"} {

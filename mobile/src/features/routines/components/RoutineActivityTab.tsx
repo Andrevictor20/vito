@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   ScrollView,
@@ -9,18 +9,31 @@ import {
 } from 'react-native';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
+import { api } from '../../../services/api';
 import { PressableScale } from '../../../theme/vitoMotion';
 import { withHexAlpha } from '../../finance/utils/financeHelpers';
-import { Bot } from '../types/bots';
-import { formatTimeAgoPt } from '../utils/botsHelpers';
+import { Routines2Api, RoutineRun } from '../services/routinesApi';
+import { Bot } from '../types/routines';
+import { formatTimeAgoPt } from '../utils/routineHelpers';
 import { RoutineLastResultCard } from './results/RoutineLastResultCard';
 
 const RUN_STATUS_PT: Record<string, string> = {
   ok: 'Concluída',
+  alert_sent: 'Concluída',
   ok_silent: 'Sem novidades',
+  no_change: 'Sem novidades',
+  deferred_busy: 'Adiada (em reunião)',
+  skipped_window: 'Fora da janela',
+  stale_data: 'Fonte desatualizada',
+  needs_auth: 'Precisa conectar app',
+  partial_error: 'Parcial com erro',
+  partial: 'Parcial com erro',
+  budget_capped: 'Limite diário',
+  approval_requested: 'Aguardando aprovação',
   pending: 'Aguardando aprovação',
+  baseline_created: 'Base criada',
+  failed: 'Com falha',
   error: 'Com falha',
-  partial: 'Parcial',
 };
 
 export interface BotActivityTabProps {
@@ -28,10 +41,11 @@ export interface BotActivityTabProps {
   runningNow: boolean;
   onRunNow: () => void;
   onOpenChat: () => void;
+  externalRuns?: RoutineRun[];
 }
 
 /**
- * Aba Atividade com transparência em 3 camadas (estilo Muse):
+ * Aba Visão geral com transparência em 3 camadas:
  * 1) Manchete do resultado (RoutineLastResultCard)
  * 2) O que foi verificado / ações feitas / o que falhou
  * 3) Histórico técnico expansível sob demanda
@@ -41,10 +55,48 @@ export const BotActivityTab: React.FC<BotActivityTabProps> = ({
   runningNow,
   onRunNow,
   onOpenChat,
+  externalRuns,
 }) => {
   const { colors } = useTheme();
   const [expandedRunId, setExpandedRunId] = useState<string | null>(null);
-  const runs = bot.runs ?? [];
+  const [overviewRuns, setOverviewRuns] = useState<RoutineRun[]>([]);
+
+  useEffect(() => {
+    if (externalRuns || (bot.runs ?? []).length > 0 || !bot.id) {
+      setOverviewRuns([]);
+      return;
+    }
+    let active = true;
+    void new Routines2Api(api)
+      .fetchOverview(bot.id)
+      .then((res) => {
+        if (active && Array.isArray(res?.runs)) {
+          setOverviewRuns(res.runs);
+        }
+      })
+      .catch(() => {
+        // Fallback silencioso caso endpoint overview não exista para o bot legado
+      });
+    return () => {
+      active = false;
+    };
+  }, [bot.id, bot.runs, externalRuns]);
+
+  const legacyRuns = bot.runs ?? [];
+  const runs =
+    legacyRuns.length > 0
+      ? legacyRuns
+      : (externalRuns ?? overviewRuns).map((r) => ({
+          id: r.id,
+          bot_id: r.routine_id,
+          status: r.outcome as string,
+          ran_at: r.ran_at,
+          summary: r.summary,
+          verified: [] as string[],
+          actions_done: [] as string[],
+          pending: [] as string[],
+          cant: [] as string[],
+        }));
   const hasAnyResult = runs.length > 0 || !!bot.last_structured || !!bot.last_run_at;
   const lastAtMs = bot.last_run_at ? new Date(bot.last_run_at).getTime() : 0;
   const staleHours =
@@ -244,3 +296,5 @@ const styles = StyleSheet.create({
   },
   runList: { fontFamily: 'Inter_400Regular', fontSize: 11.5, lineHeight: 16 },
 });
+
+export const RoutineActivityTab = BotActivityTab;

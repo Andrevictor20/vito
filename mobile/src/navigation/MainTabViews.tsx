@@ -9,7 +9,7 @@ import {
   handleFinancePushPayload,
   registerFinanceBackgroundTasks,
 } from '../features/finance/services/financeBackgroundSync';
-import { BotsScreen } from '../features/routines/screens/BotsScreen';
+import { RoutinesScreen } from '../features/routines/screens/RoutinesScreen';
 import { ChatScreen, ChatScreenRef } from '../features/chat/screens/ChatScreen';
 import type { MainTabType } from '../utils/navigation/pagerNavigation';
 import { useHomeDataContext } from './HomeDataProvider';
@@ -185,7 +185,7 @@ export const BotsTabScreen: React.FC<{
           )
         }
       />
-      <BotsScreen
+      <RoutinesScreen
         onSubViewChange={handleSubViewChange}
         onSubtitleChange={setSubtitle}
         createRequestId={createRequestId}

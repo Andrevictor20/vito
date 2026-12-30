@@ -17,19 +17,19 @@ import (
 const BreakingNewsCooldown = 30 * time.Minute
 
 // SetAttentionBudget injeta o controlador de orçamento de atenção para deduplicação cross-worker e silêncio por agenda.
-func (w *TriggerWorker) SetAttentionBudget(ab *service.AttentionBudgetService) {
+func (w *RoutineWorker) SetAttentionBudget(ab *service.AttentionBudgetService) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.attentionBudget = ab
 }
 
-func (w *TriggerWorker) getAttentionBudget() *service.AttentionBudgetService {
+func (w *RoutineWorker) getAttentionBudget() *service.AttentionBudgetService {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return w.attentionBudget
 }
 
-func (w *TriggerWorker) shouldDeliverTriggerPush(ctx context.Context, t *domain.Trigger, title, body, urgency string, isCritical bool, now time.Time) bool {
+func (w *RoutineWorker) shouldDeliverTriggerPush(ctx context.Context, t *domain.Trigger, title, body, urgency string, isCritical bool, now time.Time) bool {
 	sourceWorker := "trigger_worker"
 	category := string(t.Category)
 	if t.Category == domain.CategoryFinance {
@@ -58,7 +58,7 @@ func (w *TriggerWorker) shouldDeliverTriggerPush(ctx context.Context, t *domain.
 // CheckBreakingTriggers vigia fatos urgentes/breaking fora do horário regular agendado (Ponto 5).
 // Avalia disparadores ativos cuja checagem diária ainda não venceu; se houver novos fatos com
 // urgência "breaking" ou "high", dispara alerta imediato sem esperar o próximo horário da grade.
-func (w *TriggerWorker) CheckBreakingTriggers(now time.Time) (int, error) {
+func (w *RoutineWorker) CheckBreakingTriggers(now time.Time) (int, error) {
 	if w.deltaFetcher == nil {
 		return 0, nil
 	}
@@ -75,6 +75,15 @@ func (w *TriggerWorker) CheckBreakingTriggers(now time.Time) (int, error) {
 		// deixa o fluxo regular do CheckAndEvaluateTriggers processar.
 		if t.NextCheckAt == nil || t.NextCheckAt.Before(now.Add(2*time.Minute)) {
 			continue
+		}
+
+		// Restringe breaking triggers apenas a monitores (ignora habit e agent_routine).
+		if w.routines2Repo != nil {
+			if rt, errR := w.routines2Repo.GetRoutine(context.Background(), t.UserID, t.ID); errR == nil && rt != nil {
+				if rt.Archetype == "habit" || rt.Archetype == "agent_routine" {
+					continue
+				}
+			}
 		}
 
 		// Checa cooldown para não disparar push em rajada se houver múltiplos fatos novos no mesmo evento
@@ -113,7 +122,7 @@ func (w *TriggerWorker) CheckBreakingTriggers(now time.Time) (int, error) {
 				IsRead:      false,
 			}
 			if err := w.triggerRepo.CreateLog(logEntry); err != nil {
-				log.Printf("[TriggerWorker] Erro ao gravar log breaking do disparador %s: %v", t.ID, err)
+				log.Printf("[RoutineWorker] Erro ao gravar log breaking do disparador %s: %v", t.ID, err)
 			}
 
 			if w.notifSvc != nil && t.UserID != "" {

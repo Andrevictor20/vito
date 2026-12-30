@@ -13,7 +13,7 @@ import (
 	"github.com/andrevmp/vito/backend/internal/finance"
 	"github.com/andrevmp/vito/backend/internal/integrations/gmail"
 	"github.com/andrevmp/vito/backend/internal/integrations/gworkspace"
-	bots "github.com/andrevmp/vito/backend/internal/routines"
+	"github.com/andrevmp/vito/backend/internal/routines"
 	"github.com/andrevmp/vito/backend/internal/tasks"
 	"github.com/andrevmp/vito/backend/internal/whatsapp"
 	waauth "github.com/andrevmp/vito/backend/internal/whatsapp/auth"
@@ -58,7 +58,7 @@ func Run() {
 	todoRepo := tasks.NewTodoRepository(db)
 	memoryRepo := repository.NewMemoryRepository(db)
 	notifRepo := repository.NewDeviceTokenRepository(db)
-	triggerRepo := bots.NewTriggerRepository(db)
+	triggerRepo := routines.NewTriggerRepository(db)
 	briefingRepo := repository.NewBriefingRepository(db)
 	aiSettingsRepo := repository.NewAISettingsRepository(db)
 	pendingRepo := tasks.NewPendingRepository(db)
@@ -74,7 +74,7 @@ func Run() {
 	calSvc := calendar.NewCalendarService(eventRepo)
 	todoSvc := tasks.NewTodoService(todoRepo)
 	notifSvc := service.NewNotificationService(notifRepo)
-	triggerSvc := bots.NewTriggerService(triggerRepo)
+	triggerSvc := routines.NewTriggerService(triggerRepo)
 	pendingSvc := tasks.NewPendingService(pendingRepo)
 	// Ciclo 2 §8.4: correção manual rápida vira learned_preference (opt-out via VITO_DISABLE_IMPLICIT_FEEDBACK=1).
 	if os.Getenv("VITO_DISABLE_IMPLICIT_FEEDBACK") == "1" {
@@ -109,7 +109,7 @@ func Run() {
 	reminderWorker := calendar.NewReminderWorker(eventRepo, notifSvc, 15*time.Minute)
 
 	// Worker em segundo plano para vigília autônoma de bots/disparadores (motor ADK v2 conectado via BotRunner)
-	triggerWorker := bots.NewTriggerWorker(triggerRepo, notifSvc, &bots.DefaultTriggerEvaluator{}, 1*time.Minute)
+	triggerWorker := routines.NewTriggerWorker(triggerRepo, notifSvc, &routines.DefaultTriggerEvaluator{}, 1*time.Minute)
 	// Delta gate pré-IA (§9.3) e fast-path de preço-alvo (Fase 1).
 	triggerWorker.SetDeltaFetcher(func(fetchCtx context.Context, t *domain.Trigger) ([]string, []string, error) {
 		return fetchTriggerDelta(fetchCtx, triggerRepo, t)
@@ -368,7 +368,6 @@ func Run() {
 	if agentSys.ConversationStore != nil {
 		voiceStreamHandler.SetConversationStore(agentSys.ConversationStore)
 	}
-
 	if agentSys.AIProviderSvc != nil {
 		chatHandler.SetAIProviderService(agentSys.AIProviderSvc)
 	}
@@ -381,14 +380,19 @@ func Run() {
 
 	// Plano 03 (Vito 2.0): Grafo Leve, EventBus, LoopCloser SSE, AttentionGatekeeper, Feed do Vito e Rotinas 2.0
 	registerProactiveRoutes := wireProactiveRuntime(ProactiveRuntimeConfig{
-		DB:             db,
-		EventRepo:      eventRepo,
-		BudgetSvc:      cognitiveRes.BudgetSvc,
-		NotifSvc:       notifSvc,
-		WARepo:         waRepo,
-		HasTelegram:    agentSys.TelegramSvc != nil,
-		HasGmail:       gmailSvc != nil,
-		SandboxToolset: agentSys.SandboxToolset,
+		DB:                   db,
+		EventRepo:            eventRepo,
+		BudgetSvc:            cognitiveRes.BudgetSvc,
+		NotifSvc:             notifSvc,
+		WARepo:               waRepo,
+		HasTelegram:          agentSys.TelegramSvc != nil,
+		HasGmail:             gmailSvc != nil,
+		SandboxToolset:       agentSys.SandboxToolset,
+		TriggerWorker:        triggerWorker,
+		BotRunner:            botRunner,
+		ComposioHandler:      agentSys.ComposioHandler,
+		PluggyWebhookHandler: pluggyWebhookHandler,
+		Senso:                agentSys.Senso,
 	})
 
 	// 6. Servidor HTTP
@@ -413,7 +417,7 @@ func Run() {
 		SandboxToolset:   agentSys.SandboxToolset,
 	})
 
-	regMCPPublic, regMCPProtected := wireMCPRuntime(dbPair, authSvc, agentSys.AssistantEngine, agentSys.Senso, agentSys.MemoryHierarchy, memoryRepo)
+	regMCPPublic, regMCPProtected := wireMCPRuntime(dbPair, authSvc, agentSys.AssistantEngine, agentSys.Senso, agentSys.MemoryHierarchy, memoryRepo, botRunner, eventRepo)
 
 	srv := server.New(server.Config{
 		AuthHandler:            authHandler,

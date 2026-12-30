@@ -13,7 +13,7 @@ import (
 	"github.com/andrevmp/vito/backend/internal/integrations/composio"
 	"github.com/andrevmp/vito/backend/internal/integrations/vault"
 	"github.com/andrevmp/vito/backend/internal/repository"
-	bots "github.com/andrevmp/vito/backend/internal/routines"
+	"github.com/andrevmp/vito/backend/internal/routines"
 	"github.com/andrevmp/vito/backend/internal/routines/catalog"
 	"github.com/andrevmp/vito/backend/internal/service"
 )
@@ -68,7 +68,7 @@ func fetchTriggerPrice(fetchCtx context.Context, t *domain.Trigger) (float64, st
 		return 0, "", false, err
 	}
 	for _, it := range items {
-		if v, ok := bots.ParseMoneyValue(it.Value); ok {
+		if v, ok := routines.ParseMoneyValue(it.Value); ok {
 			return v, it.Value, true, nil
 		}
 	}
@@ -79,12 +79,12 @@ func fetchTriggerPrice(fetchCtx context.Context, t *domain.Trigger) (float64, st
 func setupBotSubsystem(
 	db *sql.DB,
 	triggerRepo domain.TriggerRepository,
-	notifSvc bots.PushDispatcher,
+	notifSvc routines.PushDispatcher,
 	budgetSvc *service.AttentionBudgetService,
 	agentSys *AgentSubsystem,
-) (*bots.BotHandler, *bots.BotRunner) {
+) (*routines.BotHandler, *routines.BotRunner) {
 	var (
-		botRepo *bots.BotRepositorySQLite
+		botRepo *routines.BotRepositorySQLite
 		cat     *catalog.Catalog
 	)
 	if agentSys != nil {
@@ -92,7 +92,7 @@ func setupBotSubsystem(
 		cat = agentSys.Catalog
 	}
 	if botRepo == nil && db != nil {
-		botRepo = bots.NewBotRepository(db)
+		botRepo = routines.NewBotRepository(db)
 	}
 	if cat == nil {
 		var err error
@@ -102,7 +102,7 @@ func setupBotSubsystem(
 		}
 	}
 
-	var botRuntime bots.BotADKRuntime
+	var botRuntime routines.BotADKRuntime
 	if agentSys != nil && agentSys.ADKFacade != nil {
 		bridge := agentSys.ADKFacade.ToolsetBridge()
 		if bridge == nil {
@@ -124,7 +124,10 @@ func setupBotSubsystem(
 	if agentSys != nil {
 		convRepo = agentSys.ConversationStore
 	}
-	botRunner := bots.NewBotRunner(botRepo, triggerRepo, convRepo, cat, botRuntime, notifSvc, budgetSvc)
+	botRunner := routines.NewBotRunner(botRepo, triggerRepo, convRepo, cat, botRuntime, notifSvc, budgetSvc)
+	if db != nil {
+		botRunner.SetRoutines2Repo(routines.NewRoutines2Repo(db))
+	}
 	if agentSys != nil && (agentSys.VaultSvc != nil || agentSys.ComposioClient != nil) {
 		vaultSvc := agentSys.VaultSvc
 		composioClient := agentSys.ComposioClient
@@ -133,7 +136,7 @@ func setupBotSubsystem(
 		})
 	}
 	if agentSys != nil && agentSys.Senso != nil && agentSys.Senso.Ready() {
-		botRunner.SetSemanticGate(bots.NewSemanticNoiseGate(agentSys.Senso, 0))
+		botRunner.SetSemanticGate(routines.NewSemanticNoiseGate(agentSys.Senso, 0))
 	}
 	if triggerRepo != nil {
 		botRunner.SetDeltaFetcher(func(fetchCtx context.Context, b *domain.Bot) ([]string, []string, error) {
@@ -143,14 +146,14 @@ func setupBotSubsystem(
 			return fetchTriggerPrice(fetchCtx, triggerFromBot(b))
 		})
 	}
-	botChatSvc := bots.NewBotChatService(botRepo, triggerRepo, convRepo, cat, botRuntime, botRunner)
+	botChatSvc := routines.NewBotChatService(botRepo, triggerRepo, convRepo, cat, botRuntime, botRunner)
 
-	botHandler := bots.NewBotHandler(db, botRepo, cat)
+	botHandler := routines.NewBotHandler(db, botRepo, cat)
 	botHandler.SetBotRunner(botRunner)
 	botHandler.SetBotChatService(botChatSvc.AsHandlerService())
 	if agentSys != nil && (agentSys.VaultSvc != nil || agentSys.ComposioClient != nil) {
-		botHandler.SetAppConnectionChecker(bots.NewAppConnectionCache(
-			bots.NewDBAppConnectionChecker(db),
+		botHandler.SetAppConnectionChecker(routines.NewAppConnectionCache(
+			routines.NewDBAppConnectionChecker(db),
 			vaultAppConnectionChecker{
 				vaultSvc:       agentSys.VaultSvc,
 				composioClient: agentSys.ComposioClient,

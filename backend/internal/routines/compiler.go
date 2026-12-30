@@ -12,7 +12,16 @@ type CompileRequest struct {
 	Title           string   `json:"title"`
 	GoalText        string   `json:"goal_text"`
 	Category        string   `json:"category"`
+	Archetype       string   `json:"archetype,omitempty"`
+	ScheduleMode    string   `json:"schedule_mode,omitempty"`
 	ScheduleLabel   string   `json:"schedule_label"`
+	IntervalMinutes int      `json:"interval_minutes,omitempty"`
+	CronExpr        string   `json:"cron_expr,omitempty"`
+	EventSource     string   `json:"event_source,omitempty"`
+	ConditionType   string   `json:"condition_type,omitempty"`
+	TargetValue     string   `json:"target_value,omitempty"`
+	TargetURL       string   `json:"target_url,omitempty"`
+	HabitTarget     int      `json:"habit_target,omitempty"`
 	DeliveryChannel string   `json:"delivery_channel"`
 	BoundToolkits   []string `json:"bound_toolkits"`
 	BoundEntities   []string `json:"bound_entities"`
@@ -20,6 +29,10 @@ type CompileRequest struct {
 	ActiveStart     string   `json:"active_hours_start,omitempty"`
 	ActiveEnd       string   `json:"active_hours_end,omitempty"`
 	ActiveDays      string   `json:"active_days,omitempty"`
+	SkillSteps      []string `json:"skill_steps,omitempty"`
+	ThresholdRule   string   `json:"threshold_rule,omitempty"`
+	Exceptions      []string `json:"exceptions,omitempty"`
+	ProofContract   string   `json:"proof_contract,omitempty"`
 	DryRunSample    string   `json:"dry_run_sample,omitempty"`
 	ConfirmPersist  bool     `json:"confirm_persist"`
 }
@@ -39,18 +52,29 @@ type RoutineContractBlock struct {
 
 // CompileResult consolida o resultado das 5 etapas do compilador.
 type CompileResult struct {
-	Stage             int                  `json:"stage"` // 1..5
-	NeedsClarify      bool                 `json:"needs_clarify"`
-	SimilarRoutineID  string               `json:"similar_routine_id,omitempty"`
-	MissingToolkits   []string             `json:"missing_toolkits,omitempty"`
-	Contract          RoutineContractBlock `json:"contract"`
-	PersistedRoutine  *Routine2            `json:"persisted_routine,omitempty"`
+	Stage            int                  `json:"stage"` // 1..5
+	NeedsClarify     bool                 `json:"needs_clarify"`
+	SimilarRoutineID string               `json:"similar_routine_id,omitempty"`
+	MissingToolkits  []string             `json:"missing_toolkits,omitempty"`
+	Contract         RoutineContractBlock `json:"contract"`
+	PersistedRoutine *Routine2            `json:"persisted_routine,omitempty"`
 }
 
-// CompileRoutine executar o fluxo de 5 etapas:
-// 1. Checa rotina similar; 2. Valida toolkits/entidades; 3. Clarifica (<=1 turno);
-// 4. Dry-Run real gerando UIBlock `routine_contract`; 5. Persiste camada humana + compilada + baseline.
+// CompileRoutine executa o fluxo de 5 etapas (retrocompatível sem DryRunFn).
 func CompileRoutine(ctx context.Context, repo *Routines2Repo, req CompileRequest, connectedToolkits map[string]bool) (*CompileResult, error) {
+	return CompileRoutineWithDryRun(ctx, repo, req, connectedToolkits, nil)
+}
+
+// CompileRoutineWithDryRun executa o fluxo de 5 etapas com Dry-Run real opcional:
+// 1. Checa rotina similar; 2. Valida toolkits/entidades; 3. Clarifica (<=1 turno);
+// 4. Dry-Run real gerando UIBlock `routine_contract`; 5. Persiste camada humana + compilada + skill + baseline.
+func CompileRoutineWithDryRun(
+	ctx context.Context,
+	repo *Routines2Repo,
+	req CompileRequest,
+	connectedToolkits map[string]bool,
+	dryRunFn func(ctx context.Context, req CompileRequest) (string, error),
+) (*CompileResult, error) {
 	onlyOnChange := true
 	if req.OnlyOnChange != nil {
 		onlyOnChange = *req.OnlyOnChange
@@ -63,6 +87,15 @@ func CompileRoutine(ctx context.Context, repo *Routines2Repo, req CompileRequest
 	}
 	if req.DeliveryChannel == "" {
 		req.DeliveryChannel = "feed"
+	}
+	if req.Archetype == "" {
+		req.Archetype = "agent_routine"
+	}
+	if req.ScheduleMode == "" {
+		req.ScheduleMode = "daily"
+	}
+	if req.ConditionType == "" {
+		req.ConditionType = "always"
 	}
 
 	// Etapa 2: Validar OAuth dos toolkits vinculados
@@ -91,6 +124,11 @@ func CompileRoutine(ctx context.Context, repo *Routines2Repo, req CompileRequest
 		flowLabel = req.BoundToolkits[0]
 	}
 	sample := strings.TrimSpace(req.DryRunSample)
+	if sample == "" && dryRunFn != nil && !needsClarify {
+		if out, err := dryRunFn(ctx, req); err == nil && strings.TrimSpace(out) != "" {
+			sample = strings.TrimSpace(out)
+		}
+	}
 	if sample == "" {
 		sample = "Simulação concluída sem alterações reais; pronto para ativar."
 	}
@@ -102,9 +140,9 @@ func CompileRoutine(ctx context.Context, repo *Routines2Repo, req CompileRequest
 		"action_policies":      map[string]any{"default": "ask"},
 	}
 	baseline := map[string]any{
-		"status":     "baseline",
+		"status":      "baseline",
 		"captured_at": time.Now().UTC().Format(time.RFC3339),
-		"sample":     sample,
+		"sample":      sample,
 	}
 	contract := RoutineContractBlock{
 		BlockType:        "routine_contract",
@@ -131,8 +169,25 @@ func CompileRoutine(ctx context.Context, repo *Routines2Repo, req CompileRequest
 		if activeDays == "" {
 			activeDays = "daily"
 		}
-		rt, err := repo.UpsertRoutine(ctx, Routine2{
+		skillID := ""
+		if len(req.SkillSteps) > 0 {
+			sk, err := repo.UpsertSkill(ctx, RoutineSkill{
+				UserID:        req.UserID,
+				Name:          "Skill de " + req.Title,
+				Instructions:  strings.Join(req.SkillSteps, "\n"),
+				OutputFormat:  "summary",
+				ThresholdRule: req.ThresholdRule,
+				Exceptions:    req.Exceptions,
+				ProofContract: req.ProofContract,
+				RequiredTools: req.BoundToolkits,
+			})
+			if err == nil && sk != nil {
+				skillID = sk.ID
+			}
+		}
+		candidate := Routine2{
 			UserID:           req.UserID,
+			SkillID:          skillID,
 			Title:            req.Title,
 			Category:         req.Category,
 			Enabled:          true,
@@ -143,9 +198,23 @@ func CompileRoutine(ctx context.Context, repo *Routines2Repo, req CompileRequest
 			ActiveHoursStart: req.ActiveStart,
 			ActiveHoursEnd:   req.ActiveEnd,
 			ActiveDays:       activeDays,
+			Archetype:        req.Archetype,
+			ScheduleMode:     req.ScheduleMode,
+			IntervalMinutes:  req.IntervalMinutes,
+			CronExpr:         req.CronExpr,
+			EventSource:      req.EventSource,
+			ConditionType:    req.ConditionType,
+			TargetValue:      req.TargetValue,
+			TargetURL:        req.TargetURL,
+			HabitTarget:      req.HabitTarget,
 			CompiledSpec:     compiledSpec,
 			LastSnapshot:     baseline,
-		})
+		}
+		next := CalculateUnifiedNextRun(candidate, time.Now().UTC(), brtLocation())
+		if !next.IsZero() {
+			candidate.NextRunAt = next.UTC().Format(time.RFC3339)
+		}
+		rt, err := repo.UpsertRoutine(ctx, candidate)
 		if err != nil {
 			return nil, err
 		}

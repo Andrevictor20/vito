@@ -2,7 +2,13 @@ import React, { useState } from 'react';
 import { Play, Sparkles, Trash2, Plus, Lock, Cpu, ChevronDown } from 'lucide-react';
 import { ActionPolicy, Bot, BotMemory, isAlwaysAskAction } from '../types/routine';
 import { Switch } from '../../../components/ui/Switch';
-import { getAllowedPolicyOptions, getAppMeta } from './routineHelpers';
+import {
+  getAllowedPolicyOptions,
+  getAppMeta,
+  getConflictPolicyLabel,
+  getDeliveryChannelLabel,
+  getOutcomeLabel,
+} from './routineHelpers';
 
 interface BotDetailDetailsTabProps {
   bot: Bot;
@@ -215,6 +221,28 @@ export const BotDetailDetailsTab: React.FC<BotDetailDetailsTabProps> = ({
             {bot.triggers?.[0]?.label || bot.frequency || 'Sob demanda'}
           </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+            <div className="p-2.5 rounded-xl border border-[var(--line)] bg-[var(--surf)]">
+              <div className="text-[var(--muted)] font-semibold">Janela ativa</div>
+              <div className="text-[var(--ink)] font-bold mt-0.5">
+                {bot.active_hours_start || '08:00'}–{bot.active_hours_end || '20:00'}
+                {bot.active_days?.length ? ` · ${bot.active_days.join(', ')}` : ''}
+              </div>
+            </div>
+            <div className="p-2.5 rounded-xl border border-[var(--line)] bg-[var(--surf)]">
+              <div className="text-[var(--muted)] font-semibold">Em reunião</div>
+              <div className="text-[var(--ink)] font-bold mt-0.5">
+                {getConflictPolicyLabel(bot.calendar_conflict_policy)}
+              </div>
+            </div>
+            <div className="p-2.5 rounded-xl border border-[var(--line)] bg-[var(--surf)] sm:col-span-2">
+              <div className="text-[var(--muted)] font-semibold">Canal de entrega</div>
+              <div className="text-[var(--ink)] font-bold mt-0.5">
+                {getDeliveryChannelLabel(bot.delivery_channel)}
+              </div>
+            </div>
+          </div>
+
           <div className="flex items-center justify-between py-1">
             <div>
               <div className="text-xs font-bold text-[var(--ink)]">Só avisar se mudar</div>
@@ -259,13 +287,20 @@ export const BotDetailDetailsTab: React.FC<BotDetailDetailsTabProps> = ({
             ) : (
               logs.slice(0, 5).map((log) => (
                 <div key={log.id} className="p-2.5 rounded-xl border border-[var(--line)] bg-[var(--surf)] text-xs space-y-1.5">
-                  <div className="font-bold text-[var(--ink)]">{log.report?.summary || log.message}</div>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="font-bold text-[var(--ink)]">{log.report?.summary || log.message}</div>
+                    {log.status && (
+                      <span className="shrink-0 px-2 py-0.5 rounded-full bg-[var(--bg)] border border-[var(--line)] text-[10px] font-bold text-[var(--muted)]">
+                        {getOutcomeLabel(log.status)}
+                      </span>
+                    )}
+                  </div>
                   {log.report && (
                     <div className="grid grid-cols-2 gap-1.5 text-[11px] text-[var(--muted)]">
-                      <div><b>Verificado:</b> {log.report.verified?.length || 0}</div>
-                      <div><b>Ações feitas:</b> {log.report.did?.length || 0}</div>
-                      <div><b>Aguardando:</b> {log.report.waiting?.length || 0}</div>
-                      <div><b>Não verificado:</b> {log.report.cant?.length || 0}</div>
+                      <div><b>Verified:</b> {log.report.verified?.length || 0}</div>
+                      <div><b>Actions done:</b> {log.report.did?.length || 0}</div>
+                      <div><b>Waiting:</b> {log.report.waiting?.length || 0}</div>
+                      <div><b>Cant:</b> {log.report.cant?.length || 0}</div>
                     </div>
                   )}
                 </div>

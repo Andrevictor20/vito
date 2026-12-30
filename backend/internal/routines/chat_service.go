@@ -43,7 +43,7 @@ type BotChatService struct {
 	convRepo    *repository.ConversationStoreRepository
 	catalog     *catalog.Catalog
 	runtime     BotADKRuntime
-	runner      *BotRunner
+	runner      *RoutineRunner
 }
 
 // NewBotChatService cria o serviço de chat dedicado por Bot.
@@ -53,7 +53,7 @@ func NewBotChatService(
 	convRepo *repository.ConversationStoreRepository,
 	cat *catalog.Catalog,
 	runtime BotADKRuntime,
-	runner *BotRunner,
+	runner *RoutineRunner,
 ) *BotChatService {
 	return &BotChatService{
 		botRepo:     botRepo,
@@ -65,7 +65,7 @@ func NewBotChatService(
 	}
 }
 
-// AsHandlerService adapta BotChatService para o contrato BotChatServicer consumido pelo BotHandler.
+// AsHandlerService adapta BotChatService para o contrato BotChatServicer consumido pelo RoutineHandler.
 func (s *BotChatService) AsHandlerService() BotChatServicer {
 	return &botChatHandlerAdapter{svc: s}
 }

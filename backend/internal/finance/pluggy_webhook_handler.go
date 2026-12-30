@@ -34,6 +34,15 @@ type PluggyWebhookHandler struct {
 	pushSender    FinanceSilentPushSender
 	webhookSecret string
 	publicBaseURL string
+	onEvent       func(ctx context.Context, userID, eventName, itemID string, raw domain.PluggyWebhookEvent)
+}
+
+// SetOnEvent registra um callback leve disparado após a persistência de eventos válidos da Pluggy.
+func (h *PluggyWebhookHandler) SetOnEvent(fn func(ctx context.Context, userID, eventName, itemID string, raw domain.PluggyWebhookEvent)) {
+	if h == nil {
+		return
+	}
+	h.onEvent = fn
 }
 
 // NewPluggyWebhookHandler instancia o handler de webhooks da Pluggy.
@@ -126,6 +135,9 @@ func (h *PluggyWebhookHandler) HandleWebhook(w http.ResponseWriter, r *http.Requ
 	}
 
 	_ = h.repo.UpdateConnectionStatus(ctx, conn.UserID, conn.ID, upd)
+	if h.onEvent != nil {
+		h.onEvent(ctx, conn.UserID, evName, itemID, ev)
+	}
 
 	dispatched := 0
 	if h.pushSender != nil {

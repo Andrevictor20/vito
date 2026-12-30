@@ -8,7 +8,7 @@ import (
 	"github.com/andrevmp/vito/backend/internal/domain"
 )
 
-func (h *BotHandler) buildBotResponse(ctx context.Context, userID string, b *domain.Bot, connMap map[string]bool, includeDetails bool) BotResponse {
+func (h *RoutineHandler) buildBotResponse(ctx context.Context, userID string, b *domain.Bot, connMap map[string]bool, includeDetails bool) BotResponse {
 	return h.buildBotResponseWithData(
 		ctx,
 		userID,
@@ -20,7 +20,7 @@ func (h *BotHandler) buildBotResponse(ctx context.Context, userID string, b *dom
 	)
 }
 
-func (h *BotHandler) buildBotResponseWithData(
+func (h *RoutineHandler) buildBotResponseWithData(
 	ctx context.Context,
 	userID string,
 	b *domain.Bot,
@@ -182,10 +182,32 @@ func resolveActionKey(toolsetName, operation string) string {
 			}
 		}
 	}
+	switch domain.ToolsetName(toolsetName) {
+	case domain.ToolsetConnectedAppsHub:
+		if operation == "invoke_actions" {
+			return "hub_write"
+		}
+		return "hub_read"
+	case domain.ToolsetTelegram:
+		if operation == "send_message" {
+			return "tgsend"
+		}
+		return "tgnotify"
+	case domain.ToolsetMapsCommute:
+		if operation == "leave_alert" {
+			return "leave"
+		}
+		return "route"
+	case domain.ToolsetFinance:
+		if operation == "upsert_spending_limit" {
+			return "fin_write"
+		}
+		return "spend"
+	}
 	return ""
 }
 
-func (h *BotHandler) loadPendingForBot(ctx context.Context, userID, threadID string) []BotPendingConfirmationDTO {
+func (h *RoutineHandler) loadPendingForBot(ctx context.Context, userID, threadID string) []BotPendingConfirmationDTO {
 	if h.db == nil || threadID == "" {
 		return []BotPendingConfirmationDTO{}
 	}
@@ -231,7 +253,7 @@ func (h *BotHandler) loadPendingForBot(ctx context.Context, userID, threadID str
 	return out
 }
 
-func (h *BotHandler) loadLogsForBot(ctx context.Context, botID string, limit int) []BotRunLogDTO {
+func (h *RoutineHandler) loadLogsForBot(ctx context.Context, botID string, limit int) []BotRunLogDTO {
 	if h.db == nil {
 		return []BotRunLogDTO{}
 	}
@@ -263,7 +285,7 @@ func (h *BotHandler) loadLogsForBot(ctx context.Context, botID string, limit int
 	return out
 }
 
-func (h *BotHandler) loadPendingByThreadIDs(ctx context.Context, userID string, threadIDs []string) map[string][]BotPendingConfirmationDTO {
+func (h *RoutineHandler) loadPendingByThreadIDs(ctx context.Context, userID string, threadIDs []string) map[string][]BotPendingConfirmationDTO {
 	res := make(map[string][]BotPendingConfirmationDTO, len(threadIDs))
 	if h.db == nil || len(threadIDs) == 0 {
 		return res
@@ -317,7 +339,7 @@ func (h *BotHandler) loadPendingByThreadIDs(ctx context.Context, userID string, 
 	return res
 }
 
-func (h *BotHandler) loadLatestLogsByBotIDs(ctx context.Context, botIDs []string, limitPerBot int) map[string][]BotRunLogDTO {
+func (h *RoutineHandler) loadLatestLogsByBotIDs(ctx context.Context, botIDs []string, limitPerBot int) map[string][]BotRunLogDTO {
 	res := make(map[string][]BotRunLogDTO, len(botIDs))
 	if h.db == nil || len(botIDs) == 0 || limitPerBot <= 0 {
 		return res

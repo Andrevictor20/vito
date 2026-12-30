@@ -16,7 +16,7 @@ import (
 	"github.com/andrevmp/vito/backend/internal/integrations/slack"
 	"github.com/andrevmp/vito/backend/internal/integrations/telegram"
 	"github.com/andrevmp/vito/backend/internal/integrations/vault"
-	bots "github.com/andrevmp/vito/backend/internal/routines"
+	"github.com/andrevmp/vito/backend/internal/routines"
 	"github.com/andrevmp/vito/backend/internal/tasks"
 	"github.com/andrevmp/vito/backend/internal/utilities"
 	"github.com/andrevmp/vito/backend/internal/whatsapp"
@@ -55,7 +55,7 @@ type AgentSubsystem struct {
 	AIProviderSvc       *service.AIProviderService
 	ScopeGuard          *service.MemoryScopeGuard
 	ConfGate            *service.ConfirmationGateService
-	BotRepo             *bots.BotRepositorySQLite
+	BotRepo             *routines.BotRepositorySQLite
 	Catalog             *catalog.Catalog
 	FinanceRepo         finance.FinanceRepository
 	FinanceAnalytics    finance.FinanceAnalyticsRepository
@@ -87,7 +87,7 @@ func setupAgentSubsystem(
 	gmailSvc *gmail.GmailService,
 	userRepo domain.UserRepository,
 	aiSettingsRepo domain.AISettingsRepository,
-	triggerSvc *bots.TriggerService,
+	triggerSvc *routines.TriggerService,
 	bookingSvc *booking.BookingService,
 	memoryRepo *repository.MemoryRepositorySQLite,
 	waDir ...*whatsapp.WhatsAppDirectoryService,
@@ -175,13 +175,13 @@ func setupAgentSubsystem(
 	searchTS.SetWebReader(webReaderSvc)
 	registry.Register(searchTS)
 	registry.Register(booking.NewMeetingBookingToolsetFromService(bookingSvc))
-	botTS := bots.NewBotTriggerToolsetFromService(triggerSvc)
+	botTS := routines.NewBotTriggerToolsetFromService(triggerSvc)
 	var (
-		botRepo *bots.BotRepositorySQLite
+		botRepo *routines.BotRepositorySQLite
 		botCat  *catalog.Catalog
 	)
 	if db != nil {
-		botRepo = bots.NewBotRepository(db)
+		botRepo = routines.NewBotRepository(db)
 		var catErr error
 		botCat, catErr = catalog.LoadDefaultCatalog()
 		if catErr != nil {
@@ -308,7 +308,7 @@ func setupAgentSubsystem(
 		AISettingsRepo:      aiSettingsRepo,
 		PrivacyChecker:      privacyRepo,
 		ContextEnricher:     contextEnricher,
-		RoutineContext:      bots.NewRoutineContextBuilder(botRepo, triggerSvc, botCat),
+		RoutineContext:      routines.NewRoutineContextBuilder(botRepo, triggerSvc, botCat),
 		IntegrationsContext: intCtxBuilder,
 		ConsolidationWorker: consolidationWorker,
 		MemoryService:       sqliteMemorySvc,

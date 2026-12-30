@@ -4,7 +4,7 @@ import { useTheme } from '../../../../context/ThemeContext';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { InteractiveRouteMap } from '../../../../components/maps/InteractiveRouteMap';
 import { getGoogleMapsM3Palette } from '../../../../components/maps/routeMapHtml';
-import type { BotCommuteResult } from '../../types/bots';
+import type { BotCommuteResult } from '../../types/routines';
 
 export interface RoutineCommuteWidgetProps {
   commute: BotCommuteResult;

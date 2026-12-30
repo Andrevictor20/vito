@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useTheme } from '../../../../context/ThemeContext';
-import type { Bot, BotPricePoint } from '../../types/bots';
+import type { Bot, BotPricePoint } from '../../types/routines';
 
 const DROP_PATH =
   'M7 1.5C7 1.5 2.2 6.9 2.2 10.2C2.2 12.85 4.35 15 7 15C9.65 15 11.8 12.85 11.8 10.2C11.8 6.9 7 1.5 7 1.5Z';

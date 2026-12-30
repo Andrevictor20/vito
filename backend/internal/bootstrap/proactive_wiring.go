@@ -9,25 +9,33 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/andrevmp/vito/backend/internal/ai/sandbox"
+	"github.com/andrevmp/vito/backend/internal/ai/senso"
 	"github.com/andrevmp/vito/backend/internal/domain"
+	"github.com/andrevmp/vito/backend/internal/finance"
 	"github.com/andrevmp/vito/backend/internal/handler"
 	"github.com/andrevmp/vito/backend/internal/handler/middleware"
+	"github.com/andrevmp/vito/backend/internal/integrations/composio"
 	"github.com/andrevmp/vito/backend/internal/proactive"
-	bots "github.com/andrevmp/vito/backend/internal/routines"
+	"github.com/andrevmp/vito/backend/internal/routines"
 	"github.com/andrevmp/vito/backend/internal/service"
 	"github.com/andrevmp/vito/backend/internal/whatsapp"
 )
 
 // ProactiveRuntimeConfig reúne as dependências necessárias para ativar a camada proativa (Plano 03).
 type ProactiveRuntimeConfig struct {
-	DB          *sql.DB
-	EventRepo   domain.EventRepository
-	BudgetSvc   *service.AttentionBudgetService
-	NotifSvc    *service.NotificationService
-	WARepo      domain.WhatsAppRepository
+	DB             *sql.DB
+	EventRepo      domain.EventRepository
+	BudgetSvc      *service.AttentionBudgetService
+	NotifSvc       *service.NotificationService
+	WARepo         domain.WhatsAppRepository
 	HasTelegram    bool
-	HasGmail       bool
-	SandboxToolset *sandbox.SandboxToolset
+	HasGmail             bool
+	SandboxToolset       *sandbox.SandboxToolset
+	TriggerWorker        *routines.TriggerWorker
+	BotRunner            *routines.BotRunner
+	ComposioHandler      *composio.Handler
+	PluggyWebhookHandler *finance.PluggyWebhookHandler
+	Senso                senso.DecisionEngine
 }
 
 // wireProactiveRuntime conecta Grafo Leve, EventBus, LoopCloser SSE, AttentionGatekeeper,
@@ -46,6 +54,10 @@ func wireProactiveRuntime(cfg ProactiveRuntimeConfig) func(chi.Router) {
 			_, _ = cfg.NotifSvc.SendPushToUser(uid, "Resumo do Vito", digest, "high", map[string]interface{}{"route": "feed"})
 		}
 	})
+	if cfg.DB != nil {
+		discoveryWorker := proactive.NewProactiveDiscoveryWorker(cfg.DB, feedSvc, gatekeeper, cfg.Senso)
+		discoveryWorker.Start()
+	}
 
 	if cfg.BudgetSvc != nil {
 		cfg.BudgetSvc.SetGatekeeperFunc(func(cand service.AttentionCandidate) (string, int, bool, bool) {
@@ -127,9 +139,77 @@ func wireProactiveRuntime(cfg ProactiveRuntimeConfig) func(chi.Router) {
 		})
 	})
 
-	routines2Repo := bots.NewRoutines2Repo(cfg.DB)
+	routines2Repo := routines.NewRoutines2Repo(cfg.DB)
+	calendarBusyFn := func(_ context.Context, uid string, now time.Time) bool {
+		if cfg.EventRepo == nil || uid == "" {
+			return false
+		}
+		evs, err := cfg.EventRepo.ListByUser(uid, now.Add(-1*time.Hour), now.Add(1*time.Hour))
+		if err != nil {
+			return false
+		}
+		for _, ev := range evs {
+			if !now.Before(ev.StartAt.UTC()) && now.Before(ev.EndAt.UTC()) {
+				return true
+			}
+		}
+		return false
+	}
+	eventDispatcher := routines.NewRoutineEventDispatcher(routines2Repo, cfg.BotRunner, calendarBusyFn)
+	eventBus.Subscribe(func(evtCtx context.Context, ev proactive.InboundEvent) error {
+		src := ev.Toolkit
+		if src == "" {
+			return nil
+		}
+		go func(e proactive.InboundEvent) {
+			dispatchCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			_, _ = eventDispatcher.Dispatch(dispatchCtx, routines.RoutineEventInput{
+				UserID:      e.UserID,
+				EventSource: src,
+				EventType:   e.Fingerprint,
+				ExternalRef: e.ExternalRef,
+				Text:        e.Text,
+				Metadata:    map[string]any{"toolkit": e.Toolkit, "direction": string(e.Direction)},
+				OccurredAt:  time.Now().UTC(),
+			})
+		}(ev)
+		return nil
+	})
+	if cfg.ComposioHandler != nil {
+		cfg.ComposioHandler.SetOnTrigger(func(evtCtx context.Context, evt composio.TriggerWebhookEvent) {
+			uid, _ := evt.Data["user_id"].(string)
+			if uid == "" {
+				uid, _ = evt.Metadata["user_id"].(string)
+			}
+			slug, _ := evt.Metadata["trigger_slug"].(string)
+			if slug == "" {
+				slug = evt.Type
+			}
+			_ = eventBus.Publish(evtCtx, proactive.InboundEvent{
+				UserID:      uid,
+				Toolkit:     "composio",
+				Direction:   proactive.DirectionInbound,
+				ExternalRef: slug,
+				Fingerprint: slug,
+				Text:        evt.Type,
+			})
+		})
+	}
+	if cfg.PluggyWebhookHandler != nil {
+		cfg.PluggyWebhookHandler.SetOnEvent(func(evtCtx context.Context, userID, eventName, itemID string, _ domain.PluggyWebhookEvent) {
+			_ = eventBus.Publish(evtCtx, proactive.InboundEvent{
+				UserID:      userID,
+				Toolkit:     "pluggy",
+				Direction:   proactive.DirectionInbound,
+				ExternalRef: itemID,
+				Fingerprint: eventName,
+				Text:        eventName,
+			})
+		})
+	}
 	feedSvc.SetRoutinePromoter(func(pCtx context.Context, uid string, item proactive.FeedItem) (string, error) {
-		rt, err := routines2Repo.UpsertRoutine(pCtx, bots.Routine2{
+		rt, err := routines2Repo.UpsertRoutine(pCtx, routines.Routine2{
 			UserID:          uid,
 			Title:           item.Title,
 			Category:        item.Topic,
@@ -150,8 +230,8 @@ func wireProactiveRuntime(cfg ProactiveRuntimeConfig) func(chi.Router) {
 		return uid
 	}
 	feedHandler := proactive.NewFeedHandler(feedSvc, userIDExtractor)
-	routines2Handler := bots.NewRoutines2Handler(routines2Repo, userIDExtractor)
-	routines2Handler.SetConnectedToolkitsResolver(func(ctx context.Context, uid string) map[string]bool {
+	routines2Handler := routines.NewRoutines2Handler(routines2Repo, userIDExtractor)
+	connectedResolver := func(ctx context.Context, uid string) map[string]bool {
 		connected := map[string]bool{
 			"app":       true,
 			"calendar":  true,
@@ -169,7 +249,28 @@ func wireProactiveRuntime(cfg ProactiveRuntimeConfig) func(chi.Router) {
 			connected["gmail"] = true
 		}
 		return connected
-	})
+	}
+	routines2Handler.SetConnectedToolkitsResolver(connectedResolver)
+
+	if cfg.TriggerWorker != nil {
+		cfg.TriggerWorker.SetRoutines2Repo(routines2Repo)
+		cfg.TriggerWorker.SetCalendarBusyChecker(func(_ context.Context, uid string, now time.Time) bool {
+			if cfg.EventRepo == nil || uid == "" {
+				return false
+			}
+			evs, err := cfg.EventRepo.ListByUser(uid, now.Add(-1*time.Hour), now.Add(1*time.Hour))
+			if err != nil {
+				return false
+			}
+			for _, ev := range evs {
+				if !now.Before(ev.StartAt.UTC()) && now.Before(ev.EndAt.UTC()) {
+					return true
+				}
+			}
+			return false
+		})
+		cfg.TriggerWorker.SetAppConnectionChecker(funcAppConnectionChecker{fn: connectedResolver})
+	}
 
 	memOverviewSvc := service.NewMemoryOverviewService(cfg.DB)
 	autoLogSvc := service.NewAutonomousLogService(cfg.DB)
@@ -216,4 +317,15 @@ func wireProactiveRuntime(cfg ProactiveRuntimeConfig) func(chi.Router) {
 		routines2Handler.RegisterRoutes(r)
 		plano05Handler.RegisterRoutes(r)
 	}
+}
+
+type funcAppConnectionChecker struct {
+	fn func(ctx context.Context, userID string) map[string]bool
+}
+
+func (f funcAppConnectionChecker) ConnectedApps(ctx context.Context, userID string) map[string]bool {
+	if f.fn == nil {
+		return map[string]bool{}
+	}
+	return f.fn(ctx, userID)
 }

@@ -14,7 +14,7 @@ import { GmailApi, GmailStatusResponse, GmailScanResult, ScannedBill, ScannedFli
 import { WhatsAppAuthApi, RequestWhatsAppOTPResponse, VerifyWhatsAppOTPResponse } from '../../features/profile/services/whatsappAuthApi';
 import { FinanceApi } from '../../features/finance/services/financeApi';
 import { AiProvidersApi } from '../../features/profile/services/aiProvidersApi';
-import { BotsApi } from '../../features/routines/services/botsApi';
+import { RoutinesApi } from '../../features/routines/services/routinesApi';
 import { StoreComplianceApi } from '../../features/store/services/storeComplianceApi';
 import type {
   ActionPolicy,
@@ -27,7 +27,7 @@ import type {
   PendingResolutionDecision,
   SkillPackage,
   UpdateBotPayload,
-} from '../../features/routines/types/bots';
+} from '../../features/routines/types/routines';
 import {
   User, AuthResponse, Event, Todo, Subtask, AssistantChatResponse, ConflictInfo, Trigger, TriggerCategory,
   TriggerLog, TriggerTestResult, TriggerStatus, CreateTriggerInput, TriggerTemplate,
@@ -59,7 +59,7 @@ export class ApiService extends ApiClient {
   private whatsappAuthApi = new WhatsAppAuthApi(this);
   private financeApi = new FinanceApi(this);
   private aiProvidersApi = new AiProvidersApi(this);
-  private botsApi = new BotsApi(this);
+  private botsApi = new RoutinesApi(this);
   private storeComplianceApi = new StoreComplianceApi(this);
 
   // Bots

@@ -3,9 +3,10 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
 import { hapticFeedback } from '../../../theme/motion';
-import { Bot, BotPendingApproval, PendingResolutionDecision } from '../types/bots';
-import { formatRoutineCategoryPt, formatTimeAgoPt, isAlwaysAskAction } from '../utils/botsHelpers';
-import { VitoSwitch } from '../../../components/ui/VitoSwitch';
+import { Bot, BotPendingApproval, PendingResolutionDecision } from '../types/routines';
+import { formatRoutineCategoryPt, formatTimeAgoPt, isAlwaysAskAction } from '../utils/routineHelpers';
+import { resolveHonestStatusBadge } from '../utils/routinesOnda1Helpers';
+import { withHexAlpha } from '../../finance/utils/financeHelpers';
 import { RoutineIconBadge } from './RoutineIconBadge';
 import { RoutineMiniVisual } from './results/RoutineMiniVisual';
 
@@ -53,6 +54,25 @@ function resolveBotHero(bot: Bot): { big: string; sub?: string } | null {
   return null;
 }
 
+export function formatActionsSummaryProof(bot: Bot): string | null {
+  const verified = bot.runs?.[0]?.verified?.[0];
+  if (typeof verified === 'string' && verified.trim()) {
+    return verified.trim();
+  }
+  const summary = bot.actions_summary;
+  if (typeof summary === 'string') {
+    const trimmed = summary.trim();
+    return trimmed || null;
+  }
+  if (summary && typeof summary === 'object') {
+    const total = typeof summary.total === 'number' ? summary.total : 0;
+    if (total <= 0) return null;
+    const locked = typeof summary.locked === 'number' ? summary.locked : 0;
+    return `${total} ${total === 1 ? 'ação' : 'ações'}${locked > 0 ? ` · ${locked} bloqueada(s)` : ''}`;
+  }
+  return null;
+}
+
 function hasContextualVisual(bot: Bot): boolean {
   const hay = `${bot.title} ${bot.category} ${bot.last_line ?? ''}`.toLowerCase();
   if (/(hidrata|água|agua|copos)/.test(hay)) return true;
@@ -79,79 +99,94 @@ export const BotCard: React.FC<BotCardProps> = React.memo(({
 
   const contextual = hasContextualVisual(bot);
   const hero = contextual ? null : resolveBotHero(bot);
-  const statusLabel = isActive ? 'Ativa' : bot.status === 'error' ? 'Erro' : 'Pausada';
+  const badge = resolveHonestStatusBadge(bot);
+  const badgeColor =
+    badge.tone === 'error'
+      ? colors.red
+      : badge.tone === 'warn'
+        ? colors.orange
+        : badge.tone === 'ok'
+          ? colors.accents.emerald
+          : colors.muted;
   const lastRun = bot.last_run_at ? formatTimeAgoPt(bot.last_run_at).toLowerCase() : null;
   const lastLabel = lastRun
     ? `${bot.last_line ? 'Último aviso' : 'Checada'} ${lastRun}`
     : 'Aguardando 1ª checagem';
-  const footerText = `${statusLabel} · ${lastLabel}${bot.quiet ? ' · Silencioso' : ''}`;
+  const proof = formatActionsSummaryProof(bot);
+  const footerText = proof
+    ? `${proof} · ${lastLabel}`
+    : `${badge.label} · ${lastLabel}${bot.quiet ? ' · Silencioso' : ''}`;
 
   return (
     <View
       style={[
         styles.cardWrap,
         {
-          backgroundColor: colors.bg,
-          borderBottomColor: colors.hairline,
+          backgroundColor: colors.surfaceContainerLow,
+          borderColor: colors.line,
           opacity: isActive ? 1 : 0.78,
         },
       ]}
     >
-      <TouchableOpacity
-        activeOpacity={0.88}
-        onPress={() => onPress(bot)}
-        style={styles.card}
-        accessibilityRole="button"
-        accessibilityLabel={`Rotina ${bot.title}`}
-      >
-        <View style={styles.topRow}>
-          <RoutineIconBadge
-            bare
-            size={26}
-            icon={bot.icon}
-            color={bot.color}
-            category={bot.category}
-          />
-
-          <View style={styles.infoCol}>
-            <Text style={[styles.title, { color: colors.ink }]} numberOfLines={1}>
-              {bot.title}
-            </Text>
-            <Text style={[styles.meta, { color: colors.muted }]} numberOfLines={1}>
-              {formatRoutineCategoryPt(bot.category)} · {bot.trigger_label || 'Sob demanda'}
-            </Text>
-          </View>
-
-          <View style={styles.switchWrap}>
-            <VitoSwitch
-              value={isActive}
-              onValueChange={() => onToggle(bot)}
+      <View style={styles.card}>
+        <TouchableOpacity
+          activeOpacity={0.88}
+          onPress={() => onPress(bot)}
+          accessibilityRole="button"
+          accessibilityLabel={`Rotina ${bot.title}`}
+        >
+          <View style={styles.topRow}>
+            <RoutineIconBadge
+              size={30}
+              icon={bot.icon}
+              color={bot.color}
+              category={bot.category}
             />
-          </View>
-        </View>
 
-        {contextual ? (
-          <RoutineMiniVisual bot={bot} />
-        ) : hero ? (
-          <View style={styles.heroRow}>
-            <Text style={[styles.heroBig, { color: colors.ink }]} numberOfLines={1}>
-              {hero.big}
-            </Text>
-            {!!hero.sub && (
-              <Text style={[styles.heroSub, { color: colors.muted }]} numberOfLines={2}>
-                {hero.sub}
+            <View style={styles.infoCol}>
+              <Text style={[styles.title, { color: colors.ink }]} numberOfLines={2}>
+                {bot.title}
               </Text>
-            )}
+              <Text style={[styles.meta, { color: colors.muted }]} numberOfLines={1}>
+                {formatRoutineCategoryPt(bot.category)} · {bot.trigger_label || 'Sob demanda'}
+              </Text>
+            </View>
+
+            <View
+              style={[
+                styles.statusPill,
+                { backgroundColor: withHexAlpha(badgeColor, 0.14) },
+              ]}
+            >
+              <Text style={[styles.statusPillText, { color: badgeColor }]} numberOfLines={1}>
+                {badge.label}
+              </Text>
+            </View>
           </View>
-        ) : !!bot.last_line ? (
-          <Text style={[styles.resultText, { color: colors.ink }]} numberOfLines={2}>
-            {bot.last_line}
-          </Text>
-        ) : (
-          <Text style={[styles.goal, { color: colors.muted }]} numberOfLines={2}>
-            {bot.goal}
-          </Text>
-        )}
+
+          {contextual ? (
+            <RoutineMiniVisual bot={bot} />
+          ) : hero ? (
+            <View style={styles.heroRow}>
+              <Text style={[styles.heroBig, { color: colors.ink }]} numberOfLines={1}>
+                {hero.big}
+              </Text>
+              {!!hero.sub && (
+                <Text style={[styles.heroSub, { color: colors.muted }]} numberOfLines={2}>
+                  {hero.sub}
+                </Text>
+              )}
+            </View>
+          ) : !!bot.last_line ? (
+            <Text style={[styles.resultText, { color: colors.ink }]} numberOfLines={2}>
+              {bot.last_line}
+            </Text>
+          ) : (
+            <Text style={[styles.goal, { color: colors.muted }]} numberOfLines={2}>
+              {bot.goal}
+            </Text>
+          )}
+        </TouchableOpacity>
 
         {firstPending && (
           <View style={[styles.pendBox, { borderTopColor: colors.hairline }]}>
@@ -200,24 +235,32 @@ export const BotCard: React.FC<BotCardProps> = React.memo(({
           </View>
         )}
 
-        <View style={styles.footer}>
-          <Text style={[styles.footerText, { color: colors.muted }]} numberOfLines={1}>
-            {footerText}
-          </Text>
-          <ProtoUiIcon name="chevron-right" size={16} color={colors.muted} />
-        </View>
-      </TouchableOpacity>
+        <TouchableOpacity
+          activeOpacity={0.88}
+          onPress={() => onPress(bot)}
+          accessibilityRole="button"
+          accessibilityLabel={`Abrir rotina ${bot.title}`}
+        >
+          <View style={styles.footer}>
+            <Text style={[styles.footerText, { color: colors.muted }]} numberOfLines={1}>
+              {footerText}
+            </Text>
+            <ProtoUiIcon name="chevron-right" size={16} color={colors.muted} />
+          </View>
+        </TouchableOpacity>
+      </View>
     </View>
   );
 });
 
 const styles = StyleSheet.create({
   cardWrap: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 16,
   },
   card: {
-    paddingVertical: 14,
-    paddingHorizontal: 0,
+    gap: 0,
   },
   topRow: {
     flexDirection: 'row',
@@ -231,18 +274,28 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: 'Inter_600SemiBold',
-    fontSize: 16,
+    fontSize: 15.5,
+    lineHeight: 21,
     fontWeight: '600',
   },
   meta: {
     fontFamily: 'Inter_400Regular',
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 13,
+    lineHeight: 18,
     fontWeight: '400',
     fontVariant: ['tabular-nums'],
   },
-  switchWrap: {
+  statusPill: {
     marginLeft: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    maxWidth: 140,
+  },
+  statusPillText: {
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 11.5,
+    fontWeight: '600',
   },
   heroRow: {
     flexDirection: 'row',
@@ -327,8 +380,11 @@ const styles = StyleSheet.create({
   },
   footerText: {
     fontFamily: 'Inter_500Medium',
-    fontSize: 14,
+    fontSize: 13,
+    lineHeight: 18,
     flex: 1,
     fontVariant: ['tabular-nums'],
   },
 });
+
+export const AgentRoutineCard = BotCard;

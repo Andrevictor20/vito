@@ -9,7 +9,7 @@ import (
 	"github.com/andrevmp/vito/backend/internal/platform/config"
 	"github.com/andrevmp/vito/backend/internal/platform/database"
 	"github.com/andrevmp/vito/backend/internal/repository"
-	bots "github.com/andrevmp/vito/backend/internal/routines"
+	"github.com/andrevmp/vito/backend/internal/routines"
 )
 
 func TestSetupBotSubsystem_Wiring(t *testing.T) {
@@ -25,7 +25,7 @@ func TestSetupBotSubsystem_Wiring(t *testing.T) {
 	}
 	userRepo := repository.NewUserRepository(db)
 	aiSettingsRepo := repository.NewAISettingsRepository(db)
-	triggerRepo := bots.NewTriggerRepository(db)
+	triggerRepo := routines.NewTriggerRepository(db)
 	memoryRepo := repository.NewMemoryRepository(db)
 
 	agentSys := setupAgentSubsystem(cfg, db, nil, nil, nil, nil, userRepo, aiSettingsRepo, nil, nil, memoryRepo)
