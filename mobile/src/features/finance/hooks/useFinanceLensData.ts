@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Alert } from 'react-native';
 import { api } from '../../../services/api';
 import { dataSync } from '../../../services/dataSync';
 import { fetchRecurringBills, type RecurringBillItem } from '../../../services/recurringBillsApi';
@@ -7,7 +8,7 @@ import { mergeLimitsIntoSummary } from '../components/dashboard/FinancePromptChi
 import type { LensGoalRowItem } from '../components/lens/FinanceGoalsTab';
 import type { EditableBudgetItem } from '../components/sheets/FinanceBudgetSheet';
 import { financeV3Api, type FinanceGoalV3 } from '../services/financeV3Api';
-import { syncAllUserConnections } from '../services/financeSyncRunner';
+import { runFinanceSync } from '../services/financeSyncRunner';
 import type {
   FinanceAccount,
   FinanceConnection,
@@ -72,9 +73,26 @@ export function useFinanceLensData() {
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     hapticFeedback.light();
-    await syncAllUserConnections();
-    await loadAllFinanceData();
-    setRefreshing(false);
+    try {
+      const report = await runFinanceSync({ mode: 'force_bank' });
+      await loadAllFinanceData();
+      if (report.skipReason === 'missing_keys') {
+        Alert.alert(
+          'Chaves Pluggy ausentes',
+          'Configure suas credenciais do Pluggy neste dispositivo para sincronizar o extrato diretamente.',
+        );
+      } else if (report.items.some((i) => i.needsReconnect)) {
+        Alert.alert(
+          'Reconexão necessária',
+          'Um ou mais bancos precisam que você refaça o login na aba Bancos.',
+        );
+      } else if (report.items.some((i) => i.refreshFailed)) {
+        const msg = report.items.find((i) => i.refreshError)?.refreshError || 'O banco ainda está processando a atualização.';
+        Alert.alert('Sincronização parcial', msg);
+      }
+    } finally {
+      setRefreshing(false);
+    }
   }, [loadAllFinanceData]);
 
   const bankTotal = useMemo(

@@ -253,7 +253,9 @@ export const FinanceGoalsProjection: React.FC<FinanceGoalsProjectionProps> = ({
                 backgroundColor: colors.hairline,
               },
             ]}
-          />
+          >
+            <Text style={[styles.zeroLabel, { color: colors.muted }]}>0</Text>
+          </View>
         ) : null}
         {bars.map((bar, idx) => {
           const barColor = bar.isNegative
@@ -393,6 +395,13 @@ const styles = StyleSheet.create({
     right: 0,
     height: 1,
     opacity: 0.7,
+  },
+  zeroLabel: {
+    position: 'absolute',
+    right: 0,
+    top: -13,
+    fontFamily: 'Inter_500Medium',
+    fontSize: 10,
   },
   barFill: {
     width: '100%',

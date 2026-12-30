@@ -277,6 +277,16 @@ export const FinanceLensWeekScrubChart: React.FC<{
     : isFallback
       ? 'Gastos recentes'
       : 'Gastos da semana';
+  const fallbackRangeLabel = useMemo(() => {
+    if (!isFallback || days.length === 0) return '';
+    const fmtShort = (key: string) => {
+      const [, m, d] = key.split('-');
+      return d && m ? `${d}/${m}` : key;
+    };
+    const first = fmtShort(days[0].dateKey);
+    const last = fmtShort(days[days.length - 1].dateKey);
+    return first === last ? first : `${first} a ${last}`;
+  }, [isFallback, days]);
   const headerAmount = selected ? selected.amount : weekTotal;
   const headerValue = isPrivacyHidden ? 'R$ ••••' : formatBRL(headerAmount, 0);
 
@@ -288,7 +298,7 @@ export const FinanceLensWeekScrubChart: React.FC<{
       </View>
       {isFallback ? (
         <Text style={[styles.fallbackNote, { color: colors.muted }]}>
-          Sem gastos nos últimos 7 dias · exibindo últimos dias com movimento
+          {`Sem gastos nos últimos 7 dias · exibindo ${fallbackRangeLabel || 'últimos dias com movimento'}`}
         </Text>
       ) : null}
       <GestureDetector gesture={scrubGesture}>
@@ -302,8 +312,9 @@ export const FinanceLensWeekScrubChart: React.FC<{
           accessibilityLabel="Gastos por dia da semana. Arraste sobre as barras para ver o dia."
         >
           {days.map((day, idx) => {
+            const ratio = day.amount > 0 ? Math.sqrt(day.amount / maxAmount) : 0;
             const targetHeight =
-              day.amount > 0 ? Math.max(10, Math.round((day.amount / maxAmount) * 56)) : 3;
+              day.amount > 0 ? Math.max(12, Math.round(ratio * 58)) : 3;
             const active = selectedIdx === idx;
             const dimmed = selectedIdx >= 0 && !active;
             const barColor = active

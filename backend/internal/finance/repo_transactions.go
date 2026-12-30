@@ -269,8 +269,10 @@ func (r *sqliteFinanceRepo) GetFinancialSummary(ctx context.Context, userID stri
 	err = r.db.QueryRowContext(ctx, `
 		SELECT COALESCE(SUM(ABS(t.amount)), 0.0)
 		FROM finance_transactions t
+		LEFT JOIN finance_accounts a ON a.id = t.account_id
 		WHERE t.user_id = ? AND t.occurred_at >= ? AND t.occurred_at < ?
 		  AND (t.transaction_type = 'CREDIT' OR (COALESCE(t.transaction_type, '') = '' AND t.amount > 0))
+		  AND COALESCE(a.account_type, 'BANK') != 'CREDIT'
 		  AND COALESCE(t.exclude_from_totals, 0) = 0
 		  AND COALESCE(t.is_internal_transfer, 0) = 0
 	`, userID, startOfMonth, startOfNextMonth).Scan(&summary.MonthIncome)

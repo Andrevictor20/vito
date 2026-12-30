@@ -109,7 +109,30 @@ func MatchInternalTransfers(ctx context.Context, db *sql.DB, userID string) (int
 		}
 	}
 
-	if len(matched) == 0 {
+	// Fallback determinístico: pagamento de fatura sem par exato ou crédito em cartão que é pagamento de fatura.
+	var singleExcluded []string
+	hasCreditAccount := false
+	for _, it := range items {
+		if it.accType == "CREDIT" {
+			hasCreditAccount = true
+			break
+		}
+	}
+	for _, it := range items {
+		if used[it.id] || it.excluded {
+			continue
+		}
+		if it.accType == "CREDIT" && it.amount > 0 && IsBillPaymentKeyword(it.desc, "") {
+			singleExcluded = append(singleExcluded, it.id)
+			continue
+		}
+		if hasCreditAccount && it.accType == "BANK" && it.amount < 0 && IsBillPaymentKeyword(it.desc, "") {
+			singleExcluded = append(singleExcluded, it.id)
+			continue
+		}
+	}
+
+	if len(matched) == 0 && len(singleExcluded) == 0 {
 		return 0, nil
 	}
 
@@ -140,12 +163,29 @@ func MatchInternalTransfers(ctx context.Context, db *sql.DB, userID string) (int
 				return e
 			}
 		}
+		if len(singleExcluded) > 0 {
+			singleStmt, singleErr := tx.PrepareContext(ctx, `
+				UPDATE finance_transactions
+				SET is_internal_transfer = 1,
+				    exclude_from_totals = 1
+				WHERE user_id = ? AND id = ?
+			`)
+			if singleErr != nil {
+				return singleErr
+			}
+			defer singleStmt.Close()
+			for _, id := range singleExcluded {
+				if _, e := singleStmt.ExecContext(ctx, userID, id); e != nil {
+					return e
+				}
+			}
+		}
 		return tx.Commit()
 	})
 	if err != nil {
 		return 0, err
 	}
-	return len(matched), nil
+	return len(matched) + len(singleExcluded), nil
 }
 
 func looksLikeTransferKeyword(desc string) bool {

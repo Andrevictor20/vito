@@ -158,25 +158,16 @@ export async function syncPluggyItem(
     };
   }
 
-  if (mappedStatus === 'UPDATING') {
-    // Não queima last_bank_refresh_at enquanto ainda está UPDATING para não impedir follow-up.
+  const isUpdating = mappedStatus === 'UPDATING';
+  if (isUpdating) {
+    // Não queima last_bank_refresh_at enquanto ainda está UPDATING para não impedir follow-up,
+    // mas prossegue buscando contas e transações já disponíveis na Pluggy.
     await reportConnectionStatus(options, {
       status: 'UPDATING',
       pluggy_execution_status: itemDetails?.executionStatus || 'UPDATING',
       pluggy_last_updated_at: itemDetails?.lastUpdatedAt,
       next_auto_sync_at: itemDetails?.nextAutoSyncAt,
     });
-    return {
-      accountsCount: 0,
-      transactionsCount: 0,
-      itemId: resolved,
-      institutionName: instFallback,
-      status: 'UPDATING',
-      pendingFollowUp: true,
-      cooldownBlocked,
-      pluggyLastUpdatedAt: itemDetails?.lastUpdatedAt,
-      nextAutoSyncAt: itemDetails?.nextAutoSyncAt,
-    };
   }
 
   const accRaw = extractPluggyResults(
@@ -214,7 +205,7 @@ export async function syncPluggyItem(
 
   for (const acc of accounts) {
     const pluggyAccountId = String(acc.pluggy_account_id);
-    const baseTxUrl = `https://api.pluggy.ai/v2/transactions?accountId=${encodeURIComponent(pluggyAccountId)}`;
+    const baseTxUrl = `https://api.pluggy.ai/v2/transactions?accountId=${encodeURIComponent(pluggyAccountId)}&pageSize=500`;
     let nextUrl: string | null = createdAtFromIso
       ? `${baseTxUrl}&createdAtFrom=${encodeURIComponent(createdAtFromIso)}`
       : baseTxUrl;
@@ -263,9 +254,9 @@ export async function syncPluggyItem(
     pluggy_item_id: resolved,
     connector_id: itemDetails?.connector?.id ?? 200,
     institution_name: institutionName || 'Meu Pluggy',
-    status: 'UPDATED',
-    pluggy_execution_status: itemDetails?.executionStatus || 'SUCCESS',
-    last_bank_refresh_at: refreshedAt,
+    status: isUpdating ? 'UPDATING' : 'UPDATED',
+    pluggy_execution_status: itemDetails?.executionStatus || (isUpdating ? 'UPDATING' : 'SUCCESS'),
+    last_bank_refresh_at: isUpdating ? undefined : refreshedAt,
     pluggy_last_updated_at: itemDetails?.lastUpdatedAt,
     next_auto_sync_at: itemDetails?.nextAutoSyncAt,
     consent_expires_at: itemDetails?.consentExpiresAt,
@@ -287,7 +278,8 @@ export async function syncPluggyItem(
     transactionsCount: transactions.length,
     itemId: resolved,
     institutionName,
-    status: 'UPDATED',
+    status: isUpdating ? 'UPDATING' : 'UPDATED',
+    pendingFollowUp: isUpdating || undefined,
     cooldownBlocked,
     refreshFailed,
     refreshError,
