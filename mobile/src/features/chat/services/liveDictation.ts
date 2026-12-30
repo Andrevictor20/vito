@@ -350,51 +350,8 @@ export async function startComposerTextDictation(callbacks: {
     };
   }
 
-  // Nativo: prioriza streaming Live em modo transcribe para mostrar palavras em tempo real
-  if (LiveVoiceSession.isSupported()) {
-    const granted = await SafeAudioRecorder.requestPermissions().catch(() => true);
-    if (!granted) {
-      callbacks.onError?.('Permissão de microfone necessária para transcrever ao vivo.');
-      return null;
-    }
-    let finalAcc = '';
-    let interimAcc = '';
-    let closedByUser = false;
-    const session = startChatDictationSession(
-      (txt, isFinal) => {
-        const clean = txt.trim();
-        if (!clean) return;
-        if (isFinal) {
-          finalAcc = finalAcc ? `${finalAcc} ${clean}` : clean;
-          interimAcc = '';
-        } else {
-          interimAcc = clean;
-        }
-        callbacks.onUpdate({ finalText: finalAcc, interimText: interimAcc });
-      },
-      () => {
-        if (closedByUser) return;
-        callbacks.onAutoEnd?.([finalAcc, interimAcc].filter(Boolean).join(' ').trim());
-      },
-      false,
-    );
-    if (session) {
-      return {
-        mode: 'dictation',
-        stopAndCommit: async () => {
-          closedByUser = true;
-          session.close();
-          return { committedText: [finalAcc, interimAcc].filter(Boolean).join(' ').trim() };
-        },
-        cancel: async () => {
-          closedByUser = true;
-          session.close();
-        },
-      };
-    }
-  }
-
-  // Fallback nativo via SafeAudioRecorder (Expo Go / sem módulo duplex)
+  // Nativo: grava áudio real via SafeAudioRecorder para enviar ao backend (Whisper),
+  // mantendo LiveVoiceSession exclusivo do botão de conversa por voz (Modo Live).
   if (!SafeAudioRecorder.isAudioSupported()) {
     callbacks.onError?.('O módulo de gravação de áudio nativo não está disponível neste ambiente.');
     return null;
