@@ -258,19 +258,21 @@ func (r *sqliteFinanceRepo) GetFinancialSummary(ctx context.Context, userID stri
 		), 0.0)
 		FROM finance_transactions t
 		WHERE t.user_id = ? AND t.occurred_at >= ? AND t.occurred_at < ?
-		  AND (t.amount < 0 OR t.transaction_type = 'DEBIT')
+		  AND (t.transaction_type = 'DEBIT' OR (COALESCE(t.transaction_type, '') = '' AND t.amount < 0))
 		  AND COALESCE(t.exclude_from_totals, 0) = 0
+		  AND COALESCE(t.is_internal_transfer, 0) = 0
 	`, userID, startOfMonth, startOfNextMonth).Scan(&summary.MonthExpenses)
 	if err != nil {
 		return nil, err
 	}
 
 	err = r.db.QueryRowContext(ctx, `
-		SELECT COALESCE(SUM(t.amount), 0.0)
+		SELECT COALESCE(SUM(ABS(t.amount)), 0.0)
 		FROM finance_transactions t
 		WHERE t.user_id = ? AND t.occurred_at >= ? AND t.occurred_at < ?
-		  AND (t.amount > 0 OR t.transaction_type = 'CREDIT')
+		  AND (t.transaction_type = 'CREDIT' OR (COALESCE(t.transaction_type, '') = '' AND t.amount > 0))
 		  AND COALESCE(t.exclude_from_totals, 0) = 0
+		  AND COALESCE(t.is_internal_transfer, 0) = 0
 	`, userID, startOfMonth, startOfNextMonth).Scan(&summary.MonthIncome)
 	if err != nil {
 		return nil, err
@@ -302,8 +304,9 @@ func (r *sqliteFinanceRepo) GetFinancialSummary(ctx context.Context, userID stri
 			       MAX(0.0, ABS(t.amount) - COALESCE((SELECT SUM(rl.reimbursed_amount) FROM finance_reimbursement_links rl WHERE rl.expense_tx_id = t.id), 0.0)) AS eff_amt
 			FROM finance_transactions t
 			WHERE t.user_id = ? AND t.occurred_at >= ? AND t.occurred_at < ?
-			  AND (t.amount < 0 OR t.transaction_type = 'DEBIT')
+			  AND (t.transaction_type = 'DEBIT' OR (COALESCE(t.transaction_type, '') = '' AND t.amount < 0))
 			  AND COALESCE(t.exclude_from_totals, 0) = 0
+			  AND COALESCE(t.is_internal_transfer, 0) = 0
 			  AND NOT EXISTS (SELECT 1 FROM finance_transaction_splits sp WHERE sp.transaction_id = t.id)
 			UNION ALL
 			SELECT sp.category AS cat,
@@ -311,8 +314,9 @@ func (r *sqliteFinanceRepo) GetFinancialSummary(ctx context.Context, userID stri
 			FROM finance_transaction_splits sp
 			JOIN finance_transactions t ON t.id = sp.transaction_id
 			WHERE t.user_id = ? AND t.occurred_at >= ? AND t.occurred_at < ?
-			  AND (t.amount < 0 OR t.transaction_type = 'DEBIT')
+			  AND (t.transaction_type = 'DEBIT' OR (COALESCE(t.transaction_type, '') = '' AND t.amount < 0))
 			  AND COALESCE(t.exclude_from_totals, 0) = 0
+			  AND COALESCE(t.is_internal_transfer, 0) = 0
 		)
 		GROUP BY cat
 		ORDER BY cat_total DESC

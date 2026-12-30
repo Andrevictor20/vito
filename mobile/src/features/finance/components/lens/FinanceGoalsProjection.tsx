@@ -24,6 +24,10 @@ interface ProjectionBarProps {
   label: string;
   valueLabel: string;
   targetHeight: number;
+  isNegative: boolean;
+  hasMixedSigns: boolean;
+  posZoneHeight: number;
+  negZoneHeight: number;
   index: number;
   isHighlighted: boolean;
   reduceMotion: boolean;
@@ -36,6 +40,10 @@ const ProjectionBar: React.FC<ProjectionBarProps> = ({
   label,
   valueLabel,
   targetHeight,
+  isNegative,
+  hasMixedSigns,
+  posZoneHeight,
+  negZoneHeight,
   index,
   isHighlighted,
   reduceMotion,
@@ -43,7 +51,7 @@ const ProjectionBar: React.FC<ProjectionBarProps> = ({
   labelColor,
   valColor,
 }) => {
-  const height = useSharedValue(reduceMotion ? targetHeight : 14);
+  const height = useSharedValue(reduceMotion ? targetHeight : 8);
 
   useEffect(() => {
     if (reduceMotion) {
@@ -65,15 +73,42 @@ const ProjectionBar: React.FC<ProjectionBarProps> = ({
       <Text style={[styles.barValue, tabularNumbers, { color: valColor }]} numberOfLines={1}>
         {valueLabel}
       </Text>
-      <View style={styles.barTrack}>
-        <Animated.View
-          style={[
-            styles.barFill,
-            { backgroundColor: barColor },
-            animStyle,
-          ]}
-        />
-      </View>
+      {hasMixedSigns ? (
+        <View style={styles.barTrackMixed}>
+          <View style={[styles.barHalfPos, { height: posZoneHeight }]}>
+            {!isNegative ? (
+              <Animated.View
+                style={[
+                  styles.barFillPos,
+                  { backgroundColor: barColor },
+                  animStyle,
+                ]}
+              />
+            ) : null}
+          </View>
+          <View style={[styles.barHalfNeg, { height: negZoneHeight }]}>
+            {isNegative ? (
+              <Animated.View
+                style={[
+                  styles.barFillNeg,
+                  { backgroundColor: barColor },
+                  animStyle,
+                ]}
+              />
+            ) : null}
+          </View>
+        </View>
+      ) : (
+        <View style={styles.barTrack}>
+          <Animated.View
+            style={[
+              styles.barFill,
+              { backgroundColor: barColor },
+              animStyle,
+            ]}
+          />
+        </View>
+      )}
       <Text
         style={[
           styles.barLabel,
@@ -142,18 +177,44 @@ export const FinanceGoalsProjection: React.FC<FinanceGoalsProjectionProps> = ({
     }));
   }, [curMonth, freeBalance, netGrowthPerMonth]);
 
-  const bars = useMemo(() => {
+  const { bars, hasMixedSigns, posZoneHeight, negZoneHeight } = useMemo(() => {
     const vals = points.map((p) => p.amount);
+    const hasNeg = vals.some((v) => v < 0);
+    const hasPos = vals.some((v) => v > 0);
+    const mixed = hasNeg;
+
+    if (mixed) {
+      const maxPos = Math.max(0, ...vals);
+      const maxNeg = Math.max(0, ...vals.map((v) => (v < 0 ? -v : 0)));
+      const totalSpan = Math.max(1, maxPos + maxNeg);
+      const pZone = hasPos ? Math.max(16, Math.round((maxPos / totalSpan) * MAX_BAR_HEIGHT)) : 0;
+      const nZone = MAX_BAR_HEIGHT - pZone;
+      const mapped = points.map((p) => {
+        const isNegative = p.amount < 0;
+        const zone = isNegative ? nZone : pZone;
+        const denom = isNegative ? Math.max(1, maxNeg) : Math.max(1, maxPos);
+        const ratio = Math.abs(p.amount) / denom;
+        return {
+          ...p,
+          isNegative,
+          targetHeight: p.amount === 0 ? 4 : Math.max(10, Math.round(zone * ratio)),
+        };
+      });
+      return { bars: mapped, hasMixedSigns: true, posZoneHeight: pZone, negZoneHeight: nZone };
+    }
+
     const min = Math.min(...vals);
     const max = Math.max(...vals);
     const range = Math.max(1, max - min);
-    return points.map((p) => {
+    const mapped = points.map((p) => {
       const ratio = (p.amount - min) / range;
       return {
         ...p,
+        isNegative: false,
         targetHeight: Math.round(22 + (MAX_BAR_HEIGHT - 22) * ratio),
       };
     });
+    return { bars: mapped, hasMixedSigns: false, posZoneHeight: MAX_BAR_HEIGHT, negZoneHeight: 0 };
   }, [points]);
 
   const projectedEnd = points[3]?.amount ?? freeBalance;
@@ -182,20 +243,48 @@ export const FinanceGoalsProjection: React.FC<FinanceGoalsProjectionProps> = ({
       </View>
 
       <View style={styles.chartRow}>
-        {bars.map((bar, idx) => (
-          <ProjectionBar
-            key={`${bar.short}-${idx}`}
-            label={bar.short}
-            valueLabel={fmtMoneyInt(bar.amount, isPrivacyHidden)}
-            targetHeight={bar.targetHeight}
-            index={idx}
-            isHighlighted={bar.isHighlighted}
-            reduceMotion={reduceMotion}
-            barColor={bar.isHighlighted ? colors.ink : colors.surfaceContainerHighest}
-            labelColor={bar.isHighlighted ? colors.ink : colors.muted}
-            valColor={bar.isHighlighted ? colors.ink : colors.muted}
+        {hasMixedSigns ? (
+          <View
+            pointerEvents="none"
+            style={[
+              styles.zeroLine,
+              {
+                bottom: 24 + negZoneHeight,
+                backgroundColor: colors.hairline,
+              },
+            ]}
           />
-        ))}
+        ) : null}
+        {bars.map((bar, idx) => {
+          const barColor = bar.isNegative
+            ? colors.red
+            : bar.isHighlighted
+              ? colors.ink
+              : colors.surfaceContainerHighest;
+          const valColor = bar.isNegative
+            ? colors.red
+            : bar.isHighlighted
+              ? colors.ink
+              : colors.muted;
+          return (
+            <ProjectionBar
+              key={`${bar.short}-${idx}`}
+              label={bar.short}
+              valueLabel={fmtMoneyInt(bar.amount, isPrivacyHidden)}
+              targetHeight={bar.targetHeight}
+              isNegative={bar.isNegative}
+              hasMixedSigns={hasMixedSigns}
+              posZoneHeight={posZoneHeight}
+              negZoneHeight={negZoneHeight}
+              index={idx}
+              isHighlighted={bar.isHighlighted}
+              reduceMotion={reduceMotion}
+              barColor={barColor}
+              labelColor={bar.isHighlighted ? colors.ink : colors.muted}
+              valColor={valColor}
+            />
+          );
+        })}
       </View>
 
       <View style={styles.rangeHead}>
@@ -284,12 +373,47 @@ const styles = StyleSheet.create({
     height: MAX_BAR_HEIGHT,
     justifyContent: 'flex-end',
   },
+  barTrackMixed: {
+    width: '100%',
+    maxWidth: 46,
+    height: MAX_BAR_HEIGHT,
+    justifyContent: 'flex-start',
+  },
+  barHalfPos: {
+    width: '100%',
+    justifyContent: 'flex-end',
+  },
+  barHalfNeg: {
+    width: '100%',
+    justifyContent: 'flex-start',
+  },
+  zeroLine: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    height: 1,
+    opacity: 0.7,
+  },
   barFill: {
     width: '100%',
     borderTopLeftRadius: 8,
     borderTopRightRadius: 8,
     borderBottomLeftRadius: 3,
     borderBottomRightRadius: 3,
+  },
+  barFillPos: {
+    width: '100%',
+    borderTopLeftRadius: 8,
+    borderTopRightRadius: 8,
+    borderBottomLeftRadius: 2,
+    borderBottomRightRadius: 2,
+  },
+  barFillNeg: {
+    width: '100%',
+    borderTopLeftRadius: 2,
+    borderTopRightRadius: 2,
+    borderBottomLeftRadius: 8,
+    borderBottomRightRadius: 8,
   },
   barLabel: { fontFamily: 'Inter_600SemiBold', fontSize: 12, marginTop: 7, textTransform: 'lowercase' },
   rangeHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginTop: 8 },

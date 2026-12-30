@@ -186,11 +186,11 @@ export const FinanceLensWeekScrubChart: React.FC<{
     const out: WeekSpendDay[] = new Array(rawDays.length);
     let running = freeBalance;
     for (let i = rawDays.length - 1; i >= 0; i -= 1) {
-      out[i] = { ...rawDays[i], endBalance: running };
+      out[i] = { ...rawDays[i], endBalance: isFallback ? 0 : running };
       running += rawDays[i].amount;
     }
     return out;
-  }, [rawDays, freeBalance]);
+  }, [rawDays, freeBalance, isFallback]);
   const barCount = Math.max(1, days.length);
   const [selectedIdx, setSelectedIdx] = useState(-1);
   const [barWidth, setBarWidth] = useState(0);
@@ -303,7 +303,7 @@ export const FinanceLensWeekScrubChart: React.FC<{
         >
           {days.map((day, idx) => {
             const targetHeight =
-              day.amount > 0 ? Math.max(8, Math.round((day.amount / maxAmount) * 56)) : 4;
+              day.amount > 0 ? Math.max(10, Math.round((day.amount / maxAmount) * 56)) : 3;
             const active = selectedIdx === idx;
             const dimmed = selectedIdx >= 0 && !active;
             const barColor = active
@@ -324,17 +324,25 @@ export const FinanceLensWeekScrubChart: React.FC<{
         </View>
       </GestureDetector>
       <View style={styles.daysRow}>
-        {days.map((day, idx) => (
-          <Text
-            key={`${day.dateKey}_label`}
-            style={[
-              styles.dayLabel,
-              { color: selectedIdx === idx ? colors.ink : colors.muted },
-            ]}
-          >
-            {day.short}
-          </Text>
-        ))}
+        {days.map((day, idx) => {
+          const [, mm, dd] = day.dateKey.split('-');
+          const dateTag = isFallback && dd && mm ? `${dd}/${mm}` : null;
+          return (
+            <View key={`${day.dateKey}_label`} style={styles.dayLabelCol}>
+              <Text
+                style={[
+                  styles.dayLabel,
+                  { color: selectedIdx === idx ? colors.ink : colors.muted },
+                ]}
+              >
+                {day.short}
+              </Text>
+              {dateTag ? (
+                <Text style={[styles.dayDateTag, { color: colors.muted }]}>{dateTag}</Text>
+              ) : null}
+            </View>
+          );
+        })}
       </View>
       <Text style={[styles.scrubHint, { color: colors.muted }]}>
         Arraste sobre as barras para ver o dia
@@ -359,7 +367,9 @@ const styles = StyleSheet.create({
   barSlot: { flex: 1, height: 68, justifyContent: 'flex-end' },
   bar: { width: '100%', borderTopLeftRadius: 6, borderTopRightRadius: 6 },
   daysRow: { flexDirection: 'row', gap: 7, marginTop: 8 },
-  dayLabel: { flex: 1, textAlign: 'center', fontFamily: 'Inter_600SemiBold', fontSize: 12, fontWeight: '600' },
+  dayLabelCol: { flex: 1, alignItems: 'center' },
+  dayLabel: { textAlign: 'center', fontFamily: 'Inter_600SemiBold', fontSize: 12, fontWeight: '600' },
+  dayDateTag: { textAlign: 'center', fontFamily: 'Inter_400Regular', fontSize: 10, marginTop: 1 },
   scrubHint: { fontFamily: 'Inter_500Medium', fontSize: 12, marginTop: 8, fontWeight: '500' },
   fallbackNote: { fontFamily: 'Inter_400Regular', fontSize: 11.5, marginTop: -4, marginBottom: 8 },
 });

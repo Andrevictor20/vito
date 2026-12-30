@@ -420,7 +420,7 @@ func Run() {
 
 	srv := server.New(server.Config{
 		AuthHandler:            authHandler,
-		AvatarHandler:          handler.NewAvatarHandler(dbPair.DB),
+		AvatarHandler:          handler.NewAvatarHandler(dbPair.Write),
 		GoogleAuthHandler:      googleAuthHandler,
 		CalHandler:             calHandler,
 		TodoHandler:            todoHandler,
