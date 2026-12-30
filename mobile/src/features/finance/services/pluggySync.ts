@@ -205,7 +205,7 @@ export async function syncPluggyItem(
 
   for (const acc of accounts) {
     const pluggyAccountId = String(acc.pluggy_account_id);
-    const baseTxUrl = `https://api.pluggy.ai/v2/transactions?accountId=${encodeURIComponent(pluggyAccountId)}&pageSize=500`;
+    const baseTxUrl = `https://api.pluggy.ai/v2/transactions?accountId=${encodeURIComponent(pluggyAccountId)}`;
     let nextUrl: string | null = createdAtFromIso
       ? `${baseTxUrl}&createdAtFrom=${encodeURIComponent(createdAtFromIso)}`
       : baseTxUrl;
