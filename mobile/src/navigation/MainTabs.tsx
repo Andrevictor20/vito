@@ -234,8 +234,21 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
   }, []);
 
   useEffect(() => {
-    return tabNavigationBus.subscribe((tab) => {
+    const applyTarget = (tab: MainTabType, target?: { subTab?: 'day' | 'tasks' | 'booking'; chatMode?: 'voice' | 'text' }) => {
+      if (target?.subTab) {
+        setPlanosSubTab(target.subTab);
+      }
       handleSelectTab(tab);
+      if (target?.chatMode === 'voice') {
+        DeviceEventEmitter.emit('vito:open-voice');
+      }
+    };
+    const pending = tabNavigationBus.consumePendingAction();
+    if (pending?.tab) {
+      applyTarget(pending.tab, pending);
+    }
+    return tabNavigationBus.subscribe((tab, target) => {
+      applyTarget(tab, target);
     });
   }, [handleSelectTab]);
 
@@ -253,11 +266,13 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
   useRadarPushSync(handleSelectTab);
 
   const targetScreen = route?.params?.screen;
+  const lastAppliedRouteScreenRef = useRef<MainTabType | undefined>(undefined);
   useEffect(() => {
-    if (targetScreen && targetScreen !== activeTab) {
+    if (targetScreen && targetScreen !== lastAppliedRouteScreenRef.current) {
+      lastAppliedRouteScreenRef.current = targetScreen;
       handleSelectTab(targetScreen);
     }
-  }, [targetScreen, activeTab, handleSelectTab]);
+  }, [targetScreen, handleSelectTab]);
 
   useEffect(() => {
     return pagerSwipeLockBus.subscribe((locked) => setIsSwipeLocked(locked));
@@ -353,59 +368,28 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
         progressSV={pagerProgress}
       >
         <View key="0" style={[styles.pageWrapper, { width: containerWidth }]} collapsable={false}>
-          <ErrorBoundary
-            fallbackTitle="Algo deu errado nesta aba"
-            fallbackMessage="Você pode tentar recarregar apenas esta aba ou continuar usando as outras normalmente."
-          >
-            <ChatTabScreen
-              chatRef={chatRef}
-              onKeyboardStateChange={setKeyboardOpen}
-              unreadNotificationsCount={unreadNotificationsCount}
-              profileInitials={profileInitials}
-              onOpenNotifications={handleOpenNotifications}
-              onOpenProfile={handleOpenProfile}
-            />
+          <ErrorBoundary fallbackTitle="Algo deu errado nesta aba" fallbackMessage="Você pode tentar recarregar apenas esta aba ou continuar usando as outras normalmente.">
+            <ChatTabScreen chatRef={chatRef} onKeyboardStateChange={setKeyboardOpen} unreadNotificationsCount={unreadNotificationsCount} profileInitials={profileInitials} onOpenNotifications={handleOpenNotifications} onOpenProfile={handleOpenProfile} />
           </ErrorBoundary>
         </View>
-
         <View key="1" style={[styles.pageWrapper, { width: containerWidth }]} collapsable={false}>
-          <ErrorBoundary
-            fallbackTitle="Algo deu errado nesta aba"
-            fallbackMessage="Você pode tentar recarregar apenas esta aba ou continuar usando as outras normalmente."
-          >
+          <ErrorBoundary fallbackTitle="Algo deu errado nesta aba" fallbackMessage="Você pode tentar recarregar apenas esta aba ou continuar usando as outras normalmente.">
             <PlansTabScreen />
           </ErrorBoundary>
         </View>
-
         <View key="2" style={[styles.pageWrapper, { width: containerWidth }]} collapsable={false}>
-          <ErrorBoundary
-            fallbackTitle="Algo deu errado nesta aba"
-            fallbackMessage="Você pode tentar recarregar apenas esta aba ou continuar usando as outras normalmente."
-          >
+          <ErrorBoundary fallbackTitle="Algo deu errado nesta aba" fallbackMessage="Você pode tentar recarregar apenas esta aba ou continuar usando as outras normalmente.">
             <BotsTabScreen onSubViewChange={setInTriggersSubView} />
           </ErrorBoundary>
         </View>
-
         <View key="3" style={[styles.pageWrapper, { width: containerWidth }]} collapsable={false}>
-          <ErrorBoundary
-            fallbackTitle="Algo deu errado nesta aba"
-            fallbackMessage="Você pode tentar recarregar apenas esta aba ou continuar usando as outras normalmente."
-          >
+          <ErrorBoundary fallbackTitle="Algo deu errado nesta aba" fallbackMessage="Você pode tentar recarregar apenas esta aba ou continuar usando as outras normalmente.">
             <FinanceLensScreen />
           </ErrorBoundary>
         </View>
-
         <View key="4" style={[styles.pageWrapper, { width: containerWidth }]} collapsable={false}>
-          <ErrorBoundary
-            fallbackTitle="Algo deu errado nesta aba"
-            fallbackMessage="Você pode tentar recarregar apenas esta aba ou continuar usando as outras normalmente."
-          >
-            <ProfileScreen
-              refreshing={home.refreshing}
-              onRefresh={home.onRefresh}
-              onDataChanged={home.loadData}
-              showBackHeader={false}
-            />
+          <ErrorBoundary fallbackTitle="Algo deu errado nesta aba" fallbackMessage="Você pode tentar recarregar apenas esta aba ou continuar usando as outras normalmente.">
+            <ProfileScreen refreshing={home.refreshing} onRefresh={home.onRefresh} onDataChanged={home.loadData} showBackHeader={false} />
           </ErrorBoundary>
         </View>
       </AdaptivePager>

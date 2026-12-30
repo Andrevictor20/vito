@@ -120,7 +120,7 @@ func TestTriggerWorker_AttentionBudget_DeferDedupAndCriticalBypass(t *testing.T)
 	if _, err := worker.CheckAndEvaluateTriggers(now.Add(1 * time.Minute)); err != nil {
 		t.Fatalf("erro ao avaliar critical_alarm: %v", err)
 	}
-	if got := push.snapshot(); len(got) != 1 || got[0] != "Radar: Servidor Produção Offline" {
+	if got := push.snapshot(); len(got) != 1 || got[0] != "Rotina: Servidor Produção Offline" {
 		t.Fatalf("esperava bypass imediato para critical_alarm, obteve %v", got)
 	}
 
@@ -131,7 +131,7 @@ func TestTriggerWorker_AttentionBudget_DeferDedupAndCriticalBypass(t *testing.T)
 		SourceWorker: "bot_runner",
 		Category:     "financas",
 		Urgency:      "normal",
-		Title:        "Radar: Cotação Dólar Comercial",
+		Title:        "Rotina: Cotação Dólar Comercial",
 		Body:         "Dólar atingiu R$ 5,85 hoje",
 		Now:          afterMtg,
 	})

@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "vito": {
+      "url": "https://vito.rasppi.cloud/mcp"
+    }
+  }
+}

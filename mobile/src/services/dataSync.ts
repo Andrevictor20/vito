@@ -149,10 +149,56 @@ class ChatPromptBus {
 export const chatPromptBus = new ChatPromptBus();
 
 // Barramento de navegação lateral direta de abas (§Instagram/TikTok swipe).
-type TabNavigationCallback = (tab: MainTabType) => void;
+export interface DeepLinkTarget {
+  tab?: MainTabType;
+  subTab?: 'day' | 'tasks' | 'booking';
+  chatMode?: 'voice' | 'text';
+}
+
+export function resolveDeepLinkTarget(url: string): DeepLinkTarget | null {
+  if (!url || typeof url !== 'string') return null;
+  const trimmed = url.trim();
+  const schemeMatch = trimmed.match(/^vito:\/\/([^?#]+)(\?[^#]*)?/i);
+  if (!schemeMatch) return null;
+  const host = schemeMatch[1].replace(/\/+$/, '').toLowerCase();
+  const query = schemeMatch[2] || '';
+  const modeMatch = query.match(/[?&]mode=(voice|text)\b/i);
+  const chatMode = modeMatch ? (modeMatch[1].toLowerCase() as 'voice' | 'text') : undefined;
+
+  switch (host) {
+    case 'home':
+      return { tab: 'chat' };
+    case 'calendar':
+    case 'agenda':
+    case 'plans':
+      return { tab: 'calendar', subTab: 'day' };
+    case 'tasks':
+    case 'tarefas':
+      return { tab: 'tasks', subTab: 'tasks' };
+    case 'booking':
+      return { tab: 'booking', subTab: 'booking' };
+    case 'finance':
+    case 'financas':
+      return { tab: 'finance' };
+    case 'routines':
+    case 'rotinas':
+    case 'radares':
+      return { tab: 'triggers' };
+    case 'chat':
+      return { tab: 'chat', chatMode };
+    case 'profile':
+    case 'perfil':
+      return { tab: 'profile' };
+    default:
+      return null;
+  }
+}
+
+type TabNavigationCallback = (tab: MainTabType, target?: DeepLinkTarget) => void;
 
 export class TabNavigationBus {
   private listeners = new Set<TabNavigationCallback>();
+  private pendingNavigation: DeepLinkTarget | null = null;
 
   subscribe(cb: TabNavigationCallback): () => void {
     this.listeners.add(cb);
@@ -161,14 +207,31 @@ export class TabNavigationBus {
     };
   }
 
-  notify(tab: MainTabType): void {
+  notify(tab: MainTabType, target?: DeepLinkTarget): void {
+    if (this.listeners.size === 0) {
+      this.pendingNavigation = { ...target, tab };
+      return;
+    }
     this.listeners.forEach((cb) => {
       try {
-        cb(tab);
+        cb(tab, target);
       } catch (err) {
         console.warn('[tabNavigationBus] Erro no listener:', err);
       }
     });
+  }
+
+  navigateFromUrl(url: string): boolean {
+    const target = resolveDeepLinkTarget(url);
+    if (!target || !target.tab) return false;
+    this.notify(target.tab, target);
+    return true;
+  }
+
+  consumePendingAction(): DeepLinkTarget | null {
+    const pending = this.pendingNavigation;
+    this.pendingNavigation = null;
+    return pending;
   }
 }
 

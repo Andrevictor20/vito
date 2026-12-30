@@ -276,3 +276,41 @@ func NormalizeIssuerShortName(raw string) string {
 		return CleanMerchantNamePTBR(s)
 	}
 }
+
+var categoryPTBRMap = map[string]string{
+	"transfers":       "Transferências",
+	"transfer":        "Transferência",
+	"food":            "Alimentação",
+	"food & drink":    "Alimentação",
+	"groceries":       "Mercado",
+	"transport":       "Transporte",
+	"transportation":  "Transporte",
+	"housing":         "Moradia",
+	"health":          "Saúde",
+	"healthcare":      "Saúde",
+	"subscriptions":   "Assinaturas",
+	"entertainment":   "Lazer",
+	"shopping":        "Compras",
+	"education":       "Educação",
+	"other":           "Outros",
+	"others":          "Outros",
+	"salary":          "Salário",
+	"investments":     "Investimentos",
+	"taxes":           "Impostos",
+	"utilities":       "Contas",
+	"bills":           "Contas",
+	"services":        "Serviços",
+	"travel":          "Viagem",
+}
+
+// TranslateCategoryPTBR traduz nomes de categorias em inglês (ex: Pluggy) para PT-BR.
+func TranslateCategoryPTBR(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "Outros"
+	}
+	if mapped, ok := categoryPTBRMap[strings.ToLower(trimmed)]; ok {
+		return mapped
+	}
+	return trimmed
+}

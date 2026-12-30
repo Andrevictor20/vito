@@ -1,5 +1,6 @@
-import React, { forwardRef, useImperativeHandle, useRef, useState } from 'react';
+import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import {
+  DeviceEventEmitter,
   FlatList,
   KeyboardAvoidingView,
   Modal,
@@ -157,6 +158,13 @@ export const ChatScreen = forwardRef<ChatScreenRef, ChatScreenProps>(
       flatListRef,
       inputRef,
     });
+
+    useEffect(() => {
+      const sub = DeviceEventEmitter.addListener('vito:open-voice', () => {
+        setIsVoiceModeActive(true);
+      });
+      return () => sub.remove();
+    }, []);
 
     const welcomeGreeting = React.useMemo(
       () => pickWelcomeGreeting(firstName, new Date().getHours()),

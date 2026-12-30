@@ -91,14 +91,18 @@ export const NotificationsScreen: React.FC<{ onBack?: () => void }> = ({ onBack 
 
   const handleMarkAllRead = async () => {
     hapticFeedback.selection();
+    const prevItems = items;
     setItems((prev) => prev.map((x) => ({ ...x, is_unread: false })));
     notificationsInboxStore.setUnreadCount(0);
     try {
       await api.inbox.markAllRead();
+      dataSync.notify('refresh_notifications');
+      showToast('Alertas marcados como lidos');
     } catch {
-      // Estado local atualizado
+      setItems(prevItems);
+      notificationsInboxStore.setUnreadCount(countUnreadNotifications(prevItems));
+      Alert.alert('Erro', 'Não foi possível marcar as notificações como lidas.');
     }
-    showToast('Alertas marcados como lidos');
   };
 
   const handleAction = async (item: InboxNotification, act: InboxNotificationAction) => {

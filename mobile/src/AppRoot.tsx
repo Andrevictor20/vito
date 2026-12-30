@@ -13,6 +13,7 @@ import { navigationRef } from './navigation/navigationRef';
 import { tokens } from './theme/tokens';
 import { api, DEFAULT_SERVER_URL, CLOUDFLARE_SERVER_URL, PI_SERVER_URL, isCloudServer } from './services/api';
 import { isGoogleOAuthCallbackUrl } from './services/googleOAuthCallback';
+import { tabNavigationBus } from './services/dataSync';
 import { notificationService } from './features/notifications/services/notificationService';
 import { UpdateBanner } from './components/common/UpdateBanner';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
@@ -44,11 +45,14 @@ const linking: LinkingOptions<RootStackParamList> = {
   prefixes: ['vito://', 'https://vito.rasppi.cloud'],
   async getInitialURL() {
     const url = await Linking.getInitialURL();
-    return isGoogleOAuthCallbackUrl(url) ? null : url;
+    if (!url || isGoogleOAuthCallbackUrl(url)) return null;
+    tabNavigationBus.navigateFromUrl(url);
+    return url;
   },
   subscribe(listener) {
     const sub = Linking.addEventListener('url', ({ url }) => {
       if (!isGoogleOAuthCallbackUrl(url)) {
+        tabNavigationBus.navigateFromUrl(url);
         listener(url);
       }
     });
@@ -60,12 +64,12 @@ const linking: LinkingOptions<RootStackParamList> = {
       main: {
         screens: {
           chat: 'chat',
-          calendar: 'agenda',
-          tasks: 'tarefas',
-          finance: 'financas',
-          triggers: 'radares',
+          calendar: 'calendar',
+          tasks: 'tasks',
+          finance: 'finance',
+          triggers: 'routines',
           booking: 'booking',
-          profile: 'perfil',
+          profile: 'profile',
         },
       },
     },

@@ -166,7 +166,6 @@ func Run() {
 	briefingHandler := handler.NewBriefingHandler(briefingRepo)
 	aiSettingsHandler := handler.NewAISettingsHandler(aiSettingsRepo)
 	pendingHandler := tasks.NewPendingHandler(pendingSvc)
-
 	cfShortener := service.NewCloudflareShortenerService(cfg.CloudflareShortenerURL, cfg.CloudflareShortenerToken)
 	shortIoShortener := service.NewShortIoShortenerService(cfg.ShortIoAPIKey, cfg.ShortIoDomain, cfg.PublicBaseURL)
 	linkShortener := service.NewChainedLinkShortener(cfShortener, shortIoShortener)
@@ -421,6 +420,7 @@ func Run() {
 
 	srv := server.New(server.Config{
 		AuthHandler:            authHandler,
+		AvatarHandler:          handler.NewAvatarHandler(dbPair.DB),
 		GoogleAuthHandler:      googleAuthHandler,
 		CalHandler:             calHandler,
 		TodoHandler:            todoHandler,

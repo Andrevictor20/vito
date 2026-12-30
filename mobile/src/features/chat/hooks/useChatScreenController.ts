@@ -73,6 +73,7 @@ export function useChatScreenController({
   const keyboardOpenRef = useRef(false);
   const keyboardHeightRef = useRef(0);
   const voiceCaptureRef = useRef<LiveDictationHandle | null>(null);
+  const stoppingVoiceRef = useRef(false);
 
   useEffect(() => {
     return pagerSwipeLockBus.subscribe((locked) => {
@@ -226,22 +227,26 @@ export function useChatScreenController({
   };
 
   const handleToggleRecording = async () => {
-    if (loading) return;
+    if (loading || stoppingVoiceRef.current) return;
     if (!isRecording && !voiceCaptureRef.current) {
       await startCapture();
       return;
     }
     const active = voiceCaptureRef.current;
     voiceCaptureRef.current = null;
-    setIsRecording(false);
+    stoppingVoiceRef.current = true;
     resetLiveTranscript();
-    if (!active) return;
-
-    const result = await active.stopAndCommit();
-    if (result.committedText) {
-      commitTextAndFocus(result.committedText);
-    } else if (result.audioUri) {
-      await sendAudio(result.audioUri);
+    try {
+      if (!active) return;
+      const result = await active.stopAndCommit();
+      if (result.audioUri) {
+        await sendAudio(result.audioUri);
+      } else if (result.committedText) {
+        commitTextAndFocus(result.committedText);
+      }
+    } finally {
+      setIsRecording(false);
+      stoppingVoiceRef.current = false;
     }
   };
 

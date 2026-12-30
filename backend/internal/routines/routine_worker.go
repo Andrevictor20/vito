@@ -361,7 +361,7 @@ func (w *RoutineWorker) CheckAndEvaluateTriggers(now time.Time) (int, error) {
 		// Falhas de avaliação geram log + badge, mas nunca push (anti-spam).
 		// Urgência alta (Fase 2) usa o canal urgente com som.
 		if evalErr == nil && w.notifSvc != nil && t.UserID != "" {
-			pushTitle := fmt.Sprintf("Radar: %s", t.Title)
+			pushTitle := fmt.Sprintf("Rotina: %s", t.Title)
 			urgency := "normal"
 			priority := "default"
 			if sig.urgent {

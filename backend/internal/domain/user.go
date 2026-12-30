@@ -18,6 +18,7 @@ type User struct {
 	Name         string    `json:"name"`
 	Email        string    `json:"email"`
 	Phone        *string   `json:"phone,omitempty"`
+	AvatarURL    string    `json:"avatar_url,omitempty"`
 	PasswordHash string    `json:"-"`
 	TokenVersion int       `json:"token_version"`
 	CreatedAt    time.Time `json:"created_at"`

@@ -324,8 +324,17 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         name={name}
         email={email}
         phone={userPhone}
+        avatarUrl={effectiveAvatarUrl}
         onClose={() => setProfileEditVisible(false)}
         onEditPhone={() => setPhoneVisible(true)}
+        onSelectAvatar={(uri) => {
+          setAvatarOverride({ customUri: uri, hideGoogle: false });
+          void saveCustomAvatar(uri);
+        }}
+        onRemoveAvatar={() => {
+          setAvatarOverride({ customUri: null, hideGoogle: true });
+          void clearCustomAvatar();
+        }}
       />
       <PhoneEditModal
         visible={phoneVisible}

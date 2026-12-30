@@ -4,6 +4,8 @@ import { fileUriToBase64 } from '../../../services/api/fileUtils';
 import { AssistantChatOptions } from '../../../services/api/types';
 import type { AssistantChatResponse } from '../../../types';
 
+import { resolveRecordedAudioMeta } from './liveDictation';
+
 function normalizeFileUri(uri: string): string {
   return Platform.OS === 'android' && !uri.startsWith('file://') && !uri.startsWith('content://')
     ? `file://${uri}`
@@ -18,16 +20,10 @@ export async function uploadAssistantAudio(
   tz: string,
   currentLocalTime: string
 ): Promise<AssistantChatResponse> {
-  const lowerName = `${filename || ''} ${audioUri || ''}`.toLowerCase();
-  const resolvedMime = lowerName.includes('.wav')
-    ? 'audio/wav'
-    : lowerName.includes('.mp3')
-      ? 'audio/mpeg'
-      : 'audio/m4a';
-  const resolvedFilename =
-    resolvedMime === 'audio/wav' && !filename.toLowerCase().endsWith('.wav')
-      ? 'audio.wav'
-      : filename || 'audio.m4a';
+  const { mime: resolvedMime, filename: resolvedFilename } = resolveRecordedAudioMeta(
+    audioUri,
+    filename
+  );
 
   if (!client.getToken()) {
     await client.init().catch(() => {});
@@ -61,11 +57,16 @@ export async function uploadAssistantAudio(
   }
 
   const formData = new FormData();
-  formData.append('audio', {
-    uri: normalizeFileUri(audioUri),
-    name: resolvedFilename,
-    type: resolvedMime,
-  } as unknown as Blob);
+  if (Platform.OS === 'web' && (audioUri.startsWith('data:') || audioUri.startsWith('blob:'))) {
+    const audioBlob = await fetch(audioUri).then((r) => r.blob());
+    formData.append('audio', audioBlob, resolvedFilename);
+  } else {
+    formData.append('audio', {
+      uri: normalizeFileUri(audioUri),
+      name: resolvedFilename,
+      type: resolvedMime,
+    } as unknown as Blob);
+  }
   if (opts.thread_id) {
     formData.append('thread_id', opts.thread_id);
   }

@@ -41,6 +41,11 @@ export interface BotActivityTabProps {
   runningNow: boolean;
   onRunNow: () => void;
   onOpenChat: () => void;
+  onResolvePending?: (
+    botId: string,
+    pending: NonNullable<Bot['pending']>[number],
+    decision: 'allow_once' | 'deny' | 'always_allow',
+  ) => void | Promise<void>;
   externalRuns?: RoutineRun[];
 }
 
@@ -55,6 +60,7 @@ export const BotActivityTab: React.FC<BotActivityTabProps> = ({
   runningNow,
   onRunNow,
   onOpenChat,
+  onResolvePending,
   externalRuns,
 }) => {
   const { colors } = useTheme();
@@ -229,9 +235,51 @@ export const BotActivityTab: React.FC<BotActivityTabProps> = ({
                       </Text>
                     )}
                     {(run.pending ?? []).length > 0 && (
-                      <Text style={[styles.runList, { color: colors.orange }]}>
-                        Aguardando: {(run.pending ?? []).join('; ')}
-                      </Text>
+                      <View style={{ gap: 8 }}>
+                        <Text style={[styles.runList, { color: colors.orange }]}>
+                          Aguardando: {(run.pending ?? []).join('; ')}
+                        </Text>
+                        {onResolvePending && (bot.pending ?? []).length > 0 && (
+                          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                            <TouchableOpacity
+                              activeOpacity={0.85}
+                              onPress={() => onResolvePending(bot.id, bot.pending![0], 'allow_once')}
+                              style={{
+                                paddingHorizontal: 12,
+                                paddingVertical: 7,
+                                borderRadius: 999,
+                                backgroundColor: colors.acc,
+                              }}
+                            >
+                              <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>Aprovar</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              activeOpacity={0.85}
+                              onPress={() => onResolvePending(bot.id, bot.pending![0], 'deny')}
+                              style={{
+                                paddingHorizontal: 12,
+                                paddingVertical: 7,
+                                borderRadius: 999,
+                                backgroundColor: withHexAlpha(colors.red, 0.14),
+                              }}
+                            >
+                              <Text style={{ color: colors.red, fontSize: 12, fontWeight: '700' }}>Recusar</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              activeOpacity={0.85}
+                              onPress={() => onResolvePending(bot.id, bot.pending![0], 'always_allow')}
+                              style={{
+                                paddingHorizontal: 12,
+                                paddingVertical: 7,
+                                borderRadius: 999,
+                                backgroundColor: withHexAlpha(colors.ink, 0.08),
+                              }}
+                            >
+                              <Text style={{ color: colors.ink, fontSize: 12, fontWeight: '700' }}>Sempre permitir</Text>
+                            </TouchableOpacity>
+                          </View>
+                        )}
+                      </View>
                     )}
                     {(run.cant ?? []).length > 0 && (
                       <Text style={[styles.runList, { color: colors.red }]}>

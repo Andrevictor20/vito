@@ -65,6 +65,7 @@ export const BotDetailView: React.FC<BotDetailViewProps> = ({
   onBack,
   onToggle,
   onUpdateBot,
+  onResolvePending,
   onDeleteBot,
   onRunNow,
   onTalkWithVito,
@@ -196,6 +197,7 @@ export const BotDetailView: React.FC<BotDetailViewProps> = ({
           runningNow={runningNow}
           onRunNow={handleRunNow}
           onOpenChat={() => setShowAdjustSheet(true)}
+          onResolvePending={onResolvePending}
         />
       ) : (
         <BotConfigTab

@@ -15,6 +15,7 @@ import { useReduceMotion } from '../../../theme/useReduceMotion';
 import { tabularNumbers, tokens } from '../../../theme/tokens';
 
 export interface ChatInlineVoiceBarProps {
+  mode?: 'audio' | 'dictation';
   liveFinalText?: string;
   liveInterimText?: string;
   onCancel: () => void;
@@ -77,6 +78,7 @@ function formatTimer(seconds: number): string {
  * transcrição ao vivo com cursor + ponto pulsante + ondas animadas + timer + Cancelar/Pronto.
  */
 export const ChatInlineVoiceBar: React.FC<ChatInlineVoiceBarProps> = ({
+  mode = 'audio',
   liveFinalText = '',
   liveInterimText = '',
   onCancel,
@@ -145,7 +147,7 @@ export const ChatInlineVoiceBar: React.FC<ChatInlineVoiceBarProps> = ({
               {trimmedInterim}
             </Text>
           ) : null}
-          {!hasAnyWords ? 'Ouvindo você...' : null}
+          {!hasAnyWords ? (mode === 'audio' ? 'Gravando áudio...' : 'Ouvindo você...') : null}
           {' '}
         </Text>
         <Animated.View style={[styles.cursor, { backgroundColor: colors.muted }, cursorAnimStyle]} />
@@ -189,7 +191,9 @@ export const ChatInlineVoiceBar: React.FC<ChatInlineVoiceBarProps> = ({
           accessibilityLabel="Concluir gravação de voz"
           style={[styles.doneBtn, { backgroundColor: colors.ink }]}
         >
-          <Text style={[styles.doneText, { color: colors.onPrimary }]}>Pronto</Text>
+          <Text style={[styles.doneText, { color: colors.onPrimary }]}>
+            {mode === 'audio' ? 'Enviar' : 'Pronto'}
+          </Text>
         </TouchableOpacity>
       </View>
     </View>

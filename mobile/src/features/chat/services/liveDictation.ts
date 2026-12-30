@@ -59,11 +59,216 @@ export function isLiveDictationSupported(): boolean {
   return LiveVoiceSession.isSupported();
 }
 
+export function resolveRecordedAudioMeta(
+  audioUri: string,
+  fallbackName?: string
+): { mime: string; filename: string } {
+  const lowerUri = (audioUri || '').toLowerCase();
+  const lowerName = (fallbackName || '').toLowerCase();
+  const combined = `${lowerName} ${lowerUri}`;
+
+  if (lowerUri.startsWith('data:audio/webm') || combined.includes('.webm')) {
+    return {
+      mime: 'audio/webm',
+      filename: lowerName.endsWith('.webm') && fallbackName ? fallbackName : 'audio.webm',
+    };
+  }
+  if (lowerUri.startsWith('data:audio/wav') || combined.includes('.wav')) {
+    return {
+      mime: 'audio/wav',
+      filename: lowerName.endsWith('.wav') && fallbackName ? fallbackName : 'audio.wav',
+    };
+  }
+  if (lowerUri.startsWith('data:audio/mpeg') || combined.includes('.mp3')) {
+    return {
+      mime: 'audio/mpeg',
+      filename: lowerName.endsWith('.mp3') && fallbackName ? fallbackName : 'audio.mp3',
+    };
+  }
+  if (lowerUri.startsWith('data:audio/m4a') || combined.includes('.m4a')) {
+    return {
+      mime: 'audio/m4a',
+      filename: lowerName.endsWith('.m4a') && fallbackName ? fallbackName : 'audio.m4a',
+    };
+  }
+  return {
+    mime: 'audio/m4a',
+    filename: fallbackName || 'audio.m4a',
+  };
+}
+
+function blobToDataUrl(blob: Blob): Promise<string> {
+  if (typeof FileReader !== 'undefined') {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        if (typeof reader.result === 'string') {
+          resolve(reader.result);
+        } else {
+          reject(new Error('Falha ao ler áudio gravado.'));
+        }
+      };
+      reader.onerror = () => reject(new Error('Falha ao converter áudio gravado.'));
+      reader.readAsDataURL(blob);
+    });
+  }
+  return blob.arrayBuffer().then((buf) => {
+    const bytes = new Uint8Array(buf);
+    let binary = '';
+    for (let i = 0; i < bytes.byteLength; i += 1) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    const base64 = typeof btoa === 'function' ? btoa(binary) : '';
+    const mime = blob.type || 'audio/webm';
+    return `data:${mime};base64,${base64}`;
+  });
+}
+
+function stopMediaStreamTracks(stream: MediaStream | null): void {
+  if (!stream) return;
+  try {
+    stream.getTracks().forEach((t) => t.stop());
+  } catch {
+    // ignore
+  }
+}
+
 /**
- * Inicia ditado ao vivo no compositor (Web Speech API na Web; LiveVoiceSession no Android/iOS;
- * fallback para SafeAudioRecorder quando apenas gravação de arquivo estiver disponível).
+ * Grava áudio real no compositor (MediaRecorder na Web; SafeAudioRecorder no Android/iOS).
  */
 export async function startComposerVoiceCapture(callbacks: {
+  onUpdate: (u: LiveDictationUpdate) => void;
+  onError?: (reason: string) => void;
+  onAutoEnd?: (committedText: string) => void;
+}): Promise<LiveDictationHandle | null> {
+  if (Platform.OS === 'web') {
+    const nav = typeof navigator !== 'undefined' ? navigator : undefined;
+    if (!nav?.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      callbacks.onError?.('Seu navegador não suporta gravação de áudio nesta página.');
+      return null;
+    }
+
+    let stream: MediaStream;
+    try {
+      stream = await nav.mediaDevices.getUserMedia({ audio: true });
+    } catch {
+      callbacks.onError?.('Permita o acesso ao microfone no navegador para gravar áudio.');
+      return null;
+    }
+
+    const mimeType =
+      typeof MediaRecorder.isTypeSupported === 'function' &&
+      MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+        ? 'audio/webm;codecs=opus'
+        : 'audio/webm';
+
+    let recorder: MediaRecorder;
+    try {
+      recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+    } catch {
+      try {
+        recorder = new MediaRecorder(stream);
+      } catch {
+        stopMediaStreamTracks(stream);
+        callbacks.onError?.('Não foi possível iniciar o gravador de áudio no navegador.');
+        return null;
+      }
+    }
+
+    const chunks: BlobPart[] = [];
+    let stopped = false;
+
+    recorder.ondataavailable = (ev: BlobEvent) => {
+      if (ev.data && ev.data.size > 0) {
+        chunks.push(ev.data);
+      }
+    };
+
+    try {
+      recorder.start(250);
+    } catch {
+      stopMediaStreamTracks(stream);
+      callbacks.onError?.('Não foi possível iniciar a gravação de áudio no navegador.');
+      return null;
+    }
+
+    return {
+      mode: 'audio',
+      stopAndCommit: async () => {
+        if (stopped) return {};
+        stopped = true;
+        try {
+          if (recorder.state !== 'inactive') {
+            await new Promise<void>((resolve) => {
+              recorder.onstop = () => resolve();
+              try {
+                recorder.requestData();
+              } catch {
+                // ignore
+              }
+              recorder.stop();
+            });
+          }
+          const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+          if (blob.size === 0) {
+            return {};
+          }
+          const dataUrl = await blobToDataUrl(blob);
+          return { audioUri: dataUrl };
+        } finally {
+          stopMediaStreamTracks(stream);
+        }
+      },
+      cancel: async () => {
+        stopped = true;
+        try {
+          if (recorder.state !== 'inactive') {
+            recorder.stop();
+          }
+        } catch {
+          // ignore
+        } finally {
+          stopMediaStreamTracks(stream);
+        }
+      },
+    };
+  }
+
+  // Nativo: gravação real via SafeAudioRecorder (sem interceptar com LiveVoiceSession)
+  if (!SafeAudioRecorder.isAudioSupported()) {
+    callbacks.onError?.('O módulo de gravação de áudio nativo não está disponível neste ambiente.');
+    return null;
+  }
+  const granted = await SafeAudioRecorder.requestPermissions();
+  if (!granted) {
+    callbacks.onError?.('Por favor, conceda permissão de microfone para enviar mensagens de voz ao Vito.');
+    return null;
+  }
+  const started = await SafeAudioRecorder.startRecording();
+  if (!started) {
+    callbacks.onError?.('Não foi possível iniciar a gravação de áudio no momento.');
+    return null;
+  }
+  return {
+    mode: 'audio',
+    stopAndCommit: async () => {
+      const result = await SafeAudioRecorder.stopRecording();
+      return { audioUri: result?.uri };
+    },
+    cancel: async () => {
+      try {
+        await SafeAudioRecorder.stopRecording();
+      } catch {
+        // ignore
+      }
+    },
+  };
+}
+
+/**
+ * Helper separado para ditado ao vivo em texto (Web Speech API / LiveVoiceSession).
+ */
+export async function startComposerTextDictation(callbacks: {
   onUpdate: (u: LiveDictationUpdate) => void;
   onError?: (reason: string) => void;
   onAutoEnd?: (committedText: string) => void;

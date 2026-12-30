@@ -180,7 +180,12 @@ func (r *NotificationsInboxRepositorySQLite) UpsertBySource(ctx context.Context,
 		INSERT INTO user_notifications (
 			id, user_id, group_key, type, source_domain, source_id, bot_id,
 			title, body, actions_json, is_unread, is_dismissed, created_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+		)
+		SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?
+		WHERE NOT EXISTS (
+			SELECT 1 FROM user_notifications
+			WHERE user_id = ? AND source_domain = ? AND source_id = ? AND is_dismissed = 1
+		)
 		ON CONFLICT(user_id, source_domain, source_id) WHERE is_dismissed = 0 AND source_id <> ''
 		DO UPDATE SET
 			title = excluded.title,
@@ -192,6 +197,7 @@ func (r *NotificationsInboxRepositorySQLite) UpsertBySource(ctx context.Context,
 		_, err := r.db.ExecContext(ctx, q,
 			n.ID, n.UserID, n.GroupKey, string(n.Type), n.SourceDomain, n.SourceID, n.BotID,
 			n.Title, n.Body, actionsJSON, unread, n.CreatedAt,
+			n.UserID, n.SourceDomain, n.SourceID,
 		)
 		return err
 	})

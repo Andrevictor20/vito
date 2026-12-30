@@ -107,6 +107,7 @@ func ListBudgetAlerts(ctx context.Context, db *sql.DB, userID string, now time.T
 		); err != nil {
 			continue
 		}
+		a.CategoryPT = TranslateCategoryPTBR(a.CategoryPT)
 		a.Enabled = enabled == 1
 		if a.MonthlyLimitCents > 0 {
 			a.ProgressPct = int((a.SpentCents * 100) / a.MonthlyLimitCents)

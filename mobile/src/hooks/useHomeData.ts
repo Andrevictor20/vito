@@ -5,6 +5,7 @@ import { api } from '../services/api';
 import { dataSync } from '../services/dataSync';
 import { readHomeCache, upsertHomeItem } from './homeDataCache';
 import { createSubtaskHandlers } from './homeDataSubtasks';
+import { pickUpcomingWidgetCandidates, syncFullHomeWidgetFromServer } from '../features/home/utils/widgetSnapshot';
 
 import { toLocalDateString, parseSafeDate, isEventOnDate, getEventDays, getUpcomingGroupedEvents } from '../features/calendar/utils/calendarDateUtils';
 
@@ -388,21 +389,21 @@ export function useHomeData(currentUserId?: string) {
 
   const eventDates = useMemo(() => {
     const dates = new Set<string>();
-    events.forEach((ev) => {
-      const days = getEventDays(ev);
-      days.forEach((d) => dates.add(d));
-    });
+    events.forEach((ev) => getEventDays(ev).forEach((d) => dates.add(d)));
     return dates;
   }, [events]);
-
-  const dayEvents = useMemo(() => {
-    return events.filter((ev) => isEventOnDate(ev, selectedDate));
-  }, [events, selectedDate]);
-
-  // Próximos eventos a partir de hoje em ordem cronológica (apenas do mesmo mês para não poluir a tela)
+  const dayEvents = useMemo(() => events.filter((ev) => isEventOnDate(ev, selectedDate)), [events, selectedDate]);
   const upcomingEvents = useMemo(() => getUpcomingGroupedEvents(events, selectedDate), [events, selectedDate]);
-
   const isTodaySelected = selectedDate.toDateString() === new Date().toDateString();
+
+  useEffect(() => {
+    if (!currentUserId || !api.getToken()) return;
+    void syncFullHomeWidgetFromServer(pickUpcomingWidgetCandidates(events, todos), {
+      listBots: () => api.listBots(),
+      getSummary: () => api.finance.getSummary(),
+      getAccounts: () => api.finance.getAccounts(),
+    });
+  }, [currentUserId, events, todos]);
 
   return {
     events,

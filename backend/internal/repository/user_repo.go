@@ -4,8 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"github.com/andrevmp/vito/backend/internal/platform/database"
 	"strings"
+	"time"
 
 	"github.com/andrevmp/vito/backend/internal/domain"
 )
@@ -95,7 +97,15 @@ func (r *UserRepositorySQLite) GetByID(id string) (*domain.User, error) {
 		FROM users
 		WHERE id = ?
 	`
-	return r.scanUser(r.db.QueryRow(query, id))
+	u, err := r.scanUser(r.db.QueryRow(query, id))
+	if err != nil || u == nil {
+		return u, err
+	}
+	var updatedAt time.Time
+	if err := r.db.QueryRow(`SELECT updated_at FROM user_avatars WHERE user_id = ?`, u.ID).Scan(&updatedAt); err == nil {
+		u.AvatarURL = fmt.Sprintf("/api/v1/public/avatars/%s?v=%d", u.ID, updatedAt.Unix())
+	}
+	return u, nil
 }
 
 func (r *UserRepositorySQLite) GetByEmail(email string) (*domain.User, error) {

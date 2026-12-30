@@ -42,6 +42,7 @@ type Config struct {
 	// Environment espelha APP_ENV (development/production) para o fail-closed do CORS.
 	Environment             string
 	AuthHandler             *handler.AuthHandler
+	AvatarHandler           *handler.AvatarHandler
 	GoogleAuthHandler       *handler.GoogleAuthHandler
 	CalHandler              *calendar.CalendarHandler
 	TodoHandler             *tasks.TodoHandler
@@ -218,6 +219,7 @@ func (s *Server) registerRoutes() {
 				})
 			}
 			c.GoogleAuthHandler.RegisterRoutes(r)
+			c.AvatarHandler.RegisterPublicRoutes(r)
 			c.P2PHandler.RegisterContactsRoutes(r)
 			if c.TelegramHandler != nil {
 				c.TelegramHandler.RegisterPublicRoutes(r)
@@ -235,6 +237,7 @@ func (s *Server) registerRoutes() {
 					protected.Use(middleware.AuthMiddleware(c.AuthSvc))
 
 					c.AuthHandler.RegisterProtectedRoutes(protected)
+					c.AvatarHandler.RegisterProtectedRoutes(protected)
 					c.CalHandler.RegisterRoutes(protected)
 					c.TodoHandler.RegisterRoutes(protected)
 					if c.AstStreamHandler != nil {
