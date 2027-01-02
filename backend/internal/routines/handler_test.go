@@ -49,7 +49,7 @@ func (s *stubBotChat) SendMessage(_ context.Context, _, _, msg string) (*routine
 	return &reply, nil
 }
 
-func setupBotHandlerTest(t *testing.T) (*sql.DB, *routines.BotHandler, *service.ConfirmationGateService, *routines.BotRepositorySQLite, string) {
+func setupBotHandlerTest(t *testing.T) (*sql.DB, *routines.RoutineHandler, *service.ConfirmationGateService, *routines.BotRepositorySQLite, string) {
 	t.Helper()
 	db, err := database.Open(filepath.Join(t.TempDir(), "bot_handler_test.db"))
 	if err != nil {
@@ -69,7 +69,7 @@ func setupBotHandlerTest(t *testing.T) (*sql.DB, *routines.BotHandler, *service.
 	}
 	botRepo := routines.NewBotRepository(db)
 	confGate := service.NewConfirmationGateService(db)
-	h := routines.NewBotHandler(db, botRepo, cat)
+	h := routines.NewRoutineHandler(db, botRepo, cat)
 	h.SetBotRunner(&stubBotRunner{})
 	h.SetBotChatService(&stubBotChat{})
 	h.SetConfirmationGate(confGate)
@@ -90,7 +90,7 @@ func doBotReq(t *testing.T, r chi.Router, userID, method, path string, body any)
 	return rec
 }
 
-func mountBotRoutes(h *routines.BotHandler) chi.Router {
+func mountBotRoutes(h *routines.RoutineHandler) chi.Router {
 	r := chi.NewRouter()
 	r.Route("/api/v1/bots", func(br chi.Router) {
 		br.Get("/", h.ListBots)

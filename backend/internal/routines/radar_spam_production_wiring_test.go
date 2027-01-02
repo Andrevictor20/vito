@@ -20,7 +20,7 @@ func TestRadarSpam_AC01_SilentBotReportNeverPushes(t *testing.T) {
 
 	push := &fakeBotPush{}
 	triggerRepo := routines.NewTriggerRepository(db)
-	runner := routines.NewBotRunner(
+	runner := routines.NewRoutineRunner(
 		botRepo,
 		triggerRepo,
 		convRepo,
@@ -51,7 +51,7 @@ func TestRadarSpam_AC01_SilentBotReportNeverPushes(t *testing.T) {
 		t.Fatalf("botRepo.Create: %v", err)
 	}
 
-	worker := routines.NewTriggerWorker(triggerRepo, push, runner)
+	worker := routines.NewRoutineWorker(triggerRepo, push, runner)
 	if _, err := worker.CheckAndEvaluateTriggers(now); err != nil {
 		t.Fatalf("CheckAndEvaluateTriggers: %v", err)
 	}
@@ -82,7 +82,7 @@ func TestRadarSpam_AC01b_QuietBotNotifiesOnFreshFact(t *testing.T) {
 	push := &fakeBotPush{}
 	rt := &fakeBotRuntime{}
 	triggerRepo := routines.NewTriggerRepository(db)
-	runner := routines.NewBotRunner(
+	runner := routines.NewRoutineRunner(
 		botRepo,
 		triggerRepo,
 		convRepo,
@@ -98,7 +98,7 @@ func TestRadarSpam_AC01b_QuietBotNotifiesOnFreshFact(t *testing.T) {
 	})
 
 	workerDeltaCalls := 0
-	worker := routines.NewTriggerWorker(triggerRepo, push, runner)
+	worker := routines.NewRoutineWorker(triggerRepo, push, runner)
 	worker.SetDeltaFetcher(func(context.Context, *domain.Trigger) ([]string, []string, error) {
 		workerDeltaCalls++
 		return []string{"hash-fato-novo"}, []string{"hash-fato-novo"}, nil

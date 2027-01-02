@@ -154,7 +154,7 @@ func TestBotRunner_QuietSilent_AC06_And_Fatigue_AC08(t *testing.T) {
 		t.Fatalf("botRepo.Create: %v", err)
 	}
 
-	runner := routines.NewBotRunner(botRepo, nil, convRepo, cat, rt, push, att)
+	runner := routines.NewRoutineRunner(botRepo, nil, convRepo, cat, rt, push, att)
 	runner.SetDeltaFetcher(func(ctx context.Context, b *domain.Bot) ([]string, []string, error) {
 		return nil, []string{"h1"}, nil // sem novidade
 	})

@@ -169,3 +169,54 @@ func TestOfferURLSanitizationAndResolution(t *testing.T) {
 		t.Fatalf("esperado URL vazia para KaBuM sem fonte direta, obteve %q", sanitized[1].URL)
 	}
 }
+
+func TestRoutineRunner_ResolvesUnifiedRoutineWithoutLegacyBot(t *testing.T) {
+	db, err := database.Open(filepath.Join(t.TempDir(), "runner_unified.db"))
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if _, err := db.Exec(`INSERT INTO users (id, name, email, password_hash, created_at, updated_at) VALUES ('u-uni', 'Carlos', 'carlos@example.com', 'hash', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`); err != nil {
+		t.Fatalf("seed user: %v", err)
+	}
+
+	r2Repo := NewRoutines2Repo(db)
+	botRepo := NewBotRepository(db)
+	rt, err := r2Repo.UpsertRoutine(context.Background(), Routine2{
+		UserID:        "u-uni",
+		Title:         "Monitor Unificado",
+		Category:      "Compras",
+		Enabled:       true,
+		GoalText:      "Acompanhar preço do Kindle",
+		ScheduleLabel: "08:30",
+		Archetype:     "monitor",
+	})
+	if err != nil {
+		t.Fatalf("UpsertRoutine: %v", err)
+	}
+
+	// Garante que NÃO existe na tabela legada antes da execução.
+	if existing, _ := botRepo.GetByID(context.Background(), rt.ID, "u-uni"); existing != nil {
+		t.Fatalf("não deveria existir na tabela legada antes do runner")
+	}
+
+	runner := NewRoutineRunner(botRepo, nil, nil, nil, &stubBotRuntimeForFallback{}, nil, nil)
+	runner.SetRoutines2Repo(r2Repo)
+	rep, err := runner.RunBotNow(context.Background(), "u-uni", rt.ID)
+	if err != nil {
+		t.Fatalf("RunBotNow deveria resolver via Routines2Repo sem retornar 'bot não encontrado': %v", err)
+	}
+	if rep == nil || rep.Summary == "" {
+		t.Fatalf("relatório inesperado: %+v", rep)
+	}
+}
+
+type stubBotRuntimeForFallback struct{}
+
+func (s *stubBotRuntimeForFallback) ExecuteBotTurn(_ context.Context, _ BotRuntimeRequest) (*BotRuntimeResult, error) {
+	return &BotRuntimeResult{Text: "Verificado com sucesso"}, nil
+}
+
+func (s *stubBotRuntimeForFallback) EnsureBotSession(_ context.Context, _, _, threadID string) (string, error) {
+	return threadID, nil
+}

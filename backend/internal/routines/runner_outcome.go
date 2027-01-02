@@ -23,8 +23,8 @@ func (r *RoutineRunner) handleRunFailure(ctx context.Context, bot *domain.Bot, r
 		if r.notifSvc != nil && bot.UserID != "" {
 			_, _ = r.notifSvc.SendPushToUser(
 				bot.UserID,
-				fmt.Sprintf("Bot pausado: %s", bot.Title),
-				fmt.Sprintf("O bot '%s' falhou %d vezes seguidas e foi pausado automaticamente.", bot.Title, bot.ConsecutiveFailures),
+				fmt.Sprintf("Rotina pausada: %s", bot.Title),
+				fmt.Sprintf("A rotina '%s' falhou %d vezes seguidas e foi pausada automaticamente.", bot.Title, bot.ConsecutiveFailures),
 				"normal",
 				map[string]any{"type": "BOT_PAUSED", "bot_id": bot.ID},
 			)

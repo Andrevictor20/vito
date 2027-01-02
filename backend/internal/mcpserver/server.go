@@ -33,7 +33,7 @@ type Config struct {
 	MemoryFactRepo  *repository.MemoryRepositorySQLite
 	RoutinesRepo    *routines.Routines2Repo
 	BotRepo         *routines.BotRepositorySQLite
-	BotRunner       *routines.BotRunner
+	BotRunner       *routines.RoutineRunner
 	EventDispatcher *routines.RoutineEventDispatcher
 	AppCache        *routines.AppConnectionCache
 	Gatekeeper      *proactive.AttentionGatekeeper

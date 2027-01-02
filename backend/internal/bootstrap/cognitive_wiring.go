@@ -28,7 +28,7 @@ type CognitiveRuntimeConfig struct {
 	ReminderWorker         *calendar.ReminderWorker
 	TodoReminderWorker     *tasks.TodoReminderWorker
 	PendingNudgeWorker    *tasks.PendingNudgeWorker
-	TriggerWorker         *routines.TriggerWorker
+	TriggerWorker         *routines.RoutineWorker
 	MorningBriefingWorker  *service.MorningBriefingWorker
 	BehavioralWorker       *service.BehavioralWorker
 	AgentSys               *AgentSubsystem

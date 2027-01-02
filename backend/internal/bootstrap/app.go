@@ -109,7 +109,7 @@ func Run() {
 	reminderWorker := calendar.NewReminderWorker(eventRepo, notifSvc, 15*time.Minute)
 
 	// Worker em segundo plano para vigília autônoma de bots/disparadores (motor ADK v2 conectado via BotRunner)
-	triggerWorker := routines.NewTriggerWorker(triggerRepo, notifSvc, &routines.DefaultTriggerEvaluator{}, 1*time.Minute)
+	triggerWorker := routines.NewRoutineWorker(triggerRepo, notifSvc, &routines.DefaultTriggerEvaluator{}, 1*time.Minute)
 	// Delta gate pré-IA (§9.3) e fast-path de preço-alvo (Fase 1).
 	triggerWorker.SetDeltaFetcher(func(fetchCtx context.Context, t *domain.Trigger) ([]string, []string, error) {
 		return fetchTriggerDelta(fetchCtx, triggerRepo, t)

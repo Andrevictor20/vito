@@ -110,7 +110,7 @@ func TestRoutines2_RoutesCoexistWithBotHandler(t *testing.T) {
 	repo := openR2TestRepo(t)
 	r := chi.NewRouter()
 	h2 := NewRoutines2Handler(repo, nil)
-	bh := &BotHandler{}
+	bh := &RoutineHandler{}
 	h2.RegisterRoutes(r)
 	bh.RegisterRoutes(r)
 }

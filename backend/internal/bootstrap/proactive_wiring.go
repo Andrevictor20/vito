@@ -32,8 +32,8 @@ type ProactiveRuntimeConfig struct {
 	HasTelegram    bool
 	HasGmail             bool
 	SandboxToolset       *sandbox.SandboxToolset
-	TriggerWorker        *routines.TriggerWorker
-	BotRunner            *routines.BotRunner
+	TriggerWorker        *routines.RoutineWorker
+	BotRunner            *routines.RoutineRunner
 	ComposioHandler      *composio.Handler
 	Senso                senso.DecisionEngine
 }

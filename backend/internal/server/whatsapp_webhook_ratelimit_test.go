@@ -65,7 +65,7 @@ func TestWhatsAppWebhook_NotThrottledByGlobalAPIRateLimiter(t *testing.T) {
 	waHandler := whatsapp.NewWhatsAppHandler(waSvc)
 
 	botRepo := routines.NewBotRepository(db)
-	botHandler := routines.NewBotHandler(db, botRepo, nil)
+	botHandler := routines.NewRoutineHandler(db, botRepo, nil)
 
 	p2pHandler := p2p.NewP2PMeetingHandler(nil, nil, nil)
 

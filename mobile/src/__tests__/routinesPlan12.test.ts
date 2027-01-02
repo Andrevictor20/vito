@@ -182,19 +182,19 @@ describe('Plano 04 — Bots UI Mobile (AC-03, AC-13, AC-14 & §7)', () => {
     await api.getCatalogSkills();
     await api.suggestApp('Notion', 'Notas');
 
-    assert.equal(calls[0].ep, '/api/v1/bots');
-    assert.equal(calls[1].ep, '/api/v1/bots');
+    assert.equal(calls[0].ep, '/api/v1/routines/');
+    assert.equal(calls[1].ep, '/api/v1/routines/');
     assert.equal(calls[1].method, 'POST');
-    assert.equal(calls[2].ep, '/api/v1/bots/b1/run');
-    assert.equal(calls[3].ep, '/api/v1/bots/b1/skills');
-    assert.equal(calls[4].ep, '/api/v1/bots/b1/skills/cmp');
-    assert.equal(calls[5].ep, '/api/v1/bots/b1/skills/cmp/upgrade');
-    assert.equal(calls[6].ep, '/api/v1/bots/b1/pending/c1/resolve');
-    assert.equal(calls[7].ep, '/api/v1/bots/b1/model');
-    assert.equal(calls[8].ep, '/api/v1/bots/activity?limit=20');
-    assert.equal(calls[9].ep, '/api/v1/bots/catalog/templates');
-    assert.equal(calls[10].ep, '/api/v1/bots/catalog/skills');
-    assert.equal(calls[11].ep, '/api/v1/bots/apps/suggest');
+    assert.equal(calls[2].ep, '/api/v1/routines/b1/run');
+    assert.equal(calls[3].ep, '/api/v1/routines/b1/skills');
+    assert.equal(calls[4].ep, '/api/v1/routines/b1/skills/cmp');
+    assert.equal(calls[5].ep, '/api/v1/routines/b1/skills/cmp/upgrade');
+    assert.equal(calls[6].ep, '/api/v1/routines/b1/pending/c1/resolve');
+    assert.equal(calls[7].ep, '/api/v1/routines/b1/model');
+    assert.equal(calls[8].ep, '/api/v1/routines/activity?limit=20');
+    assert.equal(calls[9].ep, '/api/v1/routines/catalog/templates');
+    assert.equal(calls[10].ep, '/api/v1/routines/catalog/skills');
+    assert.equal(calls[11].ep, '/api/v1/routines/apps/suggest');
   });
 
   test('Onda 1B: classificação de erro SWR diferencia offline real de timeout/500', () => {

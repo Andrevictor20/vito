@@ -95,7 +95,7 @@ func TestTriggerWorker_AttentionBudget_DeferDedupAndCriticalBypass(t *testing.T)
 		summary: "Fatura Nubank fechou em R$ 1.250",
 		payload: `{"condition_met":true,"confidence":95,"urgency":"normal"}`,
 	}
-	worker := routines.NewTriggerWorker(triggerRepo, push, eval)
+	worker := routines.NewRoutineWorker(triggerRepo, push, eval)
 	worker.SetAttentionBudget(budget)
 
 	if _, err := worker.CheckAndEvaluateTriggers(now); err != nil {
@@ -150,7 +150,7 @@ func TestTriggerWorker_AttentionBudget_DeferDedupAndCriticalBypass(t *testing.T)
 		summary: "Dólar atingiu R$ 5,85 hoje",
 		payload: `{"condition_met":true,"confidence":95,"urgency":"normal"}`,
 	}
-	workerDedup := routines.NewTriggerWorker(triggerRepo, push, evalDedup)
+	workerDedup := routines.NewRoutineWorker(triggerRepo, push, evalDedup)
 	workerDedup.SetAttentionBudget(budget)
 	if _, err := workerDedup.CheckAndEvaluateTriggers(afterMtg.Add(1 * time.Minute)); err != nil {
 		t.Fatalf("erro ao avaliar dedup: %v", err)

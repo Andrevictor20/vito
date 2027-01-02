@@ -32,18 +32,18 @@ export class RoutinesApi {
   constructor(private client: ApiClient) {}
 
   async listBots(): Promise<Bot[]> {
-    const raw = await this.client.request<Bot[] | { bots?: Bot[]; data?: Bot[] }>('/api/v1/bots');
+    const raw = await this.client.request<Bot[] | { bots?: Bot[]; data?: Bot[] }>('/api/v1/routines/');
     const list = Array.isArray(raw) ? raw : raw?.bots ?? raw?.data ?? [];
     return list.map(normalizeBot);
   }
 
   async getBot(id: string): Promise<Bot> {
-    const raw = await this.client.request<Bot>(`/api/v1/bots/${id}`);
+    const raw = await this.client.request<Bot>(`/api/v1/routines/${id}`);
     return normalizeBot(raw);
   }
 
   async createBot(payload: CreateBotPayload): Promise<Bot> {
-    const raw = await this.client.request<Bot>('/api/v1/bots', {
+    const raw = await this.client.request<Bot>('/api/v1/routines/', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
@@ -55,7 +55,7 @@ export class RoutinesApi {
     if (body.quiet !== undefined && body.quiet_only_on_change === undefined) {
       body.quiet_only_on_change = body.quiet;
     }
-    const raw = await this.client.request<Bot>(`/api/v1/bots/${id}`, {
+    const raw = await this.client.request<Bot>(`/api/v1/routines/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(body),
     });
@@ -63,13 +63,13 @@ export class RoutinesApi {
   }
 
   async deleteBot(id: string): Promise<void> {
-    await this.client.request<void>(`/api/v1/bots/${id}`, {
+    await this.client.request<void>(`/api/v1/routines/${id}`, {
       method: 'DELETE',
     });
   }
 
   async runBot(id: string): Promise<BotRunReport> {
-    return this.client.request<BotRunReport>(`/api/v1/bots/${id}/run`, {
+    return this.client.request<BotRunReport>(`/api/v1/routines/${id}/run`, {
       method: 'POST',
       timeoutMs: AI_ENDPOINT_TIMEOUT_MS,
     });
@@ -78,7 +78,7 @@ export class RoutinesApi {
   async getBotChat(id: string): Promise<BotChatMessage[]> {
     const raw = await this.client.request<
       BotChatMessage[] | { messages?: BotChatMessage[]; data?: BotChatMessage[] }
-    >(`/api/v1/bots/${id}/chat`);
+    >(`/api/v1/routines/${id}/chat`);
     if (Array.isArray(raw)) return raw;
     return raw?.messages ?? raw?.data ?? [];
   }
@@ -89,7 +89,7 @@ export class RoutinesApi {
   ): Promise<{ reply?: BotChatMessage; messages?: BotChatMessage[] }> {
     const raw = await this.client.request<
       BotChatMessage | { reply?: BotChatMessage; messages?: BotChatMessage[] }
-    >(`/api/v1/bots/${id}/chat`, {
+    >(`/api/v1/routines/${id}/chat`, {
       method: 'POST',
       timeoutMs: AI_ENDPOINT_TIMEOUT_MS,
       body: JSON.stringify({ message }),
@@ -108,7 +108,7 @@ export class RoutinesApi {
       isAlwaysAskAction(payload.action_key, payload.always_ask) && payload.policy === 'auto'
         ? 'ask'
         : payload.policy;
-    const raw = await this.client.request<Bot>(`/api/v1/bots/${id}/actions`, {
+    const raw = await this.client.request<Bot>(`/api/v1/routines/${id}/actions`, {
       method: 'POST',
       body: JSON.stringify({ action_key: payload.action_key, policy: safePolicy }),
     });
@@ -124,7 +124,7 @@ export class RoutinesApi {
     if (isAlwaysAskAction(actionKey, alwaysAsk) && policy === 'auto') {
       throw new Error('Esta ação sempre exige aprovação antes de executar.');
     }
-    const raw = await this.client.request<Bot>(`/api/v1/bots/${id}/actions/${actionKey}`, {
+    const raw = await this.client.request<Bot>(`/api/v1/routines/${id}/actions/${actionKey}`, {
       method: 'PATCH',
       body: JSON.stringify({ policy }),
     });
@@ -132,14 +132,14 @@ export class RoutinesApi {
   }
 
   async removeBotAction(id: string, actionKey: string): Promise<Bot> {
-    const raw = await this.client.request<Bot>(`/api/v1/bots/${id}/actions/${actionKey}`, {
+    const raw = await this.client.request<Bot>(`/api/v1/routines/${id}/actions/${actionKey}`, {
       method: 'DELETE',
     });
     return normalizeBot(raw);
   }
 
   async addBotSkill(id: string, skillKey: string): Promise<Bot> {
-    const raw = await this.client.request<Bot>(`/api/v1/bots/${id}/skills`, {
+    const raw = await this.client.request<Bot>(`/api/v1/routines/${id}/skills`, {
       method: 'POST',
       body: JSON.stringify({ skill_key: skillKey }),
     });
@@ -147,14 +147,14 @@ export class RoutinesApi {
   }
 
   async removeBotSkill(id: string, skillKey: string): Promise<Bot> {
-    const raw = await this.client.request<Bot>(`/api/v1/bots/${id}/skills/${skillKey}`, {
+    const raw = await this.client.request<Bot>(`/api/v1/routines/${id}/skills/${skillKey}`, {
       method: 'DELETE',
     });
     return normalizeBot(raw);
   }
 
   async upgradeBotSkill(id: string, skillKey: string): Promise<Bot> {
-    const raw = await this.client.request<Bot>(`/api/v1/bots/${id}/skills/${skillKey}/upgrade`, {
+    const raw = await this.client.request<Bot>(`/api/v1/routines/${id}/skills/${skillKey}/upgrade`, {
       method: 'POST',
     });
     return normalizeBot(raw);
@@ -169,14 +169,14 @@ export class RoutinesApi {
     if (alwaysAsk && decision === 'always_allow') {
       throw new Error('Ação protegida não permite "Sempre permitir".');
     }
-    await this.client.request<void>(`/api/v1/bots/${id}/pending/${confirmationId}/resolve`, {
+    await this.client.request<void>(`/api/v1/routines/${id}/pending/${confirmationId}/resolve`, {
       method: 'POST',
       body: JSON.stringify({ decision }),
     });
   }
 
   async updateBotModel(id: string, payload: UpdateModelPrefPayload): Promise<void> {
-    await this.client.request<void>(`/api/v1/bots/${id}/model`, {
+    await this.client.request<void>(`/api/v1/routines/${id}/model`, {
       method: 'PATCH',
       body: JSON.stringify(payload),
     });
@@ -185,7 +185,7 @@ export class RoutinesApi {
   async getActivity(limit = 20): Promise<BotActivityItem[]> {
     const raw = await this.client.request<
       BotActivityItem[] | { activity?: BotActivityItem[]; items?: BotActivityItem[] }
-    >(`/api/v1/bots/activity?limit=${limit}`);
+    >(`/api/v1/routines/activity?limit=${limit}`);
     const list = Array.isArray(raw) ? raw : raw?.activity ?? raw?.items ?? [];
     return normalizeBotActivity(list);
   }
@@ -194,7 +194,7 @@ export class RoutinesApi {
     try {
       const raw = await this.client.request<
         BotTemplate[] | { templates?: BotTemplate[]; data?: BotTemplate[] }
-      >('/api/v1/bots/catalog/templates');
+      >('/api/v1/routines/catalog/templates');
       const list = Array.isArray(raw) ? raw : raw?.templates ?? raw?.data ?? [];
       return list.length > 0 ? normalizeBotTemplates(list) : DEFAULT_BOT_TEMPLATES;
     } catch {
@@ -206,7 +206,7 @@ export class RoutinesApi {
     try {
       const raw = await this.client.request<
         SkillPackage[] | { skills?: SkillPackage[]; data?: SkillPackage[] }
-      >('/api/v1/bots/catalog/skills');
+      >('/api/v1/routines/catalog/skills');
       const list = Array.isArray(raw) ? raw : raw?.skills ?? raw?.data ?? [];
       return list.length > 0 ? normalizeSkillPackages(list) : DEFAULT_SKILL_PACKAGES;
     } catch {
@@ -218,7 +218,7 @@ export class RoutinesApi {
     try {
       const raw = await this.client.request<
         BotAppInfo[] | { apps?: BotAppInfo[]; data?: BotAppInfo[] }
-      >('/api/v1/bots/apps');
+      >('/api/v1/routines/apps');
       const list = Array.isArray(raw) ? raw : raw?.apps ?? raw?.data ?? [];
       return list.length > 0 ? normalizeBotApps(list) : DEFAULT_APPS_CATALOG;
     } catch {
@@ -227,7 +227,7 @@ export class RoutinesApi {
   }
 
   async suggestApp(name: string, reason: string): Promise<void> {
-    await this.client.request<void>('/api/v1/bots/apps/suggest', {
+    await this.client.request<void>('/api/v1/routines/apps/suggest', {
       method: 'POST',
       body: JSON.stringify({ name, reason }),
     });

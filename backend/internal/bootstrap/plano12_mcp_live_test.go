@@ -264,7 +264,7 @@ func TestPlano12_MCPLiveLab_DeepSeek(t *testing.T) {
 	p12Must(t, err, "catalog.LoadDefaultCatalog")
 	botRuntime := adkengine.NewBotRuntimeAdapter(facade.RoutedLLM(), facade.SessionService(), facade.ToolsetBridge(), facade.GuardrailPlugin())
 	routinesRepo := routines.NewRoutines2Repo(dbPair.Write)
-	botRunner := routines.NewBotRunner(routines.NewBotRepository(dbPair.Write), routines.NewTriggerRepository(dbPair.Write), repository.NewConversationStoreRepository(dbPair.Write), cat, botRuntime, nil, nil)
+	botRunner := routines.NewRoutineRunner(routines.NewBotRepository(dbPair.Write), routines.NewTriggerRepository(dbPair.Write), repository.NewConversationStoreRepository(dbPair.Write), cat, botRuntime, nil, nil)
 	botRunner.SetRoutines2Repo(routinesRepo)
 	botRunner.SetAppConnectionChecker(routines.NewDBAppConnectionChecker(dbPair.Read).ConnectedApps)
 	authSvc := service.NewAuthService(repository.NewUserRepository(dbPair.Write), "plano12-live-secret-0123456789abcdef")

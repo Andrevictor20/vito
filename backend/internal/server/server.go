@@ -52,7 +52,7 @@ type Config struct {
 	NotifInboxHandler       *handler.NotificationsInboxHandler
 	StoreComplianceHandler  *handler.StoreComplianceHandler
 	SyncHandler             *calsync.CalendarSyncHandler
-	BotHandler              *routines.BotHandler
+	BotHandler              *routines.RoutineHandler
 	BriefingHandler         *handler.BriefingHandler
 	AISettingsHandler       *handler.AISettingsHandler
 	AIProviderHandler       *handler.AIProviderHandler

@@ -226,7 +226,7 @@ func TestProductionCognitiveWiring_Onda2AndOnda3(t *testing.T) {
 	defer agentSys.ConsolidationWorker.Stop()
 
 	reminderWorker := calendar.NewReminderWorker(eventRepo, notifSvc, 15*time.Minute)
-	triggerWorker := routines.NewTriggerWorker(triggerRepo, notifSvc, &routines.DefaultTriggerEvaluator{}, time.Minute)
+	triggerWorker := routines.NewRoutineWorker(triggerRepo, notifSvc, &routines.DefaultTriggerEvaluator{}, time.Minute)
 	morningWorker := service.NewMorningBriefingWorker(briefingRepo, eventRepo, todoRepo, userRepo, notifSvc, time.Minute)
 	behavioralWorker := service.NewBehavioralWorker(todoRepo, eventRepo, memoryRepo)
 

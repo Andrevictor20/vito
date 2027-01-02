@@ -92,7 +92,7 @@ func TestTriggerWorker_EvalErrorLogsWithoutPush(t *testing.T) {
 	_ = count
 }
 
-func priceFixture(target string) (*mockTriggerRepo, *mockPushDispatcher, *routines.TriggerWorker) {
+func priceFixture(target string) (*mockTriggerRepo, *mockPushDispatcher, *routines.RoutineWorker) {
 	now := time.Date(2026, 10, 10, 14, 0, 0, 0, time.UTC)
 	dueTime := now.Add(-5 * time.Minute)
 	repo := &mockTriggerRepo{
@@ -108,7 +108,7 @@ func priceFixture(target string) (*mockTriggerRepo, *mockPushDispatcher, *routin
 	}
 	push := &mockPushDispatcher{}
 	eval := &mockEvaluator{}
-	worker := routines.NewTriggerWorker(repo, push, eval)
+	worker := routines.NewRoutineWorker(repo, push, eval)
 	return repo, push, worker
 }
 
@@ -239,7 +239,7 @@ func TestTriggerWorker_CheckBreakingTriggers_DispatchesBreakingNewsOutsideSchedu
 		payload: `{"status":"evaluated","condition_met":true,"confidence":98,"urgency":"breaking","summary":"Flamengo é campeão nos acréscimos!","data":"gol de Pedro"}`,
 	}
 
-	worker := routines.NewTriggerWorker(repo, push, eval)
+	worker := routines.NewRoutineWorker(repo, push, eval)
 	worker.SetDeltaFetcher(func(ctx context.Context, t *domain.Trigger) ([]string, []string, error) {
 		return []string{"hash-gol-breaking"}, []string{"hash-gol-breaking"}, nil
 	})

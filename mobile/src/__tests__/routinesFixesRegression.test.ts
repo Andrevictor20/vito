@@ -81,13 +81,15 @@ test('VitoSwipeRow evita Pressable wrapper em plataformas nativas e usa GestureS
   assert.match(myTabSrc, /disabled=\{runningBotId === bot\.id\}/);
 });
 
-test('RoutineCompileSheet e RoutinesScreen conectam compilação do catálogo com persistência e refresh', () => {
+test('RoutineCompileSheet valida persistência e RoutinesCatalogTab não duplica caixa de chat', () => {
   const compileSrc = readRel('features/routines/components/RoutineCompileSheet.tsx');
   assert.match(compileSrc, /archetype:\s*archetype === 'agent' \? 'agent_routine' : archetype/);
   assert.match(compileSrc, /res\.needs_clarify \|\| !res\.persisted_routine\?\.id/);
 
+  const catalogSrc = readRel('features/routines/components/RoutinesCatalogTab.tsx');
+  assert.equal(catalogSrc.includes('Criar rotina com o Vito...'), false);
+
   const screenSrc = readRel('features/routines/screens/RoutinesScreen.tsx');
-  assert.match(screenSrc, /onRoutineCompiled=\{async \(routineId\)/);
   assert.match(screenSrc, /runningBotId=\{runningBotId\}/);
 
   const templateSrc = readRel('features/routines/components/TemplateSheet.tsx');

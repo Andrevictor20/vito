@@ -3,16 +3,13 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { useTheme } from '../../../context/ThemeContext';
-import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { navigateToIntegrations } from '../../../navigation/navigationRef';
 import { PressableScale } from '../../../theme/vitoMotion';
 import { BotAppInfo, BotTemplate, SkillPackage } from '../types/routines';
-import { RoutineCompileSheet } from './RoutineCompileSheet';
 import { RoutineIconBadge } from './RoutineIconBadge';
 
 export interface BotsCatalogTabProps {
@@ -22,7 +19,6 @@ export interface BotsCatalogTabProps {
   onSelectTemplate: (template: BotTemplate) => void;
   onSelectSkill: (skill: SkillPackage) => void;
   onCreateRoutineFromScratch: () => void;
-  onRoutineCompiled?: (routineId?: string) => void;
 }
 
 type CatalogFilterKey =
@@ -40,13 +36,6 @@ const CATALOG_FILTERS: readonly { id: CatalogFilterKey; label: string }[] = [
   { id: 'finance', label: 'Finanças' },
   { id: 'communication', label: 'Comunicação' },
   { id: 'projects', label: 'Rotina & Projetos' },
-];
-
-const FREE_CREATE_CHIPS: readonly string[] = [
-  'Avisar se passagem cair abaixo de R$ 2.500',
-  'Resumir faturas no e-mail todo dia às 8h',
-  'Lembrar de beber água de 2h em 2h',
-  'Checar hora de sair antes dos compromissos',
 ];
 
 function matchesCatalogFilter(tpl: BotTemplate, filter: CatalogFilterKey): boolean {
@@ -101,83 +90,23 @@ export const BotsCatalogTab: React.FC<BotsCatalogTabProps> = ({
   templates,
   apps = [],
   onSelectTemplate,
-  onCreateRoutineFromScratch,
-  onRoutineCompiled,
 }) => {
   const { colors } = useTheme();
   const [activeFilter, setActiveFilter] = useState<CatalogFilterKey>('all');
-  const [freePrompt, setFreePrompt] = useState('');
-  const [compileOpen, setCompileOpen] = useState(false);
-  const [compileInitialGoal, setCompileInitialGoal] = useState('');
 
   const filteredTemplates = templates.filter((tpl) => matchesCatalogFilter(tpl, activeFilter));
 
-  const openCompile = (text: string) => {
-    const clean = text.trim();
-    if (!clean) {
-      onCreateRoutineFromScratch();
-      return;
-    }
-    setCompileInitialGoal(clean);
-    setCompileOpen(true);
-  };
-
   return (
-    <>
+    <ScrollView
+      contentContainerStyle={styles.scrollContent}
+      showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+    >
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.filterChipsRow}
       >
-        <View
-          style={[
-            styles.createBox,
-            { backgroundColor: colors.surfaceContainer, borderColor: colors.hairline },
-          ]}
-        >
-          <View style={styles.createInputRow}>
-            <ProtoUiIcon name="auto-awesome" size={18} color={colors.blue} />
-            <TextInput
-              value={freePrompt}
-              onChangeText={setFreePrompt}
-              onSubmitEditing={() => openCompile(freePrompt)}
-              returnKeyType="send"
-              placeholder="Criar rotina com o Vito..."
-              placeholderTextColor={colors.muted}
-              style={[styles.createInput, { color: colors.ink }]}
-            />
-            <TouchableOpacity
-              style={[styles.sendBtn, { backgroundColor: colors.ink }]}
-              onPress={() => openCompile(freePrompt)}
-              accessibilityLabel="Criar rotina"
-            >
-              <ProtoUiIcon name="arrow-upward" size={16} color={colors.bg} />
-            </TouchableOpacity>
-          </View>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.ideaChipsRow}
-          >
-            {FREE_CREATE_CHIPS.map((chip) => (
-              <TouchableOpacity
-                key={chip}
-                style={[styles.ideaChip, { backgroundColor: colors.bg, borderColor: colors.line }]}
-                onPress={() => openCompile(chip)}
-              >
-                <Text style={[styles.ideaChipText, { color: colors.ink }]} numberOfLines={1}>
-                  {chip}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-        </View>
-
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterChipsRow}
-        >
           {CATALOG_FILTERS.map((f) => {
             const selected = activeFilter === f.id;
             return (
@@ -266,37 +195,11 @@ export const BotsCatalogTab: React.FC<BotsCatalogTabProps> = ({
           })}
         </View>
       </ScrollView>
-
-      <RoutineCompileSheet
-        visible={compileOpen}
-        initialGoal={compileInitialGoal}
-        apps={apps}
-        onClose={() => setCompileOpen(false)}
-        onActivated={(routineId) => {
-          setFreePrompt('');
-          onRoutineCompiled?.(routineId);
-        }}
-        onFallbackToChat={onCreateRoutineFromScratch}
-      />
-    </>
   );
 };
 
 const styles = StyleSheet.create({
   scrollContent: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 180 },
-  createBox: {
-    borderRadius: 18,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 12,
-    gap: 10,
-    marginBottom: 14,
-  },
-  createInputRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  createInput: { flex: 1, fontFamily: 'Inter_400Regular', fontSize: 13.5, paddingVertical: 4 },
-  sendBtn: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  ideaChipsRow: { gap: 6 },
-  ideaChip: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth },
-  ideaChipText: { fontFamily: 'Inter_500Medium', fontSize: 11.5, fontWeight: '500' },
   prereqRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
   prereqPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
   prereqText: { fontFamily: 'Inter_600SemiBold', fontSize: 10.5, fontWeight: '600' },

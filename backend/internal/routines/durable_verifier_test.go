@@ -120,7 +120,7 @@ func TestCompileRoutineWithDryRun_AndSkill(t *testing.T) {
 func TestDurableWorkflow_StepsAndRecovery(t *testing.T) {
 	ctx := context.Background()
 	r2Repo := openR2TestRepo(t)
-	runner := &BotRunner{routines2Repo: r2Repo}
+	runner := &RoutineRunner{routines2Repo: r2Repo}
 
 	rt, _ := r2Repo.UpsertRoutine(ctx, Routine2{
 		UserID:    "u1",

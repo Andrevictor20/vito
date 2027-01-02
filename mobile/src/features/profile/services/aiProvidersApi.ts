@@ -86,7 +86,7 @@ export class AiProvidersApi {
   }
 
   async updateBotModel(botId: string, payload: UpdateModelPrefPayload): Promise<void> {
-    await this.client.request<void>(`/api/v1/bots/${botId}/model`, {
+    await this.client.request<void>(`/api/v1/routines/${botId}/model`, {
       method: 'PATCH',
       body: JSON.stringify(payload),
     });

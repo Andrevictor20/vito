@@ -148,7 +148,7 @@ func (t *BotTriggerToolset) Execute(ctx context.Context, execCtx *domain.ToolExe
 	if op == "propose_bot" {
 		title := strings.TrimSpace(params.Title)
 		if title == "" {
-			title = "Novo Bot"
+			title = "Nova rotina"
 		}
 		goal := strings.TrimSpace(params.Goal)
 		if goal == "" {
@@ -160,7 +160,7 @@ func (t *BotTriggerToolset) Execute(ctx context.Context, execCtx *domain.ToolExe
 		}
 		return &domain.ToolExecutionResult{
 			Status:        "COMPLETED",
-			SummaryForLLM: fmt.Sprintf("Proposta de bot '%s' preparada para confirmação do usuário.", title),
+			SummaryForLLM: fmt.Sprintf("Proposta de rotina '%s' preparada para confirmação do usuário.", title),
 			Data: map[string]any{
 				"title":           title,
 				"goal":            goal,
@@ -184,7 +184,7 @@ func (t *BotTriggerToolset) Execute(ctx context.Context, execCtx *domain.ToolExe
 	if t.svc == nil && t.botRepo == nil {
 		return &domain.ToolExecutionResult{
 			Status:        "COMPLETED",
-			SummaryForLLM: "Serviço de bots não configurado.",
+			SummaryForLLM: "Serviço de rotinas não configurado.",
 		}, nil
 	}
 
@@ -203,7 +203,7 @@ func (t *BotTriggerToolset) Execute(ctx context.Context, execCtx *domain.ToolExe
 	case "create_bot", "create_trigger":
 		title := strings.TrimSpace(params.Title)
 		if title == "" {
-			title = "Novo Bot"
+			title = "Nova rotina"
 		}
 		intent := strings.TrimSpace(params.Goal)
 		if intent == "" {
@@ -269,13 +269,13 @@ func (t *BotTriggerToolset) Execute(ctx context.Context, execCtx *domain.ToolExe
 		return &domain.ToolExecutionResult{
 			Status:        "COMPLETED",
 			Data:          tr,
-			SummaryForLLM: fmt.Sprintf("Bot '%s' criado com sucesso.", tr.Title),
+			SummaryForLLM: fmt.Sprintf("Rotina '%s' criada com sucesso.", tr.Title),
 			Cards: []domain.ChatCard{{
 				ID:          tr.ID,
 				Type:        "bot",
 				Title:       tr.Title,
-				Subtitle:    "Bot ativo",
-				ActionLabel: "Ver Bot",
+				Subtitle:    "Rotina ativa",
+				ActionLabel: "Ver rotina",
 			}},
 		}, nil
 

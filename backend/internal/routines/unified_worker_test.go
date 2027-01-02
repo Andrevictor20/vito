@@ -149,7 +149,7 @@ func TestTriggerWorker_AgentRoutineSkipsDeltaAndChecksAuth(t *testing.T) {
 	seedUser(t, r2, "u1")
 	trigRepo := NewTriggerRepository(r2.db)
 	eval := &stubEval{}
-	worker := NewTriggerWorker(trigRepo, &stubPush{}, eval, time.Minute)
+	worker := NewRoutineWorker(trigRepo, &stubPush{}, eval, time.Minute)
 	worker.SetRoutines2Repo(r2)
 
 	deltaCalls := 0

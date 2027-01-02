@@ -82,7 +82,7 @@ func setupBotSubsystem(
 	notifSvc routines.PushDispatcher,
 	budgetSvc *service.AttentionBudgetService,
 	agentSys *AgentSubsystem,
-) (*routines.BotHandler, *routines.BotRunner) {
+) (*routines.RoutineHandler, *routines.RoutineRunner) {
 	var (
 		botRepo *routines.BotRepositorySQLite
 		cat     *catalog.Catalog
@@ -124,7 +124,7 @@ func setupBotSubsystem(
 	if agentSys != nil {
 		convRepo = agentSys.ConversationStore
 	}
-	botRunner := routines.NewBotRunner(botRepo, triggerRepo, convRepo, cat, botRuntime, notifSvc, budgetSvc)
+	botRunner := routines.NewRoutineRunner(botRepo, triggerRepo, convRepo, cat, botRuntime, notifSvc, budgetSvc)
 	if db != nil {
 		botRunner.SetRoutines2Repo(routines.NewRoutines2Repo(db))
 	}
@@ -148,7 +148,7 @@ func setupBotSubsystem(
 	}
 	botChatSvc := routines.NewBotChatService(botRepo, triggerRepo, convRepo, cat, botRuntime, botRunner)
 
-	botHandler := routines.NewBotHandler(db, botRepo, cat)
+	botHandler := routines.NewRoutineHandler(db, botRepo, cat)
 	botHandler.SetBotRunner(botRunner)
 	botHandler.SetBotChatService(botChatSvc.AsHandlerService())
 	if agentSys != nil && (agentSys.VaultSvc != nil || agentSys.ComposioClient != nil) {

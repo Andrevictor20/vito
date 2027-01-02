@@ -164,7 +164,25 @@ func (r *RoutineRunner) RunBot(ctx context.Context, userID, botID string, manual
 func (r *RoutineRunner) runBot(ctx context.Context, userID, botID string, manual, workerManaged bool) (*domain.BotRunReport, error) {
 	bot, err := r.botRepo.GetByID(ctx, botID, userID)
 	if err != nil {
-		return nil, err
+		if r.routines2Repo != nil {
+			if rt, rtErr := r.routines2Repo.GetRoutine(ctx, userID, botID); rtErr == nil && rt != nil {
+				if strings.TrimSpace(rt.LegacyTriggerID) != "" {
+					if legacyBot, lErr := r.botRepo.GetByID(ctx, rt.LegacyTriggerID, userID); lErr == nil && legacyBot != nil {
+						bot = legacyBot
+						err = nil
+					}
+				}
+				if err != nil {
+					candidate := buildBotFromCompiledRoutine(rt, CompileRequest{})
+					_ = r.botRepo.Create(ctx, candidate)
+					bot = candidate
+					err = nil
+				}
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	// Portão determinístico pré-LLM (0 tokens) quando execução é agendada.

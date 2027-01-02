@@ -58,7 +58,7 @@ func TestServer_AIRoutesIntegration(t *testing.T) {
 	aiH := handler.NewAIProviderHandler(aiProvSvc)
 	chatH := handler.NewChatHandler(service.NewChatService(chatRepo))
 	chatH.SetAIProviderService(aiProvSvc)
-	botH := routines.NewBotHandler(db, routines.NewBotRepository(db), nil)
+	botH := routines.NewRoutineHandler(db, routines.NewBotRepository(db), nil)
 	botH.SetAIProviderService(aiProvSvc)
 
 	srv := server.New(server.Config{

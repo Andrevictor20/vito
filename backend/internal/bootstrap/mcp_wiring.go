@@ -24,7 +24,7 @@ func wireMCPRuntime(
 	sensoEng senso.DecisionEngine,
 	memoryHierarchy *repository.MemoryHierarchyRepository,
 	memoryRepo *repository.MemoryRepositorySQLite,
-	botRunner *routines.BotRunner,
+	botRunner *routines.RoutineRunner,
 	eventRepo domain.EventRepository,
 ) (func(chi.Router), func(chi.Router)) {
 	var routinesRepo *routines.Routines2Repo

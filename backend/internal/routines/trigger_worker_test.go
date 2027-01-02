@@ -257,7 +257,7 @@ func TestTriggerWorker_CheckAndEvaluateTriggers(t *testing.T) {
 	}
 
 	eval := &mockEvaluator{}
-	worker := routines.NewTriggerWorker(repo, nil, eval)
+	worker := routines.NewRoutineWorker(repo, nil, eval)
 
 	count, err := worker.CheckAndEvaluateTriggers(now)
 	if err != nil {
@@ -321,7 +321,7 @@ func TestTriggerWorker_DeltaGateSkipsWithoutFresh(t *testing.T) {
 		seenHashes: map[string][]string{},
 	}
 	eval := &mockEvaluator{}
-	worker := routines.NewTriggerWorker(repo, nil, eval)
+	worker := routines.NewRoutineWorker(repo, nil, eval)
 	// Nada novo: IA não deve ser chamada.
 	worker.SetDeltaFetcher(func(ctx context.Context, tr *domain.Trigger) ([]string, []string, error) {
 		return nil, []string{"h1"}, nil
@@ -394,7 +394,7 @@ func (e *scriptedEvaluator) TestEvaluate(ctx context.Context, t *domain.Trigger)
 	return &domain.TriggerTestResult{TriggerID: t.ID, ConditionMet: true, Confidence: 90}, nil
 }
 
-func gateFixture(payload string, failErr error) (*mockTriggerRepo, *mockPushDispatcher, *routines.TriggerWorker) {
+func gateFixture(payload string, failErr error) (*mockTriggerRepo, *mockPushDispatcher, *routines.RoutineWorker) {
 	now := time.Date(2026, 10, 10, 14, 0, 0, 0, time.UTC)
 	dueTime := now.Add(-5 * time.Minute)
 	repo := &mockTriggerRepo{
@@ -407,6 +407,6 @@ func gateFixture(payload string, failErr error) (*mockTriggerRepo, *mockPushDisp
 		},
 	}
 	push := &mockPushDispatcher{}
-	worker := routines.NewTriggerWorker(repo, push, &scriptedEvaluator{payload: payload, failErr: failErr})
+	worker := routines.NewRoutineWorker(repo, push, &scriptedEvaluator{payload: payload, failErr: failErr})
 	return repo, push, worker
 }

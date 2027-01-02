@@ -341,14 +341,6 @@ export const BotsScreen: React.FC<BotsScreenProps> = ({
             onCreateRoutineFromScratch={() =>
               handleAskVito('Quero criar uma nova rotina personalizada. Me ajude a definir o objetivo e quando ela deve rodar.')
             }
-            onRoutineCompiled={async (routineId) => {
-              await onRefresh();
-              setActiveTab('my_bots');
-              if (routineId) {
-                setSelectedBotId(routineId);
-                void loadBotDetails(routineId);
-              }
-            }}
           />
         )}
       </Animated.View>

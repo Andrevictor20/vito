@@ -60,17 +60,17 @@ func TestAC06_ScheduledTriggerRunsViaADKBotRunner(t *testing.T) {
 	}
 
 	rt := &spyBotADKRuntime{}
-	runner := routines.NewBotRunner(botRepo, triggerRepo, nil, nil, rt, nil, nil)
+	runner := routines.NewRoutineRunner(botRepo, triggerRepo, nil, nil, rt, nil, nil)
 	runner.SetAppConnectionChecker(func(_ context.Context, _ string) map[string]bool {
 		return map[string]bool{"wa": false}
 	})
 
-	worker := routines.NewTriggerWorker(triggerRepo, nil, &routines.DefaultTriggerEvaluator{}, time.Minute)
+	worker := routines.NewRoutineWorker(triggerRepo, nil, &routines.DefaultTriggerEvaluator{}, time.Minute)
 	worker.SetEvaluator(runner)
 
 	summary, payload, err := runner.Evaluate(ctx, &domain.Trigger{ID: botID, UserID: userID})
 	if err != nil {
-		t.Fatalf("BotRunner.Evaluate falhou: %v", err)
+		t.Fatalf("RoutineRunner.Evaluate falhou: %v", err)
 	}
 	if !rt.called || summary == "" || payload == "" {
 		t.Fatalf("esperava execução via BotADKRuntime, called=%v summary=%q", rt.called, summary)

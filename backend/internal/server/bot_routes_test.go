@@ -29,7 +29,7 @@ func TestServer_TriggersDeprecationHeaderAndBotsRoutes(t *testing.T) {
 	}
 
 	authSvc := service.NewAuthService(userRepo, "bots-route-secret")
-	botH := routines.NewBotHandler(db, botRepo, cat)
+	botH := routines.NewRoutineHandler(db, botRepo, cat)
 
 	srv := server.New(server.Config{
 		AuthSvc:    authSvc,

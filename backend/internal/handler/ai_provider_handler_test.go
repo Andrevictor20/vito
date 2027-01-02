@@ -77,7 +77,7 @@ func setupAIProviderHandlerTest(t *testing.T, verifyStatus int) (*chi.Mux, strin
 	aiH := handler.NewAIProviderHandler(svc)
 	chatH := handler.NewChatHandler(service.NewChatService(chatRepo))
 	chatH.SetAIProviderService(svc)
-	botH := routines.NewBotHandler(db, routines.NewBotRepository(db), nil)
+	botH := routines.NewRoutineHandler(db, routines.NewBotRepository(db), nil)
 	botH.SetAIProviderService(svc)
 
 	r := chi.NewRouter()

@@ -77,7 +77,7 @@ func TestAC05_ResolvePendingExecutesApprovedTool(t *testing.T) {
 	reg := toolsets.NewToolsetsRegistry()
 	reg.Register(spy)
 
-	h := routines.NewBotHandler(db, botRepo, nil)
+	h := routines.NewRoutineHandler(db, botRepo, nil)
 	h.SetConfirmationGate(confGate)
 	h.SetToolsetRegistry(reg)
 	h.SetConversationStore(convRepo)
