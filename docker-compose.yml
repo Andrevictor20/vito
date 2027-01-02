@@ -161,17 +161,14 @@ services:
     command: ["serve", "--port", "9222", "--host", "0.0.0.0"]
     cap_drop:
       - ALL
-    read_only: true
-    tmpfs:
-      - /tmp:rw,nosuid,nodev
     networks:
       - browser_net
     deploy:
       resources:
         limits:
-          memory: 256M
+          memory: 512M
         reservations:
-          memory: 32M
+          memory: 64M
 
 networks:
   vito_net:
