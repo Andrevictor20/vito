@@ -200,6 +200,27 @@ function resolveAccountIdArgKey(tool: McpToolInfo): string | null {
   return 'accountId';
 }
 
+function toRfc3339(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return `${trimmed}T12:00:00.000Z`;
+  }
+  const ms = Date.parse(trimmed);
+  if (Number.isNaN(ms)) return undefined;
+  return new Date(ms).toISOString();
+}
+
+function toFiniteNumber(raw: unknown): number | undefined {
+  if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
+  if (typeof raw === 'string' && raw.trim() !== '') {
+    const n = Number(raw);
+    if (Number.isFinite(n)) return n;
+  }
+  return undefined;
+}
+
 function buildSyncPayloadsFromMcp(
   rawAccounts: RawRecord[],
   rawTransactions: RawRecord[],
@@ -215,7 +236,7 @@ function buildSyncPayloadsFromMcp(
     connByItem.set(itemId, {
       name: String(c.institutionName || c.connectorName || connector.name || c.name || 'Pluggy Passport').trim(),
       connectorId: typeof connector.id === 'number' ? connector.id : typeof c.connectorId === 'number' ? c.connectorId : 200,
-      lastUpdatedAt: typeof c.lastUpdatedAt === 'string' ? c.lastUpdatedAt : undefined,
+      lastUpdatedAt: toRfc3339(c.lastUpdatedAt),
     });
   }
 
@@ -269,16 +290,19 @@ function buildSyncPayloadsFromMcp(
       ...acc,
       id: accId,
       type: isCredit ? 'CREDIT' : 'BANK',
-      balance: acc.balance ?? cardMatch?.balance ?? cardMatch?.currentBalance ?? 0,
+      balance: toFiniteNumber(acc.balance ?? cardMatch?.balance ?? cardMatch?.currentBalance) ?? 0,
       ...(isCredit
         ? {
             creditData: {
               ...((acc.creditData || {}) as Record<string, unknown>),
-              creditLimit: cardMatch?.limit ?? cardMatch?.creditLimit ?? (acc.creditData as RawRecord | undefined)?.creditLimit,
-              availableCreditLimit:
+              creditLimit: toFiniteNumber(
+                cardMatch?.limit ?? cardMatch?.creditLimit ?? (acc.creditData as RawRecord | undefined)?.creditLimit,
+              ),
+              availableCreditLimit: toFiniteNumber(
                 cardMatch?.availableLimit ??
-                cardMatch?.availableCreditLimit ??
-                (acc.creditData as RawRecord | undefined)?.availableCreditLimit,
+                  cardMatch?.availableCreditLimit ??
+                  (acc.creditData as RawRecord | undefined)?.availableCreditLimit,
+              ),
               balanceCloseDate: cardMatch?.balanceCloseDate ?? (acc.creditData as RawRecord | undefined)?.balanceCloseDate,
               balanceDueDate: cardMatch?.balanceDueDate ?? (acc.creditData as RawRecord | undefined)?.balanceDueDate,
             },
@@ -325,8 +349,12 @@ function buildSyncPayloadsFromMcp(
     const mappedTxs = entry.txs.map((t) => {
       const accId = String(t._vitoAccId || t.accountId || mappedAccounts[0]?.pluggy_account_id || '');
       const accType: 'CREDIT' | 'BANK' = t._vitoAccType === 'CREDIT' ? 'CREDIT' : 'BANK';
-      const occurredAt = String(t.date || t.occurredAt || new Date().toISOString());
-      return mapPluggyTransaction(t, accId, accType, occurredAt);
+      const occurredAt = toRfc3339(t.date || t.occurredAt) || new Date().toISOString();
+      const normalizedTx: RawRecord = {
+        ...t,
+        amount: toFiniteNumber(t.amount) ?? 0,
+      };
+      return mapPluggyTransaction(normalizedTx, accId, accType, occurredAt);
     });
     const mappedInvestments: NonNullable<FinanceSyncPayload['investments']> = entry.investments.map((inv) => ({
       pluggy_investment_id: String(inv.id),

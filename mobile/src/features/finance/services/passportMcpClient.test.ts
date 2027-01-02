@@ -197,7 +197,7 @@ describe('passportMcpClient', () => {
       called.push(name);
       const wrap = (obj: unknown) =>
         new Response(JSON.stringify({ jsonrpc: '2.0', id: req.id, result: { content: [{ type: 'text', text: JSON.stringify(obj) }] } }), { status: 200, headers: { 'Content-Type': 'application/json' } });
-      if (name === 'list_connections') return wrap({ connections: [{ itemId: 'item_1', institutionName: 'Itaú', connectorId: 201 }] });
+      if (name === 'list_connections') return wrap({ connections: [{ itemId: 'item_1', institutionName: 'Itaú', connectorId: 201, lastUpdatedAt: '2027-01-02' }] });
       if (name === 'get_balances') return wrap({ accounts: [{ id: 'acc_1', itemId: 'item_1', name: 'Conta', type: 'BANK', balance: 500 }] });
       if (name === 'get_credit_cards') return wrap({ creditCards: [{ accountId: 'card_1', itemId: 'item_1', name: 'Cartão', balance: 200, limit: 3000, availableLimit: 2800, bills: [{ id: 'b1', dueDate: '2027-01-15', totalAmount: 200 }] }] });
       if (name === 'search_transactions') {
@@ -217,6 +217,8 @@ describe('passportMcpClient', () => {
     assert.equal(report.investments.length, 1);
     assert.equal(report.syncPayloads.length, 1);
     assert.equal(report.syncPayloads[0].institution_name, 'Itaú');
+    assert.equal(report.syncPayloads[0].pluggy_last_updated_at, '2027-01-02T12:00:00.000Z');
+    assert.match(report.syncPayloads[0].transactions?.[0]?.occurred_at || '', /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
     assert.equal(report.syncPayloads[0].accounts?.length, 2);
     assert.equal(report.syncPayloads[0].transactions?.length, 2);
     assert.equal(report.syncPayloads[0].investments?.length, 1);
