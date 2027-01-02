@@ -112,4 +112,7 @@ func TestVerifyTurnOutcome_RejectsHallucinatedRoutineCreation(t *testing.T) {
 	if !found {
 		t.Fatalf("esperava MissingWriteActions contendo 'criação/alteração de rotina', obteve %v", res.MissingWriteActions)
 	}
+	if strings.Contains(res.CorrectedAnswer, "configurada para rodar") || strings.Contains(res.CorrectedAnswer, "Pronto!") {
+		t.Fatalf("CorrectedAnswer deveria substituir o texto alucinado, obteve %q", res.CorrectedAnswer)
+	}
 }

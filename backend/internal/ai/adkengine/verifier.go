@@ -164,10 +164,10 @@ func VerifyTurnOutcomeWithEvidence(
 
 	var correction strings.Builder
 	if len(missingWrites) > 0 {
-		correction.WriteString("Aviso de verificação: nenhuma ação de ")
-		correction.WriteString(strings.Join(missingWrites, ", "))
-		correction.WriteString(" foi executada neste turno. ")
-		correction.WriteString(trimmed)
+		correction.WriteString(fmt.Sprintf(
+			"Aviso de verificação: nenhuma ação de %s foi executada neste turno. Pode confirmar os detalhes para eu executar agora?",
+			strings.Join(missingWrites, ", "),
+		))
 	} else {
 		correction.WriteString(trimmed)
 	}
