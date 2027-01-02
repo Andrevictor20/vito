@@ -33,13 +33,17 @@ func (r *RoutineRunner) handleRunFailure(ctx context.Context, bot *domain.Bot, r
 	_ = r.botRepo.Update(ctx, bot)
 }
 
-func (r *RoutineRunner) recordRunOutcome(ctx context.Context, bot *domain.Bot, rep *domain.BotRunReport, manual, workerManaged bool) {
+func (r *RoutineRunner) recordRunOutcome(ctx context.Context, bot *domain.Bot, rep *domain.BotRunReport, manual, workerManaged bool, sources ...[]domain.SearchSource) {
 	now := time.Now().UTC()
 	isSilent := bot.QuietOnlyOnChange && !rep.ShouldNotify && len(rep.Waiting) == 0 && !manual
 	if isSilent {
 		rep.Summary = botSilentSummary
 	}
-	EnrichBotRunReport(bot, rep, nil)
+	var srcList []domain.SearchSource
+	if len(sources) > 0 {
+		srcList = sources[0]
+	}
+	EnrichBotRunReportWithSources(bot, rep, nil, srcList)
 
 	// O log silencioso é histórico honesto do runner (marcado como lido, sem
 	// badge). No fluxo agendado, o log do relatório positivo é criado pelo

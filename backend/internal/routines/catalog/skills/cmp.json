@@ -9,8 +9,9 @@
     "Pesquisar em pelo menos duas fontes",
     "Igualar moeda, bagagem e taxas",
     "Apontar o menor preço e a distância até o alvo",
+    "Copiar apenas a URL direta da página do produto/anúncio (nunca a página inicial da loja)",
     "Dizer qual fonte não carregou"
   ],
   "actions": ["search", "notify"],
-  "output_contract": "Liste preço, fonte e diferença para o alvo; se uma fonte falhar, coloque-a em cant."
+  "output_contract": "Liste preço, fonte, URL direta do produto/anúncio (nunca a homepage da loja; deixe vazio se não houver link direto) e diferença para o alvo; se uma fonte falhar, coloque-a em cant."
 }

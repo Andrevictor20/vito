@@ -26,7 +26,7 @@ export interface VitoSwipeRowProps {
 }
 
 const MAX_SWIPE = 128;
-const VELOCITY_THRESHOLD = 520;
+const VELOCITY_THRESHOLD = 420;
 
 /**
  * VitoSwipeRow — Linha com gesto Pan horizontal DS v6 (Reanimated 4 + Gesture Handler).
@@ -40,7 +40,7 @@ export const VitoSwipeRow: React.FC<VitoSwipeRowProps> = ({
   onDefer,
   completeLabel = 'Concluir',
   deferLabel = 'Adiar',
-  threshold = 84,
+  threshold = 68,
   disabled = false,
   flat = false,
   style,
@@ -65,8 +65,8 @@ export const VitoSwipeRow: React.FC<VitoSwipeRowProps> = ({
 
   const pan = Gesture.Pan()
     .enabled(!disabled && (Boolean(onComplete) || Boolean(onDefer)))
-    .activeOffsetX([-14, 14])
-    .failOffsetY([-12, 12])
+    .activeOffsetX([-10, 10])
+    .failOffsetY([-24, 24])
     .onUpdate((event) => {
       let nextX = event.translationX;
       if (nextX > 0 && !onComplete) nextX = 0;
@@ -116,59 +116,71 @@ export const VitoSwipeRow: React.FC<VitoSwipeRowProps> = ({
     }
   };
 
+  const rowContent = (
+    <>
+      {onComplete ? (
+        <Animated.View style={[styles.bgLeft, { backgroundColor: colors.accents.emerald }, leftActionStyle]}>
+          <Text style={styles.actionText}>{completeLabel}</Text>
+        </Animated.View>
+      ) : null}
+      {onDefer ? (
+        <Animated.View style={[styles.bgRight, { backgroundColor: colors.accents.sky }, rightActionStyle]}>
+          <Text style={styles.actionText}>{deferLabel}</Text>
+        </Animated.View>
+      ) : null}
+
+      <GestureDetector gesture={pan}>
+        <Animated.View style={[styles.foreground, contentStyle]}>
+          {children}
+        </Animated.View>
+      </GestureDetector>
+
+      {isWeb && hovered && hasActions ? (
+        <View style={styles.webActionsOverlay} pointerEvents="box-none">
+          {onComplete ? (
+            <Pressable
+              onPress={triggerComplete}
+              accessibilityRole="button"
+              accessibilityLabel={completeLabel}
+              style={[styles.webBtn, { backgroundColor: colors.accents.emerald }]}
+            >
+              <Text style={styles.webBtnText}>{completeLabel}</Text>
+            </Pressable>
+          ) : null}
+          {onDefer ? (
+            <Pressable
+              onPress={triggerDefer}
+              accessibilityRole="button"
+              accessibilityLabel={deferLabel}
+              style={[styles.webBtn, { backgroundColor: colors.accents.sky }]}
+            >
+              <Text style={styles.webBtnText}>{deferLabel}</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+    </>
+  );
+
   return (
     <View
       style={[styles.outer, style]}
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={hasActions ? handleAccessibilityAction : undefined}
     >
-      <Pressable
-        style={[styles.container, flat && styles.containerFlat]}
-        onHoverIn={isWeb && hasActions ? () => setHovered(true) : undefined}
-        onHoverOut={isWeb && hasActions ? () => setHovered(false) : undefined}
-      >
-        {onComplete ? (
-          <Animated.View style={[styles.bgLeft, { backgroundColor: colors.accents.emerald }, leftActionStyle]}>
-            <Text style={styles.actionText}>{completeLabel}</Text>
-          </Animated.View>
-        ) : null}
-        {onDefer ? (
-          <Animated.View style={[styles.bgRight, { backgroundColor: colors.accents.sky }, rightActionStyle]}>
-            <Text style={styles.actionText}>{deferLabel}</Text>
-          </Animated.View>
-        ) : null}
-
-        <GestureDetector gesture={pan}>
-          <Animated.View style={[styles.foreground, contentStyle]}>
-            {children}
-          </Animated.View>
-        </GestureDetector>
-
-        {isWeb && hovered && hasActions ? (
-          <View style={styles.webActionsOverlay} pointerEvents="box-none">
-            {onComplete ? (
-              <Pressable
-                onPress={triggerComplete}
-                accessibilityRole="button"
-                accessibilityLabel={completeLabel}
-                style={[styles.webBtn, { backgroundColor: colors.accents.emerald }]}
-              >
-                <Text style={styles.webBtnText}>{completeLabel}</Text>
-              </Pressable>
-            ) : null}
-            {onDefer ? (
-              <Pressable
-                onPress={triggerDefer}
-                accessibilityRole="button"
-                accessibilityLabel={deferLabel}
-                style={[styles.webBtn, { backgroundColor: colors.accents.sky }]}
-              >
-                <Text style={styles.webBtnText}>{deferLabel}</Text>
-              </Pressable>
-            ) : null}
-          </View>
-        ) : null}
-      </Pressable>
+      {isWeb ? (
+        <Pressable
+          style={[styles.container, flat && styles.containerFlat]}
+          onHoverIn={hasActions ? () => setHovered(true) : undefined}
+          onHoverOut={hasActions ? () => setHovered(false) : undefined}
+        >
+          {rowContent}
+        </Pressable>
+      ) : (
+        <View style={[styles.container, flat && styles.containerFlat]}>
+          {rowContent}
+        </View>
+      )}
     </View>
   );
 };

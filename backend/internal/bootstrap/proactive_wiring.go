@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"net/http"
+	"os"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -222,6 +224,16 @@ func wireProactiveRuntime(cfg ProactiveRuntimeConfig) func(chi.Router) {
 			"app":       true,
 			"calendar":  true,
 			"reminders": true,
+			"vito":      true,
+			"web":       true,
+			"fin":       true,
+			"utilities": true,
+		}
+		if strings.TrimSpace(os.Getenv("GOOGLE_MAPS_API_KEY")) != "" {
+			connected["maps"] = true
+		}
+		if strings.TrimSpace(os.Getenv("BROWSER_CDP_URL")) != "" {
+			connected["browser"] = true
 		}
 		if cfg.WARepo != nil {
 			if integ, err := cfg.WARepo.GetByUserID(ctx, uid); err == nil && integ != nil && integ.Status == domain.WhatsAppStatusConnected {
@@ -237,6 +249,9 @@ func wireProactiveRuntime(cfg ProactiveRuntimeConfig) func(chi.Router) {
 		return connected
 	}
 	routines2Handler.SetConnectedToolkitsResolver(connectedResolver)
+	if cfg.DB != nil {
+		routines2Handler.SetBotRepository(routines.NewBotRepository(cfg.DB))
+	}
 
 	if cfg.TriggerWorker != nil {
 		cfg.TriggerWorker.SetRoutines2Repo(routines2Repo)

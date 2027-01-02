@@ -5,7 +5,7 @@ import { useTheme } from '../../../../context/ThemeContext';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { PressableScale } from '../../../../theme/vitoMotion';
 import type { BotPriceResult } from '../../types/routines';
-import { formatBRL } from '../../utils/routineResultExtractor';
+import { formatBRL, isDirectOfferUrl } from '../../utils/routineResultExtractor';
 
 export interface RoutinePriceWidgetProps {
   price: BotPriceResult;
@@ -122,32 +122,35 @@ export const RoutinePriceWidget: React.FC<RoutinePriceWidgetProps> = ({
 
       {hasOffers && (
         <View style={styles.offersList}>
-          {price.offers!.slice(0, 5).map((offer, idx) => (
-            <PressableScale
-              key={`${offer.store}-${idx}`}
-              disabled={!offer.url}
-              onPress={() => {
-                if (offer.url) void Linking.openURL(offer.url);
-              }}
-              style={[
-                styles.offerRow,
-                idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
-              ]}
-            >
-              <View style={styles.offerLeft}>
-                <Text style={[styles.offerStore, { color: colors.ink }]}>{offer.store}</Text>
-                {!!offer.installment && (
-                  <Text style={[styles.offerSub, { color: colors.muted }]}>{offer.installment}</Text>
-                )}
-              </View>
-              <View style={styles.offerRight}>
-                <Text style={[styles.offerPrice, { color: idx === 0 ? colors.acc : colors.ink }]}>
-                  {offer.display}
-                </Text>
-                {!!offer.url && <ProtoUiIcon name="open-in-new" size={13} color={colors.muted} />}
-              </View>
-            </PressableScale>
-          ))}
+          {price.offers!.slice(0, 5).map((offer, idx) => {
+            const directUrl = isDirectOfferUrl(offer.url) ? offer.url : undefined;
+            return (
+              <PressableScale
+                key={`${offer.store}-${idx}`}
+                disabled={!directUrl}
+                onPress={() => {
+                  if (directUrl) void Linking.openURL(directUrl);
+                }}
+                style={[
+                  styles.offerRow,
+                  idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
+                ]}
+              >
+                <View style={styles.offerLeft}>
+                  <Text style={[styles.offerStore, { color: colors.ink }]}>{offer.store}</Text>
+                  {!!offer.installment && (
+                    <Text style={[styles.offerSub, { color: colors.muted }]}>{offer.installment}</Text>
+                  )}
+                </View>
+                <View style={styles.offerRight}>
+                  <Text style={[styles.offerPrice, { color: idx === 0 ? colors.acc : colors.ink }]}>
+                    {offer.display}
+                  </Text>
+                  {!!directUrl && <ProtoUiIcon name="open-in-new" size={13} color={colors.muted} />}
+                </View>
+              </PressableScale>
+            );
+          })}
         </View>
       )}
     </View>

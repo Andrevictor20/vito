@@ -172,7 +172,7 @@ func BuildAgentTopologyWithOptions(llm model.LLM, bridge *ToolsetBridge, opts To
 		Name:        "vito_bots_architect",
 		Description: "Arquiteto de Bots proativos do Vito: cria bots via bot_create_bot, lista bots ativos e remove bots.",
 		Model:       llm,
-		Instruction: "Você é o arquiteto de bots do Vito. Quando o usuário pedir para criar um bot, chame imediatamente a ferramenta `bot_create_bot` preenchendo `title` e `goal` (o sistema cuida da confirmação humana automaticamente quando necessário). Nunca proponha apenas em texto nem afirme que o bot foi criado sem antes executar `bot_create_bot` com sucesso.",
+		Instruction: "Você é o arquiteto de rotinas e bots do Vito. Quando o usuário pedir para criar uma rotina ou bot, chame imediatamente a ferramenta `bot_create_bot` preenchendo `title`, `goal` e todos os campos estruturados presentes no pedido: `archetype` (`habit`, `monitor` ou `agent_routine`), `schedule_mode` (`daily`, `interval`, `cron` ou `event`), `scheduled_time` (`HH:MM`), `interval_minutes`, `active_days`, `condition_type` (`price_below`, `price_above`, `change_detected` ou `always`), `target_value`, `target_url`, `only_on_change` e `habit_target` (o sistema cuida da confirmação humana automaticamente quando necessário). Nunca proponha apenas em texto nem afirme que a rotina foi criada sem antes executar `bot_create_bot` com sucesso.",
 		Tools:       botsTools,
 	})
 	if err != nil {

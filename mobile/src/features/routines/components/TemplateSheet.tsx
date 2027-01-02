@@ -50,6 +50,7 @@ export const TemplateSheet: React.FC<TemplateSheetProps> = ({
   const [testing, setTesting] = useState(false);
   const [dryRunSummary, setDryRunSummary] = useState<string | null>(null);
   const [dryRunError, setDryRunError] = useState<string | null>(null);
+  const [activateError, setActivateError] = useState<string | null>(null);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [quietOnlyOnChange, setQuietOnlyOnChange] = useState(false);
 
@@ -59,6 +60,7 @@ export const TemplateSheet: React.FC<TemplateSheetProps> = ({
       setQuietOnlyOnChange(false);
       setDryRunSummary(null);
       setDryRunError(null);
+      setActivateError(null);
     }
   }, [visible, template]);
 
@@ -98,6 +100,7 @@ export const TemplateSheet: React.FC<TemplateSheetProps> = ({
   const handleActivate = async () => {
     if (activating) return;
     setActivating(true);
+    setActivateError(null);
     try {
       const enrichedGoal = buildGoalWithSetupAnswers(template.goal, setupQuestions, answers);
       await onActivate(template, {
@@ -106,6 +109,12 @@ export const TemplateSheet: React.FC<TemplateSheetProps> = ({
         setupAnswers: answers,
       });
       onClose();
+    } catch (err) {
+      setActivateError(
+        err instanceof Error
+          ? err.message
+          : 'Não foi possível ativar a rotina agora. Verifique sua conexão e tente novamente.',
+      );
     } finally {
       setActivating(false);
     }
@@ -292,6 +301,11 @@ export const TemplateSheet: React.FC<TemplateSheetProps> = ({
         {dryRunError && (
           <Text style={[styles.dryRunError, { color: colors.orange }]}>{dryRunError}</Text>
         )}
+        {activateError && (
+          <View style={[styles.activateErrorBox, { backgroundColor: colors.redBg, borderColor: colors.red }]}>
+            <Text style={[styles.activateErrorText, { color: colors.red }]}>{activateError}</Text>
+          </View>
+        )}
         <View style={styles.footerRow}>
           <TouchableOpacity
             style={[styles.testBtn, { borderColor: colors.line }]}
@@ -412,6 +426,8 @@ const styles = StyleSheet.create({
   dryRunBox: { borderWidth: 1, borderRadius: 14, padding: 12, marginBottom: 12 },
   dryRunText: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 18 },
   dryRunError: { fontFamily: 'Inter_500Medium', fontSize: 12, marginBottom: 10 },
+  activateErrorBox: { borderWidth: 1, borderRadius: 12, padding: 10, marginBottom: 10 },
+  activateErrorText: { fontFamily: 'Inter_500Medium', fontSize: 12.5, lineHeight: 17 },
   footerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 },
   testBtn: {
     paddingHorizontal: 16,

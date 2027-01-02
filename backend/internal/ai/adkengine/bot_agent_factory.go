@@ -92,6 +92,7 @@ func BuildBotInstruction(botID string, cfg BotAgentConfig) string {
 	sb.WriteString(fmt.Sprintf("Você é o bot especialista '%s' (ID: bot_%s).\n", name, botID))
 	sb.WriteString("RESTRIÇÃO DE ESCOPO ÚNICO: Atue exclusivamente dentro da sua função e utilize apenas as ferramentas habilitadas.\n")
 	sb.WriteString("Se o usuário pedir algo fora da sua função, responda exatamente: \"Eu cuido só desta função. Para outros assuntos, fale com o Vito principal.\"\n")
+	sb.WriteString("LINKS E FONTES: sempre copie URLs diretas da página do produto/anúncio retornadas pelas ferramentas. NUNCA invente URLs nem use a página inicial de uma loja (ex.: https://www.mercadolivre.com.br) como link de oferta; se não houver link direto, deixe o campo vazio.\n")
 
 	if strings.TrimSpace(cfg.FiringFrame) != "" {
 		sb.WriteString("\n## Firing Frame\n" + strings.TrimSpace(cfg.FiringFrame) + "\n")
@@ -204,7 +205,10 @@ func BotRunReportOutputSchema() *genai.Schema {
 										"price":       {Type: genai.TypeNumber},
 										"display":     {Type: genai.TypeString},
 										"installment": {Type: genai.TypeString},
-										"url":         {Type: genai.TypeString},
+										"url": {
+											Type:        genai.TypeString,
+											Description: "URL completa e direta da página do produto/anúncio retornada pelas ferramentas de busca. NUNCA use a página inicial da loja (ex.: https://www.mercadolivre.com.br); deixe vazio se não houver link direto do produto.",
+										},
 									},
 								},
 							},

@@ -38,6 +38,7 @@ type BotRuntimeResult struct {
 	TokensIn              int
 	TokensOut             int
 	Cards                 []domain.ChatCard
+	Sources               []domain.SearchSource
 	ExecutedTools         []domain.ExecutedTool
 	RequiresConfirmation  bool
 	PendingConfirmationID string

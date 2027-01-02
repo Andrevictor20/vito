@@ -219,6 +219,7 @@ func ApplyRoutineMetaTool(ctx context.Context, repo *Routines2Repo, userID, rout
 // Routines2Handler expõe os endpoints REST /api/v1/routines/... e /api/v1/routine-skills.
 type Routines2Handler struct {
 	repo              *Routines2Repo
+	botRepo           *BotRepositorySQLite
 	userIDFrom        func(r *http.Request) string
 	connectedResolver func(ctx context.Context, userID string) map[string]bool
 }
@@ -226,6 +227,11 @@ type Routines2Handler struct {
 // NewRoutines2Handler instancia o handler HTTP de Rotinas 2.0.
 func NewRoutines2Handler(repo *Routines2Repo, userIDFrom func(r *http.Request) string) *Routines2Handler {
 	return &Routines2Handler{repo: repo, userIDFrom: userIDFrom}
+}
+
+// SetBotRepository conecta o repositório de bots/triggers para espelhar rotinas compiladas na lista principal.
+func (h *Routines2Handler) SetBotRepository(repo *BotRepositorySQLite) {
+	h.botRepo = repo
 }
 
 // SetConnectedToolkitsResolver injeta o verificador real de integrações OAuth (Etapa 2 do Compilador).
@@ -382,26 +388,6 @@ func (h *Routines2Handler) Chat(w http.ResponseWriter, r *http.Request) {
 	}
 	if res == nil {
 		writeR2JSON(w, http.StatusNotFound, map[string]string{"error": "routine not found"})
-		return
-	}
-	writeR2JSON(w, http.StatusOK, res)
-}
-
-func (h *Routines2Handler) Compile(w http.ResponseWriter, r *http.Request) {
-	uid := h.uid(r)
-	var req CompileRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeR2JSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
-		return
-	}
-	req.UserID = uid
-	var connected map[string]bool
-	if h.connectedResolver != nil {
-		connected = h.connectedResolver(r.Context(), uid)
-	}
-	res, err := CompileRoutine(r.Context(), h.repo, req, connected)
-	if err != nil {
-		writeR2JSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
 	writeR2JSON(w, http.StatusOK, res)

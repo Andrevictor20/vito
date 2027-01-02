@@ -203,12 +203,27 @@ func FormatSuspendedAction(
 	case "create_trigger", "create_bot":
 		title := previewString(preview, "title", "goal", "user_intent")
 		if title == "" {
-			title = "Novo bot"
+			title = "Nova rotina"
 		}
-		finalAnswer = fmt.Sprintf("Preparei o bot **\"%s\"**. Deseja confirmar a criação?", title)
+		metaParts := []string{}
+		if sched := previewString(preview, "scheduled_time"); sched != "" {
+			metaParts = append(metaParts, "às "+sched)
+		} else if rawInterval, ok := preview["interval_minutes"]; ok {
+			if v, ok := rawInterval.(float64); ok && v > 0 {
+				metaParts = append(metaParts, fmt.Sprintf("a cada %d min", int(v)))
+			}
+		}
+		if target := previewString(preview, "target_value"); target != "" {
+			metaParts = append(metaParts, "alvo "+target)
+		}
+		subtitle := joinPreviewParts(title, previewString(preview, "goal"))
+		if len(metaParts) > 0 {
+			subtitle = joinPreviewParts(subtitle, strings.Join(metaParts, " · "))
+		}
+		finalAnswer = fmt.Sprintf("Preparei a rotina **\"%s\"**. Deseja confirmar a criação?", title)
 		card = domain.ChatCard{
-			ID: pendingID, Type: "confirm", Title: "Criar bot",
-			Subtitle: joinPreviewParts(title, previewString(preview, "goal")), ActionLabel: "Confirmar", Confirm: true, Dismiss: true,
+			ID: pendingID, Type: "confirm", Title: "Criar rotina",
+			Subtitle: subtitle, ActionLabel: "Confirmar", Confirm: true, Dismiss: true,
 		}
 	case "create_booking_link":
 		title := previewString(preview, "title")
@@ -254,7 +269,7 @@ func FormatCancelledAction(operation string) string {
 	case "create_booking_link":
 		return "Criação do link de agendamento cancelada."
 	case "create_bot", "create_trigger":
-		return "Criação do bot cancelada."
+		return "Criação da rotina cancelada."
 	case "delete_todo", "delete_event", "delete_events_batch":
 		return "Exclusão cancelada. Seus itens foram mantidos."
 	default:

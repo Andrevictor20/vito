@@ -82,6 +82,38 @@ function collectLines(report?: BotRunReport, lastLine?: string): string[] {
   return lines;
 }
 
+const GENERIC_HOMEPAGE_PATHS = new Set([
+  '',
+  'home',
+  'index',
+  'index.html',
+  'ofertas',
+  'promocoes',
+  'pt',
+  'br',
+  'pt-br',
+]);
+
+const PRODUCT_QUERY_KEYS = ['q', 'k', 'search', 'p', 'item', 'id'];
+
+export function isDirectOfferUrl(rawUrl?: string): boolean {
+  const trimmed = rawUrl?.trim();
+  if (!trimmed) return false;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+    if (!parsed.hostname) return false;
+    const cleanPath = parsed.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
+    if (!GENERIC_HOMEPAGE_PATHS.has(cleanPath)) return true;
+    for (const key of PRODUCT_QUERY_KEYS) {
+      if (parsed.searchParams.get(key)?.trim()) return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 function extractOffersFromLines(lines: string[]): BotPriceOffer[] {
   const offers: BotPriceOffer[] = [];
   const seen = new Set<string>();
@@ -95,13 +127,14 @@ function extractOffersFromLines(lines: string[]): BotPriceOffer[] {
     if (!store || seen.has(store)) continue;
     seen.add(store);
     const urlMatch = line.match(/https?:\/\/[^\s)\]]+/);
+    const rawUrl = urlMatch?.[0];
     const instMatch = line.match(/\d{1,2}x\s*(?:de\s*R\$\s*[\d.,]+|sem juros)/i);
     offers.push({
       store,
       price,
       display: `R$ ${m[1]}`,
       installment: instMatch?.[0],
-      url: urlMatch?.[0],
+      url: isDirectOfferUrl(rawUrl) ? rawUrl : undefined,
     });
   }
   return offers;
@@ -215,6 +248,11 @@ export function resolveRoutineLastResult(bot: Bot): ResolvedRoutineResult | null
     const basePrice = { ...(structured.price || {}) };
     if (!basePrice.offers || basePrice.offers.length === 0) {
       basePrice.offers = extractOffersFromLines(lines);
+    } else {
+      basePrice.offers = basePrice.offers.map((offer) => ({
+        ...offer,
+        url: isDirectOfferUrl(offer.url) ? offer.url : undefined,
+      }));
     }
     if (!basePrice.best_price && basePrice.offers.length > 0) {
       const best = [...basePrice.offers].sort((a, b) => (a.price || 0) - (b.price || 0))[0];

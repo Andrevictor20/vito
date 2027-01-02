@@ -329,10 +329,16 @@ export class Routines2Api {
   async compileDryRun(payload: {
     title: string;
     goal_text: string;
+    archetype?: string;
     bound_toolkits: string[];
     schedule_label?: string;
     confirm_persist?: boolean;
-  }): Promise<{ stage: number; contract: RoutineContractBlock; persisted_routine?: Routine2 }> {
+  }): Promise<{
+    stage: number;
+    needs_clarify?: boolean;
+    contract: RoutineContractBlock;
+    persisted_routine?: Routine2;
+  }> {
     return this.client.post('/api/v1/routines/compile', payload);
   }
 }

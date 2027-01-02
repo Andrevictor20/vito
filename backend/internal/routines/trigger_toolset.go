@@ -245,13 +245,13 @@ func (t *BotTriggerToolset) Execute(ctx context.Context, execCtx *domain.ToolExe
 			return &domain.ToolExecutionResult{
 				Status:        "COMPLETED",
 				Data:          tr,
-				SummaryForLLM: fmt.Sprintf("Bot '%s' criado com sucesso.", bot.Title),
+				SummaryForLLM: fmt.Sprintf("Rotina '%s' criada com sucesso.", bot.Title),
 				Cards: []domain.ChatCard{{
 					ID:          bot.ID,
 					Type:        "bot",
 					Title:       bot.Title,
-					Subtitle:    "Bot ativo",
-					ActionLabel: "Ver Bot",
+					Subtitle:    "Rotina ativa",
+					ActionLabel: "Ver rotina",
 				}},
 			}, nil
 		}

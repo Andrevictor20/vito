@@ -97,6 +97,7 @@ export const RoutineCompileSheet: React.FC<RoutineCompileSheetProps> = ({
       const res = await routines2.compileDryRun({
         title: resolvedTitle,
         goal_text: cleanGoal,
+        archetype: archetype === 'agent' ? 'agent_routine' : archetype,
         bound_toolkits: selectedApps,
         schedule_label: scheduleLabel,
         confirm_persist: false,
@@ -119,11 +120,19 @@ export const RoutineCompileSheet: React.FC<RoutineCompileSheetProps> = ({
       const res = await routines2.compileDryRun({
         title: title.trim() || inferTitleFromGoal(goalText),
         goal_text: goalText.trim(),
+        archetype: archetype === 'agent' ? 'agent_routine' : archetype,
         bound_toolkits: selectedApps,
         schedule_label: contract?.schedule_label || scheduleLabel,
         confirm_persist: true,
       });
-      onActivated?.(res.persisted_routine?.id);
+      if (res.needs_clarify || !res.persisted_routine?.id) {
+        setErrorMsg(
+          res.contract?.clarification_ask ||
+            'Não foi possível salvar a rotina agora. Tente novamente.',
+        );
+        return;
+      }
+      onActivated?.(res.persisted_routine.id);
       onClose();
     } catch {
       setErrorMsg('Falha ao ativar a rotina. Verifique sua conexão e tente novamente.');

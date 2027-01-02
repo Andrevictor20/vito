@@ -1,12 +1,13 @@
 import React from 'react';
 import {
+  ActivityIndicator,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
@@ -54,6 +55,7 @@ export interface BotsMyTabProps {
   onOpenCatalog: () => void;
   onCreateRoutineFromScratch: () => void;
   resolvingId?: string | null;
+  runningBotId?: string | null;
 }
 
 export const BotsMyTab: React.FC<BotsMyTabProps> = ({
@@ -78,6 +80,7 @@ export const BotsMyTab: React.FC<BotsMyTabProps> = ({
   onOpenCatalog,
   onCreateRoutineFromScratch,
   resolvingId,
+  runningBotId,
 }) => {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -102,7 +105,7 @@ export const BotsMyTab: React.FC<BotsMyTabProps> = ({
 
   if (loading && bots.length === 0) {
     return (
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <GestureScrollView contentContainerStyle={styles.scrollContent}>
         {[1, 2, 3].map((i) => (
           <View
             key={i}
@@ -118,7 +121,7 @@ export const BotsMyTab: React.FC<BotsMyTabProps> = ({
             </View>
           </View>
         ))}
-      </ScrollView>
+      </GestureScrollView>
     );
   }
 
@@ -140,14 +143,24 @@ export const BotsMyTab: React.FC<BotsMyTabProps> = ({
     );
   }
 
+  const runningBot = runningBotId ? bots.find((b) => b.id === runningBotId) : undefined;
+
   return (
-    <ScrollView
+    <GestureScrollView
       contentContainerStyle={[styles.scrollContent, { paddingBottom: scrollPaddingBottom }]}
       showsVerticalScrollIndicator={false}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.ink} />
       }
     >
+      {runningBot && (
+        <View style={[styles.offlineBanner, { backgroundColor: colors.blueBg }]}>
+          <ActivityIndicator size="small" color={colors.blue} />
+          <Text style={[styles.offlineText, { color: colors.ink }]} numberOfLines={1}>
+            Executando {runningBot.title}...
+          </Text>
+        </View>
+      )}
       {effectiveSyncStatus !== 'ok' && bannerCopy && (
         <View
           style={[
@@ -252,6 +265,7 @@ export const BotsMyTab: React.FC<BotsMyTabProps> = ({
                     key={bot.id}
                     completeLabel="Executar"
                     deferLabel="Pausar"
+                    disabled={runningBotId === bot.id}
                     onComplete={() => (onRunBot ? onRunBot(bot) : onOpenBot(bot))}
                     onDefer={() => onToggleBot(bot)}
                   >
@@ -298,7 +312,7 @@ export const BotsMyTab: React.FC<BotsMyTabProps> = ({
           )}
         </>
       )}
-    </ScrollView>
+    </GestureScrollView>
   );
 };
 

@@ -203,7 +203,7 @@ export const useBots = (userId?: string) => {
   }, [fetchAll, loadCache]);
 
   const onRefresh = useCallback(() => {
-    fetchAll(true);
+    return fetchAll(true);
   }, [fetchAll]);
 
   const createBot = useCallback(

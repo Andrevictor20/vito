@@ -1,0 +1,171 @@
+package routines
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/andrevmp/vito/backend/internal/domain"
+	"github.com/andrevmp/vito/backend/internal/platform/database"
+)
+
+func TestCompileRoutine_LocalToolkitsAndMirrorToBotRepo(t *testing.T) {
+	db, err := database.Open(filepath.Join(t.TempDir(), "compile_mirror.db"))
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+
+	// Cria usuário para satisfazer FK em proactive_triggers se aplicável.
+	if _, err := db.Exec(`INSERT INTO users (id, name, email, password_hash, created_at, updated_at) VALUES ('u-cat', 'Ana', 'ana@example.com', 'hash', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`); err != nil {
+		t.Fatalf("seed user: %v", err)
+	}
+
+	r2Repo := NewRoutines2Repo(db)
+	botRepo := NewBotRepository(db)
+	h := NewRoutines2Handler(r2Repo, func(_ *http.Request) string { return "u-cat" })
+	h.SetBotRepository(botRepo)
+	// Mesmo com mapa vazio, toolkits nativos locais (vito, web) não devem bloquear.
+	h.SetConnectedToolkitsResolver(func(_ context.Context, _ string) map[string]bool {
+		return map[string]bool{}
+	})
+
+	body := `{
+		"title": "Monitor Poco X8 Pro",
+		"goal_text": "Avisar se Poco X8 Pro cair abaixo de R$ 2.500,00",
+		"archetype": "agent",
+		"bound_toolkits": ["vito", "web"],
+		"schedule_label": "A cada 1h",
+		"confirm_persist": true
+	}`
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/routines/compile", bytes.NewBufferString(body))
+	req.Header.Set("Content-Type", "application/json")
+	rr := httptest.NewRecorder()
+	h.Compile(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("esperado 200, obteve %d: %s", rr.Code, rr.Body.String())
+	}
+	var res CompileResult
+	if err := json.Unmarshal(rr.Body.Bytes(), &res); err != nil {
+		t.Fatalf("decode CompileResult: %v", err)
+	}
+	if res.NeedsClarify || res.PersistedRoutine == nil || res.PersistedRoutine.ID == "" {
+		t.Fatalf("esperado rotina persistida sem clarificação, obteve %+v", res)
+	}
+	if res.PersistedRoutine.Archetype != "agent_routine" {
+		t.Fatalf("archetype esperado agent_routine, obteve %q", res.PersistedRoutine.Archetype)
+	}
+	if res.PersistedRoutine.ScheduleMode != "interval" || res.PersistedRoutine.IntervalMinutes != 60 {
+		t.Fatalf("schedule esperado interval/60, obteve %s/%d", res.PersistedRoutine.ScheduleMode, res.PersistedRoutine.IntervalMinutes)
+	}
+
+	bot, err := botRepo.GetByID(context.Background(), res.PersistedRoutine.ID, "u-cat")
+	if err != nil || bot == nil {
+		t.Fatalf("esperado espelho no BotRepositorySQLite: bot=%+v err=%v", bot, err)
+	}
+	if bot.Frequency != domain.FrequencyHourly {
+		t.Fatalf("frequência esperada hourly, obteve %s", bot.Frequency)
+	}
+}
+
+func TestBotTriggerToolset_StructuredCreationInference(t *testing.T) {
+	db, err := database.Open(filepath.Join(t.TempDir(), "chat_create.db"))
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if _, err := db.Exec(`INSERT INTO users (id, name, email, password_hash, created_at, updated_at) VALUES ('u-chat', 'Bia', 'bia@example.com', 'hash', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`); err != nil {
+		t.Fatalf("seed user: %v", err)
+	}
+
+	botRepo := NewBotRepository(db)
+	r2Repo := NewRoutines2Repo(db)
+	ts := NewBotTriggerToolset()
+	ts.SetBotRepository(botRepo, nil)
+	ts.SetRoutines2Repo(r2Repo)
+
+	raw := json.RawMessage(`{
+		"title": "Monitorar Poco X8 Pro",
+		"goal": "Avisar se Poco X8 Pro cair abaixo de R$ 2.500,00",
+		"archetype": "monitor",
+		"schedule_mode": "interval",
+		"interval_minutes": 60
+	}`)
+	res, err := ts.Execute(context.Background(), &domain.ToolExecutionContext{UserID: "u-chat"}, "create_bot", raw)
+	if err != nil {
+		t.Fatalf("create_bot: %v", err)
+	}
+	if !strings.Contains(res.SummaryForLLM, "Rotina") {
+		t.Fatalf("esperado copy com 'Rotina', obteve %q", res.SummaryForLLM)
+	}
+	if len(res.Cards) == 0 || res.Cards[0].Type != "bot" || res.Cards[0].ActionLabel != "Ver rotina" {
+		t.Fatalf("card inesperado: %+v", res.Cards)
+	}
+
+	bot, err := botRepo.GetByID(context.Background(), res.Cards[0].ID, "u-chat")
+	if err != nil {
+		t.Fatalf("GetByID: %v", err)
+	}
+	if bot.Frequency != domain.FrequencyHourly {
+		t.Fatalf("frequência esperada hourly, obteve %s", bot.Frequency)
+	}
+	if bot.ConditionType != string(domain.ConditionPriceBelow) {
+		t.Fatalf("condition_type esperado price_below, obteve %q", bot.ConditionType)
+	}
+	if bot.TargetValue != "R$ 2.500,00" {
+		t.Fatalf("target_value esperado 'R$ 2.500,00', obteve %q", bot.TargetValue)
+	}
+}
+
+func TestOfferURLSanitizationAndResolution(t *testing.T) {
+	cases := []struct {
+		url     string
+		generic bool
+	}{
+		{"", true},
+		{"https://www.mercadolivre.com.br", true},
+		{"https://www.mercadolivre.com.br/", true},
+		{"https://www.amazon.com.br/ofertas", true},
+		{"https://produto.mercadolivre.com.br/MLB-12345-poco-x8-pro", false},
+		{"https://www.amazon.com.br/dp/B0DT123456", false},
+		{"https://www.amazon.com.br/?k=poco+x8+pro", false},
+	}
+	for _, tc := range cases {
+		if got := IsGenericStoreHomepageURL(tc.url); got != tc.generic {
+			t.Errorf("IsGenericStoreHomepageURL(%q) = %v, esperado %v", tc.url, got, tc.generic)
+		}
+	}
+
+	offers := []domain.BotPriceOffer{
+		{
+			Store:   "Mercado Livre",
+			Price:   2790,
+			Display: "R$ 2.790,00",
+			URL:     "https://www.mercadolivre.com.br/",
+		},
+		{
+			Store:   "KaBuM",
+			Price:   3299.9,
+			Display: "R$ 3.299,90",
+			URL:     "https://www.kabum.com.br/",
+		},
+	}
+	sources := []domain.SearchSource{
+		{Title: "ML Home", URL: "https://www.mercadolivre.com.br/"},
+		{Title: "Poco X8 Pro ML", URL: "https://produto.mercadolivre.com.br/MLB-12345-poco-x8-pro"},
+	}
+
+	sanitized := SanitizeAndResolveOfferURLs(offers, sources)
+	if sanitized[0].URL != "https://produto.mercadolivre.com.br/MLB-12345-poco-x8-pro" {
+		t.Fatalf("esperado resolução para link direto do ML, obteve %q", sanitized[0].URL)
+	}
+	if sanitized[1].URL != "" {
+		t.Fatalf("esperado URL vazia para KaBuM sem fonte direta, obteve %q", sanitized[1].URL)
+	}
+}

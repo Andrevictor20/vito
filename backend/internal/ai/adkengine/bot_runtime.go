@@ -216,6 +216,7 @@ func (a *BotRuntimeAdapter) ExecuteBotTurn(ctx context.Context, req routines.Bot
 	collector.Mu.Lock()
 	res := &routines.BotRuntimeResult{
 		Cards:                 append([]domain.ChatCard(nil), collector.Cards...),
+		Sources:               append([]domain.SearchSource(nil), collector.Sources...),
 		ExecutedTools:         append([]domain.ExecutedTool(nil), collector.ExecutedTools...),
 		RequiresConfirmation:  collector.RequiresConfirmation,
 		PendingConfirmationID: collector.PendingConfirmationID,

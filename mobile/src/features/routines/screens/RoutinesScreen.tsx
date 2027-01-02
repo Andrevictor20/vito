@@ -113,6 +113,7 @@ export const BotsScreen: React.FC<BotsScreenProps> = ({
   }));
   const [selectedBotId, setSelectedBotId] = useState<string | null>(null);
   const [resolvingId, setResolvingId] = useState<string | null>(null);
+  const [runningBotId, setRunningBotId] = useState<string | null>(null);
 
   const [showNewBotChoice, setShowNewBotChoice] = useState(false);
 
@@ -291,8 +292,19 @@ export const BotsScreen: React.FC<BotsScreenProps> = ({
                 Alert.alert('Erro', 'Não foi possível alterar o status da rotina.');
               });
             }}
-            onRunBot={(b: Bot) => {
-              void runBot(b.id);
+            onRunBot={async (b: Bot) => {
+              if (runningBotId) return;
+              setRunningBotId(b.id);
+              try {
+                await runBot(b.id);
+              } catch (err) {
+                Alert.alert(
+                  'Não foi possível executar',
+                  err instanceof Error ? err.message : 'Tente novamente em instantes.',
+                );
+              } finally {
+                setRunningBotId(null);
+              }
             }}
             onResolvePending={handleResolvePending}
             onAdjustPending={async (botId, message) => {
@@ -317,6 +329,7 @@ export const BotsScreen: React.FC<BotsScreenProps> = ({
               handleAskVito('Quero criar uma nova rotina personalizada. Me ajude a definir o objetivo e quando ela deve rodar.')
             }
             resolvingId={resolvingId}
+            runningBotId={runningBotId}
           />
         ) : (
           <BotsCatalogTab
@@ -328,6 +341,14 @@ export const BotsScreen: React.FC<BotsScreenProps> = ({
             onCreateRoutineFromScratch={() =>
               handleAskVito('Quero criar uma nova rotina personalizada. Me ajude a definir o objetivo e quando ela deve rodar.')
             }
+            onRoutineCompiled={async (routineId) => {
+              await onRefresh();
+              setActiveTab('my_bots');
+              if (routineId) {
+                setSelectedBotId(routineId);
+                void loadBotDetails(routineId);
+              }
+            }}
           />
         )}
       </Animated.View>

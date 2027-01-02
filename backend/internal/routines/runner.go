@@ -244,7 +244,7 @@ func (r *RoutineRunner) runBot(ctx context.Context, userID, botID string, manual
 		_ = r.botRepo.Update(ctx, bot)
 	}
 
-	r.recordRunOutcome(ctx, bot, report, manual, workerManaged)
+	r.recordRunOutcome(ctx, bot, report, manual, workerManaged, res.Sources)
 	return report, nil
 }
 

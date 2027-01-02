@@ -2,9 +2,22 @@ package routines
 
 import (
 	"context"
+	"regexp"
 	"strings"
 	"time"
 )
+
+var reScheduleHHMM = regexp.MustCompile(`\b([01]?\d|2[0-3]):([0-5]\d)\b`)
+
+var localNativeToolkits = map[string]bool{
+	"vito":      true,
+	"web":       true,
+	"fin":       true,
+	"utilities": true,
+	"app":       true,
+	"calendar":  true,
+	"reminders": true,
+}
 
 // CompileRequest descreve o pedido em linguagem natural para o Compilador de 5 Etapas.
 type CompileRequest struct {
@@ -90,9 +103,27 @@ func CompileRoutineWithDryRun(
 	}
 	if req.Archetype == "" {
 		req.Archetype = "agent_routine"
+	} else if strings.EqualFold(req.Archetype, "agent") {
+		req.Archetype = "agent_routine"
 	}
 	if req.ScheduleMode == "" {
-		req.ScheduleMode = "daily"
+		lowLabel := strings.ToLower(req.ScheduleLabel)
+		switch {
+		case strings.Contains(lowLabel, "a cada 1h") || strings.Contains(lowLabel, "a cada 1 h"):
+			req.ScheduleMode = "interval"
+			if req.IntervalMinutes <= 0 {
+				req.IntervalMinutes = 60
+			}
+		case strings.Contains(lowLabel, "a cada 6h") || strings.Contains(lowLabel, "a cada 6 h"):
+			req.ScheduleMode = "interval"
+			if req.IntervalMinutes <= 0 {
+				req.IntervalMinutes = 360
+			}
+		case strings.Contains(lowLabel, "evento"):
+			req.ScheduleMode = "event"
+		default:
+			req.ScheduleMode = "daily"
+		}
 	}
 	if req.ConditionType == "" {
 		req.ConditionType = "always"
@@ -102,7 +133,10 @@ func CompileRoutineWithDryRun(
 	var missing []string
 	for _, tk := range req.BoundToolkits {
 		low := strings.ToLower(strings.TrimSpace(tk))
-		if low != "" && connectedToolkits != nil && !connectedToolkits[low] {
+		if low == "" || localNativeToolkits[low] {
+			continue
+		}
+		if connectedToolkits != nil && !connectedToolkits[low] {
 			missing = append(missing, low)
 		}
 	}

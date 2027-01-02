@@ -68,6 +68,11 @@ func InferRoutineResultKind(bot *domain.Bot) string {
 
 // EnrichBotRunReport garante que rep.Structured esteja preenchido e enriquecido com histórico anterior.
 func EnrichBotRunReport(bot *domain.Bot, rep *domain.BotRunReport, previousLogs []BotRunLogDTO) {
+	EnrichBotRunReportWithSources(bot, rep, previousLogs, nil)
+}
+
+// EnrichBotRunReportWithSources enriquece o relatório estruturado usando também as fontes reais retornadas pelas ferramentas.
+func EnrichBotRunReportWithSources(bot *domain.Bot, rep *domain.BotRunReport, previousLogs []BotRunLogDTO, sources []domain.SearchSource) {
 	if rep == nil {
 		return
 	}
@@ -83,7 +88,7 @@ func EnrichBotRunReport(bot *domain.Bot, rep *domain.BotRunReport, previousLogs 
 
 	switch kind {
 	case "price":
-		enrichPriceResult(bot, rep, previousLogs)
+		enrichPriceResult(bot, rep, previousLogs, sources)
 	case "news":
 		enrichNewsResult(rep)
 	case "commute":
@@ -95,7 +100,7 @@ func EnrichBotRunReport(bot *domain.Bot, rep *domain.BotRunReport, previousLogs 
 	}
 }
 
-func enrichPriceResult(bot *domain.Bot, rep *domain.BotRunReport, previousLogs []BotRunLogDTO) {
+func enrichPriceResult(bot *domain.Bot, rep *domain.BotRunReport, previousLogs []BotRunLogDTO, sources []domain.SearchSource) {
 	if rep.Structured.Price == nil {
 		rep.Structured.Price = &domain.BotPriceResult{Currency: "BRL"}
 	}
@@ -116,6 +121,9 @@ func enrichPriceResult(bot *domain.Bot, rep *domain.BotRunReport, previousLogs [
 	lines := collectReportLines(rep)
 	if len(pr.Offers) == 0 {
 		pr.Offers = extractPriceOffers(lines)
+	}
+	if len(pr.Offers) > 0 {
+		pr.Offers = SanitizeAndResolveOfferURLs(pr.Offers, sources)
 	}
 	if pr.BestPrice == 0 {
 		for _, off := range pr.Offers {

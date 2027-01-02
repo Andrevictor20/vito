@@ -60,8 +60,8 @@ services:
       # Mapas / Trânsito preditivo (chaves únicas do servidor)
       - TOMTOM_API_KEY=${TOMTOM_API_KEY:-}
       - GOOGLE_MAPS_API_KEY=${GOOGLE_MAPS_API_KEY:-}
-      # Browser CDP agnóstico (Obscura, Lightpanda ou Chromium remoto BYOK)
-      - BROWSER_CDP_URL=${BROWSER_CDP_URL:-}
+      # Browser CDP agnóstico (Obscura ativo por padrão na rede browser_net; também compatível com Lightpanda ou endpoint remoto BYOK)
+      - BROWSER_CDP_URL=${BROWSER_CDP_URL:-ws://obscura:9222/devtools/browser}
       - BROWSER_CDP_TOKEN=${BROWSER_CDP_TOKEN:-}
       # System 1 local (Mini-Laya Go INT8)
       - MINILAYA_MODEL_PATH=${MINILAYA_MODEL_PATH:-/app/models/vito_minilaya.bin}
@@ -71,6 +71,8 @@ services:
       - vito_data:/app/data
     depends_on:
       searxng:
+        condition: service_started
+      obscura:
         condition: service_started
     networks:
       - vito_net
@@ -149,22 +151,22 @@ services:
       - production
       - tunnel
 
-  # Browser headless ultra-leve opcional (Obscura via CDP na rede isolada browser_net).
-  # Para ativar no Pi: BROWSER_CDP_URL=ws://obscura:9222/devtools/browser e `docker compose --profile browser up -d obscura`.
+  # Browser headless ultra-leve (Obscura via CDP na rede isolada browser_net).
+  # Ativo por padrão em ws://obscura:9222/devtools/browser.
   # Também compatível com Lightpanda (ws://lightpanda:9222) ou endpoint CDP remoto BYOK (wss://...).
   obscura:
     image: h4ckf0r0day/obscura:latest
     container_name: vito-obscura
     restart: unless-stopped
+    environment:
+      - OBSCURA_CDP_TOKEN=${BROWSER_CDP_TOKEN:-}
     cap_drop:
       - ALL
     read_only: true
     tmpfs:
-      - /tmp
+      - /tmp:rw,nosuid,nodev
     networks:
       - browser_net
-    profiles:
-      - browser
     deploy:
       resources:
         limits:

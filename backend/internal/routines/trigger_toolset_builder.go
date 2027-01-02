@@ -87,7 +87,29 @@ func (t *BotTriggerToolset) buildBotForCreationStructured(userID string, spec Bo
 	if strings.EqualFold(spec.ScheduleMode, "interval") && spec.IntervalMinutes > 0 {
 		if spec.IntervalMinutes <= 60 {
 			bot.Frequency = domain.FrequencyHourly
+		} else {
+			bot.Frequency = domain.FrequencyDailyMorning
 		}
+	}
+	if strings.TrimSpace(spec.ConditionType) == "" {
+		combined := strings.ToLower(bot.Title + " " + bot.Goal)
+		isPriceIntent := strings.EqualFold(strings.TrimSpace(spec.Archetype), "monitor") ||
+			strings.Contains(combined, "preço") ||
+			strings.Contains(combined, "preco") ||
+			strings.Contains(combined, "oferta") ||
+			strings.Contains(combined, "promo") ||
+			strings.Contains(combined, "abaixo de")
+		if isPriceIntent {
+			if _, disp, ok := findFirstPrice(bot.Goal); ok {
+				bot.ConditionType = string(domain.ConditionPriceBelow)
+				if bot.TargetValue == "" {
+					bot.TargetValue = disp
+				}
+			}
+		}
+	}
+	if strings.EqualFold(strings.TrimSpace(spec.Archetype), "habit") && bot.Category == "" {
+		bot.Category = "Hábitos"
 	}
 
 	if bot.TemplateKey != "" && t.cat != nil {
