@@ -1,18 +1,23 @@
 import React, { useMemo } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { VitoMascot } from '../../../../components/common/VitoMascot';
 import { useTheme } from '../../../../context/ThemeContext';
+import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
+import { hapticFeedback } from '../../../../theme/motion';
 import { CountUpText } from '../../../../theme/vitoMotion';
 import { tabularNumbers } from '../../../../theme/tokens';
 import type { FinanceAccount, FinanceTransaction, FinancialSummary } from '../../types/finance';
 import { resolveCategoryVisual } from '../shared/FinanceSemanticIcons';
-import { formatBRL, getCategoryAmount } from '../../utils/financeHelpers';
-import { cleanMerchantName } from '../../utils/transactionHygiene';
+import { formatBRL } from '../../utils/financeHelpers';
 import {
-  MONTHS_FULL_PT,
+  computeMonthRecapStats,
+  shiftYearMonth,
+  type YearMonthRef,
+} from '../../utils/financeInsightsEngine';
+import {
+  MONTHS_SHORT_PT,
   fmtMoneyInt,
   fmtMoneyNum,
-  parseTxDate,
 } from '../../utils/financeProtoFormat';
 
 interface MonthRecapProps {
@@ -20,6 +25,8 @@ interface MonthRecapProps {
   accounts?: FinanceAccount[];
   transactions?: FinanceTransaction[];
   isPrivacyHidden: boolean;
+  selectedMonth?: YearMonthRef;
+  onChangeMonth?: (next: YearMonthRef) => void;
   onOpenDetail?: () => void;
 }
 
@@ -28,45 +35,40 @@ export const FinanceLensMonthRecap: React.FC<MonthRecapProps> = ({
   accounts = [],
   transactions = [],
   isPrivacyHidden,
+  selectedMonth,
+  onChangeMonth,
   onOpenDetail,
 }) => {
   const { colors, isDark } = useTheme();
   const now = new Date();
-  const currentMonthName = MONTHS_FULL_PT[now.getMonth()].toLowerCase();
-  const prevMonthIdx = (now.getMonth() + 11) % 12;
-  const prevMonthName = MONTHS_FULL_PT[prevMonthIdx].toLowerCase();
-  const prevYear = now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear();
-  const prevPrefix = `${prevYear}-${String(prevMonthIdx + 1).padStart(2, '0')}`;
-  const curPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const activeYM: YearMonthRef = selectedMonth ?? { year: now.getFullYear(), month: now.getMonth() };
+  const curYMIdx = now.getFullYear() * 12 + now.getMonth();
+  const activeYMIdx = activeYM.year * 12 + activeYM.month;
+  const canGoNext = activeYMIdx < curYMIdx;
+  const canGoPrev = curYMIdx - activeYMIdx < 12;
 
-  const monthIncome = summary.month_income ?? 0;
-  const monthExpenses = summary.month_expenses ?? summary.monthly_spend_actual ?? 0;
-  const leftover = monthIncome - monthExpenses;
-  const day = now.getDate();
+  const stats = useMemo(
+    () => computeMonthRecapStats(transactions, summary, activeYM.year, activeYM.month, now),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [transactions, summary, activeYM.year, activeYM.month],
+  );
+
+  const {
+    isCurrentMonth,
+    monthName: currentMonthName,
+    prevMonthName,
+    daysInMonth,
+    monthIncome,
+    monthExpenses,
+    leftover,
+    deltaLeftover,
+    pacePct,
+    biggestExpense,
+    topCategories,
+    txCount,
+  } = stats;
+  const day = isCurrentMonth ? now.getDate() : daysInMonth;
   const spentRatio = monthIncome > 0 ? Math.min(1, Math.max(0, monthExpenses / monthIncome)) : 0;
-
-  const { prevExpenses, prevLeftover, biggestExpense } = useMemo(() => {
-    let pIn = 0;
-    let pOut = 0;
-    let biggest: { name: string; amount: number } | null = null;
-    for (const tx of transactions) {
-      if (tx.exclude_from_totals || tx.is_internal_transfer) continue;
-      const d = parseTxDate(tx);
-      if (!d) continue;
-      const prefix = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      const isDebit = tx.transaction_type === 'DEBIT' || tx.amount < 0;
-      const absAmt = Math.abs(Number(tx.amount) || 0);
-      if (prefix === prevPrefix) {
-        if (isDebit) pOut += absAmt;
-        else pIn += absAmt;
-      } else if (prefix === curPrefix && isDebit) {
-        if (!biggest || absAmt > biggest.amount) {
-          biggest = { name: cleanMerchantName(tx.clean_merchant_name || tx.description), amount: absAmt };
-        }
-      }
-    }
-    return { prevExpenses: pOut, prevLeftover: pIn - pOut, biggestExpense: biggest };
-  }, [transactions, prevPrefix, curPrefix]);
 
   const primaryCard = useMemo(
     () => accounts.find((a) => a.account_type === 'CREDIT' && Math.abs(a.balance || 0) > 0)
@@ -74,38 +76,92 @@ export const FinanceLensMonthRecap: React.FC<MonthRecapProps> = ({
     [accounts],
   );
   const cardBill = primaryCard ? Math.abs(primaryCard.balance || 0) : (summary.open_credit_card_bills || 0);
-  const deltaLeftover = prevExpenses > 0 ? leftover - prevLeftover : null;
-  const pacePct = prevExpenses > 0 ? Math.round(((monthExpenses - prevExpenses) / prevExpenses) * 100) : null;
   const segments = useMemo(
     () =>
-      summary.category_spending.slice(0, 5).map((cat, idx) => ({
+      topCategories.map((cat, idx) => ({
         key: `${cat.category}_${idx}`,
-        amount: Math.max(1, getCategoryAmount(cat)),
+        amount: Math.max(1, cat.amount),
         color: resolveCategoryVisual(cat.category, isDark, idx).color,
       })),
-    [summary.category_spending, isDark],
+    [topCategories, isDark],
   );
   const leftoverText = isPrivacyHidden ? 'R$ ••••' : formatBRL(Math.abs(leftover), 0);
   const incomeText = isPrivacyHidden ? 'R$ ••••' : formatBRL(monthIncome, 0);
+  const pillLabel =
+    activeYM.year === now.getFullYear()
+      ? MONTHS_SHORT_PT[activeYM.month]
+      : `${MONTHS_SHORT_PT[activeYM.month]}/${String(activeYM.year).slice(-2)}`;
+
+  const handleStep = (delta: number) => {
+    if (!onChangeMonth) return;
+    hapticFeedback.selection();
+    onChangeMonth(shiftYearMonth(activeYM, delta));
+  };
 
   return (
     <View style={[styles.recap, { borderTopColor: colors.hairline }]}>
       <View style={styles.recapHead}>
         <Text style={[styles.recapTitle, { color: colors.ink }]}>{`Recap de ${currentMonthName}`}</Text>
-        {onOpenDetail ? (
-          <TouchableOpacity onPress={onOpenDetail} accessibilityRole="button" hitSlop={8}>
-            <Text style={[styles.recapLink, { color: colors.muted }]}>Ver tudo ›</Text>
-          </TouchableOpacity>
-        ) : null}
+        <View style={styles.recapHeadRight}>
+          {onChangeMonth ? (
+            <View style={[styles.monthSwitcher, { backgroundColor: colors.surfaceContainer, borderColor: colors.hairline }]}>
+              <Pressable
+                onPress={() => handleStep(-1)}
+                disabled={!canGoPrev}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel="Mês anterior"
+                style={({ pressed }) => [styles.monthBtn, { opacity: !canGoPrev ? 0.3 : pressed ? 0.6 : 1 }]}
+              >
+                <ProtoUiIcon name="chevron-left" size={16} color={colors.ink} />
+              </Pressable>
+              <Text style={[styles.monthPillText, { color: colors.ink }]}>{pillLabel}</Text>
+              <Pressable
+                onPress={() => handleStep(1)}
+                disabled={!canGoNext}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel="Próximo mês"
+                style={({ pressed }) => [styles.monthBtn, { opacity: !canGoNext ? 0.3 : pressed ? 0.6 : 1 }]}
+              >
+                <ProtoUiIcon name="chevron-right" size={16} color={colors.ink} />
+              </Pressable>
+            </View>
+          ) : null}
+          {onOpenDetail ? (
+            <TouchableOpacity onPress={onOpenDetail} accessibilityRole="button" hitSlop={8}>
+              <Text style={[styles.recapLink, { color: colors.muted }]}>Ver tudo ›</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
       </View>
       <View style={styles.recapLine}>
         <VitoMascot size={34} state="idle" animated />
         <Text style={[styles.recapText, { color: colors.muted }]}>
-          Até hoje, dia {day}: {leftover >= 0 ? 'sobraram' : 'faltaram'}{' '}
-          <Text style={[styles.recapStrong, { color: colors.ink }]}>{leftoverText}</Text> dos{' '}
-          <Text style={[styles.recapStrong, { color: colors.ink }]}>{incomeText}</Text> que entraram.
+          {!isCurrentMonth && txCount === 0 ? (
+            `Sem lançamentos registrados em ${currentMonthName}.`
+          ) : (
+            <>
+              {isCurrentMonth ? `Até hoje, dia ${day}: ` : `Em ${currentMonthName}: `}
+              {leftover >= 0 ? 'sobraram' : 'faltaram'}{' '}
+              <Text style={[styles.recapStrong, { color: colors.ink }]}>{leftoverText}</Text> dos{' '}
+              <Text style={[styles.recapStrong, { color: colors.ink }]}>{incomeText}</Text> que entraram.
+            </>
+          )}
         </Text>
       </View>
+      {!isCurrentMonth && onChangeMonth ? (
+        <Pressable
+          onPress={() => {
+            hapticFeedback.selection();
+            onChangeMonth({ year: now.getFullYear(), month: now.getMonth() });
+          }}
+          accessibilityRole="button"
+          style={styles.backCurrentWrap}
+        >
+          <Text style={[styles.backCurrentText, { color: colors.acc }]}>Voltar para o mês atual</Text>
+        </Pressable>
+      ) : null}
       <View style={styles.ioRow}>
         <View style={styles.ioCol}>
           <Text style={[styles.ioLabel, { color: colors.muted }]}>Entradas</Text>
@@ -205,7 +261,46 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 12,
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  recapHeadRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  monthSwitcher: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 3,
+    height: 30,
+    gap: 2,
+  },
+  monthBtn: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  monthPillText: {
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 12,
+    fontWeight: '600',
+    minWidth: 34,
+    textAlign: 'center',
+    textTransform: 'capitalize',
+  },
+  backCurrentWrap: {
+    alignSelf: 'flex-start',
+    marginTop: -6,
+  },
+  backCurrentText: {
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 12.5,
+    fontWeight: '600',
   },
   recapTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 18, fontWeight: '600', letterSpacing: -0.2 },
   recapLink: { fontFamily: 'Inter_600SemiBold', fontSize: 14, fontWeight: '600' },

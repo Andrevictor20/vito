@@ -33,7 +33,7 @@ export const FinanceLensEmptyCard: React.FC<{ onConnect: () => void }> = ({ onCo
     <View style={styles.emptyBlock}>
       <Text style={[styles.emptyTitle, { color: colors.ink }]}>Conecte seus bancos</Text>
       <Text style={[styles.subText, { color: colors.muted, marginTop: 4 }]}>
-        Sincronize via Pluggy BYOK para acompanhar saldo livre, faturas e alertas em tempo real.
+        Conecte seus bancos em modo somente leitura para saber quanto pode gastar por dia, acompanhar faturas e receber alertas.
       </Text>
       <TouchableOpacity
         style={[styles.connectBtn, { backgroundColor: colors.ink }]}
@@ -119,7 +119,7 @@ export const FinanceLensBudgetSection: React.FC<FinanceLensBudgetSectionProps> =
     <View style={styles.listBlock}>
       <Text style={[styles.blockTitle, { color: colors.muted }]}>{`Orçamento de ${monthLabel}`}</Text>
       <Text style={[styles.budgetIntro, { color: colors.muted }]}>
-        Limites são regra sua no Vito — toque numa categoria para ajustar. O gasto vem do Pluggy.
+        Limites são regra sua no Vito — toque numa categoria para ajustar. Os gastos são atualizados automaticamente.
       </Text>
       {sortedItems.length === 0 ? (
         <Text style={[styles.subText, { color: colors.muted, paddingVertical: 8 }]}>

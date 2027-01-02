@@ -154,42 +154,45 @@ export const FinanceBanksTab: React.FC<FinanceBanksTabProps> = ({
         </View>
       ) : null}
 
-      <FinancePluggyBanner syncText={syncLabel} isSyncing={isSyncing} onSync={onRefresh} />
+      {bankRows.length > 0 ? (
+        <FinancePluggyBanner syncText={syncLabel} isSyncing={isSyncing} onSync={onRefresh} />
+      ) : null}
 
       {bankRows.length === 0 ? (
         <VitoEmptyState
           title="Nenhum banco conectado ainda"
-          subtitle="Conecte um banco via Pluggy Open Finance para acompanhar saldos, faturas e lançamentos em modo somente leitura."
+          subtitle="Conecte sua conta bancária em modo somente leitura para o Vito acompanhar saldos, faturas e gastos automaticamente."
           actionLabel="Conectar banco"
           onAction={onConnectBank}
         />
       ) : (
         <View>
           {bankRows.map((bank) => (
-            <Pressable
+            <View
               key={bank.id}
-              onPress={() => onSelectBank(bank)}
-              accessibilityRole="button"
-              style={({ pressed }) => [
+              style={[
                 styles.row,
-                { borderBottomColor: colors.hairline, opacity: pressed ? 0.72 : 1 },
+                { borderBottomColor: colors.hairline },
               ]}
             >
-              <FinanceBankBadge institutionName={bank.institutionName} size={42} rounded />
-              <View style={styles.flexOne}>
-                <Text style={[styles.rowTitle, { color: colors.ink }]} numberOfLines={1}>
-                  {bank.institutionName}
-                </Text>
-                <Text style={[styles.rowSub, { color: colors.muted }]} numberOfLines={1}>
-                  {`${bank.syncLabel} · ${bank.foundSummary}`}
-                </Text>
-              </View>
-              <FinanceStatusPill label={bank.statusLabel} tone={bank.tone} />
               <Pressable
-                onPress={(e) => {
-                  e.stopPropagation();
-                  onRemoveBank(bank);
-                }}
+                onPress={() => onSelectBank(bank)}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.rowMain, { opacity: pressed ? 0.72 : 1 }]}
+              >
+                <FinanceBankBadge institutionName={bank.institutionName} size={42} rounded />
+                <View style={styles.flexOne}>
+                  <Text style={[styles.rowTitle, { color: colors.ink }]} numberOfLines={1}>
+                    {bank.institutionName}
+                  </Text>
+                  <Text style={[styles.rowSub, { color: colors.muted }]} numberOfLines={1}>
+                    {`${bank.syncLabel} · ${bank.foundSummary}`}
+                  </Text>
+                </View>
+                <FinanceStatusPill label={bank.statusLabel} tone={bank.tone} />
+              </Pressable>
+              <Pressable
+                onPress={() => onRemoveBank(bank)}
                 hitSlop={6}
                 accessibilityRole="button"
                 accessibilityLabel={`Remover ${bank.institutionName}`}
@@ -197,18 +200,20 @@ export const FinanceBanksTab: React.FC<FinanceBanksTabProps> = ({
               >
                 <ProtoUiIcon name="delete-outline" size={19} color={colors.red} />
               </Pressable>
-            </Pressable>
+            </View>
           ))}
         </View>
       )}
 
-      <View style={styles.splitWrap}>
-        <VitoSplitButton
-          label="+ Conectar banco"
-          onPress={onConnectBank}
-          onPressMenu={onOpenSplitMenu}
-        />
-      </View>
+      {bankRows.length > 0 ? (
+        <View style={styles.splitWrap}>
+          <VitoSplitButton
+            label="+ Conectar outro banco"
+            onPress={onConnectBank}
+            onPressMenu={onOpenSplitMenu}
+          />
+        </View>
+      ) : null}
     </View>
   );
 };
@@ -220,11 +225,18 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 8,
     minHeight: 62,
     paddingVertical: 11,
     paddingHorizontal: 2,
     borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  rowMain: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minWidth: 0,
   },
   tile: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   rowTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 16, fontWeight: '600' },

@@ -6,6 +6,8 @@ import type {
 } from '../../types/finance';
 import { FinanceBudgetSheet, type EditableBudgetItem } from '../sheets/FinanceBudgetSheet';
 import { FinanceCardDetailSheet } from '../sheets/FinanceCardDetailSheet';
+import { FinanceCategoryDetailSheet } from '../sheets/FinanceCategoryDetailSheet';
+import type { CategoryComparisonItem } from '../../utils/financeInsightsEngine';
 import {
   FinanceBankDetailSheet,
   FinanceBankSplitMenuSheet,
@@ -26,7 +28,11 @@ export interface FinanceLensSheetsHostProps {
   accounts: FinanceAccount[];
   transactions: FinanceTransaction[];
   isPrivacyHidden: boolean;
+  selectedCategory: CategoryComparisonItem | null;
+  onCloseCategory: () => void;
+  onViewCategoryInStatement: (category: string) => void;
   recapSheetVisible: boolean;
+  recapMonth?: { year: number; month: number };
   onCloseRecap: () => void;
   selectedCard: FinanceAccount | null;
   onCloseCard: () => void;
@@ -73,7 +79,11 @@ export const FinanceLensSheetsHost: React.FC<FinanceLensSheetsHostProps> = ({
   accounts,
   transactions,
   isPrivacyHidden,
+  selectedCategory,
+  onCloseCategory,
+  onViewCategoryInStatement,
   recapSheetVisible,
+  recapMonth,
   onCloseRecap,
   selectedCard,
   onCloseCard,
@@ -117,6 +127,7 @@ export const FinanceLensSheetsHost: React.FC<FinanceLensSheetsHostProps> = ({
   <>
     <FinanceRecapSheet
       visible={recapSheetVisible}
+      selectedMonth={recapMonth}
       summary={summary}
       transactions={transactions}
       isPrivacyHidden={isPrivacyHidden}
@@ -202,6 +213,14 @@ export const FinanceLensSheetsHost: React.FC<FinanceLensSheetsHostProps> = ({
       onClose={onCloseBudget}
       onSave={onSaveBudget}
       onRemove={onRemoveBudget}
+    />
+
+    <FinanceCategoryDetailSheet
+      visible={Boolean(selectedCategory)}
+      item={selectedCategory}
+      isPrivacyHidden={isPrivacyHidden}
+      onClose={onCloseCategory}
+      onViewInStatement={onViewCategoryInStatement}
     />
   </>
 );

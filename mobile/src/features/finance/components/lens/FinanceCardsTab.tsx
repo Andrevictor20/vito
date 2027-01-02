@@ -129,7 +129,9 @@ export const FinanceCardsTab: React.FC<FinanceCardsTabProps> = ({
 
   return (
     <View style={styles.section}>
-      <FinancePluggyBanner syncText={syncLabel} isSyncing={isSyncing} onSync={onRefresh} />
+      {accounts.length > 0 ? (
+        <FinancePluggyBanner syncText={syncLabel} isSyncing={isSyncing} onSync={onRefresh} />
+      ) : null}
 
       {cards.length > 0 ? (
         <LiveCardsDeck
@@ -140,7 +142,7 @@ export const FinanceCardsTab: React.FC<FinanceCardsTabProps> = ({
       ) : (
         <VitoEmptyState
           title="Nenhum cartão conectado"
-          subtitle="Conecte um banco via Pluggy e os cartões dele aparecem aqui sozinhos."
+          subtitle="Conecte sua conta bancária e seus cartões aparecem aqui automaticamente."
           actionLabel="Conectar banco"
           onAction={onConnectBank}
         />
@@ -202,27 +204,29 @@ export const FinanceCardsTab: React.FC<FinanceCardsTabProps> = ({
 
       <Text style={[styles.caption, { color: colors.muted }]}>
         {nextSubRenewal
-          ? `Detectadas nos lançamentos do Pluggy · próxima renovação em ${nextSubRenewal}`
-          : 'Detectadas nos lançamentos do Pluggy · atualização automática'}
+          ? `Detectadas nos seus lançamentos · próxima renovação em ${nextSubRenewal}`
+          : 'Detectadas nos seus lançamentos · atualização automática'}
       </Text>
 
-      <Pressable
-        onPress={onConnectBank}
-        accessibilityRole="button"
-        style={({ pressed }) => [
-          styles.row,
-          { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline, borderBottomColor: colors.hairline, opacity: pressed ? 0.72 : 1 },
-        ]}
-      >
-        <View style={[styles.tile, { backgroundColor: colors.tealBg }]}>
-          <ProtoUiIcon name="account-balance" size={20} color={colors.teal} />
-        </View>
-        <View style={styles.flexOne}>
-          <Text style={[styles.rowTitle, { color: colors.ink }]}>Conectar outro banco</Text>
-          <Text style={[styles.rowSub, { color: colors.muted }]}>Cartões entram sozinhos</Text>
-        </View>
-        <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
-      </Pressable>
+      {cards.length > 0 ? (
+        <Pressable
+          onPress={onConnectBank}
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.row,
+            { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline, borderBottomColor: colors.hairline, opacity: pressed ? 0.72 : 1 },
+          ]}
+        >
+          <View style={[styles.tile, { backgroundColor: colors.tealBg }]}>
+            <ProtoUiIcon name="account-balance" size={20} color={colors.teal} />
+          </View>
+          <View style={styles.flexOne}>
+            <Text style={[styles.rowTitle, { color: colors.ink }]}>Conectar outro banco</Text>
+            <Text style={[styles.rowSub, { color: colors.muted }]}>Cartões entram sozinhos</Text>
+          </View>
+          <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
+        </Pressable>
+      ) : null}
     </View>
   );
 };

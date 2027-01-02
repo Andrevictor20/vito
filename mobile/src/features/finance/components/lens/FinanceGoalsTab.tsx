@@ -129,16 +129,18 @@ export const FinanceGoalsTab: React.FC<FinanceGoalsTabProps> = ({
         </View>
       )}
 
-      <View style={styles.fabRow}>
-        <Pressable
-          onPress={onOpenNewGoal}
-          accessibilityRole="button"
-          style={[styles.ghostBtn, { backgroundColor: colors.surfaceContainer }]}
-        >
-          <ProtoUiIcon name="add" size={18} color={colors.ink} />
-          <Text style={[styles.ghostText, { color: colors.ink }]}>Nova meta</Text>
-        </Pressable>
-      </View>
+      {goals.length > 0 ? (
+        <View style={styles.fabRow}>
+          <Pressable
+            onPress={onOpenNewGoal}
+            accessibilityRole="button"
+            style={[styles.ghostBtn, { backgroundColor: colors.surfaceContainer }]}
+          >
+            <ProtoUiIcon name="add" size={18} color={colors.ink} />
+            <Text style={[styles.ghostText, { color: colors.ink }]}>Nova meta</Text>
+          </Pressable>
+        </View>
+      ) : null}
     </View>
   );
 };

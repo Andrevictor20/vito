@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api } from '../../../services/api';
 import { dataSync } from '../../../services/dataSync';
 import { fetchRecurringBills, type RecurringBillItem } from '../../../services/recurringBillsApi';
@@ -19,8 +20,18 @@ import type {
 } from '../types/finance';
 import { EMPTY_FINANCIAL_SUMMARY, normalizeSummary } from '../utils/financeHelpers';
 import { latestSyncLabel } from '../utils/financeProtoFormat';
+import {
+  buildUpcomingDueItems,
+  buildVitoProactiveAlerts,
+  computeCategoryComparisons,
+  computeDailyBudget,
+  computeEffectiveCardBill,
+} from '../utils/financeInsightsEngine';
 import { syncWidgetV12FromApp } from '../../home/utils/widgetSyncBridge';
 import { useFinanceAutoSync } from './useFinanceAutoSync';
+
+const PAYDAY_STORAGE_KEY = '@vito/finance_payday';
+const DISMISSED_ALERTS_KEY = '@vito/finance_dismissed_alerts';
 
 export function useFinanceLensData(options?: { onOpenConnectModal?: () => void }) {
   const [summary, setSummary] = useState<FinancialSummary>(EMPTY_FINANCIAL_SUMMARY);
@@ -36,11 +47,46 @@ export function useFinanceLensData(options?: { onOpenConnectModal?: () => void }
   const [budgetOverrides, setBudgetOverrides] = useState<Record<string, { limit: number; alertAt80: boolean } | null>>({});
   const [goalContribOverrides, setGoalContribOverrides] = useState<Record<string, number>>({});
   const [subReminderOverrides, setSubReminderOverrides] = useState<Record<string, boolean>>({});
+  const [payday, setPaydayState] = useState<number>(23);
+  const [dismissedAlertIds, setDismissedAlertIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    void AsyncStorage.getItem(PAYDAY_STORAGE_KEY)
+      .then((raw) => {
+        const parsed = raw ? Number(raw) : NaN;
+        if (Number.isFinite(parsed) && parsed >= 1 && parsed <= 28) {
+          setPaydayState(Math.round(parsed));
+        }
+      })
+      .catch(() => {});
+    void AsyncStorage.getItem(DISMISSED_ALERTS_KEY)
+      .then((raw) => {
+        if (!raw) return;
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) setDismissedAlertIds(arr.filter((v): v is string => typeof v === 'string'));
+      })
+      .catch(() => {});
+  }, []);
+
+  const setPayday = useCallback((next: number) => {
+    const clamped = Math.min(28, Math.max(1, Math.round(next)));
+    setPaydayState(clamped);
+    void AsyncStorage.setItem(PAYDAY_STORAGE_KEY, String(clamped)).catch(() => {});
+  }, []);
+
+  const dismissAlert = useCallback((id: string) => {
+    setDismissedAlertIds((prev) => {
+      if (prev.includes(id)) return prev;
+      const next = [...prev, id];
+      void AsyncStorage.setItem(DISMISSED_ALERTS_KEY, JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+  }, []);
 
   const loadAllFinanceData = useCallback(async () => {
     try {
       const [sumRes, accRes, txRes, connRes, limitsRes, wealthRes, recRes, goalsRes] = await Promise.allSettled([
-        api.finance.getSummary(), api.finance.getAccounts(), api.finance.getTransactions(200, 0),
+        api.finance.getSummary(), api.finance.getAccounts(), api.finance.getTransactions(500, 0),
         api.finance.getConnections(), api.finance.getLimits(), api.finance.getWealthSummary(),
         fetchRecurringBills(), financeV3Api.listGoals(),
       ]);
@@ -115,14 +161,51 @@ export function useFinanceLensData(options?: { onOpenConnectModal?: () => void }
     [accounts],
   );
   const billsTotal = useMemo(
-    () => accounts.filter((a) => a.account_type === 'CREDIT').reduce((s, a) => s + Math.abs(a.balance || 0), 0),
-    [accounts],
+    () =>
+      accounts
+        .filter((a) => a.account_type === 'CREDIT')
+        .reduce((s, a) => s + computeEffectiveCardBill(a, transactions).effectiveBill, 0),
+    [accounts, transactions],
   );
   const freeBalance =
     bankTotal > 0 || billsTotal > 0 ? bankTotal - billsTotal : summary.safe_to_spend_total || summary.total_balance;
   const connectedCount = connections.length;
   const hasConnectedData = connectedCount > 0 || accounts.length > 0 || transactions.length > 0;
   const syncLabel = useMemo(() => latestSyncLabel(connections, accounts), [connections, accounts]);
+
+  const dailyBudget = useMemo(
+    () =>
+      computeDailyBudget({
+        freeBalance,
+        payday,
+        recurringItems,
+        subscriptions: summary.subscriptions || [],
+      }),
+    [freeBalance, payday, recurringItems, summary.subscriptions],
+  );
+
+  const upcomingDueItems = useMemo(
+    () => buildUpcomingDueItems(accounts, recurringItems, summary.subscriptions || [], transactions),
+    [accounts, recurringItems, summary.subscriptions, transactions],
+  );
+
+  const categoryComparisons = useMemo(
+    () => computeCategoryComparisons(transactions),
+    [transactions],
+  );
+
+  const vitoAlerts = useMemo(
+    () =>
+      buildVitoProactiveAlerts({
+        accounts,
+        connections,
+        transactions,
+        subscriptions: summary.subscriptions || [],
+        recurringItems,
+        dismissedIds: dismissedAlertIds,
+      }),
+    [accounts, connections, transactions, summary.subscriptions, recurringItems, dismissedAlertIds],
+  );
 
   const budgetItems = useMemo(() => {
     const map = new Map<string, EditableBudgetItem>();
@@ -280,7 +363,9 @@ export function useFinanceLensData(options?: { onOpenConnectModal?: () => void }
 
   return {
     summary, accounts, transactions, connections, wealthSummary, recurringItems,
-    loading, refreshing, freeBalance, connectedCount, hasConnectedData, syncLabel,
+    loading, refreshing, bankTotal, billsTotal, freeBalance, connectedCount, hasConnectedData, syncLabel,
+    payday, setPayday, dismissedAlertIds, dismissAlert,
+    dailyBudget, upcomingDueItems, categoryComparisons, vitoAlerts,
     budgetItems, goalItems, subReminderOverrides,
     setGoalContribOverrides, setSubReminderOverrides,
     loadAllFinanceData, onRefresh, handleSaveBudget, handleRemoveBudget, handleCreateGoal,

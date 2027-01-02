@@ -9,6 +9,11 @@ import type { FinanceTransaction, FinancialSummary } from '../../types/finance';
 import { resolveCategoryVisual } from '../shared/FinanceSemanticIcons';
 import { translateCategoryPtBr } from '../../utils/transactionHygiene';
 import {
+  computeMonthRecapStats,
+  shiftYearMonth,
+  type YearMonthRef,
+} from '../../utils/financeInsightsEngine';
+import {
   MONTHS_FULL_PT,
   fmtMoneyInt,
   fmtMoneyNum,
@@ -20,6 +25,7 @@ const DAY_NAMES_FULL = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sex
 
 export interface FinanceRecapSheetProps {
   visible: boolean;
+  selectedMonth?: YearMonthRef;
   summary: FinancialSummary;
   transactions: FinanceTransaction[];
   isPrivacyHidden: boolean;
@@ -30,6 +36,7 @@ export interface FinanceRecapSheetProps {
 
 export const FinanceRecapSheet: React.FC<FinanceRecapSheetProps> = ({
   visible,
+  selectedMonth,
   summary,
   transactions,
   isPrivacyHidden,
@@ -39,21 +46,22 @@ export const FinanceRecapSheet: React.FC<FinanceRecapSheetProps> = ({
 }) => {
   const { colors, isDark } = useTheme();
   const now = new Date();
-  const monthIdx = now.getMonth();
-  const prevMonthIdx = (monthIdx + 11) % 12;
+  const activeYM: YearMonthRef = selectedMonth ?? { year: now.getFullYear(), month: now.getMonth() };
+  const prevYM = shiftYearMonth(activeYM, -1);
+  const monthIdx = activeYM.month;
   const monthName = MONTHS_FULL_PT[monthIdx];
-  const prevMonthName = MONTHS_FULL_PT[prevMonthIdx];
-  const curPrefix = `${now.getFullYear()}-${String(monthIdx + 1).padStart(2, '0')}`;
-  const prevYear = monthIdx === 0 ? now.getFullYear() - 1 : now.getFullYear();
-  const prevPrefix = `${prevYear}-${String(prevMonthIdx + 1).padStart(2, '0')}`;
+  const prevMonthName = MONTHS_FULL_PT[prevYM.month];
+  const curPrefix = `${activeYM.year}-${String(monthIdx + 1).padStart(2, '0')}`;
+  const isCurrentMonth = activeYM.year === now.getFullYear() && activeYM.month === now.getMonth();
 
-  const monthIncome = summary.month_income ?? 0;
-  const monthExpenses = summary.month_expenses ?? summary.monthly_spend_actual ?? 0;
-  const curLeftover = monthIncome - monthExpenses;
+  const stats = useMemo(
+    () => computeMonthRecapStats(transactions, summary, activeYM.year, activeYM.month, now),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [transactions, summary, activeYM.year, activeYM.month],
+  );
+  const { monthIncome, monthExpenses, leftover: curLeftover, prevExpenses, prevLeftover } = stats;
 
-  const { prevExpenses, prevLeftover, categories, priceyWeekday } = useMemo(() => {
-    let pIn = 0;
-    let pOut = 0;
+  const { categories, priceyWeekday } = useMemo(() => {
     const catTotals = new Map<string, number>();
     const dowTotals = new Array<number>(7).fill(0);
 
@@ -64,17 +72,14 @@ export const FinanceRecapSheet: React.FC<FinanceRecapSheetProps> = ({
       const prefix = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
       const isDebit = tx.transaction_type === 'DEBIT' || tx.amount < 0;
       const amt = Math.abs(Number(tx.amount) || 0);
-      if (prefix === prevPrefix) {
-        if (isDebit) pOut += amt;
-        else pIn += amt;
-      } else if (prefix === curPrefix && isDebit) {
+      if (prefix === curPrefix && isDebit) {
         const cat = translateCategoryPtBr(tx.category) || 'Outros';
         catTotals.set(cat, (catTotals.get(cat) || 0) + amt);
         dowTotals[d.getDay()] += amt;
       }
     }
 
-    if (catTotals.size === 0 && summary.category_spending.length > 0) {
+    if (isCurrentMonth && catTotals.size === 0 && summary.category_spending.length > 0) {
       for (const cs of summary.category_spending) {
         const amt = Math.abs(cs.total_amount || cs.amount || 0);
         if (amt > 0) catTotals.set(translateCategoryPtBr(cs.category), amt);
@@ -91,12 +96,10 @@ export const FinanceRecapSheet: React.FC<FinanceRecapSheetProps> = ({
       .sort((a, b) => b.amount - a.amount);
 
     return {
-      prevExpenses: pOut,
-      prevLeftover: pIn - pOut,
       categories: sortedCats,
       priceyWeekday: dowTotals[maxDowIdx] > 0 ? { label: DAY_NAMES_FULL[maxDowIdx], amount: dowTotals[maxDowIdx] } : null,
     };
-  }, [transactions, summary.category_spending, curPrefix, prevPrefix]);
+  }, [transactions, summary.category_spending, curPrefix, isCurrentMonth]);
 
   const subsMonthly = useMemo(
     () => (summary.subscriptions || []).reduce((sum, s) => sum + (s.amount || 0), 0),
@@ -114,13 +117,13 @@ export const FinanceRecapSheet: React.FC<FinanceRecapSheetProps> = ({
       visible={visible}
       onClose={onClose}
       title={`Recap de ${monthName.toLowerCase()}`}
-      subtitle={`Até hoje, ${now.getDate()} de ${monthName.toLowerCase()} · via Pluggy`}
+      subtitle={isCurrentMonth ? `Até hoje, ${now.getDate()} de ${monthName.toLowerCase()}` : `Resumo completo de ${monthName.toLowerCase()} de ${activeYM.year}`}
     >
       <View style={styles.container}>
         <View style={styles.recapLine}>
           <VitoMascot size={34} state="idle" animated />
           <Text style={[styles.recapText, { color: colors.muted }]}>
-            {`${monthName} até o dia ${now.getDate()}: `}
+            {isCurrentMonth ? `${monthName} até o dia ${now.getDate()}: ` : `Em ${monthName.toLowerCase()}: `}
             {curLeftover >= 0 ? 'você guardou ' : 'faltaram '}
             <Text style={[styles.strong, { color: colors.ink }]}>
               {fmtMoneyInt(Math.abs(curLeftover), isPrivacyHidden)}

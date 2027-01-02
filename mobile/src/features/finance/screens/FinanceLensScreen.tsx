@@ -35,11 +35,17 @@ import type { EditableBudgetItem } from '../components/sheets/FinanceBudgetSheet
 import {
   FinanceLensBudgetSection,
   FinanceLensEmptyCard,
-  FinanceLensLoadingCard,
   FinanceLensMonthRecap,
-  FinanceLensPulseBlock,
-  FinanceLensWeekScrubChart,
 } from '../components/lens/FinanceLensSections';
+import { FinanceCategoryDonut } from '../components/lens/FinanceCategoryDonut';
+import { FinanceDailyHeroCard } from '../components/lens/FinanceDailyHeroCard';
+import { FinanceLensSkeleton } from '../components/lens/FinanceLensSkeleton';
+import { FinanceVitoAlertsStrip } from '../components/lens/FinanceVitoAlertsStrip';
+import {
+  computeCategoryComparisons,
+  type CategoryComparisonItem,
+  type VitoProactiveAlert,
+} from '../utils/financeInsightsEngine';
 import type { WeekSpendDay } from '../components/lens/FinanceLensWeekChart';
 import { createRecurringBill } from '../../../services/recurringBillsApi';
 import { useFinanceLensData } from '../hooks/useFinanceLensData';
@@ -52,7 +58,9 @@ export const FinanceLensScreen: React.FC = () => {
   const [connectModalVisible, setConnectModalVisible] = useState(false);
   const {
     summary, accounts, transactions, connections, wealthSummary, recurringItems,
-    loading, refreshing, freeBalance, connectedCount, hasConnectedData, syncLabel,
+    loading, refreshing, bankTotal, billsTotal, freeBalance, connectedCount, hasConnectedData, syncLabel,
+    payday, setPayday, dismissAlert,
+    dailyBudget, upcomingDueItems, categoryComparisons, vitoAlerts,
     budgetItems, goalItems, subReminderOverrides,
     setGoalContribOverrides, setSubReminderOverrides,
     loadAllFinanceData, onRefresh, handleSaveBudget, handleRemoveBudget, handleCreateGoal,
@@ -76,8 +84,13 @@ export const FinanceLensScreen: React.FC = () => {
   const [budgetSheetVisible, setBudgetSheetVisible] = useState(false);
   const [editingBudget, setEditingBudget] = useState<EditableBudgetItem | null>(null);
   const [financeTab, setFinanceTab] = useState<'geral' | 'cartoes' | 'extrato' | 'metas' | 'bancos'>('geral');
-  const [scrubbedDay, setScrubbedDay] = useState<WeekSpendDay | null>(null);
+  const [_scrubbedDay, setScrubbedDay] = useState<WeekSpendDay | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<CategoryComparisonItem | null>(null);
   const [recapSheetVisible, setRecapSheetVisible] = useState(false);
+  const [recapMonth, setRecapMonth] = useState(() => {
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() };
+  });
   const [selectedSub, setSelectedSub] = useState<LensSubscriptionRow | null>(null);
   const [selectedGoal, setSelectedGoal] = useState<LensGoalRowItem | null>(null);
   const [newGoalVisible, setNewGoalVisible] = useState(false);
@@ -102,13 +115,43 @@ export const FinanceLensScreen: React.FC = () => {
     chatPromptBus.notify(prompt);
   }, []);
 
+  const activeCategoryComparisons = useMemo(() => {
+    const now = new Date();
+    const isCur = recapMonth.year === now.getFullYear() && recapMonth.month === now.getMonth();
+    if (isCur && categoryComparisons.length > 0) return categoryComparisons;
+    const refDate = isCur
+      ? now
+      : new Date(recapMonth.year, recapMonth.month + 1, 0, 12, 0, 0);
+    return computeCategoryComparisons(transactions, refDate);
+  }, [categoryComparisons, recapMonth, transactions]);
+
+  const handleAlertAction = useCallback((alert: VitoProactiveAlert) => {
+    if (alert.target.type === 'tab') {
+      setFinanceTab(alert.target.tab);
+      return;
+    }
+    const targetCategory = alert.target.category;
+    const match = categoryComparisons.find((c) => c.category === targetCategory);
+    if (match) {
+      setSelectedCategory(match);
+    } else {
+      setStatementFilter({ ...DEFAULT_STATEMENT_FILTER, category: targetCategory });
+      setStatementQuery('');
+      setFinanceTab('extrato');
+    }
+  }, [categoryComparisons]);
+
   const monthLabel = useMemo(() => new Date().toLocaleDateString('pt-BR', { month: 'long' }), []);
+  const headerSubtitle =
+    connectedCount === 0
+      ? 'Nenhum banco conectado'
+      : `${connectedCount} ${connectedCount === 1 ? 'banco conectado' : 'bancos conectados'} · ${syncLabel}`;
 
   return (
     <View style={[styles.container, { backgroundColor: 'transparent' }]}>
       <Header
         title="Finanças"
-        subtitle={`${connectedCount} ${connectedCount === 1 ? 'banco conectado' : 'bancos conectados'} · via Pluggy`}
+        subtitle={headerSubtitle}
         activeTab="finance"
         align="left"
         contextualActions={
@@ -169,7 +212,7 @@ export const FinanceLensScreen: React.FC = () => {
         />
 
         {loading && !hasConnectedData ? (
-          <FinanceLensLoadingCard />
+          <FinanceLensSkeleton />
         ) : !hasConnectedData && financeTab === 'geral' ? (
           <FinanceLensEmptyCard onConnect={() => setConnectModalVisible(true)} />
         ) : (
@@ -177,27 +220,46 @@ export const FinanceLensScreen: React.FC = () => {
             {financeTab === 'geral' ? (
               <>
                 <View style={styles.geralStack}>
-                  <View style={styles.plainHero}>
-                    <FinanceLensPulseBlock
-                      freeBalance={freeBalance}
-                      isPrivacyHidden={isPrivacyHidden}
-                      syncLabel={syncLabel}
-                      scrubbedDay={scrubbedDay}
-                    />
-                    <FinanceLensWeekScrubChart
-                      transactions={transactions}
-                      isPrivacyHidden={isPrivacyHidden}
-                      freeBalance={freeBalance}
-                      onSelectDay={setScrubbedDay}
-                    />
-                  </View>
+                  <FinanceDailyHeroCard
+                    freeBalance={freeBalance}
+                    bankTotal={bankTotal}
+                    billsTotal={billsTotal}
+                    dailyBudget={dailyBudget}
+                    isPrivacyHidden={isPrivacyHidden}
+                    onChangePayday={setPayday}
+                  />
+
+                  <FinanceVitoAlertsStrip
+                    alerts={vitoAlerts}
+                    upcomingItems={upcomingDueItems}
+                    isPrivacyHidden={isPrivacyHidden}
+                    onAlertAction={handleAlertAction}
+                    onDismissAlert={dismissAlert}
+                    onPressUpcoming={(item) => setFinanceTab(item.kind === 'card' || item.kind === 'subscription' ? 'cartoes' : 'extrato')}
+                  />
 
                   <FinanceLensMonthRecap
                     summary={summary}
                     accounts={accounts}
                     transactions={transactions}
                     isPrivacyHidden={isPrivacyHidden}
+                    selectedMonth={recapMonth}
+                    onChangeMonth={setRecapMonth}
                     onOpenDetail={() => setRecapSheetVisible(true)}
+                  />
+
+                  <FinanceCategoryDonut
+                    transactions={transactions}
+                    categoryComparisons={activeCategoryComparisons}
+                    freeBalance={freeBalance}
+                    isPrivacyHidden={isPrivacyHidden}
+                    onSelectDay={setScrubbedDay}
+                    onOpenCategoryDetail={setSelectedCategory}
+                    onViewAllStatement={() => {
+                      setStatementFilter(DEFAULT_STATEMENT_FILTER);
+                      setStatementQuery('');
+                      setFinanceTab('extrato');
+                    }}
                   />
 
                   <FinanceLensBudgetSection
@@ -284,7 +346,15 @@ export const FinanceLensScreen: React.FC = () => {
         accounts={accounts}
         transactions={transactions}
         isPrivacyHidden={isPrivacyHidden}
+        selectedCategory={selectedCategory}
+        onCloseCategory={() => setSelectedCategory(null)}
+        onViewCategoryInStatement={(category) => {
+          setStatementFilter({ ...DEFAULT_STATEMENT_FILTER, category });
+          setStatementQuery('');
+          setFinanceTab('extrato');
+        }}
         recapSheetVisible={recapSheetVisible}
+        recapMonth={recapMonth}
         onCloseRecap={() => setRecapSheetVisible(false)}
         selectedCard={selectedCard}
         onCloseCard={() => setSelectedCard(null)}

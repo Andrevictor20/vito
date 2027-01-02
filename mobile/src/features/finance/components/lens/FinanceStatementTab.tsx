@@ -7,6 +7,7 @@ import { tabularNumbers, v5Radii } from '../../../../theme/tokens';
 import type { FinanceAccount, FinanceTransaction } from '../../types/finance';
 import { MerchantBrandIcon } from '../shared/MerchantBrandIcon';
 import { cleanMerchantName, translateCategoryPtBr } from '../../utils/transactionHygiene';
+import { matchesMoneySearch } from '../../utils/financeInsightsEngine';
 import {
   MONTHS_FULL_PT,
   MONTHS_SHORT_PT,
@@ -72,7 +73,7 @@ export function filterStatementTransactions(
       const hay = normalizeFinText(
         `${cleanMerchantName(tx.clean_merchant_name || tx.description)} ${cat} ${acc?.name || ''} ${acc?.institution_name || ''}`,
       );
-      if (!hay.includes(normQ)) return false;
+      if (!hay.includes(normQ) && !matchesMoneySearch(tx.amount, query)) return false;
     }
     return true;
   });
