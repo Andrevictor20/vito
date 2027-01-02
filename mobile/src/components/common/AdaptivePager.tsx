@@ -263,7 +263,14 @@ export const AdaptivePager = forwardRef<AdaptivePagerRef, AdaptivePagerProps>(
 
         jumpFromIndex.value = previous;
         jumpToIndex.value = nextIndex;
-        jumpDir.value = nextIndex > previous ? 1 : -1;
+        // Na dock, o FAB do Chat fica à direita da aba Você; alinha a direção visual do cross-slide.
+        if (previous === count - 1 && nextIndex === 0) {
+          jumpDir.value = 1;
+        } else if (previous === 0 && nextIndex === count - 1) {
+          jumpDir.value = -1;
+        } else {
+          jumpDir.value = nextIndex > previous ? 1 : -1;
+        }
         jumpProgress.value = 0;
 
         // Anima pageProgress continuamente para a pílula da FloatingTabBar deslizar sem teleporte.

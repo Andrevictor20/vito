@@ -44,7 +44,9 @@ export function useDockIndicator<T extends string>(
 ) {
   const pillWidthRef = useRef(0);
   const readyRef = useRef(false);
+  const prevTabRef = useRef<MainTabType>(activeTab);
   const pillWidthSV = useSharedValue(0);
+  const isChatActiveSV = useSharedValue(activeTab === 'chat' ? 1 : 0);
   const indicatorX = useSharedValue(DOCK_PILL_PADDING);
   const indicatorW = useSharedValue(0);
   const indicatorOpacity = useSharedValue(0);
@@ -52,21 +54,32 @@ export function useDockIndicator<T extends string>(
   const syncToTab = useCallback(
     (tabId: MainTabType, animate: boolean) => {
       const w = pillWidthRef.current;
+      const comingFromChat = prevTabRef.current === 'chat';
+      prevTabRef.current = tabId;
+      isChatActiveSV.value = tabId === 'chat' ? 1 : 0;
       if (w <= 0) return;
+
       const idx = tabs.findIndex((t) => t.id === tabId);
       if (idx < 0) {
+        // Entrando no Chat (FAB externo): mantém indicatorX/W ancorado e apenas faz fade-out suave.
+        cancelAnimation(indicatorOpacity);
         indicatorOpacity.value = reduceMotion || !animate
           ? 0
-          : withTiming(0, { duration: 160, easing: Easing.out(Easing.cubic) });
+          : withTiming(0, { duration: 150, easing: Easing.out(Easing.cubic) });
         return;
       }
 
       const { x, width } = computeSlotGeometry(w, tabs.length, idx);
-      if (!readyRef.current || !animate || reduceMotion) {
+      if (!readyRef.current || !animate || reduceMotion || comingFromChat) {
         readyRef.current = true;
+        cancelAnimation(indicatorX);
+        cancelAnimation(indicatorW);
+        cancelAnimation(indicatorOpacity);
         indicatorX.value = x;
         indicatorW.value = width;
-        indicatorOpacity.value = 1;
+        indicatorOpacity.value = reduceMotion || !animate
+          ? 1
+          : withTiming(1, { duration: 160, easing: Easing.out(Easing.cubic) });
         return;
       }
 
@@ -77,7 +90,7 @@ export function useDockIndicator<T extends string>(
       indicatorW.value = withSpring(width, INDICATOR_SPRING);
       indicatorOpacity.value = withTiming(1, { duration: 120, easing: Easing.out(Easing.cubic) });
     },
-    [indicatorOpacity, indicatorW, indicatorX, reduceMotion, tabs],
+    [indicatorOpacity, indicatorW, indicatorX, isChatActiveSV, reduceMotion, tabs],
   );
 
   const handleMeasurePill = useCallback(
@@ -98,13 +111,20 @@ export function useDockIndicator<T extends string>(
   const indicatorStyle = useAnimatedStyle(() => {
     const pillW = pillWidthSV.value;
     const count = tabs.length;
-    if (pagerProgress && pillW > 0 && indicatorOpacity.value > 0.05) {
+    // Só segue pagerProgress continuamente entre abas da cápsula (1..4 -> 0..3), nunca indo/vindo do Chat (0).
+    if (
+      pagerProgress &&
+      pillW > 0 &&
+      isChatActiveSV.value < 0.5 &&
+      pagerProgress.value >= 0.99 &&
+      indicatorOpacity.value > 0.05
+    ) {
       const maxIdx = count - 1;
-      const clamped = Math.max(0, Math.min(maxIdx, pagerProgress.value));
-      const nearest = Math.round(clamped);
-      if (Math.abs(clamped - nearest) >= 0.005) {
-        const baseIdx = Math.min(maxIdx - 1, Math.floor(clamped));
-        const frac = clamped - baseIdx;
+      const capsuleProgress = Math.max(0, Math.min(maxIdx, pagerProgress.value - 1));
+      const nearest = Math.round(capsuleProgress);
+      if (Math.abs(capsuleProgress - nearest) >= 0.005) {
+        const baseIdx = Math.min(maxIdx - 1, Math.floor(capsuleProgress));
+        const frac = capsuleProgress - baseIdx;
         const usable = Math.max(0, pillW - DOCK_PILL_PADDING * 2 - DOCK_PILL_GAP * Math.max(0, count - 1));
         const totalFlex = ACTIVE_FLEX + INACTIVE_FLEX * Math.max(0, count - 1);
         const activeW = usable * (ACTIVE_FLEX / totalFlex);
