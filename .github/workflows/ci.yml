@@ -383,6 +383,11 @@ jobs:
 
           echo "== Últimas linhas do log do backend (diagnóstico) =="
           docker logs --tail 25 vito-backend 2>&1 || echo "(sem logs do container)"
+          echo "== Status e logs do Obscura (CDP) =="
+          echo "vito-obscura status: $(docker inspect -f '{{.State.Status}}' vito-obscura 2>/dev/null || echo missing)"
+          docker logs --tail 20 vito-obscura 2>&1 || echo "(sem logs do vito-obscura)"
+          echo "== Redes e conectividade Obscura =="
+          docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}={{$v.IPAddress}} {{end}}' vito-obscura 2>/dev/null || echo "(sem rede)"
           echo "== Contas placeholder órfãs (limpeza automática) =="
           docker logs vito-backend 2>/dev/null | grep 'account-cleanup' | tail -10 || echo "(nenhuma linha de account-cleanup)"
 

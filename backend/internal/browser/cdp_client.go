@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -91,11 +92,68 @@ func (c *CDPClient) Connect(ctx context.Context) error {
 	dialer := websocket.Dialer{HandshakeTimeout: 10 * time.Second}
 	conn, _, err := dialer.DialContext(ctx, c.wsURL, headers)
 	if err != nil {
-		return fmt.Errorf("falha ao conectar no endpoint CDP %q: %w", c.wsURL, err)
+		discoveredURL, discErr := discoverCDPWebSocketURL(ctx, c.wsURL, headers)
+		if discErr != nil || discoveredURL == "" || discoveredURL == c.wsURL {
+			return fmt.Errorf("falha ao conectar no endpoint CDP %q: %w", c.wsURL, err)
+		}
+		conn2, _, err2 := dialer.DialContext(ctx, discoveredURL, headers)
+		if err2 != nil {
+			return fmt.Errorf("falha ao conectar no endpoint CDP %q (fallback %q): %w", c.wsURL, discoveredURL, err2)
+		}
+		conn = conn2
+		c.wsURL = discoveredURL
 	}
 	c.conn = conn
 	go c.readLoop()
 	return nil
+}
+
+func discoverCDPWebSocketURL(ctx context.Context, rawWSURL string, headers http.Header) (string, error) {
+	u, err := url.Parse(rawWSURL)
+	if err != nil || u.Host == "" {
+		return "", fmt.Errorf("url CDP inválida")
+	}
+	httpScheme := "http"
+	if strings.EqualFold(u.Scheme, "wss") {
+		httpScheme = "https"
+	}
+	versionURL := fmt.Sprintf("%s://%s/json/version", httpScheme, u.Host)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, versionURL, nil)
+	if err != nil {
+		return "", err
+	}
+	for k, vals := range headers {
+		for _, v := range vals {
+			req.Header.Add(k, v)
+		}
+	}
+	client := &http.Client{Timeout: 5 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("status %d em %s", resp.StatusCode, versionURL)
+	}
+	var payload struct {
+		WebSocketDebuggerURL string `json:"webSocketDebuggerUrl"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+		return "", err
+	}
+	wsTarget := strings.TrimSpace(payload.WebSocketDebuggerURL)
+	if wsTarget == "" {
+		return "", fmt.Errorf("webSocketDebuggerUrl vazio")
+	}
+	tu, err := url.Parse(wsTarget)
+	if err != nil {
+		return wsTarget, nil
+	}
+	if host := tu.Hostname(); host == "127.0.0.1" || host == "localhost" {
+		tu.Host = u.Host
+	}
+	return tu.String(), nil
 }
 
 // Close encerra a conexão WebSocket.

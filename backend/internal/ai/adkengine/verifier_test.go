@@ -95,3 +95,21 @@ func TestVerifyTurnOutcome_IgnoresVaultToolErrorWhenHubRecovered(t *testing.T) {
 		t.Fatalf("esperava aprovação quando erro de tool Vault-only foi recuperado via hub, obteve %v", res.Discrepancies)
 	}
 }
+
+func TestVerifyTurnOutcome_RejectsHallucinatedRoutineCreation(t *testing.T) {
+	req := domain.UnifiedAssistantRequest{Message: "Quero criar uma rotina monitorando o preço do Kindle Paperwhite abaixo de R$ 700 todo dia às 9h"}
+	res := VerifyTurnOutcome(req, nil, nil, false, "Pronto! Rotina de monitoramento do Kindle Paperwhite abaixo de R$ 700 configurada para rodar todo dia às 9h.")
+	if res.Passed {
+		t.Fatalf("esperava falha quando o modelo afirma ter configurado rotina sem executar create_bot/create_trigger")
+	}
+	found := false
+	for _, m := range res.MissingWriteActions {
+		if m == "criação/alteração de rotina" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("esperava MissingWriteActions contendo 'criação/alteração de rotina', obteve %v", res.MissingWriteActions)
+	}
+}

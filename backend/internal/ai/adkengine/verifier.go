@@ -47,9 +47,14 @@ var writeClaimRules = []writeClaimRule{
 		actionLabel: "envio de e-mail",
 	},
 	{
-		claimCues:   []string{"criei o bot", "bot criado", "ativei a rotina", "bot removido", "bot excluído"},
-		writeOps:    []string{"create_bot", "create_trigger", "update_routine", "delete_trigger"},
-		actionLabel: "criação/alteração de bot",
+		claimCues: []string{
+			"criei o bot", "bot criado", "bot removido", "bot excluído",
+			"criei a rotina", "rotina criada", "rotina configurada", "rotina de monitoramento",
+			"configurada para rodar", "ativei a rotina", "rotina ativada",
+			"rotina atualizada", "rotina removida", "rotina excluída", "rotina pausada",
+		},
+		writeOps:    []string{"create_bot", "create_trigger", "update_routine", "delete_bot", "delete_trigger"},
+		actionLabel: "criação/alteração de rotina",
 	},
 	{
 		claimCues:   []string{"exclui o", "excluí o", "removi o", "apaguei o", "item excluído", "evento cancelado"},
