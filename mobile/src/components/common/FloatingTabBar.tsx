@@ -24,6 +24,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { MascotVectorRig } from '../mascot/MascotVectorRig';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
+import { useMascotSkin } from '../../context/MascotSkinContext';
 import { useTheme } from '../../context/ThemeContext';
 import { api } from '../../services/api';
 import {
@@ -228,6 +229,7 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
   visible = true,
 }) => {
   const { colors, isDark } = useTheme();
+  const { skin } = useMascotSkin();
   const { user } = useAuth();
   const reduceMotion = useReduceMotion();
   const insets = useSafeAreaInsets();
@@ -462,8 +464,8 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
             <Animated.View style={chatMascotStyle}>
               <MascotVectorRig
                 size={mascotSize}
+                skin={skin}
                 animated={!isChatActive}
-                darkStage={!isDark}
               />
             </Animated.View>
             <Animated.View style={chatLabelStyle}>

@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
 import { ByokStep, isByokStep } from '../utils/byokFlow';
 import { canValidate } from '../utils/pluggyKeys';
+import { clearPassportOAuthTokens } from './passportMcpOAuth';
 import { api } from '../../../services/api';
 
 /**
@@ -147,6 +148,7 @@ export async function resetAllFromScratch(): Promise<void> {
     AsyncStorage.removeItem(K_STEP),
     AsyncStorage.removeItem(K_TUTORIAL),
     AsyncStorage.removeItem(K_ITEMS),
+    clearPassportOAuthTokens(true),
     api.finance.deleteByokBackup(),
   ]);
 }

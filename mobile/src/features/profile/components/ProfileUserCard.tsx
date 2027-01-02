@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { tokens } from '../../../theme/tokens';
+import { useMascotSkin } from '../../../context/MascotSkinContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { getSoftShadow } from '../../../theme/surfaces';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
@@ -48,6 +49,7 @@ export const ProfileUserCard: React.FC<ProfileUserCardProps> = ({
   onEditProfile,
 }) => {
   const { colors, isDark } = useTheme();
+  const { skin } = useMascotSkin();
   const [imgFailed, setImgFailed] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [mascotReacting, setMascotReacting] = useState(false);
@@ -202,7 +204,7 @@ export const ProfileUserCard: React.FC<ProfileUserCardProps> = ({
         accessibilityRole="button"
         accessibilityLabel="Vito, toque para ele reagir"
       >
-        <VitoMascot size={46} animated state={mascotReacting ? 'greet' : 'idle'} />
+        <VitoMascot size={46} animated skin={skin} state={mascotReacting ? 'greet' : 'idle'} />
       </PressableScale>
 
       <VitoSheet

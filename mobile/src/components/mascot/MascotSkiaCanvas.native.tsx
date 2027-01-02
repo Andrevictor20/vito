@@ -140,10 +140,10 @@ export const MascotSkiaCanvas: React.FC<MascotSkiaCanvasProps> = ({
   const showDefaultEyes = !showHappyEyes && !showSleepingEyes && !showWinkEyes && !showOopsEyes;
   const colorKey = `${c.fill}|${c.stroke}|${c.eyes}|${c.bowtie}|${c.hat}|${c.band}`;
 
-  const dprKey = `${colorKey}-${PixelRatio.get().toFixed(2)}`;
+  const dprKey = PixelRatio.get().toFixed(2);
   return (
     <Canvas key={dprKey} style={{ width: size, height: size }}>
-      <Group transform={[{ scale: scaleFactor }]}>
+      <Group key={colorKey} transform={[{ scale: scaleFactor }]}>
         <Group origin={vec(250, 280)} transform={wholeTransform}>
           {!isCompact ? (
             <MascotExtraFxSkia

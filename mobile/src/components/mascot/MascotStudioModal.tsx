@@ -64,7 +64,7 @@ export const MascotStudioModal: React.FC<MascotStudioModalProps> = ({
   initialSkin,
   onSaveSkin,
 }) => {
-  const { colors, themeMode, setThemeMode } = useTheme();
+  const { colors, isDark, themeMode, setThemeMode } = useTheme();
   const { user, updateUserAvatar } = useAuth();
   const [skin, setSkin] = useState<MascotSkin>(initialSkin ?? DEFAULT_MASCOT_SKIN);
   const [activePose, setActivePose] = useState<CanonicalMascotPose>('idle');
@@ -94,10 +94,11 @@ export const MascotStudioModal: React.FC<MascotStudioModalProps> = ({
     if (!visible) return;
     const base = initialSkin ?? DEFAULT_MASCOT_SKIN;
     setSkin(base);
-    setDarkStage(presetById(base.preset).darkStage);
+    const usesAutoTheme = !base.fill || base.fill === 'auto' || base.preset === 'vito';
+    setDarkStage(usesAutoTheme ? isDark : presetById(base.preset).darkStage);
     setActivePose('idle');
     void refreshAvatar();
-  }, [visible, initialSkin, refreshAvatar]);
+  }, [visible, initialSkin, isDark, refreshAvatar]);
 
   const activePoseMeta = POSE_CHIPS.find((p) => p.id === activePose) ?? POSE_CHIPS[0];
 

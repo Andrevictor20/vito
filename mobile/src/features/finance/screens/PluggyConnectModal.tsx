@@ -12,6 +12,7 @@ import { ByokTutorialCards } from '../components/byok/ByokTutorialCards';
 import { ByokStepper } from '../components/byok/ByokStepper';
 import { ByokShortcut } from '../components/byok/ByokShortcut';
 import { ByokSyncProgress } from '../components/byok/ByokSyncProgress';
+import { PassportMcpConnectCard } from '../components/byok/PassportMcpConnectCard';
 import { resolveModalBottomInset, resolveModalTopInset } from '../../../utils/device/safeArea';
 
 interface PluggyConnectModalProps {
@@ -144,6 +145,7 @@ export const PluggyConnectModal: React.FC<PluggyConnectModalProps> = ({
     return (
       <>
         {setup.shortcut ? <ByokShortcut setup={setup} /> : <ByokStepper setup={setup} />}
+        <PassportMcpConnectCard visible={visible} onSynced={handleSynced} />
         {renderOptionsList()}
       </>
     );

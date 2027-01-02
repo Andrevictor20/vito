@@ -257,15 +257,27 @@ func (s *Server) handleRevokeConnection(w http.ResponseWriter, r *http.Request) 
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"revoked": true, "id": id})
 }
 
-const vitoMascotSVG = `<svg width="44" height="44" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-<path d="M11 20C11 12.8203 16.8203 7 24 7C31.1797 7 37 12.8203 37 20V21H11V20Z" fill="#FF2A85"/>
-<rect x="8" y="18" width="32" height="5" rx="2.5" fill="#FF2A85"/>
-<path d="M24 7C26.5 4.2 30.5 4.2 32 7" stroke="#FF2A85" stroke-width="2.5" stroke-linecap="round"/>
-<rect x="9" y="20" width="30" height="22" rx="11" fill="#0D1322"/>
-<rect x="13" y="25" width="22" height="10" rx="5" fill="#16213A"/>
-<rect x="16.5" y="27.5" width="5" height="5" rx="2.5" fill="#00F5D4"/>
-<rect x="26.5" y="27.5" width="5" height="5" rx="2.5" fill="#00F5D4"/>
-<path d="M20.5 38C22 39.2 26 39.2 27.5 38" stroke="#00F5D4" stroke-width="1.8" stroke-linecap="round" opacity="0.8"/>
+const vitoMascotSVG = `<svg width="44" height="44" viewBox="0 0 500 500" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<path d="M 53 372 C 41 360, 35 345, 35 329 A 36 43 0 0 1 71 286 A 30 25 0 0 1 101 311 A 18 17 0 0 1 83 328 C 78 342, 78 350, 88 354 A 40 45 0 0 0 53 372 Z" fill="var(--card)"/>
+<path d="M 447 372 C 459 360, 465 345, 465 329 A 36 43 0 0 0 429 286 A 30 25 0 0 0 399 311 A 18 17 0 0 0 417 328 C 422 342, 422 350, 412 354 A 40 45 0 0 1 447 372 Z" fill="var(--card)"/>
+<path d="M 88 354 C 122 354, 141.8 325.8, 126 301 A 147 147 0 1 1 374 301 C 358.2 325.8, 378 354, 412 354 A 40 45 0 0 1 452 399 A 52 53 0 0 1 400 452 C 380 452, 362 447, 351 434 A 53 53 0 0 1 303 465 A 53 53 0 0 1 250 412 A 53 53 0 0 1 197 465 A 53 53 0 0 1 149 434 C 138 447, 120 452, 100 452 A 52 53 0 0 1 48 399 A 40 45 0 0 1 88 354 Z" fill="var(--card)"/>
+<path d="M 53 372 C 41 360, 35 345, 35 329 A 36 43 0 0 1 71 286 A 30 25 0 0 1 101 311 A 18 17 0 0 1 83 328 A 13 14 0 0 1 70 314" stroke="var(--ink)" stroke-width="16.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 447 372 C 459 360, 465 345, 465 329 A 36 43 0 0 0 429 286 A 30 25 0 0 0 399 311 A 18 17 0 0 0 417 328 A 13 14 0 0 0 430 314" stroke="var(--ink)" stroke-width="16.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 88 354 C 122 354, 141.8 325.8, 126 301 A 147 147 0 1 1 374 301 C 358.2 325.8, 378 354, 412 354" stroke="var(--ink)" stroke-width="16.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 149 434 C 138 447, 120 452, 100 452 A 52 53 0 0 1 48 399 A 40 45 0 0 1 88 354 A 29 31 0 0 1 117 385 A 21 27 0 0 1 96 412 A 17 17 0 0 1 79 395 A 8 11 0 0 1 86 384" stroke="var(--ink)" stroke-width="16.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 351 434 C 362 447, 380 452, 400 452 A 52 53 0 0 0 452 399 A 40 45 0 0 0 412 354 A 29 31 0 0 0 383 385 A 21 27 0 0 0 404 412 A 17 17 0 0 0 421 395 A 8 11 0 0 0 414 384" stroke="var(--ink)" stroke-width="16.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 250 368 L 250 412 A 53 53 0 0 1 197 465 A 53 53 0 0 1 144 412 A 42 45 0 0 1 186 367 A 34 32 0 0 1 220 399 A 24 27 0 0 1 196 426 A 21 20 0 0 1 175 406 A 8 12 0 0 1 183 394" stroke="var(--ink)" stroke-width="16.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 250 368 L 250 412 A 53 53 0 0 0 303 465 A 53 53 0 0 0 356 412 A 42 45 0 0 0 314 367 A 34 32 0 0 0 280 399 A 24 27 0 0 0 304 426 A 21 20 0 0 0 325 406 A 8 12 0 0 0 317 394" stroke="var(--ink)" stroke-width="16.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 211 299 C 211 295, 215 293, 219 295 L 244 307 L 244 325 L 219 337 C 215 339, 211 337, 211 333 Z" fill="var(--ink)"/>
+<path d="M 289 299 C 289 295, 285 293, 281 295 L 256 307 L 256 325 L 281 337 C 285 339, 289 337, 289 333 Z" fill="var(--ink)"/>
+<rect x="239" y="304" width="22" height="24" rx="7" fill="var(--ink)"/>
+<rect x="195" y="176" width="28" height="71" rx="14" fill="var(--ink)"/>
+<rect x="277" y="176" width="28" height="71" rx="14" fill="var(--ink)"/>
+<g transform="translate(332 92) rotate(27.5)">
+<rect x="-42" y="-64" width="84" height="66" rx="22" fill="var(--ink)" stroke="var(--ink)" stroke-width="8"/>
+<rect x="-33" y="-18" width="66" height="14" rx="2" fill="var(--card)"/>
+<path d="M -64 -2 Q 0 11 64 -2" stroke="var(--ink)" stroke-width="15" stroke-linecap="round"/>
+</g>
 </svg>`
 
 const vitoOAuthCSS = `:root{--page:#FFFFFF;--card:#FFFFFF;--surf:#F4F4F5;--ink:#0A0A0A;--muted:#52525B;--line:#E4E4E7;--line-strong:#D4D4D8;--acc:#0AA55C;--acc-bg:#E3F6EC;--err:#DC2626;--err-bg:#FEF2F2;--err-line:#FECACA;--btn-ink:#FFFFFF;--shadow:0 1px 2px rgba(0,0,0,.04),0 12px 32px rgba(0,0,0,.06)}

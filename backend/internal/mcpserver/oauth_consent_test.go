@@ -25,7 +25,7 @@ func TestOAuthConsentHTML_DesignSystemV6(t *testing.T) {
 	if !strings.Contains(recErr.Header().Get("Content-Type"), "text/html") {
 		t.Fatalf("esperava text/html em erro de /oauth/authorize, obteve %q", recErr.Header().Get("Content-Type"))
 	}
-	for _, want := range []string{"prefers-color-scheme:dark", "Geist", "#00F5D4", "#FF2A85", "Solicitação inválida"} {
+	for _, want := range []string{"prefers-color-scheme:dark", "Geist", `viewBox="0 0 500 500"`, "M 88 354", "Solicitação inválida"} {
 		if !strings.Contains(errBody, want) {
 			t.Errorf("página de erro deveria conter %q", want)
 		}
@@ -52,9 +52,9 @@ func TestOAuthConsentHTML_DesignSystemV6(t *testing.T) {
 		"--page:#FFFFFF",
 		"Geist Mono",
 		"tabular-nums",
-		"#0D1322",
-		"#00F5D4",
-		"#FF2A85",
+		`viewBox="0 0 500 500"`,
+		"M 88 354",
+		"translate(332 92) rotate(27.5)",
 		"min-height:48px",
 		"Revogue quando quiser em Você › Conexões",
 		"Autorizar conexão",
@@ -68,5 +68,10 @@ func TestOAuthConsentHTML_DesignSystemV6(t *testing.T) {
 	}
 	if strings.Contains(body, "background:#22c55e") {
 		t.Error("não deveria conter o botão verde antigo (#22c55e)")
+	}
+	for _, legacy := range []string{"#FF2A85", "#00F5D4", `viewBox="0 0 48 48"`} {
+		if strings.Contains(body, legacy) {
+			t.Errorf("não deveria conter o mascote robô legado (%q)", legacy)
+		}
 	}
 }

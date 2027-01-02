@@ -13,6 +13,10 @@ import { navigationRef } from './navigation/navigationRef';
 import { tokens } from './theme/tokens';
 import { api, DEFAULT_SERVER_URL, CLOUDFLARE_SERVER_URL, PI_SERVER_URL, isCloudServer } from './services/api';
 import { isGoogleOAuthCallbackUrl } from './services/googleOAuthCallback';
+import {
+  completePendingPassportWebOAuth,
+  isPassportOAuthCallbackUrl,
+} from './features/finance/services/passportMcpOAuth';
 import { tabNavigationBus } from './services/dataSync';
 import { notificationService } from './features/notifications/services/notificationService';
 import { UpdateBanner } from './components/common/UpdateBanner';
@@ -42,16 +46,20 @@ export type RootStackParamList = {
 };
 
 const linking: LinkingOptions<RootStackParamList> = {
-  prefixes: ['vito://', 'https://vito.rasppi.cloud'],
+  prefixes: [
+    'vito://',
+    'https://vito.rasppi.cloud',
+    ...(typeof window !== 'undefined' && window.location?.origin ? [window.location.origin] : []),
+  ],
   async getInitialURL() {
     const url = await Linking.getInitialURL();
-    if (!url || isGoogleOAuthCallbackUrl(url)) return null;
+    if (!url || isGoogleOAuthCallbackUrl(url) || isPassportOAuthCallbackUrl(url)) return null;
     tabNavigationBus.navigateFromUrl(url);
     return url;
   },
   subscribe(listener) {
     const sub = Linking.addEventListener('url', ({ url }) => {
-      if (!isGoogleOAuthCallbackUrl(url)) {
+      if (!isGoogleOAuthCallbackUrl(url) && !isPassportOAuthCallbackUrl(url)) {
         tabNavigationBus.navigateFromUrl(url);
         listener(url);
       }
@@ -76,7 +84,7 @@ const linking: LinkingOptions<RootStackParamList> = {
   },
 };
 
-const MainNavigator: React.FC = () => {
+const MainNavigator: React.FC<{ fontsReady: boolean }> = ({ fontsReady }) => {
   const { user, isInitialLoading } = useAuth();
   const { isDark, colors } = useTheme();
   const { syncFromServer: syncMascotSkin } = useMascotSkin();
@@ -137,23 +145,34 @@ const MainNavigator: React.FC = () => {
     }
   }, [isInitialLoading]);
 
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    void completePendingPassportWebOAuth().then((res) => {
+      if (res.status === 'completed') {
+        tabNavigationBus.navigateFromUrl('vito://finance');
+      }
+    });
+  }, []);
+
   const toggleServer = async () => {
     const nextUrl = isCloudServer(serverUrl) ? PI_SERVER_URL : CLOUDFLARE_SERVER_URL;
     setServerUrl(nextUrl);
     await api.setBaseUrl(nextUrl);
   };
 
+  const appReady = fontsReady && !isInitialLoading;
+
   return (
     <View style={[styles.safeArea, { backgroundColor: colors.surface }]}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <UpdateBanner />
-      {!isInitialLoading && (
+      {appReady && (
         <NavigationContainer linking={linking} ref={navigationRef}>
           <RootNavigator serverUrl={serverUrl} onToggleServer={toggleServer} />
         </NavigationContainer>
       )}
-      {(isInitialLoading || !splashDone) && (
-        <SplashScreen autoDismiss durationMs={1250} onFinish={handleSplashFinish} />
+      {(!appReady || !splashDone) && (
+        <SplashScreen autoDismiss={appReady} durationMs={1250} onFinish={handleSplashFinish} />
       )}
       <PrivacyScreenShield />
     </View>
@@ -237,17 +256,7 @@ export const AppRoot: React.FC = () => {
     return () => clearTimeout(t);
   }, [fontsLoaded, fontError]);
 
-  if (!fontsLoaded && !fontError && !fontTimedOut) {
-    return (
-      <GestureHandlerRootView style={{ flex: 1 }}>
-        <ErrorBoundary>
-          <ThemeProvider>
-            <SplashScreen autoDismiss={false} />
-          </ThemeProvider>
-        </ErrorBoundary>
-      </GestureHandlerRootView>
-    );
-  }
+  const fontsReady = fontsLoaded || Boolean(fontError) || fontTimedOut;
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -256,7 +265,7 @@ export const AppRoot: React.FC = () => {
           <ThemeProvider>
             <MascotSkinProvider>
               <AuthProvider>
-                <MainNavigator />
+                <MainNavigator fontsReady={fontsReady} />
               </AuthProvider>
             </MascotSkinProvider>
           </ThemeProvider>

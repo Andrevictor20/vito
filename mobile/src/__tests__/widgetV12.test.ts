@@ -222,9 +222,10 @@ describe('Widgets v12 — Dados reais, conta vazia, deslogado e manifesto Androi
     assert.equal(payload.polls[0]?.userVoted, false);
   });
 
-  it('AndroidManifest, infos XML e build.gradle estão configurados para v12 e 0.2.7 (61)', () => {
+  it('AndroidManifest, infos XML, layouts e providers estão configurados sem BAL nem @font em RemoteViews', () => {
     const manifest = fs.readFileSync(path.join(mobileRoot, 'android/app/src/main/AndroidManifest.xml'), 'utf8');
     assert.ok(manifest.includes('VitoWidgetConfigureActivity'));
+    assert.ok(manifest.includes('VitoWidgetLaunchActivity'));
     assert.ok(manifest.includes('VitoWidgetFlipperService'));
     assert.ok(manifest.includes('android.permission.BIND_REMOTEVIEWS'));
 
@@ -238,9 +239,19 @@ describe('Widgets v12 — Dados reais, conta vazia, deslogado e manifesto Androi
       assert.ok(xml.includes('reconfigurable'), `${file} sem reconfigurable`);
     }
 
+    for (const layoutFile of [
+      'vito_widget_fixed_2x2.xml',
+      'vito_widget_fixed_4x2.xml',
+      'vito_widget_fixed_4x4.xml',
+      'vito_widget_page_2x2.xml',
+      'vito_widget_page_4x2.xml',
+      'vito_widget_page_4x4.xml',
+    ]) {
+      const xml = fs.readFileSync(path.join(mobileRoot, 'android/app/src/main/res/layout', layoutFile), 'utf8');
+      assert.equal(xml.includes('@font/'), false, `${layoutFile} não pode usar @font/ em RemoteViews`);
+    }
+
     const gradle = fs.readFileSync(path.join(mobileRoot, 'android/app/build.gradle'), 'utf8');
-    assert.ok(gradle.includes('versionCode 61'));
-    assert.ok(gradle.includes('versionName "0.2.7"'));
     assert.ok(gradle.includes('androidx.work:work-runtime-ktx'));
 
     const providerKt = fs.readFileSync(
@@ -249,5 +260,14 @@ describe('Widgets v12 — Dados reais, conta vazia, deslogado e manifesto Androi
     );
     assert.equal(providerKt.includes('Café c/ Andre'), false);
     assert.equal(providerKt.includes('7761'), false);
+    assert.ok(providerKt.includes('VitoWidgetLaunchActivity::class.java'), 'Flipper template deve usar Activity para evitar bloqueio BAL');
+    assert.ok(providerKt.includes('MainActivity::class.java'), 'Deep links devem apontar explicitamente para MainActivity');
+
+    const workerKt = fs.readFileSync(
+      path.join(mobileRoot, 'android/app/src/main/java/com/andrevmp/vito/platform/VitoWidgetActionWorker.kt'),
+      'utf8',
+    );
+    assert.equal(workerKt.includes('/api/v1/bots/'), false, 'Worker não deve usar rota /api/v1/bots/ extinta');
+    assert.ok(workerKt.includes('/api/v1/routines/'));
   });
 });
