@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"github.com/andrevmp/vito/backend/internal/platform/database"
+	"os"
 	"time"
 
 	"github.com/andrevmp/vito/backend/internal/domain"
@@ -39,12 +40,19 @@ type FinanceRepository interface {
 }
 
 type sqliteFinanceRepo struct {
-	db *sql.DB
+	db     *sql.DB
+	encKey string
 }
 
-// NewFinanceRepository instancia o repositório financeiro com SQLite WAL.
+// NewFinanceRepository instancia o repositório financeiro com SQLite WAL,
+// usando DATA_ENCRYPTION_KEY quando presente para cifrar campos sensíveis em repouso.
 func NewFinanceRepository(db *sql.DB) FinanceRepository {
-	return &sqliteFinanceRepo{db: db}
+	return &sqliteFinanceRepo{db: db, encKey: os.Getenv("DATA_ENCRYPTION_KEY")}
+}
+
+// NewFinanceRepositoryWithKey instancia o repositório financeiro com chave explícita AES-256-GCM.
+func NewFinanceRepositoryWithKey(db *sql.DB, encKey string) FinanceRepository {
+	return &sqliteFinanceRepo{db: db, encKey: encKey}
 }
 
 func (r *sqliteFinanceRepo) UpsertConnection(ctx context.Context, conn *domain.FinanceConnection) error {
@@ -85,7 +93,7 @@ func (r *sqliteFinanceRepo) UpsertConnection(ctx context.Context, conn *domain.F
 	`
 	rows, err := database.ExecuteQueuedWriteRows(ctx, func() (sql.Result, error) {
 		return r.db.ExecContext(ctx, query,
-			conn.ID, conn.UserID, conn.PluggyItemID, conn.ConnectorID, conn.InstitutionName,
+			conn.ID, conn.UserID, conn.PluggyItemID, conn.ConnectorID, encryptFinanceField(r.encKey, conn.InstitutionName),
 			conn.Status, conn.LastSyncAt, conn.LastAttemptAt, conn.LastBankRefreshAt,
 			conn.PluggyLastUpdatedAt, conn.NextAutoSyncAt, conn.LastWebhookAt,
 			conn.PluggyExecutionStatus, conn.LastErrorCode, conn.LastErrorMessage,
@@ -112,22 +120,22 @@ const connectionSelectCols = `
 func (r *sqliteFinanceRepo) GetConnection(ctx context.Context, userID, connectionID string) (*domain.FinanceConnection, error) {
 	query := `SELECT ` + connectionSelectCols + ` FROM finance_connections WHERE user_id = ? AND id = ?`
 	row := r.db.QueryRowContext(ctx, query, userID, connectionID)
-	return scanConnection(row)
+	return scanConnection(row, r.encKey)
 }
 
 func (r *sqliteFinanceRepo) GetConnectionByPluggyItemID(ctx context.Context, userID, pluggyItemID string) (*domain.FinanceConnection, error) {
 	query := `SELECT ` + connectionSelectCols + ` FROM finance_connections WHERE user_id = ? AND pluggy_item_id = ?`
 	row := r.db.QueryRowContext(ctx, query, userID, pluggyItemID)
-	return scanConnection(row)
+	return scanConnection(row, r.encKey)
 }
 
 func (r *sqliteFinanceRepo) FindConnectionByPluggyItemID(ctx context.Context, pluggyItemID string) (*domain.FinanceConnection, error) {
 	query := `SELECT ` + connectionSelectCols + ` FROM finance_connections WHERE pluggy_item_id = ? LIMIT 1`
 	row := r.db.QueryRowContext(ctx, query, pluggyItemID)
-	return scanConnection(row)
+	return scanConnection(row, r.encKey)
 }
 
-func scanConnection(scanner interface{ Scan(dest ...any) error }) (*domain.FinanceConnection, error) {
+func scanConnection(scanner interface{ Scan(dest ...any) error }, encKey string) (*domain.FinanceConnection, error) {
 	var conn domain.FinanceConnection
 	var lastSync, lastAttempt, lastRefresh, pluggyUpdated, nextAutoSync, lastWebhook, consentExp sql.NullTime
 	err := scanner.Scan(
@@ -143,6 +151,7 @@ func scanConnection(scanner interface{ Scan(dest ...any) error }) (*domain.Finan
 	if err != nil {
 		return nil, err
 	}
+	conn.InstitutionName = decryptFinanceField(encKey, conn.InstitutionName)
 	if lastSync.Valid {
 		t := lastSync.Time.UTC()
 		conn.LastSyncAt = &t
@@ -184,7 +193,7 @@ func (r *sqliteFinanceRepo) ListConnections(ctx context.Context, userID string) 
 
 	var list []domain.FinanceConnection
 	for rows.Next() {
-		c, err := scanConnection(rows)
+		c, err := scanConnection(rows, r.encKey)
 		if err != nil {
 			return nil, err
 		}
@@ -288,8 +297,8 @@ func (r *sqliteFinanceRepo) UpsertAccountsBatch(ctx context.Context, userID stri
 				connID = nil
 			}
 			_, err := stmt.ExecContext(ctx,
-				id, userID, connID, a.PluggyAccountID, a.InstitutionName,
-				a.AccountType, a.AccountSubtype, a.Name, a.Balance, a.CreditLimit,
+				id, userID, connID, a.PluggyAccountID, encryptFinanceField(r.encKey, a.InstitutionName),
+				a.AccountType, a.AccountSubtype, encryptFinanceField(r.encKey, a.Name), a.Balance, a.CreditLimit,
 				a.AvailableCreditLimit, currency, a.ClosingDay, a.DueDay, a.MinimumPayment, now,
 			)
 			if err != nil {

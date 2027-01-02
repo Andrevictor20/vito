@@ -77,8 +77,8 @@ func (r *sqliteFinanceRepo) UpsertTransactionsBatch(ctx context.Context, userID 
 				status = "POSTED"
 			}
 			_, err = stmt.ExecContext(ctx,
-				id, userID, accountID, t.PluggyTransactionID, t.Description,
-				t.CleanMerchantName, t.Amount, t.TransactionType, t.PaymentMethod,
+				id, userID, accountID, t.PluggyTransactionID, encryptFinanceField(r.encKey, t.Description),
+				encryptFinanceField(r.encKey, t.CleanMerchantName), t.Amount, t.TransactionType, t.PaymentMethod,
 				cat, isRec, t.OccurredAt.UTC(), now,
 				t.InstallmentNumber, t.TotalInstallments, nullIfEmpty(t.PaymentType), t.MCC, status,
 			)
@@ -134,6 +134,7 @@ func (r *sqliteFinanceRepo) ListTransactions(ctx context.Context, userID string,
 		if err != nil {
 			return nil, err
 		}
+		t.Description = decryptFinanceField(r.encKey, t.Description)
 		applyTxCardMeta(&t, instNum, instTotal, mcc, payType, status)
 		t.IsRecurring = (isRec == 1)
 		t.IsInternalTransfer = (isInternal == 1)
@@ -143,7 +144,7 @@ func (r *sqliteFinanceRepo) ListTransactions(ctx context.Context, userID string,
 			t.NetAmount = &net
 		}
 		if clean.Valid {
-			t.CleanMerchantName = clean.String
+			t.CleanMerchantName = decryptFinanceField(r.encKey, clean.String)
 		}
 		if payMethod.Valid {
 			t.PaymentMethod = payMethod.String
@@ -186,9 +187,10 @@ func (r *sqliteFinanceRepo) ListTransactionsByCategory(ctx context.Context, user
 		if err != nil {
 			return nil, err
 		}
+		t.Description = decryptFinanceField(r.encKey, t.Description)
 		t.IsRecurring = (isRec == 1)
 		if clean.Valid {
-			t.CleanMerchantName = clean.String
+			t.CleanMerchantName = decryptFinanceField(r.encKey, clean.String)
 		}
 		if payMethod.Valid {
 			t.PaymentMethod = payMethod.String

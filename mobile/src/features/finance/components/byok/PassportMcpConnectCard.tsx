@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import * as Clipboard from 'expo-clipboard';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../../context/ThemeContext';
 import { api } from '../../../../services/api';
@@ -11,10 +11,7 @@ import {
   getValidPassportAccessToken,
   loginWithPluggyPassportOAuth,
 } from '../../services/passportMcpOAuth';
-import {
-  probePassportMcp,
-  type PassportMcpProbeReport,
-} from '../../services/passportMcpClient';
+import { probePassportMcp } from '../../services/passportMcpClient';
 import { ActionButton, ErrorText, StatusBanner } from './byokUi';
 
 interface PassportMcpConnectCardProps {
@@ -22,10 +19,21 @@ interface PassportMcpConnectCardProps {
   onSynced?: () => void;
 }
 
+/** Emblema vetorial estilizado do Pluggy Passport. */
+const PluggyLogoMark: React.FC<{ size?: number }> = ({ size = 36 }) => (
+  <Svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+    <Rect width={32} height={32} rx={9} fill="#EF4156" />
+    <Path
+      d="M11 9.5h6.2c3.2 0 5.3 1.9 5.3 4.9 0 3-2.1 4.9-5.3 4.9H14v4.2h-3V9.5zm3 7.2h3c1.6 0 2.5-.8 2.5-2.3 0-1.5-.9-2.3-2.5-2.3h-3v4.6z"
+      fill="#FFFFFF"
+    />
+    <Circle cx={22.2} cy={22.2} r={2.2} fill="#FFFFFF" />
+  </Svg>
+);
+
 /**
- * Opção alternativa direta na tela de cadastro Pluggy:
- * login OAuth 2.1 + PKCE no Pluggy Passport com captura via MCP (`mcp.passport.pluggy.ai/mcp`).
- * Tokens ficam exclusivamente no SecureStore do aparelho (Zero IP Leak).
+ * Conexão direta com o Pluggy Passport em 1 clique (experiência padrão para usuário final).
+ * Ao entrar, importa automaticamente bancos, contas, cartões, extrato e investimentos.
  */
 export const PassportMcpConnectCard: React.FC<PassportMcpConnectCardProps> = ({
   visible,
@@ -34,11 +42,32 @@ export const PassportMcpConnectCard: React.FC<PassportMcpConnectCardProps> = ({
   const { colors } = useTheme();
   const [connected, setConnected] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [syncingVito, setSyncingVito] = useState(false);
   const [error, setError] = useState('');
-  const [syncNote, setSyncNote] = useState('');
-  const [copied, setCopied] = useState(false);
-  const [report, setReport] = useState<PassportMcpProbeReport | null>(null);
+  const [statusMessage, setStatusMessage] = useState('');
+
+  const syncFromPassport = useCallback(
+    async (accessToken: string) => {
+      const report = await probePassportMcp(accessToken);
+      if (report.syncPayloads.length === 0) {
+        setStatusMessage(
+          'Conta conectada! Conecte ao menos um banco no Pluggy Passport e toque em Atualizar.',
+        );
+        return;
+      }
+      for (const payload of report.syncPayloads) {
+        await api.finance.sync(payload);
+      }
+      await api.finance.syncCalendarNow().catch(() => {});
+      const banks = report.syncPayloads.length;
+      const accounts = report.accounts.length;
+      const txs = report.transactions.length;
+      setStatusMessage(
+        `${banks} ${banks === 1 ? 'banco' : 'bancos'}, ${accounts} ${accounts === 1 ? 'conta' : 'contas'} e ${txs} lançamentos atualizados.`,
+      );
+      onSynced?.();
+    },
+    [onSynced],
+  );
 
   useEffect(() => {
     if (!visible) return;
@@ -50,12 +79,12 @@ export const PassportMcpConnectCard: React.FC<PassportMcpConnectCardProps> = ({
       setConnected(hasToken);
       if (hasToken && justConnected && tokens?.accessToken) {
         setBusy(true);
-        void probePassportMcp(tokens.accessToken)
-          .then((res) => {
-            if (alive) setReport(res);
-          })
+        setError('');
+        void syncFromPassport(tokens.accessToken)
           .catch((err) => {
-            if (alive) setError(err instanceof Error ? err.message : 'Erro ao consultar MCP.');
+            if (alive) {
+              setError(err instanceof Error ? err.message : 'Não foi possível importar seus bancos agora.');
+            }
           })
           .finally(() => {
             if (alive) setBusy(false);
@@ -65,235 +94,123 @@ export const PassportMcpConnectCard: React.FC<PassportMcpConnectCardProps> = ({
     return () => {
       alive = false;
     };
-  }, [visible]);
+  }, [syncFromPassport, visible]);
 
-  const runProbe = useCallback(async (accessToken: string) => {
-    const result = await probePassportMcp(accessToken);
-    setReport(result);
-    return result;
-  }, []);
-
-  const handleLoginAndProbe = useCallback(async () => {
+  const handleConnect = useCallback(async () => {
     setBusy(true);
     setError('');
-    setSyncNote('');
+    setStatusMessage('');
     try {
       const tokens = await loginWithPluggyPassportOAuth();
       setConnected(true);
-      await runProbe(tokens.accessToken);
+      await syncFromPassport(tokens.accessToken);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erro ao conectar via Pluggy Passport OAuth.');
+      setError(err instanceof Error ? err.message : 'Não foi possível conectar ao Pluggy Passport.');
     } finally {
       setBusy(false);
     }
-  }, [runProbe]);
+  }, [syncFromPassport]);
 
-  const handleProbeAgain = useCallback(async () => {
+  const handleRefreshNow = useCallback(async () => {
     setBusy(true);
     setError('');
-    setSyncNote('');
+    setStatusMessage('');
     try {
       const token = await getValidPassportAccessToken();
       if (!token) {
         setConnected(false);
-        setError('Sessão expirada. Faça login novamente no Pluggy Passport.');
+        setError('Sua sessão expirou. Entre novamente no Pluggy Passport.');
         return;
       }
-      await runProbe(token);
+      await syncFromPassport(token);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erro ao consultar o servidor MCP do Pluggy Passport.');
+      setError(err instanceof Error ? err.message : 'Não foi possível atualizar seus bancos agora.');
     } finally {
       setBusy(false);
     }
-  }, [runProbe]);
-
-  const handleSyncToVito = useCallback(async () => {
-    if (!report || report.syncPayloads.length === 0) return;
-    setSyncingVito(true);
-    setError('');
-    setSyncNote('');
-    try {
-      for (const payload of report.syncPayloads) {
-        await api.finance.sync(payload);
-      }
-      setSyncNote(
-        `Sincronizado: ${report.syncPayloads.length} conexão(ões), ${report.accounts.length} conta(s) e ${report.transactions.length} transação(ões).`,
-      );
-      onSynced?.();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Falha ao enviar dados capturados para o Vito.');
-    } finally {
-      setSyncingVito(false);
-    }
-  }, [onSynced, report]);
+  }, [syncFromPassport]);
 
   const handleDisconnect = useCallback(async () => {
     setBusy(true);
     setError('');
-    setSyncNote('');
+    setStatusMessage('');
     try {
       await clearPassportOAuthTokens(true);
       setConnected(false);
-      setReport(null);
     } finally {
       setBusy(false);
     }
   }, []);
 
-  const handleCopyDiagnostics = useCallback(async () => {
-    if (!report) return;
-    const summary = {
-      server: report.serverName,
-      version: report.serverVersion,
-      tools: report.tools.map((t) => ({
-        name: t.name,
-        description: t.description,
-        params: Object.keys((t.inputSchema?.properties || {}) as Record<string, unknown>),
-      })),
-      counts: {
-        connections: report.connections?.length ?? 0,
-        accounts: report.accounts.length,
-        creditCards: report.creditCards?.length ?? 0,
-        transactions: report.transactions.length,
-        investments: report.investments.length,
-        syncPayloads: report.syncPayloads.length,
-      },
-      calls: report.toolCallLogs,
-    };
-    await Clipboard.setStringAsync(JSON.stringify(summary, null, 2));
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  }, [report]);
-
   return (
     <View style={[styles.card, { backgroundColor: colors.surfaceContainerLow, borderColor: colors.line }]}>
-      <View style={styles.headerRow}>
-        <View style={styles.titleWrap}>
-          <Text style={[styles.title, { color: colors.ink }]}>Conexão direta · Pluggy Passport</Text>
-          <View style={[styles.badge, { backgroundColor: colors.greenBg, borderColor: colors.acc }]}>
-            <Text style={[styles.badgeText, { color: colors.acc }]}>Beta · OAuth + MCP</Text>
-          </View>
+      <View style={styles.brandRow}>
+        <PluggyLogoMark size={36} />
+        <View style={styles.brandTextWrap}>
+          <Text style={[styles.title, { color: colors.ink }]}>Pluggy Passport</Text>
+          <Text style={[styles.subtitle, { color: colors.muted }]}>
+            Conexão direta · Open Finance
+          </Text>
         </View>
       </View>
 
       <Text style={[styles.desc, { color: colors.muted }]}>
-        Opção direta para teste: faça login na sua conta Pluggy Passport sem copiar Client ID, Secret ou Item ID. Os tokens OAuth ficam só neste aparelho.
+        Entre na sua conta Pluggy Passport para trazer seus bancos, cartões e extrato automaticamente, em modo somente leitura.
       </Text>
 
       {!connected ? (
         <ActionButton
           primary
-          icon="login"
-          label="Entrar com Pluggy Passport (OAuth)"
+          icon="open-in-new"
+          label={busy ? 'Conectando...' : 'Entrar com Pluggy Passport'}
           busy={busy}
-          onPress={() => void handleLoginAndProbe()}
+          onPress={() => void handleConnect()}
           style={{ marginTop: 6 }}
         />
       ) : (
-        <View style={{ gap: 10, marginTop: 6 }}>
+        <View style={{ gap: 10, marginTop: 4 }}>
           <StatusBanner
-            kind="ok"
-            title="Pluggy Passport conectado via OAuth"
-            subtitle="Sessão ativa localmente neste aparelho (sem envio de tokens ao servidor)."
+            kind={busy ? 'loading' : 'ok'}
+            title={busy ? 'Sincronizando seus bancos...' : 'Pluggy Passport conectado'}
+            subtitle={statusMessage || 'Seus bancos são atualizados automaticamente.'}
           />
           <ActionButton
             primary
             icon="sync"
-            label="Testar captura MCP agora"
+            label="Atualizar bancos agora"
             busy={busy}
-            disabled={syncingVito}
-            onPress={() => void handleProbeAgain()}
+            onPress={() => void handleRefreshNow()}
           />
-          {report && report.syncPayloads.length > 0 ? (
-            <ActionButton
-              icon="cloud-upload"
-              label={syncingVito ? 'Sincronizando no Vito...' : `Importar ${report.accounts.length} conta(s) para o Vito`}
-              busy={syncingVito}
-              disabled={busy}
-              onPress={() => void handleSyncToVito()}
-            />
-          ) : null}
           <Pressable
             onPress={() => void handleDisconnect()}
-            disabled={busy || syncingVito}
+            disabled={busy}
             accessibilityRole="button"
             style={({ pressed }) => [styles.disconnectBtn, { opacity: pressed ? 0.65 : 1 }]}
           >
-            <ProtoUiIcon name="logout" size={15} color={colors.red} />
-            <Text style={[styles.disconnectText, { color: colors.red }]}>Desconectar OAuth</Text>
+            <ProtoUiIcon name="delete-outline" size={16} color={colors.red} />
+            <Text style={[styles.disconnectText, { color: colors.red }]}>Desconectar conta</Text>
           </Pressable>
         </View>
       )}
 
-      {syncNote ? <StatusBanner kind="ok" title="Importação concluída" subtitle={syncNote} /> : null}
       {error ? <ErrorText message={error} /> : null}
-
-      {report ? (
-        <View style={[styles.diagBox, { borderColor: colors.hairline, backgroundColor: colors.surf }]}>
-          <View style={styles.diagHeader}>
-            <Text style={[styles.diagTitle, { color: colors.ink }]}>
-              Diagnóstico MCP ({report.tools.length} tools)
-            </Text>
-            <Pressable onPress={() => void handleCopyDiagnostics()} hitSlop={8}>
-              <Text style={[styles.copyLink, { color: colors.acc }]}>
-                {copied ? 'Copiado!' : 'Copiar JSON'}
-              </Text>
-            </Pressable>
-          </View>
-
-          <Text style={[styles.diagLine, { color: colors.muted }]}>
-            {`Bancos: ${report.connections?.length ?? 0} · Contas: ${report.accounts.length} · Cartões: ${report.creditCards?.length ?? 0} · Transações: ${report.transactions.length} · Invest.: ${report.investments.length}`}
-          </Text>
-
-          {report.tools.length > 0 ? (
-            <Text style={[styles.diagTools, { color: colors.ink }]}>
-              {`Tools: ${report.tools.map((t) => t.name).join(', ')}`}
-            </Text>
-          ) : null}
-
-          {report.toolCallLogs.map((entry, idx) => (
-            <Text
-              key={`${entry.tool}-${idx}`}
-              style={[styles.diagCall, { color: entry.ok ? colors.muted : colors.red }]}
-              numberOfLines={2}
-            >
-              {entry.ok
-                ? `✓ ${entry.tool}: ${entry.itemCount ?? 0} item(ns)`
-                : `✗ ${entry.tool}: ${entry.error}`}
-            </Text>
-          ))}
-        </View>
-      ) : busy ? (
-        <View style={styles.loadingRow}>
-          <ActivityIndicator size="small" color={colors.muted} />
-          <Text style={[styles.loadingText, { color: colors.muted }]}>
-            Conectando ao Pluggy Passport MCP...
-          </Text>
-        </View>
-      ) : null}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
   card: {
-    marginTop: 18,
+    marginTop: 8,
     padding: 18,
-    borderRadius: 18,
+    borderRadius: 20,
     borderWidth: StyleSheet.hairlineWidth,
-    gap: 8,
+    gap: 10,
   },
-  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  titleWrap: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
-  title: { fontFamily: 'Inter_600SemiBold', fontSize: 15.5, fontWeight: '600' },
-  badge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  badgeText: { fontFamily: 'Inter_600SemiBold', fontSize: 11, fontWeight: '600' },
-  desc: { fontFamily: 'Inter_400Regular', fontSize: 13.5, lineHeight: 19 },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  brandTextWrap: { flex: 1, minWidth: 0 },
+  title: { fontFamily: 'Inter_600SemiBold', fontSize: 17, fontWeight: '600' },
+  subtitle: { fontFamily: 'Inter_400Regular', fontSize: 12.5, marginTop: 1 },
+  desc: { fontFamily: 'Inter_400Regular', fontSize: 13.5, lineHeight: 19.5 },
   disconnectBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -301,20 +218,5 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 8,
   },
-  disconnectText: { fontFamily: 'Inter_500Medium', fontSize: 13 },
-  diagBox: {
-    marginTop: 6,
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-    gap: 5,
-  },
-  diagHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  diagTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 13 },
-  copyLink: { fontFamily: 'Inter_600SemiBold', fontSize: 12.5 },
-  diagLine: { fontFamily: 'Inter_500Medium', fontSize: 12.5 },
-  diagTools: { fontFamily: 'Inter_400Regular', fontSize: 12, lineHeight: 17 },
-  diagCall: { fontFamily: 'Inter_400Regular', fontSize: 11.5, lineHeight: 16 },
-  loadingRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
-  loadingText: { fontFamily: 'Inter_400Regular', fontSize: 12.5 },
+  disconnectText: { fontFamily: 'Inter_500Medium', fontSize: 13.5 },
 });

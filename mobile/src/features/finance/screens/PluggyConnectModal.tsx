@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -45,6 +45,8 @@ export const PluggyConnectModal: React.FC<PluggyConnectModalProps> = ({
 
   const setup = useByokSetup({ visible, isDark, onSynced: handleSynced });
   const inSyncScreen = setup.syncPhase !== 'idle';
+  const [showManualKeys, setShowManualKeys] = useState(false);
+  const manualVisible = showManualKeys || setup.shortcut;
 
   const handleConfirmResetAll = () => {
     Alert.alert(
@@ -144,8 +146,37 @@ export const PluggyConnectModal: React.FC<PluggyConnectModalProps> = ({
 
     return (
       <>
-        {setup.shortcut ? <ByokShortcut setup={setup} /> : <ByokStepper setup={setup} />}
         <PassportMcpConnectCard visible={visible} onSynced={handleSynced} />
+
+        {!manualVisible ? (
+          <Pressable
+            onPress={() => setShowManualKeys(true)}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.manualToggle,
+              { borderColor: colors.hairline, backgroundColor: colors.surfaceContainerLow, opacity: pressed ? 0.72 : 1 },
+            ]}
+          >
+            <View style={[styles.actionTile, { backgroundColor: colors.surfaceContainer }]}>
+              <ProtoUiIcon name="vpn-key" size={18} color={colors.ink} />
+            </View>
+            <View style={styles.flexOne}>
+              <Text style={[styles.actionTitle, { color: colors.ink }]}>Configurar manualmente (chaves da API)</Text>
+              <Text style={[styles.actionSub, { color: colors.muted }]}>Usar Client ID, Client Secret e Item ID</Text>
+            </View>
+            <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
+          </Pressable>
+        ) : (
+          <View style={{ marginTop: 18 }}>
+            {!setup.shortcut ? (
+              <Pressable onPress={() => setShowManualKeys(false)} hitSlop={8} style={{ marginBottom: 8 }}>
+                <Text style={[styles.actionSub, { color: colors.muted }]}>Ocultar configuração manual</Text>
+              </Pressable>
+            ) : null}
+            {setup.shortcut ? <ByokShortcut setup={setup} /> : <ByokStepper setup={setup} />}
+          </View>
+        )}
+
         {renderOptionsList()}
       </>
     );
@@ -234,4 +265,13 @@ const styles = StyleSheet.create({
   actionTile: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   actionTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 14.5 },
   actionSub: { fontFamily: 'Inter_400Regular', fontSize: 12.5, marginTop: 1 },
+  manualToggle: {
+    marginTop: 14,
+    padding: 14,
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
 });

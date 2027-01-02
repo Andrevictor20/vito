@@ -40,6 +40,8 @@ func (r *sqliteFinanceRepo) ListAccounts(ctx context.Context, userID string) ([]
 		if err != nil {
 			return nil, err
 		}
+		a.InstitutionName = decryptFinanceField(r.encKey, a.InstitutionName)
+		a.Name = decryptFinanceField(r.encKey, a.Name)
 		applyAccountCycle(&a, closing, due, minPay)
 		if connID.Valid {
 			a.ConnectionID = connID.String
@@ -95,6 +97,8 @@ func (r *sqliteFinanceRepo) GetAccount(ctx context.Context, userID, accountID st
 	if err != nil {
 		return nil, err
 	}
+	a.InstitutionName = decryptFinanceField(r.encKey, a.InstitutionName)
+	a.Name = decryptFinanceField(r.encKey, a.Name)
 	applyAccountCycle(&a, closing, due, minPay)
 	if connID.Valid {
 		a.ConnectionID = connID.String

@@ -96,7 +96,7 @@ func setupAgentSubsystem(
 	convRepo := repository.NewConversationStoreRepository(db)
 	memRepo := repository.NewMemoryHierarchyRepository(db)
 	entityLinkRepo := repository.NewEntityLinkRepository(db)
-	finRepo := finance.NewFinanceRepository(db)
+	finRepo := finance.NewFinanceRepositoryWithKey(db, cfg.DataEncryptionKey)
 	finAnalyticsRepo := finance.NewFinanceAnalyticsRepository(db)
 	finLimitRepo := finance.NewFinanceLimitRepository(db)
 	finSvc := finance.NewFinanceService(finRepo, finAnalyticsRepo)

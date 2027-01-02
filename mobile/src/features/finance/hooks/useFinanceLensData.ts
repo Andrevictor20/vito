@@ -131,12 +131,12 @@ export function useFinanceLensData(options?: { onOpenConnectModal?: () => void }
       if (report.skipReason === 'missing_keys' || report.skipReason === 'no_connections') {
         const message =
           report.skipReason === 'missing_keys'
-            ? 'Configure seu Client ID e Client Secret do Pluggy Passport neste aparelho para sincronizar seus bancos.'
-            : 'Nenhum banco ou Item ID configurado ainda no Pluggy Passport.';
-        Alert.alert('Conectar Pluggy Passport', message, [
+            ? 'Conecte sua conta do Pluggy Passport para sincronizar seus bancos automaticamente.'
+            : 'Nenhum banco encontrado ainda na sua conta do Pluggy Passport.';
+        Alert.alert('Conectar bancos', message, [
           { text: 'Cancelar', style: 'cancel' },
           ...(options?.onOpenConnectModal
-            ? [{ text: 'Configurar agora', onPress: () => options.onOpenConnectModal?.() }]
+            ? [{ text: 'Conectar agora', onPress: () => options.onOpenConnectModal?.() }]
             : []),
         ]);
       } else {

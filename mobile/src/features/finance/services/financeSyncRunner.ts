@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api } from '../../../services/api';
 import * as byokStore from './byokStore';
+import { getValidPassportAccessToken } from './passportMcpOAuth';
+import { probePassportMcp } from './passportMcpClient';
 import { clearPluggyApiKeyCache, getOrRefreshPluggyApiKey, listItems } from './pluggyService';
 import { syncPluggyItem, type PluggySyncResult, type SyncMode } from './pluggySync';
 
@@ -111,6 +113,67 @@ export async function runFinanceSync(options: RunFinanceSyncOptions = {}): Promi
     }
 
     try {
+      const passportToken = await getValidPassportAccessToken().catch(() => null);
+      if (passportToken) {
+        const probe = await probePassportMcp(passportToken);
+        const items: SyncItemReport[] = [];
+        let totalAccounts = 0;
+        let totalTransactions = 0;
+
+        for (const payload of probe.syncPayloads) {
+          const itemId = payload.pluggy_item_id || 'passport-mcp';
+          const instName = payload.institution_name || 'Pluggy Passport';
+          const accCount = payload.accounts?.length ?? 0;
+          const txCount = payload.transactions?.length ?? 0;
+          try {
+            await api.finance.sync(payload);
+            totalAccounts += accCount;
+            totalTransactions += txCount;
+            const itemReport: SyncItemReport = {
+              connectionId: payload.connection_id || '',
+              itemId,
+              institutionName: instName,
+              ok: true,
+              status: 'UPDATED',
+              accountsCount: accCount,
+              transactionsCount: txCount,
+            };
+            items.push(itemReport);
+            options.onItemProgress?.(itemReport);
+          } catch (syncErr) {
+            const itemReport: SyncItemReport = {
+              connectionId: payload.connection_id || '',
+              itemId,
+              institutionName: instName,
+              ok: false,
+              status: 'OUTDATED',
+              accountsCount: 0,
+              transactionsCount: 0,
+              error: syncErr instanceof Error ? syncErr.message : 'Falha ao importar dados do banco.',
+            };
+            items.push(itemReport);
+            options.onItemProgress?.(itemReport);
+          }
+        }
+
+        if (items.length === 0) {
+          return {
+            totalTransactions: 0,
+            newTransactionsCount: 0,
+            totalAccounts: 0,
+            items: [],
+            skipReason: 'no_connections',
+          };
+        }
+
+        return {
+          totalTransactions,
+          newTransactionsCount: totalTransactions,
+          totalAccounts,
+          items,
+        };
+      }
+
       const keys = (await byokStore.getKeys()) ?? (await byokStore.restoreBackupKeys());
       if (!keys) {
         return { totalTransactions: 0, newTransactionsCount: 0, totalAccounts: 0, items: [], skipReason: 'missing_keys' };
