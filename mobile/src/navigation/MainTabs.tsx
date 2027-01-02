@@ -49,6 +49,12 @@ import {
 } from './MainTabViews';
 import { MainTabOverlays, type OverlaySubScreen } from './MainTabOverlays';
 
+const MemoChatTabScreen = React.memo(ChatTabScreen);
+const MemoPlansTabScreen = React.memo(PlansTabScreen);
+const MemoBotsTabScreen = React.memo(BotsTabScreen);
+const MemoFinanceLensScreen = React.memo(FinanceLensScreen);
+const MemoProfileScreen = React.memo(ProfileScreen);
+
 export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } }> = ({ route }) => {
   const { colors } = useTheme();
   const { user } = useAuth();
@@ -405,27 +411,27 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
       >
         <View key="0" style={[styles.pageWrapper, { width: containerWidth }]} collapsable={false}>
           <ErrorBoundary fallbackTitle="Algo deu errado nesta aba" fallbackMessage="Você pode tentar recarregar apenas esta aba ou continuar usando as outras normalmente.">
-            <ChatTabScreen chatRef={chatRef} onKeyboardStateChange={setKeyboardOpen} unreadNotificationsCount={unreadNotificationsCount} profileInitials={profileInitials} onOpenNotifications={handleOpenNotifications} onOpenProfile={handleOpenProfile} />
+            <MemoChatTabScreen chatRef={chatRef} onKeyboardStateChange={setKeyboardOpen} unreadNotificationsCount={unreadNotificationsCount} profileInitials={profileInitials} onOpenNotifications={handleOpenNotifications} onOpenProfile={handleOpenProfile} />
           </ErrorBoundary>
         </View>
         <View key="1" style={[styles.pageWrapper, { width: containerWidth }]} collapsable={false}>
           <ErrorBoundary fallbackTitle="Algo deu errado nesta aba" fallbackMessage="Você pode tentar recarregar apenas esta aba ou continuar usando as outras normalmente.">
-            <PlansTabScreen />
+            <MemoPlansTabScreen />
           </ErrorBoundary>
         </View>
         <View key="2" style={[styles.pageWrapper, { width: containerWidth }]} collapsable={false}>
           <ErrorBoundary fallbackTitle="Algo deu errado nesta aba" fallbackMessage="Você pode tentar recarregar apenas esta aba ou continuar usando as outras normalmente.">
-            <BotsTabScreen onSubViewChange={setInTriggersSubView} />
+            <MemoBotsTabScreen onSubViewChange={setInTriggersSubView} />
           </ErrorBoundary>
         </View>
         <View key="3" style={[styles.pageWrapper, { width: containerWidth }]} collapsable={false}>
           <ErrorBoundary fallbackTitle="Algo deu errado nesta aba" fallbackMessage="Você pode tentar recarregar apenas esta aba ou continuar usando as outras normalmente.">
-            <FinanceLensScreen />
+            <MemoFinanceLensScreen />
           </ErrorBoundary>
         </View>
         <View key="4" style={[styles.pageWrapper, { width: containerWidth }]} collapsable={false}>
           <ErrorBoundary fallbackTitle="Algo deu errado nesta aba" fallbackMessage="Você pode tentar recarregar apenas esta aba ou continuar usando as outras normalmente.">
-            <ProfileScreen refreshing={home.refreshing} onRefresh={home.onRefresh} onDataChanged={home.loadData} showBackHeader={false} />
+            <MemoProfileScreen refreshing={home.refreshing} onRefresh={home.onRefresh} onDataChanged={home.loadData} showBackHeader={false} />
           </ErrorBoundary>
         </View>
       </AdaptivePager>

@@ -105,7 +105,7 @@ export const styles = StyleSheet.create({
   },
   cardRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   iconTile: { width: 38, height: 38, borderRadius: v6Radii.md, alignItems: 'center', justifyContent: 'center' },
-  avatarCircle: { width: 44, height: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  avatarCircle: { width: 44, height: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   avatarText: { fontFamily: tokens.typography.family.bold, fontSize: 14 },
   avatarMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
   avatarStack: { flexDirection: 'row', alignItems: 'center' },

@@ -13,6 +13,7 @@ import { useTheme } from '../../../context/ThemeContext';
 import { getSoftShadow } from '../../../theme/surfaces';
 import { tokens, v6Radii } from '../../../theme/tokens';
 import type { ConnectionView } from '../services/collaborationsApi';
+import { NetworkAvatar } from './NetworkTabContent';
 
 interface StartNegotiationSheetProps {
   visible: boolean;
@@ -128,21 +129,15 @@ export const StartNegotiationSheet: React.FC<StartNegotiationSheetProps> = ({
                       },
                     ]}
                   >
-                    <View
-                      style={[
-                        styles.connAvatar,
-                        { backgroundColor: isSelected ? colors.onPrimary : colors.bg },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.connAvatarText,
-                          { color: isSelected ? colors.primary : colors.ink },
-                        ]}
-                      >
-                        {getPeerInitials(c.peer_name, c.peer_handle)}
-                      </Text>
-                    </View>
+                    <NetworkAvatar
+                      uri={c.peer_avatar_url}
+                      name={c.peer_name}
+                      handle={c.peer_handle}
+                      bgColor={isSelected ? colors.onPrimary : colors.bg}
+                      fgColor={isSelected ? colors.primary : colors.ink}
+                      size={22}
+                      fontSize={10}
+                    />
                     <Text style={[styles.pillText, { color: isSelected ? colors.onPrimary : colors.ink }]} numberOfLines={1}>
                       {c.peer_name || `@${c.peer_handle}`}
                     </Text>

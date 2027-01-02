@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -45,6 +46,17 @@ func canonicalPair(u1, u2 string) (string, string) {
 	return u2, u1
 }
 
+func (s *Store) resolveAvatarURL(ctx context.Context, userID, storedURL string) string {
+	if trimmed := strings.TrimSpace(storedURL); trimmed != "" {
+		return trimmed
+	}
+	var updatedAt time.Time
+	if err := s.readDB.QueryRowContext(ctx, `SELECT updated_at FROM user_avatars WHERE user_id = ?`, userID).Scan(&updatedAt); err == nil {
+		return fmt.Sprintf("/api/v1/public/avatars/%s?v=%d", userID, updatedAt.Unix())
+	}
+	return ""
+}
+
 // EnsureProfile garante que o usuário tenha um @handle único derivado do e-mail.
 func (s *Store) EnsureProfile(ctx context.Context, userID, email, displayName, avatarURL string) (*UserProfile, error) {
 	if strings.TrimSpace(userID) == "" {
@@ -67,6 +79,7 @@ func (s *Store) EnsureProfile(ctx context.Context, userID, email, displayName, a
 	if displayName == "" {
 		displayName = "Usuário Vito"
 	}
+	avatarURL = s.resolveAvatarURL(ctx, userID, avatarURL)
 
 	handle := PickUniqueHandle(email, func(norm string) bool {
 		var dummy string
@@ -98,7 +111,7 @@ func (s *Store) GetProfile(ctx context.Context, userID string) (*UserProfile, er
 	if err != nil {
 		return nil, err
 	}
-	p.AvatarURL = avatar.String
+	p.AvatarURL = s.resolveAvatarURL(ctx, p.UserID, avatar.String)
 	p.PublicBookingEnabled = pub == 1
 	return &p, nil
 }
@@ -122,7 +135,7 @@ func (s *Store) GetProfileByHandle(ctx context.Context, rawHandle string) (*User
 	if err != nil {
 		return nil, err
 	}
-	p.AvatarURL = avatar.String
+	p.AvatarURL = s.resolveAvatarURL(ctx, p.UserID, avatar.String)
 	p.PublicBookingEnabled = pub == 1
 	return &p, nil
 }

@@ -310,8 +310,8 @@ export const AdaptivePager = forwardRef<AdaptivePagerRef, AdaptivePagerProps>(
       () =>
         Gesture.Pan()
           .enabled(scrollEnabled && count > 1 && Platform.OS !== 'web')
-          .activeOffsetX([-16, 16])
-          .failOffsetY([-12, 12])
+          .activeOffsetX([-12, 12])
+          .failOffsetY([-10, 10])
           .onStart(() => {
             gestureActive.value = true;
             cancelAnimation(pageProgress);

@@ -118,15 +118,17 @@ export function useDockIndicator<T extends string>(
         return;
       }
       // Apenas a cápsula redimensionou (ex.: chatFab expandindo/colapsando) sem troca de aba:
-      // atualiza a geometria diretamente sem reiniciar withSpring a cada frame.
+      // atualiza suavemente sem cancelar transições em andamento.
       if (prevTabRef.current === activeTab) {
         const idx = tabs.findIndex((t) => t.id === activeTab);
         if (idx >= 0) {
           const { x, width: slotW } = computeSlotGeometry(width, tabs.length, idx);
-          cancelAnimation(indicatorX);
-          cancelAnimation(indicatorW);
-          indicatorX.value = x;
-          indicatorW.value = slotW;
+          if (Math.abs(indicatorX.value - x) > 0.5) {
+            indicatorX.value = x;
+          }
+          if (Math.abs(indicatorW.value - slotW) > 0.5) {
+            indicatorW.value = slotW;
+          }
         }
         return;
       }

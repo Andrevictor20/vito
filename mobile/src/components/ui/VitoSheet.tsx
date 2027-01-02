@@ -68,6 +68,7 @@ export const VitoSheet: React.FC<VitoSheetProps> = ({
   const isTablet = windowWidth >= 600;
 
   const [mounted, setMounted] = useState(visible);
+  const mountedRef = useRef(visible);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const keyboardOpenRef = useRef(false);
   const keyboardHeightRef = useRef(0);
@@ -75,6 +76,11 @@ export const VitoSheet: React.FC<VitoSheetProps> = ({
   const progress = useSharedValue(visible ? 1 : 0);
   const scrim = useSharedValue(visible ? 1 : 0);
   const dragY = useSharedValue(0);
+
+  const finishUnmount = useCallback(() => {
+    mountedRef.current = false;
+    setMounted(false);
+  }, []);
 
   const handleClose = useCallback(() => {
     hapticFeedback.light();
@@ -126,10 +132,11 @@ export const VitoSheet: React.FC<VitoSheetProps> = ({
     cancelAnimation(dragY);
 
     if (visible) {
-      if (!mounted) {
+      if (!mountedRef.current) {
         progress.value = 0;
         scrim.value = 0;
         dragY.value = 0;
+        mountedRef.current = true;
         setMounted(true);
       }
       if (reduceMotion) {
@@ -141,58 +148,63 @@ export const VitoSheet: React.FC<VitoSheetProps> = ({
       dragY.value = withSpring(0, springs.fluidSheet);
       progress.value = withSpring(1, springs.fluidSheet);
       scrim.value = withTiming(1, {
-        duration: 260,
+        duration: 240,
         easing: Easing.bezier(0.22, 1, 0.36, 1),
       });
       return;
     }
 
-    if (!mounted) return;
+    if (!mountedRef.current) return;
     if (reduceMotion || dragY.value >= windowHeight * 0.85) {
       progress.value = 0;
       scrim.value = 0;
       dragY.value = 0;
-      setMounted(false);
+      finishUnmount();
       return;
     }
     progress.value = withTiming(
       0,
       {
-        duration: 220,
+        duration: 200,
         easing: Easing.bezier(0.32, 0.72, 0, 1),
       },
       (finished) => {
         if (finished) {
           dragY.value = 0;
-          scheduleOnRN(setMounted, false);
+          scheduleOnRN(finishUnmount);
         }
       }
     );
     scrim.value = withTiming(0, {
-      duration: 200,
+      duration: 180,
       easing: Easing.bezier(0.32, 0.72, 0, 1),
     });
-  }, [visible, reduceMotion, progress, scrim, dragY, mounted, windowHeight]);
+  }, [visible, reduceMotion, progress, scrim, dragY, windowHeight, finishUnmount]);
 
   const panGesture = useMemo(
     () =>
       Gesture.Pan()
+        .activeOffsetY([8, 9999])
+        .failOffsetX([-16, 16])
         .onUpdate((e) => {
           if (e.translationY < 0) {
             const up = Math.abs(e.translationY);
-            dragY.value = -(up * 0.16) / (1 + up * 0.004);
+            const dim = Math.max(windowHeight, 480);
+            dragY.value = -((up * dim * 0.22) / (dim + 0.55 * up));
           } else {
             dragY.value = e.translationY;
           }
         })
         .onEnd((e) => {
-          const shouldClose = e.translationY > 110 || e.velocityY > 750;
+          // Projeção de momentum (d = 0.995) para flicks rápidos fecharem com naturalidade iOS.
+          const projectedY = e.translationY + (e.velocityY / 1000) * (0.995 / (1 - 0.995));
+          const shouldClose = e.translationY > 100 || projectedY > 220 || e.velocityY > 650;
           if (shouldClose) {
             if (reduceMotion) {
               scheduleOnRN(handleClose);
               return;
             }
-            scrim.value = withTiming(0, { duration: 180, easing: Easing.bezier(0.32, 0.72, 0, 1) });
+            scrim.value = withTiming(0, { duration: 165, easing: Easing.bezier(0.32, 0.72, 0, 1) });
             dragY.value = withSpring(
               windowHeight,
               {
@@ -200,6 +212,7 @@ export const VitoSheet: React.FC<VitoSheetProps> = ({
                 stiffness: 320,
                 mass: 0.9,
                 overshootClamping: true,
+                energyThreshold: 6e-9,
                 velocity: e.velocityY,
               },
               (finished) => {
@@ -288,44 +301,48 @@ export const VitoSheet: React.FC<VitoSheetProps> = ({
             },
           ]}
         >
-          {showHandle ? (
+          {showHandle || title || subtitle ? (
             <GestureDetector gesture={panGesture}>
-              <Pressable
-                onPress={handleClose}
-                style={styles.handleHit}
-                accessibilityLabel="Arrastar ou fechar"
-                accessibilityRole="button"
-                hitSlop={8}
-              >
-                <View style={[styles.handleBar, { backgroundColor: handleBg }]} />
-              </Pressable>
-            </GestureDetector>
-          ) : null}
+              <View>
+                {showHandle ? (
+                  <Pressable
+                    onPress={handleClose}
+                    style={styles.handleHit}
+                    accessibilityLabel="Arrastar ou fechar"
+                    accessibilityRole="button"
+                    hitSlop={8}
+                  >
+                    <View style={[styles.handleBar, { backgroundColor: handleBg }]} />
+                  </Pressable>
+                ) : null}
 
-          {title || subtitle ? (
-            <View style={styles.headerRow}>
-              <View style={styles.titleWrap}>
-                {title ? <Text style={[styles.title, { color: colors.onSurface }]}>{title}</Text> : null}
-                {subtitle ? (
-                  <Text style={[styles.subtitle, { color: colors.textMuted }]}>{subtitle}</Text>
+                {title || subtitle ? (
+                  <View style={styles.headerRow}>
+                    <View style={styles.titleWrap}>
+                      {title ? <Text style={[styles.title, { color: colors.onSurface }]}>{title}</Text> : null}
+                      {subtitle ? (
+                        <Text style={[styles.subtitle, { color: colors.textMuted }]}>{subtitle}</Text>
+                      ) : null}
+                    </View>
+                    <PressableScale
+                      onPress={handleClose}
+                      accessibilityLabel="Fechar"
+                      accessibilityRole="button"
+                      hitSlop={6}
+                    >
+                      <View
+                        style={[
+                          styles.closeBtn,
+                          { backgroundColor: colors.surfaceContainerLow, borderColor: colors.line },
+                        ]}
+                      >
+                        <ProtoUiIcon name="close" size={18} color={colors.onSurface} />
+                      </View>
+                    </PressableScale>
+                  </View>
                 ) : null}
               </View>
-              <PressableScale
-                onPress={handleClose}
-                accessibilityLabel="Fechar"
-                accessibilityRole="button"
-                hitSlop={6}
-              >
-                <View
-                  style={[
-                    styles.closeBtn,
-                    { backgroundColor: colors.surfaceContainerLow, borderColor: colors.line },
-                  ]}
-                >
-                  <ProtoUiIcon name="close" size={18} color={colors.onSurface} />
-                </View>
-              </PressableScale>
-            </View>
+            </GestureDetector>
           ) : null}
 
           <View style={styles.body}>{children}</View>

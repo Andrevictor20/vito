@@ -1,7 +1,10 @@
-import React from 'react';
-import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Image, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../../../context/ThemeContext';
+import { PressableScale } from '../../../theme/vitoMotion';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
+import { api } from '../../../services/api';
+import { resolveMediaUrl } from '../../profile/services/profileAvatarStorage';
 import {
   ConnectionTier,
   ConnectionView,
@@ -50,6 +53,44 @@ function getAvatarColor(name: string, palette: string[]): string {
   const code = (name || 'V').trim().toUpperCase().charCodeAt(0) || 0;
   return palette[code % palette.length];
 }
+
+export const NetworkAvatar: React.FC<{
+  uri?: string | null;
+  name: string;
+  handle: string;
+  bgColor: string;
+  fgColor: string;
+  size?: number;
+  fontSize?: number;
+}> = ({ uri, name, handle, bgColor, fgColor, size, fontSize }) => {
+  const [failed, setFailed] = useState(false);
+  const resolved = resolveMediaUrl(uri, api.getBaseUrl());
+
+  useEffect(() => {
+    setFailed(false);
+  }, [resolved]);
+
+  const sizeStyle = size ? { width: size, height: size, borderRadius: size / 2 } : undefined;
+
+  if (resolved && !failed) {
+    return (
+      <Image
+        source={{ uri: resolved }}
+        onError={() => setFailed(true)}
+        style={[styles.avatarCircle, sizeStyle, { backgroundColor: bgColor }]}
+        accessibilityLabel={`Foto de ${name || handle}`}
+      />
+    );
+  }
+
+  return (
+    <View style={[styles.avatarCircle, sizeStyle, { backgroundColor: bgColor }]}>
+      <Text style={[styles.avatarText, fontSize ? { fontSize } : undefined, { color: fgColor }]}>
+        {getInitials(name, handle)}
+      </Text>
+    </View>
+  );
+};
 
 export const NetworkTabContent: React.FC<NetworkTabContentProps> = ({
   searchQuery,
@@ -118,18 +159,13 @@ export const NetworkTabContent: React.FC<NetworkTabContentProps> = ({
       {searchResult && (
         <View style={styles.flatRow}>
           <View style={styles.cardRow}>
-            <View
-              style={[
-                styles.avatarCircle,
-                {
-                  backgroundColor: getAvatarColor(searchResult.display_name || searchResult.handle, avatarPalette),
-                },
-              ]}
-            >
-              <Text style={[styles.avatarText, { color: colors.bg }]}>
-                {getInitials(searchResult.display_name, searchResult.handle)}
-              </Text>
-            </View>
+            <NetworkAvatar
+              uri={searchResult.avatar_url}
+              name={searchResult.display_name}
+              handle={searchResult.handle}
+              bgColor={getAvatarColor(searchResult.display_name || searchResult.handle, avatarPalette)}
+              fgColor={colors.bg}
+            />
             <View style={styles.cardInfo}>
               <Text style={[styles.cardTitle, { color: colors.ink }]}>{searchResult.display_name}</Text>
               <Text style={[styles.cardSub, { color: colors.muted }]}>@{searchResult.handle}</Text>
@@ -165,11 +201,13 @@ export const NetworkTabContent: React.FC<NetworkTabContentProps> = ({
               ]}
             >
               <View style={styles.cardRow}>
-                <View style={[styles.avatarCircle, { backgroundColor: colors.primary }]}>
-                  <Text style={[styles.avatarText, { color: colors.onPrimary }]}>
-                    {getInitials(c.peer_name, c.peer_handle)}
-                  </Text>
-                </View>
+                <NetworkAvatar
+                  uri={c.peer_avatar_url}
+                  name={c.peer_name}
+                  handle={c.peer_handle}
+                  bgColor={colors.primary}
+                  fgColor={colors.onPrimary}
+                />
                 <View style={styles.cardInfo}>
                   <Text style={[styles.cardTitle, { color: colors.ink }]}>
                     {c.peer_name || `@${c.peer_handle}`}
@@ -210,11 +248,13 @@ export const NetworkTabContent: React.FC<NetworkTabContentProps> = ({
               ]}
             >
               <View style={styles.cardRow}>
-                <View style={[styles.avatarCircle, { backgroundColor: colors.surfaceContainerHigh }]}>
-                  <Text style={[styles.avatarText, { color: colors.ink }]}>
-                    {getInitials(c.peer_name, c.peer_handle)}
-                  </Text>
-                </View>
+                <NetworkAvatar
+                  uri={c.peer_avatar_url}
+                  name={c.peer_name}
+                  handle={c.peer_handle}
+                  bgColor={colors.surfaceContainerHigh}
+                  fgColor={colors.ink}
+                />
                 <View style={styles.cardInfo}>
                   <Text style={[styles.cardTitle, { color: colors.ink }]}>
                     {c.peer_name || `@${c.peer_handle}`}
@@ -255,9 +295,10 @@ export const NetworkTabContent: React.FC<NetworkTabContentProps> = ({
         acceptedConns.map((c, idx) => {
           const tc = tierColors(c.my_tier);
           return (
-            <TouchableOpacity
+            <PressableScale
               key={c.id}
-              activeOpacity={0.82}
+              scaleTo={0.985}
+              haptic="selection"
               onPress={() => onOpenConnectionSheet(c)}
               style={[
                 styles.flatRow,
@@ -265,11 +306,13 @@ export const NetworkTabContent: React.FC<NetworkTabContentProps> = ({
               ]}
             >
               <View style={styles.cardRow}>
-                <View style={[styles.avatarCircle, { backgroundColor: colors.primary }]}>
-                  <Text style={[styles.avatarText, { color: colors.onPrimary }]}>
-                    {getInitials(c.peer_name, c.peer_handle)}
-                  </Text>
-                </View>
+                <NetworkAvatar
+                  uri={c.peer_avatar_url}
+                  name={c.peer_name}
+                  handle={c.peer_handle}
+                  bgColor={colors.primary}
+                  fgColor={colors.onPrimary}
+                />
                 <View style={styles.cardInfo}>
                   <Text style={[styles.cardTitle, { color: colors.ink }]} numberOfLines={1}>
                     {c.peer_name || `@${c.peer_handle}`}
@@ -289,7 +332,7 @@ export const NetworkTabContent: React.FC<NetworkTabContentProps> = ({
                   <ProtoUiIcon name="more-horiz" size={18} color={colors.muted} />
                 </TouchableOpacity>
               </View>
-            </TouchableOpacity>
+            </PressableScale>
           );
         })
       )}
@@ -336,8 +379,9 @@ export const NetworkTabContent: React.FC<NetworkTabContentProps> = ({
       <View style={styles.sectionHeader}>
         <Text style={[styles.sectionTitle, { color: colors.muted }]}>Seu link</Text>
       </View>
-      <TouchableOpacity
-        activeOpacity={0.8}
+      <PressableScale
+        scaleTo={0.985}
+        haptic="selection"
         onPress={onOpenMyLink}
         style={styles.seuLinkRow}
       >
@@ -351,7 +395,7 @@ export const NetworkTabContent: React.FC<NetworkTabContentProps> = ({
           </Text>
         </View>
         <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
-      </TouchableOpacity>
+      </PressableScale>
     </>
   );
 };

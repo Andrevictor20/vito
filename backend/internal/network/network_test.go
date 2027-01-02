@@ -119,3 +119,38 @@ func TestCanonicalAutoAcceptCooldownAndBridge(t *testing.T) {
 		t.Fatalf("esperava 0 conexões após remover amizade, veio %+v err=%v", afterList, err)
 	}
 }
+
+func TestAvatarFallbackFromUserAvatarsTable(t *testing.T) {
+	ctx := context.Background()
+	store, cleanup := setupTestDB(t)
+	defer cleanup()
+
+	if _, err := store.EnsureProfile(ctx, "u1", "andre.victor+vito@gmail.com", "André", ""); err != nil {
+		t.Fatalf("EnsureProfile u1: %v", err)
+	}
+	if _, err := store.EnsureProfile(ctx, "u2", "andrevictor8@gmail.com", "André 2", ""); err != nil {
+		t.Fatalf("EnsureProfile u2: %v", err)
+	}
+	// Simula avatar salvo apenas em user_avatars (como ocorreu antes do fix de avatar_handler.go).
+	ts := time.Date(2027, 1, 2, 13, 0, 0, 0, time.UTC)
+	if _, err := store.writeDB.Exec(`INSERT INTO user_avatars (user_id, content_type, data, updated_at) VALUES (?, ?, ?, ?)`,
+		"u2", "image/png", []byte("png"), ts); err != nil {
+		t.Fatalf("seed user_avatars: %v", err)
+	}
+	if _, err := store.RequestConnection(ctx, "u1", "u2", TierFriend); err != nil {
+		t.Fatalf("RequestConnection: %v", err)
+	}
+
+	p2, err := store.GetProfile(ctx, "u2")
+	if err != nil || !strings.HasPrefix(p2.AvatarURL, "/api/v1/public/avatars/u2?v=") {
+		t.Fatalf("esperava avatar_url de user_avatars em GetProfile, veio %+v err=%v", p2, err)
+	}
+	byHandle, err := store.GetProfileByHandle(ctx, "andrevictor8")
+	if err != nil || byHandle == nil || !strings.HasPrefix(byHandle.AvatarURL, "/api/v1/public/avatars/u2?v=") {
+		t.Fatalf("esperava avatar_url de user_avatars em GetProfileByHandle, veio %+v err=%v", byHandle, err)
+	}
+	conns, err := store.ListConnections(ctx, "u1")
+	if err != nil || len(conns) != 1 || !strings.HasPrefix(conns[0].PeerAvatarURL, "/api/v1/public/avatars/u2?v=") {
+		t.Fatalf("esperava peer_avatar_url em ListConnections, veio %+v err=%v", conns, err)
+	}
+}

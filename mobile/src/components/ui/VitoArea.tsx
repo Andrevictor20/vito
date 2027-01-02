@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BackHandler,
   Platform,
@@ -52,9 +52,15 @@ export const VitoArea: React.FC<VitoAreaProps> = ({
   const { width } = useWindowDimensions();
   const isTablet = width >= 600;
   const [mounted, setMounted] = useState(visible);
+  const mountedRef = useRef(visible);
   const translateX = useSharedValue(visible ? 0 : 36);
   const opacity = useSharedValue(visible ? 1 : 0);
   const backdropOpacity = useSharedValue(visible ? 1 : 0);
+
+  const finishUnmount = useCallback(() => {
+    mountedRef.current = false;
+    setMounted(false);
+  }, []);
 
   useEffect(() => {
     if (!visible) return;
@@ -71,10 +77,11 @@ export const VitoArea: React.FC<VitoAreaProps> = ({
     cancelAnimation(backdropOpacity);
 
     if (visible) {
-      if (!mounted) {
+      if (!mountedRef.current) {
         translateX.value = reduceMotion ? 0 : 36;
         opacity.value = reduceMotion ? 1 : 0;
         backdropOpacity.value = reduceMotion ? 1 : 0;
+        mountedRef.current = true;
         setMounted(true);
       }
       if (reduceMotion) {
@@ -84,31 +91,31 @@ export const VitoArea: React.FC<VitoAreaProps> = ({
         return;
       }
       translateX.value = withSpring(0, springs.suave);
-      opacity.value = withTiming(1, { duration: 200, easing: ENTER_EASING });
-      backdropOpacity.value = withTiming(1, { duration: 200, easing: ENTER_EASING });
+      opacity.value = withTiming(1, { duration: 190, easing: ENTER_EASING });
+      backdropOpacity.value = withTiming(1, { duration: 190, easing: ENTER_EASING });
       return;
     }
 
-    if (!mounted) return;
+    if (!mountedRef.current) return;
     if (reduceMotion) {
       translateX.value = 0;
       opacity.value = 0;
       backdropOpacity.value = 0;
-      setMounted(false);
+      finishUnmount();
       return;
     }
-    translateX.value = withTiming(Math.min(width, 96), { duration: 195, easing: EXIT_EASING });
-    backdropOpacity.value = withTiming(0, { duration: 170, easing: EXIT_EASING });
+    translateX.value = withTiming(Math.min(width, 96), { duration: 180, easing: EXIT_EASING });
+    backdropOpacity.value = withTiming(0, { duration: 160, easing: EXIT_EASING });
     opacity.value = withTiming(
       0,
-      { duration: 180, easing: EXIT_EASING },
+      { duration: 170, easing: EXIT_EASING },
       (finished) => {
         if (finished) {
-          scheduleOnRN(setMounted, false);
+          scheduleOnRN(finishUnmount);
         }
       },
     );
-  }, [visible, mounted, width, reduceMotion, translateX, opacity, backdropOpacity]);
+  }, [visible, width, reduceMotion, translateX, opacity, backdropOpacity, finishUnmount]);
 
   const triggerBackHaptic = useCallback(() => {
     void hapticFeedback.light();
@@ -124,8 +131,10 @@ export const VitoArea: React.FC<VitoAreaProps> = ({
           if (e.translationX >= 0) {
             translateX.value = e.translationX;
           } else {
-            // Rubber-band left overshoot
-            translateX.value = e.translationX * 0.2;
+            // Rubber-band fórmula Apple/Batuhan: (over * dim * 0.55) / (dim + 0.55 * |over|)
+            const absX = Math.abs(e.translationX);
+            const dim = Math.max(width, 320);
+            translateX.value = -((absX * dim * 0.55) / (dim + 0.55 * absX));
           }
           backdropOpacity.value = interpolate(
             translateX.value,
@@ -135,7 +144,9 @@ export const VitoArea: React.FC<VitoAreaProps> = ({
           );
         })
         .onEnd((e) => {
-          const shouldPop = e.translationX > width * 0.3 || e.velocityX > 720;
+          // Projeção de momentum (d = 0.995, ~0.2s * v) conforme Motion Atlas drag-physics.
+          const projectedX = e.translationX + (e.velocityX / 1000) * (0.995 / (1 - 0.995));
+          const shouldPop = projectedX > width * 0.38 || e.velocityX > 650;
           if (shouldPop) {
             scheduleOnRN(triggerBackHaptic);
             translateX.value = withSpring(
@@ -145,12 +156,12 @@ export const VitoArea: React.FC<VitoAreaProps> = ({
                 if (finished) scheduleOnRN(onBack);
               }
             );
-            opacity.value = withTiming(0, { duration: 160, easing: EXIT_EASING });
-            backdropOpacity.value = withTiming(0, { duration: 160, easing: EXIT_EASING });
+            opacity.value = withTiming(0, { duration: 150, easing: EXIT_EASING });
+            backdropOpacity.value = withTiming(0, { duration: 150, easing: EXIT_EASING });
           } else {
             translateX.value = withSpring(0, { ...springs.gesto, velocity: e.velocityX });
-            opacity.value = withTiming(1, { duration: 160, easing: ENTER_EASING });
-            backdropOpacity.value = withTiming(1, { duration: 160, easing: ENTER_EASING });
+            opacity.value = withTiming(1, { duration: 150, easing: ENTER_EASING });
+            backdropOpacity.value = withTiming(1, { duration: 150, easing: ENTER_EASING });
           }
         }),
     [translateX, opacity, backdropOpacity, width, onBack, triggerBackHaptic]

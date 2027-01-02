@@ -26,6 +26,7 @@ import {
   computeCountUpValue,
   formatCountUpValue,
   getStaggerDelayMs,
+  hapticFeedback,
   springs,
 } from './motion';
 import { useScreenFocus } from './screenFocusContext';
@@ -69,7 +70,7 @@ export {
   type TactileCardProps,
 } from './microInteractions';
 
-/** Entrada escalonada viva na UI thread — re-anima a cascata toda vez que a seção ganha foco. */
+/** Entrada escalonada viva na UI thread — instantânea ao trocar abas (zero flash branco). */
 export function useStaggeredEntrance(index: number, enabled = true, replayKey = 0) {
   const reduceMotion = useReduceMotion();
   const { active, enterCount } = useScreenFocus();
@@ -82,16 +83,16 @@ export function useStaggeredEntrance(index: number, enabled = true, replayKey = 
       return;
     }
     if (!active) {
-      cancelAnimation(progress);
-      progress.value = 0;
+      // Mantém opacidade pronta ao sair da aba para evitar flash vazio na volta.
       return;
     }
     cancelAnimation(progress);
-    const clampedIdx = Math.max(0, Math.min(6, Math.floor(index)));
-    const delayMs = clampedIdx * 30;
-    progress.value = 0;
+    const clampedIdx = Math.max(0, Math.min(5, Math.floor(index)));
+    const isFirstEnter = enterCount <= 1 && replayKey === 0;
+    const delayMs = isFirstEnter ? clampedIdx * 24 : Math.min(clampedIdx * 12, 48);
+    progress.value = isFirstEnter ? 0 : 0.88;
     const anim = withTiming(1, {
-      duration: 240,
+      duration: isFirstEnter ? 220 : 160,
       easing: Easing.bezier(0.22, 1, 0.36, 1),
     });
     progress.value = delayMs > 0 ? withDelay(delayMs, anim) : anim;
@@ -102,10 +103,10 @@ export function useStaggeredEntrance(index: number, enabled = true, replayKey = 
     opacity: progress.value,
     transform: [
       {
-        translateY: interpolate(progress.value, [0, 1], [10, 0], Extrapolation.CLAMP),
+        translateY: interpolate(progress.value, [0, 1], [8, 0], Extrapolation.CLAMP),
       },
       {
-        scale: interpolate(progress.value, [0, 1], [0.985, 1], Extrapolation.CLAMP),
+        scale: interpolate(progress.value, [0, 1], [0.99, 1], Extrapolation.CLAMP),
       },
     ],
   }));
@@ -154,11 +155,15 @@ export function useCountUp(
       return;
     }
     if (!active) {
-      setDisplay(formatCountUpValue(0, decimals, locale));
+      return;
+    }
+    // Em retornos de aba sem replayKey, exibe o valor final imediatamente (nível Apple: zero jitter).
+    if (enterCount > 1 && replayKey === 0) {
+      setDisplay(formatCountUpValue(absTarget, decimals, locale));
       return;
     }
 
-    const effDuration = Platform.OS === 'android' ? Math.min(durationMs, 520) : Math.min(durationMs, 720);
+    const effDuration = Platform.OS === 'android' ? Math.min(durationMs, 420) : Math.min(durationMs, 560);
     let rafId = 0;
     let timerId: ReturnType<typeof setTimeout> | null = null;
     let lastEmit = 0;
@@ -170,7 +175,8 @@ export function useCountUp(
         const now = Date.now();
         const elapsed = now - start;
         const p = Math.min(1, elapsed / effDuration);
-        if (p >= 1 || now - lastEmit >= 16) {
+        // Throttle de 32ms (~30Hz de texto): suave ao olho e metade dos re-renders durante a transição.
+        if (p >= 1 || now - lastEmit >= 32) {
           lastEmit = now;
           setDisplay(formatCountUpValue(computeCountUpValue(absTarget, p), decimals, locale));
         }
@@ -286,8 +292,9 @@ export const PressableScale: React.FC<
     style?: StyleProp<ViewStyle>;
     containerStyle?: StyleProp<ViewStyle>;
     scaleTo?: number;
+    haptic?: 'selection' | 'light' | 'medium' | false;
   }
-> = ({ style, containerStyle, scaleTo = PRESS_SCALE, onPressIn, onPressOut, children, ...rest }) => {
+> = ({ style, containerStyle, scaleTo = PRESS_SCALE, haptic = false, onPress, onPressIn, onPressOut, children, ...rest }) => {
   const press = usePressScale(scaleTo);
   return (
     <Pressable
@@ -300,6 +307,12 @@ export const PressableScale: React.FC<
       onPressOut={(e) => {
         press.onPressOut();
         onPressOut?.(e);
+      }}
+      onPress={(e) => {
+        if (haptic === 'selection') void hapticFeedback.selection();
+        else if (haptic === 'light') void hapticFeedback.light();
+        else if (haptic === 'medium') void hapticFeedback.medium();
+        onPress?.(e);
       }}
     >
       <Animated.View style={[style, press.animatedStyle]}>

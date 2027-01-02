@@ -120,8 +120,8 @@ func (h *AvatarHandler) UploadAvatar(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		_, _ = h.db.ExecContext(r.Context(), `
-			UPDATE user_network_profiles SET avatar_url = ?, updated_at = ? WHERE user_id = ?
-		`, avatarURL, now, userID)
+			UPDATE user_profiles SET avatar_url = ?, updated_at = ? WHERE user_id = ?
+		`, avatarURL, now.Format(time.RFC3339), userID)
 		return nil
 	}); err != nil {
 		httpx.WriteJSONError(w, http.StatusInternalServerError, "erro ao salvar avatar")
@@ -152,8 +152,8 @@ func (h *AvatarHandler) DeleteAvatar(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		_, _ = h.db.ExecContext(r.Context(), `
-			UPDATE user_network_profiles SET avatar_url = '', updated_at = ? WHERE user_id = ?
-		`, now, userID)
+			UPDATE user_profiles SET avatar_url = '', updated_at = ? WHERE user_id = ?
+		`, now.Format(time.RFC3339), userID)
 		return nil
 	}); err != nil {
 		httpx.WriteJSONError(w, http.StatusInternalServerError, "erro ao remover avatar")

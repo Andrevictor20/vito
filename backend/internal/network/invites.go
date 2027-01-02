@@ -85,7 +85,7 @@ func (s *Store) MatchContactHashes(ctx context.Context, userID string, hashes []
 		}
 	}
 	rows, err := s.readDB.QueryContext(ctx, `
-		SELECT p.handle_normalized, p.display_name, COALESCE(p.avatar_url,''), p.public_booking_enabled, u.email, COALESCE(u.phone,'')
+		SELECT p.user_id, p.handle_normalized, p.display_name, COALESCE(p.avatar_url,''), p.public_booking_enabled, u.email, COALESCE(u.phone,'')
 		FROM user_profiles p
 		JOIN users u ON u.id = p.user_id
 		WHERE p.user_id <> ? AND p.discoverable_by = ?
@@ -93,24 +93,39 @@ func (s *Store) MatchContactHashes(ctx context.Context, userID string, hashes []
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 
-	out := make([]PublicProfileView, 0)
+	type rawMatch struct {
+		uid   string
+		pv    PublicProfileView
+		pub   int
+		email string
+		phone string
+	}
+	raws := make([]rawMatch, 0)
 	for rows.Next() {
-		var pv PublicProfileView
-		var pub int
-		var email, phone string
-		if err := rows.Scan(&pv.Handle, &pv.DisplayName, &pv.AvatarURL, &pub, &email, &phone); err != nil {
+		var rm rawMatch
+		if err := rows.Scan(&rm.uid, &rm.pv.Handle, &rm.pv.DisplayName, &rm.pv.AvatarURL, &rm.pub, &rm.email, &rm.phone); err != nil {
 			continue
 		}
-		_, matchEmail := want[sha256Hex(strings.ToLower(strings.TrimSpace(email)))]
-		_, matchPhone := want[sha256Hex(strings.TrimSpace(phone))]
-		if matchEmail || (phone != "" && matchPhone) {
-			pv.PublicBookingEnabled = pub == 1
-			out = append(out, pv)
+		raws = append(raws, rm)
+	}
+	rowsErr := rows.Err()
+	_ = rows.Close()
+	if rowsErr != nil {
+		return nil, rowsErr
+	}
+
+	out := make([]PublicProfileView, 0)
+	for _, rm := range raws {
+		_, matchEmail := want[sha256Hex(strings.ToLower(strings.TrimSpace(rm.email)))]
+		_, matchPhone := want[sha256Hex(strings.TrimSpace(rm.phone))]
+		if matchEmail || (rm.phone != "" && matchPhone) {
+			rm.pv.AvatarURL = s.resolveAvatarURL(ctx, rm.uid, rm.pv.AvatarURL)
+			rm.pv.PublicBookingEnabled = rm.pub == 1
+			out = append(out, rm.pv)
 		}
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // bridgeAcceptedProfiles grava o vito_user_id em person_identities no grafo people local de ambos.

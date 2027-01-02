@@ -98,13 +98,13 @@ const DockSvgIcon: React.FC<{ id: DockTabType; color: string; size: number }> = 
 };
 
 const DOCK_SPRING = springs.dockPill;
-const ICON_SPRING = { damping: 24, stiffness: 460, mass: 1 };
+const ICON_SPRING = { damping: 24, stiffness: 460, mass: 1, energyThreshold: 6e-9 };
 const DOCK_PRESS_EASING = Easing.bezier(MOTION_CURVES.std[0], MOTION_CURVES.std[1], MOTION_CURVES.std[2], MOTION_CURVES.std[3]);
 
 const DockTabButton: React.FC<{
   tab: (typeof DOCK_TABS)[number];
   isActive: boolean;
-  onPress: () => void;
+  onSelect: (tab: DockTabType) => void;
   tabHeight: number;
   iconSize: number;
   labelFontSize: number;
@@ -114,7 +114,7 @@ const DockTabButton: React.FC<{
   avatarUrl?: string | null;
   onAvatarError?: () => void;
   reduceMotion: boolean;
-}> = ({ tab, isActive, onPress, tabHeight, iconSize, labelFontSize, bg, muted, line, avatarUrl, onAvatarError, reduceMotion }) => {
+}> = React.memo(({ tab, isActive, onSelect, tabHeight, iconSize, labelFontSize, bg, muted, line, avatarUrl, onAvatarError, reduceMotion }) => {
   const expand = useSharedValue(isActive ? 1 : 0);
   const iconScale = useSharedValue(1);
   const iconTranslateY = useSharedValue(0);
@@ -193,11 +193,11 @@ const DockTabButton: React.FC<{
   return (
     <Animated.View style={[styles.tabOuter, outerFlexStyle]}>
       <Pressable
-        onPress={onPress}
+        onPress={() => onSelect(tab.id)}
         onPressIn={() => {
           if (reduceMotion) return;
           cancelAnimation(pressScale);
-          pressScale.value = withTiming(PRESS_SCALE, { duration: 85, easing: DOCK_PRESS_EASING });
+          pressScale.value = withTiming(PRESS_SCALE, { duration: 70, easing: DOCK_PRESS_EASING });
         }}
         onPressOut={() => {
           if (reduceMotion) return;
@@ -220,7 +220,7 @@ const DockTabButton: React.FC<{
       </Pressable>
     </Animated.View>
   );
-};
+});
 
 export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
   activeTab,
@@ -356,12 +356,14 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
     [handleMeasurePill],
   );
 
-  const handleTabPress = (tab: DockTabType) => {
+  const handleAvatarError = useCallback(() => setAvatarError(true), []);
+
+  const handleTabPress = useCallback((tab: DockTabType) => {
     if (tab !== activeTab) {
       hapticFeedback.selection();
     }
     onSelectTab(tab);
-  };
+  }, [activeTab, onSelectTab]);
 
   const stdEase = Easing.bezier(MOTION_CURVES.std[0], MOTION_CURVES.std[1], MOTION_CURVES.std[2], MOTION_CURVES.std[3]);
   const dockSurfaceBg =
@@ -421,7 +423,7 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
               key={tab.id}
               tab={tab}
               isActive={activeTab === tab.id}
-              onPress={() => handleTabPress(tab.id)}
+              onSelect={handleTabPress}
               tabHeight={tabH}
               iconSize={iconSize}
               labelFontSize={labelFontSize}
@@ -429,7 +431,7 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
               muted={colors.muted}
               line={colors.line}
               avatarUrl={tab.id === 'profile' && !avatarError ? avatarUrl : null}
-              onAvatarError={() => setAvatarError(true)}
+              onAvatarError={tab.id === 'profile' ? handleAvatarError : undefined}
               reduceMotion={reduceMotion}
             />
           ))}

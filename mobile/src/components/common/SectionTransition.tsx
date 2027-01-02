@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   Easing,
@@ -7,7 +7,6 @@ import Animated, {
   interpolate,
   useAnimatedStyle,
   useSharedValue,
-  withDelay,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
@@ -41,18 +40,23 @@ export const SectionTransition: React.FC<SectionTransitionProps> = ({
   children,
 }) => {
   const [mounted, setMounted] = useState(visible);
+  const mountedRef = useRef(visible);
+  const onExitedRef = useRef(onExited);
+  onExitedRef.current = onExited;
   const progress = useSharedValue(visible ? 1 : 0);
   const isLeaving = useSharedValue(visible ? 0 : 1);
 
   useEffect(() => {
     const finishExit = () => {
+      mountedRef.current = false;
       setMounted(false);
-      onExited?.();
+      onExitedRef.current?.();
     };
 
     if (visible) {
-      if (!mounted) {
+      if (!mountedRef.current) {
         progress.value = 0;
+        mountedRef.current = true;
         setMounted(true);
       }
       isLeaving.value = 0;
@@ -63,10 +67,10 @@ export const SectionTransition: React.FC<SectionTransitionProps> = ({
       }
       cancelAnimation(progress);
       progress.value = withSpring(1, mode === 'tab' ? springs.tabSlide : springs.suave);
-      return () => cancelAnimation(progress);
+      return;
     }
 
-    if (!mounted) return;
+    if (!mountedRef.current) return;
     isLeaving.value = 1;
     if (reduceMotion) {
       cancelAnimation(progress);
@@ -88,8 +92,7 @@ export const SectionTransition: React.FC<SectionTransitionProps> = ({
         }
       },
     );
-    return () => cancelAnimation(progress);
-  }, [visible, mounted, mode, reduceMotion, progress, isLeaving, onExited]);
+  }, [visible, mode, reduceMotion, progress, isLeaving]);
 
   const spec = SCREEN_TRANSITIONS[mode];
   const enterFromX = spec.enterOffset.x;
