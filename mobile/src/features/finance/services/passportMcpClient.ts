@@ -520,14 +520,28 @@ export async function probePassportMcp(
   const txTool = findTool('search_transactions', /transaction/i);
   if (txTool) {
     if (txTool.name === 'search_transactions') {
-      const fromDate = formatDateDaysAgo(365);
+      const schemaProps = (txTool.inputSchema?.properties || {}) as Record<string, { maximum?: number }>;
+      const maxPageSize =
+        typeof schemaProps.pageSize?.maximum === 'number' && schemaProps.pageSize.maximum > 0
+          ? Math.min(schemaProps.pageSize.maximum, 50)
+          : 50;
+      const fromDate = formatDateDaysAgo(360);
       const toDate = formatDateDaysAgo(0);
       let cursor: string | null = null;
-      for (let page = 0; page < 25; page += 1) {
-        const args: Record<string, unknown> = { from: fromDate, to: toDate, pageSize: 100 };
+      for (let page = 0; page < 40; page += 1) {
+        const args: Record<string, unknown> = { from: fromDate, to: toDate, pageSize: maxPageSize };
         if (cursor) args.cursor = cursor;
         try {
           const res = await mcpRequest(session, 'tools/call', { name: txTool.name, arguments: args });
+          if (res.result?.isError) {
+            const errPreview = extractRecordsFromToolResult(res.result).preview;
+            toolCallLogs.push({
+              tool: page === 0 ? txTool.name : `${txTool.name} (p.${page + 1})`,
+              ok: false,
+              error: errPreview || 'Erro retornado pela tool search_transactions',
+            });
+            break;
+          }
           const extracted = extractRecordsFromToolResult(res.result);
           transactions.push(...extracted.records);
           toolCallLogs.push({

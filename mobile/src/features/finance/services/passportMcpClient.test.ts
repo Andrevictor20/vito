@@ -201,8 +201,10 @@ describe('passportMcpClient', () => {
       if (name === 'get_balances') return wrap({ accounts: [{ id: 'acc_1', itemId: 'item_1', name: 'Conta', type: 'BANK', balance: 500 }] });
       if (name === 'get_credit_cards') return wrap({ creditCards: [{ accountId: 'card_1', itemId: 'item_1', name: 'Cartão', balance: 200, limit: 3000, availableLimit: 2800, bills: [{ id: 'b1', dueDate: '2027-01-15', totalAmount: 200 }] }] });
       if (name === 'search_transactions') {
+        assert.ok(Number(req.params?.arguments?.pageSize) <= 50, 'pageSize deve respeitar limite <= 50 do Pluggy Passport');
+        assert.ok(typeof req.params?.arguments?.from === 'string' && typeof req.params?.arguments?.to === 'string', 'deve enviar janela from/to de 360 dias');
         return wrap(req.params?.arguments?.cursor
-          ? { transactions: [{ id: 't2', accountId: 'card_1', description: 'Café', amount: 15, date: '2027-01-01', type: 'DEBIT' }], nextCursor: null }
+          ? { transactions: [{ id: 't2', accountId: 'card_1', description: 'Café', amount: 15, date: '2026-11-10', type: 'DEBIT' }], nextCursor: null }
           : { transactions: [{ id: 't1', accountId: 'acc_1', description: 'Mercado', amount: -90, date: '2027-01-02', type: 'DEBIT' }], nextCursor: 'cur_2' });
       }
       if (name === 'get_investments') return wrap({ investments: [{ id: 'inv_1', itemId: 'item_1', name: 'CDB', type: 'FIXED_INCOME', balance: 1000 }] });
