@@ -88,10 +88,10 @@ func TestAC05_ResolvePendingExecutesApprovedTool(t *testing.T) {
 			next.ServeHTTP(w, req.WithContext(context.WithValue(req.Context(), middleware.UserIDKey, userID)))
 		})
 	})
-	r.Post("/api/v1/bots/{id}/pending/{confirmationId}/resolve", h.ResolvePending)
+	r.Post("/api/v1/routines/{id}/pending/{confirmationId}/resolve", h.ResolvePending)
 
 	body, _ := json.Marshal(map[string]string{"decision": "allow_once"})
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/bots/"+botID+"/pending/"+pending.ID+"/resolve", bytes.NewReader(body))
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/routines/"+botID+"/pending/"+pending.ID+"/resolve", bytes.NewReader(body))
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
 

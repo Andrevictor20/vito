@@ -2,7 +2,7 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { BotsApi } from '../features/routines/services/routinesApi';
+import { RoutinesApi } from '../features/routines/services/routinesApi';
 import type { ApiClient } from '../services/api/client';
 import { extractAppKey, normalizeBot, normalizeBotApps } from '../features/routines/utils/routineNormalizers';
 
@@ -90,10 +90,10 @@ describe('Regressão de Contrato e Crash em Bots (BotCard / AddActionSheet / Mai
     };
 
     const client = {
-      request: async () => ({ bots: [backendBotPayload] }),
+      request: async () => ({ routines: [backendBotPayload] }),
     } as unknown as ApiClient;
 
-    const api = new BotsApi(client);
+    const api = new RoutinesApi(client);
     const list = await api.listBots();
     assert.equal(list.length, 1);
     const bot = list[0];
@@ -132,7 +132,7 @@ describe('Regressão de Contrato e Crash em Bots (BotCard / AddActionSheet / Mai
       }),
     } as unknown as ApiClient;
 
-    const api = new BotsApi(client);
+    const api = new RoutinesApi(client);
     const apps = await api.getApps();
     assert.equal(apps.length, 2);
     assert.equal(Array.isArray(apps[0].actions), true);

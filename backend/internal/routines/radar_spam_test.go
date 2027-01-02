@@ -323,7 +323,7 @@ func TestRadarSpam_AC06_CreateBotSchedulesNextCheck(t *testing.T) {
 	t.Run("template aplica horário diário do catálogo", func(t *testing.T) {
 		_, h, _, _, userID := setupBotHandlerTest(t)
 		r := mountBotRoutes(h)
-		rec := doBotReq(t, r, userID, http.MethodPost, "/api/v1/bots", map[string]string{"template_key": "daily_reporter"})
+		rec := doBotReq(t, r, userID, http.MethodPost, "/api/v1/routines", map[string]string{"template_key": "daily_reporter"})
 		if rec.Code != http.StatusCreated {
 			t.Fatalf("create template bot = %d: %s", rec.Code, rec.Body.String())
 		}

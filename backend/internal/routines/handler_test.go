@@ -92,7 +92,7 @@ func doBotReq(t *testing.T, r chi.Router, userID, method, path string, body any)
 
 func mountBotRoutes(h *routines.RoutineHandler) chi.Router {
 	r := chi.NewRouter()
-	r.Route("/api/v1/bots", func(br chi.Router) {
+	r.Route("/api/v1/routines", func(br chi.Router) {
 		br.Get("/", h.ListBots)
 		br.Post("/", h.CreateBot)
 		br.Get("/activity", h.GetActivity)
@@ -128,21 +128,21 @@ func TestBotHandler_CRUD_Catalog_Skills_Actions_AC03_AC09_AC10(t *testing.T) {
 	r := mountBotRoutes(h)
 
 	// Catálogo: templates, skills, apps
-	if rec := doBotReq(t, r, userID, http.MethodGet, "/api/v1/bots/catalog/templates", nil); rec.Code != http.StatusOK {
+	if rec := doBotReq(t, r, userID, http.MethodGet, "/api/v1/routines/catalog/templates", nil); rec.Code != http.StatusOK {
 		t.Fatalf("templates status = %d", rec.Code)
 	}
-	if rec := doBotReq(t, r, userID, http.MethodGet, "/api/v1/bots/catalog/skills", nil); rec.Code != http.StatusOK {
+	if rec := doBotReq(t, r, userID, http.MethodGet, "/api/v1/routines/catalog/skills", nil); rec.Code != http.StatusOK {
 		t.Fatalf("skills status = %d", rec.Code)
 	}
-	if rec := doBotReq(t, r, userID, http.MethodGet, "/api/v1/bots/apps", nil); rec.Code != http.StatusOK {
+	if rec := doBotReq(t, r, userID, http.MethodGet, "/api/v1/routines/apps", nil); rec.Code != http.StatusOK {
 		t.Fatalf("apps status = %d", rec.Code)
 	}
-	if rec := doBotReq(t, r, userID, http.MethodPost, "/api/v1/bots/apps/suggest", map[string]string{"name": "Notion", "reason": "Notas"}); rec.Code != http.StatusCreated {
+	if rec := doBotReq(t, r, userID, http.MethodPost, "/api/v1/routines/apps/suggest", map[string]string{"name": "Notion", "reason": "Notas"}); rec.Code != http.StatusCreated {
 		t.Fatalf("suggest status = %d", rec.Code)
 	}
 
 	// AC-09: Criar bot pronto fan_on_duty
-	rec := doBotReq(t, r, userID, http.MethodPost, "/api/v1/bots", map[string]string{"template_key": "fan_on_duty"})
+	rec := doBotReq(t, r, userID, http.MethodPost, "/api/v1/routines", map[string]string{"template_key": "fan_on_duty"})
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("create template bot = %d: %s", rec.Code, rec.Body.String())
 	}
@@ -153,28 +153,28 @@ func TestBotHandler_CRUD_Catalog_Skills_Actions_AC03_AC09_AC10(t *testing.T) {
 	}
 
 	// Listar bots
-	if rec := doBotReq(t, r, userID, http.MethodGet, "/api/v1/bots", nil); rec.Code != http.StatusOK {
+	if rec := doBotReq(t, r, userID, http.MethodGet, "/api/v1/routines", nil); rec.Code != http.StatusOK {
 		t.Fatalf("list bots = %d", rec.Code)
 	}
 
 	// AC-03: Adicionar wasend com auto deve falhar (422)
-	if rec := doBotReq(t, r, userID, http.MethodPost, "/api/v1/bots/"+created.ID+"/actions", map[string]string{"action_key": "wasend", "policy": "auto"}); rec.Code != http.StatusUnprocessableEntity {
+	if rec := doBotReq(t, r, userID, http.MethodPost, "/api/v1/routines/"+created.ID+"/actions", map[string]string{"action_key": "wasend", "policy": "auto"}); rec.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("wasend auto deveria falhar com 422, obteve %d: %s", rec.Code, rec.Body.String())
 	}
 	// Adicionar wasend com ask deve funcionar
-	if rec := doBotReq(t, r, userID, http.MethodPost, "/api/v1/bots/"+created.ID+"/actions", map[string]string{"action_key": "wasend", "policy": "ask"}); rec.Code != http.StatusOK {
+	if rec := doBotReq(t, r, userID, http.MethodPost, "/api/v1/routines/"+created.ID+"/actions", map[string]string{"action_key": "wasend", "policy": "ask"}); rec.Code != http.StatusOK {
 		t.Fatalf("wasend ask = %d: %s", rec.Code, rec.Body.String())
 	}
 	// AC-03: PATCH wasend para auto deve falhar
-	if rec := doBotReq(t, r, userID, http.MethodPatch, "/api/v1/bots/"+created.ID+"/actions/wasend", map[string]string{"policy": "auto"}); rec.Code != http.StatusUnprocessableEntity {
+	if rec := doBotReq(t, r, userID, http.MethodPatch, "/api/v1/routines/"+created.ID+"/actions/wasend", map[string]string{"policy": "auto"}); rec.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("PATCH wasend auto deveria falhar com 422, obteve %d", rec.Code)
 	}
 
 	// AC-10: Adicionar skill inv e depois remover mantendo ações
-	if rec := doBotReq(t, r, userID, http.MethodPost, "/api/v1/bots/"+created.ID+"/skills", map[string]string{"skill_key": "inv"}); rec.Code != http.StatusOK {
+	if rec := doBotReq(t, r, userID, http.MethodPost, "/api/v1/routines/"+created.ID+"/skills", map[string]string{"skill_key": "inv"}); rec.Code != http.StatusOK {
 		t.Fatalf("add skill inv = %d: %s", rec.Code, rec.Body.String())
 	}
-	delRec := doBotReq(t, r, userID, http.MethodDelete, "/api/v1/bots/"+created.ID+"/skills/inv", nil)
+	delRec := doBotReq(t, r, userID, http.MethodDelete, "/api/v1/routines/"+created.ID+"/skills/inv", nil)
 	if delRec.Code != http.StatusOK {
 		t.Fatalf("remove skill inv = %d: %s", delRec.Code, delRec.Body.String())
 	}
@@ -191,38 +191,38 @@ func TestBotHandler_CRUD_Catalog_Skills_Actions_AC03_AC09_AC10(t *testing.T) {
 	}
 
 	// Memórias do bot (AC-05)
-	memRec := doBotReq(t, r, userID, http.MethodPost, "/api/v1/bots/"+created.ID+"/memories", map[string]string{"content": "prefiro voos diretos pela manhã"})
+	memRec := doBotReq(t, r, userID, http.MethodPost, "/api/v1/routines/"+created.ID+"/memories", map[string]string{"content": "prefiro voos diretos pela manhã"})
 	if memRec.Code != http.StatusCreated {
 		t.Fatalf("add memory = %d", memRec.Code)
 	}
 	var mem domain.BotMemory
 	_ = json.Unmarshal(memRec.Body.Bytes(), &mem)
-	if rec := doBotReq(t, r, userID, http.MethodGet, "/api/v1/bots/"+created.ID+"/memories", nil); rec.Code != http.StatusOK {
+	if rec := doBotReq(t, r, userID, http.MethodGet, "/api/v1/routines/"+created.ID+"/memories", nil); rec.Code != http.StatusOK {
 		t.Fatalf("list memories = %d", rec.Code)
 	}
-	if rec := doBotReq(t, r, userID, http.MethodDelete, "/api/v1/bots/"+created.ID+"/memories/"+mem.ID, nil); rec.Code != http.StatusNoContent {
+	if rec := doBotReq(t, r, userID, http.MethodDelete, "/api/v1/routines/"+created.ID+"/memories/"+mem.ID, nil); rec.Code != http.StatusNoContent {
 		t.Fatalf("delete memory = %d", rec.Code)
 	}
 
 	// Run & Chat & Model & Activity
-	if rec := doBotReq(t, r, userID, http.MethodPost, "/api/v1/bots/"+created.ID+"/run", nil); rec.Code != http.StatusOK {
+	if rec := doBotReq(t, r, userID, http.MethodPost, "/api/v1/routines/"+created.ID+"/run", nil); rec.Code != http.StatusOK {
 		t.Fatalf("run bot = %d", rec.Code)
 	}
-	if rec := doBotReq(t, r, userID, http.MethodPost, "/api/v1/bots/"+created.ID+"/chat", map[string]string{"message": "oi"}); rec.Code != http.StatusOK {
+	if rec := doBotReq(t, r, userID, http.MethodPost, "/api/v1/routines/"+created.ID+"/chat", map[string]string{"message": "oi"}); rec.Code != http.StatusOK {
 		t.Fatalf("send chat = %d", rec.Code)
 	}
-	if rec := doBotReq(t, r, userID, http.MethodGet, "/api/v1/bots/"+created.ID+"/chat", nil); rec.Code != http.StatusOK {
+	if rec := doBotReq(t, r, userID, http.MethodGet, "/api/v1/routines/"+created.ID+"/chat", nil); rec.Code != http.StatusOK {
 		t.Fatalf("get chat = %d", rec.Code)
 	}
-	if rec := doBotReq(t, r, userID, http.MethodPatch, "/api/v1/bots/"+created.ID+"/model", map[string]string{"model_pref": "openai:gpt-4o", "effort_pref": "low"}); rec.Code != http.StatusOK {
+	if rec := doBotReq(t, r, userID, http.MethodPatch, "/api/v1/routines/"+created.ID+"/model", map[string]string{"model_pref": "openai:gpt-4o", "effort_pref": "low"}); rec.Code != http.StatusOK {
 		t.Fatalf("update model = %d", rec.Code)
 	}
-	if rec := doBotReq(t, r, userID, http.MethodGet, "/api/v1/bots/activity?limit=10", nil); rec.Code != http.StatusOK {
+	if rec := doBotReq(t, r, userID, http.MethodGet, "/api/v1/routines/activity?limit=10", nil); rec.Code != http.StatusOK {
 		t.Fatalf("activity = %d", rec.Code)
 	}
 
 	// Delete bot
-	if rec := doBotReq(t, r, userID, http.MethodDelete, "/api/v1/bots/"+created.ID, nil); rec.Code != http.StatusNoContent {
+	if rec := doBotReq(t, r, userID, http.MethodDelete, "/api/v1/routines/"+created.ID, nil); rec.Code != http.StatusNoContent {
 		t.Fatalf("delete bot = %d", rec.Code)
 	}
 }
@@ -261,7 +261,7 @@ func TestBotHandler_ResolvePending_AC02_AC03(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreatePending evt: %v", err)
 	}
-	if rec := doBotReq(t, r, userID, http.MethodPost, "/api/v1/bots/"+bot.ID+"/pending/"+pendEvt.ID+"/resolve", map[string]string{"decision": "always_allow"}); rec.Code != http.StatusOK {
+	if rec := doBotReq(t, r, userID, http.MethodPost, "/api/v1/routines/"+bot.ID+"/pending/"+pendEvt.ID+"/resolve", map[string]string{"decision": "always_allow"}); rec.Code != http.StatusOK {
 		t.Fatalf("resolve evt always_allow = %d: %s", rec.Code, rec.Body.String())
 	}
 	updated, _ := botRepo.GetByID(context.Background(), bot.ID, userID)
@@ -281,11 +281,11 @@ func TestBotHandler_ResolvePending_AC02_AC03(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreatePending wa: %v", err)
 	}
-	if rec := doBotReq(t, r, userID, http.MethodPost, "/api/v1/bots/"+bot.ID+"/pending/"+pendWa.ID+"/resolve", map[string]string{"decision": "always_allow"}); rec.Code != http.StatusUnprocessableEntity {
+	if rec := doBotReq(t, r, userID, http.MethodPost, "/api/v1/routines/"+bot.ID+"/pending/"+pendWa.ID+"/resolve", map[string]string{"decision": "always_allow"}); rec.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("AC-03 violado: always_allow em wasend deveria retornar 422, obteve %d: %s", rec.Code, rec.Body.String())
 	}
 	// allow_once em wasend deve funcionar
-	if rec := doBotReq(t, r, userID, http.MethodPost, "/api/v1/bots/"+bot.ID+"/pending/"+pendWa.ID+"/resolve", map[string]string{"decision": "allow_once"}); rec.Code != http.StatusOK {
+	if rec := doBotReq(t, r, userID, http.MethodPost, "/api/v1/routines/"+bot.ID+"/pending/"+pendWa.ID+"/resolve", map[string]string{"decision": "allow_once"}); rec.Code != http.StatusOK {
 		t.Fatalf("allow_once em wasend = %d: %s", rec.Code, rec.Body.String())
 	}
 }
@@ -294,10 +294,10 @@ func TestBotHandler_ListAppsIncludesActionsAndBotTriggerToolsetCreatesFullBot(t 
 	_, h, _, botRepo, userID := setupBotHandlerTest(t)
 	r := mountBotRoutes(h)
 
-	// 1. GET /api/v1/bots/apps deve incluir actions não vazias para apps conhecidos
-	rec := doBotReq(t, r, userID, http.MethodGet, "/api/v1/bots/apps", nil)
+	// 1. GET /api/v1/routines/apps deve incluir actions não vazias para apps conhecidos
+	rec := doBotReq(t, r, userID, http.MethodGet, "/api/v1/routines/apps", nil)
 	if rec.Code != http.StatusOK {
-		t.Fatalf("GET /api/v1/bots/apps = %d: %s", rec.Code, rec.Body.String())
+		t.Fatalf("GET /api/v1/routines/apps = %d: %s", rec.Code, rec.Body.String())
 	}
 	var appsResp struct {
 		Apps []routines.BotAppStatusDTO `json:"apps"`
@@ -310,7 +310,7 @@ func TestBotHandler_ListAppsIncludesActionsAndBotTriggerToolsetCreatesFullBot(t 
 		if app.AppKey == "vito" || app.AppKey == "web" || app.AppKey == "gcal" || app.AppKey == "wa" {
 			checked[app.AppKey] = true
 			if len(app.Actions) == 0 {
-				t.Fatalf("app %q deveria retornar actions preenchido em GET /api/v1/bots/apps", app.AppKey)
+				t.Fatalf("app %q deveria retornar actions preenchido em GET /api/v1/routines/apps", app.AppKey)
 			}
 			for _, act := range app.Actions {
 				if act.ActionKey == "" || act.Label == "" {
@@ -320,7 +320,7 @@ func TestBotHandler_ListAppsIncludesActionsAndBotTriggerToolsetCreatesFullBot(t 
 		}
 	}
 	if len(checked) < 4 {
-		t.Fatalf("apps esperados ausentes em /api/v1/bots/apps: %+v", checked)
+		t.Fatalf("apps esperados ausentes em /api/v1/routines/apps: %+v", checked)
 	}
 
 	// 2. BotTriggerToolset com SetBotRepository cria bot completo com ações em bot_actions

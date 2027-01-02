@@ -170,12 +170,12 @@ func TestListByUserAndListBots_BatchLoading(t *testing.T) {
 	}
 
 	r := mountBotRoutes(h)
-	rec := doBotReq(t, r, userID, http.MethodGet, "/api/v1/bots/", nil)
+	rec := doBotReq(t, r, userID, http.MethodGet, "/api/v1/routines/", nil)
 	if rec.Code != http.StatusOK {
-		t.Fatalf("GET /api/v1/bots status=%d body=%s", rec.Code, rec.Body.String())
+		t.Fatalf("GET /api/v1/routines status=%d body=%s", rec.Code, rec.Body.String())
 	}
 	var payload struct {
-		Bots   []routines.BotResponse `json:"bots"`
+		Bots   []routines.BotResponse `json:"routines"`
 		Counts map[string]int     `json:"counts"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &payload); err != nil {

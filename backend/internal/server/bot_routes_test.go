@@ -48,13 +48,23 @@ func TestServer_TriggersDeprecationHeaderAndBotsRoutes(t *testing.T) {
 		t.Fatalf("esperava 404 em /api/v1/triggers/*, obteve %d", resp.StatusCode)
 	}
 
-	// /api/v1/bots/* protegido por JWT (401 sem token)
-	unauth, err := http.Get(ts.URL + "/api/v1/bots")
+	// /api/v1/bots/* deve retornar 404 após a extinção do legado
+	botsResp, err := http.Get(ts.URL + "/api/v1/bots")
 	if err != nil {
 		t.Fatalf("GET /bots: %v", err)
 	}
+	botsResp.Body.Close()
+	if botsResp.StatusCode != http.StatusNotFound {
+		t.Fatalf("esperava 404 em /api/v1/bots, obteve %d", botsResp.StatusCode)
+	}
+
+	// /api/v1/routines/* protegido por JWT (401 sem token)
+	unauth, err := http.Get(ts.URL + "/api/v1/routines/")
+	if err != nil {
+		t.Fatalf("GET /routines/: %v", err)
+	}
 	unauth.Body.Close()
 	if unauth.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("esperava 401 sem JWT em /api/v1/bots, obteve %d", unauth.StatusCode)
+		t.Fatalf("esperava 401 sem JWT em /api/v1/routines/, obteve %d", unauth.StatusCode)
 	}
 }

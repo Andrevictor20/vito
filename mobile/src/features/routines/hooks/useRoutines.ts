@@ -138,10 +138,24 @@ export const useBots = (userId?: string) => {
                   byId.set(item.id, item);
                 }
               }
+              const existingIds = new Set(botsRes.map((b) => b.id));
               botsRes = botsRes.map((b) => {
                 const meta = byId.get(b.id);
                 return meta ? mergeRoutineMeta(b, meta) : b;
               });
+              for (const item of list) {
+                if (item && typeof item.id === 'string' && !existingIds.has(item.id)) {
+                  const base = normalizeBot({
+                    id: item.id,
+                    title: typeof item.title === 'string' ? item.title : 'Rotina',
+                    goal: typeof item.goal_text === 'string' ? item.goal_text : '',
+                    category: typeof item.category === 'string' ? item.category : 'geral',
+                    status: item.enabled === false ? 'paused' : 'active',
+                  });
+                  botsRes.push(mergeRoutineMeta(base, item));
+                  existingIds.add(item.id);
+                }
+              }
             }
           }
 

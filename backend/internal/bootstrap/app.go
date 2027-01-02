@@ -388,6 +388,7 @@ func Run() {
 		SandboxToolset:       agentSys.SandboxToolset,
 		TriggerWorker:        triggerWorker,
 		BotRunner:       botRunner,
+		RoutineHandler:  botHandler,
 		ComposioHandler: agentSys.ComposioHandler,
 		Senso:           agentSys.Senso,
 	})

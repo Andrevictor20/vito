@@ -362,6 +362,17 @@ func (r *Routines2Repo) GetRoutine(ctx context.Context, userID, id string) (*Rou
 	return rt, err
 }
 
+// DeleteRoutine remove uma rotina da tabela unificada `routines` pertencente ao usuário.
+func (r *Routines2Repo) DeleteRoutine(ctx context.Context, userID, id string) error {
+	if r == nil || r.db == nil || id == "" {
+		return nil
+	}
+	return r.execWrite(ctx, func() error {
+		_, err := r.db.ExecContext(ctx, `DELETE FROM routines WHERE id = ? AND user_id = ?`, id, userID)
+		return err
+	})
+}
+
 // SeedFromLegacyTrigger migra sob demanda uma rotina legada da tabela `triggers` para `routines`,
 // garantindo que o Bottom Sheet de ajuste (Rotinas 2.0) funcione em qualquer rotina existente.
 func (r *Routines2Repo) SeedFromLegacyTrigger(ctx context.Context, userID, id string) (*Routine2, error) {

@@ -32,8 +32,8 @@ export class RoutinesApi {
   constructor(private client: ApiClient) {}
 
   async listBots(): Promise<Bot[]> {
-    const raw = await this.client.request<Bot[] | { bots?: Bot[]; data?: Bot[] }>('/api/v1/routines/');
-    const list = Array.isArray(raw) ? raw : raw?.bots ?? raw?.data ?? [];
+    const raw = await this.client.request<Bot[] | { routines?: Bot[]; data?: Bot[] }>('/api/v1/routines/');
+    const list = Array.isArray(raw) ? raw : raw?.routines ?? raw?.data ?? [];
     return list.map(normalizeBot);
   }
 
@@ -233,8 +233,6 @@ export class RoutinesApi {
     });
   }
 }
-
-export const BotsApi = RoutinesApi;
 
 export interface Routine2 {
   id: string;

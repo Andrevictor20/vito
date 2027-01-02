@@ -223,7 +223,7 @@ func (r *RoutineRunner) runBot(ctx context.Context, userID, botID string, manual
 	_, _ = r.runtime.EnsureBotSession(runCtx, userID, bot.ID, threadID)
 
 	skillsMD, allowedKeys, policies, connected, locked := r.buildExecutionInputs(bot)
-	firingFrame := "EXECUÇÃO DE ROTINA AGENDADA: este bot está disparando agora. Execute as ações permitidas para cumprir sua função. NÃO crie, pause ou edite a configuração do bot nesta execução."
+	firingFrame := "EXECUÇÃO DE ROTINA AGENDADA: esta rotina está disparando agora. Execute as ações permitidas para cumprir sua função. NÃO crie, pause ou edite a configuração da rotina nesta execução."
 	if manual {
 		firingFrame = "EXECUÇÃO MANUAL SOB DEMANDA: execute as ações permitidas para cumprir sua função agora. Ações que alteram algo continuam pedindo aprovação."
 	}

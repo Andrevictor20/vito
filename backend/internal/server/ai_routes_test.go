@@ -128,7 +128,7 @@ func TestServer_AIRoutesIntegration(t *testing.T) {
 		{http.MethodPut, "/api/v1/ai/preferences", `{"default_model":"openai:gpt-4o","default_effort":"med"}`},
 		{http.MethodGet, "/api/v1/ai/preferences", ""},
 		{http.MethodPatch, "/api/v1/threads/" + th.ID + "/model", `{"model_pref":"openai:gpt-4o","effort_pref":"low"}`},
-		{http.MethodPatch, "/api/v1/bots/srv-bot-1/model", `{"model_pref":"srv:auto","effort_pref":"auto"}`},
+		{http.MethodPatch, "/api/v1/routines/srv-bot-1/model", `{"model_pref":"srv:auto","effort_pref":"auto"}`},
 		{http.MethodDelete, "/api/v1/ai/providers/openai", ""},
 	} {
 		if code := callAuth(tc.m, tc.p, tc.b); code != http.StatusOK {

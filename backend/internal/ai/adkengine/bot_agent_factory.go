@@ -14,7 +14,7 @@ import (
 )
 
 // DefaultBotFiringFrame é o frame obrigatório injetado em execuções autônomas agendadas (Plano 04 §2.1).
-const DefaultBotFiringFrame = "EXECUÇÃO DE ROTINA AGENDADA: este bot está disparando agora. Execute as ações permitidas para cumprir sua função. NÃO crie, pause ou edite a configuração do bot nesta execução."
+const DefaultBotFiringFrame = "EXECUÇÃO DE ROTINA AGENDADA: esta rotina está disparando agora. Execute as ações permitidas para cumprir sua função. NÃO crie, pause ou edite a configuração da rotina nesta execução."
 
 // BotAgentConfig descreve a configuração de um Bot isolado instanciado como llmagent no ADK (Plano 01 §2.1.6 & Plano 04).
 type BotAgentConfig struct {
@@ -87,9 +87,9 @@ func BuildBotInstruction(botID string, cfg BotAgentConfig) string {
 	var sb strings.Builder
 	name := strings.TrimSpace(cfg.Name)
 	if name == "" {
-		name = "Bot Especialista"
+		name = "Assistente de Rotina"
 	}
-	sb.WriteString(fmt.Sprintf("Você é o bot especialista '%s' (ID: bot_%s).\n", name, botID))
+	sb.WriteString(fmt.Sprintf("Você é o assistente especialista da rotina '%s' (ID: bot_%s).\n", name, botID))
 	sb.WriteString("RESTRIÇÃO DE ESCOPO ÚNICO: Atue exclusivamente dentro da sua função e utilize apenas as ferramentas habilitadas.\n")
 	sb.WriteString("Se o usuário pedir algo fora da sua função, responda exatamente: \"Eu cuido só desta função. Para outros assuntos, fale com o Vito principal.\"\n")
 	sb.WriteString("LINKS E FONTES: sempre copie URLs diretas da página do produto/anúncio retornadas pelas ferramentas. NUNCA invente URLs nem use a página inicial de uma loja (ex.: https://www.mercadolivre.com.br) como link de oferta; se não houver link direto, deixe o campo vazio.\n")

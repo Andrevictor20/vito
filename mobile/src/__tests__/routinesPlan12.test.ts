@@ -155,15 +155,15 @@ describe('Plano 04 — Bots UI Mobile (AC-03, AC-13, AC-14 & §7)', () => {
     );
   });
 
-  test('BotsApi cobre os endpoints REST de /api/v1/bots (§7)', async () => {
+  test('RoutinesApi cobre os endpoints REST de /api/v1/routines', async () => {
     const calls: { ep: string; method?: string }[] = [];
     const client = {
       request: async (ep: string, opt?: { method?: string }) => {
         calls.push({ ep, method: opt?.method });
         if (ep.includes('/catalog/templates')) return { templates: DEFAULT_BOT_TEMPLATES };
         if (ep.includes('/catalog/skills')) return { skills: DEFAULT_SKILL_PACKAGES };
-        if (ep.includes('/bots/activity')) return { activity: [] };
-        if (ep.includes('/bots/apps')) return { apps: [] };
+        if (ep.includes('/routines/activity')) return { activity: [] };
+        if (ep.includes('/routines/apps')) return { apps: [] };
         return [];
       },
     } as unknown as ApiClient;

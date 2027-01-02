@@ -10,7 +10,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/go-chi/chi/v5"
+
 	"github.com/andrevmp/vito/backend/internal/domain"
+	"github.com/andrevmp/vito/backend/internal/handler/middleware"
 	"github.com/andrevmp/vito/backend/internal/platform/database"
 )
 
@@ -219,4 +222,69 @@ func (s *stubBotRuntimeForFallback) ExecuteBotTurn(_ context.Context, _ BotRunti
 
 func (s *stubBotRuntimeForFallback) EnsureBotSession(_ context.Context, _, _, threadID string) (string, error) {
 	return threadID, nil
+}
+
+func TestRoutineHandler_ListAndGetIncludeUnifiedRoutines(t *testing.T) {
+	db, err := database.Open(filepath.Join(t.TempDir(), "handler_unified.db"))
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if _, err := db.Exec(`INSERT INTO users (id, name, email, password_hash, created_at, updated_at) VALUES ('u-hl', 'Davi', 'davi@example.com', 'hash', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`); err != nil {
+		t.Fatalf("seed user: %v", err)
+	}
+
+	r2Repo := NewRoutines2Repo(db)
+	botRepo := NewBotRepository(db)
+	rt, err := r2Repo.UpsertRoutine(context.Background(), Routine2{
+		UserID:        "u-hl",
+		Title:         "Monitor Unificado HTTP",
+		Category:      "Compras",
+		Enabled:       true,
+		GoalText:      "Acompanhar preço do Kindle",
+		ScheduleLabel: "08:30",
+		Archetype:     "monitor",
+	})
+	if err != nil {
+		t.Fatalf("UpsertRoutine: %v", err)
+	}
+
+	h := NewRoutineHandler(db, botRepo, nil)
+	h.SetRoutines2Repo(r2Repo)
+	r := chi.NewRouter()
+	r.Route("/api/v1", func(api chi.Router) {
+		h.RegisterRoutes(api)
+	})
+
+	doReq := func(method, path string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, nil)
+		req = req.WithContext(context.WithValue(req.Context(), middleware.UserIDKey, "u-hl"))
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+		return rec
+	}
+
+	rrList := doReq(http.MethodGet, "/api/v1/routines/")
+	if rrList.Code != http.StatusOK {
+		t.Fatalf("GET /api/v1/routines/ = %d: %s", rrList.Code, rrList.Body.String())
+	}
+	var listPayload struct {
+		Routines []BotResponse `json:"routines"`
+	}
+	if err := json.Unmarshal(rrList.Body.Bytes(), &listPayload); err != nil {
+		t.Fatalf("unmarshal list: %v", err)
+	}
+	if len(listPayload.Routines) != 1 || listPayload.Routines[0].ID != rt.ID {
+		t.Fatalf("esperado rotina unificada em 'routines', obteve %+v", listPayload.Routines)
+	}
+
+	rrGet := doReq(http.MethodGet, "/api/v1/routines/"+rt.ID)
+	if rrGet.Code != http.StatusOK {
+		t.Fatalf("GET /api/v1/routines/{id} = %d: %s", rrGet.Code, rrGet.Body.String())
+	}
+
+	rrLegacy := doReq(http.MethodGet, "/api/v1/bots")
+	if rrLegacy.Code != http.StatusNotFound {
+		t.Fatalf("esperado 404 em /api/v1/bots extinto, obteve %d", rrLegacy.Code)
+	}
 }

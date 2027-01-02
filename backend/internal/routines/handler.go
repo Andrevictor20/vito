@@ -21,6 +21,7 @@ import (
 type RoutineHandler struct {
 	db            *sql.DB
 	botRepo       *BotRepositorySQLite
+	routines2Repo *Routines2Repo
 	catalog       *catalog.Catalog
 	runner        BotRunnerExecutor
 	chatSvc       BotChatServicer
@@ -65,6 +66,9 @@ func (h *RoutineHandler) requireOwnedBot(w http.ResponseWriter, r *http.Request)
 	botID := strings.TrimSpace(chi.URLParam(r, "id"))
 	bot, err := h.botRepo.GetByID(r.Context(), botID, userID)
 	if err != nil {
+		if resolved := h.resolveBotFromUnified(r.Context(), userID, botID); resolved != nil {
+			return userID, resolved.ID, resolved, true
+		}
 		httpx.RespondError(w, err)
 		return "", "", nil, false
 	}
@@ -89,9 +93,10 @@ func (h *RoutineHandler) ListBots(w http.ResponseWriter, r *http.Request) {
 	}
 	bots, err := h.botRepo.ListByUser(r.Context(), userID)
 	if err != nil {
-		httpx.WriteJSONError(w, http.StatusInternalServerError, "falha ao listar bots")
+		httpx.WriteJSONError(w, http.StatusInternalServerError, "falha ao listar rotinas")
 		return
 	}
+	bots = h.mergeUnifiedRoutinesIntoBots(r.Context(), userID, bots)
 	connMap := h.userAppConnections(r.Context(), userID)
 	botIDs := make([]string, 0, len(bots))
 	threadIDs := make([]string, 0, len(bots))
@@ -124,7 +129,7 @@ func (h *RoutineHandler) ListBots(w http.ResponseWriter, r *http.Request) {
 		catalogCount = len(h.catalog.Templates)
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"bots": out,
+		"routines": out,
 		"counts": map[string]int{
 			"my":      len(out),
 			"catalog": catalogCount,
@@ -247,6 +252,7 @@ func (h *RoutineHandler) CreateBot(w http.ResponseWriter, r *http.Request) {
 		httpx.RespondError(w, err)
 		return
 	}
+	h.syncBotToUnifiedRoutine(r.Context(), created)
 	h.respondWithBotStatus(w, r, http.StatusCreated, userID, created, true)
 }
 
@@ -387,28 +393,22 @@ func (h *RoutineHandler) DeleteBot(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSONError(w, http.StatusUnauthorized, "não autorizado")
 		return
 	}
-	if err := h.botRepo.Delete(r.Context(), chi.URLParam(r, "id"), userID); err != nil {
-		httpx.RespondError(w, err)
+	targetID := chi.URLParam(r, "id")
+	delErr := h.botRepo.Delete(r.Context(), targetID, userID)
+	h.deleteUnifiedRoutine(r.Context(), userID, targetID)
+	if delErr != nil && h.routines2Repo == nil {
+		httpx.RespondError(w, delErr)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// RegisterRoutes registra /routines como rota principal e mantém /bots como alias com Deprecation: true.
+// RegisterRoutes registra /routines como rota canônica única (legado /bots extinto).
 func (h *RoutineHandler) RegisterRoutes(r chi.Router) {
 	if h == nil {
 		return
 	}
 	r.Route("/routines", h.mountRoutineSubroutes)
-	r.Route("/bots", func(br chi.Router) {
-		br.Use(func(next http.Handler) http.Handler {
-			return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-				w.Header().Set("Deprecation", "true")
-				next.ServeHTTP(w, req)
-			})
-		})
-		h.mountRoutineSubroutes(br)
-	})
 }
 
 func (h *RoutineHandler) mountRoutineSubroutes(br chi.Router) {

@@ -34,6 +34,7 @@ type ProactiveRuntimeConfig struct {
 	SandboxToolset       *sandbox.SandboxToolset
 	TriggerWorker        *routines.RoutineWorker
 	BotRunner            *routines.RoutineRunner
+	RoutineHandler       *routines.RoutineHandler
 	ComposioHandler      *composio.Handler
 	Senso                senso.DecisionEngine
 }
@@ -251,6 +252,9 @@ func wireProactiveRuntime(cfg ProactiveRuntimeConfig) func(chi.Router) {
 	routines2Handler.SetConnectedToolkitsResolver(connectedResolver)
 	if cfg.DB != nil {
 		routines2Handler.SetBotRepository(routines.NewBotRepository(cfg.DB))
+	}
+	if cfg.RoutineHandler != nil {
+		cfg.RoutineHandler.SetRoutines2Repo(routines2Repo)
 	}
 
 	if cfg.TriggerWorker != nil {
