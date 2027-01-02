@@ -73,4 +73,59 @@ export class AuthApi {
       body: JSON.stringify({ refresh_token: refreshToken }),
     });
   }
+
+  async uploadAvatar(uri: string): Promise<{ avatar_url: string }> {
+    const baseUrl = this.client.getBaseUrl().replace(/\/$/, '');
+    const token = this.client.getToken();
+    const headers: Record<string, string> = {};
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+
+    const isDataOrBlob =
+      uri.startsWith('data:') || uri.startsWith('blob:') || uri.startsWith('http://') || uri.startsWith('https://');
+
+    let response: Response;
+    if (isDataOrBlob) {
+      const imgResp = await fetch(uri);
+      const blob = await imgResp.blob();
+      headers['Content-Type'] = blob.type || 'image/jpeg';
+      response = await fetch(`${baseUrl}/api/v1/auth/avatar`, {
+        method: 'POST',
+        headers,
+        body: blob,
+      });
+    } else {
+      const formData = new FormData();
+      formData.append('avatar', {
+        uri,
+        name: 'avatar.jpg',
+        type: 'image/jpeg',
+      } as unknown as Blob);
+      response = await fetch(`${baseUrl}/api/v1/auth/avatar`, {
+        method: 'POST',
+        headers,
+        body: formData,
+      });
+    }
+
+    if (!response.ok) {
+      let msg = 'Erro ao enviar foto de perfil';
+      try {
+        const errData = (await response.json()) as { error?: string; message?: string };
+        msg = errData.error || errData.message || msg;
+      } catch {
+        // noop
+      }
+      throw new Error(msg);
+    }
+
+    return (await response.json()) as { avatar_url: string };
+  }
+
+  async deleteAvatar(): Promise<void> {
+    await this.client.request<void>('/api/v1/auth/avatar', {
+      method: 'DELETE',
+    });
+  }
 }

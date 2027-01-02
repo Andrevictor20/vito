@@ -4,6 +4,7 @@ import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { tokens } from '../../../theme/tokens';
 import { useTheme } from '../../../context/ThemeContext';
 import { hapticFeedback } from '../../../theme/motion';
+import { TactileCard } from '../../../theme/microInteractions';
 import { RoutineIconBadge } from '../../routines/components/RoutineIconBadge';
 import type {
   InboxNotification,
@@ -14,6 +15,8 @@ interface NotificationItemCardProps {
   item: InboxNotification;
   busy?: boolean;
   onAction: (item: InboxNotification, action: InboxNotificationAction) => void;
+  onMarkRead?: (item: InboxNotification) => void;
+  onDismiss?: (item: InboxNotification) => void;
 }
 
 function getDomainIcon(domain: string): string {
@@ -27,42 +30,80 @@ export const NotificationItemCard: React.FC<NotificationItemCardProps> = React.m
   item,
   busy = false,
   onAction,
+  onMarkRead,
+  onDismiss,
 }) => {
   const { colors } = useTheme();
   const isBot = Boolean(item.bot_id || item.source_domain === 'bots');
+  const accentColor =
+    item.type === 'aprovar'
+      ? colors.orange
+      : item.type === 'alerta'
+        ? colors.blue
+        : colors.acc;
 
   return (
-    <View style={[styles.row, { borderBottomColor: colors.hairline }]}>
-      {item.is_unread && (
-        <View
-          style={[styles.unreadDot, { backgroundColor: colors.ink }]}
-          accessibilityLabel="Não lida"
-        />
-      )}
-
+    <TactileCard
+      scaleTo={0.985}
+      haptic={item.is_unread ? 'selection' : 'none'}
+      shadow="card"
+      disabled={busy}
+      onPress={() => {
+        if (item.is_unread && onMarkRead) onMarkRead(item);
+      }}
+      style={styles.cardOuter}
+      contentStyle={[
+        styles.card,
+        {
+          backgroundColor: colors.surfaceElevated,
+          opacity: item.is_unread ? 1 : 0.78,
+        },
+      ]}
+      accessibilityLabel={item.is_unread ? `${item.title}. Toque para marcar como lida` : item.title}
+    >
       <View style={styles.topRow}>
         {isBot ? (
-          <RoutineIconBadge size={30} color={item.bot_color || 'orange'} icon="auto-awesome" />
+          <RoutineIconBadge size={34} color={item.bot_color || 'orange'} icon="auto-awesome" />
         ) : (
-          <View style={styles.iconLoose}>
+          <View
+            style={[
+              styles.iconCircle,
+              {
+                backgroundColor: item.is_unread ? `${accentColor}1A` : colors.surf,
+              },
+            ]}
+          >
             <ProtoUiIcon
               name={getDomainIcon(item.source_domain)}
-              size={20}
-              color={colors.muted}
+              size={18}
+              color={item.is_unread ? accentColor : colors.muted}
             />
           </View>
         )}
 
         <View style={styles.bodyCol}>
-          <Text
-            style={[
-              styles.title,
-              { color: colors.ink, fontFamily: tokens.typography.family.semibold },
-            ]}
-            numberOfLines={2}
-          >
-            {item.title}
-          </Text>
+          <View style={styles.titleRow}>
+            {item.is_unread && (
+              <View
+                style={[styles.unreadDot, { backgroundColor: accentColor }]}
+                accessibilityLabel="Não lida"
+              />
+            )}
+            <Text
+              style={[
+                styles.title,
+                {
+                  color: colors.ink,
+                  fontFamily: item.is_unread
+                    ? tokens.typography.family.semibold
+                    : tokens.typography.family.medium,
+                },
+              ]}
+              numberOfLines={2}
+            >
+              {item.title}
+            </Text>
+          </View>
           <Text
             style={[
               styles.desc,
@@ -81,6 +122,39 @@ export const NotificationItemCard: React.FC<NotificationItemCardProps> = React.m
             {item.time_label}
           </Text>
         </View>
+
+        <View style={styles.quickActions}>
+          {item.is_unread && onMarkRead && (
+            <TouchableOpacity
+              style={[styles.quickIconBtn, { backgroundColor: colors.surf }]}
+              onPress={() => {
+                hapticFeedback.selection();
+                onMarkRead(item);
+              }}
+              disabled={busy}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel="Marcar como lida"
+            >
+              <ProtoUiIcon name="check" size={14} color={colors.ink} />
+            </TouchableOpacity>
+          )}
+          {onDismiss && (
+            <TouchableOpacity
+              style={[styles.quickIconBtn, { backgroundColor: colors.surf }]}
+              onPress={() => {
+                hapticFeedback.light();
+                onDismiss(item);
+              }}
+              disabled={busy}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel="Dispensar notificação"
+            >
+              <ProtoUiIcon name="close" size={14} color={colors.muted} />
+            </TouchableOpacity>
+          )}
+        </View>
       </View>
 
       {item.actions && item.actions.length > 0 && (
@@ -91,8 +165,8 @@ export const NotificationItemCard: React.FC<NotificationItemCardProps> = React.m
               style={[
                 styles.actBtn,
                 {
-                  backgroundColor: act.primary ? colors.ink : 'transparent',
-                  borderColor: act.primary ? colors.ink : colors.hairline,
+                  backgroundColor: act.primary ? colors.ink : colors.surf,
+                  borderColor: 'transparent',
                 },
               ]}
               onPress={() => {
@@ -119,54 +193,72 @@ export const NotificationItemCard: React.FC<NotificationItemCardProps> = React.m
           ))}
         </View>
       )}
-    </View>
+    </TactileCard>
   );
 });
 
 const styles = StyleSheet.create({
-  row: {
-    backgroundColor: 'transparent',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 0,
-    paddingVertical: 14,
-    position: 'relative',
+  cardOuter: {
+    marginBottom: 10,
   },
-  unreadDot: {
-    position: 'absolute',
-    top: 18,
-    right: 0,
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
+  card: {
+    borderRadius: 20,
+    padding: 14,
   },
   topRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 12,
   },
-  iconLoose: {
-    width: 26,
-    height: 26,
+  iconCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
   },
   bodyCol: {
     flex: 1,
-    paddingRight: 14,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  unreadDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+  },
+  quickActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginLeft: 4,
+  },
+  quickIconBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   title: {
-    fontFamily: 'Inter_600SemiBold', fontSize: 14.5,
-    fontWeight: '600',
+    flex: 1,
+    fontFamily: 'Outfit_600SemiBold',
+    fontSize: 14.5,
     lineHeight: 19,
   },
   desc: {
-    fontFamily: 'Inter_400Regular', fontSize: 13,
+    fontFamily: 'Outfit_400Regular',
+    fontSize: 13,
     lineHeight: 18,
-    marginTop: 3,
+    marginTop: 4,
   },
   time: {
-    fontFamily: 'Inter_400Regular', fontSize: 11.5,
-    marginTop: 5,
+    fontFamily: 'Outfit_400Regular',
+    fontSize: 11.5,
+    marginTop: 6,
     fontVariant: ['tabular-nums'],
   },
   actionsRow: {
@@ -174,19 +266,18 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 8,
     marginTop: 12,
-    paddingLeft: 38,
+    paddingLeft: 46,
   },
   actBtn: {
-    height: 36,
-    minHeight: 36,
+    height: 34,
+    minHeight: 34,
     paddingHorizontal: 14,
     borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
   actBtnText: {
-    fontFamily: 'Inter_600SemiBold', fontSize: 12.5,
-    fontWeight: '600',
+    fontFamily: 'Outfit_600SemiBold',
+    fontSize: 12.5,
   },
 });

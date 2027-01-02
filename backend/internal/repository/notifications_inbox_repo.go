@@ -156,6 +156,7 @@ func (r *NotificationsInboxRepositorySQLite) Create(ctx context.Context, n *doma
 }
 
 // UpsertBySource cria ou atualiza atomicamente uma notificação ativa deduplicada por (user_id, source_domain, source_id).
+// Nunca sobrescreve is_unread de uma notificação já existente (preserva status "lida" após read/read-all).
 func (r *NotificationsInboxRepositorySQLite) UpsertBySource(ctx context.Context, n *domain.UserNotification) error {
 	if strings.TrimSpace(n.SourceDomain) == "" || strings.TrimSpace(n.SourceID) == "" {
 		return r.Create(ctx, n)
@@ -176,7 +177,12 @@ func (r *NotificationsInboxRepositorySQLite) UpsertBySource(ctx context.Context,
 		unread = 1
 	}
 
-	const q = `
+	const updateQ = `
+		UPDATE user_notifications
+		SET title = ?, body = ?, actions_json = ?, bot_id = ?
+		WHERE user_id = ? AND source_domain = ? AND source_id = ? AND is_dismissed = 0
+	`
+	const insertQ = `
 		INSERT INTO user_notifications (
 			id, user_id, group_key, type, source_domain, source_id, bot_id,
 			title, body, actions_json, is_unread, is_dismissed, created_at
@@ -184,17 +190,22 @@ func (r *NotificationsInboxRepositorySQLite) UpsertBySource(ctx context.Context,
 		SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?
 		WHERE NOT EXISTS (
 			SELECT 1 FROM user_notifications
-			WHERE user_id = ? AND source_domain = ? AND source_id = ? AND is_dismissed = 1
+			WHERE user_id = ? AND source_domain = ? AND source_id = ?
 		)
-		ON CONFLICT(user_id, source_domain, source_id) WHERE is_dismissed = 0 AND source_id <> ''
-		DO UPDATE SET
-			title = excluded.title,
-			body = excluded.body,
-			actions_json = excluded.actions_json,
-			bot_id = excluded.bot_id
 	`
 	return database.ExecuteQueuedWrite(ctx, func() error {
-		_, err := r.db.ExecContext(ctx, q,
+		res, err := r.db.ExecContext(ctx, updateQ,
+			n.Title, n.Body, actionsJSON, n.BotID,
+			n.UserID, n.SourceDomain, n.SourceID,
+		)
+		if err != nil {
+			return err
+		}
+		affected, _ := res.RowsAffected()
+		if affected > 0 {
+			return nil
+		}
+		_, err = r.db.ExecContext(ctx, insertQ,
 			n.ID, n.UserID, n.GroupKey, string(n.Type), n.SourceDomain, n.SourceID, n.BotID,
 			n.Title, n.Body, actionsJSON, unread, n.CreatedAt,
 			n.UserID, n.SourceDomain, n.SourceID,

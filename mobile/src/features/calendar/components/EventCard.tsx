@@ -85,7 +85,21 @@ export const EventCard: React.FC<EventCardProps> = ({
     if (catKey === 'study' || catKey === 'estudo') return { label: 'Estudo', color: colors.orange, bg: isDark ? 'rgba(255, 154, 82, 0.14)' : colors.orangeBg, border: colors.orange + '33', isHoliday: false };
     if (catKey.includes('saud') || catKey.includes('saúd')) return { label: 'Saúde', color: colors.blue, bg: isDark ? 'rgba(90, 162, 238, 0.14)' : colors.blueBg, border: colors.blue + '33', isHoliday: false };
     if (catKey === 'leisure' || catKey === 'lazer') return { label: 'Lazer', color: colors.acc, bg: isDark ? 'rgba(52, 211, 153, 0.14)' : colors.greenBg, border: colors.acc + '33', isHoliday: false };
-    if (catKey.includes('finan')) return { label: 'Finanças', color: colors.red, bg: isDark ? 'rgba(255, 107, 138, 0.14)' : colors.redBg, border: colors.red + '33', isHoliday: false };
+    const isFinanceText =
+      event.source === 'vito_finance' ||
+      catKey.includes('finan') ||
+      /\b(assinatura|boleto|fatura|conta fixa|vencimento|fechamento|mensalidade|aluguel|valor previsto|parcela)\b|r\$\s*\d/.test(
+        text
+      );
+    if (isFinanceText) {
+      return {
+        label: 'Finanças',
+        color: colors.fin,
+        bg: isDark ? 'rgba(255, 185, 56, 0.14)' : colors.finBg,
+        border: colors.fin + '33',
+        isHoliday: false,
+      };
+    }
 
     if (text.includes('anivers') || text.includes('niver')) return { label: 'Aniversário', color: colors.orange, bg: isDark ? 'rgba(255, 154, 82, 0.14)' : colors.orangeBg, border: colors.orange + '33', isHoliday: false };
     if (text.includes('churras') || text.includes('bbq')) return { label: 'Churrasco', color: colors.red, bg: isDark ? 'rgba(255, 107, 138, 0.14)' : colors.redBg, border: colors.red + '33', isHoliday: false };

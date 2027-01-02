@@ -4,6 +4,7 @@ import { MascotVectorRig } from '../../components/mascot/MascotVectorRig';
 import { ProtoUiIcon, type ProtoUiIconName } from '../../icons/ProtoUiIcons';
 import { VitoSwipeRow } from '../../components/ui';
 import { useTheme } from '../../context/ThemeContext';
+import { getSoftShadow } from '../../theme/surfaces';
 import { hapticFeedback } from '../../theme/motion';
 import type { PlansItem } from '../../services/plansApi';
 import { extractMeetingInfo, formatDayBadge, formatHourRange, getPlanItemVisual } from './plansHelpers';
@@ -15,9 +16,9 @@ interface StaleTaskCardProps {
 }
 
 export const StaleTaskCard: React.FC<StaleTaskCardProps> = ({ task, onAction }) => {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   return (
-    <View style={[styles.staleCard, { backgroundColor: colors.bg, borderBottomColor: colors.hairline }]}>
+    <View style={[styles.staleCard, getSoftShadow(isDark, 'card'), { backgroundColor: colors.bg, borderBottomColor: colors.hairline }]}>
       <View style={styles.staleHeader}>
         <View style={[styles.statusDot, { backgroundColor: colors.orange }]} />
         <View style={{ flex: 1 }}>
@@ -49,19 +50,20 @@ const ItemTag: React.FC<{ label: string; color: string }> = ({ label, color }) =
   </View>
 );
 
-export type TodayCategoryFilter = 'all' | 'event' | 'task' | 'reminder';
+export type TodayCategoryFilter = 'all' | 'event' | 'finance' | 'task' | 'reminder';
 
 interface TodayFilterBarProps {
   value: TodayCategoryFilter;
   onChange: (next: TodayCategoryFilter) => void;
-  counts: { all: number; event: number; task: number; reminder: number };
+  counts: { all: number; event: number; finance: number; task: number; reminder: number };
 }
 
 export const TodayFilterBar: React.FC<TodayFilterBarProps> = ({ value, onChange, counts }) => {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const chips: Array<{ key: TodayCategoryFilter; label: string; count: number; dot?: string }> = [
     { key: 'all', label: 'Tudo', count: counts.all },
     { key: 'event', label: 'Eventos', count: counts.event, dot: colors.blue },
+    { key: 'finance', label: 'Finanças', count: counts.finance, dot: colors.fin },
     { key: 'task', label: 'Tarefas', count: counts.task, dot: colors.acc },
     { key: 'reminder', label: 'Lembretes', count: counts.reminder, dot: colors.teal },
   ];
@@ -85,6 +87,7 @@ export const TodayFilterBar: React.FC<TodayFilterBarProps> = ({ value, onChange,
             }}
             style={[
               styles.filterChip,
+              active ? getSoftShadow(isDark, 'pill') : undefined,
               {
                 backgroundColor: active ? colors.primary : colors.surfaceContainer,
                 borderColor: active ? colors.primary : colors.hairline,
@@ -112,7 +115,7 @@ interface TodayGroupHeaderProps {
 }
 
 export const TodayGroupHeader: React.FC<TodayGroupHeaderProps> = ({ icon, label, count, color }) => {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   return (
     <View style={styles.groupHeaderRow}>
       <View style={styles.groupHeaderLeft}>
@@ -145,7 +148,7 @@ export const TodayItemCard: React.FC<TodayItemCardProps> = ({
   onToggleSelect,
   showDivider = false,
 }) => {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const vis = getPlanItemVisual(it, colors);
   const isDone = it.status === 'completed' || it.status === 'done';
   const isRoutine = it.id.startsWith('trig_');
@@ -293,7 +296,7 @@ export const TodayItemCard: React.FC<TodayItemCardProps> = ({
 };
 
 export const PlansEmptyDayCard: React.FC<{ onCreate: () => void }> = ({ onCreate }) => {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   return (
     <View style={styles.emptyStateBox}>
       <View style={[styles.emptyStateTile, { backgroundColor: colors.surfaceContainerHigh }]}>
@@ -319,7 +322,7 @@ export const PlansEmptyDayCard: React.FC<{ onCreate: () => void }> = ({ onCreate
 };
 
 export const AllDoneSleepNote: React.FC = () => {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   return (
     <View style={styles.sleepNote}>
       <MascotVectorRig state="sleeping" size={48} animated />
@@ -344,7 +347,7 @@ export const UpNextItemCard: React.FC<UpNextItemCardProps> = ({
   onSelect,
   showDivider = false,
 }) => {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const badge = formatDayBadge(it.start_at || it.due_date);
   const vis = getPlanItemVisual(it, colors);
   const meetingInfo = extractMeetingInfo(it.subtitle);
@@ -396,7 +399,7 @@ export const BacklogAccordion: React.FC<BacklogAccordionProps> = ({
   onSelect,
   onToggleDone,
 }) => {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   return (
     <>
       <TouchableOpacity

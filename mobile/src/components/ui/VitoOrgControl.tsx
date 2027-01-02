@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useTheme } from '../../context/ThemeContext';
+import { getSoftShadow } from '../../theme/surfaces';
 import { hapticFeedback, springs } from '../../theme/motion';
 import { useReduceMotion } from '../../theme/useReduceMotion';
 
@@ -44,7 +45,7 @@ export function VitoOrgControl<T extends string>({
   fullWidth = false,
   style,
 }: VitoOrgControlProps<T>) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const reduceMotion = useReduceMotion();
   const [widths, setWidths] = useState<Record<string, number>>({});
   const indicatorX = useSharedValue(0);
@@ -123,6 +124,7 @@ export function VitoOrgControl<T extends string>({
             pointerEvents="none"
             style={[
               styles.segmentedThumb,
+              getSoftShadow(isDark, 'pill'),
               { backgroundColor: colors.surfaceContainerLowest ?? colors.bg, borderColor: colors.line },
               indicatorStyle,
             ]}

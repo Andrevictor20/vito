@@ -54,14 +54,14 @@ describe('Onda 3 — Design System unificado + ícones + transições', () => {
     assert.equal('SPK' in iconsJson, false)
   })
 
-  it('AppRoot registra Inter (400..800) conforme protótipo', () => {
+  it('AppRoot registra Outfit (400..800) com aliases legados Inter para cobertura global', () => {
     const appRoot = fs.readFileSync(path.join(srcDir, 'AppRoot.tsx'), 'utf8')
-    assert.ok(appRoot.includes('@expo-google-fonts/inter'))
-    assert.ok(appRoot.includes('Inter_400Regular'))
-    assert.ok(appRoot.includes('Inter_500Medium'))
-    assert.ok(appRoot.includes('Inter_600SemiBold'))
-    assert.ok(appRoot.includes('Inter_700Bold'))
-    assert.ok(appRoot.includes('Inter_800ExtraBold'))
-    assert.ok(!appRoot.includes('@expo-google-fonts/geist\''))
+    assert.ok(appRoot.includes('@expo-google-fonts/outfit'))
+    assert.ok(appRoot.includes('Outfit_400Regular'))
+    assert.ok(appRoot.includes('Outfit_500Medium'))
+    assert.ok(appRoot.includes('Outfit_600SemiBold'))
+    assert.ok(appRoot.includes('Outfit_700Bold'))
+    assert.ok(appRoot.includes('Outfit_800ExtraBold'))
+    assert.ok(appRoot.includes('Inter_400Regular: Outfit_400Regular'))
   })
 })

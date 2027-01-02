@@ -11,6 +11,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../../../context/ThemeContext';
+import { getSoftShadow } from '../../../theme/surfaces';
+import { AnimatedPillTabs } from '../../../theme/microInteractions';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { ApiClient } from '../../../services/api/client';
 import { tabNavigationBus } from '../../../services/dataSync';
@@ -78,7 +80,7 @@ export function FeedScreen({
   onOpenChat,
   onOpenSpace,
 }: FeedScreenProps) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const { height: winHeight } = useWindowDimensions();
   const {
     items,
@@ -102,23 +104,25 @@ export function FeedScreen({
   } = useFeed(client, 'para_voce');
 
   const [prefsOpen, setPrefsOpen] = useState(false);
+  const [feedTab, setFeedTab] = useState<'all' | 'decision' | 'updates'>('all');
 
-  const sections = useMemo<FeedSection[]>(() => {
+  const allSections = useMemo<FeedSection[]>(() => {
     const deduped = deduplicateFeedItems(items);
-    const decision: FeedItem[] = [];
-    const inProgress: FeedItem[] = [];
-    const updates: FeedItem[] = [];
-    for (const it of deduped) {
-      if (isInProgress(it)) inProgress.push(it);
-      else if (needsDecision(it)) decision.push(it);
-      else updates.push(it);
-    }
-    const out: FeedSection[] = [];
-    if (decision.length > 0) out.push({ key: 'decision', title: 'Precisa de você', data: decision });
-    if (inProgress.length > 0) out.push({ key: 'in_progress', title: 'Em andamento', data: inProgress });
-    if (updates.length > 0) out.push({ key: 'updates', title: 'Novidades', data: updates });
-    return out;
+    const decision = deduped.filter((it) => !isInProgress(it) && needsDecision(it));
+    const inProgress = deduped.filter(isInProgress);
+    const updates = deduped.filter((it) => !isInProgress(it) && !needsDecision(it));
+    return [
+      decision.length ? { key: 'decision' as const, title: 'Precisa de você', data: decision } : null,
+      inProgress.length ? { key: 'in_progress' as const, title: 'Em andamento', data: inProgress } : null,
+      updates.length ? { key: 'updates' as const, title: 'Novidades', data: updates } : null,
+    ].filter((s): s is FeedSection => s !== null);
   }, [items]);
+  const sections = useMemo<FeedSection[]>(
+    () => (feedTab === 'decision' ? allSections.filter((s) => s.key === 'decision') : feedTab === 'updates' ? allSections.filter((s) => s.key !== 'decision') : allSections),
+    [allSections, feedTab]
+  );
+  const decisionCount = allSections.find((s) => s.key === 'decision')?.data.length ?? 0;
+  const updatesCount = allSections.filter((s) => s.key !== 'decision').reduce((sum, s) => sum + s.data.length, 0);
 
   const openPrefs = async () => {
     await loadPreferences();
@@ -198,6 +202,12 @@ export function FeedScreen({
         </View>
       ) : null}
 
+      {allSections.length > 0 && (
+        <View style={{ paddingHorizontal: variant === 'screen' ? 16 : 0, marginTop: 8, marginBottom: 4 }}>
+          <AnimatedPillTabs options={[{ id: 'all', label: 'Tudo', count: decisionCount + updatesCount }, { id: 'decision', label: 'Decisões', count: decisionCount }, { id: 'updates', label: 'Novidades', count: updatesCount }]} activeId={feedTab} onSelect={setFeedTab} containerColor={colors.surf} activeColor={colors.surfaceElevated} activeTextColor={colors.ink} inactiveTextColor={colors.muted} />
+        </View>
+      )}
+
       {banner ? (
         <TouchableOpacity
           style={[
@@ -223,8 +233,15 @@ export function FeedScreen({
         renderSectionHeader={({ section }) => (
           <View style={styles.sectionHeadRow}>
             <Text style={[styles.sectionHeader, { color: colors.muted }]}>{section.title}</Text>
-            {section.key === 'decision' && unreadCount > 0 && (
-              <TouchableOpacity onPress={() => void handleMarkAllRead()} hitSlop={8}>
+            {section.key === sections[0]?.key && unreadCount > 0 && (
+              <TouchableOpacity
+                onPress={() => void handleMarkAllRead()}
+                hitSlop={8}
+                style={[styles.markReadPill, getSoftShadow(isDark, 'pill'), { backgroundColor: colors.surf }]}
+                accessibilityRole="button"
+                accessibilityLabel="Marcar todas como lidas"
+              >
+                <ProtoUiIcon name="done-all" size={13} color={colors.ink} />
                 <Text style={[styles.markReadLink, { color: colors.ink }]}>Marcar lidas</Text>
               </TouchableOpacity>
             )}
@@ -399,6 +416,7 @@ const styles = StyleSheet.create({
   sectionHeadRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 18, marginBottom: 6 },
   sectionHeader: { fontFamily: tokens.typography.family.semibold, fontSize: 13 },
   markReadLink: { fontFamily: tokens.typography.family.semibold, fontSize: 12.5 },
+  markReadPill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 999 },
   listContent: { paddingHorizontal: 16, paddingBottom: 28 },
   sheetListContent: { paddingBottom: 16 },
   sheetRoot: { flexShrink: 1 },

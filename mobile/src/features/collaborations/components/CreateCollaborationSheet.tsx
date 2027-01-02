@@ -11,6 +11,7 @@ import { VitoOrgControl } from '../../../components/ui/VitoOrgControl';
 import { VitoSheet } from '../../../components/ui/VitoSheet';
 import { VitoSwitch } from '../../../components/ui/VitoSwitch';
 import { useTheme } from '../../../context/ThemeContext';
+import { getSoftShadow } from '../../../theme/surfaces';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { tokens, v6Radii } from '../../../theme/tokens';
 import type { Space } from '../services/collaborationsApi';
@@ -32,23 +33,39 @@ const KINDS: Array<{ key: 'poll' | 'trip' | 'goal'; label: string }> = [
   { key: 'goal', label: 'Meta' },
 ];
 
+const DEADLINES = ['Sem prazo', 'Hoje', 'Esta semana', 'Este mês'] as const;
+
 export const CreateCollaborationSheet: React.FC<CreateCollaborationSheetProps> = ({
   visible,
   onClose,
   onCreate,
 }) => {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const [kind, setKind] = useState<'poll' | 'trip' | 'goal'>('poll');
   const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [destination, setDestination] = useState('');
+  const [dateRange, setDateRange] = useState('');
+  const [targetLabel, setTargetLabel] = useState('');
   const [options, setOptions] = useState<string[]>(['', '']);
   const [multiChoice, setMultiChoice] = useState(true);
+  const [anonymous, setAnonymous] = useState(false);
+  const [deadline, setDeadline] = useState<(typeof DEADLINES)[number]>('Sem prazo');
+  const [visibility, setVisibility] = useState<Space['visibility']>('link_guest');
   const [saving, setSaving] = useState(false);
 
   const reset = () => {
     setKind('poll');
     setTitle('');
+    setDescription('');
+    setDestination('');
+    setDateRange('');
+    setTargetLabel('');
     setOptions(['', '']);
     setMultiChoice(true);
+    setAnonymous(false);
+    setDeadline('Sem prazo');
+    setVisibility('link_guest');
   };
 
   const updateOption = (idx: number, val: string) => {
@@ -71,15 +88,24 @@ export const CreateCollaborationSheet: React.FC<CreateCollaborationSheetProps> =
     const cleanItems = options.map((o) => o.trim()).filter(Boolean);
     setSaving(true);
     try {
+      const commonMeta: Record<string, unknown> = {};
+      if (description.trim()) commonMeta.description = description.trim();
+      if (deadline !== 'Sem prazo') commonMeta.deadline_label = deadline;
+
       const initialState: Record<string, unknown> =
         kind === 'poll'
           ? {
+              ...commonMeta,
               options: cleanItems.length >= 2 ? cleanItems : ['Opção 1', 'Opção 2'],
               votes: {},
               multi_choice: multiChoice,
+              anonymous,
             }
           : kind === 'trip'
             ? {
+                ...commonMeta,
+                ...(destination.trim() ? { destination: destination.trim() } : {}),
+                ...(dateRange.trim() ? { date_range: dateRange.trim() } : {}),
                 items: cleanItems.map((label, i) => ({
                   id: `item-${i + 1}`,
                   title: label,
@@ -87,6 +113,8 @@ export const CreateCollaborationSheet: React.FC<CreateCollaborationSheetProps> =
                 })),
               }
             : {
+                ...commonMeta,
+                ...(targetLabel.trim() ? { target_label: targetLabel.trim() } : {}),
                 items: cleanItems.map((label, i) => ({
                   id: `goal-${i + 1}`,
                   title: label,
@@ -96,7 +124,7 @@ export const CreateCollaborationSheet: React.FC<CreateCollaborationSheetProps> =
       await onCreate({
         kind,
         title: cleanTitle,
-        visibility: 'link_guest',
+        visibility,
         initial_state: initialState,
       });
       reset();
@@ -137,6 +165,55 @@ export const CreateCollaborationSheet: React.FC<CreateCollaborationSheetProps> =
             style={[styles.input, { color: colors.ink, backgroundColor: colors.surf, borderColor: colors.line }]}
           />
 
+          <Text style={[styles.label, { color: colors.muted, marginTop: 12 }]}>
+            Contexto / observação (opcional)
+          </Text>
+          <TextInput
+            value={description}
+            onChangeText={setDescription}
+            placeholder="Ex.: Detalhes rápidos para ajudar o grupo"
+            placeholderTextColor={colors.muted}
+            style={[styles.input, { color: colors.ink, backgroundColor: colors.surf, borderColor: colors.line }]}
+          />
+
+          {kind === 'trip' && (
+            <View style={styles.metaPairRow}>
+              <View style={styles.metaHalf}>
+                <Text style={[styles.label, { color: colors.muted, marginTop: 12 }]}>Destino</Text>
+                <TextInput
+                  value={destination}
+                  onChangeText={setDestination}
+                  placeholder="Ex.: Gramado"
+                  placeholderTextColor={colors.muted}
+                  style={[styles.input, { color: colors.ink, backgroundColor: colors.surf, borderColor: colors.line }]}
+                />
+              </View>
+              <View style={styles.metaHalf}>
+                <Text style={[styles.label, { color: colors.muted, marginTop: 12 }]}>Datas</Text>
+                <TextInput
+                  value={dateRange}
+                  onChangeText={setDateRange}
+                  placeholder="Ex.: 12–15 fev"
+                  placeholderTextColor={colors.muted}
+                  style={[styles.input, { color: colors.ink, backgroundColor: colors.surf, borderColor: colors.line }]}
+                />
+              </View>
+            </View>
+          )}
+
+          {kind === 'goal' && (
+            <>
+              <Text style={[styles.label, { color: colors.muted, marginTop: 12 }]}>Objetivo / valor</Text>
+              <TextInput
+                value={targetLabel}
+                onChangeText={setTargetLabel}
+                placeholder="Ex.: R$ 2.000 · 4 pessoas"
+                placeholderTextColor={colors.muted}
+                style={[styles.input, { color: colors.ink, backgroundColor: colors.surf, borderColor: colors.line }]}
+              />
+            </>
+          )}
+
           <Text style={[styles.label, { color: colors.muted, marginTop: 14 }]}>
             {kind === 'poll' ? 'Opções de voto' : 'Itens iniciais (opcional)'}
           </Text>
@@ -174,20 +251,70 @@ export const CreateCollaborationSheet: React.FC<CreateCollaborationSheetProps> =
           )}
 
           {kind === 'poll' && (
-            <View style={styles.switchRow}>
-              <View style={styles.switchInfo}>
-                <Text style={[styles.switchTitle, { color: colors.ink }]}>Permitir múltipla escolha</Text>
-                <Text style={[styles.switchSub, { color: colors.muted }]}>
-                  Participantes podem votar em mais de uma opção
-                </Text>
+            <>
+              <View style={styles.switchRow}>
+                <View style={styles.switchInfo}>
+                  <Text style={[styles.switchTitle, { color: colors.ink }]}>Permitir múltipla escolha</Text>
+                  <Text style={[styles.switchSub, { color: colors.muted }]}>
+                    Participantes podem votar em mais de uma opção
+                  </Text>
+                </View>
+                <VitoSwitch
+                  value={multiChoice}
+                  onValueChange={setMultiChoice}
+                  accessibilityLabel="Permitir múltipla escolha"
+                />
               </View>
-              <VitoSwitch
-                value={multiChoice}
-                onValueChange={setMultiChoice}
-                accessibilityLabel="Permitir múltipla escolha"
-              />
-            </View>
+              <View style={styles.switchRow}>
+                <View style={styles.switchInfo}>
+                  <Text style={[styles.switchTitle, { color: colors.ink }]}>Votação anônima</Text>
+                  <Text style={[styles.switchSub, { color: colors.muted }]}>
+                    Oculta quem votou em cada opção
+                  </Text>
+                </View>
+                <VitoSwitch
+                  value={anonymous}
+                  onValueChange={setAnonymous}
+                  accessibilityLabel="Votação anônima"
+                />
+              </View>
+            </>
           )}
+
+          <Text style={[styles.label, { color: colors.muted, marginTop: 12 }]}>Prazo</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.deadlineRow}>
+            {DEADLINES.map((d) => {
+              const active = deadline === d;
+              return (
+                <TouchableOpacity
+                  key={d}
+                  onPress={() => setDeadline(d)}
+                  style={[
+                    styles.deadlinePill,
+                    active ? getSoftShadow(isDark, 'pill') : undefined,
+                    { backgroundColor: active ? colors.primary : colors.surfaceContainer },
+                  ]}
+                >
+                  <Text style={[styles.deadlineText, { color: active ? colors.onPrimary : colors.muted }]}>
+                    {d}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+
+          <Text style={[styles.label, { color: colors.muted, marginTop: 12 }]}>Quem pode acessar</Text>
+          <View style={styles.visibilityWrap}>
+            <VitoOrgControl
+              variant="segmented"
+              value={visibility === 'private' ? 'private' : 'link_guest'}
+              onChange={(val) => setVisibility(val)}
+              options={[
+                { key: 'link_guest', label: 'Link aberto' },
+                { key: 'private', label: 'Só convidados' },
+              ]}
+            />
+          </View>
         </ScrollView>
 
         <View style={styles.footerActions}>
@@ -202,6 +329,7 @@ export const CreateCollaborationSheet: React.FC<CreateCollaborationSheetProps> =
             onPress={() => void handleSubmit()}
             style={[
               styles.submitBtn,
+              canSubmit ? getSoftShadow(isDark, 'pill') : undefined,
               { backgroundColor: canSubmit ? colors.primary : colors.btn },
             ]}
           >
@@ -275,4 +403,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   submitText: { fontFamily: tokens.typography.family.semibold, fontSize: 14.5 },
+  metaPairRow: { flexDirection: 'row', gap: 10 },
+  metaHalf: { flex: 1 },
+  deadlineRow: { gap: 8, paddingBottom: 4 },
+  deadlinePill: { paddingHorizontal: 13, paddingVertical: 8, borderRadius: 999 },
+  deadlineText: { fontFamily: tokens.typography.family.medium, fontSize: 12.5 },
+  visibilityWrap: { marginBottom: 8 },
 });

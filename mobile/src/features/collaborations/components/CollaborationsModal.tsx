@@ -456,6 +456,10 @@ export const CollaborationsModal: React.FC<CollaborationsModalProps> = ({
           connections={acceptedConns}
           onClose={() => setNegotiatingConn(null)}
           onStart={handleStartNeg}
+          onOpenNetwork={() => {
+            setNegotiatingConn(null);
+            setTab('network');
+          }}
         />
         <CollaborationActionSheet
           visible={menuTarget !== null}

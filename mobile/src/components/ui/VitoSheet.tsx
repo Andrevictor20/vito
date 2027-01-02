@@ -27,6 +27,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { ProtoUiIcon } from '../../icons/ProtoUiIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
+import { getSoftShadow } from '../../theme/surfaces';
 import { hapticFeedback, springs } from '../../theme/motion';
 import { resolveKeyboardHeight } from '../../utils/device/keyboardHeight';
 import { PressableScale, useReduceMotion } from '../../theme/vitoMotion';
@@ -270,6 +271,7 @@ export const VitoSheet: React.FC<VitoSheetProps> = ({
         <View
           style={[
             styles.sheetSurface,
+            getSoftShadow(isDark, 'sheet'),
             {
               paddingBottom: isFloating ? 18 : 14,
               backgroundColor: colors.bg,

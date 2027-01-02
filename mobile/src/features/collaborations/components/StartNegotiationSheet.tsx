@@ -10,6 +10,7 @@ import {
 import { VitoOrgControl } from '../../../components/ui/VitoOrgControl';
 import { VitoSheet } from '../../../components/ui/VitoSheet';
 import { useTheme } from '../../../context/ThemeContext';
+import { getSoftShadow } from '../../../theme/surfaces';
 import { tokens, v6Radii } from '../../../theme/tokens';
 import type { ConnectionView } from '../services/collaborationsApi';
 
@@ -19,6 +20,7 @@ interface StartNegotiationSheetProps {
   connections?: ConnectionView[];
   onClose: () => void;
   onStart: (conn: ConnectionView, topic: string, durationMin: number) => Promise<void>;
+  onOpenNetwork?: () => void;
 }
 
 const DURATIONS = [
@@ -28,6 +30,14 @@ const DURATIONS = [
 ];
 
 const WINDOWS = ['Esta semana', 'Fim de semana', 'Próxima semana'];
+const FORMATS = ['Presencial', 'Online', 'Tanto faz'] as const;
+
+function getPeerInitials(name?: string, handle?: string): string {
+  const base = (name || handle || 'A').trim();
+  const parts = base.split(/\s+/).filter(Boolean);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
 
 export const StartNegotiationSheet: React.FC<StartNegotiationSheetProps> = ({
   visible,
@@ -35,13 +45,17 @@ export const StartNegotiationSheet: React.FC<StartNegotiationSheetProps> = ({
   connections = [],
   onClose,
   onStart,
+  onOpenNetwork,
 }) => {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const [selectedConn, setSelectedConn] = useState<ConnectionView | null>(connection);
   const [topic, setTopic] = useState('');
   const [duration, setDuration] = useState(60);
   const [windowLabel, setWindowLabel] = useState(WINDOWS[0]);
+  const [format, setFormat] = useState<(typeof FORMATS)[number]>('Tanto faz');
   const [saving, setSaving] = useState(false);
+
+  const availableConns = connections.length > 0 ? connections : connection ? [connection] : [];
 
   useEffect(() => {
     if (!visible) return;
@@ -50,13 +64,19 @@ export const StartNegotiationSheet: React.FC<StartNegotiationSheetProps> = ({
     setTopic(initial ? `Café com ${initial.peer_name || '@' + initial.peer_handle}` : '');
     setDuration(60);
     setWindowLabel(WINDOWS[0]);
+    setFormat('Tanto faz');
   }, [visible, connection, connections]);
 
   const activeConn = selectedConn ?? connection ?? connections[0] ?? null;
 
   const handlePickConnection = (conn: ConnectionView) => {
     setSelectedConn(conn);
-    setTopic(`Café com ${conn.peer_name || '@' + conn.peer_handle}`);
+    setTopic((prev) => {
+      if (!prev.trim() || prev.startsWith('Café com ')) {
+        return `Café com ${conn.peer_name || '@' + conn.peer_handle}`;
+      }
+      return prev;
+    });
   };
 
   const handleConfirm = async () => {
@@ -64,7 +84,8 @@ export const StartNegotiationSheet: React.FC<StartNegotiationSheetProps> = ({
     if (!activeConn || !clean || saving) return;
     setSaving(true);
     try {
-      await onStart(activeConn, `${clean} (${windowLabel})`, duration);
+      const formatSuffix = format !== 'Tanto faz' ? ` · ${format}` : '';
+      await onStart(activeConn, `${clean}${formatSuffix} (${windowLabel})`, duration);
       onClose();
     } finally {
       setSaving(false);
@@ -87,11 +108,13 @@ export const StartNegotiationSheet: React.FC<StartNegotiationSheetProps> = ({
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollBody}
       >
-        {connections.length > 1 && (
+        {availableConns.length >= 1 && (
           <>
-            <Text style={[styles.label, { color: colors.muted }]}>Com quem</Text>
+            <Text style={[styles.label, { color: colors.muted }]}>
+              Com quem ({availableConns.length})
+            </Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.connRow}>
-              {connections.map((c) => {
+              {availableConns.map((c) => {
                 const isSelected = activeConn?.id === c.id;
                 return (
                   <TouchableOpacity
@@ -99,22 +122,46 @@ export const StartNegotiationSheet: React.FC<StartNegotiationSheetProps> = ({
                     onPress={() => handlePickConnection(c)}
                     style={[
                       styles.connPill,
+                      isSelected ? getSoftShadow(isDark, 'pill') : undefined,
                       {
                         backgroundColor: isSelected ? colors.primary : colors.surfaceContainer,
                       },
                     ]}
                   >
+                    <View
+                      style={[
+                        styles.connAvatar,
+                        { backgroundColor: isSelected ? colors.onPrimary : colors.bg },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.connAvatarText,
+                          { color: isSelected ? colors.primary : colors.ink },
+                        ]}
+                      >
+                        {getPeerInitials(c.peer_name, c.peer_handle)}
+                      </Text>
+                    </View>
                     <Text style={[styles.pillText, { color: isSelected ? colors.onPrimary : colors.ink }]} numberOfLines={1}>
                       {c.peer_name || `@${c.peer_handle}`}
                     </Text>
                   </TouchableOpacity>
                 );
               })}
+              {onOpenNetwork ? (
+                <TouchableOpacity
+                  onPress={onOpenNetwork}
+                  style={[styles.connAddPill, { borderColor: colors.line }]}
+                >
+                  <Text style={[styles.pillText, { color: colors.muted }]}>+ Convidar</Text>
+                </TouchableOpacity>
+              ) : null}
             </ScrollView>
           </>
         )}
 
-        <Text style={[styles.label, { color: colors.muted, marginTop: connections.length > 1 ? 14 : 0 }]}>
+        <Text style={[styles.label, { color: colors.muted, marginTop: 14 }]}>
           Assunto
         </Text>
         <TextInput
@@ -142,10 +189,18 @@ export const StartNegotiationSheet: React.FC<StartNegotiationSheetProps> = ({
             options={WINDOWS.map((w) => ({ key: w, label: w }))}
           />
 
+          <Text style={[styles.label, { color: colors.muted, marginTop: 14 }]}>Formato</Text>
+          <VitoOrgControl
+            variant="segmented"
+            value={format}
+            onChange={(v) => setFormat(v as (typeof FORMATS)[number])}
+            options={FORMATS.map((f) => ({ key: f, label: f }))}
+          />
+
         <TouchableOpacity
           disabled={!topic.trim() || !activeConn || saving}
           onPress={() => void handleConfirm()}
-          style={[styles.submitBtn, { backgroundColor: colors.primary }]}
+          style={[styles.submitBtn, getSoftShadow(isDark, 'pill'), { backgroundColor: colors.primary }]}
         >
           <Text style={[styles.submitText, { color: colors.onPrimary }]}>
             {saving ? 'Negociando...' : 'Pedir ao Vito para negociar'}
@@ -160,9 +215,28 @@ const styles = StyleSheet.create({
   scrollBody: { paddingBottom: 8 },
   connRow: { gap: 8, paddingBottom: 2 },
   connPill: {
-    paddingVertical: 8,
-    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingVertical: 6,
+    paddingLeft: 6,
+    paddingRight: 13,
     borderRadius: 999,
+  },
+  connAvatar: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  connAvatarText: { fontFamily: tokens.typography.family.semibold, fontSize: 10 },
+  connAddPill: {
+    justifyContent: 'center',
+    paddingVertical: 6,
+    paddingHorizontal: 13,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   label: {
     fontFamily: tokens.typography.family.medium,

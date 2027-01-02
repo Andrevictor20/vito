@@ -45,7 +45,7 @@ interface AdaptivePagerProps {
   style?: object;
 }
 
-const TAB_SLIDE_Y = 6;
+const TAB_SLIDE_Y = 0;
 const TAB_SLIDE_X = 28;
 const TAB_LEAVE_X = 20;
 
@@ -61,7 +61,7 @@ interface PagerPageProps {
   children: React.ReactNode;
 }
 
-const PagerPage: React.FC<PagerPageProps> = ({
+const PagerPage: React.FC<PagerPageProps> = React.memo(({
   index,
   isActive,
   pageProgress,
@@ -132,7 +132,7 @@ const PagerPage: React.FC<PagerPageProps> = ({
 
   return (
     <Animated.View
-      style={[styles.page, pageStyle]}
+      style={[styles.page, Platform.OS === 'web' && styles.webGpuLayer, pageStyle]}
       pointerEvents={isActive ? 'auto' : 'none'}
       accessibilityElementsHidden={!isActive}
       importantForAccessibility={isActive ? 'auto' : 'no-hide-descendants'}
@@ -140,7 +140,7 @@ const PagerPage: React.FC<PagerPageProps> = ({
       <ScreenFocusProvider active={isActive}>{children}</ScreenFocusProvider>
     </Animated.View>
   );
-};
+});
 
 /**
  * Host de abas contínuo na UI thread (Reanimated 4 + Gesture Handler):
@@ -164,6 +164,30 @@ export const AdaptivePager = forwardRef<AdaptivePagerRef, AdaptivePagerProps>(
         return next;
       });
     }, [activeIndex]);
+
+    // Pré-aquece as demais abas de forma escalonada em segundo plano para eliminar freeze na 1ª troca.
+    useEffect(() => {
+      if (count <= 1) return;
+      const timers: ReturnType<typeof setTimeout>[] = [];
+      let step = 0;
+      for (let i = 0; i < count; i++) {
+        if (i === initialPage) continue;
+        step += 1;
+        timers.push(
+          setTimeout(() => {
+            setVisited((prev) => {
+              if (prev.has(i)) return prev;
+              const next = new Set(prev);
+              next.add(i);
+              return next;
+            });
+          }, step * 220)
+        );
+      }
+      return () => {
+        timers.forEach((t) => clearTimeout(t));
+      };
+    }, [count, initialPage]);
 
     const internalProgress = useSharedValue(initialPage);
     const pageProgress = progressSV ?? internalProgress;
@@ -227,9 +251,13 @@ export const AdaptivePager = forwardRef<AdaptivePagerRef, AdaptivePagerProps>(
           return;
         }
 
+        const easeOutQuint = Easing.bezier(0.22, 1, 0.36, 1);
         if (delta === 1) {
           jumpProgress.value = 1;
-          pageProgress.value = withSpring(nextIndex, springs.pagerSnap);
+          pageProgress.value = withTiming(nextIndex, {
+            duration: 260,
+            easing: easeOutQuint,
+          });
           return;
         }
 
@@ -237,14 +265,15 @@ export const AdaptivePager = forwardRef<AdaptivePagerRef, AdaptivePagerProps>(
         jumpToIndex.value = nextIndex;
         jumpDir.value = nextIndex > previous ? 1 : -1;
         jumpProgress.value = 0;
-        pageProgress.value = nextIndex;
 
-        jumpProgress.value = withSpring(1, {
-          damping: 28,
-          stiffness: 420,
-          mass: 0.8,
-          overshootClamping: true,
-          energyThreshold: 0.005,
+        // Anima pageProgress continuamente para a pílula da FloatingTabBar deslizar sem teleporte.
+        pageProgress.value = withTiming(nextIndex, {
+          duration: 260,
+          easing: easeOutQuint,
+        });
+        jumpProgress.value = withTiming(1, {
+          duration: 250,
+          easing: easeOutQuint,
         });
       },
       [
@@ -386,5 +415,10 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
+  },
+  webGpuLayer: {
+    ...(Platform.OS === 'web'
+      ? ({ willChange: 'transform, opacity', backfaceVisibility: 'hidden' } as object)
+      : {}),
   },
 });

@@ -92,6 +92,7 @@ export function useFeed(client: ApiClient, initialFilter: FeedFilterKey = 'para_
         syncUnread(next);
         return next;
       });
+      await notificationsInboxStore.dismissLocal(id);
       if (!isSyntheticId(id)) {
         await api.dismiss(id).catch(() => {});
       } else if (target?.provenance?._inboxId) {
@@ -106,11 +107,34 @@ export function useFeed(client: ApiClient, initialFilter: FeedFilterKey = 'para_
 
   const handleMarkAllRead = useCallback(async () => {
     const nowIso = new Date().toISOString();
+    const ids = items.map((it) => it.id);
     setItems((prev) => prev.map((it) => ({ ...it, read_at: it.read_at || nowIso })));
     notificationsInboxStore.setUnreadCount(0);
-    await api.markAllRead().catch(() => {});
+    await notificationsInboxStore.markAllAsReadLocal(ids);
+    await Promise.all([
+      api.markAllRead().catch(() => {}),
+      appApi.inbox.markAllRead().catch(() => {}),
+    ]);
+    dataSync.notify('refresh_notifications');
     setBanner('Tudo marcado como lido.');
-  }, [api]);
+  }, [api, items]);
+
+  const handleMarkOneRead = useCallback(async (id: string) => {
+    const target = items.find((it) => it.id === id);
+    if (!target || target.read_at) return;
+    const nowIso = new Date().toISOString();
+    setItems((prev) => {
+      const next = prev.map((it) => (it.id === id ? { ...it, read_at: it.read_at || nowIso } : it));
+      syncUnread(next);
+      return next;
+    });
+    await notificationsInboxStore.markAsReadLocal(id);
+    if (!isSyntheticId(id)) {
+      await api.markRead(id).catch(() => {});
+    } else if (target.provenance?._inboxId) {
+      await appApi.inbox.markRead(String(target.provenance._inboxId)).catch(() => {});
+    }
+  }, [api, items, syncUnread]);
 
   const handleSnooze = useCallback(async (id: string, duration: '24h' | 'until_monday') => {
     if (!isSyntheticId(id)) {
@@ -267,6 +291,7 @@ export function useFeed(client: ApiClient, initialFilter: FeedFilterKey = 'para_
     handleFeedback,
     handleDismiss,
     handleMarkAllRead,
+    handleMarkOneRead,
     handleSnooze,
     handleUnsnooze,
     handlePromote,

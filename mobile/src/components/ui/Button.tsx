@@ -9,6 +9,7 @@ import {
   TouchableOpacityProps,
 } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
+import { getSoftShadow } from '../../theme/surfaces';
 
 export type ButtonVariant = 'filled' | 'elevated' | 'tonal' | 'outlined' | 'text';
 
@@ -32,7 +33,7 @@ export const Button: React.FC<ButtonProps> = ({
   style,
   ...props
 }) => {
-  const { colors, tokens } = useTheme();
+  const { colors, tokens, isDark } = useTheme();
 
   const styles = useMemo(() => {
     // Height & padding calibration by size
@@ -103,12 +104,13 @@ export const Button: React.FC<ButtonProps> = ({
         containerStyle.backgroundColor = colors.primary;
         textStyle.color = colors.onPrimary;
         indicatorColor = colors.onPrimary;
+        containerStyle = { ...containerStyle, ...getSoftShadow(isDark, 'pill') };
         break;
       case 'elevated':
         containerStyle.backgroundColor = colors.surfaceContainerLow;
         textStyle.color = colors.primary;
         indicatorColor = colors.primary;
-        containerStyle = { ...containerStyle, ...tokens.shadows.level1 };
+        containerStyle = { ...containerStyle, ...getSoftShadow(isDark, 'pill') };
         break;
       case 'tonal':
         containerStyle.backgroundColor = colors.secondaryContainer;

@@ -465,7 +465,8 @@ export async function loadEnrichedNotificationsFeed(
         ]
       : [];
 
-  return [
+  const { readIds, dismissedIds } = await notificationsInboxStore.hydrateLocalFlags();
+  const combined: FeedItem[] = [
     ...buildGmailUrgentItems(gmailHighlights.urgent, nowIso),
     ...buildBillFeedItems(payableBills || [], gmailHighlights.bills, nowIso),
     ...buildBotPendingFeedItems(bots || [], nowIso),
@@ -478,4 +479,8 @@ export async function loadEnrichedNotificationsFeed(
     ...buildBotActivityFeedItems(bots || []),
     ...buildInboxFeedItems(inbox || [], nowIso),
   ];
+
+  return combined
+    .filter((it) => !dismissedIds.has(it.id))
+    .map((it) => (it.read_at || !readIds.has(it.id) ? it : { ...it, read_at: nowIso }));
 }

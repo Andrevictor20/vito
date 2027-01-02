@@ -18,6 +18,7 @@ import { useTheme } from '../context/ThemeContext';
 import { api } from '../services/api';
 import { notificationsInboxStore } from '../features/notifications/services/notificationsInboxStore';
 import { chatPromptBus, dataSync, pagerSwipeLockBus, tabNavigationBus } from '../services/dataSync';
+import { realtimeSyncManager } from '../services/realtimeSyncManager';
 import { ChatScreenRef } from '../features/chat/screens/ChatScreen';
 import { FinanceLensScreen } from '../features/finance/screens/FinanceLensScreen';
 import { ProfileScreen } from '../features/profile/screens/ProfileScreen';
@@ -91,6 +92,23 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
   }, []);
 
   useEffect(() => {
+    notificationsInboxStore.setUserScope(user?.id);
+    if (!user?.id) {
+      realtimeSyncManager.stop();
+      return;
+    }
+    realtimeSyncManager.configure({
+      refreshNotifications: () => notificationsInboxStore.refreshUnreadCount(),
+    });
+    realtimeSyncManager.setActiveTab(activeTabRef.current);
+    realtimeSyncManager.start();
+    void refreshUnreadCount();
+    return () => {
+      realtimeSyncManager.stop();
+    };
+  }, [user?.id, refreshUnreadCount]);
+
+  useEffect(() => {
     const unsubStore = notificationsInboxStore.subscribe((count) => {
       setUnreadNotificationsCount(Math.max(0, count));
     });
@@ -100,7 +118,7 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
       debounceTimer = setTimeout(() => {
         debounceTimer = null;
         void refreshUnreadCount();
-      }, 5000);
+      }, 350);
     };
     void refreshUnreadCount();
     const unsubNotifs = dataSync.subscribe('refresh_notifications', scheduleRefresh);
@@ -122,20 +140,38 @@ export const MainTabs: React.FC<{ route?: { params?: { screen?: MainTabType } } 
     };
   }, [refreshUnreadCount]);
 
+  const sideEffectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const fireTabSideEffects = useCallback(
     (tab: MainTabType) => {
-      if (tab === 'calendar' || tab === 'tasks') {
-        home.loadData(true);
-      } else if (tab === 'finance') {
-        dataSync.notify('refresh_finance');
-      } else if (tab === 'triggers') {
-        dataSync.notify('refresh_triggers');
-      } else if (tab === 'booking') {
-        dataSync.notify('refresh_bookings');
+      realtimeSyncManager.setActiveTab(tab);
+      if (sideEffectTimerRef.current) {
+        clearTimeout(sideEffectTimerRef.current);
       }
+      // Adia o fetch silencioso para após a curva principal da animação (zero jank na troca).
+      sideEffectTimerRef.current = setTimeout(() => {
+        sideEffectTimerRef.current = null;
+        if (tab === 'calendar' || tab === 'tasks') {
+          home.loadData(true);
+        } else if (tab === 'finance') {
+          dataSync.notify('refresh_finance');
+        } else if (tab === 'triggers') {
+          dataSync.notify('refresh_triggers');
+        } else if (tab === 'booking') {
+          dataSync.notify('refresh_bookings');
+        }
+      }, 220);
     },
     [home]
   );
+
+  useEffect(() => {
+    return () => {
+      if (sideEffectTimerRef.current) {
+        clearTimeout(sideEffectTimerRef.current);
+      }
+    };
+  }, []);
 
   const transitionActiveTab = useCallback(
     (nextDockTab: DockTabType, recordHistory: boolean) => {

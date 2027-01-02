@@ -46,6 +46,15 @@ export interface PlanVisualPalette {
   surfaceContainerHigh?: string;
 }
 
+export function isFinancePlanItem(it: PlansItem & { category?: string; source?: string }): boolean {
+  const cat = (it.category || '').toLowerCase();
+  if (it.source === 'vito_finance' || cat.includes('finan')) return true;
+  const text = `${it.title || ''} ${it.subtitle || ''}`.toLowerCase();
+  return /\b(assinatura|boleto|fatura|conta fixa|conta|vencimento|fechamento|mensalidade|aluguel|pagar|pagamento|parcela|valor previsto|cart[aã]o|pix)\b|r\$\s*\d/.test(
+    text
+  );
+}
+
 export function getPlanItemVisual(
   it: PlansItem,
   colors: PlanVisualPalette
@@ -62,10 +71,10 @@ export function getPlanItemVisual(
       ? { accent: colors.red, tileBg: colors.redBg ?? fallbackBg, tag: 'Atrasada' }
       : { accent: colors.acc, tileBg: colors.greenBg ?? fallbackBg, tag: 'Tarefa' };
   }
-  const tl = it.title.toLowerCase();
-  if (/\b(boleto|fatura|conta|pagar|pagamento)\b/.test(tl)) {
-    return { accent: colors.fin, tileBg: colors.finBg ?? fallbackBg, tag: 'Boleto' };
+  if (isFinancePlanItem(it)) {
+    return { accent: colors.fin, tileBg: colors.finBg ?? fallbackBg, tag: 'Finanças' };
   }
+  const tl = it.title.toLowerCase();
   if (tl.includes('aula') || tl.includes('estudo') || tl.includes('inglês') || tl.includes('ingles') || tl.includes('curso')) {
     return { accent: colors.purple, tileBg: colors.purpleBg ?? fallbackBg, tag: 'Estudo' };
   }

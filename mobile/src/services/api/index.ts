@@ -91,6 +91,8 @@ export class ApiService extends ApiClient {
   revokeSession(sessionId: string): Promise<{ status: string }> { return this.authApi.revokeSession(sessionId); }
   revokeOtherSessions(): Promise<{ status: string }> { return this.authApi.revokeOtherSessions(); }
   logoutSession(): Promise<{ status: string }> { return this.authApi.logoutSession(); }
+  uploadAvatar(uri: string): Promise<{ avatar_url: string }> { return this.authApi.uploadAvatar(uri); }
+  deleteAvatar(): Promise<void> { return this.authApi.deleteAvatar(); }
 
   // Calendar
   getEvents(): Promise<Event[]> { return this.calendarApi.getEvents(); }

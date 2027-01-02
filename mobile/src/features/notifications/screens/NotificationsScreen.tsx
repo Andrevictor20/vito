@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -24,6 +24,11 @@ import type {
   InboxNotificationAction,
 } from '../services/notificationsApi';
 import { VitoMascot } from '../../../components/common/VitoMascot';
+import {
+  AnimatedListItem,
+  AnimatedPillTabs,
+  AnimatedToast,
+} from '../../../theme/microInteractions';
 import { NotificationItemCard } from '../components/NotificationItemCard';
 import {
   countUnreadNotifications,
@@ -43,7 +48,9 @@ export const NotificationsScreen: React.FC<{ onBack?: () => void }> = ({ onBack 
   const [refreshing, setRefreshing] = useState(false);
   const [filter, setFilter] = useState<NotificationFilter>('all');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [markingAll, setMarkingAll] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
+  const mutationInFlightRef = useRef(false);
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -51,10 +58,16 @@ export const NotificationsScreen: React.FC<{ onBack?: () => void }> = ({ onBack 
   };
 
   const loadData = useCallback(async (silent = false) => {
+    if (silent && mutationInFlightRef.current) {
+      setRefreshing(false);
+      return;
+    }
     if (!silent) setLoading(true);
     try {
       const merged = await notificationsInboxStore.loadMergedNotifications();
-      setItems(merged);
+      if (!mutationInFlightRef.current) {
+        setItems(merged);
+      }
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -62,7 +75,11 @@ export const NotificationsScreen: React.FC<{ onBack?: () => void }> = ({ onBack 
   }, []);
 
   useEffect(() => {
-    loadData();
+    void loadData();
+    const unsub = dataSync.subscribe('refresh_notifications', () => {
+      void loadData(true);
+    });
+    return unsub;
   }, [loadData]);
 
   const unreadCount = useMemo(() => countUnreadNotifications(items), [items]);
@@ -90,18 +107,65 @@ export const NotificationsScreen: React.FC<{ onBack?: () => void }> = ({ onBack 
   };
 
   const handleMarkAllRead = async () => {
+    if (markingAll || unreadCount === 0) return;
     hapticFeedback.selection();
     const prevItems = items;
+    const unreadIds = items.filter((x) => x.is_unread).map((x) => x.id);
+    mutationInFlightRef.current = true;
+    setMarkingAll(true);
     setItems((prev) => prev.map((x) => ({ ...x, is_unread: false })));
     notificationsInboxStore.setUnreadCount(0);
+    await notificationsInboxStore.markAllAsReadLocal(unreadIds);
     try {
       await api.inbox.markAllRead();
-      dataSync.notify('refresh_notifications');
-      showToast('Alertas marcados como lidos');
+      showToast('Todas marcadas como lidas');
     } catch {
       setItems(prevItems);
       notificationsInboxStore.setUnreadCount(countUnreadNotifications(prevItems));
       Alert.alert('Erro', 'Não foi possível marcar as notificações como lidas.');
+    } finally {
+      mutationInFlightRef.current = false;
+      setMarkingAll(false);
+      dataSync.notify('refresh_notifications');
+    }
+  };
+
+  const handleMarkOneRead = async (item: InboxNotification) => {
+    if (!item.is_unread) return;
+    hapticFeedback.selection();
+    mutationInFlightRef.current = true;
+    setItems((prev) => {
+      const next = prev.map((x) => (x.id === item.id ? { ...x, is_unread: false } : x));
+      notificationsInboxStore.setUnreadCount(countUnreadNotifications(next));
+      return next;
+    });
+    await notificationsInboxStore.markAsReadLocal(item.id);
+    try {
+      await api.inbox.markRead(item.id);
+      showToast('Marcada como lida');
+    } catch {
+      // Mantém estado local em caso de item sintético/offline
+    } finally {
+      mutationInFlightRef.current = false;
+    }
+  };
+
+  const handleDismissOne = async (item: InboxNotification) => {
+    hapticFeedback.light();
+    mutationInFlightRef.current = true;
+    setItems((prev) => {
+      const next = prev.filter((x) => x.id !== item.id);
+      notificationsInboxStore.setUnreadCount(countUnreadNotifications(next));
+      return next;
+    });
+    await notificationsInboxStore.dismissLocal(item.id);
+    try {
+      await api.inbox.dismiss(item.id);
+      showToast('Notificação dispensada');
+    } catch {
+      // Mantém remoção local em caso de item sintético/offline
+    } finally {
+      mutationInFlightRef.current = false;
     }
   };
 
@@ -225,73 +289,68 @@ export const NotificationsScreen: React.FC<{ onBack?: () => void }> = ({ onBack 
   };
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
-      <View style={styles.sbar}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.canvas }]}>
+      <View style={[styles.sbar, { borderBottomColor: colors.hairline }]}>
         <TouchableOpacity
-          style={styles.rb}
+          style={[styles.rb, { backgroundColor: colors.surfaceElevated }]}
           onPress={handleBack}
           accessibilityLabel="Voltar"
         >
-          <ProtoUiIcon name="arrow-back" size={20} color={colors.ink} />
+          <ProtoUiIcon name="arrow-back" size={19} color={colors.ink} />
         </TouchableOpacity>
         <View style={styles.ttl}>
           <Text style={[styles.h1, { color: colors.ink }]}>Notificações</Text>
           <Text style={[styles.sub, { color: colors.muted }]}>
             {unreadCount
-              ? `${unreadCount} ${unreadCount === 1 ? 'pendência' : 'pendências'}`
+              ? `${unreadCount} ${unreadCount === 1 ? 'não lida' : 'não lidas'}`
               : 'Tudo em dia'}
           </Text>
         </View>
         {items.length > 0 && (
           <TouchableOpacity
-            style={[styles.clearBtn, { borderColor: colors.hairline }]}
+            style={[
+              styles.clearBtn,
+              {
+                backgroundColor: unreadCount > 0 ? colors.ink : colors.surfaceElevated,
+                opacity: markingAll ? 0.65 : 1,
+              },
+            ]}
             onPress={handleMarkAllRead}
+            disabled={markingAll || unreadCount === 0}
             accessibilityLabel="Marcar todas como lidas"
           >
-            <Text style={[styles.clearBtnText, { color: colors.ink }]}>Marcar lidas</Text>
+            <ProtoUiIcon
+              name="done-all"
+              size={14}
+              color={unreadCount > 0 ? colors.bg : colors.muted}
+            />
+            <Text
+              style={[
+                styles.clearBtnText,
+                { color: unreadCount > 0 ? colors.bg : colors.muted },
+              ]}
+            >
+              {unreadCount > 0 ? 'Marcar lidas' : 'Lidas'}
+            </Text>
           </TouchableOpacity>
         )}
       </View>
 
-      <View style={styles.chipsWrap}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
-          {[
+      <View style={[styles.chipsWrap, getCenteredContentStyle(layout)]}>
+        <AnimatedPillTabs
+          options={[
             { id: 'all' as NotificationFilter, label: 'Tudo', count: items.length },
-            { id: 'aprovar' as NotificationFilter, label: 'Aprovações', count: approveCount },
+            { id: 'aprovar' as NotificationFilter, label: 'Aprovar', count: approveCount },
             { id: 'alerta' as NotificationFilter, label: 'Alertas', count: alertCount },
             { id: 'info' as NotificationFilter, label: 'Avisos', count: infoCount },
-          ].map((c) => {
-            const active = filter === c.id;
-            return (
-              <TouchableOpacity
-                key={c.id}
-                style={[
-                  styles.chip,
-                  {
-                    backgroundColor: active ? colors.ink : 'transparent',
-                    borderColor: active ? colors.ink : colors.hairline,
-                  },
-                ]}
-                onPress={() => {
-                  hapticFeedback.selection();
-                  setFilter(c.id);
-                }}
-              >
-                <Text style={[styles.chipText, { color: active ? colors.bg : colors.ink }]}>
-                  {c.label}
-                </Text>
-                <Text
-                  style={[
-                    styles.chipCount,
-                    { color: active ? colors.bg : colors.muted },
-                  ]}
-                >
-                  {c.count}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+          ]}
+          activeId={filter}
+          onSelect={setFilter}
+          containerColor={colors.surf}
+          activeColor={colors.surfaceElevated}
+          activeTextColor={colors.ink}
+          inactiveTextColor={colors.muted}
+        />
       </View>
 
       <ScrollView
@@ -323,24 +382,28 @@ export const NotificationsScreen: React.FC<{ onBack?: () => void }> = ({ onBack 
               <Text style={[styles.groupHeader, { color: colors.muted }]}>
                 {g.group}
               </Text>
-              {g.items.map((item) => (
-                <NotificationItemCard
-                  key={item.id}
-                  item={item}
-                  busy={busyId === item.id}
-                  onAction={handleAction}
-                />
+              {g.items.map((item, idx) => (
+                <AnimatedListItem key={item.id} index={idx}>
+                  <NotificationItemCard
+                    item={item}
+                    busy={busyId === item.id}
+                    onAction={handleAction}
+                    onMarkRead={handleMarkOneRead}
+                    onDismiss={handleDismissOne}
+                  />
+                </AnimatedListItem>
               ))}
             </View>
           ))
         )}
       </ScrollView>
 
-      {!!toastMsg && (
-        <View style={[styles.toast, { backgroundColor: colors.ink }]}>
-          <Text style={[styles.toastText, { color: colors.bg }]}>{toastMsg}</Text>
-        </View>
-      )}
+      <AnimatedToast
+        message={toastMsg}
+        backgroundColor={colors.ink}
+        textColor={colors.bg}
+        bottomOffset={28}
+      />
     </SafeAreaView>
   );
 };
@@ -352,54 +415,43 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   rb: {
-    width: 36,
-    height: 36,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
   },
   ttl: { flex: 1 },
   h1: {
-    fontSize: 24,
-    fontWeight: '600',
-    letterSpacing: -0.5,
+    fontSize: 22,
+    letterSpacing: -0.4,
     fontFamily: tokens.typography.family.semibold,
   },
-  sub: { fontFamily: 'Inter_400Regular', fontSize: 13, marginTop: 1 },
+  sub: { fontFamily: 'Outfit_400Regular', fontSize: 12.5, marginTop: 1 },
   clearBtn: {
-    height: 32,
+    height: 34,
     paddingHorizontal: 12,
     borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  clearBtnText: { fontFamily: 'Inter_600SemiBold', fontSize: 12.5, fontWeight: '600' },
-  chipsWrap: { marginTop: 10, marginBottom: 4 },
-  chipsRow: { paddingHorizontal: 16, gap: 8 },
-  chip: {
-    height: 34,
-    paddingHorizontal: 14,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'center',
+    gap: 5,
   },
-  chipText: { fontFamily: 'Inter_600SemiBold', fontSize: 13, fontWeight: '600' },
-  chipCount: { fontFamily: 'Inter_400Regular', fontSize: 12, fontVariant: ['tabular-nums'] },
+  clearBtnText: { fontFamily: 'Outfit_600SemiBold', fontSize: 12.5 },
+  chipsWrap: { paddingHorizontal: 16, marginTop: 12, marginBottom: 4 },
   scrollContent: { padding: 16, paddingBottom: 80 },
-  groupBlock: { marginTop: 12 },
+  groupBlock: { marginTop: 8, marginBottom: 6 },
   groupHeader: {
-    fontFamily: 'Inter_600SemiBold', fontSize: 12,
-    fontWeight: '600',
+    fontFamily: 'Outfit_600SemiBold',
+    fontSize: 11.5,
     textTransform: 'uppercase',
-    letterSpacing: 0.6,
+    letterSpacing: 0.7,
     marginBottom: 8,
-    marginLeft: 4,
+    marginLeft: 6,
   },
   emptyWrap: {
     alignItems: 'center',
@@ -408,15 +460,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     gap: 10,
   },
-  emptyTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 18, fontWeight: '600', marginTop: 6 },
-  emptySub: { fontFamily: 'Inter_400Regular', fontSize: 13.5, textAlign: 'center', lineHeight: 20, maxWidth: 260 },
-  toast: {
-    position: 'absolute',
-    bottom: 24,
-    alignSelf: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 999,
-  },
-  toastText: { fontFamily: 'Inter_600SemiBold', fontSize: 13, fontWeight: '600' },
+  emptyTitle: { fontFamily: 'Outfit_600SemiBold', fontSize: 18, marginTop: 6 },
+  emptySub: { fontFamily: 'Outfit_400Regular', fontSize: 13.5, textAlign: 'center', lineHeight: 20, maxWidth: 260 },
 });

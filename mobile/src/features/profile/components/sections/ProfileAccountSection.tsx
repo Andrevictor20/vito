@@ -2,7 +2,8 @@ import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../../context/ThemeContext';
-import { StaggerItem } from '../../../../theme/vitoMotion';
+import { PressableScale, StaggerItem } from '../../../../theme/vitoMotion';
+import { getSoftShadow } from '../../../../theme/surfaces';
 import { navigateToStore } from '../../../../navigation/screensNav';
 import { profileStyles as styles } from '../../screens/ProfileScreen.styles';
 
@@ -17,7 +18,7 @@ export const ProfileAccountSection: React.FC<ProfileAccountSectionProps> = ({
   onLogout,
   onOpenLogoutSheet,
 }) => {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const items = [
     { page: 'priv' as const, icon: 'verified-user' as const, title: 'Privacidade e dados', sub: 'O que o Vito guarda e por quanto tempo' },
     { page: 'notif' as const, icon: 'notifications-none' as const, title: 'Notificações', sub: 'Resumo diário e avisos do Vito' },
@@ -29,14 +30,19 @@ export const ProfileAccountSection: React.FC<ProfileAccountSectionProps> = ({
     <>
       <StaggerItem index={3}>
         <Text style={[styles.lbl, { color: colors.muted }]}>Privacidade e ajuda</Text>
-        <View style={styles.lst}>
+        <View
+          style={[
+            styles.lst,
+            getSoftShadow(isDark, 'card'),
+            { backgroundColor: colors.surfaceContainerLow, borderColor: colors.hairline },
+          ]}
+        >
           {items.map((item, idx) => (
             <React.Fragment key={item.page}>
               {idx > 0 && <View style={[styles.divider, { backgroundColor: colors.hairline }]} />}
-              <TouchableOpacity
+              <PressableScale
                 style={styles.li}
                 onPress={() => navigateToStore(item.page)}
-                activeOpacity={0.7}
                 accessibilityRole="button"
                 accessibilityLabel={item.title}
               >
@@ -48,7 +54,7 @@ export const ProfileAccountSection: React.FC<ProfileAccountSectionProps> = ({
                   <Text style={[styles.liMeta, { color: colors.muted }]}>{item.sub}</Text>
                 </View>
                 <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
-              </TouchableOpacity>
+              </PressableScale>
             </React.Fragment>
           ))}
         </View>

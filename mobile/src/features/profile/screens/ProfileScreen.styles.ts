@@ -47,6 +47,10 @@ export const profileStyles = StyleSheet.create({
   },
   lst: {
     backgroundColor: 'transparent',
+    borderRadius: 20,
+    paddingHorizontal: 14,
+    paddingVertical: 2,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   li: {
     flexDirection: 'row',

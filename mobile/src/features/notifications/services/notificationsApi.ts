@@ -99,10 +99,22 @@ export class NotificationsApi {
     );
   }
 
-  async markAllRead(): Promise<{ status: string }> {
-    return this.client.request<{ status: string }>('/api/v1/notifications/read-all', {
-      method: 'POST',
-    });
+  async markAllRead(): Promise<{ status: string; updated?: number; unread_count?: number }> {
+    return this.client.request<{ status: string; updated?: number; unread_count?: number }>(
+      '/api/v1/notifications/read-all',
+      {
+        method: 'POST',
+        body: JSON.stringify({}),
+      }
+    );
+  }
+
+  async markRead(id: string): Promise<{ status: string; navigate_to?: string }> {
+    return this.performAction(id, 'mark_read');
+  }
+
+  async dismiss(id: string): Promise<{ status: string; navigate_to?: string }> {
+    return this.performAction(id, 'dismiss');
   }
 
   async getPreferences(): Promise<NotificationCategoryPreferences> {

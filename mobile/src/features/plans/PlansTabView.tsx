@@ -10,10 +10,12 @@ import {
 } from 'react-native';
 import { ProtoUiIcon } from '../../icons/ProtoUiIcons';
 import { Header, HeaderRoundButton } from '../../components/common/Header';
+import { SkeletonBlock } from '../../components/common/SkeletonBlock';
 import { VitoFabMenu, VitoSelectionToolbar } from '../../components/ui';
 import { useTheme } from '../../context/ThemeContext';
 import { tabNavigationBus } from '../../services/dataSync';
 import { hapticFeedback } from '../../theme/motion';
+import { StaggerItem, SubTabTransition } from '../../theme/vitoMotion';
 import { getCenteredContentStyle, useResponsiveLayout } from '../../utils/device/responsiveLayout';
 import { useHomeDataContext } from '../../navigation/HomeDataProvider';
 import { AgendaWeekStrip } from '../calendar/components/AgendaWeekStrip';
@@ -21,7 +23,7 @@ import { FullMonthCalendarView } from '../calendar/components/FullMonthCalendarV
 import { PlanItemDetailSheet } from '../calendar/components/PlanItemDetailSheet';
 import { CollaborationsModal } from '../collaborations/components/CollaborationsModal';
 import { PlanItemFormSheet } from './PlanItemFormSheet';
-import { formatFullDateSubtitle } from './plansHelpers';
+import { formatFullDateSubtitle, isFinancePlanItem } from './plansHelpers';
 import { SharedPlansSection } from './SharedPlansSection';
 import { usePlansTab } from './usePlansTab';
 import {
@@ -136,19 +138,24 @@ export const PlansTabView: React.FC = () => {
         />
 
         {p.loading && !p.overview ? (
-          <View style={styles.loadingCard}>
-            <ActivityIndicator size="small" color={colors.ink} />
+          <View style={{ gap: 12, marginTop: 14 }}>
+            <SkeletonBlock height={72} borderRadius={18} />
+            <SkeletonBlock height={72} borderRadius={18} />
+            <SkeletonBlock height={56} borderRadius={18} />
           </View>
         ) : (
-          <>
+          <SubTabTransition tabKey={p.selectedDateObj.toDateString()}>
             {p.staleTop && (
-              <StaleTaskCard
-                task={p.staleTop}
-                onAction={(task, action) => void p.handleTaskAction(task, action)}
-              />
+              <StaggerItem index={0}>
+                <StaleTaskCard
+                  task={p.staleTop}
+                  onAction={(task, action) => void p.handleTaskAction(task, action)}
+                />
+              </StaggerItem>
             )}
 
-            <View style={styles.sectionHeaderRow}>
+            <StaggerItem index={0}>
+              <View style={styles.sectionHeaderRow}>
               <Text style={[styles.sectionTitle, { color: colors.ink, marginTop: 0, marginBottom: 0 }]}>
                 {dayTitle}
               </Text>
@@ -177,11 +184,30 @@ export const PlansTabView: React.FC = () => {
                 counts={p.categoryCounts}
               />
             )}
+            </StaggerItem>
 
             {p.todayItems.length === 0 ? (
               <PlansEmptyDayCard onCreate={() => p.openCreateForm('task')} />
             ) : (
               <>
+                {p.categoryFilter === 'finance' &&
+                  p.todayItems
+                    .filter((it) => isFinancePlanItem(it))
+                    .map((it, idx, arr) => (
+                      <StaggerItem key={it.id} index={Math.min(idx + 1, 5)}>
+                        <TodayItemCard
+                          item={it}
+                          onSelect={p.setSelectedItem}
+                          onComplete={(item) => void p.handleTaskAction(item, 'complete')}
+                          onDefer={(item) => void p.rescheduleTomorrow(item)}
+                          selectionMode={p.selectionMode}
+                          selected={p.selectedIds.has(it.id)}
+                          onToggleSelect={p.toggleSelectId}
+                          showDivider={idx < arr.length - 1}
+                        />
+                      </StaggerItem>
+                    ))}
+
                 {(p.categoryFilter === 'all' || p.categoryFilter === 'event') &&
                   p.groupedToday.holidays.map((it, idx) => (
                     <TodayItemCard
@@ -195,6 +221,24 @@ export const PlansTabView: React.FC = () => {
                       showDivider={idx < p.groupedToday.holidays.length - 1 || p.groupedToday.events.length > 0}
                     />
                   ))}
+
+                {p.categoryFilter === 'finance' &&
+                  p.todayItems
+                    .filter((it) => isFinancePlanItem(it))
+                    .map((it, idx, arr) => (
+                      <StaggerItem key={it.id} index={Math.min(idx + 1, 5)}>
+                        <TodayItemCard
+                          item={it}
+                          onSelect={p.setSelectedItem}
+                          onComplete={(item) => void p.handleTaskAction(item, 'complete')}
+                          onDefer={(item) => void p.rescheduleTomorrow(item)}
+                          selectionMode={p.selectionMode}
+                          selected={p.selectedIds.has(it.id)}
+                          onToggleSelect={p.toggleSelectId}
+                          showDivider={idx < arr.length - 1}
+                        />
+                      </StaggerItem>
+                    ))}
 
                 {(p.categoryFilter === 'all' || p.categoryFilter === 'event') &&
                   p.groupedToday.events.length > 0 && (
@@ -281,36 +325,42 @@ export const PlansTabView: React.FC = () => {
               </>
             )}
 
-            <Text style={[styles.sectionTitle, { color: colors.ink, marginTop: 26 }]}>Em seguida</Text>
-            {p.upNextItems.length === 0 ? (
-              <Text style={[styles.mutedText, { color: colors.muted, paddingVertical: 8 }]}>
-                Nada agendado para os próximos dias.
-              </Text>
-            ) : (
-              p.upNextItems.map((it, idx) => (
-                <UpNextItemCard
-                  key={it.id}
-                  item={it}
-                  onSelect={p.setSelectedItem}
-                  showDivider={idx < p.upNextItems.length - 1}
-                />
-              ))
-            )}
+            <StaggerItem index={2}>
+              <Text style={[styles.sectionTitle, { color: colors.ink, marginTop: 26 }]}>Em seguida</Text>
+              {p.upNextItems.length === 0 ? (
+                <Text style={[styles.mutedText, { color: colors.muted, paddingVertical: 8 }]}>
+                  Nada agendado para os próximos dias.
+                </Text>
+              ) : (
+                p.upNextItems.map((it, idx) => (
+                  <UpNextItemCard
+                    key={it.id}
+                    item={it}
+                    onSelect={p.setSelectedItem}
+                    showDivider={idx < p.upNextItems.length - 1}
+                  />
+                ))
+              )}
+            </StaggerItem>
 
-            <SharedPlansSection
-              spaces={p.spaces}
-              negotiations={p.negotiations}
-              onOpenCollaborations={p.openCollaborations}
-            />
+            <StaggerItem index={3}>
+              <SharedPlansSection
+                spaces={p.spaces}
+                negotiations={p.negotiations}
+                onOpenCollaborations={p.openCollaborations}
+              />
+            </StaggerItem>
 
-            <BacklogAccordion
-              items={p.backlogItems}
-              open={p.backlogOpen}
-              onToggleOpen={() => p.setBacklogOpen((prev) => !prev)}
-              onSelect={p.setSelectedItem}
-              onToggleDone={(item) => void p.toggleTodoDone(item)}
-            />
-          </>
+            <StaggerItem index={4}>
+              <BacklogAccordion
+                items={p.backlogItems}
+                open={p.backlogOpen}
+                onToggleOpen={() => p.setBacklogOpen((prev) => !prev)}
+                onSelect={p.setSelectedItem}
+                onToggleDone={(item) => void p.toggleTodoDone(item)}
+              />
+            </StaggerItem>
+          </SubTabTransition>
         )}
       </ScrollView>
 

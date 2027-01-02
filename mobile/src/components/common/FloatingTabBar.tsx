@@ -25,11 +25,13 @@ import { MascotVectorRig } from '../mascot/MascotVectorRig';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import { api } from '../../services/api';
 import {
   loadProfileAvatarOverride,
   resolveEffectiveAvatarUrl,
 } from '../../features/profile/services/profileAvatarStorage';
 import { MOTION_CURVES, MOTION_DURATIONS, PRESS_SCALE, hapticFeedback } from '../../theme/motion';
+import { getSoftShadow } from '../../theme/surfaces';
 import { useReduceMotion } from '../../theme/vitoMotion';
 import { useResponsiveLayout } from '../../utils/device/responsiveLayout';
 import type { MainTabType } from '../../utils/navigation/pagerNavigation';
@@ -246,11 +248,16 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
   const userWithAvatar = user as (typeof user & { avatar_url?: string | null; picture?: string | null }) | null;
   const googleAvatar = userWithAvatar?.avatar_url ?? userWithAvatar?.picture ?? null;
   const syncAvatar = useCallback(async () => {
-    const override = await loadProfileAvatarOverride();
-    const resolved = resolveEffectiveAvatarUrl(googleAvatar, override.customUri, override.hideGoogle);
+    const override = await loadProfileAvatarOverride(user?.id);
+    const resolved = resolveEffectiveAvatarUrl(
+      googleAvatar,
+      override.customUri,
+      override.hideGoogle,
+      api.getBaseUrl()
+    );
     setAvatarError(false);
     setAvatarUrl(resolved);
-  }, [googleAvatar]);
+  }, [googleAvatar, user?.id]);
 
   useEffect(() => {
     void syncAvatar();
@@ -369,6 +376,7 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
           accessibilityRole="tablist"
           style={[
             styles.dockPill,
+            getSoftShadow(isDark, 'floating'),
             {
               height: dockH,
               backgroundColor: colors.glassTintDock ?? (isDark ? 'rgba(28, 28, 30, 0.94)' : 'rgba(244, 244, 245, 0.94)'),
@@ -380,6 +388,7 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
             pointerEvents="none"
             style={[
               styles.slidingIndicator,
+              getSoftShadow(isDark, 'pill'),
               {
                 height: tabH,
                 backgroundColor: colors.ink,
@@ -425,6 +434,7 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
           <Animated.View
             style={[
               styles.chatFab,
+              getSoftShadow(isDark, 'floating'),
               {
                 height: dockH,
                 backgroundColor: colors.primary,

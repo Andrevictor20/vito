@@ -11,6 +11,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { ProtoUiIcon } from '../../icons/ProtoUiIcons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import { api } from '../../services/api';
 import {
   clearCustomAvatar,
   loadProfileAvatarOverride,
@@ -64,7 +65,7 @@ export const MascotStudioModal: React.FC<MascotStudioModalProps> = ({
   onSaveSkin,
 }) => {
   const { colors, themeMode, setThemeMode } = useTheme();
-  const { user } = useAuth();
+  const { user, updateUserAvatar } = useAuth();
   const [skin, setSkin] = useState<MascotSkin>(initialSkin ?? DEFAULT_MASCOT_SKIN);
   const [activePose, setActivePose] = useState<CanonicalMascotPose>('idle');
   const [darkStage, setDarkStage] = useState(false);
@@ -77,10 +78,17 @@ export const MascotStudioModal: React.FC<MascotStudioModalProps> = ({
   const googleAvatar = userWithAvatar?.avatar_url ?? userWithAvatar?.picture ?? null;
 
   const refreshAvatar = useCallback(async () => {
-    const override = await loadProfileAvatarOverride();
+    const override = await loadProfileAvatarOverride(user?.id);
     setHasCustomAvatar(Boolean(override.customUri));
-    setAvatarUrl(resolveEffectiveAvatarUrl(googleAvatar, override.customUri, override.hideGoogle));
-  }, [googleAvatar]);
+    setAvatarUrl(
+      resolveEffectiveAvatarUrl(
+        googleAvatar,
+        override.customUri,
+        override.hideGoogle,
+        api.getBaseUrl()
+      )
+    );
+  }, [googleAvatar, user?.id]);
 
   useEffect(() => {
     if (!visible) return;
@@ -128,14 +136,23 @@ export const MascotStudioModal: React.FC<MascotStudioModalProps> = ({
     });
     if (result.canceled || !result.assets?.[0]?.uri) return;
     const uri = result.assets[0].uri;
-    await saveCustomAvatar(uri);
     setAvatarUrl(uri);
     setHasCustomAvatar(true);
-    DeviceEventEmitter.emit('vito:avatar-updated');
+    try {
+      const uploaded = await api.uploadAvatar(uri);
+      await saveCustomAvatar(user?.id, uploaded.avatar_url);
+      await updateUserAvatar(uploaded.avatar_url);
+      setAvatarUrl(resolveEffectiveAvatarUrl(googleAvatar, uploaded.avatar_url, false, api.getBaseUrl()));
+    } catch {
+      await saveCustomAvatar(user?.id, uri);
+      DeviceEventEmitter.emit('vito:avatar-updated');
+    }
   };
 
   const handleRemovePhoto = async () => {
-    await clearCustomAvatar();
+    await api.deleteAvatar().catch(() => {});
+    await clearCustomAvatar(user?.id);
+    await updateUserAvatar(null);
     setAvatarUrl(null);
     setHasCustomAvatar(false);
     DeviceEventEmitter.emit('vito:avatar-updated');

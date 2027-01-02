@@ -160,17 +160,31 @@ const MainNavigator: React.FC = () => {
   );
 };
 
-import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold } from '@expo-google-fonts/inter';
+import {
+  useFonts,
+  Outfit_400Regular,
+  Outfit_500Medium,
+  Outfit_600SemiBold,
+  Outfit_700Bold,
+  Outfit_800ExtraBold,
+} from '@expo-google-fonts/outfit';
 import { GeistMono_400Regular, GeistMono_500Medium, GeistMono_600SemiBold, GeistMono_700Bold } from '@expo-google-fonts/geist-mono';
 
 export const AppRoot: React.FC = () => {
   const [fontsLoaded, fontError] = useFonts({
-    Inter: Inter_400Regular,
-    Inter_400Regular,
-    Inter_500Medium,
-    Inter_600SemiBold,
-    Inter_700Bold,
-    Inter_800ExtraBold,
+    Outfit: Outfit_400Regular,
+    Outfit_400Regular,
+    Outfit_500Medium,
+    Outfit_600SemiBold,
+    Outfit_700Bold,
+    Outfit_800ExtraBold,
+    // Aliases legados para garantir que todo componente que ainda referencia Inter renderize em Outfit
+    Inter: Outfit_400Regular,
+    Inter_400Regular: Outfit_400Regular,
+    Inter_500Medium: Outfit_500Medium,
+    Inter_600SemiBold: Outfit_600SemiBold,
+    Inter_700Bold: Outfit_700Bold,
+    Inter_800ExtraBold: Outfit_800ExtraBold,
     'Geist Mono': GeistMono_400Regular,
     GeistMono_400Regular,
     GeistMono_500Medium,
@@ -186,7 +200,18 @@ export const AppRoot: React.FC = () => {
         styleEl.id = 'vito-web-motion-css';
         styleEl.textContent = `
           * { -webkit-tap-highlight-color: transparent; }
-          html, body { overscroll-behavior-y: contain; }
+          html, body {
+            overscroll-behavior-y: contain;
+            font-family: 'Outfit', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+          }
+          [role="button"], button, [role="tab"] {
+            transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease, background-color 160ms ease;
+          }
+          [role="button"]:active, button:active, [role="tab"]:active {
+            transform: scale(0.975);
+          }
           ::view-transition-old(root), ::view-transition-new(root) {
             animation: none;
             mix-blend-mode: normal;

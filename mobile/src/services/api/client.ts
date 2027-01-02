@@ -62,12 +62,17 @@ function isJwtLikeToken(token: string): boolean {
   return token.split('.').length === 3;
 }
 
+const GET_CACHE_TTL_MS = 12_000;
+const GET_STALE_FALLBACK_MS = 300_000;
+
 export class ApiClient {
   protected baseUrl: string = DEFAULT_SERVER_URL;
   protected token: string | null = null;
   protected refreshToken: string | null = null;
   protected sessionId: string | null = null;
   private refreshPromise: Promise<string | null> | null = null;
+  private getCache = new Map<string, { data: unknown; expiresAt: number; staleUntil: number }>();
+  private inFlightGets = new Map<string, Promise<unknown>>();
 
   async init() {
     const hasManualOverride = await AsyncStorage.getItem(SERVER_MANUAL_OVERRIDE_KEY);
@@ -137,6 +142,8 @@ export class ApiClient {
       await secureStorage.setItem(TOKEN_KEY, token);
     } else {
       await secureStorage.removeItem(TOKEN_KEY);
+      this.getCache.clear();
+      this.inFlightGets.clear();
     }
     this.syncNativeVoiceCredentials();
   }
@@ -251,6 +258,28 @@ export class ApiClient {
       endpoint.includes('/auth/login') ||
       endpoint.includes('/auth/register') ||
       endpoint.includes('/auth/refresh');
+    const method = (options.method || 'GET').toUpperCase();
+
+    if (method !== 'GET' && !isAuthFlow) {
+      this.getCache.clear();
+    }
+
+    const canUseCache =
+      method === 'GET' && !isAuthFlow && !options._isRetry && options.cache !== 'no-store';
+    const cacheKey = canUseCache
+      ? `${this.baseUrl}|${this.token?.slice(-12) || 'anon'}|${endpoint}`
+      : '';
+
+    if (canUseCache) {
+      const cached = this.getCache.get(cacheKey);
+      if (cached && Date.now() < cached.expiresAt) {
+        return cached.data as T;
+      }
+      const pending = this.inFlightGets.get(cacheKey);
+      if (pending) {
+        return pending as Promise<T>;
+      }
+    }
 
     // Se o token de acesso não estiver carregado em memória, recupera do storage seguro antes da requisição
     if (!isAuthFlow && !this.token) {
@@ -308,63 +337,87 @@ export class ApiClient {
       }
     }
 
-    try {
-      const res = await fetch(`${this.baseUrl}${endpoint}`, {
-        ...options,
-        headers,
-        signal: controller.signal,
-      });
+    const execPromise = (async (): Promise<T> => {
+      try {
+        const res = await fetch(`${this.baseUrl}${endpoint}`, {
+          ...options,
+          headers,
+          signal: controller.signal,
+        });
 
-      if (res.status === 401 && !options._isRetry && !isAuthFlow) {
-        if (!this.refreshToken) {
-          const storedRefresh = await secureStorage.getItem(REFRESH_TOKEN_KEY);
-          if (storedRefresh) {
-            this.refreshToken = storedRefresh;
+        if (res.status === 401 && !options._isRetry && !isAuthFlow) {
+          if (!this.refreshToken) {
+            const storedRefresh = await secureStorage.getItem(REFRESH_TOKEN_KEY);
+            if (storedRefresh) {
+              this.refreshToken = storedRefresh;
+            }
+          }
+          if (this.refreshToken) {
+            const refreshedToken = await this.performTokenRefresh();
+            if (refreshedToken) {
+              return this.request<T>(endpoint, { ...options, _isRetry: true });
+            }
           }
         }
-        if (this.refreshToken) {
-          const refreshedToken = await this.performTokenRefresh();
-          if (refreshedToken) {
-            return this.request<T>(endpoint, { ...options, _isRetry: true });
+
+        const data = await res.json().catch(() => null);
+
+        if (!res.ok) {
+          // Fallback silencioso para último dado válido em HTTP 429 (evita tela vazia/erro transitório).
+          if (res.status === 429 && canUseCache) {
+            const stale = this.getCache.get(cacheKey);
+            if (stale && Date.now() < stale.staleUntil) {
+              return stale.data as T;
+            }
           }
+          const errorMsg = data?.error || `Erro HTTP ${res.status}`;
+          const httpErr = new Error(errorMsg) as Error & {
+            status?: number;
+            code?: string;
+            action?: string;
+          };
+          httpErr.status = res.status;
+          httpErr.code = data?.code;
+          httpErr.action = data?.action;
+          throw httpErr;
+        }
+
+        if (canUseCache) {
+          const now = Date.now();
+          this.getCache.set(cacheKey, {
+            data,
+            expiresAt: now + GET_CACHE_TTL_MS,
+            staleUntil: now + GET_STALE_FALLBACK_MS,
+          });
+        }
+
+        return data as T;
+      } catch (err: any) {
+        if (options.signal?.aborted) {
+          const userErr = new Error('USER_CANCELLED');
+          userErr.name = 'AbortError';
+          throw userErr;
+        }
+        if (isAbortLike(err)) {
+          const seconds = Math.round(timeoutMs / 1000);
+          throw new Error(`Tempo limite esgotado (${seconds}s) ao conectar no servidor (${this.baseUrl}).`);
+        }
+        throw err;
+      } finally {
+        clearTimeout(timeoutId);
+        if (externalAbortHandler && options.signal) {
+          options.signal.removeEventListener('abort', externalAbortHandler);
+        }
+        if (canUseCache) {
+          this.inFlightGets.delete(cacheKey);
         }
       }
+    })();
 
-      const data = await res.json().catch(() => null);
-
-      if (!res.ok) {
-        const errorMsg = data?.error || `Erro HTTP ${res.status}`;
-        const httpErr = new Error(errorMsg) as Error & {
-          status?: number;
-          code?: string;
-          action?: string;
-        };
-        httpErr.status = res.status;
-        // O backend sinaliza ações específicas (ex.: "register" quando o número não tem conta)
-        // para que o app redirecione o usuário para o cadastro.
-        httpErr.code = data?.code;
-        httpErr.action = data?.action;
-        throw httpErr;
-      }
-
-      return data as T;
-    } catch (err: any) {
-      if (options.signal?.aborted) {
-        const userErr = new Error('USER_CANCELLED');
-        userErr.name = 'AbortError';
-        throw userErr;
-      }
-      if (isAbortLike(err)) {
-        const seconds = Math.round(timeoutMs / 1000);
-        throw new Error(`Tempo limite esgotado (${seconds}s) ao conectar no servidor (${this.baseUrl}).`);
-      }
-      throw err;
-    } finally {
-      clearTimeout(timeoutId);
-      if (externalAbortHandler && options.signal) {
-        options.signal.removeEventListener('abort', externalAbortHandler);
-      }
+    if (canUseCache) {
+      this.inFlightGets.set(cacheKey, execPromise);
     }
+    return execPromise;
   }
 
   get<T>(endpoint: string, options: RequestInit = {}): Promise<T> {

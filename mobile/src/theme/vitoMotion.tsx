@@ -51,8 +51,25 @@ export {
   type ThemeRevealPayload,
   type VfxBurstEvent,
 } from './vitoOverlays';
+export {
+  AnimatedBadge,
+  AnimatedCheckbox,
+  AnimatedListItem,
+  AnimatedPillTabs,
+  AnimatedToast,
+  SubTabTransition,
+  TactileCard,
+  type AnimatedBadgeProps,
+  type AnimatedCheckboxProps,
+  type AnimatedListItemProps,
+  type AnimatedPillTabsProps,
+  type AnimatedToastProps,
+  type PillTabOption,
+  type SubTabTransitionProps,
+  type TactileCardProps,
+} from './microInteractions';
 
-/** Entrada escalonada fluida na UI thread (cap <= 160ms, interrompível via Reanimated 4). */
+/** Entrada escalonada viva na UI thread — re-anima a cascata toda vez que a seção ganha foco. */
 export function useStaggeredEntrance(index: number, enabled = true, replayKey = 0) {
   const reduceMotion = useReduceMotion();
   const { active, enterCount } = useScreenFocus();
@@ -66,16 +83,17 @@ export function useStaggeredEntrance(index: number, enabled = true, replayKey = 
     }
     if (!active) {
       cancelAnimation(progress);
+      progress.value = 0;
       return;
     }
     cancelAnimation(progress);
-    const isInitial = enterCount <= 1;
-    const clampedIdx = Math.max(0, Math.min(5, Math.floor(index)));
-    const delayMs = isInitial ? clampedIdx * 28 : clampedIdx * 14;
-    if (progress.value < 0.05) {
-      progress.value = isInitial ? 0 : 0.88;
-    }
-    const anim = withSpring(1, isInitial ? springs.snappy : { ...springs.press, stiffness: 460 });
+    const clampedIdx = Math.max(0, Math.min(6, Math.floor(index)));
+    const delayMs = clampedIdx * 36;
+    progress.value = 0;
+    const anim = withTiming(1, {
+      duration: 280,
+      easing: Easing.bezier(0.22, 1, 0.36, 1),
+    });
     progress.value = delayMs > 0 ? withDelay(delayMs, anim) : anim;
     return () => cancelAnimation(progress);
   }, [index, enabled, reduceMotion, active, enterCount, replayKey, progress]);
@@ -84,10 +102,10 @@ export function useStaggeredEntrance(index: number, enabled = true, replayKey = 
     opacity: progress.value,
     transform: [
       {
-        translateY: interpolate(progress.value, [0, 1], [10, 0], Extrapolation.CLAMP),
+        translateY: interpolate(progress.value, [0, 1], [16, 0], Extrapolation.CLAMP),
       },
       {
-        scale: interpolate(progress.value, [0, 1], [0.985, 1], Extrapolation.CLAMP),
+        scale: interpolate(progress.value, [0, 1], [0.978, 1], Extrapolation.CLAMP),
       },
     ],
   }));

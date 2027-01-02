@@ -11,6 +11,7 @@ import {
 import * as ImagePicker from 'expo-image-picker';
 import { tokens } from '../../../theme/tokens';
 import { useTheme } from '../../../context/ThemeContext';
+import { getSoftShadow } from '../../../theme/surfaces';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { VitoMascot } from '../../../components/common/VitoMascot';
 import { VitoSheet } from '../../../components/ui/VitoSheet';
@@ -46,7 +47,7 @@ export const ProfileUserCard: React.FC<ProfileUserCardProps> = ({
   onEditPhone,
   onEditProfile,
 }) => {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const [imgFailed, setImgFailed] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [mascotReacting, setMascotReacting] = useState(false);
@@ -61,7 +62,18 @@ export const ProfileUserCard: React.FC<ProfileUserCardProps> = ({
     setImgFailed(false);
   }, [avatarUrl]);
 
-  const initials = (name || 'U')
+  const displayName = (() => {
+    const clean = (name || '').trim();
+    if (!clean) return 'Usuário';
+    if (clean === clean.toUpperCase() && /[A-ZÀ-Ú]/.test(clean)) {
+      return clean
+        .toLowerCase()
+        .replace(/(^|\s)([a-zà-ú])/g, (_m, p1: string, p2: string) => `${p1}${p2.toUpperCase()}`);
+    }
+    return clean;
+  })();
+
+  const initials = displayName
     .split(' ')
     .filter(Boolean)
     .slice(0, 2)
@@ -120,7 +132,11 @@ export const ProfileUserCard: React.FC<ProfileUserCardProps> = ({
   return (
     <View style={[styles.pf, { borderBottomColor: colors.hairline }]}>
       <TouchableOpacity
-        style={[styles.av, { backgroundColor: colors.surfaceContainerHighest, borderColor: colors.line }]}
+        style={[
+          styles.av,
+          getSoftShadow(isDark, 'pill'),
+          { backgroundColor: colors.surfaceContainerHighest, borderColor: colors.line },
+        ]}
         onPress={handleAvatarPress}
         disabled={!canEditAvatar}
         activeOpacity={0.75}
@@ -140,7 +156,7 @@ export const ProfileUserCard: React.FC<ProfileUserCardProps> = ({
 
       <View style={styles.infoCol}>
         <Text style={[styles.name, { color: colors.ink }]} numberOfLines={1}>
-          {name}
+          {displayName}
         </Text>
 
         <Text

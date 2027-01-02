@@ -1,5 +1,5 @@
 /**
- * typography.ts — Tipografia canônica Inter (alinhada 1:1 ao protótipo reorganizado).
+ * typography.ts — Tipografia canônica Outfit (sans-serif geométrica neo-grotesca com single-storey 'a').
  * Escala fechada: display 40 · headline 32/28/24 · title 22/16 · body 16/14 · label 14/12.
  * Títulos e números-herói evitam negrito pesado (500/600); números usam `tabular-nums`.
  */
@@ -7,17 +7,17 @@ import type { TextStyle } from 'react-native';
 
 export const typographyTokens = {
   family: {
-    sans: 'Inter',
+    sans: 'Outfit',
     mono: 'Geist Mono',
-    regular: 'Inter_400Regular',
-    medium: 'Inter_500Medium',
-    semibold: 'Inter_600SemiBold',
-    bold: 'Inter_700Bold',
-    extrabold: 'Inter_800ExtraBold',
-    montserratBold: 'Inter_600SemiBold',
-    montserratSemiBold: 'Inter_500Medium',
-    interBold: 'Inter_600SemiBold',
-    interExtraBold: 'Inter_700Bold',
+    regular: 'Outfit_400Regular',
+    medium: 'Outfit_500Medium',
+    semibold: 'Outfit_600SemiBold',
+    bold: 'Outfit_700Bold',
+    extrabold: 'Outfit_800ExtraBold',
+    montserratBold: 'Outfit_600SemiBold',
+    montserratSemiBold: 'Outfit_500Medium',
+    interBold: 'Outfit_600SemiBold',
+    interExtraBold: 'Outfit_700Bold',
   },
   size: {
     display: 40,
@@ -112,16 +112,16 @@ export const typographyTokens = {
 };
 
 export const typeRoles = {
-  display: { fontFamily: 'Inter_500Medium', fontSize: 40, lineHeight: 42, letterSpacing: -1.2 } as TextStyle,
-  headlineLg: { fontFamily: 'Inter_500Medium', fontSize: 32, lineHeight: 39, letterSpacing: -0.64 } as TextStyle,
-  headline: { fontFamily: 'Inter_500Medium', fontSize: 28, lineHeight: 33, letterSpacing: -0.56 } as TextStyle,
-  headlineSm: { fontFamily: 'Inter_500Medium', fontSize: 24, lineHeight: 28, letterSpacing: -0.48 } as TextStyle,
-  titleLg: { fontFamily: 'Inter_600SemiBold', fontSize: 22, lineHeight: 28, letterSpacing: -0.22 } as TextStyle,
-  titleMd: { fontFamily: 'Inter_600SemiBold', fontSize: 16, lineHeight: 21, letterSpacing: 0 } as TextStyle,
-  body: { fontFamily: 'Inter_400Regular', fontSize: 16, lineHeight: 23, letterSpacing: 0 } as TextStyle,
-  bodySm: { fontFamily: 'Inter_400Regular', fontSize: 14, lineHeight: 20, letterSpacing: 0 } as TextStyle,
-  label: { fontFamily: 'Inter_500Medium', fontSize: 14, lineHeight: 19, letterSpacing: 0 } as TextStyle,
-  labelSm: { fontFamily: 'Inter_600SemiBold', fontSize: 12, lineHeight: 16, letterSpacing: 0 } as TextStyle,
+  display: { fontFamily: 'Outfit_500Medium', fontSize: 40, lineHeight: 42, letterSpacing: -1.1 } as TextStyle,
+  headlineLg: { fontFamily: 'Outfit_500Medium', fontSize: 32, lineHeight: 38, letterSpacing: -0.6 } as TextStyle,
+  headline: { fontFamily: 'Outfit_500Medium', fontSize: 28, lineHeight: 33, letterSpacing: -0.5 } as TextStyle,
+  headlineSm: { fontFamily: 'Outfit_500Medium', fontSize: 24, lineHeight: 28, letterSpacing: -0.4 } as TextStyle,
+  titleLg: { fontFamily: 'Outfit_600SemiBold', fontSize: 22, lineHeight: 28, letterSpacing: -0.2 } as TextStyle,
+  titleMd: { fontFamily: 'Outfit_600SemiBold', fontSize: 16, lineHeight: 21, letterSpacing: 0 } as TextStyle,
+  body: { fontFamily: 'Outfit_400Regular', fontSize: 16, lineHeight: 23, letterSpacing: 0 } as TextStyle,
+  bodySm: { fontFamily: 'Outfit_400Regular', fontSize: 14, lineHeight: 20, letterSpacing: 0 } as TextStyle,
+  label: { fontFamily: 'Outfit_500Medium', fontSize: 14, lineHeight: 19, letterSpacing: 0 } as TextStyle,
+  labelSm: { fontFamily: 'Outfit_600SemiBold', fontSize: 12, lineHeight: 16, letterSpacing: 0 } as TextStyle,
 };
 
 export const tabularNumbers: TextStyle = {

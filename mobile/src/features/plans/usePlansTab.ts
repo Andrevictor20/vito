@@ -9,7 +9,7 @@ import {
   type Space,
 } from '../collaborations/services/collaborationsApi';
 import { hapticFeedback } from '../../theme/motion';
-import { groupTodayItems, toDateKey } from './plansHelpers';
+import { groupTodayItems, isFinancePlanItem, toDateKey } from './plansHelpers';
 import type { TodayCategoryFilter } from './PlansSectionCards';
 import type { PlanFormKind, PlanItemFormValues } from './PlanItemFormSheet';
 
@@ -316,10 +316,11 @@ export function usePlansTab() {
     () => ({
       all: todayItems.length,
       event: groupedToday.events.length + groupedToday.holidays.length,
+      finance: todayItems.filter((it) => isFinancePlanItem(it)).length,
       task: groupedToday.tasks.length,
       reminder: groupedToday.reminders.length,
     }),
-    [todayItems.length, groupedToday]
+    [todayItems, groupedToday]
   );
   const allActionableDone = useMemo(() => {
     const actionable = todayItems.filter((it) => it.kind === 'task' || (it.kind === 'reminder' && !it.id.startsWith('trig_')));

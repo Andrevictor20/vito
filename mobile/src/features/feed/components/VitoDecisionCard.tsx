@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../../../context/ThemeContext';
+import { getSoftShadow } from '../../../theme/surfaces';
 import { VitoSplitButton } from '../../../components/ui';
 import { BrandLogo } from '../../../icons/IconRegistry';
 import { ProtoUiIcon, type ProtoUiIconName } from '../../../icons/ProtoUiIcons';
@@ -72,7 +73,7 @@ export function VitoDecisionCard({
   onSnooze,
   onUndo,
 }: VitoDecisionCardProps) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const editMode = String(item.provenance?._editMode || '');
   const [editing, setEditing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -157,7 +158,7 @@ export function VitoDecisionCard({
   };
 
   return (
-    <View style={[styles.card, { backgroundColor: colors.surfaceContainer }]}>
+    <View style={[styles.card, getSoftShadow(isDark, 'card'), { backgroundColor: colors.surfaceContainer }]}>
       <View style={styles.header}>
         <View style={[styles.iconTile, { backgroundColor: icon.bg }]}>
           {brandApp === 'gmail' || brandApp === 'whatsapp' || brandApp === 'gcalendar' ? (

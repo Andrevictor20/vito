@@ -16,6 +16,7 @@ import { ProtoUiIcon } from '../../icons/ProtoUiIcons';
 import { tokens } from '../../theme/tokens';
 import { PressableScale, useReduceMotion } from '../../theme/vitoMotion';
 import { useTheme } from '../../context/ThemeContext';
+import { getSoftShadow } from '../../theme/surfaces';
 import { useResponsiveLayout } from '../../utils/device/responsiveLayout';
 
 export type HeaderRoundButtonVariant = 'default' | 'primary';
@@ -46,7 +47,7 @@ export const HeaderRoundButton: React.FC<HeaderRoundButtonProps> = ({
   badgeCount = 0,
   grouped = false,
 }) => {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const reduceMotion = useReduceMotion();
   const ringAnim = useSharedValue(0);
   const isPri = variant === 'primary';
@@ -94,6 +95,7 @@ export const HeaderRoundButton: React.FC<HeaderRoundButtonProps> = ({
               backgroundColor: colors.ink,
               borderWidth: grouped ? 0 : StyleSheet.hairlineWidth,
               borderColor: colors.ink,
+              ...getSoftShadow(isDark, 'pill'),
             }
           : null,
         disabled && controlStyles.btnDisabled,
@@ -161,7 +163,7 @@ export const HeaderPill: React.FC<HeaderPillProps> = ({
   variant = 'solid',
   icon,
 }) => {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const ghost = variant === 'ghost';
   const pillInner = (
     <>
@@ -224,7 +226,7 @@ export const SubScreenHeader: React.FC<SubScreenHeaderProps> = ({
   rightAction,
   showDivider = false,
 }) => {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const layout = useResponsiveLayout();
   const responsiveRow = {
     paddingHorizontal: layout.gutter,

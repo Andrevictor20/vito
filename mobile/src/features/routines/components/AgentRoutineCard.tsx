@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
+import { getSoftShadow } from '../../../theme/surfaces';
 import { hapticFeedback } from '../../../theme/motion';
 import { Bot, BotPendingApproval, PendingResolutionDecision } from '../types/routines';
 import { formatRoutineCategoryPt, formatTimeAgoPt, isAlwaysAskAction } from '../utils/routineHelpers';
@@ -90,7 +91,7 @@ export const BotCard: React.FC<BotCardProps> = React.memo(({
   onResolvePending,
   resolvingId,
 }) => {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const isActive = bot.status === 'active';
   const firstPending = bot.pending?.[0];
   const canAlwaysAllow = firstPending
@@ -121,6 +122,7 @@ export const BotCard: React.FC<BotCardProps> = React.memo(({
     <View
       style={[
         styles.cardWrap,
+        getSoftShadow(isDark, 'card'),
         {
           backgroundColor: colors.surfaceContainerLow,
           borderColor: colors.line,

@@ -1,12 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import {
-  RefreshControl,
-  SafeAreaView,
-  ScrollView,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { Alert, DeviceEventEmitter, RefreshControl, SafeAreaView, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,7 +7,8 @@ import { useAuth } from '../../../context/AuthContext';
 import { useMascotSkin } from '../../../context/MascotSkinContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { MascotStudioModal } from '../../../components/mascot/MascotStudioModal';
-import { StaggerItem } from '../../../theme/vitoMotion';
+import { PressableScale, StaggerItem } from '../../../theme/vitoMotion';
+import { getSoftShadow } from '../../../theme/surfaces';
 import { getCenteredContentStyle, useResponsiveLayout } from '../../../utils/device/responsiveLayout';
 import { api } from '../../../services/api';
 import {
@@ -58,9 +52,9 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   onDataChanged,
   showBackHeader = false,
 }) => {
-  const { user, logout } = useAuth();
+  const { user, logout, updateUserAvatar } = useAuth();
   const { skin, setSkin } = useMascotSkin();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const layout = useResponsiveLayout();
@@ -94,8 +88,15 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   });
 
   useEffect(() => {
-    void loadProfileAvatarOverride().then(setAvatarOverride);
-  }, []);
+    let active = true;
+    setAvatarOverride({ customUri: null, hideGoogle: false });
+    void loadProfileAvatarOverride(user?.id).then((loaded) => {
+      if (active) setAvatarOverride(loaded);
+    });
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
 
   useEffect(() => {
     if (user?.phone) setUserPhone(user.phone);
@@ -167,7 +168,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   const effectiveAvatarUrl = resolveEffectiveAvatarUrl(
     googleAvatarUrl,
     avatarOverride.customUri,
-    avatarOverride.hideGoogle
+    avatarOverride.hideGoogle,
+    api.getBaseUrl()
   );
   const appVersion = (appJson as { expo?: { version?: string } })?.expo?.version ?? '1.0.0';
 
@@ -203,16 +205,49 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           avatarUrl={effectiveAvatarUrl}
           googleAvatarUrl={googleAvatarUrl}
           onSelectCustomAvatar={(uri) => {
+            const uid = user?.id;
             setAvatarOverride({ customUri: uri, hideGoogle: false });
-            void saveCustomAvatar(uri);
+            void (async () => {
+              try {
+                const uploaded = await api.uploadAvatar(uri);
+                await saveCustomAvatar(uid, uploaded.avatar_url);
+                setAvatarOverride({ customUri: uploaded.avatar_url, hideGoogle: false });
+                await updateUserAvatar(uploaded.avatar_url);
+              } catch (err) {
+                setAvatarOverride({ customUri: null, hideGoogle: false });
+                await useGoogleAvatar(uid);
+                Alert.alert(
+                  'Foto de perfil',
+                  err instanceof Error ? err.message : 'Não foi possível salvar a foto na sua conta.'
+                );
+              } finally {
+                DeviceEventEmitter.emit('vito:avatar-updated');
+              }
+            })();
           }}
           onUseGoogleAvatar={() => {
+            const uid = user?.id;
             setAvatarOverride({ customUri: null, hideGoogle: false });
-            void useGoogleAvatar();
+            void (async () => {
+              await api.deleteAvatar().catch(() => {});
+              await useGoogleAvatar(uid);
+              try {
+                const me = await api.getMe();
+                const nextUrl = (me?.user as { avatar_url?: string } | undefined)?.avatar_url ?? null;
+                await updateUserAvatar(nextUrl);
+              } catch {
+                DeviceEventEmitter.emit('vito:avatar-updated');
+              }
+            })();
           }}
           onRemoveAvatar={() => {
+            const uid = user?.id;
             setAvatarOverride({ customUri: null, hideGoogle: true });
-            void clearCustomAvatar();
+            void (async () => {
+              await api.deleteAvatar().catch(() => {});
+              await clearCustomAvatar(uid);
+              await updateUserAvatar(null);
+            })();
           }}
           onEditPhone={() => setPhoneVisible(true)}
           onEditProfile={() => setProfileEditVisible(true)}
@@ -222,19 +257,25 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       {/* Conta e autonomia */}
       <StaggerItem index={1}>
         <Text style={[styles.lbl, { color: colors.muted }]}>Conta e autonomia</Text>
-        <View style={styles.lst}>
-          <TouchableOpacity style={styles.li} onPress={() => navigateToScreen('behavior')} activeOpacity={0.7}>
+        <View
+          style={[
+            styles.lst,
+            getSoftShadow(isDark, 'card'),
+            { backgroundColor: colors.surfaceContainerLow, borderColor: colors.hairline },
+          ]}
+        >
+          <PressableScale style={styles.li} onPress={() => navigateToScreen('behavior')}>
             <View style={styles.liIconSlot}><ProtoUiIcon name="tune" size={22} color={colors.muted} /></View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.liTitle, { color: colors.ink }]}>Autonomia e comportamento</Text>
               <Text style={[styles.liMeta, { color: colors.muted }]}>{autonomyLabel}</Text>
             </View>
             <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
-          </TouchableOpacity>
+          </PressableScale>
 
           <View style={[styles.divider, { backgroundColor: colors.hairline }]} />
 
-          <TouchableOpacity style={styles.li} onPress={() => setDevicesVisible(true)} activeOpacity={0.7}>
+          <PressableScale style={styles.li} onPress={() => setDevicesVisible(true)}>
             <View style={styles.liIconSlot}><ProtoUiIcon name="devices" size={22} color={colors.muted} /></View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.liTitle, { color: colors.ink }]}>Dispositivos</Text>
@@ -245,11 +286,11 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
               </Text>
             </View>
             <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
-          </TouchableOpacity>
+          </PressableScale>
 
           <View style={[styles.divider, { backgroundColor: colors.hairline }]} />
 
-          <TouchableOpacity style={styles.li} onPress={() => navigateToScreen('integrations')} activeOpacity={0.7}>
+          <PressableScale style={styles.li} onPress={() => navigateToScreen('integrations')}>
             <View style={styles.liIconSlot}><ProtoUiIcon name="extension" size={22} color={colors.muted} /></View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.liTitle, { color: colors.ink }]}>Conexões</Text>
@@ -261,15 +302,21 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
               {hasIntSummary ? `${connectedAppsCount} ativas` : '…'}
             </Text>
             <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
-          </TouchableOpacity>
+          </PressableScale>
         </View>
       </StaggerItem>
 
       {/* Seu Vito */}
       <StaggerItem index={2}>
         <Text style={[styles.lbl, { color: colors.muted }]}>Seu Vito</Text>
-        <View style={styles.lst}>
-          <TouchableOpacity style={styles.li} onPress={() => navigateToScreen('memory', { from: 'profile' })} activeOpacity={0.7}>
+        <View
+          style={[
+            styles.lst,
+            getSoftShadow(isDark, 'card'),
+            { backgroundColor: colors.surfaceContainerLow, borderColor: colors.hairline },
+          ]}
+        >
+          <PressableScale style={styles.li} onPress={() => navigateToScreen('memory', { from: 'profile' })}>
             <View style={styles.liIconSlot}>
               <ProtoUiIcon name="psychology" size={22} color={colors.muted} />
             </View>
@@ -280,11 +327,11 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
               </Text>
             </View>
             <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
-          </TouchableOpacity>
+          </PressableScale>
 
           <View style={[styles.divider, { backgroundColor: colors.hairline }]} />
 
-          <TouchableOpacity style={styles.li} onPress={() => navigateToScreen('voiceSettings')} activeOpacity={0.7}>
+          <PressableScale style={styles.li} onPress={() => navigateToScreen('voiceSettings')}>
             <View style={styles.liIconSlot}>
               <ProtoUiIcon name="record-voice-over" size={22} color={colors.muted} />
             </View>
@@ -293,11 +340,11 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
               <Text style={[styles.liMeta, { color: colors.muted }]}>{voiceLabel}</Text>
             </View>
             <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
-          </TouchableOpacity>
+          </PressableScale>
 
           <View style={[styles.divider, { backgroundColor: colors.hairline }]} />
 
-          <TouchableOpacity style={styles.li} onPress={() => setMascotStudioVisible(true)} activeOpacity={0.7}>
+          <PressableScale style={styles.li} onPress={() => setMascotStudioVisible(true)}>
             <View style={styles.liIconSlot}>
               <ProtoUiIcon name="palette" size={22} color={colors.muted} />
             </View>
@@ -308,7 +355,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
               </Text>
             </View>
             <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
-          </TouchableOpacity>
+          </PressableScale>
         </View>
       </StaggerItem>
 
@@ -328,12 +375,34 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         onClose={() => setProfileEditVisible(false)}
         onEditPhone={() => setPhoneVisible(true)}
         onSelectAvatar={(uri) => {
+          const uid = user?.id;
           setAvatarOverride({ customUri: uri, hideGoogle: false });
-          void saveCustomAvatar(uri);
+          void (async () => {
+            try {
+              const uploaded = await api.uploadAvatar(uri);
+              await saveCustomAvatar(uid, uploaded.avatar_url);
+              setAvatarOverride({ customUri: uploaded.avatar_url, hideGoogle: false });
+              await updateUserAvatar(uploaded.avatar_url);
+            } catch (err) {
+              setAvatarOverride({ customUri: null, hideGoogle: false });
+              await useGoogleAvatar(uid);
+              Alert.alert(
+                'Foto de perfil',
+                err instanceof Error ? err.message : 'Não foi possível salvar a foto na sua conta.'
+              );
+            } finally {
+              DeviceEventEmitter.emit('vito:avatar-updated');
+            }
+          })();
         }}
         onRemoveAvatar={() => {
+          const uid = user?.id;
           setAvatarOverride({ customUri: null, hideGoogle: true });
-          void clearCustomAvatar();
+          void (async () => {
+            await api.deleteAvatar().catch(() => {});
+            await clearCustomAvatar(uid);
+            await updateUserAvatar(null);
+          })();
         }}
       />
       <PhoneEditModal

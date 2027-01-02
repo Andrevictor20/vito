@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../../../context/ThemeContext';
+import { getSoftShadow } from '../../../theme/surfaces';
 import { hapticFeedback } from '../../../theme/motion';
 import { tabularNumbers } from '../../../theme/tokens';
 import { withHexAlpha } from '../../finance/utils/financeHelpers';
@@ -19,7 +20,7 @@ export const HabitRoutineCard: React.FC<HabitRoutineCardProps> = React.memo(({
   onPress,
   onHabitTick,
 }) => {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const { done, target, unit } = getHabitProgress(bot);
   const ratio = Math.max(0, Math.min(1, done / target));
   const isDone = done >= target;
@@ -30,6 +31,7 @@ export const HabitRoutineCard: React.FC<HabitRoutineCardProps> = React.memo(({
     <View
       style={[
         styles.card,
+        getSoftShadow(isDark, 'card'),
         { backgroundColor: colors.surfaceContainerLow, borderColor: colors.line },
       ]}
     >

@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../context/ThemeContext';
+import { getSoftShadow } from '../../../theme/surfaces';
 import { withHexAlpha } from '../../finance/utils/financeHelpers';
 import type { Bot } from '../types/routines';
 import { formatRoutineCategoryPt, formatTimeAgoPt } from '../utils/routineHelpers';
@@ -18,7 +19,7 @@ export const MonitorRoutineCard: React.FC<MonitorRoutineCardProps> = React.memo(
   bot,
   onPress,
 }) => {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const badge = resolveHonestStatusBadge(bot);
   const badgeColor =
     badge.tone === 'error'
@@ -39,6 +40,7 @@ export const MonitorRoutineCard: React.FC<MonitorRoutineCardProps> = React.memo(
       onPress={() => onPress(bot)}
       style={[
         styles.card,
+        getSoftShadow(isDark, 'card'),
         {
           backgroundColor: colors.surfaceContainerLow,
           borderColor: colors.line,

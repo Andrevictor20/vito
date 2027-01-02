@@ -126,29 +126,77 @@ export function getLiquidGlassTokens(
   };
 }
 
+export type SoftShadowLevel = 'card' | 'pill' | 'floating' | 'sheet';
+
+const SOFT_WEB_SHADOW: Record<SoftShadowLevel, { light: string; dark: string }> = {
+  card: {
+    light: '0 1px 2px rgba(17, 17, 19, 0.025), 0 3px 10px -4px rgba(17, 17, 19, 0.045)',
+    dark: '0 1px 3px rgba(0, 0, 0, 0.16), 0 6px 14px -6px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.04)',
+  },
+  pill: {
+    light: '0 1px 2px rgba(17, 17, 19, 0.03), 0 2px 6px -2px rgba(17, 17, 19, 0.05)',
+    dark: '0 1px 4px -1px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.05)',
+  },
+  floating: {
+    light: '0 2px 5px rgba(17, 17, 19, 0.035), 0 8px 18px -6px rgba(17, 17, 19, 0.075)',
+    dark: '0 3px 8px rgba(0, 0, 0, 0.24), 0 10px 22px -6px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.05)',
+  },
+  sheet: {
+    light: '0 -2px 14px -4px rgba(17, 17, 19, 0.06), 0 -1px 2px rgba(17, 17, 19, 0.03)',
+    dark: '0 -4px 16px -4px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.05)',
+  },
+};
+
+const SOFT_NATIVE_SHADOW: Record<SoftShadowLevel, { light: ViewStyle; dark: ViewStyle }> = {
+  card: {
+    light: { shadowColor: '#111113', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.03, shadowRadius: 6, elevation: 1 },
+    dark: { shadowColor: '#000000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.16, shadowRadius: 7, elevation: 2 },
+  },
+  pill: {
+    light: { shadowColor: '#111113', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.035, shadowRadius: 4, elevation: 1 },
+    dark: { shadowColor: '#000000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.18, shadowRadius: 5, elevation: 1 },
+  },
+  floating: {
+    light: { shadowColor: '#111113', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.06, shadowRadius: 10, elevation: 3 },
+    dark: { shadowColor: '#000000', shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.24, shadowRadius: 11, elevation: 3 },
+  },
+  sheet: {
+    light: { shadowColor: '#111113', shadowOffset: { width: 0, height: -2 }, shadowOpacity: 0.07, shadowRadius: 12, elevation: 4 },
+    dark: { shadowColor: '#000000', shadowOffset: { width: 0, height: -4 }, shadowOpacity: 0.26, shadowRadius: 14, elevation: 5 },
+  },
+};
+
+/**
+ * Sombras leves em duas camadas (contact + ambient), compatíveis com Web (boxShadow)
+ * e Nativo (shadow* + elevation), sem import pesado de react-native.
+ */
+export function getSoftShadow(
+  isDarkOrTheme: boolean | ThemeVariant,
+  level: SoftShadowLevel = 'card',
+): ViewStyle {
+  const isDark = isDarkOrTheme === true || isDarkOrTheme === 'dark' || isDarkOrTheme === 'graphite';
+  const base = isDark ? SOFT_NATIVE_SHADOW[level].dark : SOFT_NATIVE_SHADOW[level].light;
+  if (typeof document !== 'undefined') {
+    return {
+      ...base,
+      boxShadow: isDark ? SOFT_WEB_SHADOW[level].dark : SOFT_WEB_SHADOW[level].light,
+    } as ViewStyle;
+  }
+  return base;
+}
+
 export function getFloatingSurfaceShadow(isDark: boolean): ViewStyle {
-  return {
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: isDark ? 0.35 : 0.08,
-    shadowRadius: isDark ? 12 : 10,
-    elevation: isDark ? 3 : 2,
-  };
+  return getSoftShadow(isDark, 'floating');
 }
 
 export function getDockGlassStyle(isDarkOrTheme: boolean | ThemeVariant): ViewStyle {
-  const isDark = isDarkOrTheme === true || isDarkOrTheme === 'dark' || isDarkOrTheme === 'graphite';
   const palette = pickSurfacePalette(isDarkOrTheme);
   return {
     backgroundColor: palette.glassTintDock,
     borderRadius: v5Radii.dock,
     borderWidth: 1,
     borderColor: palette.glassStroke,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: isDark ? 8 : 6 },
-    shadowOpacity: isDark ? 0.42 : 0.09,
-    shadowRadius: isDark ? 20 : 16,
-    elevation: isDark ? 6 : 4,
+    ...getSoftShadow(isDarkOrTheme, 'floating'),
   };
 }
 

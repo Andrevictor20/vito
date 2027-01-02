@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
-import { AppState, Linking, type AppStateStatus } from 'react-native';
+import { AppState, DeviceEventEmitter, Linking, type AppStateStatus } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { secureStorage } from '../services/secureStore';
 import { User } from '../types';
@@ -32,6 +32,7 @@ interface AuthContextType {
   register: (name: string, email: string, pass: string) => Promise<void>;
   loginWithGoogle: () => Promise<void>;
   loginWithWhatsApp: (phone: string, code: string) => Promise<void>;
+  updateUserAvatar: (avatarUrl: string | null) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -371,6 +372,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       await secureStorage.removeItem(USER_KEY);
       clearWidgetOnLogout();
       setUser(null);
+      DeviceEventEmitter.emit('vito:avatar-updated');
 
       // 5. Limpa a sessão do Google Play Services: sem isso o Play Services mantém a conta
       //    como padrão do app e o próximo login entra direto nela, sem mostrar as opções.
@@ -382,8 +384,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
 
 
+  const updateUserAvatar = async (avatarUrl: string | null) => {
+    setUser((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev, avatar_url: avatarUrl || undefined } as User;
+      void secureStorage.setItem(USER_KEY, JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+    DeviceEventEmitter.emit('vito:avatar-updated');
+  };
+
   return (
-    <AuthContext.Provider value={{ user, isLoading, isInitialLoading, authError, clearAuthError, login, register, loginWithGoogle, loginWithWhatsApp, logout }}>
+    <AuthContext.Provider value={{ user, isLoading, isInitialLoading, authError, clearAuthError, login, register, loginWithGoogle, loginWithWhatsApp, updateUserAvatar, logout }}>
       {children}
     </AuthContext.Provider>
   );

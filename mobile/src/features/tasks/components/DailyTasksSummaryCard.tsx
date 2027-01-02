@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { ProtoRingChart } from '../../../charts/ProtoRingChart';
 import { tokens, v5Radii } from '../../../theme/tokens';
 import { useTheme } from '../../../context/ThemeContext';
+import { getSoftShadow } from '../../../theme/surfaces';
 
 const WEEKDAYS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -41,6 +42,7 @@ export const DailyTasksSummaryCard: React.FC<DailyTasksSummaryCardProps> = ({
     <View
       style={[
         styles.card,
+        getSoftShadow(isDark, 'card'),
         {
           backgroundColor: colors.bg,
           borderColor: colors.line,
