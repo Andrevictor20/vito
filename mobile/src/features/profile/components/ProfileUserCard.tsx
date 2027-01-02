@@ -114,15 +114,14 @@ export const ProfileUserCard: React.FC<ProfileUserCardProps> = ({
         mediaTypes: ['images'],
         allowsEditing: true,
         aspect: [1, 1],
-        quality: 0.7,
-        base64: Platform.OS === 'web',
+        quality: 0.6,
+        base64: true,
       });
       if (result.canceled || !result.assets?.[0]) return;
       const asset = result.assets[0];
-      const nextUri =
-        Platform.OS === 'web' && asset.base64
-          ? `data:image/jpeg;base64,${asset.base64}`
-          : asset.uri;
+      const nextUri = asset.base64
+        ? `data:image/jpeg;base64,${asset.base64}`
+        : asset.uri;
       if (nextUri) onSelectCustomAvatar?.(nextUri);
     } catch {
       Alert.alert('Foto de perfil', 'Não foi possível selecionar a imagem agora.');

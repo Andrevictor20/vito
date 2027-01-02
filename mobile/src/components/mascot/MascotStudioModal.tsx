@@ -132,10 +132,15 @@ export const MascotStudioModal: React.FC<MascotStudioModalProps> = ({
       mediaTypes: ['images'],
       allowsEditing: true,
       aspect: [1, 1],
-      quality: 0.7,
+      quality: 0.6,
+      base64: true,
     });
-    if (result.canceled || !result.assets?.[0]?.uri) return;
-    const uri = result.assets[0].uri;
+    if (result.canceled || !result.assets?.[0]) return;
+    const asset = result.assets[0];
+    const uri = asset.base64
+      ? `data:image/jpeg;base64,${asset.base64}`
+      : asset.uri;
+    if (!uri) return;
     setAvatarUrl(uri);
     setHasCustomAvatar(true);
     try {

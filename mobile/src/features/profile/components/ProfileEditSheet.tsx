@@ -48,10 +48,17 @@ export const ProfileEditSheet: React.FC<ProfileEditSheetProps> = ({
         mediaTypes: ['images'],
         allowsEditing: true,
         aspect: [1, 1],
-        quality: 0.75,
+        quality: 0.6,
+        base64: true,
       });
-      if (!res.canceled && res.assets?.[0]?.uri) {
-        await onSelectAvatar?.(res.assets[0].uri);
+      if (!res.canceled && res.assets?.[0]) {
+        const asset = res.assets[0];
+        const nextUri = asset.base64
+          ? `data:image/jpeg;base64,${asset.base64}`
+          : asset.uri;
+        if (nextUri) {
+          await onSelectAvatar?.(nextUri);
+        }
       }
     } catch {
       Alert.alert('Erro', 'Não foi possível selecionar a imagem.');
