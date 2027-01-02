@@ -165,4 +165,61 @@ describe('passportMcpClient', () => {
     assert.ok(seenMethods.includes('tools/list'));
     assert.equal(seenSessionIds[1], 'sess_xyz');
   });
+
+  it('usa tools reais do Pluggy Passport (list_connections, get_balances, get_credit_cards, search_transactions paginado, get_investments)', async () => {
+    const called: string[] = [];
+    const mockFetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const req = JSON.parse(String(init?.body || '{}')) as {
+        id?: number;
+        method: string;
+        params?: { name?: string; arguments?: Record<string, unknown> };
+      };
+      if (req.method === 'initialize') {
+        return new Response(JSON.stringify({ jsonrpc: '2.0', id: req.id, result: { serverInfo: { name: 'pluggy-passport', version: '1.0.0' } } }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (req.method === 'notifications/initialized') return new Response('', { status: 202 });
+      if (req.method === 'tools/list') {
+        return new Response(JSON.stringify({
+          jsonrpc: '2.0',
+          id: req.id,
+          result: {
+            tools: [
+              { name: 'list_connections' },
+              { name: 'get_balances' },
+              { name: 'get_credit_cards' },
+              { name: 'search_transactions' },
+              { name: 'get_investments' },
+            ],
+          },
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      const name = req.params?.name || '';
+      called.push(name);
+      const wrap = (obj: unknown) =>
+        new Response(JSON.stringify({ jsonrpc: '2.0', id: req.id, result: { content: [{ type: 'text', text: JSON.stringify(obj) }] } }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      if (name === 'list_connections') return wrap({ connections: [{ itemId: 'item_1', institutionName: 'Itaú', connectorId: 201 }] });
+      if (name === 'get_balances') return wrap({ accounts: [{ id: 'acc_1', itemId: 'item_1', name: 'Conta', type: 'BANK', balance: 500 }] });
+      if (name === 'get_credit_cards') return wrap({ creditCards: [{ accountId: 'card_1', itemId: 'item_1', name: 'Cartão', balance: 200, limit: 3000, availableLimit: 2800, bills: [{ id: 'b1', dueDate: '2027-01-15', totalAmount: 200 }] }] });
+      if (name === 'search_transactions') {
+        return wrap(req.params?.arguments?.cursor
+          ? { transactions: [{ id: 't2', accountId: 'card_1', description: 'Café', amount: 15, date: '2027-01-01', type: 'DEBIT' }], nextCursor: null }
+          : { transactions: [{ id: 't1', accountId: 'acc_1', description: 'Mercado', amount: -90, date: '2027-01-02', type: 'DEBIT' }], nextCursor: 'cur_2' });
+      }
+      if (name === 'get_investments') return wrap({ investments: [{ id: 'inv_1', itemId: 'item_1', name: 'CDB', type: 'FIXED_INCOME', balance: 1000 }] });
+      return wrap({});
+    }) as typeof fetch;
+
+    const report = await probePassportMcp('tok_real', mockFetch);
+    assert.equal(report.connections?.length, 1);
+    assert.equal(report.accounts.length, 1);
+    assert.equal(report.creditCards?.length, 1);
+    assert.equal(report.transactions.length, 2);
+    assert.equal(report.investments.length, 1);
+    assert.equal(report.syncPayloads.length, 1);
+    assert.equal(report.syncPayloads[0].institution_name, 'Itaú');
+    assert.equal(report.syncPayloads[0].accounts?.length, 2);
+    assert.equal(report.syncPayloads[0].transactions?.length, 2);
+    assert.equal(report.syncPayloads[0].investments?.length, 1);
+    assert.deepEqual(called, ['list_connections', 'get_balances', 'get_credit_cards', 'search_transactions', 'search_transactions', 'get_investments']);
+  });
 });

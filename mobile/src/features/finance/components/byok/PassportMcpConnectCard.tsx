@@ -151,7 +151,9 @@ export const PassportMcpConnectCard: React.FC<PassportMcpConnectCardProps> = ({
         params: Object.keys((t.inputSchema?.properties || {}) as Record<string, unknown>),
       })),
       counts: {
+        connections: report.connections?.length ?? 0,
         accounts: report.accounts.length,
+        creditCards: report.creditCards?.length ?? 0,
         transactions: report.transactions.length,
         investments: report.investments.length,
         syncPayloads: report.syncPayloads.length,
@@ -240,7 +242,7 @@ export const PassportMcpConnectCard: React.FC<PassportMcpConnectCardProps> = ({
           </View>
 
           <Text style={[styles.diagLine, { color: colors.muted }]}>
-            {`Contas: ${report.accounts.length} · Transações: ${report.transactions.length} · Investimentos: ${report.investments.length}`}
+            {`Bancos: ${report.connections?.length ?? 0} · Contas: ${report.accounts.length} · Cartões: ${report.creditCards?.length ?? 0} · Transações: ${report.transactions.length} · Invest.: ${report.investments.length}`}
           </Text>
 
           {report.tools.length > 0 ? (

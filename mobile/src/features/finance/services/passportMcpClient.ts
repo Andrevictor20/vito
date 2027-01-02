@@ -29,7 +29,9 @@ export interface PassportMcpProbeReport {
   serverName: string;
   serverVersion?: string;
   tools: McpToolInfo[];
+  connections?: RawRecord[];
   accounts: RawRecord[];
+  creditCards?: RawRecord[];
   transactions: RawRecord[];
   investments: RawRecord[];
   syncPayloads: FinanceSyncPayload[];
@@ -124,8 +126,9 @@ async function mcpRequest(
 function extractRecordsFromToolResult(result: Record<string, unknown> | undefined): {
   records: RawRecord[];
   preview: string;
+  nextCursor: string | null;
 } {
-  if (!result) return { records: [], preview: '' };
+  if (!result) return { records: [], preview: '', nextCursor: null };
 
   const unwrap = (val: unknown): RawRecord[] => {
     if (Array.isArray(val)) {
@@ -133,7 +136,19 @@ function extractRecordsFromToolResult(result: Record<string, unknown> | undefine
     }
     if (val && typeof val === 'object') {
       const obj = val as Record<string, unknown>;
-      for (const key of ['results', 'accounts', 'transactions', 'investments', 'items', 'data', 'bills']) {
+      for (const key of [
+        'connections',
+        'accounts',
+        'balances',
+        'creditCards',
+        'cards',
+        'transactions',
+        'investments',
+        'results',
+        'items',
+        'data',
+        'bills',
+      ]) {
         if (Array.isArray(obj[key])) {
           return (obj[key] as unknown[]).filter((x): x is RawRecord => Boolean(x && typeof x === 'object'));
         }
@@ -143,9 +158,19 @@ function extractRecordsFromToolResult(result: Record<string, unknown> | undefine
     return [];
   };
 
+  const readNextCursor = (val: unknown): string | null => {
+    if (!val || typeof val !== 'object') return null;
+    const nc = (val as Record<string, unknown>).nextCursor;
+    return typeof nc === 'string' && nc.length > 0 ? nc : null;
+  };
+
   if (result.structuredContent !== undefined) {
     const recs = unwrap(result.structuredContent);
-    return { records: recs, preview: JSON.stringify(result.structuredContent).slice(0, 220) };
+    return {
+      records: recs,
+      preview: JSON.stringify(result.structuredContent).slice(0, 220),
+      nextCursor: readNextCursor(result.structuredContent),
+    };
   }
 
   const content = Array.isArray(result.content) ? (result.content as Array<Record<string, unknown>>) : [];
@@ -153,13 +178,17 @@ function extractRecordsFromToolResult(result: Record<string, unknown> | undefine
     .map((c) => (typeof c?.text === 'string' ? c.text : ''))
     .filter(Boolean);
   const combined = texts.join('\n').trim();
-  if (!combined) return { records: [], preview: '' };
+  if (!combined) return { records: [], preview: '', nextCursor: null };
 
   try {
     const parsed = JSON.parse(combined);
-    return { records: unwrap(parsed), preview: combined.slice(0, 220) };
+    return {
+      records: unwrap(parsed),
+      preview: combined.slice(0, 220),
+      nextCursor: readNextCursor(parsed),
+    };
   } catch {
-    return { records: [], preview: combined.slice(0, 220) };
+    return { records: [], preview: combined.slice(0, 220), nextCursor: null };
   }
 }
 
@@ -174,24 +203,96 @@ function resolveAccountIdArgKey(tool: McpToolInfo): string | null {
 function buildSyncPayloadsFromMcp(
   rawAccounts: RawRecord[],
   rawTransactions: RawRecord[],
+  connections: RawRecord[] = [],
+  creditCards: RawRecord[] = [],
+  rawInvestments: RawRecord[] = [],
 ): FinanceSyncPayload[] {
-  const byItem = new Map<string, { institution: string; accounts: RawRecord[]; txs: RawRecord[] }>();
+  const connByItem = new Map<string, { name: string; connectorId: number; lastUpdatedAt?: string }>();
+  for (const c of connections) {
+    const itemId = String(c.itemId || c.id || '').trim();
+    if (!itemId) continue;
+    const connector = (c.connector || c.institution || {}) as Record<string, unknown>;
+    connByItem.set(itemId, {
+      name: String(c.institutionName || c.connectorName || connector.name || c.name || 'Pluggy Passport').trim(),
+      connectorId: typeof connector.id === 'number' ? connector.id : typeof c.connectorId === 'number' ? c.connectorId : 200,
+      lastUpdatedAt: typeof c.lastUpdatedAt === 'string' ? c.lastUpdatedAt : undefined,
+    });
+  }
 
-  for (const acc of rawAccounts) {
+  const cardByAccId = new Map<string, RawRecord>();
+  for (const card of creditCards) {
+    const cid = String(card.accountId || card.id || '').trim();
+    if (cid) cardByAccId.set(cid, card);
+  }
+
+  const combinedAccounts: RawRecord[] = [...rawAccounts];
+  for (const card of creditCards) {
+    const cid = String(card.accountId || card.id || '').trim();
+    if (cid && !rawAccounts.some((a) => String(a.id || a.accountId || '').trim() === cid)) {
+      combinedAccounts.push({ ...card, id: cid, type: 'CREDIT' });
+    }
+  }
+
+  const byItem = new Map<
+    string,
+    {
+      institution: string;
+      connectorId: number;
+      lastUpdatedAt?: string;
+      accounts: Array<{ acc: RawRecord; latestBill?: RawRecord }>;
+      txs: RawRecord[];
+      investments: RawRecord[];
+    }
+  >();
+
+  for (const acc of combinedAccounts) {
     const accId = String(acc.id || acc.accountId || '').trim();
     if (!accId) continue;
-    const itemId = String(acc.itemId || acc.item_id || acc.connectionId || 'passport-mcp').trim();
+    const cardMatch = cardByAccId.get(accId);
+    const itemId = String(
+      acc.itemId || acc.item_id || acc.connectionId || cardMatch?.itemId || Array.from(connByItem.keys())[0] || 'passport-mcp',
+    ).trim();
+    const conn = connByItem.get(itemId);
     const instObj = acc.institution as { name?: string } | undefined;
     const institution =
-      String(instObj?.name || acc.institutionName || acc.bankName || acc.name || 'Pluggy Passport').trim();
-    const entry = byItem.get(itemId) || { institution, accounts: [], txs: [] };
-    entry.accounts.push({ ...acc, id: accId });
+      conn?.name || String(instObj?.name || acc.institutionName || acc.bankName || acc.name || 'Pluggy Passport').trim();
+    const entry = byItem.get(itemId) || {
+      institution,
+      connectorId: conn?.connectorId ?? 200,
+      lastUpdatedAt: conn?.lastUpdatedAt,
+      accounts: [],
+      txs: [],
+      investments: [],
+    };
+    const isCredit = String(acc.type || '').toUpperCase().includes('CREDIT') || Boolean(cardMatch);
+    const mergedAcc: RawRecord = {
+      ...acc,
+      id: accId,
+      type: isCredit ? 'CREDIT' : 'BANK',
+      balance: acc.balance ?? cardMatch?.balance ?? cardMatch?.currentBalance ?? 0,
+      ...(isCredit
+        ? {
+            creditData: {
+              ...((acc.creditData || {}) as Record<string, unknown>),
+              creditLimit: cardMatch?.limit ?? cardMatch?.creditLimit ?? (acc.creditData as RawRecord | undefined)?.creditLimit,
+              availableCreditLimit:
+                cardMatch?.availableLimit ??
+                cardMatch?.availableCreditLimit ??
+                (acc.creditData as RawRecord | undefined)?.availableCreditLimit,
+              balanceCloseDate: cardMatch?.balanceCloseDate ?? (acc.creditData as RawRecord | undefined)?.balanceCloseDate,
+              balanceDueDate: cardMatch?.balanceDueDate ?? (acc.creditData as RawRecord | undefined)?.balanceDueDate,
+            },
+          }
+        : {}),
+    };
+    const bills = Array.isArray(cardMatch?.bills) ? (cardMatch?.bills as RawRecord[]) : [];
+    entry.accounts.push({ acc: mergedAcc, latestBill: bills[0] });
     byItem.set(itemId, entry);
   }
 
   const accToItem = new Map<string, { itemId: string; accountType: 'CREDIT' | 'BANK' }>();
   for (const [itemId, entry] of byItem.entries()) {
-    for (const acc of entry.accounts) {
+    for (const { acc } of entry.accounts) {
       const id = String(acc.id);
       const t = String(acc.type || 'BANK').toUpperCase();
       accToItem.set(id, { itemId, accountType: t === 'CREDIT' ? 'CREDIT' : 'BANK' });
@@ -206,29 +307,46 @@ function buildSyncPayloadsFromMcp(
     if (!owner) continue;
     byItem.get(owner.itemId)?.txs.push({
       ...tx,
-      _vitoAccId: accId || String(byItem.get(owner.itemId)?.accounts[0]?.id || ''),
+      _vitoAccId: accId || String(byItem.get(owner.itemId)?.accounts[0]?.acc.id || ''),
       _vitoAccType: owner.accountType,
     });
   }
 
+  for (const inv of rawInvestments) {
+    const invId = String(inv.id || inv.investmentId || '').trim();
+    if (!invId) continue;
+    const itemId = String(inv.itemId || inv.connectionId || Array.from(byItem.keys())[0] || 'passport-mcp').trim();
+    byItem.get(itemId)?.investments.push({ ...inv, id: invId });
+  }
+
   const payloads: FinanceSyncPayload[] = [];
   for (const [itemId, entry] of byItem.entries()) {
-    const mappedAccounts = entry.accounts.map((a) => mapPluggyAccount(a, entry.institution));
+    const mappedAccounts = entry.accounts.map(({ acc, latestBill }) => mapPluggyAccount(acc, entry.institution, latestBill));
     const mappedTxs = entry.txs.map((t) => {
       const accId = String(t._vitoAccId || t.accountId || mappedAccounts[0]?.pluggy_account_id || '');
       const accType: 'CREDIT' | 'BANK' = t._vitoAccType === 'CREDIT' ? 'CREDIT' : 'BANK';
       const occurredAt = String(t.date || t.occurredAt || new Date().toISOString());
       return mapPluggyTransaction(t, accId, accType, occurredAt);
     });
+    const mappedInvestments: NonNullable<FinanceSyncPayload['investments']> = entry.investments.map((inv) => ({
+      pluggy_investment_id: String(inv.id),
+      institution_name: String((inv.institution as { name?: string } | undefined)?.name || entry.institution),
+      name: String(inv.name || 'Investimento'),
+      asset_type: String(inv.type || 'FIXED_INCOME'),
+      subtype: typeof inv.subtype === 'string' ? inv.subtype : undefined,
+      balance: Number(inv.balance || 0),
+    }));
     if (mappedAccounts.length === 0) continue;
     payloads.push({
       pluggy_item_id: itemId,
-      connector_id: 200,
+      connector_id: entry.connectorId,
       institution_name: entry.institution,
       status: 'UPDATED',
       pluggy_execution_status: 'MCP_OAUTH',
+      pluggy_last_updated_at: entry.lastUpdatedAt,
       accounts: mappedAccounts,
       transactions: mappedTxs,
+      ...(mappedInvestments.length > 0 ? { investments: mappedInvestments } : {}),
     });
   }
   return payloads;
@@ -265,93 +383,130 @@ export async function probePassportMcp(
       inputSchema: t.inputSchema && typeof t.inputSchema === 'object' ? (t.inputSchema as Record<string, unknown>) : undefined,
     }));
 
+  const findTool = (exact: string, fallback: RegExp) =>
+    tools.find((t) => t.name === exact) || tools.find((t) => fallback.test(t.name));
+
   const toolCallLogs: McpToolCallLog[] = [];
+  let connections: RawRecord[] = [];
   let accounts: RawRecord[] = [];
+  let creditCards: RawRecord[] = [];
   const transactions: RawRecord[] = [];
   let investments: RawRecord[] = [];
 
-  const accountsTool = tools.find((t) => /account/i.test(t.name) && !/transaction/i.test(t.name));
+  const connectionsTool = findTool('list_connections', /connection/i);
+  if (connectionsTool) {
+    try {
+      const res = await mcpRequest(session, 'tools/call', { name: connectionsTool.name, arguments: {} });
+      const extracted = extractRecordsFromToolResult(res.result);
+      connections = extracted.records;
+      toolCallLogs.push({ tool: connectionsTool.name, ok: true, itemCount: connections.length, preview: extracted.preview });
+    } catch (err) {
+      toolCallLogs.push({ tool: connectionsTool.name, ok: false, error: err instanceof Error ? err.message : String(err) });
+    }
+  }
+
+  const accountsTool = findTool('get_balances', /^(get_balances|list_accounts)$/i);
   if (accountsTool) {
     try {
       const res = await mcpRequest(session, 'tools/call', { name: accountsTool.name, arguments: {} });
       const extracted = extractRecordsFromToolResult(res.result);
       accounts = extracted.records;
-      toolCallLogs.push({
-        tool: accountsTool.name,
-        ok: true,
-        itemCount: accounts.length,
-        preview: extracted.preview,
-      });
+      toolCallLogs.push({ tool: accountsTool.name, ok: true, itemCount: accounts.length, preview: extracted.preview });
     } catch (err) {
-      toolCallLogs.push({
-        tool: accountsTool.name,
-        ok: false,
-        error: err instanceof Error ? err.message : String(err),
-      });
+      toolCallLogs.push({ tool: accountsTool.name, ok: false, error: err instanceof Error ? err.message : String(err) });
     }
   }
 
-  const txTool = tools.find((t) => /transaction/i.test(t.name));
-  if (txTool) {
-    const accountIds = accounts
-      .map((a) => String(a.id || a.accountId || '').trim())
-      .filter(Boolean)
-      .slice(0, 6);
-    const argKey = resolveAccountIdArgKey(txTool);
-    const targets = accountIds.length > 0 ? accountIds : [''];
+  const cardsTool = findTool('get_credit_cards', /credit_card/i);
+  if (cardsTool) {
+    try {
+      const res = await mcpRequest(session, 'tools/call', { name: cardsTool.name, arguments: {} });
+      const extracted = extractRecordsFromToolResult(res.result);
+      creditCards = extracted.records;
+      toolCallLogs.push({ tool: cardsTool.name, ok: true, itemCount: creditCards.length, preview: extracted.preview });
+    } catch (err) {
+      toolCallLogs.push({ tool: cardsTool.name, ok: false, error: err instanceof Error ? err.message : String(err) });
+    }
+  }
 
-    for (const accId of targets) {
-      const args = accId && argKey ? { [argKey]: accId } : {};
-      try {
-        const res = await mcpRequest(session, 'tools/call', { name: txTool.name, arguments: args });
-        const extracted = extractRecordsFromToolResult(res.result);
-        for (const rec of extracted.records) {
-          transactions.push(accId && !rec.accountId ? { ...rec, accountId: accId } : rec);
+  const txTool = findTool('search_transactions', /transaction/i);
+  if (txTool) {
+    if (txTool.name === 'search_transactions') {
+      let cursor: string | null = null;
+      for (let page = 0; page < 6; page += 1) {
+        const args: Record<string, unknown> = { pageSize: 100 };
+        if (cursor) args.cursor = cursor;
+        try {
+          const res = await mcpRequest(session, 'tools/call', { name: txTool.name, arguments: args });
+          const extracted = extractRecordsFromToolResult(res.result);
+          transactions.push(...extracted.records);
+          toolCallLogs.push({
+            tool: page === 0 ? txTool.name : `${txTool.name} (p.${page + 1})`,
+            ok: true,
+            itemCount: extracted.records.length,
+            preview: page === 0 ? extracted.preview : undefined,
+          });
+          if (!extracted.nextCursor) break;
+          cursor = extracted.nextCursor;
+        } catch (err) {
+          toolCallLogs.push({
+            tool: page === 0 ? txTool.name : `${txTool.name} (p.${page + 1})`,
+            ok: false,
+            error: err instanceof Error ? err.message : String(err),
+          });
+          break;
         }
-        toolCallLogs.push({
-          tool: accId ? `${txTool.name}(${accId.slice(0, 8)})` : txTool.name,
-          ok: true,
-          itemCount: extracted.records.length,
-          preview: extracted.preview,
-        });
-      } catch (err) {
-        toolCallLogs.push({
-          tool: accId ? `${txTool.name}(${accId.slice(0, 8)})` : txTool.name,
-          ok: false,
-          error: err instanceof Error ? err.message : String(err),
-        });
+      }
+    } else {
+      const accountIds = accounts.map((a) => String(a.id || a.accountId || '').trim()).filter(Boolean).slice(0, 6);
+      const argKey = resolveAccountIdArgKey(txTool);
+      const targets = accountIds.length > 0 ? accountIds : [''];
+      for (const accId of targets) {
+        const args = accId && argKey ? { [argKey]: accId } : {};
+        try {
+          const res = await mcpRequest(session, 'tools/call', { name: txTool.name, arguments: args });
+          const extracted = extractRecordsFromToolResult(res.result);
+          for (const rec of extracted.records) {
+            transactions.push(accId && !rec.accountId ? { ...rec, accountId: accId } : rec);
+          }
+          toolCallLogs.push({
+            tool: accId ? `${txTool.name}(${accId.slice(0, 8)})` : txTool.name,
+            ok: true,
+            itemCount: extracted.records.length,
+            preview: extracted.preview,
+          });
+        } catch (err) {
+          toolCallLogs.push({
+            tool: accId ? `${txTool.name}(${accId.slice(0, 8)})` : txTool.name,
+            ok: false,
+            error: err instanceof Error ? err.message : String(err),
+          });
+        }
       }
     }
   }
 
-  const invTool = tools.find((t) => /invest/i.test(t.name));
+  const invTool = findTool('get_investments', /invest/i);
   if (invTool) {
     try {
       const res = await mcpRequest(session, 'tools/call', { name: invTool.name, arguments: {} });
       const extracted = extractRecordsFromToolResult(res.result);
       investments = extracted.records;
-      toolCallLogs.push({
-        tool: invTool.name,
-        ok: true,
-        itemCount: investments.length,
-        preview: extracted.preview,
-      });
+      toolCallLogs.push({ tool: invTool.name, ok: true, itemCount: investments.length, preview: extracted.preview });
     } catch (err) {
-      toolCallLogs.push({
-        tool: invTool.name,
-        ok: false,
-        error: err instanceof Error ? err.message : String(err),
-      });
+      toolCallLogs.push({ tool: invTool.name, ok: false, error: err instanceof Error ? err.message : String(err) });
     }
   }
 
-  const syncPayloads = buildSyncPayloadsFromMcp(accounts, transactions);
+  const syncPayloads = buildSyncPayloadsFromMcp(accounts, transactions, connections, creditCards, investments);
 
   return {
     serverName: serverInfo.name || 'pluggy-passport-mcp',
     serverVersion: serverInfo.version,
     tools,
+    connections,
     accounts,
+    creditCards,
     transactions,
     investments,
     syncPayloads,
