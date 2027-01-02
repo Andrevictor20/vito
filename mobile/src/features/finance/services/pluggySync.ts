@@ -235,13 +235,13 @@ export async function syncPluggyItem(
 
   for (const acc of accounts) {
     const pluggyAccountId = String(acc.pluggy_account_id);
-    const baseTxUrl = `https://api.pluggy.ai/v2/transactions?accountId=${encodeURIComponent(pluggyAccountId)}`;
+    const baseTxUrl = `https://api.pluggy.ai/v2/transactions?accountId=${encodeURIComponent(pluggyAccountId)}&pageSize=500`;
     let nextUrl: string | null = createdAtFromIso
       ? `${baseTxUrl}&createdAtFrom=${encodeURIComponent(createdAtFromIso)}`
       : baseTxUrl;
     let pagesFetched = 0;
 
-    while (nextUrl && pagesFetched < 10) {
+    while (nextUrl && pagesFetched < 50) {
       let pageData: RawRecord | RawRecord[] | null;
       try {
         pageData = await fetchPluggyJson(nextUrl, keyState, options);

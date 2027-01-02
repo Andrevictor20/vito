@@ -28,4 +28,13 @@ describe('Finance UI polish & silent sync', () => {
     assert.doesNotMatch(src, /scheduleNotificationAsync/);
     assert.doesNotMatch(src, /Finanças atualizadas/);
   });
+
+  it('pluggySync e useFinanceLensData liberam histórico completo de transações', () => {
+    const syncSrc = fs.readFileSync(path.join(FINANCE_DIR, 'services/pluggySync.ts'), 'utf8');
+    assert.match(syncSrc, /pageSize=500/);
+    assert.match(syncSrc, /pagesFetched\s*<\s*50/);
+
+    const hookSrc = fs.readFileSync(path.join(FINANCE_DIR, 'hooks/useFinanceLensData.ts'), 'utf8');
+    assert.match(hookSrc, /getTransactions\(2500,\s*0\)/);
+  });
 });

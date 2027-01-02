@@ -246,6 +246,8 @@ export const FinanceLensScreen: React.FC = () => {
                     selectedMonth={recapMonth}
                     onChangeMonth={setRecapMonth}
                     onOpenDetail={() => setRecapSheetVisible(true)}
+                    onSyncHistory={() => void onRefresh()}
+                    isSyncingHistory={refreshing}
                   />
 
                   <FinanceCategoryDonut

@@ -28,6 +28,8 @@ interface MonthRecapProps {
   selectedMonth?: YearMonthRef;
   onChangeMonth?: (next: YearMonthRef) => void;
   onOpenDetail?: () => void;
+  onSyncHistory?: () => void;
+  isSyncingHistory?: boolean;
 }
 
 export const FinanceLensMonthRecap: React.FC<MonthRecapProps> = ({
@@ -38,6 +40,8 @@ export const FinanceLensMonthRecap: React.FC<MonthRecapProps> = ({
   selectedMonth,
   onChangeMonth,
   onOpenDetail,
+  onSyncHistory,
+  isSyncingHistory = false,
 }) => {
   const { colors, isDark } = useTheme();
   const now = new Date();
@@ -150,17 +154,40 @@ export const FinanceLensMonthRecap: React.FC<MonthRecapProps> = ({
           )}
         </Text>
       </View>
-      {!isCurrentMonth && onChangeMonth ? (
-        <Pressable
-          onPress={() => {
-            hapticFeedback.selection();
-            onChangeMonth({ year: now.getFullYear(), month: now.getMonth() });
-          }}
-          accessibilityRole="button"
-          style={styles.backCurrentWrap}
-        >
-          <Text style={[styles.backCurrentText, { color: colors.acc }]}>Voltar para o mês atual</Text>
-        </Pressable>
+      {!isCurrentMonth && (onChangeMonth || (txCount === 0 && onSyncHistory)) ? (
+        <View style={styles.recapActionsRow}>
+          {onChangeMonth ? (
+            <Pressable
+              onPress={() => {
+                hapticFeedback.selection();
+                onChangeMonth({ year: now.getFullYear(), month: now.getMonth() });
+              }}
+              accessibilityRole="button"
+              style={styles.backCurrentWrap}
+            >
+              <Text style={[styles.backCurrentText, { color: colors.acc }]}>Voltar para o mês atual</Text>
+            </Pressable>
+          ) : null}
+          {txCount === 0 && onSyncHistory ? (
+            <Pressable
+              onPress={() => {
+                hapticFeedback.light();
+                onSyncHistory();
+              }}
+              disabled={isSyncingHistory}
+              accessibilityRole="button"
+              style={[
+                styles.syncHistoryPill,
+                { borderColor: colors.hairline, backgroundColor: colors.surfaceContainer, opacity: isSyncingHistory ? 0.65 : 1 },
+              ]}
+            >
+              <ProtoUiIcon name="refresh" size={14} color={colors.ink} />
+              <Text style={[styles.syncHistoryText, { color: colors.ink }]}>
+                {isSyncingHistory ? 'Buscando histórico...' : 'Puxar histórico dos bancos'}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
       ) : null}
       <View style={styles.ioRow}>
         <View style={styles.ioCol}>
@@ -293,11 +320,31 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     textTransform: 'capitalize',
   },
+  recapActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginTop: -4,
+  },
   backCurrentWrap: {
-    alignSelf: 'flex-start',
-    marginTop: -6,
+    alignSelf: 'center',
   },
   backCurrentText: {
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 12.5,
+    fontWeight: '600',
+  },
+  syncHistoryPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    minHeight: 34,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  syncHistoryText: {
     fontFamily: 'Inter_600SemiBold',
     fontSize: 12.5,
     fontWeight: '600',

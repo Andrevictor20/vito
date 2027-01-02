@@ -86,7 +86,7 @@ export function useFinanceLensData(options?: { onOpenConnectModal?: () => void }
   const loadAllFinanceData = useCallback(async () => {
     try {
       const [sumRes, accRes, txRes, connRes, limitsRes, wealthRes, recRes, goalsRes] = await Promise.allSettled([
-        api.finance.getSummary(), api.finance.getAccounts(), api.finance.getTransactions(500, 0),
+        api.finance.getSummary(), api.finance.getAccounts(), api.finance.getTransactions(2500, 0),
         api.finance.getConnections(), api.finance.getLimits(), api.finance.getWealthSummary(),
         fetchRecurringBills(), financeV3Api.listGoals(),
       ]);
