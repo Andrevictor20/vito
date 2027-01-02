@@ -144,8 +144,7 @@ function getRandomBytesCompat(length: number): Uint8Array {
     globalThis.crypto.getRandomValues(buf);
     return buf;
   }
-  const nodeCrypto = require('node:crypto') as { randomBytes: (n: number) => Uint8Array };
-  return new Uint8Array(nodeCrypto.randomBytes(length));
+  throw new Error('Gerador criptográfico indisponível neste ambiente.');
 }
 
 async function sha256BytesCompat(input: string): Promise<Uint8Array> {
@@ -166,10 +165,7 @@ async function sha256BytesCompat(input: string): Promise<Uint8Array> {
     const buf = await globalThis.crypto.subtle.digest('SHA-256', utf8);
     return new Uint8Array(buf);
   }
-  const nodeCrypto = require('node:crypto') as {
-    createHash: (alg: string) => { update: (v: Uint8Array) => { digest: () => Uint8Array } };
-  };
-  return new Uint8Array(nodeCrypto.createHash('sha256').update(utf8).digest());
+  throw new Error('SHA-256 indisponível neste ambiente.');
 }
 
 export async function generatePkcePair(): Promise<PkcePair> {
