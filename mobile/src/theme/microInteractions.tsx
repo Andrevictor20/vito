@@ -31,7 +31,7 @@ import { useReduceMotion } from './useReduceMotion';
 
 const TACTILE_SPRING = { damping: 24, stiffness: 420, mass: 0.75 };
 const BADGE_SPRING = { damping: 14, stiffness: 460, mass: 0.7 };
-const PILL_SPRING = { damping: 26, stiffness: 360, mass: 0.85 };
+const PILL_SPRING = springs.dockPill;
 
 export interface TactileCardProps extends Omit<PressableProps, 'style'> {
   style?: StyleProp<ViewStyle>;
@@ -297,7 +297,7 @@ export const AnimatedToast: React.FC<AnimatedToastProps> = ({
     } else {
       progress.value = reduceMotion
         ? 0
-        : withTiming(0, { duration: 170, easing: Easing.in(Easing.cubic) });
+        : withTiming(0, { duration: 160, easing: Easing.bezier(0.32, 0.72, 0, 1) });
     }
   }, [message, progress, reduceMotion]);
 
@@ -410,6 +410,8 @@ export function AnimatedPillTabs<T extends string>({
       indicatorOpacity.value = 1;
       return;
     }
+    cancelAnimation(indicatorX);
+    cancelAnimation(indicatorW);
     indicatorX.value = withSpring(activeLayout.x, PILL_SPRING);
     indicatorW.value = withSpring(activeLayout.w, PILL_SPRING);
     indicatorOpacity.value = 1;
@@ -483,22 +485,26 @@ export function AnimatedPillTabs<T extends string>({
 
 export interface SubTabTransitionProps {
   tabKey: string;
+  direction?: 1 | -1;
   style?: StyleProp<ViewStyle>;
   children: React.ReactNode;
 }
 
 /**
- * Transição horizontal suave (cross-fade + 8px) ao alternar sub-abas (ex.: Semana | Mês).
+ * Transição horizontal suave e direcional (cross-fade + 10px + micro-scale) ao alternar sub-abas.
  */
 export const SubTabTransition: React.FC<SubTabTransitionProps> = ({
   tabKey,
+  direction = 1,
   style,
   children,
 }) => {
   const reduceMotion = useReduceMotion();
   const progress = useSharedValue(1);
+  const dirSV = useSharedValue(direction);
 
   useEffect(() => {
+    dirSV.value = direction;
     cancelAnimation(progress);
     if (reduceMotion) {
       progress.value = 1;
@@ -506,15 +512,25 @@ export const SubTabTransition: React.FC<SubTabTransitionProps> = ({
     }
     progress.value = 0;
     progress.value = withTiming(1, {
-      duration: 190,
+      duration: 195,
       easing: Easing.bezier(0.22, 1, 0.36, 1),
     });
-  }, [tabKey, progress, reduceMotion]);
+  }, [tabKey, direction, dirSV, progress, reduceMotion]);
 
   const animStyle = useAnimatedStyle(() => ({
     opacity: progress.value,
     transform: [
-      { translateX: interpolate(progress.value, [0, 1], [8, 0], Extrapolation.CLAMP) },
+      {
+        translateX: interpolate(
+          progress.value,
+          [0, 1],
+          [dirSV.value * 10, 0],
+          Extrapolation.CLAMP,
+        ),
+      },
+      {
+        scale: interpolate(progress.value, [0, 1], [0.992, 1], Extrapolation.CLAMP),
+      },
     ],
   }));
 

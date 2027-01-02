@@ -62,7 +62,7 @@ export const SectionTransition: React.FC<SectionTransitionProps> = ({
         return;
       }
       cancelAnimation(progress);
-      progress.value = withSpring(1, mode === 'tab' ? springs.snappy : springs.entrance);
+      progress.value = withSpring(1, mode === 'tab' ? springs.tabSlide : springs.suave);
       return () => cancelAnimation(progress);
     }
 
@@ -79,7 +79,7 @@ export const SectionTransition: React.FC<SectionTransitionProps> = ({
     progress.value = withTiming(
       0,
       {
-        duration: spec.leaveMs,
+        duration: Math.min(spec.leaveMs, 195),
         easing: Easing.bezier(0.32, 0.72, 0, 1),
       },
       (finished) => {

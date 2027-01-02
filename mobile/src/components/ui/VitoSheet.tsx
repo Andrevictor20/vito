@@ -192,10 +192,16 @@ export const VitoSheet: React.FC<VitoSheetProps> = ({
               scheduleOnRN(handleClose);
               return;
             }
-            scrim.value = withTiming(0, { duration: 200, easing: Easing.bezier(0.4, 0, 1, 1) });
-            dragY.value = withTiming(
+            scrim.value = withTiming(0, { duration: 180, easing: Easing.bezier(0.32, 0.72, 0, 1) });
+            dragY.value = withSpring(
               windowHeight,
-              { duration: 210, easing: Easing.bezier(0.4, 0, 1, 1) },
+              {
+                damping: 30,
+                stiffness: 320,
+                mass: 0.9,
+                overshootClamping: true,
+                velocity: e.velocityY,
+              },
               (finished) => {
                 if (finished) {
                   scheduleOnRN(handleClose);

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BackHandler,
   Platform,
@@ -10,7 +10,9 @@ import {
 } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
+  Easing,
   Extrapolation,
+  cancelAnimation,
   interpolate,
   useAnimatedStyle,
   useSharedValue,
@@ -19,7 +21,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useTheme } from '../../context/ThemeContext';
-import { hapticFeedback, motionTiming, springs } from '../../theme/motion';
+import { hapticFeedback, springs } from '../../theme/motion';
 import { useReduceMotion } from '../../theme/useReduceMotion';
 
 export interface VitoAreaProps {
@@ -30,9 +32,13 @@ export interface VitoAreaProps {
   edgeWidth?: number;
 }
 
+const ENTER_EASING = Easing.bezier(0.22, 1, 0.36, 1);
+const EXIT_EASING = Easing.bezier(0.32, 0.72, 0, 1);
+
 /**
  * VitoArea — Área em tela inteira com **Voltar Preditivo** da borda esquerda (Plano 08 DS v6).
  * Tracking 1:1 na UI thread, rubber-band no overshoot e handoff de velocidade para o spring `gesto`.
+ * Mantém o conteúdo montado até o fim da animação de saída para evitar corte seco na volta.
  */
 export const VitoArea: React.FC<VitoAreaProps> = ({
   visible,
@@ -45,7 +51,9 @@ export const VitoArea: React.FC<VitoAreaProps> = ({
   const reduceMotion = useReduceMotion();
   const { width } = useWindowDimensions();
   const isTablet = width >= 600;
-  const translateX = useSharedValue(visible ? 0 : width);
+  const [mounted, setMounted] = useState(visible);
+  const translateX = useSharedValue(visible ? 0 : 36);
+  const opacity = useSharedValue(visible ? 1 : 0);
   const backdropOpacity = useSharedValue(visible ? 1 : 0);
 
   useEffect(() => {
@@ -58,26 +66,49 @@ export const VitoArea: React.FC<VitoAreaProps> = ({
   }, [visible, onBack]);
 
   useEffect(() => {
+    cancelAnimation(translateX);
+    cancelAnimation(opacity);
+    cancelAnimation(backdropOpacity);
+
     if (visible) {
+      if (!mounted) {
+        translateX.value = reduceMotion ? 0 : 36;
+        opacity.value = reduceMotion ? 1 : 0;
+        backdropOpacity.value = reduceMotion ? 1 : 0;
+        setMounted(true);
+      }
       if (reduceMotion) {
         translateX.value = 0;
+        opacity.value = 1;
         backdropOpacity.value = 1;
         return;
       }
-      translateX.value = width * 0.22;
-      backdropOpacity.value = 0;
       translateX.value = withSpring(0, springs.suave);
-      backdropOpacity.value = withTiming(1, { duration: 220 });
+      opacity.value = withTiming(1, { duration: 200, easing: ENTER_EASING });
+      backdropOpacity.value = withTiming(1, { duration: 200, easing: ENTER_EASING });
       return;
     }
+
+    if (!mounted) return;
     if (reduceMotion) {
-      translateX.value = width;
+      translateX.value = 0;
+      opacity.value = 0;
       backdropOpacity.value = 0;
+      setMounted(false);
       return;
     }
-    translateX.value = withTiming(width, { duration: Math.round(280 * motionTiming.exitRatio) });
-    backdropOpacity.value = withTiming(0, { duration: Math.round(240 * motionTiming.exitRatio) });
-  }, [visible, width, reduceMotion, translateX, backdropOpacity]);
+    translateX.value = withTiming(Math.min(width, 96), { duration: 195, easing: EXIT_EASING });
+    backdropOpacity.value = withTiming(0, { duration: 170, easing: EXIT_EASING });
+    opacity.value = withTiming(
+      0,
+      { duration: 180, easing: EXIT_EASING },
+      (finished) => {
+        if (finished) {
+          scheduleOnRN(setMounted, false);
+        }
+      },
+    );
+  }, [visible, mounted, width, reduceMotion, translateX, opacity, backdropOpacity]);
 
   const triggerBackHaptic = useCallback(() => {
     void hapticFeedback.light();
@@ -114,27 +145,33 @@ export const VitoArea: React.FC<VitoAreaProps> = ({
                 if (finished) scheduleOnRN(onBack);
               }
             );
-            backdropOpacity.value = withTiming(0, { duration: 160 });
+            opacity.value = withTiming(0, { duration: 160, easing: EXIT_EASING });
+            backdropOpacity.value = withTiming(0, { duration: 160, easing: EXIT_EASING });
           } else {
             translateX.value = withSpring(0, { ...springs.gesto, velocity: e.velocityX });
-            backdropOpacity.value = withTiming(1, { duration: 160 });
+            opacity.value = withTiming(1, { duration: 160, easing: ENTER_EASING });
+            backdropOpacity.value = withTiming(1, { duration: 160, easing: ENTER_EASING });
           }
         }),
-    [translateX, backdropOpacity, width, onBack, triggerBackHaptic]
+    [translateX, opacity, backdropOpacity, width, onBack, triggerBackHaptic]
   );
 
   const areaStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: translateX.value }],
+    opacity: opacity.value,
+    transform: [
+      { translateX: translateX.value },
+      { scale: interpolate(opacity.value, [0, 1], [0.988, 1], Extrapolation.CLAMP) },
+    ],
   }));
 
   const scrimStyle = useAnimatedStyle(() => ({
     opacity: backdropOpacity.value * 0.35,
   }));
 
-  if (!visible) return null;
+  if (!mounted) return null;
 
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+    <View style={StyleSheet.absoluteFill} pointerEvents={visible ? 'box-none' : 'none'}>
       <Animated.View
         pointerEvents="none"
         style={[StyleSheet.absoluteFill, { backgroundColor: colors.ink }, scrimStyle]}

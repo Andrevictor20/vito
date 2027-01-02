@@ -66,7 +66,7 @@ export const floatingTabBarStyles = StyleSheet.create({
     overflow: 'hidden',
   },
   tabLabel: {
-    fontFamily: 'Inter_600SemiBold',
+    fontFamily: 'Outfit_600SemiBold',
     fontSize: 14,
     fontWeight: '600',
     letterSpacing: 0,

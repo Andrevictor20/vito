@@ -30,7 +30,7 @@ import {
   loadProfileAvatarOverride,
   resolveEffectiveAvatarUrl,
 } from '../../features/profile/services/profileAvatarStorage';
-import { MOTION_CURVES, MOTION_DURATIONS, PRESS_SCALE, hapticFeedback } from '../../theme/motion';
+import { MOTION_CURVES, PRESS_SCALE, hapticFeedback, springs } from '../../theme/motion';
 import { getSoftShadow } from '../../theme/surfaces';
 import { useReduceMotion } from '../../theme/vitoMotion';
 import { useResponsiveLayout } from '../../utils/device/responsiveLayout';
@@ -96,8 +96,8 @@ const DockSvgIcon: React.FC<{ id: DockTabType; color: string; size: number }> = 
   }
 };
 
-const DOCK_SPRING = { damping: 24, stiffness: 340, mass: 0.85 };
-const ICON_SPRING = { damping: 16, stiffness: 380, mass: 0.8 };
+const DOCK_SPRING = springs.dockPill;
+const ICON_SPRING = { damping: 24, stiffness: 460, mass: 1 };
 const DOCK_PRESS_EASING = Easing.bezier(MOTION_CURVES.std[0], MOTION_CURVES.std[1], MOTION_CURVES.std[2], MOTION_CURVES.std[3]);
 
 const DockTabButton: React.FC<{
@@ -116,7 +116,7 @@ const DockTabButton: React.FC<{
 }> = ({ tab, isActive, onPress, tabHeight, iconSize, labelFontSize, bg, muted, line, avatarUrl, onAvatarError, reduceMotion }) => {
   const expand = useSharedValue(isActive ? 1 : 0);
   const iconScale = useSharedValue(1);
-  const iconRotate = useSharedValue(0);
+  const iconTranslateY = useSharedValue(0);
   const pressScale = useSharedValue(1);
   const prevActive = useRef(isActive);
 
@@ -124,10 +124,10 @@ const DockTabButton: React.FC<{
     if (reduceMotion) {
       cancelAnimation(expand);
       cancelAnimation(iconScale);
-      cancelAnimation(iconRotate);
+      cancelAnimation(iconTranslateY);
       expand.value = isActive ? 1 : 0;
       iconScale.value = 1;
-      iconRotate.value = 0;
+      iconTranslateY.value = 0;
       prevActive.current = isActive;
       return;
     }
@@ -137,18 +137,18 @@ const DockTabButton: React.FC<{
 
     if (isActive && !prevActive.current) {
       cancelAnimation(iconScale);
-      cancelAnimation(iconRotate);
+      cancelAnimation(iconTranslateY);
       iconScale.value = withSequence(
-        withTiming(0.88, { duration: 60, easing: Easing.out(Easing.quad) }),
+        withTiming(0.9, { duration: 65, easing: Easing.out(Easing.quad) }),
         withSpring(1, ICON_SPRING),
       );
-      iconRotate.value = withSequence(
-        withTiming(-6, { duration: 60, easing: Easing.out(Easing.quad) }),
+      iconTranslateY.value = withSequence(
+        withTiming(-2, { duration: 75, easing: Easing.out(Easing.quad) }),
         withSpring(0, ICON_SPRING),
       );
     }
     prevActive.current = isActive;
-  }, [isActive, reduceMotion, expand, iconScale, iconRotate]);
+  }, [isActive, reduceMotion, expand, iconScale, iconTranslateY]);
 
   const outerFlexStyle = useAnimatedStyle(() => ({
     flexGrow: interpolate(expand.value, [0, 1], [1, 2.2], Extrapolation.CLAMP),
@@ -159,7 +159,7 @@ const DockTabButton: React.FC<{
   }));
 
   const iconStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: iconScale.value }, { rotate: `${iconRotate.value}deg` }],
+    transform: [{ translateY: iconTranslateY.value }, { scale: iconScale.value }],
   }));
 
   const labelStyle = useAnimatedStyle(() => ({
@@ -269,17 +269,31 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
   const fade = useSharedValue(visible ? 1 : 0);
   const chatExpand = useSharedValue(isChatActive ? 1 : 0);
   const chatPressScale = useSharedValue(1);
+  const chatMascotScale = useSharedValue(1);
+  const prevChatActiveRef = useRef(isChatActive);
 
   const { handleMeasurePill, indicatorStyle } = useDockIndicator(CAPSULE_TABS, activeTab, pagerProgress, reduceMotion);
 
   useEffect(() => {
     if (reduceMotion) {
       cancelAnimation(chatExpand);
+      cancelAnimation(chatMascotScale);
       chatExpand.value = isChatActive ? 1 : 0;
+      chatMascotScale.value = 1;
+      prevChatActiveRef.current = isChatActive;
       return;
     }
+    cancelAnimation(chatExpand);
     chatExpand.value = withSpring(isChatActive ? 1 : 0, DOCK_SPRING);
-  }, [isChatActive, reduceMotion, chatExpand]);
+    if (isChatActive && !prevChatActiveRef.current) {
+      cancelAnimation(chatMascotScale);
+      chatMascotScale.value = withSequence(
+        withTiming(0.9, { duration: 70, easing: Easing.out(Easing.quad) }),
+        withSpring(1, ICON_SPRING),
+      );
+    }
+    prevChatActiveRef.current = isChatActive;
+  }, [isChatActive, reduceMotion, chatExpand, chatMascotScale]);
 
   useEffect(() => {
     if (reduceMotion) {
@@ -318,7 +332,9 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
   }));
 
   const chatMascotStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: interpolate(chatExpand.value, [0, 1], [1, 0.875], Extrapolation.CLAMP) }],
+    transform: [
+      { scale: interpolate(chatExpand.value, [0, 1], [1, 0.875], Extrapolation.CLAMP) * chatMascotScale.value },
+    ],
   }));
 
   const chatLabelStyle = useAnimatedStyle(() => ({
@@ -454,7 +470,7 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
               <Text
                 style={[
                   styles.tabLabel,
-                  { color: colors.onPrimary, fontFamily: 'Inter_700Bold', fontSize: 14 },
+                  { color: colors.onPrimary, fontFamily: 'Outfit_600SemiBold', fontSize: 14 },
                 ]}
                 numberOfLines={1}
               >

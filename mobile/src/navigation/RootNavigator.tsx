@@ -171,26 +171,36 @@ const vitoCardInterpolator: StackCardStyleInterpolator = ({ current, next, closi
   if (next) {
     const translateX = next.progress.interpolate({
       inputRange: [0, 1],
-      outputRange: closing ? [0, -24] : [0, -28],
+      outputRange: closing ? [0, -20] : [0, -24],
+    });
+    const scale = next.progress.interpolate({
+      inputRange: [0, 1],
+      outputRange: [1, 0.975],
     });
     const opacity = next.progress.interpolate({
       inputRange: [0, 1],
-      outputRange: [1, 0.88],
+      outputRange: [1, 0.86],
     });
-    return { cardStyle: { opacity, transform: [{ translateX }] } };
+    return { cardStyle: { opacity, transform: [{ translateX }, { scale }] } };
   }
 
   return {
     cardStyle: {
       opacity: current.progress.interpolate({
-        inputRange: [0, 0.35, 1],
-        outputRange: [0, 0.85, 1],
+        inputRange: [0, 0.4, 1],
+        outputRange: [0, 0.92, 1],
       }),
       transform: [
         {
           translateX: current.progress.interpolate({
             inputRange: [0, 1],
             outputRange: [64, 0],
+          }),
+        },
+        {
+          scale: current.progress.interpolate({
+            inputRange: [0, 1],
+            outputRange: [0.985, 1],
           }),
         },
       ],
@@ -200,12 +210,12 @@ const vitoCardInterpolator: StackCardStyleInterpolator = ({ current, next, closi
 
 const OPEN_SPEC = {
   animation: 'timing',
-  config: { duration: 260, easing: Easing.bezier(0.22, 1, 0.36, 1) },
+  config: { duration: 280, easing: Easing.bezier(0.22, 1, 0.36, 1) },
 } as const;
 
 const CLOSE_SPEC = {
   animation: 'timing',
-  config: { duration: 220, easing: Easing.bezier(0.22, 1, 0.36, 1) },
+  config: { duration: 205, easing: Easing.bezier(0.32, 0.72, 0, 1) },
 } as const;
 
 // MOB-02: AuthStack pública separada da área autenticada (MainTabs + sub-telas v5).

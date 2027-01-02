@@ -127,9 +127,14 @@ export function getStaggerDelayMs(index: number, baseDelay = MOTION_DURATIONS.st
 
 export const springs = {
   dockPill: {
-    damping: 18,
-    stiffness: 220,
+    damping: 26,
+    stiffness: 360,
     mass: 0.8,
+  },
+  tabSlide: {
+    damping: 28,
+    stiffness: 310,
+    mass: 0.85,
   },
   cardPress: {
     damping: 15,
@@ -162,14 +167,14 @@ export const springs = {
     mass: 0.8,
   },
   fluidSheet: {
-    damping: 26,
-    stiffness: 280,
-    mass: 1.0,
+    damping: 28,
+    stiffness: 320,
+    mass: 0.9,
   },
   pagerSnap: {
-    damping: 26,
-    stiffness: 280,
-    mass: 0.9,
+    damping: 28,
+    stiffness: 300,
+    mass: 0.85,
     overshootClamping: true,
   },
   drawer: {
@@ -178,8 +183,8 @@ export const springs = {
     mass: 0.95,
   },
   entrance: {
-    damping: 22,
-    stiffness: 260,
+    damping: 26,
+    stiffness: 300,
     mass: 0.85,
   },
   // ── Plano 08 (v6) — 6 Springs Nomeados (calibrar em device real) ──────────

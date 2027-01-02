@@ -8,13 +8,14 @@ import {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
+import { springs } from '../../theme/motion';
 import type { MainTabType } from '../../utils/navigation/pagerNavigation';
 
 const ACTIVE_FLEX = 2.2;
 const INACTIVE_FLEX = 1;
 const DOCK_PILL_PADDING = 6;
 const DOCK_PILL_GAP = 2;
-const INDICATOR_SPRING = { damping: 24, stiffness: 340, mass: 0.85 };
+const INDICATOR_EASING = Easing.bezier(0.22, 1, 0.36, 1);
 
 function computeSlotGeometry(
   pillWidth: number,
@@ -50,6 +51,7 @@ export function useDockIndicator<T extends string>(
   const indicatorX = useSharedValue(DOCK_PILL_PADDING);
   const indicatorW = useSharedValue(0);
   const indicatorOpacity = useSharedValue(0);
+  const indicatorScale = useSharedValue(activeTab === 'chat' ? 0.92 : 1);
 
   const syncToTab = useCallback(
     (tabId: MainTabType, animate: boolean) => {
@@ -61,11 +63,16 @@ export function useDockIndicator<T extends string>(
 
       const idx = tabs.findIndex((t) => t.id === tabId);
       if (idx < 0) {
-        // Entrando no Chat (FAB externo): mantém indicatorX/W ancorado e apenas faz fade-out suave.
+        // Entrando no Chat (FAB externo): mantém indicatorX/W ancorado e faz fade+scale suave.
         cancelAnimation(indicatorOpacity);
-        indicatorOpacity.value = reduceMotion || !animate
-          ? 0
-          : withTiming(0, { duration: 150, easing: Easing.out(Easing.cubic) });
+        cancelAnimation(indicatorScale);
+        if (reduceMotion || !animate) {
+          indicatorOpacity.value = 0;
+          indicatorScale.value = 0.92;
+        } else {
+          indicatorOpacity.value = withTiming(0, { duration: 115, easing: INDICATOR_EASING });
+          indicatorScale.value = withTiming(0.92, { duration: 115, easing: INDICATOR_EASING });
+        }
         return;
       }
 
@@ -75,33 +82,57 @@ export function useDockIndicator<T extends string>(
         cancelAnimation(indicatorX);
         cancelAnimation(indicatorW);
         cancelAnimation(indicatorOpacity);
+        cancelAnimation(indicatorScale);
         indicatorX.value = x;
         indicatorW.value = width;
-        indicatorOpacity.value = reduceMotion || !animate
-          ? 1
-          : withTiming(1, { duration: 160, easing: Easing.out(Easing.cubic) });
+        if (reduceMotion || !animate) {
+          indicatorOpacity.value = 1;
+          indicatorScale.value = 1;
+        } else {
+          indicatorScale.value = 0.92;
+          indicatorOpacity.value = withTiming(1, { duration: 150, easing: INDICATOR_EASING });
+          indicatorScale.value = withSpring(1, springs.dockPill);
+        }
         return;
       }
 
       cancelAnimation(indicatorX);
       cancelAnimation(indicatorW);
       cancelAnimation(indicatorOpacity);
-      indicatorX.value = withSpring(x, INDICATOR_SPRING);
-      indicatorW.value = withSpring(width, INDICATOR_SPRING);
-      indicatorOpacity.value = withTiming(1, { duration: 120, easing: Easing.out(Easing.cubic) });
+      cancelAnimation(indicatorScale);
+      indicatorX.value = withSpring(x, springs.dockPill);
+      indicatorW.value = withSpring(width, springs.dockPill);
+      indicatorOpacity.value = withTiming(1, { duration: 120, easing: INDICATOR_EASING });
+      indicatorScale.value = withSpring(1, springs.dockPill);
     },
-    [indicatorOpacity, indicatorW, indicatorX, isChatActiveSV, reduceMotion, tabs],
+    [indicatorOpacity, indicatorScale, indicatorW, indicatorX, isChatActiveSV, reduceMotion, tabs],
   );
 
   const handleMeasurePill = useCallback(
     (width: number) => {
       if (width <= 0 || Math.abs(width - pillWidthRef.current) < 0.5) return;
-      const wasReady = readyRef.current;
       pillWidthRef.current = width;
       pillWidthSV.value = width;
-      syncToTab(activeTab, wasReady);
+      if (!readyRef.current) {
+        syncToTab(activeTab, false);
+        return;
+      }
+      // Apenas a cápsula redimensionou (ex.: chatFab expandindo/colapsando) sem troca de aba:
+      // atualiza a geometria diretamente sem reiniciar withSpring a cada frame.
+      if (prevTabRef.current === activeTab) {
+        const idx = tabs.findIndex((t) => t.id === activeTab);
+        if (idx >= 0) {
+          const { x, width: slotW } = computeSlotGeometry(width, tabs.length, idx);
+          cancelAnimation(indicatorX);
+          cancelAnimation(indicatorW);
+          indicatorX.value = x;
+          indicatorW.value = slotW;
+        }
+        return;
+      }
+      syncToTab(activeTab, true);
     },
-    [activeTab, pillWidthSV, syncToTab],
+    [activeTab, indicatorW, indicatorX, pillWidthSV, syncToTab, tabs],
   );
 
   useEffect(() => {
@@ -134,14 +165,20 @@ export function useDockIndicator<T extends string>(
         return {
           opacity: indicatorOpacity.value,
           width: activeW,
-          transform: [{ translateX: baseX + (nextX - baseX) * frac }],
+          transform: [
+            { translateX: baseX + (nextX - baseX) * frac },
+            { scale: indicatorScale.value },
+          ],
         };
       }
     }
     return {
       opacity: indicatorOpacity.value,
       width: indicatorW.value,
-      transform: [{ translateX: indicatorX.value }],
+      transform: [
+        { translateX: indicatorX.value },
+        { scale: indicatorScale.value },
+      ],
     };
   });
 

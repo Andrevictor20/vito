@@ -88,10 +88,10 @@ export function useStaggeredEntrance(index: number, enabled = true, replayKey = 
     }
     cancelAnimation(progress);
     const clampedIdx = Math.max(0, Math.min(6, Math.floor(index)));
-    const delayMs = clampedIdx * 36;
+    const delayMs = clampedIdx * 30;
     progress.value = 0;
     const anim = withTiming(1, {
-      duration: 280,
+      duration: 240,
       easing: Easing.bezier(0.22, 1, 0.36, 1),
     });
     progress.value = delayMs > 0 ? withDelay(delayMs, anim) : anim;
@@ -102,10 +102,10 @@ export function useStaggeredEntrance(index: number, enabled = true, replayKey = 
     opacity: progress.value,
     transform: [
       {
-        translateY: interpolate(progress.value, [0, 1], [16, 0], Extrapolation.CLAMP),
+        translateY: interpolate(progress.value, [0, 1], [10, 0], Extrapolation.CLAMP),
       },
       {
-        scale: interpolate(progress.value, [0, 1], [0.978, 1], Extrapolation.CLAMP),
+        scale: interpolate(progress.value, [0, 1], [0.985, 1], Extrapolation.CLAMP),
       },
     ],
   }));

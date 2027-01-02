@@ -9,7 +9,6 @@ import React, {
 } from 'react';
 import { type LayoutChangeEvent, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, {
-  Easing,
   Extrapolation,
   type SharedValue,
   cancelAnimation,
@@ -17,11 +16,10 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSpring,
-  withTiming,
 } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
-import { MOTION_CURVES, springs } from '../../theme/motion';
+import { springs } from '../../theme/motion';
 import { ScreenFocusProvider } from '../../theme/screenFocusContext';
 import { useReduceMotion } from '../../theme/useReduceMotion';
 import {
@@ -46,8 +44,8 @@ interface AdaptivePagerProps {
 }
 
 const TAB_SLIDE_Y = 0;
-const TAB_SLIDE_X = 28;
-const TAB_LEAVE_X = 20;
+const TAB_SLIDE_X = 32;
+const TAB_LEAVE_X = 22;
 
 interface PagerPageProps {
   index: number;
@@ -76,23 +74,23 @@ const PagerPage: React.FC<PagerPageProps> = React.memo(({
     const width = widthSV.value > 0 ? widthSV.value : 390;
     const jp = jumpProgress.value;
 
-    // Salto não-adjacente via clique na dock (ex.: 0 -> 2): evita expor a página intermediária.
-    if (jp < 0.99) {
+    // Transição direcional unificada via clique na dock (adjacente e não-adjacente).
+    if (jp < 0.995) {
       const dir = jumpDir.value;
       if (index === jumpToIndex.value) {
         return {
-          opacity: interpolate(jp, [0, 0.28, 1], [0, 0.92, 1], Extrapolation.CLAMP),
+          opacity: interpolate(jp, [0, 0.22, 1], [0, 0.95, 1], Extrapolation.CLAMP),
           zIndex: 3,
           transform: [
             { translateX: interpolate(jp, [0, 1], [dir * TAB_SLIDE_X, 0], Extrapolation.CLAMP) },
             { translateY: interpolate(jp, [0, 1], [TAB_SLIDE_Y, 0], Extrapolation.CLAMP) },
-            { scale: interpolate(jp, [0, 1], [0.985, 1], Extrapolation.CLAMP) },
+            { scale: interpolate(jp, [0, 1], [0.986, 1], Extrapolation.CLAMP) },
           ],
         };
       }
       if (index === jumpFromIndex.value) {
         return {
-          opacity: interpolate(jp, [0, 0.72, 1], [1, 0.15, 0], Extrapolation.CLAMP),
+          opacity: interpolate(jp, [0, 0.65, 1], [1, 0.2, 0], Extrapolation.CLAMP),
           zIndex: 2,
           transform: [
             { translateX: interpolate(jp, [0, 1], [0, -dir * TAB_LEAVE_X], Extrapolation.CLAMP) },
@@ -108,7 +106,7 @@ const PagerPage: React.FC<PagerPageProps> = React.memo(({
       };
     }
 
-    // Trilho contínuo (swipe interativo ou aba adjacente): apenas página atual e vizinha visível.
+    // Trilho contínuo (swipe interativo): apenas página atual e vizinha visível.
     const offset = index - pageProgress.value;
     const absOffset = Math.abs(offset);
 
@@ -125,7 +123,7 @@ const PagerPage: React.FC<PagerPageProps> = React.memo(({
       zIndex: absOffset < 0.5 ? 2 : 1,
       transform: [
         { translateX: offset * width },
-        { scale: interpolate(absOffset, [0, 1], [1, 0.988], Extrapolation.CLAMP) },
+        { scale: interpolate(absOffset, [0, 1], [1, 0.985], Extrapolation.CLAMP) },
       ],
     };
   }, [index]);
@@ -230,7 +228,6 @@ export const AdaptivePager = forwardRef<AdaptivePagerRef, AdaptivePagerProps>(
         const previous = activeRef.current;
         if (nextIndex === previous || nextIndex < 0 || nextIndex >= count) return;
 
-        const delta = Math.abs(nextIndex - previous);
         activeRef.current = nextIndex;
         activeSV.value = nextIndex;
         setVisited((prev) => {
@@ -251,37 +248,21 @@ export const AdaptivePager = forwardRef<AdaptivePagerRef, AdaptivePagerProps>(
           return;
         }
 
-        const easeOutQuint = Easing.bezier(0.22, 1, 0.36, 1);
-        if (delta === 1) {
-          jumpProgress.value = 1;
-          pageProgress.value = withTiming(nextIndex, {
-            duration: 260,
-            easing: easeOutQuint,
-          });
-          return;
-        }
-
         jumpFromIndex.value = previous;
         jumpToIndex.value = nextIndex;
-        // Na dock, o FAB do Chat fica à direita da aba Você; alinha a direção visual do cross-slide.
-        if (previous === count - 1 && nextIndex === 0) {
+        // Direção espacial fiel à geometria da dock (Planos=1..Você=4, Chat/Vito=0 no FAB à direita).
+        if (nextIndex === 0) {
           jumpDir.value = 1;
-        } else if (previous === 0 && nextIndex === count - 1) {
+        } else if (previous === 0) {
           jumpDir.value = -1;
         } else {
           jumpDir.value = nextIndex > previous ? 1 : -1;
         }
         jumpProgress.value = 0;
 
-        // Anima pageProgress continuamente para a pílula da FloatingTabBar deslizar sem teleporte.
-        pageProgress.value = withTiming(nextIndex, {
-          duration: 260,
-          easing: easeOutQuint,
-        });
-        jumpProgress.value = withTiming(1, {
-          duration: 250,
-          easing: easeOutQuint,
-        });
+        // Mesma física de mola em pageProgress e jumpProgress para convergência invisível.
+        pageProgress.value = withSpring(nextIndex, springs.tabSlide);
+        jumpProgress.value = withSpring(1, springs.tabSlide);
       },
       [
         activeSV,
