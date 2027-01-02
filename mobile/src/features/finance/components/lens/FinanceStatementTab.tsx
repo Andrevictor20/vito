@@ -22,6 +22,7 @@ import {
 
 export interface StatementFilterState {
   day: number | null;
+  last7Days?: boolean;
   tipo: 'tudo' | 'entradas' | 'saidas';
   accountId: string;
   category: string;
@@ -29,6 +30,7 @@ export interface StatementFilterState {
 
 export const DEFAULT_STATEMENT_FILTER: StatementFilterState = {
   day: null,
+  last7Days: false,
   tipo: 'tudo',
   accountId: 'todas',
   category: 'todas',
@@ -36,7 +38,7 @@ export const DEFAULT_STATEMENT_FILTER: StatementFilterState = {
 
 export function countActiveStatementFilters(f: StatementFilterState): number {
   return (
-    (f.day !== null ? 1 : 0) +
+    (f.day !== null || f.last7Days ? 1 : 0) +
     (f.tipo !== 'tudo' ? 1 : 0) +
     (f.accountId !== 'todas' ? 1 : 0) +
     (f.category !== 'todas' ? 1 : 0)
@@ -52,10 +54,13 @@ export function filterStatementTransactions(
   query: string,
 ): FinanceTransaction[] {
   const normQ = normalizeFinText(query);
+  const now = new Date();
+  const minDay7 = Math.max(1, now.getDate() - 6);
   return transactions.filter((tx) => {
     const d = parseTxDate(tx);
     if (d && (d.getFullYear() !== year || d.getMonth() !== month)) return false;
     if (filter.day !== null && (!d || d.getDate() !== filter.day)) return false;
+    if (filter.last7Days && filter.day === null && (!d || d.getDate() < minDay7)) return false;
     const isIncome = tx.transaction_type === 'CREDIT' || tx.amount > 0;
     if (filter.tipo === 'entradas' && !isIncome) return false;
     if (filter.tipo === 'saidas' && isIncome) return false;
@@ -167,9 +172,11 @@ export const FinanceStatementTab: React.FC<FinanceStatementTabProps> = ({
   };
 
   const activeChips = useMemo(() => {
-    const chips: Array<{ key: 'day' | 'tipo' | 'accountId' | 'category'; label: string }> = [];
+    const chips: Array<{ key: 'day' | 'last7Days' | 'tipo' | 'accountId' | 'category'; label: string }> = [];
     if (filter.day !== null) {
       chips.push({ key: 'day', label: `Dia ${filter.day} de ${MONTHS_SHORT_PT[monthDate.month]}` });
+    } else if (filter.last7Days) {
+      chips.push({ key: 'last7Days', label: 'Últimos 7 dias' });
     }
     if (filter.tipo !== 'tudo') {
       chips.push({ key: 'tipo', label: filter.tipo === 'entradas' ? 'Só entradas' : 'Só saídas' });
@@ -183,8 +190,9 @@ export const FinanceStatementTab: React.FC<FinanceStatementTabProps> = ({
     return chips;
   }, [filter, monthDate.month, accountsById]);
 
-  const removeChip = (key: 'day' | 'tipo' | 'accountId' | 'category') => {
+  const removeChip = (key: 'day' | 'last7Days' | 'tipo' | 'accountId' | 'category') => {
     if (key === 'day') onChangeFilter({ ...filter, day: null });
+    else if (key === 'last7Days') onChangeFilter({ ...filter, last7Days: false });
     else if (key === 'tipo') onChangeFilter({ ...filter, tipo: 'tudo' });
     else if (key === 'accountId') onChangeFilter({ ...filter, accountId: 'todas' });
     else onChangeFilter({ ...filter, category: 'todas' });
@@ -320,8 +328,12 @@ export const FinanceStatementTab: React.FC<FinanceStatementTabProps> = ({
 
       {dayGroups.length === 0 ? (
         <VitoEmptyState
-          title="Nada com esses filtros"
-          subtitle={`Nenhum lançamento de ${MONTHS_FULL_PT[monthDate.month].toLowerCase()} combina com o filtro atual.`}
+          title={hasAnyFilter ? 'Nada com esses filtros' : `Sem lançamentos em ${MONTHS_FULL_PT[monthDate.month].toLowerCase()}`}
+          subtitle={
+            hasAnyFilter
+              ? `Nenhum lançamento de ${MONTHS_FULL_PT[monthDate.month].toLowerCase()} combina com o filtro atual.`
+              : 'Nenhuma movimentação sincronizada neste período.'
+          }
           actionLabel={hasAnyFilter ? 'Limpar filtros' : undefined}
           onAction={hasAnyFilter ? onClearAll : undefined}
         />

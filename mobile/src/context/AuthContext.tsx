@@ -11,6 +11,7 @@ import {
   sharedOAuthCallbackTracker,
 } from '../services/authSessionGuard';
 import { googleAuthService } from '../services/googleAuthService';
+import { clearWidgetOnLogout } from '../features/home/utils/widgetSyncBridge';
 import { GoogleSignInCancelledError } from '../services/googleSignInErrors';
 import { parseGoogleOAuthCallback, parseOAuthCallbackQuery } from '../services/googleOAuthCallback';
 import { notificationService } from '../features/notifications/services/notificationService';
@@ -368,6 +369,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // 4. Remove credenciais e chaves do usuário
       await api.setAuthTokens(null, null, null);
       await secureStorage.removeItem(USER_KEY);
+      clearWidgetOnLogout();
       setUser(null);
 
       // 5. Limpa a sessão do Google Play Services: sem isso o Play Services mantém a conta

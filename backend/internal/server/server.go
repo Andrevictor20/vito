@@ -83,7 +83,6 @@ type Config struct {
 	FinanceHandler          *finance.FinanceHandler
 	FinanceLimitHandler     *finance.FinanceLimitHandler
 	FinanceAnalyticsHandler *finance.FinanceAnalyticsHandler
-	PluggyWebhookHandler    *finance.PluggyWebhookHandler
 	AuthSvc                 *service.AuthService
 	// AllowedOrigins restringe o CORS (SEC-03). Vazio = ["*"] apenas fora
 	// de produção (dev/testes); em produção, vazio nega origens (fail-closed).
@@ -227,9 +226,6 @@ func (s *Server) registerRoutes() {
 			if c.ComposioHandler != nil {
 				c.ComposioHandler.RegisterPublicRoutes(r)
 			}
-			if c.PluggyWebhookHandler != nil {
-				r.Post("/webhooks/pluggy", c.PluggyWebhookHandler.HandleWebhook)
-			}
 			c.StoreComplianceHandler.RegisterPublicRoutes(r)
 
 			if c.AuthSvc != nil {
@@ -300,12 +296,6 @@ func (s *Server) registerRoutes() {
 						protected.Post("/chat/turns/{turn_id}/cancel", c.TurnsHandler.Cancel)
 					}
 					finance.RegisterRoutes(protected, c.FinanceHandler, c.FinanceLimitHandler, c.FinanceAnalyticsHandler)
-					if c.PluggyWebhookHandler != nil {
-						protected.Get("/finance/webhook-config", c.PluggyWebhookHandler.GetWebhookConfig)
-						protected.Put("/finance/webhook-config", c.PluggyWebhookHandler.UpdateWebhookConfig)
-						protected.Post("/finance/webhook-config/rotate", c.PluggyWebhookHandler.RotateWebhookSecret)
-						protected.Post("/finance/webhook-config/test", c.PluggyWebhookHandler.TestWebhook)
-					}
 					c.BotHandler.RegisterRoutes(protected)
 					c.AIProviderHandler.RegisterRoutes(protected)
 					handler.RegisterNotificationRoutes(protected, c.NotifHandler, c.NotifInboxHandler)

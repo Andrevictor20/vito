@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
-import { PressableScale } from '../../../../theme/vitoMotion';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { useTheme } from '../../../../context/ThemeContext';
 import { maskSecret } from '../../utils/pluggyKeys';
 
@@ -9,26 +9,44 @@ interface Props {
   value: string;
   onChangeText: (v: string) => void;
   onPaste: () => void;
+  placeholder?: string;
   secret?: boolean;
   locked?: boolean;
   invalid?: boolean;
+  onRemove?: () => void;
 }
 
-/** Campo `.kf` / `.kr` (Vito-telas-atualizadas.html) com botão "Colar" integrado. */
+/** Campo fluido de digitação e colagem para credenciais e Item IDs do Pluggy Passport. */
 export const KeyPasteField: React.FC<Props> = ({
   label,
   value,
   onChangeText,
   onPaste,
+  placeholder = '00000000-0000-0000-0000-000000000000',
   secret,
   locked,
   invalid,
+  onRemove,
 }) => {
   const { colors } = useTheme();
   const [focused, setFocused] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+
   return (
     <View style={styles.wrap}>
-      <Text style={[styles.label, { color: colors.ink }]}>{label}</Text>
+      <View style={styles.labelRow}>
+        <Text style={[styles.label, { color: colors.ink }]}>{label}</Text>
+        {onRemove ? (
+          <Pressable
+            onPress={onRemove}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={`Remover ${label}`}
+          >
+            <Text style={[styles.removeLink, { color: colors.muted }]}>Remover</Text>
+          </Pressable>
+        ) : null}
+      </View>
       <View
         style={[
           styles.row,
@@ -46,34 +64,69 @@ export const KeyPasteField: React.FC<Props> = ({
           onChangeText={onChangeText}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          placeholder="00000000-0000-0000-0000-000000000000"
+          placeholder={placeholder}
           placeholderTextColor={colors.muted}
           autoCapitalize="none"
           autoCorrect={false}
+          spellCheck={false}
+          contextMenuHidden={false}
+          selectTextOnFocus={false}
           editable={!locked}
-          secureTextEntry={!!secret}
+          secureTextEntry={Boolean(secret) && !revealed}
           accessibilityLabel={label}
         />
-        <PressableScale
-          style={[styles.pasteBtn, { backgroundColor: colors.surfaceContainerHigh }]}
+        {value.length > 0 && !locked ? (
+          <Pressable
+            onPress={() => onChangeText('')}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel={`Limpar ${label}`}
+            style={styles.iconBtn}
+          >
+            <ProtoUiIcon name="close" size={16} color={colors.muted} />
+          </Pressable>
+        ) : null}
+        {secret ? (
+          <Pressable
+            onPress={() => setRevealed((prev) => !prev)}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel={revealed ? `Ocultar ${label}` : `Mostrar ${label}`}
+            style={styles.iconBtn}
+          >
+            <ProtoUiIcon
+              name={revealed ? 'visibility-off' : 'visibility'}
+              size={17}
+              color={colors.muted}
+            />
+          </Pressable>
+        ) : null}
+        <Pressable
+          style={({ pressed }) => [
+            styles.pasteBtn,
+            { backgroundColor: colors.surfaceContainerHigh, opacity: locked ? 0.45 : pressed ? 0.72 : 1 },
+          ]}
           onPress={onPaste}
           disabled={locked}
+          hitSlop={4}
           accessibilityRole="button"
           accessibilityLabel={`Colar ${label}`}
         >
           <Text style={[styles.pasteText, { color: colors.ink }]}>Colar</Text>
-        </PressableScale>
+        </Pressable>
       </View>
-      {secret && value.length > 0 && (
+      {secret && value.length > 0 && !revealed ? (
         <Text style={[styles.hint, { color: colors.muted }]}>Salvo no cofre do aparelho: {maskSecret(value)}</Text>
-      )}
+      ) : null}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  wrap: { marginTop: 14 },
-  label: { fontFamily: 'Inter_600SemiBold', fontSize: 13, fontWeight: '600', marginBottom: 6 },
+  wrap: { marginTop: 12 },
+  labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
+  label: { fontFamily: 'Inter_600SemiBold', fontSize: 13, fontWeight: '600' },
+  removeLink: { fontFamily: 'Inter_500Medium', fontSize: 12.5 },
   row: {
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 16,
@@ -81,17 +134,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingLeft: 14,
     paddingRight: 6,
-    height: 48,
+    minHeight: 50,
+    gap: 4,
   },
   input: {
     flex: 1,
     minWidth: 0,
-    fontSize: 13,
-    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    fontSize: 13.5,
+    fontFamily: 'Inter_500Medium',
+    paddingVertical: 10,
+  },
+  iconBtn: {
+    width: 34,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   pasteBtn: {
     height: 36,
-    paddingHorizontal: 14,
+    paddingHorizontal: 13,
     borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',

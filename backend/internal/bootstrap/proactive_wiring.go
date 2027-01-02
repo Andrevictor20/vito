@@ -11,7 +11,6 @@ import (
 	"github.com/andrevmp/vito/backend/internal/ai/sandbox"
 	"github.com/andrevmp/vito/backend/internal/ai/senso"
 	"github.com/andrevmp/vito/backend/internal/domain"
-	"github.com/andrevmp/vito/backend/internal/finance"
 	"github.com/andrevmp/vito/backend/internal/handler"
 	"github.com/andrevmp/vito/backend/internal/handler/middleware"
 	"github.com/andrevmp/vito/backend/internal/integrations/composio"
@@ -34,7 +33,6 @@ type ProactiveRuntimeConfig struct {
 	TriggerWorker        *routines.TriggerWorker
 	BotRunner            *routines.BotRunner
 	ComposioHandler      *composio.Handler
-	PluggyWebhookHandler *finance.PluggyWebhookHandler
 	Senso                senso.DecisionEngine
 }
 
@@ -193,18 +191,6 @@ func wireProactiveRuntime(cfg ProactiveRuntimeConfig) func(chi.Router) {
 				ExternalRef: slug,
 				Fingerprint: slug,
 				Text:        evt.Type,
-			})
-		})
-	}
-	if cfg.PluggyWebhookHandler != nil {
-		cfg.PluggyWebhookHandler.SetOnEvent(func(evtCtx context.Context, userID, eventName, itemID string, _ domain.PluggyWebhookEvent) {
-			_ = eventBus.Publish(evtCtx, proactive.InboundEvent{
-				UserID:      userID,
-				Toolkit:     "pluggy",
-				Direction:   proactive.DirectionInbound,
-				ExternalRef: itemID,
-				Fingerprint: eventName,
-				Text:        eventName,
 			})
 		})
 	}

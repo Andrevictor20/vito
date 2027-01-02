@@ -9,6 +9,7 @@ import type { LensGoalRowItem } from '../components/lens/FinanceGoalsTab';
 import type { EditableBudgetItem } from '../components/sheets/FinanceBudgetSheet';
 import { financeV3Api, type FinanceGoalV3 } from '../services/financeV3Api';
 import { runFinanceSync } from '../services/financeSyncRunner';
+import * as byokStore from '../services/byokStore';
 import type {
   FinanceAccount,
   FinanceConnection,
@@ -18,9 +19,10 @@ import type {
 } from '../types/finance';
 import { EMPTY_FINANCIAL_SUMMARY, normalizeSummary } from '../utils/financeHelpers';
 import { latestSyncLabel } from '../utils/financeProtoFormat';
+import { syncWidgetV12FromApp } from '../../home/utils/widgetSyncBridge';
 import { useFinanceAutoSync } from './useFinanceAutoSync';
 
-export function useFinanceLensData() {
+export function useFinanceLensData(options?: { onOpenConnectModal?: () => void }) {
   const [summary, setSummary] = useState<FinancialSummary>(EMPTY_FINANCIAL_SUMMARY);
   const [accounts, setAccounts] = useState<FinanceAccount[]>([]);
   const [transactions, setTransactions] = useState<FinanceTransaction[]>([]);
@@ -57,6 +59,7 @@ export function useFinanceLensData() {
       if (goalsRes.status === 'fulfilled' && Array.isArray(goalsRes.value?.goals)) {
         setV3Goals(goalsRes.value.goals);
       }
+      void syncWidgetV12FromApp({});
     } finally {
       setLoading(false);
     }
@@ -71,29 +74,41 @@ export function useFinanceLensData() {
   useFinanceAutoSync({ connections, enabled: !loading && connections.length > 0 });
 
   const onRefresh = useCallback(async () => {
+    if (refreshing) return;
     setRefreshing(true);
     hapticFeedback.light();
     try {
-      const report = await runFinanceSync({ mode: 'force_bank' });
+      const report = await runFinanceSync({ mode: 'force_bank', userInitiated: true });
+      await api.finance.syncCalendarNow().catch(() => {});
       await loadAllFinanceData();
-      if (report.skipReason === 'missing_keys') {
-        Alert.alert(
-          'Chaves Pluggy ausentes',
-          'Configure suas credenciais do Pluggy neste dispositivo para sincronizar o extrato diretamente.',
-        );
-      } else if (report.items.some((i) => i.needsReconnect)) {
-        Alert.alert(
-          'Reconexão necessária',
-          'Um ou mais bancos precisam que você refaça o login na aba Bancos.',
-        );
-      } else if (report.items.some((i) => i.refreshFailed)) {
-        const msg = report.items.find((i) => i.refreshError)?.refreshError || 'O banco ainda está processando a atualização.';
-        Alert.alert('Sincronização parcial', msg);
+      dataSync.notify('refresh_events');
+      if (report.skipReason === 'missing_keys' || report.skipReason === 'no_connections') {
+        const message =
+          report.skipReason === 'missing_keys'
+            ? 'Configure seu Client ID e Client Secret do Pluggy Passport neste aparelho para sincronizar seus bancos.'
+            : 'Nenhum banco ou Item ID configurado ainda no Pluggy Passport.';
+        Alert.alert('Conectar Pluggy Passport', message, [
+          { text: 'Cancelar', style: 'cancel' },
+          ...(options?.onOpenConnectModal
+            ? [{ text: 'Configurar agora', onPress: () => options.onOpenConnectModal?.() }]
+            : []),
+        ]);
+      } else {
+        const failed = report.items.find((i) => !i.ok || i.needsReconnect);
+        if (failed) {
+          const msg = failed.error || `Verifique o login de ${failed.institutionName} no Pluggy Passport.`;
+          Alert.alert(`Falha ao sincronizar ${failed.institutionName}`, msg, [
+            { text: 'Fechar', style: 'cancel' },
+            ...(options?.onOpenConnectModal
+              ? [{ text: 'Abrir Pluggy Passport', onPress: () => options.onOpenConnectModal?.() }]
+              : []),
+          ]);
+        }
       }
     } finally {
       setRefreshing(false);
     }
-  }, [loadAllFinanceData]);
+  }, [loadAllFinanceData, options, refreshing]);
 
   const bankTotal = useMemo(
     () => accounts.filter((a) => a.account_type !== 'CREDIT').reduce((s, a) => s + (a.balance || 0), 0),
@@ -105,7 +120,7 @@ export function useFinanceLensData() {
   );
   const freeBalance =
     bankTotal > 0 || billsTotal > 0 ? bankTotal - billsTotal : summary.safe_to_spend_total || summary.total_balance;
-  const connectedCount = Math.max(summary.connected_institutions_count, connections.length);
+  const connectedCount = connections.length;
   const hasConnectedData = connectedCount > 0 || accounts.length > 0 || transactions.length > 0;
   const syncLabel = useMemo(() => latestSyncLabel(connections, accounts), [connections, accounts]);
 
@@ -192,11 +207,83 @@ export function useFinanceLensData() {
     await loadAllFinanceData();
   }, [loadAllFinanceData]);
 
+  const handleRemoveBank = useCallback(
+    (bank: { id: string; pluggyItemId?: string; institutionName: string }) => {
+      Alert.alert(
+        `Remover ${bank.institutionName}?`,
+        'Apaga esta conexão e todos os saldos, cartões e lançamentos importados dela no Vito. Carteiras manuais são mantidas.',
+        [
+          { text: 'Cancelar', style: 'cancel' },
+          {
+            text: 'Remover banco',
+            style: 'destructive',
+            onPress: () => {
+              const removedAccIds = new Set(
+                accounts.filter((a) => a.connection_id === bank.id).map((a) => a.id),
+              );
+              setConnections((prev) => prev.filter((c) => c.id !== bank.id));
+              setAccounts((prev) => prev.filter((a) => a.connection_id !== bank.id));
+              setTransactions((prev) => prev.filter((t) => !removedAccIds.has(t.account_id)));
+              void api.finance
+                .deleteConnection(bank.id)
+                .then(async () => {
+                  if (bank.pluggyItemId) {
+                    await byokStore.removeSavedItemId(bank.pluggyItemId).catch(() => {});
+                  }
+                  await loadAllFinanceData();
+                  dataSync.notify('refresh_finance');
+                  dataSync.notify('refresh_events');
+                })
+                .catch(() => {
+                  void loadAllFinanceData();
+                  Alert.alert('Erro ao remover', 'Não foi possível desconectar este banco agora. Tente novamente.');
+                });
+            },
+          },
+        ],
+      );
+    },
+    [accounts, loadAllFinanceData],
+  );
+
+  const handleRemoveAllBanks = useCallback(() => {
+    Alert.alert(
+      'Remover todos os bancos?',
+      'Desconecta o Pluggy Passport neste aparelho e apaga todas as contas, cartões, extratos e datas financeiras sincronizadas. Carteiras manuais são preservadas.',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Remover tudo',
+          style: 'destructive',
+          onPress: () => {
+            setConnections([]);
+            setAccounts((prev) => prev.filter((a) => a.source === 'MANUAL'));
+            setTransactions((prev) => prev.filter((t) => t.source === 'MANUAL'));
+            setSummary(EMPTY_FINANCIAL_SUMMARY);
+            void api.finance
+              .deleteAllConnections()
+              .then(() => byokStore.resetAllFromScratch())
+              .then(async () => {
+                await loadAllFinanceData();
+                dataSync.notify('refresh_finance');
+                dataSync.notify('refresh_events');
+              })
+              .catch(() => {
+                void loadAllFinanceData();
+                Alert.alert('Erro ao desconectar', 'Não foi possível remover os bancos agora. Tente novamente.');
+              });
+          },
+        },
+      ],
+    );
+  }, [loadAllFinanceData]);
+
   return {
     summary, accounts, transactions, connections, wealthSummary, recurringItems,
     loading, refreshing, freeBalance, connectedCount, hasConnectedData, syncLabel,
     budgetItems, goalItems, subReminderOverrides,
     setGoalContribOverrides, setSubReminderOverrides,
     loadAllFinanceData, onRefresh, handleSaveBudget, handleRemoveBudget, handleCreateGoal,
+    handleRemoveBank, handleRemoveAllBanks,
   };
 }

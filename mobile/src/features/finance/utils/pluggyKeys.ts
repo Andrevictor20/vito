@@ -93,6 +93,23 @@ export function extractPluggyKeyCandidates(text: string): string[] {
   return result;
 }
 
+/**
+ * Extrai 1 ou mais Item IDs (UUIDs) do Pluggy Passport a partir de qualquer texto colado,
+ * filtrando automaticamente o Client ID e o Client Secret para evitar confusão entre campos.
+ */
+export function extractPassportItemIds(
+  raw: string,
+  excludeClientId = '',
+  excludeClientSecret = '',
+): string[] {
+  const exId = normalizeKey(excludeClientId).toLowerCase();
+  const exSec = normalizeKey(excludeClientSecret).toLowerCase();
+  return extractUuids(raw).filter((u) => {
+    const low = u.toLowerCase();
+    return low !== exId && low !== exSec;
+  });
+}
+
 export function hasIdenticalKeys(clientId: string, clientSecret: string): boolean {
   const id = normalizeKey(clientId);
   const sec = normalizeKey(clientSecret);

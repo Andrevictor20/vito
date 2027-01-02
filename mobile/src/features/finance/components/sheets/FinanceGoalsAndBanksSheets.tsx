@@ -217,7 +217,8 @@ export const FinanceBankDetailSheet: React.FC<{
   onClose: () => void;
   onSyncNow: () => void;
   onViewCards: () => void;
-}> = ({ visible, bank, onClose, onSyncNow, onViewCards }) => {
+  onRemoveBank?: (bank: LensBankRowItem) => void;
+}> = ({ visible, bank, onClose, onSyncNow, onViewCards, onRemoveBank }) => {
   const { colors } = useTheme();
   if (!bank) return null;
 
@@ -226,7 +227,7 @@ export const FinanceBankDetailSheet: React.FC<{
       visible={visible}
       onClose={onClose}
       title={bank.institutionName}
-      subtitle="Conexão via Pluggy · Open Finance"
+      subtitle="Conexão via Pluggy Passport · Open Finance"
     >
       <View style={styles.container}>
         <View style={styles.bankHero}>
@@ -241,16 +242,24 @@ export const FinanceBankDetailSheet: React.FC<{
           </View>
         </View>
         <View>
-          <FinanceSheetKV isFirst label="Conexão" value="Pluggy · Open Finance" />
-          <FinanceSheetKV label="Estado" value={bank.statusLabel} />
+          <FinanceSheetKV isFirst label="Conexão" value="Pluggy Passport" />
+          <FinanceSheetKV
+            label="Estado"
+            value={bank.statusLabel}
+            valueColor={bank.tone === 'red' ? colors.red : bank.tone === 'amber' ? colors.fin : colors.acc}
+          />
           <FinanceSheetKV label="Consentimento" value={bank.consentLabel} />
           <FinanceSheetKV label="Última sincronização" value={bank.syncLabel.replace('Sincronizado ', '')} />
           <FinanceSheetKV label="Encontrado na conta" value={bank.foundSummary} />
         </View>
 
-        <FinanceOriginNote
-          text="Com seu consentimento, o Pluggy lê saldo, cartões e lançamentos. O Vito nunca movimenta dinheiro nem altera dados do banco."
-        />
+        {bank.errorMessage ? (
+          <FinanceOriginNote tone="warn" title="Atenção:" text={bank.errorMessage} />
+        ) : (
+          <FinanceOriginNote
+            text="Com seu consentimento no Pluggy Passport, o Vito lê saldo, cartões e lançamentos sem nunca movimentar dinheiro."
+          />
+        )}
 
         <View style={styles.actions}>
           <Pressable
@@ -273,6 +282,19 @@ export const FinanceBankDetailSheet: React.FC<{
           >
             <Text style={[styles.btnSoftText, { color: colors.ink }]}>Ver cartões deste banco</Text>
           </Pressable>
+          {onRemoveBank ? (
+            <Pressable
+              onPress={() => {
+                onClose();
+                onRemoveBank(bank);
+              }}
+              accessibilityRole="button"
+              style={[styles.btnSoft, { backgroundColor: colors.redBg }]}
+            >
+              <ProtoUiIcon name="delete-outline" size={18} color={colors.red} />
+              <Text style={[styles.btnSoftText, { color: colors.red }]}>Remover este banco</Text>
+            </Pressable>
+          ) : null}
         </View>
       </View>
     </VitoSheet>
@@ -320,28 +342,59 @@ export const FinancePluggyInfoSheet: React.FC<{
 
 export const FinanceBankSplitMenuSheet: React.FC<{
   visible: boolean;
+  hasConnections?: boolean;
   onClose: () => void;
   onViewCards: () => void;
   onSyncNow: () => void;
+  onOpenCalendarSync?: () => void;
   onOpenPluggyInfo: () => void;
-}> = ({ visible, onClose, onViewCards, onSyncNow, onOpenPluggyInfo }) => {
+  onRemoveAllBanks?: () => void;
+}> = ({
+  visible,
+  hasConnections = false,
+  onClose,
+  onViewCards,
+  onSyncNow,
+  onOpenCalendarSync,
+  onOpenPluggyInfo,
+  onRemoveAllBanks,
+}) => {
   const { colors } = useTheme();
-  const options = [
-    {
-      title: 'Ver cartões e assinaturas',
-      sub: 'O que já chegou via Pluggy',
-      onPress: onViewCards,
-    },
+  const options: Array<{ title: string; sub: string; destructive?: boolean; onPress: () => void }> = [
     {
       title: 'Sincronizar agora',
       sub: 'Atualizar saldo, fatura e lançamentos',
       onPress: onSyncNow,
     },
+    ...(onOpenCalendarSync
+      ? [
+          {
+            title: 'Finanças na Agenda do Vito',
+            sub: 'Fechamento, vencimento e melhor dia de compra',
+            onPress: onOpenCalendarSync,
+          },
+        ]
+      : []),
     {
-      title: 'Como funciona o Pluggy',
+      title: 'Ver cartões e assinaturas',
+      sub: 'O que já chegou via Pluggy Passport',
+      onPress: onViewCards,
+    },
+    {
+      title: 'Como funciona o Pluggy Passport',
       sub: 'Consentimento e somente leitura',
       onPress: onOpenPluggyInfo,
     },
+    ...(hasConnections && onRemoveAllBanks
+      ? [
+          {
+            title: 'Remover todos os bancos',
+            sub: 'Desconecta Pluggy e apaga todos os dados importados',
+            destructive: true,
+            onPress: onRemoveAllBanks,
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -362,10 +415,12 @@ export const FinanceBankSplitMenuSheet: React.FC<{
             ]}
           >
             <View style={{ flex: 1 }}>
-              <Text style={[styles.menuTitle, { color: colors.ink }]}>{opt.title}</Text>
+              <Text style={[styles.menuTitle, { color: opt.destructive ? colors.red : colors.ink }]}>
+                {opt.title}
+              </Text>
               <Text style={[styles.menuSub, { color: colors.muted }]}>{opt.sub}</Text>
             </View>
-            <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
+            <ProtoUiIcon name="chevron-right" size={18} color={opt.destructive ? colors.red : colors.muted} />
           </Pressable>
         ))}
       </View>

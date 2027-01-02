@@ -9,18 +9,20 @@ import {
   normalizeInstitutionName,
   resolveConnectionInstitutionName,
 } from '../../utils/bankBrands';
-import { formatRelativeSync } from '../../utils/financeProtoFormat';
+import { formatRelativeSync, newestConnectionSyncIso } from '../../utils/financeProtoFormat';
 import { FinanceBankBadge } from '../shared/FinanceSemanticIcons';
 import { FinancePluggyBanner, FinanceStatusPill } from './FinanceProtoPrimitives';
 
 export interface LensBankRowItem {
   id: string;
+  pluggyItemId?: string;
   institutionName: string;
-  statusLabel: 'Conectado' | 'Revisar';
+  statusLabel: 'Conectado' | 'Sincronizando' | 'Falha no login' | 'Revisar';
   syncLabel: string;
   consentLabel: string;
   foundSummary: string;
-  tone: 'green' | 'amber';
+  errorMessage?: string;
+  tone: 'green' | 'amber' | 'red';
 }
 
 export interface FinanceBanksTabProps {
@@ -30,6 +32,7 @@ export interface FinanceBanksTabProps {
   isSyncing: boolean;
   onRefresh: () => void;
   onSelectBank: (bank: LensBankRowItem) => void;
+  onRemoveBank: (bank: LensBankRowItem) => void;
   onConnectBank: () => void;
   onOpenSplitMenu: () => void;
 }
@@ -41,6 +44,7 @@ export const FinanceBanksTab: React.FC<FinanceBanksTabProps> = ({
   isSyncing,
   onRefresh,
   onSelectBank,
+  onRemoveBank,
   onConnectBank,
   onOpenSplitMenu,
 }) => {
@@ -100,37 +104,46 @@ export const FinanceBanksTab: React.FC<FinanceBanksTabProps> = ({
               : [];
 
         const name = resolveConnectionInstitutionName(conn.institution_name, matching);
-        const needsReview =
-          conn.status === 'LOGIN_ERROR' ||
-          conn.status === 'OUTDATED' ||
-          conn.status === 'WAITING_USER_INPUT';
+        const isLoginError = conn.status === 'LOGIN_ERROR';
+        const isUpdating = conn.status === 'UPDATING';
+        const needsReview = conn.status === 'OUTDATED' || conn.status === 'WAITING_USER_INPUT';
+        const statusLabel: LensBankRowItem['statusLabel'] = isLoginError
+          ? 'Falha no login'
+          : needsReview
+            ? 'Revisar'
+            : isUpdating
+              ? 'Sincronizando'
+              : 'Conectado';
+        const tone: LensBankRowItem['tone'] = isLoginError
+          ? 'red'
+          : needsReview || isUpdating
+            ? 'amber'
+            : 'green';
         const consent = conn.consent_expires_at
           ? `Válido até ${new Date(conn.consent_expires_at).toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' })}`
-          : 'Ativo via Open Finance';
-        const lastSync = formatRelativeSync(
-          conn.last_bank_refresh_at || conn.pluggy_last_updated_at || conn.last_sync_at,
-        );
+          : 'Ativo via Pluggy Passport';
+        const lastSync = formatRelativeSync(newestConnectionSyncIso(conn));
         return {
           id: conn.id,
+          pluggyItemId: conn.pluggy_item_id,
           institutionName: name,
-          statusLabel: needsReview ? 'Revisar' : 'Conectado',
-          syncLabel: needsReview ? `Requer atenção · ${lastSync}` : `Sincronizado ${lastSync}`,
+          statusLabel,
+          syncLabel: isLoginError
+            ? conn.last_error_message || 'Falha no login · reconecte no Passport'
+            : needsReview
+              ? `Requer atenção · ${lastSync}`
+              : isUpdating
+                ? 'Sincronizando no banco...'
+                : `Sincronizado ${lastSync}`,
           consentLabel: consent,
           foundSummary: summarizeAccounts(matching),
-          tone: needsReview ? 'amber' : 'green',
+          errorMessage: conn.last_error_message,
+          tone,
         };
       });
     }
 
-    return Array.from(accountsByNormInst.entries()).map(([instName, group]) => ({
-      id: instName,
-      institutionName: instName,
-      statusLabel: 'Conectado',
-      syncLabel: `Sincronizado ${formatRelativeSync(group[0]?.updated_at)}`,
-      consentLabel: 'Ativo via Open Finance',
-      foundSummary: summarizeAccounts(group),
-      tone: 'green',
-    }));
+    return [];
   }, [connections, accounts]);
 
   return (
@@ -172,7 +185,18 @@ export const FinanceBanksTab: React.FC<FinanceBanksTabProps> = ({
                 </Text>
               </View>
               <FinanceStatusPill label={bank.statusLabel} tone={bank.tone} />
-              <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
+              <Pressable
+                onPress={(e) => {
+                  e.stopPropagation();
+                  onRemoveBank(bank);
+                }}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel={`Remover ${bank.institutionName}`}
+                style={({ pressed }) => [styles.removeBtn, { opacity: pressed ? 0.6 : 1 }]}
+              >
+                <ProtoUiIcon name="delete-outline" size={19} color={colors.red} />
+              </Pressable>
             </Pressable>
           ))}
         </View>
@@ -205,5 +229,6 @@ const styles = StyleSheet.create({
   tile: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   rowTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 16, fontWeight: '600' },
   rowSub: { fontFamily: 'Inter_400Regular', fontSize: 13.5, lineHeight: 19, marginTop: 1 },
+  removeBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   splitWrap: { marginTop: 6 },
 });

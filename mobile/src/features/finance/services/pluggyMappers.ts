@@ -1,5 +1,6 @@
 import { isGenericPluggyName, normalizeInstitutionName } from '../utils/bankBrands';
 import type { FinanceAccount, FinanceConnection, FinanceSyncPayload } from '../types/finance';
+import type { PluggyItem } from './pluggyService';
 
 export interface RawRecord {
   [k: string]: unknown;
@@ -60,6 +61,93 @@ export function mapPluggyStatus(rawStatus?: string): FinanceConnection['status']
     default:
       return 'UPDATED';
   }
+}
+
+const FAIL_EXECUTION_STATUSES = new Set([
+  'INVALID_CREDENTIALS',
+  'ALREADY_LOGGED_IN',
+  'UNEXPECTED_ERROR',
+  'USER_AUTHORIZATION_PENDING',
+  'USER_AUTHORIZATION_NOT_GRANTED',
+  'USER_INPUT_TIMEOUT',
+  'USER_INPUT_ERROR',
+  'SITE_NOT_AVAILABLE',
+  'ACCOUNT_LOCKED',
+  'ERROR',
+  'LOGIN_IN_PROGRESS_ERROR',
+  'CONNECTION_ERROR',
+]);
+
+export interface PluggyItemHealth {
+  healthy: boolean;
+  updating: boolean;
+  mappedStatus: FinanceConnection['status'];
+  errorCode?: string;
+  errorMessage?: string;
+}
+
+/**
+ * Inspeciona status, executionStatus, error e expiração de consentimento de um Item Pluggy.
+ * Fail-closed: item ausente, com falha de login ou erro de execução NUNCA é tratado como conectado.
+ */
+export function inspectPluggyItemHealth(item: PluggyItem | null | undefined): PluggyItemHealth {
+  if (!item) {
+    return {
+      healthy: false,
+      updating: false,
+      mappedStatus: 'LOGIN_ERROR',
+      errorCode: 'ITEM_UNAVAILABLE',
+      errorMessage: 'Não foi possível validar a conexão deste banco no Pluggy Passport.',
+    };
+  }
+
+  const rawStatus = (item.status || '').toUpperCase();
+  const execStatus = (item.executionStatus || '').toUpperCase();
+  const errCode = typeof item.error?.code === 'string' ? item.error.code.trim() : '';
+  const errMsg = typeof item.error?.message === 'string' ? item.error.message.trim() : '';
+
+  const consentExpired =
+    Boolean(item.consentExpiresAt) &&
+    !Number.isNaN(Date.parse(String(item.consentExpiresAt))) &&
+    Date.parse(String(item.consentExpiresAt)) < Date.now();
+
+  if (
+    rawStatus === 'LOGIN_ERROR' ||
+    rawStatus === 'WAITING_USER_INPUT' ||
+    rawStatus === 'OUTDATED' ||
+    FAIL_EXECUTION_STATUSES.has(execStatus) ||
+    Boolean(errCode) ||
+    Boolean(errMsg) ||
+    consentExpired
+  ) {
+    const mappedStatus: FinanceConnection['status'] =
+      rawStatus === 'WAITING_USER_INPUT' || execStatus.includes('USER_INPUT') || execStatus.includes('AUTHORIZATION')
+        ? 'WAITING_USER_INPUT'
+        : rawStatus === 'OUTDATED' || consentExpired
+          ? 'OUTDATED'
+          : 'LOGIN_ERROR';
+
+    const fallbackMsg = consentExpired
+      ? 'O consentimento Open Finance expirou. Renove a autorização deste banco no Pluggy Passport.'
+      : mappedStatus === 'WAITING_USER_INPUT'
+        ? 'Este banco aguarda confirmação adicional ou autorização no Pluggy Passport.'
+        : 'O login deste banco falhou no Pluggy Passport. Refaça a conexão lá e sincronize novamente.';
+
+    return {
+      healthy: false,
+      updating: false,
+      mappedStatus,
+      errorCode: errCode || execStatus || mappedStatus,
+      errorMessage: errMsg || fallbackMsg,
+    };
+  }
+
+  const mappedStatus = mapPluggyStatus(rawStatus || undefined);
+  return {
+    healthy: true,
+    updating: mappedStatus === 'UPDATING',
+    mappedStatus,
+  };
 }
 
 export function mapPluggyAccount(

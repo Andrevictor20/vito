@@ -69,28 +69,3 @@ type ManualTransactionInput struct {
 	Category        string     `json:"category,omitempty"`
 	OccurredAt      *time.Time `json:"occurred_at,omitempty"`
 }
-
-// PluggyWebhookEvent representa o payload de webhook enviado pela Pluggy.
-type PluggyWebhookEvent struct {
-	Event           string   `json:"event"`
-	EventID         string   `json:"eventId,omitempty"`
-	ItemID          string   `json:"itemId"`
-	AccountID       string   `json:"accountId,omitempty"`
-	ClientUserID    string   `json:"clientUserId,omitempty"`
-	TriggeredBy     string   `json:"triggeredBy,omitempty"`
-	NewTransactions int      `json:"newTransactions,omitempty"`
-	TransactionIDs  []string `json:"transactionIds,omitempty"`
-	ErrorCode       string   `json:"errorCode,omitempty"`
-	ErrorMessage    string   `json:"errorMessage,omitempty"`
-	WebhookID       string   `json:"webhookId,omitempty"`
-}
-
-// FinanceWebhookConfig guarda o segredo e estado do webhook Pluggy BYOK por usuário.
-type FinanceWebhookConfig struct {
-	UserID          string     `json:"user_id"`
-	WebhookSecret   string     `json:"webhook_secret"`
-	Enabled         bool       `json:"enabled"`
-	PluggyWebhookID string     `json:"pluggy_webhook_id"`
-	LastTriggeredAt *time.Time `json:"last_triggered_at,omitempty"`
-	UpdatedAt       time.Time  `json:"updated_at"`
-}

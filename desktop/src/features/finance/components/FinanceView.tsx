@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Download, Plus } from 'lucide-react';
+import { Download, Plus, RefreshCw } from 'lucide-react';
 import { api } from '@/services/api';
 import { Tabs, TabsContent } from '@/components/ui/Tabs';
 import { FinanceOverviewTab } from './FinanceOverviewTab';
@@ -24,6 +24,7 @@ export const FinanceView: React.FC = () => {
   const [query, setQuery] = useState('');
   const [scopeFilter, setScopeFilter] = useState<string>('ALL');
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [showNewLimit, setShowNewLimit] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newAmount, setNewAmount] = useState('');
@@ -83,6 +84,17 @@ export const FinanceView: React.FC = () => {
     URL.revokeObjectURL(url);
   };
 
+  const handleRefresh = useCallback(async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      await api.finance.syncCalendarNow().catch(() => null);
+      await loadAll();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [loadAll, refreshing]);
+
   const handleMuteLimit = (id: string) => {
     void api.finance.muteLimit(id).then(() => void loadAll());
   };
@@ -119,6 +131,15 @@ export const FinanceView: React.FC = () => {
             </span>
           </div>
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={refreshing}
+              onClick={() => void handleRefresh()}
+              className="px-3.5 py-2 rounded-full border border-[var(--border-hairline)] text-xs font-semibold flex items-center gap-1.5 hover:bg-[var(--bg-surface-alt)] transition-colors cursor-pointer disabled:opacity-60"
+            >
+              <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
+              {refreshing ? 'Atualizando…' : 'Atualizar'}
+            </button>
             <button
               type="button"
               onClick={handleExportCsv}

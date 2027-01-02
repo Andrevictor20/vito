@@ -59,6 +59,7 @@ export function useFinanceAutoSync({
       onSyncReport?.(report);
       if (!report.skippedByLock) {
         dataSync.notify('refresh_finance');
+        dataSync.notify('refresh_events');
       }
     } finally {
       runningRef.current = false;

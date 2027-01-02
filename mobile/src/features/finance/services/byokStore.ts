@@ -18,6 +18,7 @@ const K_USER = 'vito_pluggy_client_user_id';
 const K_BACKUP_KEY = 'vito_byok_backup_key';
 const K_STEP = 'vito_byok_step';
 const K_TUTORIAL = 'vito_byok_tutorial_seen';
+const K_ITEMS = 'vito_pluggy_item_ids';
 const K_CLEAN_RESET_0129 = 'vito_byok_clean_reset_0_1_30';
 const BACKUP_KEY_VERSION = 1;
 const SECURE_STORE_OPTS: SecureStore.SecureStoreOptions = {
@@ -127,15 +128,16 @@ export async function saveKeys(keys: PluggyKeys): Promise<void> {
   await syncEncryptedBackup(keys);
 }
 
-/** "Trocar chaves": apaga chaves, etapa local, backup cifrado remoto e cookies do WebView. */
+/** "Trocar chaves": apaga chaves, etapa local, itemIds e backup cifrado remoto. */
 export async function clearKeys(): Promise<void> {
   await SecureStore.deleteItemAsync(K_ID).catch(() => {});
   await SecureStore.deleteItemAsync(K_SECRET).catch(() => {});
   await AsyncStorage.removeItem(K_STEP).catch(() => {});
+  await AsyncStorage.removeItem(K_ITEMS).catch(() => {});
   await api.finance.deleteByokBackup().catch(() => {});
 }
 
-/** Zera integralmente chaves, identificadores BYOK, tutorial, backup remoto e dados de navegação. */
+/** Zera integralmente chaves, identificadores BYOK, itemIds, tutorial e backup remoto. */
 export async function resetAllFromScratch(): Promise<void> {
   await Promise.allSettled([
     SecureStore.deleteItemAsync(K_ID),
@@ -144,8 +146,33 @@ export async function resetAllFromScratch(): Promise<void> {
     SecureStore.deleteItemAsync(K_BACKUP_KEY),
     AsyncStorage.removeItem(K_STEP),
     AsyncStorage.removeItem(K_TUTORIAL),
+    AsyncStorage.removeItem(K_ITEMS),
     api.finance.deleteByokBackup(),
   ]);
+}
+
+export async function getSavedItemIds(): Promise<string[]> {
+  try {
+    const raw = await AsyncStorage.getItem(K_ITEMS);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string' && x.trim().length > 0) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function saveItemIds(ids: string[]): Promise<void> {
+  const unique = Array.from(new Set(ids.map((id) => id.trim()).filter(Boolean)));
+  await AsyncStorage.setItem(K_ITEMS, JSON.stringify(unique)).catch(() => {});
+}
+
+export async function removeSavedItemId(itemId: string): Promise<void> {
+  const clean = itemId.trim().toLowerCase();
+  if (!clean) return;
+  const current = await getSavedItemIds();
+  const next = current.filter((id) => id.trim().toLowerCase() !== clean);
+  await saveItemIds(next);
 }
 
 /** Garante reinício limpo único após atualização do 0.1.28 (que bloqueava na Etapa 2). */

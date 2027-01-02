@@ -210,6 +210,21 @@ export const formatEventTimeRange = (event: Event): string => {
  * Próximos eventos a partir de hoje em ordem cronológica (com agrupamento inteligente de séries recorrentes).
  * Filtra estritamente apenas compromissos futuros pertencentes ao mesmo mês da data de referência para evitar poluição visual.
  */
+const parseCivilDateBounds = (ev: Event): { start: Date; end: Date } => {
+  if (isAllDayEvent(ev) && typeof ev.start_at === 'string' && /^\d{4}-\d{2}-\d{2}/.test(ev.start_at)) {
+    const [sy, sm, sd] = ev.start_at.slice(0, 10).split('-').map(Number);
+    const endIso = ev.end_at && /^\d{4}-\d{2}-\d{2}/.test(ev.end_at) ? ev.end_at.slice(0, 10) : ev.start_at.slice(0, 10);
+    const [ey, em, ed] = endIso.split('-').map(Number);
+    return {
+      start: new Date(sy, sm - 1, sd, 0, 0, 0, 0),
+      end: new Date(ey, em - 1, ed, 23, 59, 59, 999),
+    };
+  }
+  const start = parseSafeDate(ev.start_at);
+  const end = ev.end_at ? parseSafeDate(ev.end_at) : start;
+  return { start, end };
+};
+
 export const getUpcomingGroupedEvents = (events: Event[], referenceDate?: Date): Event[] => {
   const ref = referenceDate || new Date();
   const today = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate());
@@ -221,8 +236,7 @@ export const getUpcomingGroupedEvents = (events: Event[], referenceDate?: Date):
   const futureEvents = events
     .filter((ev) => {
       try {
-        const start = parseSafeDate(ev.start_at);
-        const end = ev.end_at ? parseSafeDate(ev.end_at) : start;
+        const { start, end } = parseCivilDateBounds(ev);
         // O evento não terminou ainda em relação a hoje e começa/termina no mesmo mês
         return end.getTime() >= today.getTime() && start.getTime() <= endOfMonth.getTime();
       } catch {
@@ -230,8 +244,8 @@ export const getUpcomingGroupedEvents = (events: Event[], referenceDate?: Date):
       }
     })
     .sort((a, b) => {
-      const tA = parseSafeDate(a.start_at).getTime();
-      const tB = parseSafeDate(b.start_at).getTime();
+      const tA = parseCivilDateBounds(a).start.getTime();
+      const tB = parseCivilDateBounds(b).start.getTime();
       return tA - tB;
     });
 

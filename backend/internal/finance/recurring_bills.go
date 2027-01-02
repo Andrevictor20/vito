@@ -360,6 +360,7 @@ func RegisterRecurringBillsRoutes(r chi.Router, db *sql.DB) {
 				httpx.WriteJSONError(w, http.StatusInternalServerError, "falha ao salvar conta recorrente")
 				return
 			}
+			_, _ = NewFinanceProRepository(db).ProjectToAgenda(req.Context(), userID, time.Now().UTC())
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusCreated)
 			_ = json.NewEncoder(w).Encode(saved)
@@ -399,6 +400,7 @@ func RegisterRecurringBillsRoutes(r chi.Router, db *sql.DB) {
 					WHERE id = ? AND user_id = ?
 				`, *body.ExpectedAmountCents, time.Now().UTC().Format(time.RFC3339), id, userID)
 			}
+			_, _ = NewFinanceProRepository(db).ProjectToAgenda(req.Context(), userID, time.Now().UTC())
 			w.Header().Set("Content-Type", "application/json")
 			_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "id": id, "status": fmt.Sprintf("%s", body.Status)})
 		})

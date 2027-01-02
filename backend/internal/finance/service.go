@@ -79,6 +79,9 @@ func (s *FinanceService) IngestSyncPayload(ctx context.Context, userID string, p
 				connID = existing.ID
 			}
 			existingInstName = strings.TrimSpace(existing.InstitutionName)
+		} else if len(payload.Accounts) == 0 && len(payload.Investments) == 0 && len(payload.Loans) == 0 {
+			// Nunca criar conexão fantasma "UPDATED" no servidor sem contas reais.
+			return domain.ErrFinanceInvalidPayload
 		}
 		if connID == "" {
 			connID = uuid.NewString()
@@ -173,6 +176,16 @@ func (s *FinanceService) IngestSyncPayload(ctx context.Context, userID string, p
 		if err := s.repo.UpsertAccountsBatch(ctx, userID, payload.Accounts); err != nil {
 			return fmt.Errorf("falha ao persistir contas: %w", err)
 		}
+		// Deduplicação: remove conexões antigas que ficaram vazias após migração de contas para o novo itemId.
+		if s.db != nil && connID != "" {
+			_, _ = s.db.ExecContext(ctx, `
+				DELETE FROM finance_connections
+				WHERE user_id = ? AND id <> ?
+				  AND NOT EXISTS (SELECT 1 FROM finance_accounts a WHERE a.user_id = finance_connections.user_id AND a.connection_id = finance_connections.id)
+				  AND NOT EXISTS (SELECT 1 FROM finance_investments i WHERE i.user_id = finance_connections.user_id AND i.connection_id = finance_connections.id)
+				  AND NOT EXISTS (SELECT 1 FROM finance_loans l WHERE l.user_id = finance_connections.user_id AND l.connection_id = finance_connections.id)
+			`, userID, connID)
+		}
 	}
 
 	// 3. Sanitizar descrições de transações contra Prompt Injection e persistir
@@ -205,16 +218,17 @@ func (s *FinanceService) IngestSyncPayload(ctx context.Context, userID string, p
 			}
 			_ = s.proRepo.UpsertInvestmentsBatch(ctx, userID, connID, payload.Investments)
 		}
-		if len(payload.Accounts) > 0 || len(payload.Transactions) > 0 || len(payload.Investments) > 0 {
-			if _, pErr := s.proRepo.ProjectToAgenda(ctx, userID, time.Now().UTC()); pErr != nil {
-				log.Printf("[Finance] ProjectToAgenda falhou para user %s: %v", userID, pErr)
-			}
-		}
 		if len(payload.Loans) > 0 {
 			for i := range payload.Loans {
 				payload.Loans[i].ProductName = SanitizeFinancialDescription(payload.Loans[i].ProductName)
 			}
 			_ = s.proRepo.UpsertLoansBatch(ctx, userID, connID, payload.Loans)
+		}
+		if s.db != nil {
+			_ = SyncRecurringBills(ctx, s.db, userID, time.Now().UTC())
+		}
+		if _, pErr := s.proRepo.ProjectToAgenda(ctx, userID, time.Now().UTC()); pErr != nil {
+			log.Printf("[Finance] ProjectToAgenda falhou para user %s: %v", userID, pErr)
 		}
 		_ = RunPeriodicAutomations(ctx, s.db, s.proRepo, userID, time.Now().UTC())
 	}
@@ -343,9 +357,25 @@ func (s *FinanceService) DeleteConnection(ctx context.Context, userID, connectio
 	if err := s.repo.DeleteConnection(ctx, userID, connectionID); err != nil {
 		return err
 	}
+	if s.db != nil {
+		_ = SyncRecurringBills(ctx, s.db, userID, time.Now().UTC())
+	}
 	if s.proRepo != nil {
 		if _, pErr := s.proRepo.ProjectToAgenda(ctx, userID, time.Now().UTC()); pErr != nil {
 			log.Printf("[Finance] ProjectToAgenda após delete falhou para user %s: %v", userID, pErr)
+		}
+	}
+	return nil
+}
+
+// DeleteAllConnections desconecta todas as instituições Open Finance e limpa a projeção financeira da Agenda.
+func (s *FinanceService) DeleteAllConnections(ctx context.Context, userID string) error {
+	if err := s.repo.DeleteAllConnections(ctx, userID); err != nil {
+		return err
+	}
+	if s.proRepo != nil {
+		if _, pErr := s.proRepo.ProjectToAgenda(ctx, userID, time.Now().UTC()); pErr != nil {
+			log.Printf("[Finance] ProjectToAgenda após delete-all falhou para user %s: %v", userID, pErr)
 		}
 	}
 	return nil

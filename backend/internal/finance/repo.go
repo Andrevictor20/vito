@@ -20,6 +20,7 @@ type FinanceRepository interface {
 	ListConnections(ctx context.Context, userID string) ([]domain.FinanceConnection, error)
 	UpdateConnectionStatus(ctx context.Context, userID, connectionID string, upd domain.FinanceConnectionStatusUpdate) error
 	DeleteConnection(ctx context.Context, userID, connectionID string) error
+	DeleteAllConnections(ctx context.Context, userID string) error
 
 	UpsertAccountsBatch(ctx context.Context, userID string, accounts []domain.FinanceAccount) error
 	ListAccounts(ctx context.Context, userID string) ([]domain.FinanceAccount, error)
@@ -252,6 +253,7 @@ func (r *sqliteFinanceRepo) UpsertAccountsBatch(ctx context.Context, userID stri
 				available_credit_limit, currency_code, closing_day, due_day, minimum_payment, updated_at
 			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT(pluggy_account_id) DO UPDATE SET
+				connection_id = COALESCE(excluded.connection_id, finance_accounts.connection_id),
 				institution_name = excluded.institution_name,
 				account_type = excluded.account_type,
 				account_subtype = excluded.account_subtype,

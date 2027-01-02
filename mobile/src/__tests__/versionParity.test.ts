@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // AC-08: Qualidade, Zero Regressões e No-God-Files < 500L
-describe('Version Parity & Release Integrity — APK 0.2.5', () => {
+describe('Version Parity & Release Integrity — APK 0.2.8', () => {
   const __filename = fileURLToPath(import.meta.url);
   const __dirname = path.dirname(__filename);
   const rootMobile = path.resolve(__dirname, '../..');
@@ -13,23 +13,23 @@ describe('Version Parity & Release Integrity — APK 0.2.5', () => {
   const pkgJsonPath = path.join(rootMobile, 'package.json');
   const buildGradlePath = path.join(rootMobile, 'android/app/build.gradle');
 
-  it('mobile/app.json possui version 0.2.5 e versionCode 57', () => {
+  it('mobile/app.json possui version 0.2.8 e versionCode 62', () => {
     const raw = fs.readFileSync(appJsonPath, 'utf8');
     const parsed = JSON.parse(raw);
-    assert.strictEqual(parsed.expo.version, '0.2.5');
-    assert.strictEqual(parsed.expo.android.versionCode, 57);
+    assert.strictEqual(parsed.expo.version, '0.2.8');
+    assert.strictEqual(parsed.expo.android.versionCode, 62);
   });
 
-  it('mobile/package.json possui version 0.2.5', () => {
+  it('mobile/package.json possui version 0.2.8', () => {
     const raw = fs.readFileSync(pkgJsonPath, 'utf8');
     const parsed = JSON.parse(raw);
-    assert.strictEqual(parsed.version, '0.2.5');
+    assert.strictEqual(parsed.version, '0.2.8');
   });
 
-  it('mobile/android/app/build.gradle possui versionName 0.2.5 e versionCode 57', () => {
+  it('mobile/android/app/build.gradle possui versionName 0.2.8 e versionCode 62', () => {
     const raw = fs.readFileSync(buildGradlePath, 'utf8');
-    assert.ok(raw.includes('versionCode 57'), 'build.gradle deve conter versionCode 57');
-    assert.ok(raw.includes('versionName "0.2.5"'), 'build.gradle deve conter versionName "0.2.5"');
+    assert.ok(raw.includes('versionCode 62'), 'build.gradle deve conter versionCode 62');
+    assert.ok(raw.includes('versionName "0.2.8"'), 'build.gradle deve conter versionName "0.2.8"');
   });
 
   it('mobile/android/app/src/main/res/values/strings.xml possui expo_runtime_version 0.2.5', () => {

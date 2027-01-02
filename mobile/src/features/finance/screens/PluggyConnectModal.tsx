@@ -12,7 +12,6 @@ import { ByokTutorialCards } from '../components/byok/ByokTutorialCards';
 import { ByokStepper } from '../components/byok/ByokStepper';
 import { ByokShortcut } from '../components/byok/ByokShortcut';
 import { ByokSyncProgress } from '../components/byok/ByokSyncProgress';
-import { PluggyConnectWidgetModal } from '../components/byok/PluggyConnectWidgetModal';
 import { resolveModalBottomInset, resolveModalTopInset } from '../../../utils/device/safeArea';
 
 interface PluggyConnectModalProps {
@@ -39,6 +38,7 @@ export const PluggyConnectModal: React.FC<PluggyConnectModalProps> = ({
   const handleSynced = useCallback(() => {
     hapticFeedback.selection();
     dataSync.notify('refresh_finance');
+    dataSync.notify('refresh_events');
     onConnectionSuccess?.();
   }, [onConnectionSuccess]);
 
@@ -47,11 +47,19 @@ export const PluggyConnectModal: React.FC<PluggyConnectModalProps> = ({
 
   const handleConfirmResetAll = () => {
     Alert.alert(
-      'Começar do zero',
-      'Apaga Client ID, Client Secret e o backup cifrado armazenado no servidor.',
+      'Desconectar Pluggy e remover bancos',
+      'Apaga Client ID, Client Secret, backup cifrado e todos os bancos e lançamentos sincronizados do Open Finance.',
       [
         { text: 'Cancelar', style: 'cancel' },
-        { text: 'Apagar e recomeçar', style: 'destructive', onPress: () => void setup.resetFromScratch() },
+        {
+          text: 'Desconectar tudo',
+          style: 'destructive',
+          onPress: async () => {
+            await setup.resetFromScratch();
+            dataSync.notify('refresh_finance');
+            dataSync.notify('refresh_events');
+          },
+        },
       ],
     );
   };
@@ -100,8 +108,8 @@ export const PluggyConnectModal: React.FC<PluggyConnectModalProps> = ({
             <ProtoUiIcon name="delete-outline" size={18} color={colors.red} />
           </View>
           <View style={styles.flexOne}>
-            <Text style={[styles.actionTitle, { color: colors.red }]}>Apagar chaves e recomeçar</Text>
-            <Text style={[styles.actionSub, { color: colors.muted }]}>Remove as credenciais salvas neste aparelho</Text>
+            <Text style={[styles.actionTitle, { color: colors.red }]}>Desconectar Pluggy e remover bancos</Text>
+            <Text style={[styles.actionSub, { color: colors.muted }]}>Remove credenciais, bancos e dados sincronizados</Text>
           </View>
           <ProtoUiIcon name="chevron-right" size={18} color={colors.muted} />
         </Pressable>
@@ -118,17 +126,14 @@ export const PluggyConnectModal: React.FC<PluggyConnectModalProps> = ({
           completedCount={setup.syncCompletedCount}
           banks={setup.syncedBanks}
           error={setup.error}
-          connectionItemId={setup.connectionItemId}
+          partialWarning={setup.partialWarning}
           limitSuggestions={setup.limitSuggestions}
           onActivateSuggestion={async (s) => {
             await setup.activateLimitSuggestion(s);
             dataSync.notify('refresh_finance');
           }}
           onOpenCustomLimits={onOpenCustomLimits || onClose}
-          onUpdateItemId={setup.updateConnectionItemId}
-          onPasteItemId={setup.pasteConnectionItemId}
-          onSyncWithItemId={setup.completeConnectSync}
-          onRetrySync={() => void setup.openConnectWidget()}
+          onOpenPassport={() => void setup.openPassportExternal()}
           onBack={setup.resetSyncView}
           onFinish={onClose}
         />
@@ -185,12 +190,11 @@ export const PluggyConnectModal: React.FC<PluggyConnectModalProps> = ({
 
         <KeyboardAvoidingView
           style={{ flex: 1 }}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <ScrollView
             showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
+            keyboardShouldPersistTaps="always"
             automaticallyAdjustKeyboardInsets
             contentContainerStyle={[
               styles.scrollContent,
@@ -202,17 +206,6 @@ export const PluggyConnectModal: React.FC<PluggyConnectModalProps> = ({
           </ScrollView>
         </KeyboardAvoidingView>
       </View>
-
-      <PluggyConnectWidgetModal
-        visible={Boolean(setup.widgetSession?.connectToken)}
-        connectToken={setup.widgetSession?.connectToken ?? ''}
-        updateItemId={setup.widgetSession?.updateItemId}
-        isDark={isDark}
-        onSuccess={setup.handleWidgetSuccess}
-        onError={setup.handleWidgetError}
-        onClose={setup.closeConnectWidget}
-        onFallbackExternal={setup.fallbackWidgetToExternal}
-      />
     </Modal>
   );
 };

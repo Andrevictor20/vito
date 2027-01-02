@@ -36,27 +36,6 @@ export interface ByokBackupRecord extends ByokBackupPayload {
   updated_at?: string;
 }
 
-export interface FinanceWebhookConfigResponse {
-  enabled: boolean;
-  health_status?: 'active' | 'manual_pending' | 'disabled';
-  webhook_url: string;
-  base_webhook_url: string;
-  secret: string;
-  header_name: string;
-  pluggy_webhook_id: string;
-  last_triggered_at?: string | null;
-  recommended_events: string[];
-}
-
-export interface FinanceWebhookTestResponse {
-  ok: boolean;
-  webhook_url: string;
-  enabled: boolean;
-  health_status?: 'active' | 'manual_pending' | 'disabled';
-  push_dispatched: number;
-  tested_at: string;
-}
-
 export class FinanceApi {
   constructor(private client: ApiClient) {}
 
@@ -106,6 +85,15 @@ export class FinanceApi {
    */
   async deleteConnection(connectionId: string): Promise<void> {
     await this.client.request<void>(`/api/v1/finance/connections/${connectionId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  /**
+   * Remove todas as conexões Open Finance e seus dados sincronizados (preservando carteiras manuais).
+   */
+  async deleteAllConnections(): Promise<void> {
+    await this.client.request<void>('/api/v1/finance/connections', {
       method: 'DELETE',
     });
   }
@@ -377,34 +365,6 @@ export class FinanceApi {
     } catch {
       return null;
     }
-  }
-
-  async getWebhookConfig(): Promise<FinanceWebhookConfigResponse> {
-    return this.client.request<FinanceWebhookConfigResponse>('/api/v1/finance/webhook-config');
-  }
-
-  async updateWebhookConfig(payload: {
-    enabled: boolean;
-    pluggy_webhook_id?: string;
-  }): Promise<FinanceWebhookConfigResponse> {
-    return this.client.request<FinanceWebhookConfigResponse>('/api/v1/finance/webhook-config', {
-      method: 'PUT',
-      body: JSON.stringify(payload),
-    });
-  }
-
-  async rotateWebhookSecret(): Promise<FinanceWebhookConfigResponse> {
-    return this.client.request<FinanceWebhookConfigResponse>('/api/v1/finance/webhook-config/rotate', {
-      method: 'POST',
-      body: JSON.stringify({}),
-    });
-  }
-
-  async testWebhookConfig(): Promise<FinanceWebhookTestResponse> {
-    return this.client.request<FinanceWebhookTestResponse>('/api/v1/finance/webhook-config/test', {
-      method: 'POST',
-      body: JSON.stringify({}),
-    });
   }
 
   async uploadTransactionReceipt(

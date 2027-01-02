@@ -2,113 +2,76 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { createConnectToken } from '../features/finance/services/pluggyService';
 
 const MOBILE_SRC = path.resolve(__dirname, '..');
 
-function fakeFetch(status: number, body: unknown, calls: { url: string; init?: RequestInit }[]): typeof fetch {
-  return (async (url: string, init?: RequestInit) => {
-    calls.push({ url, init });
-    return { ok: status >= 200 && status < 300, status, json: async () => body } as Response;
-  }) as unknown as typeof fetch;
-}
-
-describe('BYOK fixes & cleanup', () => {
-  it('createConnectToken inclui itemId nas options quando informado para reconexão 1-toque', async () => {
-    const calls: { url: string; init?: RequestInit }[] = [];
-    const tok = await createConnectToken(
-      'K',
-      'user-1',
-      fakeFetch(200, { accessToken: 'T-RECONNECT' }, calls),
-      'item-uuid-123',
-    );
-    assert.equal(tok, 'T-RECONNECT');
-    assert.deepEqual(JSON.parse(String(calls[0].init?.body)), {
-      options: {
-        clientUserId: 'user-1',
-        oauthRedirectUri: 'vito://pluggy-success',
-        itemId: 'item-uuid-123',
-      },
-    });
-  });
-
-  it('remove código morto de WebView in-app (PluggyPortalWebView e pluggyWebViewBridge)', () => {
+describe('BYOK Pluggy Passport & cleanup', () => {
+  it('remove código morto de WebView, widget Connect e webhooks Pluggy', () => {
     assert.equal(
-      fs.existsSync(path.join(MOBILE_SRC, 'components/finance/byok/PluggyPortalWebView.tsx')),
+      fs.existsSync(path.join(MOBILE_SRC, 'features/finance/components/byok/PluggyConnectWidgetModal.tsx')),
       false,
-      'PluggyPortalWebView.tsx deve ser removido',
+      'PluggyConnectWidgetModal.tsx deve ser removido',
     );
     assert.equal(
-      fs.existsSync(path.join(MOBILE_SRC, 'components/finance/byok/pluggyWebViewBridge.ts')),
+      fs.existsSync(path.join(MOBILE_SRC, 'features/finance/components/byok/PluggyConnectWidgetModal.web.tsx')),
       false,
-      'pluggyWebViewBridge.ts deve ser removido',
+      'PluggyConnectWidgetModal.web.tsx deve ser removido',
+    );
+    assert.equal(
+      fs.existsSync(path.join(MOBILE_SRC, 'features/finance/components/subscreens/FinanceWebhookCard.tsx')),
+      false,
+      'FinanceWebhookCard.tsx deve ser removido',
+    );
+    assert.equal(
+      fs.existsSync(path.join(MOBILE_SRC, 'features/finance/services/pluggyWebhookAuto.ts')),
+      false,
+      'pluggyWebhookAuto.ts deve ser removido',
     );
 
     const hookSrc = fs.readFileSync(path.join(MOBILE_SRC, 'features/finance/hooks/useByokSetup.ts'), 'utf8');
-    assert.equal(hookSrc.includes('PluggyPortalWebView'), false, 'useByokSetup não deve importar PluggyPortalWebView');
-    assert.equal(hookSrc.includes('setPortalMode'), false, 'useByokSetup não deve manter portalMode morto');
-    assert.equal(hookSrc.includes('setWebViewOpen'), false, 'useByokSetup não deve manter webViewOpen morto');
+    assert.equal(hookSrc.includes('passport.pluggy.ai'), true, 'useByokSetup deve apontar para o Pluggy Passport');
+    assert.equal(hookSrc.includes("Clipboard.setStringAsync('')"), false, 'useByokSetup nunca deve limpar o clipboard do usuário');
+    assert.equal(hookSrc.includes('deleteAllConnections'), true, 'resetFromScratch deve remover bancos no servidor');
   });
 
-  it('PluggyConnectModal remove lista redundante de conectadas e integra widget oficial + lista DS v6', () => {
+  it('PluggyConnectModal usa Pluggy Passport, lista DS v6 e desconexão completa', () => {
     const modalSrc = fs.readFileSync(path.join(MOBILE_SRC, 'features/finance/screens/PluggyConnectModal.tsx'), 'utf8');
     assert.equal(
       modalSrc.includes('INSTITUIÇÕES CONECTADAS'),
       false,
       'PluggyConnectModal não deve duplicar a lista de instituições já exibida na aba Bancos',
     );
-    assert.equal(modalSrc.includes('PluggyConnectWidgetModal'), true, 'PluggyConnectModal deve abrir o widget oficial');
-    assert.equal(modalSrc.includes('Trocar chaves da Pluggy'), true, 'PluggyConnectModal deve expor ação organizada para trocar chaves');
-    assert.equal(modalSrc.includes('navegador interno'), false, 'Alerta de reset não deve citar navegador interno');
+    assert.equal(modalSrc.includes('PluggyConnectWidgetModal'), false, 'PluggyConnectModal não deve renderizar widget legado');
+    assert.equal(modalSrc.includes('Trocar chaves da Pluggy'), true, 'PluggyConnectModal deve expor ação para trocar chaves');
+    assert.equal(modalSrc.includes('Desconectar Pluggy e remover bancos'), true);
+    assert.equal(modalSrc.includes('keyboardShouldPersistTaps="always"'), true);
   });
 
-  it('ByokSyncProgress pluga ByokQuickLimitsCard em doneV e usa BrandLogo', () => {
+  it('ByokSyncProgress pluga ByokQuickLimitsCard em done e usa BrandLogo', () => {
     const progSrc = fs.readFileSync(path.join(MOBILE_SRC, 'features/finance/components/byok/ByokSyncProgress.tsx'), 'utf8');
     assert.equal(progSrc.includes('ByokQuickLimitsCard'), true, 'ByokSyncProgress deve renderizar ByokQuickLimitsCard');
     assert.equal(progSrc.includes('BrandLogo'), true, 'ByokSyncProgress deve usar BrandLogo para bancos conhecidos');
+    assert.equal(progSrc.includes('montserratBold'), false, 'ByokSyncProgress não deve usar fonte legada');
   });
 
-  it('pluggySync suporta sincronização multi-item no onboarding quando itemId é omitido', () => {
+  it('pluggySync valida saúde do item e impede falso logado', () => {
     const syncSrc = fs.readFileSync(path.join(MOBILE_SRC, 'features/finance/services/pluggySync.ts'), 'utf8');
     assert.equal(syncSrc.includes('syncAllDiscoveredItems'), true, 'pluggySync deve exportar syncAllDiscoveredItems');
+    assert.equal(syncSrc.includes('inspectPluggyItemHealth'), true, 'pluggySync deve validar saúde real do item');
   });
 
-  it('integra SDK oficial react-native-pluggy-connect com fallback web e tratamento de CONNECT_EMBED_ORIGIN_NOT_ALLOWED', () => {
-    const widgetSrc = fs.readFileSync(
-      path.join(MOBILE_SRC, 'features/finance/components/byok/PluggyConnectWidgetModal.tsx'),
-      'utf8',
-    );
-    const webSrc = fs.readFileSync(
-      path.join(MOBILE_SRC, 'features/finance/components/byok/PluggyConnectWidgetModal.web.tsx'),
-      'utf8',
-    );
-    const helperSrc = fs.readFileSync(
-      path.join(MOBILE_SRC, 'features/finance/hooks/byokSetupHelpers.ts'),
-      'utf8',
-    );
-    const hookSrc = fs.readFileSync(path.join(MOBILE_SRC, 'features/finance/hooks/useByokSetup.ts'), 'utf8');
-    const modalSrc = fs.readFileSync(path.join(MOBILE_SRC, 'features/finance/screens/PluggyConnectModal.tsx'), 'utf8');
-
-    assert.equal(widgetSrc.includes("from 'react-native-pluggy-connect'"), true);
-    assert.equal(widgetSrc.includes('forceOauthInBrowser={true}'), true);
-    assert.equal(widgetSrc.includes('language="pt"'), true);
-    assert.equal(webSrc.includes('onFallbackExternal'), true);
-    assert.equal(helperSrc.includes('CONNECT_EMBED_ORIGIN_NOT_ALLOWED'), true);
-    assert.equal(hookSrc.includes('openConnectWidget'), true);
-    assert.equal(hookSrc.includes('handleWidgetSuccess'), true);
-    assert.equal(modalSrc.includes('PluggyConnectWidgetModal'), true);
-  });
-
-  it('detecta secrets pluggy_sk_ no clipboard sem sugerir como Item ID na Etapa 2', () => {
-    const helperSrc = fs.readFileSync(
-      path.join(MOBILE_SRC, 'features/finance/hooks/byokSetupHelpers.ts'),
-      'utf8',
-    );
+  it('ByokStepper oferece fluxo direto do Pluggy Passport com múltiplos Item IDs e campos editáveis', () => {
     const stepperSrc = fs.readFileSync(
       path.join(MOBILE_SRC, 'features/finance/components/byok/ByokStepper.tsx'),
       'utf8',
     );
-    assert.equal(helperSrc.includes('extractPluggyKeyCandidates'), true);
-    assert.equal(stepperSrc.includes('isPluggyUuid'), true);
+    const keyFieldSrc = fs.readFileSync(
+      path.join(MOBILE_SRC, 'features/finance/components/byok/KeyPasteField.tsx'),
+      'utf8',
+    );
+    assert.equal(stepperSrc.includes('passport.pluggy.ai') || stepperSrc.includes('Pluggy Passport'), true);
+    assert.equal(stepperSrc.includes('Adicionar outro banco'), true);
+    assert.equal(keyFieldSrc.includes('Inter_500Medium'), true);
+    assert.equal(keyFieldSrc.includes('Limpar'), true);
   });
 });

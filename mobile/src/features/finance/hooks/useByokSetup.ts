@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Linking } from 'react-native';
+import { AppState } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import {
   buildLimitRuleFromSuggestion,
@@ -7,36 +7,36 @@ import {
   initialStep,
   isShortcutMode,
   mergeClipboardSuggestion,
-  parseItemId,
 } from '../utils/byokFlow';
 import {
   canValidate,
-  detectSwappedKeysCandidate,
+  extractPassportItemIds,
   extractPluggyKeyCandidates,
   extractUuids,
   hasIdenticalKeys,
+  isPluggyUuid,
   normalizeKey,
 } from '../utils/pluggyKeys';
 import { authenticate, PluggyError } from '../services/pluggyService';
-import { syncAllDiscoveredItems, syncPluggyItem, PluggySyncResult } from '../services/pluggySync';
-import { ensurePluggyWebhookEnabled } from '../services/pluggyWebhookAuto';
+import { type PluggySyncResult } from '../services/pluggySync';
 import { api } from '../../../services/api';
 import type { FinanceLimitSuggestion } from '../types/finance';
 import * as store from '../services/byokStore';
 import {
+  authenticateWithSwapFallback,
+  classifyByokSyncOutcome,
   extractUniqueBankNames,
   formatByokError,
   openExternalUrlSafe,
   readFilteredClipboardKeys,
+  spliceItemIds,
+  syncPassportItemIds,
   syncSavedConnections,
 } from './byokSetupHelpers';
-import { useByokConnectActions } from './useByokConnectActions';
 
-export const DASHBOARD_URL = 'https://dashboard.pluggy.ai';
-export const MEU_PLUGGY_URL = 'https://meu.pluggy.ai';
+export const PASSPORT_URL = 'https://passport.pluggy.ai';
 
 export type ByokAuthStatus = 'idle' | 'validating' | 'validated' | 'error' | 'offline';
-export type ByokStep2Status = 'idle' | 'loading' | 'zero' | 'found' | 'error';
 export type ByokSyncPhase = 'idle' | 'running' | 'waiting_auth' | 'done' | 'error';
 
 interface Options {
@@ -45,22 +45,21 @@ interface Options {
   onSynced?: (r: PluggySyncResult) => void;
 }
 
-/** Orquestra o onboarding BYOK: tutorial → Etapa 1 → 2 → 3 → sync → atalho. */
-export function useByokSetup({ visible, isDark, onSynced }: Options) {
+/** Orquestra o onboarding BYOK exclusivamente via Pluggy Passport (Client ID + Secret + Item IDs). */
+export function useByokSetup({ visible, onSynced }: Options) {
   const [ready, setReady] = useState(false);
   const [step, setStepState] = useState<ByokStep>('tutorial');
   const [shortcut, setShortcut] = useState(false);
   const [clientId, setClientId] = useState('');
   const [clientSecret, setClientSecret] = useState('');
-  const [connectionItemId, setConnectionItemId] = useState('');
+  const [itemIds, setItemIds] = useState<string[]>(['']);
   const [validated, setValidated] = useState(false);
   const [authStatus, setAuthStatus] = useState<ByokAuthStatus>('idle');
   const [validationNote, setValidationNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [partialWarning, setPartialWarning] = useState('');
   const [clipboardUuids, setClipboardUuids] = useState<string[]>([]);
-  const [step2Status, setStep2Status] = useState<ByokStep2Status>('idle');
-  const [foundBanks, setFoundBanks] = useState<string[]>([]);
   const [syncPhase, setSyncPhase] = useState<ByokSyncPhase>('idle');
   const [syncCompletedCount, setSyncCompletedCount] = useState(0);
   const [syncedBanks, setSyncedBanks] = useState<string[]>([]);
@@ -68,7 +67,6 @@ export function useByokSetup({ visible, isDark, onSynced }: Options) {
 
   const stepRef = useRef<ByokStep>('tutorial');
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingApiKeyRef = useRef('');
 
   const clearPendingTimer = useCallback(() => {
     if (timerRef.current) {
@@ -89,34 +87,38 @@ export function useByokSetup({ visible, isDark, onSynced }: Options) {
   useEffect(() => {
     if (!visible) {
       clearPendingTimer();
-      pendingApiKeyRef.current = '';
       setSyncPhase('idle');
       setClientId('');
       setClientSecret('');
-      setConnectionItemId('');
+      setItemIds(['']);
       setClipboardUuids([]);
       setLimitSuggestions([]);
+      setPartialWarning('');
       setReady(false);
       return;
     }
     let alive = true;
     (async () => {
-      await store.ensureCleanStartReset0129();
       let keys = await store.getKeys();
       if (!keys) keys = await store.restoreBackupKeys();
-      const [saved, seen] = await Promise.all([store.getStep(), store.isTutorialSeen()]);
+      const [saved, seen, savedItems] = await Promise.all([
+        store.getStep(),
+        store.isTutorialSeen(),
+        store.getSavedItemIds(),
+      ]);
       if (!alive) return;
       const p = { hasKeys: !!keys, tutorialSeen: seen, step: saved };
       setValidated(!!keys);
       setAuthStatus(keys ? 'validated' : 'idle');
       setClientId(keys?.clientId ?? '');
       setClientSecret(keys?.clientSecret ?? '');
+      setItemIds(savedItems.length > 0 ? savedItems : ['']);
       setShortcut(isShortcutMode(p));
       const s = initialStep(p);
       stepRef.current = s;
       setStepState(s);
-      setStep2Status('idle');
       setSyncPhase('idle');
+      setPartialWarning('');
       setReady(true);
     })();
     return () => { alive = false; };
@@ -144,7 +146,7 @@ export function useByokSetup({ visible, isDark, onSynced }: Options) {
   }, [goTo]);
 
   const validateKeys = useCallback(
-    async (overrideId?: string, overrideSecret?: string, opts?: { fromWebView?: boolean }): Promise<boolean> => {
+    async (overrideId?: string, overrideSecret?: string): Promise<boolean> => {
       const id = normalizeKey(overrideId ?? clientId);
       const sec = normalizeKey(overrideSecret ?? clientSecret);
 
@@ -155,7 +157,7 @@ export function useByokSetup({ visible, isDark, onSynced }: Options) {
       }
       if (!canValidate(id, sec)) {
         setAuthStatus('error');
-        setError('Informe o Client ID (UUID) e o Client Secret.');
+        setError('Informe o Client ID (UUID) e o Client Secret do Pluggy Passport.');
         return false;
       }
 
@@ -164,40 +166,28 @@ export function useByokSetup({ visible, isDark, onSynced }: Options) {
       setError('');
       setValidationNote('');
 
-      let finalId = id;
-      let finalSec = sec;
-      let note = opts?.fromWebView ? 'Capturadas direto do Dashboard. ' : '';
-
       try {
-        try {
-          await authenticate(finalId, finalSec);
-        } catch (err) {
-          const swapped = detectSwappedKeysCandidate(finalId, finalSec);
-          if (err instanceof PluggyError && err.kind === 'invalid_keys' && swapped) {
-            await authenticate(swapped.clientId, swapped.clientSecret);
-            finalId = swapped.clientId;
-            finalSec = swapped.clientSecret;
-            note = 'Ordem corrigida: o Vito inverteu o Client ID e o Client Secret. ';
-          } else {
-            throw err;
-          }
-        }
-
+        const { finalId, finalSec, note, discoveredIds } = await authenticateWithSwapFallback(id, sec);
         await store.saveKeys({ clientId: finalId, clientSecret: finalSec });
         setClientId(finalId);
         setClientSecret(finalSec);
         setValidated(true);
         setAuthStatus('validated');
         setValidationNote(note);
-
+        if (discoveredIds.length > 0) {
+          setItemIds((prev) => {
+            const merged = Array.from(new Set([...prev.map(normalizeKey).filter(isPluggyUuid), ...discoveredIds]));
+            return merged.length > 0 ? merged : [''];
+          });
+        }
         clearPendingTimer();
-        timerRef.current = setTimeout(() => goTo('2'), 950);
+        timerRef.current = setTimeout(() => goTo('2'), 500);
         return true;
       } catch (e) {
         setValidated(false);
         const isNet = e instanceof PluggyError && e.kind === 'network';
         setAuthStatus(isNet ? 'offline' : 'error');
-        setError(formatByokError(e, 'Falha ao validar as chaves.'));
+        setError(formatByokError(e, 'Falha ao validar as chaves no Pluggy Passport.'));
         return false;
       } finally {
         setBusy(false);
@@ -222,21 +212,19 @@ export function useByokSetup({ visible, isDark, onSynced }: Options) {
         setClientId(nextId);
         setClientSecret(nextSec);
         setClipboardUuids([]);
-        await Clipboard.setStringAsync('').catch(() => {});
-        void validateKeys(nextId, nextSec);
+        setValidated(false);
+        setAuthStatus('idle');
+        setError('');
         return;
       }
 
       if (field === 'id') setClientId(text);
-      else {
-        setClientSecret(text);
-        await Clipboard.setStringAsync('').catch(() => {});
-      }
+      else setClientSecret(text);
       setValidated(false);
       setAuthStatus('idle');
       setError('');
     },
-    [clientId, clientSecret, validateKeys],
+    [clientId, clientSecret],
   );
 
   const applySuggestion = useCallback(
@@ -248,35 +236,77 @@ export function useByokSetup({ visible, isDark, onSynced }: Options) {
       setClipboardUuids([]);
       setValidated(false);
       setAuthStatus('idle');
-      void Clipboard.setStringAsync('').catch(() => {});
-      if (canValidate(nextId, nextSec)) void validateKeys(nextId, nextSec);
+      setError('');
     },
-    [clipboardUuids, clientId, clientSecret, validateKeys],
+    [clipboardUuids, clientId, clientSecret],
   );
 
-  const updateField = useCallback((field: 'id' | 'secret', v: string) => {
-    if (field === 'id') setClientId(v);
-    else setClientSecret(v);
-    setValidated(false);
-    setAuthStatus('idle');
+  const updateField = useCallback(
+    (field: 'id' | 'secret', v: string) => {
+      const candidates = extractPluggyKeyCandidates(v);
+      if (candidates.length >= 2 && /\s|,|;|\n/.test(v)) {
+        const { nextId, nextSec } = mergeClipboardSuggestion(candidates, '', '');
+        setClientId(nextId);
+        setClientSecret(nextSec);
+      } else if (field === 'id') {
+        setClientId(v);
+      } else {
+        setClientSecret(v);
+      }
+      setValidated(false);
+      setAuthStatus('idle');
+      setError('');
+    },
+    [],
+  );
+
+  const updateItemIdAt = useCallback(
+    (index: number, raw: string) => {
+      setError('');
+      const multi = extractPassportItemIds(raw, clientId, clientSecret);
+      if (multi.length > 1) {
+        setItemIds((prev) => spliceItemIds(prev, index, multi));
+        return;
+      }
+      setItemIds((prev) => prev.map((val, i) => (i === index ? raw : val)));
+    },
+    [clientId, clientSecret],
+  );
+
+  const pasteItemIdAt = useCallback(
+    async (index: number) => {
+      const raw = await Clipboard.getStringAsync().catch(() => '');
+      const cleanRaw = normalizeKey(raw);
+      if (!cleanRaw) return;
+      const allUuids = extractUuids(raw);
+      const filtered = extractPassportItemIds(raw, clientId, clientSecret);
+      if (allUuids.length > 0 && filtered.length === 0) {
+        setError('Esse código é o seu Client ID/Secret. No Pluggy Passport, copie o Item ID do banco.');
+        return;
+      }
+      setError('');
+      if (filtered.length > 1) {
+        setItemIds((prev) => spliceItemIds(prev, index, filtered));
+        return;
+      }
+      const value = filtered[0] ?? cleanRaw;
+      setItemIds((prev) => prev.map((val, i) => (i === index ? value : val)));
+    },
+    [clientId, clientSecret],
+  );
+
+  const addItemIdField = useCallback(() => {
+    setItemIds((prev) => [...prev, '']);
     setError('');
   }, []);
 
-  const updateConnectionItemId = useCallback((v: string) => { setConnectionItemId(v); setError(''); }, []);
-
-  const pasteConnectionItemId = useCallback(async () => {
-    const raw = await Clipboard.getStringAsync().catch(() => '');
-    const text = extractUuids(raw)[0] ?? normalizeKey(raw);
-    if (text) { setConnectionItemId(text); setError(''); }
-  }, []);
-
-  const clearDraftKeys = () => {
-    setClientId('');
-    setClientSecret('');
-    setValidated(false);
-    setAuthStatus('idle');
+  const removeItemIdField = useCallback((index: number) => {
+    setItemIds((prev) => {
+      const next = prev.filter((_, i) => i !== index);
+      return next.length > 0 ? next : [''];
+    });
     setError('');
-  };
+  }, []);
 
   const apiKeyFromStore = useCallback(async (): Promise<string> => {
     let keys = await store.getKeys();
@@ -284,7 +314,7 @@ export function useByokSetup({ visible, isDark, onSynced }: Options) {
       keys = { clientId: normalizeKey(clientId), clientSecret: normalizeKey(clientSecret) };
       await store.saveKeys(keys);
     }
-    if (!keys) throw new PluggyError('invalid_keys', 'Chaves não encontradas. Refaça a Etapa 1.');
+    if (!keys) throw new PluggyError('invalid_keys', 'Chaves não encontradas. Informe Client ID e Secret.');
     return authenticate(keys.clientId, keys.clientSecret);
   }, [clientId, clientSecret]);
 
@@ -297,153 +327,151 @@ export function useByokSetup({ visible, isDark, onSynced }: Options) {
     await api.finance.createLimit(buildLimitRuleFromSuggestion(s));
   }, []);
 
-  const finalizeSyncSuccess = useCallback(
-    (resultsList: PluggySyncResult[], extraBanks: string[] = []) => {
+  const handleSyncOutcome = useCallback(
+    async (resultsList: PluggySyncResult[], explicitErrors: string[]) => {
+      const outcome = classifyByokSyncOutcome(resultsList, explicitErrors);
+      if (outcome.succeeded.length === 0) {
+        setSyncPhase('error');
+        setSyncCompletedCount(2);
+        setError(outcome.errorMessage || 'Não foi possível conectar nenhum banco.');
+        return;
+      }
+      const prevSaved = await store.getSavedItemIds();
+      await store.saveItemIds([...prevSaved, ...outcome.succeeded.map((r) => r.itemId)]);
+      setPartialWarning(outcome.partialWarning || '');
       setSyncCompletedCount(6);
-      setSyncedBanks(extractUniqueBankNames(resultsList, extraBanks));
+      setSyncedBanks(extractUniqueBankNames(outcome.succeeded));
       setSyncPhase('done');
       setShortcut(true);
       goTo('done');
       void loadPostSyncSuggestions();
-      if (resultsList[0]) onSynced?.(resultsList[0]);
+      onSynced?.(outcome.succeeded[0]);
     },
     [goTo, loadPostSyncSuggestions, onSynced],
   );
 
   const completeConnectSync = useCallback(
-    async (overrideItemId?: string) => {
-      const targetItemId = normalizeKey(overrideItemId || connectionItemId);
+    async (overrideItemIds?: string[]) => {
+      const rawList = overrideItemIds ?? itemIds;
+      const validIds = Array.from(
+        new Set(rawList.flatMap((v) => extractPassportItemIds(v, clientId, clientSecret)).filter(isPluggyUuid)),
+      );
+      if (validIds.length === 0) {
+        setError('Cole ou digite pelo menos um Item ID válido (UUID) copiado do Pluggy Passport.');
+        return;
+      }
       setBusy(true);
       setError('');
-      setStep2Status('found');
-      goTo('3');
+      setPartialWarning('');
       setSyncPhase('running');
-      setSyncCompletedCount(2);
+      setSyncCompletedCount(1);
       try {
-        const apiKey = pendingApiKeyRef.current || (await apiKeyFromStore());
-        const opts = { mode: 'manual' as const, onRefreshApiKey: apiKeyFromStore };
-        const resultsList = targetItemId
-          ? [await syncPluggyItem(apiKey, targetItemId, (c) => setSyncCompletedCount(c), opts)]
-          : await syncAllDiscoveredItems(apiKey, (c) => setSyncCompletedCount(c), opts);
-
-        const totalAccounts = resultsList.reduce((acc, r) => acc + r.accountsCount, 0);
-        if (totalAccounts === 0) {
-          setSyncPhase('waiting_auth');
-          setSyncCompletedCount(2);
-          setError(
-            targetItemId
-              ? 'Nenhuma conta encontrada para o ID informado. Verifique se a conexão concluiu com sucesso no Pluggy Dashboard.'
-              : 'Nenhuma conta encontrada. Conclua a autorização no Pluggy Connect ou informe o ID da Conexão para continuar.',
-          );
-          return;
-        }
-        void ensurePluggyWebhookEnabled({ apiKey });
-        finalizeSyncSuccess(resultsList, foundBanks);
+        const apiKey = await apiKeyFromStore();
+        setSyncCompletedCount(2);
+        const { resultsList, explicitErrors } = await syncPassportItemIds(
+          validIds,
+          apiKey,
+          apiKeyFromStore,
+          setSyncCompletedCount,
+        );
+        await handleSyncOutcome(resultsList, explicitErrors);
       } catch (e) {
         setSyncPhase('error');
-        setError(formatByokError(e, 'Falha ao sincronizar.'));
+        setError(formatByokError(e, 'Falha ao sincronizar com o Pluggy Passport.'));
       } finally {
         setBusy(false);
       }
     },
-    [apiKeyFromStore, connectionItemId, finalizeSyncSuccess, foundBanks, goTo],
+    [apiKeyFromStore, clientId, clientSecret, handleSyncOutcome, itemIds],
   );
 
   const syncNow = useCallback(async () => {
     setBusy(true);
     setError('');
+    setPartialWarning('');
     try {
       const connections = await api.finance.getConnections().catch(() => []);
-      if (connections.length === 0) { await completeConnectSync(''); return; }
+      if (connections.length === 0) {
+        const savedIds = await store.getSavedItemIds();
+        if (savedIds.length > 0) {
+          await completeConnectSync(savedIds);
+        } else {
+          goTo('2');
+          setShortcut(false);
+        }
+        return;
+      }
       setSyncPhase('running');
       setSyncCompletedCount(2);
       const resultsList = await syncSavedConnections(connections, apiKeyFromStore, setSyncCompletedCount);
-      finalizeSyncSuccess(resultsList);
+      await handleSyncOutcome(resultsList, []);
     } catch (e) {
       setSyncPhase('error');
-      setError(formatByokError(e, 'Falha ao sincronizar.'));
+      setError(formatByokError(e, 'Falha ao sincronizar bancos conectados.'));
     } finally {
       setBusy(false);
     }
-  }, [apiKeyFromStore, completeConnectSync, finalizeSyncSuccess]);
+  }, [apiKeyFromStore, completeConnectSync, goTo, handleSyncOutcome]);
 
-  const confirmBanks = useCallback(async () => { await syncNow(); }, [syncNow]);
-
-  useEffect(() => {
-    const handleUrl = (event: { url: string }) => {
-      const itemId = parseItemId(event.url);
-      if (itemId) void completeConnectSync(itemId);
-    };
-    const sub = Linking.addEventListener('url', handleUrl);
-    void Linking.getInitialURL().then((url) => {
-      if (url) {
-        const itemId = parseItemId(url);
-        if (itemId) void completeConnectSync(itemId);
-      }
-    });
-    return () => sub.remove();
-  }, [completeConnectSync]);
-
-  const connectActions = useByokConnectActions({
-    isDark,
-    clientId,
-    clientSecret,
-    pendingApiKeyRef,
-    apiKeyFromStore,
-    completeConnectSync,
-    setBusy,
-    setError,
-    setClipboardUuids,
-    setStep2Status,
-    setConnectionItemId,
-  });
-  const { setWidgetSession } = connectActions;
-
-  useEffect(() => {
-    if (!visible) setWidgetSession(null);
-  }, [visible, setWidgetSession]);
-
-  const openDashboardExternal = useCallback(async () => {
+  const openPassportExternal = useCallback(async () => {
     setError('');
-    await openExternalUrlSafe(DASHBOARD_URL);
+    await openExternalUrlSafe(PASSPORT_URL);
   }, []);
 
-  const resetLocalFlow = useCallback((targetStep: ByokStep) => {
-    clearPendingTimer();
-    pendingApiKeyRef.current = '';
-    setWidgetSession(null);
-    setClientId(''); setClientSecret(''); setConnectionItemId(''); setClipboardUuids([]);
-    setValidated(false); setAuthStatus('idle'); setValidationNote('');
-    setStep2Status('idle'); setFoundBanks([]); setLimitSuggestions([]);
-    setSyncPhase('idle'); setShortcut(false);
-    goTo(targetStep);
-  }, [clearPendingTimer, goTo, setWidgetSession]);
+  const openAddBanksStep = useCallback(() => {
+    setShortcut(false);
+    setItemIds(['']);
+    goTo('2');
+  }, [goTo]);
 
-  const changeKeys = useCallback(async () => { await store.clearKeys(); resetLocalFlow('1'); }, [resetLocalFlow]);
-  const resetFromScratch = useCallback(async () => { await store.resetAllFromScratch(); resetLocalFlow('tutorial'); }, [resetLocalFlow]);
-  const showTutorial = useCallback(() => { setShortcut(false); goTo('tutorial'); }, [goTo]);
-  const resetSyncView = useCallback(() => { setSyncPhase('idle'); setError(''); goTo('2'); }, [goTo]);
+  const resetLocalFlow = useCallback(
+    (targetStep: ByokStep) => {
+      clearPendingTimer();
+      setClientId('');
+      setClientSecret('');
+      setItemIds(['']);
+      setClipboardUuids([]);
+      setValidated(false);
+      setAuthStatus('idle');
+      setValidationNote('');
+      setLimitSuggestions([]);
+      setPartialWarning('');
+      setSyncPhase('idle');
+      setShortcut(false);
+      goTo(targetStep);
+    },
+    [clearPendingTimer, goTo],
+  );
+
+  const changeKeys = useCallback(async () => {
+    await store.clearKeys();
+    resetLocalFlow('1');
+  }, [resetLocalFlow]);
+
+  const resetFromScratch = useCallback(async () => {
+    await api.finance.deleteAllConnections().catch(() => {});
+    await store.resetAllFromScratch();
+    resetLocalFlow('tutorial');
+  }, [resetLocalFlow]);
+
+  const showTutorial = useCallback(() => {
+    setShortcut(false);
+    goTo('tutorial');
+  }, [goTo]);
+
+  const resetSyncView = useCallback(() => {
+    setSyncPhase('idle');
+    setError('');
+    setShortcut(false);
+    goTo('2');
+  }, [goTo]);
 
   return {
-    ready, step, shortcut, clientId, clientSecret, validated, authStatus, validationNote, busy, error,
-    connectionItemId, updateConnectionItemId, pasteConnectionItemId,
-    widgetSession: connectActions.widgetSession,
-    clipboardUuids, clipboardSuggestion: clipboardUuids[0] ?? '',
-    step2Status, foundBanks, syncPhase, syncCompletedCount, syncedBanks, limitSuggestions,
-    finishTutorial, paste, applySuggestion, updateField, validateKeys, activateLimitSuggestion,
-    clearDraftKeys, confirmBanks, syncNow, completeConnectSync,
-    openConnectWidget: connectActions.openConnectWidget,
-    openReconnectWidget: connectActions.openReconnectWidget,
-    closeConnectWidget: connectActions.closeConnectWidget,
-    handleWidgetSuccess: connectActions.handleWidgetSuccess,
-    handleWidgetError: connectActions.handleWidgetError,
-    fallbackWidgetToExternal: connectActions.fallbackWidgetToExternal,
-    fallbackConnectExternal: connectActions.openConnectExternal,
-    openDashboard: openDashboardExternal,
-    openMeuPluggy: connectActions.openConnectWidget,
-    openReconnectExternal: connectActions.openReconnectExternal,
-    changeKeys, openDashboardExternal,
-    openConnectExternal: connectActions.openConnectExternal,
-    resetFromScratch, showTutorial, resetSyncView,
+    ready, step, shortcut, clientId, clientSecret, itemIds, validated, authStatus, validationNote,
+    busy, error, partialWarning, clipboardUuids, syncPhase, syncCompletedCount, syncedBanks, limitSuggestions,
+    goTo, finishTutorial, paste, applySuggestion, updateField,
+    updateItemIdAt, pasteItemIdAt, addItemIdField, removeItemIdField,
+    validateKeys, activateLimitSuggestion, syncNow, completeConnectSync,
+    openPassportExternal, openAddBanksStep, changeKeys, resetFromScratch, showTutorial, resetSyncView,
   };
 }

@@ -101,6 +101,18 @@ export const financeV3Api = {
       `/api/v1/finance/cards/best-today-v3?amount_cents=${amountCents}`
     ),
 
+  updateCardPrefs: (
+    accountId: string,
+    payload: { closing_day?: number; due_day?: number; is_third_party_card?: boolean },
+  ) =>
+    client.request<{ account_id: string; closing_day: number; due_day: number }>(
+      `/api/v1/finance/cards/${encodeURIComponent(accountId)}/prefs`,
+      {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      },
+    ),
+
   listReviewQueue: (status = 'pending') =>
     client.request<{ items: PendingReviewItem[] }>(`/api/v1/finance/review-queue?status=${status}`),
 

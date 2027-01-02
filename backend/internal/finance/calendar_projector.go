@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -120,7 +122,7 @@ func (r *sqliteFinanceProRepo) BuildFinanceMilestones(ctx context.Context, userI
 	}
 	var out []domain.FinanceCalendarMilestone
 
-	// 1 & 2. Cartões: Vencimento da fatura + Fechamento de ciclo
+	// 1 & 2. Cartões: Vencimento da fatura, Fechamento de ciclo e Melhor dia de compra
 	if prefs.SyncCardDue || prefs.SyncCardClosing {
 		rows, qErr := r.db.QueryContext(ctx, `
 			SELECT c.id,
@@ -133,27 +135,54 @@ func (r *sqliteFinanceProRepo) BuildFinanceMilestones(ctx context.Context, userI
 			         ), c.institution_name)
 			         ELSE c.institution_name
 			       END,
-			       c.name, ABS(c.balance), c.closing_day, c.due_day
+			       c.name, ABS(COALESCE(c.balance, 0)),
+			       COALESCE(p.closing_day, c.closing_day, 0),
+			       COALESCE(p.due_day, c.due_day, 0),
+			       COALESCE(c.credit_limit, 0),
+			       COALESCE(c.available_credit_limit, 0),
+			       COALESCE(c.minimum_payment, 0)
 			FROM finance_accounts c
+			LEFT JOIN finance_card_prefs p ON p.account_id = c.id AND p.user_id = c.user_id
 			WHERE c.user_id = ? AND c.account_type = 'CREDIT'
 		`, userID)
 		if qErr == nil {
 			defer rows.Close()
 			for rows.Next() {
 				var id, inst, name string
-				var bal float64
-				var closingDay, dueDay sql.NullInt64
-				if sErr := rows.Scan(&id, &inst, &name, &bal, &closingDay, &dueDay); sErr != nil {
+				var bal, creditLimit, availLimit, minPayment float64
+				var closingDay, dueDay int
+				if sErr := rows.Scan(&id, &inst, &name, &bal, &closingDay, &dueDay, &creditLimit, &availLimit, &minPayment); sErr != nil {
 					continue
 				}
+				if dueDay >= 1 && dueDay <= 31 && (closingDay < 1 || closingDay > 31) {
+					closingDay = estimateClosingDay(dueDay)
+				}
+				if availLimit <= 0 && creditLimit > 0 {
+					availLimit = math.Max(0, creditLimit-bal)
+				}
 				cardLabel := formatCardWithIssuer(inst, name)
-				if prefs.SyncCardDue && dueDay.Valid && dueDay.Int64 >= 1 && dueDay.Int64 <= 31 {
-					for _, d := range occurrencesInRange(int(dueDay.Int64), from, to) {
+
+				if prefs.SyncCardDue && dueDay >= 1 && dueDay <= 31 {
+					for _, d := range occurrencesInRange(dueDay, from, to) {
 						ds := d.Format("2006-01-02")
+						var parts []string
+						if bal > 0 {
+							parts = append(parts, "Fatura atual: "+formatBRLMilestone(bal))
+						}
+						if minPayment > 0 {
+							parts = append(parts, "Mínimo: "+formatBRLMilestone(minPayment))
+						}
+						if closingDay >= 1 && closingDay <= 31 {
+							parts = append(parts, fmt.Sprintf("Fechamento dia %d", closingDay))
+						}
+						if availLimit > 0 {
+							parts = append(parts, "Limite livre: "+formatBRLMilestone(availLimit))
+						}
 						out = append(out, domain.FinanceCalendarMilestone{
 							Key:            "card_due:" + id + ":" + ds,
 							Kind:           "CARD_BILL_DUE",
-							Title:          "Fatura " + cardLabel,
+							Title:          "Vencimento fatura · " + cardLabel,
+							Description:    strings.Join(parts, " · "),
 							Date:           ds,
 							Amount:         bal,
 							Status:         "OPEN",
@@ -162,17 +191,57 @@ func (r *sqliteFinanceProRepo) BuildFinanceMilestones(ctx context.Context, userI
 						})
 					}
 				}
-				if prefs.SyncCardClosing && closingDay.Valid && closingDay.Int64 >= 1 && closingDay.Int64 <= 31 {
-					for _, d := range occurrencesInRange(int(closingDay.Int64), from, to) {
-						ds := d.Format("2006-01-02")
-						out = append(out, domain.FinanceCalendarMilestone{
-							Key:            "card_close:" + id + ":" + ds,
-							Kind:           "CARD_CYCLE_CLOSING",
-							Title:          "Fechamento " + cardLabel + " (melhor dia amanhã)",
-							Date:           ds,
-							AccountName:    inst,
-							SourceEntityID: id,
-						})
+				if prefs.SyncCardClosing && closingDay >= 1 && closingDay <= 31 {
+					// Inclui o dia anterior ao `from` caso o melhor dia de compra (closing + 1) caia exatamente em `from`.
+					for _, d := range occurrencesInRange(closingDay, from.AddDate(0, 0, -1), to) {
+						if !d.Before(from) && !d.After(to) {
+							ds := d.Format("2006-01-02")
+							var parts []string
+							if bal > 0 {
+								parts = append(parts, "Fatura parcial: "+formatBRLMilestone(bal))
+							}
+							if dueDay >= 1 && dueDay <= 31 {
+								parts = append(parts, fmt.Sprintf("Vence dia %d", dueDay))
+							}
+							parts = append(parts, "Melhor dia de compra amanhã")
+							if availLimit > 0 {
+								parts = append(parts, "Limite livre: "+formatBRLMilestone(availLimit))
+							}
+							out = append(out, domain.FinanceCalendarMilestone{
+								Key:            "card_close:" + id + ":" + ds,
+								Kind:           "CARD_CYCLE_CLOSING",
+								Title:          "Fechamento · " + cardLabel,
+								Description:    strings.Join(parts, " · "),
+								Date:           ds,
+								Amount:         bal,
+								AccountName:    inst,
+								SourceEntityID: id,
+							})
+						}
+
+						bestDate := d.AddDate(0, 0, 1)
+						if !bestDate.Before(from) && !bestDate.After(to) {
+							bds := bestDate.Format("2006-01-02")
+							var bparts []string
+							if dueDay >= 1 && dueDay <= 31 {
+								daysToPay := estimateMilestoneDaysUntilDue(bestDate, dueDay)
+								bparts = append(bparts, fmt.Sprintf("Compras entram na próxima fatura (vence dia %d · ~%d dias para pagar)", dueDay, daysToPay))
+							} else {
+								bparts = append(bparts, "Compras a partir de hoje entram na próxima fatura")
+							}
+							if availLimit > 0 {
+								bparts = append(bparts, "Limite livre: "+formatBRLMilestone(availLimit))
+							}
+							out = append(out, domain.FinanceCalendarMilestone{
+								Key:            "card_best:" + id + ":" + bds,
+								Kind:           "CARD_BEST_BUY_DAY",
+								Title:          "Melhor dia de compra · " + cardLabel,
+								Description:    strings.Join(bparts, " · "),
+								Date:           bds,
+								AccountName:    inst,
+								SourceEntityID: id,
+							})
+						}
 					}
 				}
 			}
@@ -189,10 +258,18 @@ func (r *sqliteFinanceProRepo) BuildFinanceMilestones(ctx context.Context, userI
 				if b.Status == "DISMISSED" || b.DueDate < fromStr || b.DueDate > toStr {
 					continue
 				}
+				var parts []string
+				if b.Amount > 0 {
+					parts = append(parts, "Valor: "+formatBRLMilestone(b.Amount))
+				}
+				if strings.TrimSpace(b.IssuerName) != "" {
+					parts = append(parts, "Beneficiário: "+strings.TrimSpace(b.IssuerName))
+				}
 				out = append(out, domain.FinanceCalendarMilestone{
 					Key:            "bill:" + b.ID,
 					Kind:           "PAYABLE_BILL_DUE",
 					Title:          "Boleto " + b.Title,
+					Description:    strings.Join(parts, " · "),
 					Date:           b.DueDate,
 					Amount:         b.Amount,
 					Status:         b.Status,
@@ -262,8 +339,53 @@ func (r *sqliteFinanceProRepo) BuildFinanceMilestones(ctx context.Context, userI
 		}
 	}
 
-	// 6. Assinaturas Recorrentes
+	// 6. Contas Fixas e Assinaturas Recorrentes
 	if prefs.SyncRecurring {
+		seenRecurringNames := map[string]bool{}
+		recRows, recErr := r.db.QueryContext(ctx, `
+			SELECT id, name, kind, expected_amount_cents, due_day
+			FROM finance_recurring_bills
+			WHERE user_id = ? AND status = 'active' AND kind <> 'card_bill' AND due_day BETWEEN 1 AND 31
+		`, userID)
+		if recErr == nil {
+			defer recRows.Close()
+			for recRows.Next() {
+				var recID, recName, recKind string
+				var amtCents int64
+				var dueDay int
+				if recRows.Scan(&recID, &recName, &recKind, &amtCents, &dueDay) != nil {
+					continue
+				}
+				recName = strings.TrimSpace(recName)
+				if recName == "" {
+					continue
+				}
+				seenRecurringNames[strings.ToLower(recName)] = true
+				amt := float64(amtCents) / 100.0
+				prefix := "Conta fixa · "
+				if recKind == "subscription" {
+					prefix = "Assinatura · "
+				}
+				desc := "Vencimento mensal"
+				if amt > 0 {
+					desc = "Valor previsto: " + formatBRLMilestone(amt) + " · Vencimento mensal"
+				}
+				for _, d := range occurrencesInRange(dueDay, from, to) {
+					ds := d.Format("2006-01-02")
+					out = append(out, domain.FinanceCalendarMilestone{
+						Key:            "rec_bill:" + recID + ":" + ds,
+						Kind:           "RECURRING_BILL",
+						Title:          prefix + recName,
+						Description:    desc,
+						Date:           ds,
+						Amount:         amt,
+						Status:         "OPEN",
+						SourceEntityID: recID,
+					})
+				}
+			}
+		}
+
 		subRows, sErr := r.db.QueryContext(ctx, `
 			SELECT description, MAX(ABS(amount)), MAX(occurred_at)
 			FROM finance_transactions
@@ -282,22 +404,27 @@ func (r *sqliteFinanceProRepo) BuildFinanceMilestones(ctx context.Context, userI
 				}
 				lastAt := timeutil.ParseDBTime(rawLastAt)
 				name := strings.TrimSpace(desc)
-				if name == "" || lastAt.IsZero() {
+				if name == "" || lastAt.IsZero() || seenRecurringNames[strings.ToLower(name)] {
 					continue
 				}
 				slug := strings.NewReplacer(" ", "-", "/", "-", "*", "-", ".", "").Replace(strings.ToLower(name))
 				if len(slug) > 28 {
 					slug = slug[:28]
 				}
+				subDesc := "Cobrança recorrente"
+				if amt > 0 {
+					subDesc = "Valor previsto: " + formatBRLMilestone(amt) + " · Cobrança recorrente"
+				}
 				for _, d := range occurrencesInRange(lastAt.Day(), from, to) {
 					ds := d.Format("2006-01-02")
 					out = append(out, domain.FinanceCalendarMilestone{
-						Key:    "sub:" + slug + ":" + ds,
-						Kind:   "RECURRING_SUBSCRIPTION",
-						Title:  "Assinatura " + name,
-						Date:   ds,
-						Amount: amt,
-						Status: "OPEN",
+						Key:         "sub:" + slug + ":" + ds,
+						Kind:        "RECURRING_SUBSCRIPTION",
+						Title:       "Assinatura · " + name,
+						Description: subDesc,
+						Date:        ds,
+						Amount:      amt,
+						Status:      "OPEN",
 					})
 				}
 			}

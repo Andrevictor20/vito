@@ -2,10 +2,30 @@ package finance
 
 import (
 	"context"
+	"regexp"
+	"strings"
 
 	"github.com/andrevmp/vito/backend/internal/domain"
 	"github.com/andrevmp/vito/backend/internal/platform/database"
 )
+
+var externalAmountRe = regexp.MustCompile(`-?R\$\s*[0-9.,]+`)
+
+func sanitizeExternalDescription(desc string) string {
+	if strings.TrimSpace(desc) == "" {
+		return ""
+	}
+	parts := strings.Split(desc, "·")
+	var kept []string
+	for _, p := range parts {
+		trimmed := strings.TrimSpace(p)
+		if trimmed == "" || externalAmountRe.MatchString(trimmed) {
+			continue
+		}
+		kept = append(kept, trimmed)
+	}
+	return strings.Join(kept, " · ")
+}
 
 // SetCalendarPusher injeta o sincronizador de calendário externo (Google Calendar / CalDAV).
 func (r *sqliteFinanceProRepo) SetCalendarPusher(pusher domain.CalendarSyncPusher) {
@@ -34,7 +54,13 @@ func (r *sqliteFinanceProRepo) pushProjectedEventsToExternal(
 		if ev == nil {
 			continue
 		}
-		if err := r.calPusher.PushEvent(ctx, userID, ev); err == nil {
+		pushEv := ev
+		if prefs.HideAmountsInCalendar {
+			copied := *ev
+			copied.Description = sanitizeExternalDescription(ev.Description)
+			pushEv = &copied
+		}
+		if err := r.calPusher.PushEvent(ctx, userID, pushEv); err == nil {
 			_ = database.ExecuteQueuedWrite(ctx, func() error {
 				_, execErr := r.db.ExecContext(ctx, `
 					UPDATE finance_calendar_links

@@ -80,9 +80,10 @@ describe('Finanças — Paridade 1:1 com o protótipo Vito reorganizado', () => 
     assert.equal(stmt.includes('Abrir extrato completo e filtros'), false, 'Não deve exibir link redundante no rodapé');
 
     const stmtFilter = readFinance('components/sheets/FinanceStatementFilterSheet.tsx');
-    assert.equal(stmtFilter.includes('Dia no calendário'), true);
+    assert.equal(stmtFilter.includes('Período'), true);
     assert.equal(stmtFilter.includes('Mês todo'), true);
     assert.equal(stmtFilter.includes('Conta ou cartão'), true);
+    assert.equal(stmtFilter.includes('Outro dia…'), true);
 
     const goals = readFinance('components/lens/FinanceGoalsTab.tsx');
     assert.equal(goals.includes('Suas metas'), true);

@@ -103,6 +103,8 @@ export const EventCard: React.FC<EventCardProps> = ({
 
   const catInfo = getCategoryInfo();
   const isGoogle = event.source === 'google';
+  const isFinanceEvent = event.source === 'vito_finance' || (event.category || '').toLowerCase().includes('finan');
+  const financeSubtitle = isFinanceEvent ? (event.description || '').trim() : '';
   const isRecurring = event.is_recurring || !!event.recurrence;
   const readOnly = isHolidayReadOnly(event);
   const canPress = !!onPress && !readOnly;
@@ -154,6 +156,11 @@ export const EventCard: React.FC<EventCardProps> = ({
             <Text style={[styles.nextTitle, { color: colors.ink }]} numberOfLines={1}>
               {event.title}
             </Text>
+            {financeSubtitle ? (
+              <Text style={[styles.financeDesc, { color: colors.muted }]} numberOfLines={2}>
+                {financeSubtitle}
+              </Text>
+            ) : null}
             <View style={styles.metaRow}>
               <View style={styles.catBadge}>
                 <View style={[styles.metaDot, { backgroundColor: catInfo.color }]} />
@@ -224,19 +231,26 @@ export const EventCard: React.FC<EventCardProps> = ({
           accessibilityLabel={canPress ? `Abrir detalhes de ${event.title}` : `${event.title} (dia inteiro)`}
         >
           <ProtoUiIcon
-            name={isGoogle ? 'event' : 'event-available'}
+            name={isGoogle ? 'event' : isFinanceEvent ? 'payments' : 'event-available'}
             size={16}
-            color={colors.muted}
+            color={isFinanceEvent ? catInfo.color : colors.muted}
           />
-          <Text
-            style={[
-              styles.allDayText,
-              { color: colors.ink },
-            ]}
-            numberOfLines={1}
-          >
-            {event.title}
-          </Text>
+          <View style={styles.allDayTextCol}>
+            <Text
+              style={[
+                styles.allDayText,
+                { color: colors.ink },
+              ]}
+              numberOfLines={1}
+            >
+              {event.title}
+            </Text>
+            {financeSubtitle ? (
+              <Text style={[styles.financeDesc, { color: colors.muted }]} numberOfLines={2}>
+                {financeSubtitle}
+              </Text>
+            ) : null}
+          </View>
           <View style={styles.catBadge}>
             <View style={[styles.metaDot, { backgroundColor: catInfo.color }]} />
             <Text style={[styles.metaCat, { color: catInfo.color }]}>{catInfo.label}</Text>

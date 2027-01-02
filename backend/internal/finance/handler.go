@@ -134,7 +134,27 @@ func (h *FinanceHandler) DeleteConnection(w http.ResponseWriter, r *http.Request
 	}
 
 	if err := h.financeSvc.DeleteConnection(r.Context(), userID, connectionID); err != nil {
+		if errors.Is(err, domain.ErrFinanceConnectionNotFound) {
+			http.Error(w, err.Error(), http.StatusNotFound)
+			return
+		}
 		http.Error(w, "erro ao desconectar instituição", http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// DeleteAllConnections desconecta todos os bancos Open Finance e expurga dados sincronizados.
+func (h *FinanceHandler) DeleteAllConnections(w http.ResponseWriter, r *http.Request) {
+	userID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok || userID == "" {
+		http.Error(w, "não autorizado", http.StatusUnauthorized)
+		return
+	}
+
+	if err := h.financeSvc.DeleteAllConnections(r.Context(), userID); err != nil {
+		http.Error(w, "erro ao desconectar bancos", http.StatusInternalServerError)
 		return
 	}
 
@@ -323,6 +343,7 @@ func RegisterRoutes(r chi.Router, finH *FinanceHandler, limH *FinanceLimitHandle
 			}
 			fr.Get("/connections", finH.ListConnections)
 			fr.Post("/connections", finH.CreateConnection)
+			fr.Delete("/connections", finH.DeleteAllConnections)
 			fr.Patch("/connections/{id}/status", finH.UpdateConnectionStatus)
 			fr.Delete("/connections/{id}", finH.DeleteConnection)
 			fr.Post("/sync", finH.SyncPayload)

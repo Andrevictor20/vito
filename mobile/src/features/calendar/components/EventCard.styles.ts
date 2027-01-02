@@ -14,10 +14,19 @@ export const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     marginBottom: 0,
   },
-  allDayText: {
+  allDayTextCol: {
     flex: 1,
+    minWidth: 0,
+  },
+  allDayText: {
     fontSize: 14,
     fontFamily: tokens.typography.family.medium,
+  },
+  financeDesc: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontFamily: tokens.typography.family.regular,
+    marginTop: 2,
   },
   allDayDelete: {
     padding: 2,

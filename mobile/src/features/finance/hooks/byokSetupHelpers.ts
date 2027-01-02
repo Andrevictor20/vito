@@ -1,11 +1,10 @@
 import { Linking } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import * as WebBrowser from 'expo-web-browser';
-import { extractPluggyKeyCandidates } from '../utils/pluggyKeys';
-import { createConnectToken, PluggyError } from '../services/pluggyService';
+import { detectSwappedKeysCandidate, extractPluggyKeyCandidates, isPluggyUuid, normalizeKey } from '../utils/pluggyKeys';
+import { authenticate, listItems, PluggyError } from '../services/pluggyService';
 import { syncPluggyItem, type PluggySyncResult } from '../services/pluggySync';
 import type { FinanceConnection } from '../types/finance';
-import * as store from '../services/byokStore';
 
 export async function readFilteredClipboardKeys(
   clientId: string,
@@ -32,7 +31,7 @@ export function extractUniqueBankNames(
       ),
     ),
   );
-  return banks.length > 0 ? banks : ['Meu Pluggy'];
+  return banks.length > 0 ? banks : ['Pluggy Passport'];
 }
 
 export function formatByokError(err: unknown, fallback: string): string {
@@ -41,32 +40,12 @@ export function formatByokError(err: unknown, fallback: string): string {
   return fallback;
 }
 
-export function formatPluggyWidgetError(err: { message?: string; code?: string }): string {
-  if (err.code === 'CONNECT_EMBED_ORIGIN_NOT_ALLOWED') {
-    return 'A Pluggy bloqueou o widget embutido. No Pluggy Dashboard (Aplicações → Domínios permitidos do Connect), mantenha "Permitir uso fora de um site" ativado.';
-  }
-  if (err.code === 'CONNECT_CONFIG_UNAVAILABLE') {
-    return 'Não foi possível carregar a configuração do Pluggy Connect. Verifique sua conexão e tente novamente.';
-  }
-  return err.message?.trim() || 'Não foi possível concluir a conexão no Pluggy Connect. Você pode tentar novamente ou abrir no navegador.';
-}
-
 export async function openExternalUrlSafe(url: string): Promise<void> {
   try {
     await WebBrowser.openBrowserAsync(url);
   } catch {
     await Linking.openURL(url).catch(() => {});
   }
-}
-
-export async function prepareConnectSession(
-  apiKeyFromStore: () => Promise<string>,
-  reconnectItemId?: string,
-): Promise<{ apiKey: string; token: string }> {
-  const apiKey = await apiKeyFromStore();
-  const clientUserId = await store.getClientUserId();
-  const token = await createConnectToken(apiKey, clientUserId, fetch, reconnectItemId);
-  return { apiKey, token };
 }
 
 export async function syncSavedConnections(
@@ -88,4 +67,98 @@ export async function syncSavedConnections(
     );
   }
   return resultsList;
+}
+
+export function spliceItemIds(prev: string[], index: number, values: string[]): string[] {
+  const next = [...prev];
+  next.splice(index, 1, ...values);
+  return Array.from(new Set(next));
+}
+
+export interface ClassifiedByokOutcome {
+  succeeded: PluggySyncResult[];
+  errorMessage?: string;
+  partialWarning?: string;
+}
+
+export function classifyByokSyncOutcome(
+  resultsList: PluggySyncResult[],
+  explicitErrors: string[],
+): ClassifiedByokOutcome {
+  const succeeded = resultsList.filter((r) => !r.needsReconnect && r.accountsCount > 0);
+  const failed = resultsList.filter((r) => r.needsReconnect || r.accountsCount === 0);
+
+  if (succeeded.length === 0) {
+    const reasons = [
+      ...explicitErrors,
+      ...failed.map((r) => {
+        const label = r.institutionName || r.itemId.slice(0, 8) || 'Banco';
+        return `${label}: ${r.errorMessage || 'Login falhou ou nenhuma conta foi retornada pelo Pluggy Passport.'}`;
+      }),
+    ].filter(Boolean);
+    return {
+      succeeded,
+      errorMessage:
+        reasons[0] ||
+        'Não foi possível conectar nenhum banco. Verifique no Pluggy Passport se o login do banco está ativo e liberado em Acesso à API.',
+    };
+  }
+
+  let partialWarning = '';
+  if (failed.length > 0 || explicitErrors.length > 0) {
+    const warnParts = [
+      ...explicitErrors,
+      ...failed.map((r) => `${r.institutionName || r.itemId.slice(0, 8)} (${r.errorMessage || 'falhou'})`),
+    ];
+    partialWarning = `Alguns bancos não puderam ser importados: ${warnParts.join(' · ')}`;
+  }
+
+  return { succeeded, partialWarning };
+}
+
+export async function syncPassportItemIds(
+  validIds: string[],
+  apiKey: string,
+  apiKeyFromStore: () => Promise<string>,
+  onCheckpoint: (count: number) => void,
+): Promise<{ resultsList: PluggySyncResult[]; explicitErrors: string[] }> {
+  const opts = { mode: 'manual' as const, onRefreshApiKey: apiKeyFromStore };
+  const resultsList: PluggySyncResult[] = [];
+  const explicitErrors: string[] = [];
+
+  for (const id of validIds) {
+    try {
+      const res = await syncPluggyItem(apiKey, id, onCheckpoint, opts);
+      resultsList.push(res);
+    } catch (itemErr) {
+      explicitErrors.push(formatByokError(itemErr, `Falha no Item ID ${id.slice(0, 8)}.`));
+    }
+  }
+  return { resultsList, explicitErrors };
+}
+
+export async function authenticateWithSwapFallback(
+  id: string,
+  sec: string,
+): Promise<{ finalId: string; finalSec: string; note: string; discoveredIds: string[] }> {
+  let finalId = id;
+  let finalSec = sec;
+  let note = '';
+  let apiKey = '';
+  try {
+    apiKey = await authenticate(finalId, finalSec);
+  } catch (err) {
+    const swapped = detectSwappedKeysCandidate(finalId, finalSec);
+    if (err instanceof PluggyError && err.kind === 'invalid_keys' && swapped) {
+      apiKey = await authenticate(swapped.clientId, swapped.clientSecret);
+      finalId = swapped.clientId;
+      finalSec = swapped.clientSecret;
+      note = 'Ordem corrigida automaticamente (Client ID e Client Secret). ';
+    } else {
+      throw err;
+    }
+  }
+  const discovered = await listItems(apiKey).catch(() => []);
+  const discoveredIds = discovered.map((it) => normalizeKey(it.id)).filter(isPluggyUuid);
+  return { finalId, finalSec, note, discoveredIds };
 }

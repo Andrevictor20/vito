@@ -6,6 +6,7 @@ import { dataSync } from '../services/dataSync';
 import { readHomeCache, upsertHomeItem } from './homeDataCache';
 import { createSubtaskHandlers } from './homeDataSubtasks';
 import { pickUpcomingWidgetCandidates, syncFullHomeWidgetFromServer } from '../features/home/utils/widgetSnapshot';
+import { syncWidgetV12FromApp } from '../features/home/utils/widgetSyncBridge';
 
 import { toLocalDateString, parseSafeDate, isEventOnDate, getEventDays, getUpcomingGroupedEvents } from '../features/calendar/utils/calendarDateUtils';
 
@@ -403,6 +404,7 @@ export function useHomeData(currentUserId?: string) {
       getSummary: () => api.finance.getSummary(),
       getAccounts: () => api.finance.getAccounts(),
     });
+    void syncWidgetV12FromApp({ events, todos });
   }, [currentUserId, events, todos]);
 
   return {

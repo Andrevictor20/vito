@@ -48,6 +48,10 @@ export interface FinanceLensSheetsHostProps {
   onCreateGoal: (payload: { title: string; target: number; monthlyContribution: number }) => Promise<void>;
   selectedBank: LensBankRowItem | null;
   onCloseBank: () => void;
+  onRemoveBank: (bank: LensBankRowItem) => void;
+  hasConnections: boolean;
+  onRemoveAllBanks: () => void;
+  onOpenCalendarSync: () => void;
   pluggyInfoVisible: boolean;
   onClosePluggyInfo: () => void;
   bankSplitMenuVisible: boolean;
@@ -91,6 +95,10 @@ export const FinanceLensSheetsHost: React.FC<FinanceLensSheetsHostProps> = ({
   onCreateGoal,
   selectedBank,
   onCloseBank,
+  onRemoveBank,
+  hasConnections,
+  onRemoveAllBanks,
+  onOpenCalendarSync,
   pluggyInfoVisible,
   onClosePluggyInfo,
   bankSplitMenuVisible,
@@ -168,6 +176,7 @@ export const FinanceLensSheetsHost: React.FC<FinanceLensSheetsHostProps> = ({
       onClose={onCloseBank}
       onSyncNow={onRefresh}
       onViewCards={() => onSwitchTab('cartoes')}
+      onRemoveBank={onRemoveBank}
     />
 
     <FinancePluggyInfoSheet
@@ -178,10 +187,13 @@ export const FinanceLensSheetsHost: React.FC<FinanceLensSheetsHostProps> = ({
 
     <FinanceBankSplitMenuSheet
       visible={bankSplitMenuVisible}
+      hasConnections={hasConnections}
       onClose={onCloseBankSplitMenu}
       onViewCards={() => onSwitchTab('cartoes')}
       onSyncNow={onRefresh}
+      onOpenCalendarSync={onOpenCalendarSync}
       onOpenPluggyInfo={onOpenPluggyInfo}
+      onRemoveAllBanks={onRemoveAllBanks}
     />
 
     <FinanceBudgetSheet

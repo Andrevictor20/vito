@@ -84,8 +84,9 @@ type FinanceCalendarSyncPrefs struct {
 // FinanceCalendarMilestone representa um marco financeiro unificado na Agenda (F12).
 type FinanceCalendarMilestone struct {
 	Key             string  `json:"key"`
-	Kind            string  `json:"kind"` // CARD_BILL_DUE | CARD_CYCLE_CLOSING | PAYABLE_BILL_DUE | RECURRING_CHARGE | LOAN_DUE | INVESTMENT_MATURITY | WALLET_RECHARGE
+	Kind            string  `json:"kind"` // CARD_BILL_DUE | CARD_CYCLE_CLOSING | CARD_BEST_BUY_DAY | PAYABLE_BILL_DUE | RECURRING_BILL | RECURRING_SUBSCRIPTION | LOAN_DUE | INVESTMENT_MATURITY | WALLET_RECHARGE
 	Title           string  `json:"title"`
+	Description     string  `json:"description,omitempty"`
 	Date            string  `json:"date"` // YYYY-MM-DD
 	Amount          float64 `json:"amount"`
 	Status          string  `json:"status,omitempty"`

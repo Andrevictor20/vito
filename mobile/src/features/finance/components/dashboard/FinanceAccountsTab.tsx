@@ -23,7 +23,6 @@ import {
 } from '../../utils/financeHelpers';
 import { cleanMerchantName, formatCardDisplayName } from '../../utils/transactionHygiene';
 import { MerchantBrandIcon } from '../shared/MerchantBrandIcon';
-import { FinanceWebhookCard } from '../subscreens/FinanceWebhookCard';
 
 interface FinanceAccountsTabProps {
   totalBalance: number;
@@ -322,9 +321,6 @@ export const FinanceAccountsTab: React.FC<FinanceAccountsTabProps> = ({
           );
         })}
       </View>
-
-      {/* Card 4: Atualização automática (Webhook Pluggy & Tempo Real) */}
-      <FinanceWebhookCard />
     </View>
   );
 };

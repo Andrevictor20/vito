@@ -83,12 +83,23 @@ export function matchesAgendaQuery(event: Event, query: string): boolean {
 
 export function matchesAgendaPeriod(event: Event, period: AgendaPeriod, now: Date = new Date()): boolean {
   if (period === 'all') return true;
-  const ms = new Date(event.start_at).getTime();
-  if (Number.isNaN(ms)) return false;
-
-  const evDate = new Date(ms);
+  let evDate: Date;
+  let endDate: Date;
+  if (isAllDayEvent(event) && typeof event.start_at === 'string' && /^\d{4}-\d{2}-\d{2}/.test(event.start_at)) {
+    const [sy, sm, sd] = event.start_at.slice(0, 10).split('-').map(Number);
+    evDate = new Date(sy, sm - 1, sd, 0, 0, 0, 0);
+    const endIso =
+      event.end_at && /^\d{4}-\d{2}-\d{2}/.test(event.end_at) ? event.end_at.slice(0, 10) : event.start_at.slice(0, 10);
+    const [ey, em, ed] = endIso.split('-').map(Number);
+    endDate = new Date(ey, em - 1, ed, 23, 59, 59, 999);
+  } else {
+    const ms = new Date(event.start_at).getTime();
+    if (Number.isNaN(ms)) return false;
+    evDate = new Date(ms);
+    endDate = event.end_at ? new Date(event.end_at) : evDate;
+  }
+  const ms = evDate.getTime();
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
-  const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
 
   if (period === 'today') {
     return (
@@ -121,8 +132,7 @@ export function matchesAgendaPeriod(event: Event, period: AgendaPeriod, now: Dat
   }
 
   if (period === 'past') {
-    const endMs = event.end_at ? new Date(event.end_at).getTime() : ms;
-    return endMs < startOfToday.getTime();
+    return endDate.getTime() < startOfToday.getTime();
   }
 
   return true;

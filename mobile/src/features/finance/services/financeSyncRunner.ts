@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api } from '../../../services/api';
 import * as byokStore from './byokStore';
-import { clearPluggyApiKeyCache, getOrRefreshPluggyApiKey } from './pluggyService';
+import { clearPluggyApiKeyCache, getOrRefreshPluggyApiKey, listItems } from './pluggyService';
 import { syncPluggyItem, type PluggySyncResult, type SyncMode } from './pluggySync';
 
 const SYNC_LOCK_KEY = 'vito:finance:sync_lock_until';
@@ -44,6 +44,7 @@ export interface RunFinanceSyncOptions {
   mode?: SyncMode;
   connectionId?: string;
   isBackground?: boolean;
+  userInitiated?: boolean;
   followUpAttempt?: number;
   onItemProgress?: (report: SyncItemReport) => void;
 }
@@ -51,10 +52,10 @@ export interface RunFinanceSyncOptions {
 let inFlightPromise: Promise<SyncRunReport> | null = null;
 let followUpTimer: ReturnType<typeof setTimeout> | null = null;
 
-async function acquireStorageLock(): Promise<boolean> {
+async function acquireStorageLock(forceOverride = false): Promise<boolean> {
   try {
     const raw = await AsyncStorage.getItem(SYNC_LOCK_KEY);
-    if (raw && Number(raw) > Date.now()) {
+    if (!forceOverride && raw && Number(raw) > Date.now()) {
       return false;
     }
     await AsyncStorage.setItem(SYNC_LOCK_KEY, String(Date.now() + LOCK_TTL_MS));
@@ -101,11 +102,14 @@ async function runWithConcurrency<T>(
  */
 export async function runFinanceSync(options: RunFinanceSyncOptions = {}): Promise<SyncRunReport> {
   if (inFlightPromise) {
-    return inFlightPromise;
+    if (!options.userInitiated) {
+      return inFlightPromise;
+    }
+    await inFlightPromise.catch(() => null);
   }
 
   inFlightPromise = (async (): Promise<SyncRunReport> => {
-    const acquired = await acquireStorageLock();
+    const acquired = await acquireStorageLock(Boolean(options.userInitiated));
     if (!acquired) {
       return { totalTransactions: 0, newTransactionsCount: 0, totalAccounts: 0, items: [], skippedByLock: true, skipReason: 'lock' };
     }
@@ -117,26 +121,80 @@ export async function runFinanceSync(options: RunFinanceSyncOptions = {}): Promi
       }
 
       const conns = await api.finance.getConnections().catch(() => []);
-      if (!Array.isArray(conns) || conns.length === 0) {
-        return { totalTransactions: 0, newTransactionsCount: 0, totalAccounts: 0, items: [], skipReason: 'no_connections' };
-      }
-
       const apiKey = await getOrRefreshPluggyApiKey(keys.clientId, keys.clientSecret);
       const clientUserId = await byokStore.getClientUserId().catch(() => '');
-      const validConns = conns.filter((c) => {
-        if (!c.pluggy_item_id) return false;
-        if (options.connectionId && c.id !== options.connectionId) return false;
-        return true;
-      });
+
+      type SyncTarget = {
+        id: string;
+        pluggy_item_id: string;
+        institution_name: string;
+        last_sync_at?: string;
+        last_bank_refresh_at?: string;
+        pluggy_last_updated_at?: string;
+      };
+
+      const validConns: SyncTarget[] = (Array.isArray(conns) ? conns : [])
+        .filter((c) => {
+          if (!c.pluggy_item_id) return false;
+          if (options.connectionId && c.id !== options.connectionId) return false;
+          return true;
+        })
+        .map((c) => ({
+          id: c.id,
+          pluggy_item_id: c.pluggy_item_id,
+          institution_name: c.institution_name,
+          last_sync_at: c.last_sync_at,
+          last_bank_refresh_at: c.last_bank_refresh_at,
+          pluggy_last_updated_at: c.pluggy_last_updated_at,
+        }));
+
+      if (!options.connectionId) {
+        const knownItemIds = new Set(validConns.map((c) => c.pluggy_item_id.trim().toLowerCase()));
+        const savedIds = await byokStore.getSavedItemIds().catch(() => []);
+        for (const sid of savedIds) {
+          const clean = sid.trim();
+          if (clean && !knownItemIds.has(clean.toLowerCase())) {
+            knownItemIds.add(clean.toLowerCase());
+            validConns.push({
+              id: '',
+              pluggy_item_id: clean,
+              institution_name: 'Pluggy Passport',
+            });
+          }
+        }
+        if (validConns.length === 0) {
+          let discovered = clientUserId ? await listItems(apiKey, clientUserId).catch(() => []) : [];
+          if (!discovered || discovered.length === 0) {
+            discovered = await listItems(apiKey).catch(() => []);
+          }
+          for (const it of discovered || []) {
+            if (it?.id && !knownItemIds.has(it.id.toLowerCase())) {
+              knownItemIds.add(it.id.toLowerCase());
+              validConns.push({
+                id: '',
+                pluggy_item_id: it.id,
+                institution_name: it.connector?.name || 'Pluggy Passport',
+              });
+            }
+          }
+        }
+      }
+
       if (validConns.length === 0) {
-        return { totalTransactions: 0, newTransactionsCount: 0, totalAccounts: 0, items: [], skipReason: 'no_matching_item' };
+        return {
+          totalTransactions: 0,
+          newTransactionsCount: 0,
+          totalAccounts: 0,
+          items: [],
+          skipReason: options.connectionId ? 'no_matching_item' : 'no_connections',
+        };
       }
 
       const tasks = validConns.map((c) => async (): Promise<SyncItemReport> => {
         try {
           const res: PluggySyncResult = await syncPluggyItem(apiKey, c.pluggy_item_id, undefined, {
             mode: options.mode ?? 'manual',
-            connectionId: c.id,
+            connectionId: c.id || undefined,
             lastSyncAt: c.last_sync_at,
             lastBankRefreshAt: c.last_bank_refresh_at,
             pluggyLastUpdatedAt: c.pluggy_last_updated_at,
@@ -160,18 +218,21 @@ export async function runFinanceSync(options: RunFinanceSyncOptions = {}): Promi
             cooldownBlocked: res.cooldownBlocked,
             refreshFailed: res.refreshFailed,
             refreshError: res.refreshError,
+            error: res.errorMessage,
           };
           options.onItemProgress?.(itemReport);
           return itemReport;
         } catch (err) {
           const errMsg = err instanceof Error ? err.message : 'Erro desconhecido ao sincronizar';
-          await api.finance
-            .updateConnectionStatus(c.id, {
-              status: 'OUTDATED',
-              last_error_code: 'SYNC_ERROR',
-              last_error_message: errMsg,
-            })
-            .catch(() => {});
+          if (c.id) {
+            await api.finance
+              .updateConnectionStatus(c.id, {
+                status: 'OUTDATED',
+                last_error_code: 'SYNC_ERROR',
+                last_error_message: errMsg,
+              })
+              .catch(() => {});
+          }
           const itemReport: SyncItemReport = {
             connectionId: c.id,
             itemId: c.pluggy_item_id,

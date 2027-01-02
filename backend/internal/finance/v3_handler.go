@@ -96,6 +96,7 @@ func (h *financeV3Handler) putCardPrefs(w http.ResponseWriter, r *http.Request) 
 		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
+	_, _ = NewFinanceProRepository(h.db).ProjectToAgenda(r.Context(), h.userID(r), time.Now().UTC())
 	h.writeJSON(w, http.StatusOK, saved)
 }
 

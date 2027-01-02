@@ -3,13 +3,11 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { BrandLogo } from '../../../../icons/IconRegistry';
 import { useTheme } from '../../../../context/ThemeContext';
-import { tokens } from '../../../../theme/tokens';
 import type { ByokSyncPhase } from '../../hooks/useByokSetup';
 import type { FinanceLimitSuggestion } from '../../types/finance';
 import { BYOK_SYNC_CHECKPOINTS } from '../../utils/byokFlow';
 import { ActionButton, StatusBanner, getFinTokens } from './byokUi';
 import { ByokQuickLimitsCard } from './ByokQuickLimitsCard';
-import { KeyPasteField } from './KeyPasteField';
 
 const KNOWN_BANKS = ['Nubank', 'Itaú', 'Inter', 'Banco do Brasil', 'Bradesco', 'Santander', 'C6 Bank', 'Caixa'];
 
@@ -18,14 +16,11 @@ interface Props {
   completedCount: number;
   banks: string[];
   error: string;
-  connectionItemId?: string;
+  partialWarning?: string;
   limitSuggestions?: FinanceLimitSuggestion[];
   onActivateSuggestion?: (s: FinanceLimitSuggestion) => Promise<void> | void;
   onOpenCustomLimits?: () => void;
-  onUpdateItemId?: (v: string) => void;
-  onPasteItemId?: () => void;
-  onSyncWithItemId?: (id?: string) => void;
-  onRetrySync: () => void;
+  onOpenPassport: () => void;
   onBack: () => void;
   onFinish: () => void;
 }
@@ -39,14 +34,11 @@ export const ByokSyncProgress: React.FC<Props> = ({
   completedCount,
   banks,
   error,
-  connectionItemId,
+  partialWarning,
   limitSuggestions,
   onActivateSuggestion,
   onOpenCustomLimits,
-  onUpdateItemId,
-  onPasteItemId,
-  onSyncWithItemId,
-  onRetrySync,
+  onOpenPassport,
   onBack,
   onFinish,
 }) => {
@@ -54,7 +46,7 @@ export const ByokSyncProgress: React.FC<Props> = ({
   const { fin, finBg } = getFinTokens(colors, isDark);
 
   if (phase === 'done') {
-    const activeBanks = banks.length > 0 ? banks : ['Meu Pluggy'];
+    const activeBanks = banks.length > 0 ? banks : ['Pluggy Passport'];
     return (
       <View style={styles.doneWrap}>
         <View style={[styles.sealBig, { backgroundColor: colors.acc }]}>
@@ -62,8 +54,14 @@ export const ByokSyncProgress: React.FC<Props> = ({
         </View>
         <Text style={[styles.heading, { color: colors.ink, marginTop: 20 }]}>Bancos conectados</Text>
         <Text style={[styles.sub, { color: colors.muted }]}>
-          Importei suas contas e extrato. A partir de agora o Vito atualiza tudo e avisa o que importa.
+          Importei suas contas, cartões e extrato via Pluggy Passport. As datas financeiras também foram enviadas para a Agenda.
         </Text>
+
+        {!!partialWarning && (
+          <View style={{ marginTop: 14 }}>
+            <StatusBanner kind="bad" title="Atenção: conexão parcial" subtitle={partialWarning} />
+          </View>
+        )}
 
         <View style={styles.bankList}>
           {activeBanks.map((bank) => (
@@ -145,41 +143,22 @@ export const ByokSyncProgress: React.FC<Props> = ({
         <View style={styles.retryBox}>
           <StatusBanner
             kind="bad"
-            title={phase === 'waiting_auth' ? 'Aguardando a sua autorização' : 'Falha na sincronização'}
-            subtitle={error || 'Conclua no Pluggy Connect para continuar.'}
+            title="Não foi possível conectar"
+            subtitle={error || 'Verifique o login e o Item ID no Pluggy Passport e tente novamente.'}
           />
-
-          {phase === 'waiting_auth' && onSyncWithItemId && (
-            <View style={[styles.manualBox, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
-              <Text style={[styles.manualTitle, { color: colors.ink }]}>Já autorizou no navegador?</Text>
-              <Text style={[styles.manualDesc, { color: colors.muted }]}>
-                No painel da Pluggy (Aplicações → sua aplicação → Itens Conectados), copie o identificador da conexão e cole abaixo:
-              </Text>
-              <KeyPasteField
-                label="Identificador da Conexão (Item ID)"
-                value={connectionItemId || ''}
-                onChangeText={onUpdateItemId || (() => {})}
-                onPaste={onPasteItemId || (() => {})}
-              />
-              <ActionButton
-                primary
-                icon="sync"
-                label="Sincronizar com este código"
-                disabled={!connectionItemId}
-                onPress={() => onSyncWithItemId(connectionItemId)}
-                style={{ marginTop: 8 }}
-              />
-            </View>
-          )}
 
           <ActionButton
-            label="Reabrir Pluggy Connect no Navegador"
-            onPress={onRetrySync}
+            primary
+            label="Corrigir Item IDs"
+            onPress={onBack}
+            style={[styles.pillFull, { marginTop: 12 }]}
+          />
+          <ActionButton
+            icon="open-in-new"
+            label="Abrir Pluggy Passport"
+            onPress={onOpenPassport}
             style={[styles.pillFull, { marginTop: 10 }]}
           />
-          <TouchableOpacity onPress={onBack} style={styles.backLink} accessibilityRole="button">
-            <Text style={[styles.backLinkText, { color: colors.muted }]}>Voltar às etapas</Text>
-          </TouchableOpacity>
         </View>
       )}
     </View>
@@ -193,7 +172,8 @@ const styles = StyleSheet.create({
   heading: {
     fontSize: 28,
     lineHeight: 33,
-    fontFamily: tokens.typography.family.montserratBold,
+    fontFamily: 'Inter_600SemiBold',
+    fontWeight: '600',
     letterSpacing: -0.6,
   },
   sub: { fontFamily: 'Inter_400Regular', fontSize: 15, lineHeight: 22, marginTop: 8 },

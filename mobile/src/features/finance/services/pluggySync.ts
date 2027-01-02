@@ -10,6 +10,7 @@ import { isGenericPluggyName, resolveConnectionInstitutionName } from '../utils/
 import {
   extractDay,
   extractPluggyResults,
+  inspectPluggyItemHealth,
   isExplicitSubscription,
   mapPluggyAccount,
   mapPluggyStatus,
@@ -42,6 +43,7 @@ export {
   refreshAndPollItem,
   extractDay,
   extractPluggyResults,
+  inspectPluggyItemHealth,
   isExplicitSubscription,
   mapPluggyAccount,
   mapPluggyStatus,
@@ -131,15 +133,15 @@ export async function syncPluggyItem(
   onProgress?.(3);
 
   const { item: itemDetails, refreshedAt, cooldownBlocked, refreshFailed, refreshError } = await refreshAndPollItem(resolved, keyState, options);
-  const mappedStatus = mapPluggyStatus(itemDetails?.status);
+  const health = inspectPluggyItemHealth(itemDetails);
   const instFallback = itemDetails?.connector?.name || '';
 
-  if (mappedStatus === 'WAITING_USER_INPUT' || mappedStatus === 'LOGIN_ERROR' || mappedStatus === 'OUTDATED') {
+  if (!health.healthy) {
     await reportConnectionStatus(options, {
-      status: mappedStatus,
+      status: health.mappedStatus,
       pluggy_execution_status: itemDetails?.executionStatus || itemDetails?.status,
-      last_error_code: String(itemDetails?.error?.code || mappedStatus),
-      last_error_message: String(itemDetails?.error?.message || 'Reconexão necessária no banco.'),
+      last_error_code: health.errorCode || health.mappedStatus,
+      last_error_message: health.errorMessage || 'Reconexão necessária no Pluggy Passport.',
       last_bank_refresh_at: refreshedAt,
       pluggy_last_updated_at: itemDetails?.lastUpdatedAt,
       next_auto_sync_at: itemDetails?.nextAutoSyncAt,
@@ -150,18 +152,17 @@ export async function syncPluggyItem(
       transactionsCount: 0,
       itemId: resolved,
       institutionName: instFallback,
-      status: mappedStatus,
+      status: health.mappedStatus,
       needsReconnect: true,
       cooldownBlocked,
       pluggyLastUpdatedAt: itemDetails?.lastUpdatedAt,
       nextAutoSyncAt: itemDetails?.nextAutoSyncAt,
+      errorMessage: health.errorMessage,
     };
   }
 
-  const isUpdating = mappedStatus === 'UPDATING';
+  const isUpdating = health.updating;
   if (isUpdating) {
-    // Não queima last_bank_refresh_at enquanto ainda está UPDATING para não impedir follow-up,
-    // mas prossegue buscando contas e transações já disponíveis na Pluggy.
     await reportConnectionStatus(options, {
       status: 'UPDATING',
       pluggy_execution_status: itemDetails?.executionStatus || 'UPDATING',
@@ -173,6 +174,35 @@ export async function syncPluggyItem(
   const accRaw = extractPluggyResults(
     await fetchPluggyJson(`https://api.pluggy.ai/accounts?itemId=${encodeURIComponent(resolved)}`, keyState, options),
   );
+
+  if (accRaw.length === 0) {
+    const emptyMsg = isUpdating
+      ? 'O Pluggy Passport ainda está coletando as contas deste banco. Aguarde alguns segundos e sincronize novamente.'
+      : 'Nenhuma conta ou cartão foi retornado para este Item ID no Pluggy Passport.';
+    if (options?.connectionId && !isUpdating) {
+      await reportConnectionStatus(options, {
+        status: 'OUTDATED',
+        pluggy_execution_status: itemDetails?.executionStatus || 'EMPTY_ACCOUNTS',
+        last_error_code: 'NO_ACCOUNTS',
+        last_error_message: emptyMsg,
+      });
+    }
+    return {
+      accountsCount: 0,
+      transactionsCount: 0,
+      itemId: resolved,
+      institutionName: instFallback,
+      status: isUpdating ? 'UPDATING' : 'OUTDATED',
+      needsReconnect: !isUpdating,
+      pendingFollowUp: isUpdating || undefined,
+      cooldownBlocked,
+      refreshFailed,
+      refreshError,
+      pluggyLastUpdatedAt: itemDetails?.lastUpdatedAt,
+      nextAutoSyncAt: itemDetails?.nextAutoSyncAt,
+      errorMessage: emptyMsg,
+    };
+  }
 
   const accounts: NonNullable<FinanceSyncPayload['accounts']> = [];
   for (const a of accRaw) {
@@ -253,7 +283,7 @@ export async function syncPluggyItem(
     connection_id: options?.connectionId,
     pluggy_item_id: resolved,
     connector_id: itemDetails?.connector?.id ?? 200,
-    institution_name: institutionName || 'Meu Pluggy',
+    institution_name: institutionName || 'Pluggy Passport',
     status: isUpdating ? 'UPDATING' : 'UPDATED',
     pluggy_execution_status: itemDetails?.executionStatus || (isUpdating ? 'UPDATING' : 'SUCCESS'),
     last_bank_refresh_at: isUpdating ? undefined : refreshedAt,

@@ -298,7 +298,6 @@ func Run() {
 	financeHandler := finance.NewFinanceHandler(agentSys.FinanceSvc)
 	financeLimitHandler := finance.NewFinanceLimitHandler(agentSys.FinanceLimitSvc)
 	financeAnalyticsHandler := finance.NewFinanceAnalyticsHandler(agentSys.FinanceSvc)
-	pluggyWebhookHandler := finance.NewPluggyWebhookHandler(agentSys.FinanceRepo, notifSvc, cfg.PluggyWebhookSecret, cfg.PublicBaseURL)
 
 	// Injeta ponte proativa e governança cognitiva (Ondas 2 e 3: AttentionBudget, CrossDomainBriefing e EntityLinks)
 	proactiveBridge := service.NewProactiveConversationBridge(agentSys.ConversationStore)
@@ -388,10 +387,9 @@ func Run() {
 		HasGmail:             gmailSvc != nil,
 		SandboxToolset:       agentSys.SandboxToolset,
 		TriggerWorker:        triggerWorker,
-		BotRunner:            botRunner,
-		ComposioHandler:      agentSys.ComposioHandler,
-		PluggyWebhookHandler: pluggyWebhookHandler,
-		Senso:                agentSys.Senso,
+		BotRunner:       botRunner,
+		ComposioHandler: agentSys.ComposioHandler,
+		Senso:           agentSys.Senso,
 	})
 
 	// 6. Servidor HTTP
@@ -462,7 +460,6 @@ func Run() {
 		FinanceHandler:          financeHandler,
 		FinanceLimitHandler:     financeLimitHandler,
 		FinanceAnalyticsHandler: financeAnalyticsHandler,
-		PluggyWebhookHandler:    pluggyWebhookHandler,
 		AuthSvc:                 authSvc,
 		AllowedOrigins:          cfg.AllowedOrigins(),
 		Environment:             cfg.Environment,

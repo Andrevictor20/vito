@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { VitoSheet } from '../../../../components/ui/VitoSheet';
 import { useTheme } from '../../../../context/ThemeContext';
 import { tabularNumbers, v5Radii } from '../../../../theme/tokens';
@@ -15,8 +15,6 @@ import {
   type StatementFilterState,
   filterStatementTransactions,
 } from '../lens/FinanceStatementTab';
-
-const DOW_LABELS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
 export interface FinanceStatementFilterSheetProps {
   visible: boolean;
@@ -41,9 +39,13 @@ export const FinanceStatementFilterSheet: React.FC<FinanceStatementFilterSheetPr
 }) => {
   const { colors } = useTheme();
   const [draft, setDraft] = useState<StatementFilterState>(filter);
+  const [showAllDays, setShowAllDays] = useState(false);
 
   useEffect(() => {
-    if (visible) setDraft(filter);
+    if (visible) {
+      setDraft(filter);
+      setShowAllDays(false);
+    }
   }, [visible, filter]);
 
   const accountsById = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
@@ -62,7 +64,7 @@ export const FinanceStatementFilterSheet: React.FC<FinanceStatementFilterSheetPr
       const d = parseTxDate(tx);
       if (d) set.add(d.getDate());
     }
-    return set;
+    return Array.from(set).sort((a, b) => b - a);
   }, [monthTxs]);
 
   const categoryOptions = useMemo(() => {
@@ -79,107 +81,122 @@ export const FinanceStatementFilterSheet: React.FC<FinanceStatementFilterSheetPr
     [transactions, accountsById, monthDate.year, monthDate.month, draft, query],
   );
 
-  const firstWeekday = new Date(monthDate.year, monthDate.month, 1).getDay();
+  const now = new Date();
+  const isCurrentMonth = monthDate.year === now.getFullYear() && monthDate.month === now.getMonth();
+  const todayNum = now.getDate();
   const daysInMonth = new Date(monthDate.year, monthDate.month + 1, 0).getDate();
-  const monthLower = MONTHS_FULL_PT[monthDate.month].toLowerCase();
+  const isFullMonth = draft.day === null && !draft.last7Days;
+
+  const chipStyle = (on: boolean) => [
+    styles.chipBtn,
+    on ? { backgroundColor: colors.primary, borderColor: 'transparent' } : { borderColor: colors.line },
+  ];
 
   return (
     <VitoSheet
       visible={visible}
       onClose={onClose}
       title="Filtrar extrato"
-      subtitle={`${MONTHS_FULL_PT[monthDate.month]} de ${monthDate.year} · via Pluggy`}
+      subtitle={`${MONTHS_FULL_PT[monthDate.month]} de ${monthDate.year}`}
     >
       <View style={styles.container}>
-        <Text style={[styles.sectionTitle, { color: colors.muted }]}>
-          {`Dia no calendário · ${monthLower}`}
-        </Text>
-        <View style={styles.calGrid}>
-          {DOW_LABELS.map((d) => (
-            <View key={d} style={styles.calCell}>
-              <Text style={[styles.dowText, { color: colors.muted }]}>{d}</Text>
-            </View>
-          ))}
-          {Array.from({ length: firstWeekday }).map((_, i) => (
-            <View key={`sp-${i}`} style={styles.calCell} />
-          ))}
-          {Array.from({ length: daysInMonth }, (_, idx) => idx + 1).map((dayNum) => {
-            const on = draft.day === dayNum;
-            const hasTx = daysWithTx.has(dayNum);
-            return (
+        <Text style={[styles.sectionTitle, { color: colors.muted }]}>Período</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
+          <Pressable
+            onPress={() => setDraft((prev) => ({ ...prev, day: null, last7Days: false }))}
+            accessibilityRole="button"
+            accessibilityState={{ selected: isFullMonth }}
+            style={chipStyle(isFullMonth)}
+          >
+            <Text style={[styles.chipText, { color: isFullMonth ? colors.onPrimary : colors.muted }]}>Mês todo</Text>
+          </Pressable>
+
+          {isCurrentMonth ? (
+            <>
               <Pressable
-                key={dayNum}
-                onPress={() => setDraft((prev) => ({ ...prev, day: prev.day === dayNum ? null : dayNum }))}
+                onPress={() => setDraft((prev) => ({ ...prev, day: todayNum, last7Days: false }))}
                 accessibilityRole="button"
-                accessibilityState={{ selected: on }}
-                style={[styles.calBtn, on && { backgroundColor: colors.primary }]}
+                accessibilityState={{ selected: draft.day === todayNum }}
+                style={chipStyle(draft.day === todayNum)}
               >
-                <Text
+                <Text style={[styles.chipText, { color: draft.day === todayNum ? colors.onPrimary : colors.muted }]}>
+                  Hoje
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setDraft((prev) => ({ ...prev, day: null, last7Days: !prev.last7Days }))}
+                accessibilityRole="button"
+                accessibilityState={{ selected: Boolean(draft.last7Days) }}
+                style={chipStyle(Boolean(draft.last7Days))}
+              >
+                <Text style={[styles.chipText, { color: draft.last7Days ? colors.onPrimary : colors.muted }]}>
+                  Últimos 7 dias
+                </Text>
+              </Pressable>
+            </>
+          ) : null}
+
+          {daysWithTx
+            .filter((d) => !(isCurrentMonth && d === todayNum))
+            .map((dayNum) => {
+              const on = draft.day === dayNum;
+              return (
+                <Pressable
+                  key={dayNum}
+                  onPress={() => setDraft((prev) => ({ ...prev, day: prev.day === dayNum ? null : dayNum, last7Days: false }))}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  style={chipStyle(on)}
+                >
+                  <Text style={[styles.chipText, tabularNumbers, { color: on ? colors.onPrimary : colors.ink }]}>
+                    {`Dia ${dayNum}`}
+                  </Text>
+                </Pressable>
+              );
+            })}
+
+          <Pressable
+            onPress={() => setShowAllDays((v) => !v)}
+            accessibilityRole="button"
+            style={[styles.chipBtn, { borderColor: colors.line, backgroundColor: colors.surfaceContainerLow }]}
+          >
+            <Text style={[styles.chipText, { color: colors.ink }]}>{showAllDays ? 'Ocultar dias' : 'Outro dia…'}</Text>
+          </Pressable>
+        </ScrollView>
+
+        {showAllDays ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.daysStrip}>
+            {Array.from({ length: daysInMonth }, (_, idx) => idx + 1).map((dayNum) => {
+              const on = draft.day === dayNum;
+              return (
+                <Pressable
+                  key={dayNum}
+                  onPress={() => setDraft((prev) => ({ ...prev, day: prev.day === dayNum ? null : dayNum, last7Days: false }))}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
                   style={[
-                    styles.calDayText,
-                    tabularNumbers,
-                    { color: on ? colors.onPrimary : colors.ink },
+                    styles.dayPill,
+                    on
+                      ? { backgroundColor: colors.primary, borderColor: 'transparent' }
+                      : { borderColor: colors.hairline, backgroundColor: colors.surfaceContainerLow },
                   ]}
                 >
-                  {dayNum}
-                </Text>
-                {hasTx ? (
-                  <View style={[styles.calDot, { backgroundColor: on ? colors.onPrimary : colors.muted }]} />
-                ) : null}
-              </Pressable>
-            );
-          })}
-        </View>
-
-        <View style={styles.chipsRow}>
-          <Pressable
-            onPress={() => setDraft((prev) => ({ ...prev, day: null }))}
-            style={[
-              styles.chipBtn,
-              draft.day === null
-                ? { backgroundColor: colors.primary, borderColor: 'transparent' }
-                : { borderColor: colors.line },
-            ]}
-          >
-            <Text style={[styles.chipText, { color: draft.day === null ? colors.onPrimary : colors.muted }]}>
-              Mês todo
-            </Text>
-          </Pressable>
-        </View>
-
-        <Text style={[styles.sectionTitle, { color: colors.muted }]}>Tipo</Text>
-        <View style={styles.chipsRow}>
-          {([
-            ['tudo', 'Tudo'],
-            ['entradas', 'Entradas'],
-            ['saidas', 'Saídas'],
-          ] as const).map(([key, label]) => {
-            const on = draft.tipo === key;
-            return (
-              <Pressable
-                key={key}
-                onPress={() => setDraft((prev) => ({ ...prev, tipo: key }))}
-                style={[
-                  styles.chipBtn,
-                  on ? { backgroundColor: colors.primary, borderColor: 'transparent' } : { borderColor: colors.line },
-                ]}
-              >
-                <Text style={[styles.chipText, { color: on ? colors.onPrimary : colors.muted }]}>{label}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
+                  <Text style={[styles.dayPillText, tabularNumbers, { color: on ? colors.onPrimary : colors.ink }]}>
+                    {dayNum}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        ) : null}
 
         <Text style={[styles.sectionTitle, { color: colors.muted }]}>Conta ou cartão</Text>
-        <View style={styles.chipsRow}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
           <Pressable
             onPress={() => setDraft((prev) => ({ ...prev, accountId: 'todas' }))}
-            style={[
-              styles.chipBtn,
-              draft.accountId === 'todas'
-                ? { backgroundColor: colors.primary, borderColor: 'transparent' }
-                : { borderColor: colors.line },
-            ]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: draft.accountId === 'todas' }}
+            style={chipStyle(draft.accountId === 'todas')}
           >
             <Text style={[styles.chipText, { color: draft.accountId === 'todas' ? colors.onPrimary : colors.muted }]}>
               Todas
@@ -191,10 +208,9 @@ export const FinanceStatementFilterSheet: React.FC<FinanceStatementFilterSheetPr
               <Pressable
                 key={acc.id}
                 onPress={() => setDraft((prev) => ({ ...prev, accountId: acc.id }))}
-                style={[
-                  styles.chipBtn,
-                  on ? { backgroundColor: colors.primary, borderColor: 'transparent' } : { borderColor: colors.line },
-                ]}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                style={chipStyle(on)}
               >
                 <Text style={[styles.chipText, { color: on ? colors.onPrimary : colors.muted }]}>
                   {shortAccountLabel(acc)}
@@ -202,20 +218,19 @@ export const FinanceStatementFilterSheet: React.FC<FinanceStatementFilterSheetPr
               </Pressable>
             );
           })}
-        </View>
+        </ScrollView>
 
         <Text style={[styles.sectionTitle, { color: colors.muted }]}>Categoria</Text>
-        <View style={styles.chipsRow}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
           {categoryOptions.map((cat) => {
             const on = draft.category === cat;
             return (
               <Pressable
                 key={cat}
                 onPress={() => setDraft((prev) => ({ ...prev, category: cat }))}
-                style={[
-                  styles.chipBtn,
-                  on ? { backgroundColor: colors.primary, borderColor: 'transparent' } : { borderColor: colors.line },
-                ]}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                style={chipStyle(on)}
               >
                 <Text style={[styles.chipText, { color: on ? colors.onPrimary : colors.muted }]}>
                   {cat === 'todas' ? 'Todas' : cat}
@@ -223,27 +238,27 @@ export const FinanceStatementFilterSheet: React.FC<FinanceStatementFilterSheetPr
               </Pressable>
             );
           })}
-        </View>
+        </ScrollView>
 
-        <View style={styles.actions}>
+        <View style={styles.actionsRow}>
+          <Pressable
+            onPress={() => setDraft(DEFAULT_STATEMENT_FILTER)}
+            accessibilityRole="button"
+            style={[styles.btnClear, { backgroundColor: colors.surfaceContainerHigh }]}
+          >
+            <Text style={[styles.btnClearText, { color: colors.ink }]}>Limpar</Text>
+          </Pressable>
           <Pressable
             onPress={() => {
               onApply(draft);
               onClose();
             }}
             accessibilityRole="button"
-            style={[styles.btnDark, { backgroundColor: colors.ink }]}
+            style={[styles.btnApply, { backgroundColor: colors.ink }]}
           >
-            <Text style={[styles.btnDarkText, { color: colors.bg }]}>
+            <Text style={[styles.btnApplyText, { color: colors.bg }]}>
               {`Ver ${previewCount} lançamento${previewCount === 1 ? '' : 's'}`}
             </Text>
-          </Pressable>
-          <Pressable
-            onPress={() => setDraft(DEFAULT_STATEMENT_FILTER)}
-            accessibilityRole="button"
-            style={[styles.btnSoft, { backgroundColor: colors.surfaceContainerHigh }]}
-          >
-            <Text style={[styles.btnSoftText, { color: colors.ink }]}>Limpar filtros</Text>
           </Pressable>
         </View>
       </View>
@@ -252,33 +267,43 @@ export const FinanceStatementFilterSheet: React.FC<FinanceStatementFilterSheetPr
 };
 
 const styles = StyleSheet.create({
-  container: { gap: 10, paddingBottom: 16 },
-  sectionTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 13.5, fontWeight: '600', marginTop: 6 },
-  calGrid: { flexDirection: 'row', flexWrap: 'wrap' },
-  calCell: { width: '14.285%', height: 30, alignItems: 'center', justifyContent: 'center' },
-  dowText: { fontFamily: 'Inter_600SemiBold', fontSize: 12, fontWeight: '600' },
-  calBtn: {
-    width: '14.285%',
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  calDayText: { fontFamily: 'Inter_500Medium', fontSize: 15, fontWeight: '500' },
-  calDot: { position: 'absolute', bottom: 5, width: 5, height: 5, borderRadius: 2.5 },
-  chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
+  container: { gap: 8, paddingBottom: 12 },
+  sectionTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 13, fontWeight: '600', marginTop: 4 },
+  chipsRow: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingRight: 6 },
   chipBtn: {
-    minHeight: 42,
+    minHeight: 36,
     paddingHorizontal: 12,
     borderRadius: v5Radii.pill,
     borderWidth: 1,
     justifyContent: 'center',
   },
-  chipText: { fontFamily: 'Inter_600SemiBold', fontSize: 14, fontWeight: '600' },
-  actions: { gap: 10, marginTop: 10 },
-  btnDark: { minHeight: 52, borderRadius: v5Radii.pill, alignItems: 'center', justifyContent: 'center' },
-  btnDarkText: { fontFamily: 'Inter_600SemiBold', fontSize: 15, fontWeight: '600' },
-  btnSoft: { minHeight: 50, borderRadius: v5Radii.pill, alignItems: 'center', justifyContent: 'center' },
-  btnSoftText: { fontFamily: 'Inter_600SemiBold', fontSize: 15, fontWeight: '600' },
+  chipText: { fontFamily: 'Inter_600SemiBold', fontSize: 13.5, fontWeight: '600' },
+  daysStrip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 2, paddingRight: 6 },
+  dayPill: {
+    minWidth: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+  },
+  dayPillText: { fontFamily: 'Inter_600SemiBold', fontSize: 13 },
+  actionsRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 },
+  btnClear: {
+    minHeight: 46,
+    paddingHorizontal: 18,
+    borderRadius: v5Radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  btnClearText: { fontFamily: 'Inter_600SemiBold', fontSize: 14.5, fontWeight: '600' },
+  btnApply: {
+    flex: 1,
+    minHeight: 46,
+    borderRadius: v5Radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  btnApplyText: { fontFamily: 'Inter_600SemiBold', fontSize: 14.5, fontWeight: '600' },
 });

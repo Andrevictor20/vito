@@ -84,14 +84,14 @@ export interface SyncCheckpointDef {
   subtitle: string;
 }
 
-/** 6 checkpoints do fluxo de sincronização (`syncV` em Vito-telas-atualizadas.html). */
+/** 6 checkpoints do fluxo de sincronização via Pluggy Passport. */
 export const BYOK_SYNC_CHECKPOINTS: readonly SyncCheckpointDef[] = [
-  { title: 'Autenticando na Pluggy', subtitle: 'POST /auth · celular → api.pluggy.ai' },
-  { title: 'Gerando token de conexão', subtitle: 'POST /connect_token · clientUserId' },
-  { title: 'Recebendo itemId', subtitle: 'vito://pluggy-success?itemId=…' },
-  { title: 'Salvando conexão no servidor', subtitle: 'POST /api/v1/finance/connections' },
-  { title: 'Lendo contas, extrato e faturas', subtitle: 'GET /accounts · /v2/transactions · /bills' },
-  { title: 'Enviando ao servidor · Edge-Sync', subtitle: 'POST /api/v1/finance/sync' },
+  { title: 'Autenticando no Pluggy Passport', subtitle: 'POST /auth · celular → api.pluggy.ai' },
+  { title: 'Validando conexões informadas', subtitle: 'GET /items/{itemId} · status real do banco' },
+  { title: 'Lendo contas e cartões', subtitle: 'GET /accounts · /bills' },
+  { title: 'Importando extrato recente', subtitle: 'GET /v2/transactions' },
+  { title: 'Enviando dados ao Vito · Edge-Sync', subtitle: 'POST /api/v1/finance/sync' },
+  { title: 'Projetando datas na Agenda', subtitle: 'Fechamento, vencimento e melhor dia' },
 ];
 
 export const WEBVIEW_CHROME_USER_AGENT =

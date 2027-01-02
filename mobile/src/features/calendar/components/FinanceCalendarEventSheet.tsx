@@ -25,8 +25,21 @@ export const FinanceCalendarEventSheet: React.FC<FinanceCalendarEventSheetProps>
   const [paidHint, setPaidHint] = useState(false);
   if (!event) return null;
 
-  const dateStr = event.start_at ? event.start_at.slice(0, 10) : '';
-  const isPaid = paidHint || (event.title || '').toLowerCase().includes('pago');
+  const rawDate = event.start_at ? event.start_at.slice(0, 10) : '';
+  const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(rawDate)
+    ? `${rawDate.slice(8, 10)}/${rawDate.slice(5, 7)}/${rawDate.slice(0, 4)}`
+    : rawDate;
+  const titleLower = (event.title || '').toLowerCase();
+  const isPaid = paidHint || titleLower.includes('pago');
+  const isBestBuy = titleLower.includes('melhor dia');
+  const isClosing = titleLower.includes('fechamento');
+  const isInformational = isBestBuy || isClosing;
+  const badgeLabel = isBestBuy
+    ? 'MELHOR DIA DE COMPRA'
+    : isClosing
+      ? 'FECHAMENTO DE FATURA'
+      : 'VENCIMENTO FINANCEIRO';
+  const showMarkPaid = !isPaid && !isInformational;
 
   const handleMarkPaid = () => {
     setPaidHint(true);
@@ -41,7 +54,7 @@ export const FinanceCalendarEventSheet: React.FC<FinanceCalendarEventSheetProps>
       <View style={styles.content}>
         <View style={[styles.badge, { backgroundColor: colors.greenBg }]}>
           <ProtoUiIcon name="payments" size={16} color={colors.acc} />
-          <Text style={[styles.badgeText, { color: colors.acc }]}>MARCO FINANCEIRO</Text>
+          <Text style={[styles.badgeText, { color: colors.acc }]}>{badgeLabel}</Text>
         </View>
 
         <View style={styles.metaRow}>
@@ -59,7 +72,7 @@ export const FinanceCalendarEventSheet: React.FC<FinanceCalendarEventSheetProps>
           </View>
         )}
 
-        {!isPaid && (
+        {showMarkPaid && (
           <TouchableOpacity
             style={[styles.primaryBtn, { backgroundColor: colors.acc }]}
             onPress={handleMarkPaid}
@@ -70,14 +83,14 @@ export const FinanceCalendarEventSheet: React.FC<FinanceCalendarEventSheetProps>
         )}
 
         <TouchableOpacity
-          style={[isPaid ? styles.primaryBtn : styles.outlineBtn, isPaid ? { backgroundColor: colors.ink } : { borderColor: colors.hairline }]}
+          style={[!showMarkPaid ? styles.primaryBtn : styles.outlineBtn, !showMarkPaid ? { backgroundColor: colors.ink } : { borderColor: colors.hairline }]}
           onPress={() => {
             onClose();
             onOpenFinance();
           }}
         >
-          <ProtoUiIcon name="account-balance-wallet" size={18} color={isPaid ? colors.bg : colors.ink} />
-          <Text style={[isPaid ? styles.primaryBtnText : styles.outlineBtnText, { color: isPaid ? colors.bg : colors.ink }]}>Abrir em Finanças</Text>
+          <ProtoUiIcon name="account-balance-wallet" size={18} color={!showMarkPaid ? colors.bg : colors.ink} />
+          <Text style={[!showMarkPaid ? styles.primaryBtnText : styles.outlineBtnText, { color: !showMarkPaid ? colors.bg : colors.ink }]}>Abrir em Finanças</Text>
         </TouchableOpacity>
 
         <TouchableOpacity

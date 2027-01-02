@@ -123,7 +123,10 @@ export async function refreshAndPollItem(
       });
       refreshedAt = new Date().toISOString();
     } catch (err) {
-      if (err instanceof PluggyError && err.kind === 'rate_limited') {
+      if (
+        err instanceof PluggyError &&
+        (err.kind === 'rate_limited' || err.status === 403 || err.status === 400 || err.status === 405)
+      ) {
         cooldownBlocked = true;
       } else {
         refreshFailed = true;
@@ -140,14 +143,14 @@ export async function refreshAndPollItem(
 
   const maxBudgetMs = options?.isBackground ? 90_000 : 60_000;
   const startedAt = Date.now();
-  let item = await getItem(state.apiKey, resolved, options?.httpOptions?.fetchImpl).catch(() => null);
+  let item = await getItem(state.apiKey, resolved, options?.httpOptions?.fetchImpl, true);
   let pollIdx = 0;
 
   while (item?.status === 'UPDATING' && Date.now() - startedAt < maxBudgetMs) {
     const delay = POLL_DELAYS_MS[Math.min(pollIdx, POLL_DELAYS_MS.length - 1)];
     await sleepImpl(delay);
     pollIdx += 1;
-    item = await getItem(state.apiKey, resolved, options?.httpOptions?.fetchImpl).catch(() => item);
+    item = await getItem(state.apiKey, resolved, options?.httpOptions?.fetchImpl, false).catch(() => item);
   }
 
   return { item, refreshedAt, cooldownBlocked, refreshFailed, refreshError };

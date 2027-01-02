@@ -154,4 +154,22 @@ describe('Calendar Date Utils & All-Day / Holiday Detection (TDD)', () => {
       assert.equal(result[0].id, 'ev-1');
       assert.equal(result[1].id, 'ev-2');
     });
+
+    test('mantém evento financeiro all-day do dia 01 no mês correto sem deslocamento UTC-3', () => {
+      const refDate = new Date(2026, 9, 1); // 01 de Outubro de 2026
+      const finEvent: Event = {
+        id: 'fin-1',
+        user_id: 'u-1',
+        title: 'Melhor dia de compra · Nubank',
+        description: 'Compras entram na próxima fatura',
+        start_at: '2026-10-01T00:00:00Z',
+        end_at: '2026-10-01T23:59:59Z',
+        source: 'vito_finance',
+        category: 'finance',
+        created_at: '2026-10-01T00:00:00Z',
+      };
+      const result = getUpcomingGroupedEvents([finEvent], refDate);
+      assert.equal(result.length, 1);
+      assert.equal(result[0].id, 'fin-1');
+    });
   });

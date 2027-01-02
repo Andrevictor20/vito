@@ -106,10 +106,21 @@ export function formatRelativeSync(isoOrText?: string | null): string {
   return 'ontem';
 }
 
+export function newestConnectionSyncIso(
+  conn: Pick<FinanceConnection, 'last_sync_at' | 'last_bank_refresh_at' | 'pluggy_last_updated_at'>,
+): string | undefined {
+  const candidates = [conn.last_sync_at, conn.last_bank_refresh_at, conn.pluggy_last_updated_at]
+    .filter((v): v is string => Boolean(v))
+    .map((v) => Date.parse(v))
+    .filter((ms) => !Number.isNaN(ms));
+  if (candidates.length === 0) return undefined;
+  return new Date(Math.max(...candidates)).toISOString();
+}
+
 export function latestSyncLabel(connections: FinanceConnection[], accounts: FinanceAccount[]): string {
   const timestamps: number[] = [];
   for (const conn of connections) {
-    const raw = conn.last_bank_refresh_at || conn.pluggy_last_updated_at || conn.last_sync_at;
+    const raw = newestConnectionSyncIso(conn);
     if (raw) {
       const parsed = Date.parse(raw);
       if (!Number.isNaN(parsed)) timestamps.push(parsed);

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Header } from '../../../components/common/Header';
 import { ProtoUiIcon } from '../../../icons/ProtoUiIcons';
 import { VitoOrgControl } from '../../../components/ui/VitoOrgControl';
@@ -44,21 +44,23 @@ import type { WeekSpendDay } from '../components/lens/FinanceLensWeekChart';
 import { createRecurringBill } from '../../../services/recurringBillsApi';
 import { useFinanceLensData } from '../hooks/useFinanceLensData';
 import { voiceLensBus } from '../../../services/voiceLensBus';
+import { setWidgetHideMoney } from '../../home/utils/widgetSyncBridge';
 
 export const FinanceLensScreen: React.FC = () => {
   const { colors } = useTheme();
   const layout = useResponsiveLayout();
+  const [connectModalVisible, setConnectModalVisible] = useState(false);
   const {
     summary, accounts, transactions, connections, wealthSummary, recurringItems,
     loading, refreshing, freeBalance, connectedCount, hasConnectedData, syncLabel,
     budgetItems, goalItems, subReminderOverrides,
     setGoalContribOverrides, setSubReminderOverrides,
     loadAllFinanceData, onRefresh, handleSaveBudget, handleRemoveBudget, handleCreateGoal,
-  } = useFinanceLensData();
+    handleRemoveBank, handleRemoveAllBanks,
+  } = useFinanceLensData({ onOpenConnectModal: () => setConnectModalVisible(true) });
   const [isPrivacyHidden, setIsPrivacyHidden] = useState(false);
 
   const [banksSheetVisible, setBanksSheetVisible] = useState(false);
-  const [connectModalVisible, setConnectModalVisible] = useState(false);
   const [askSheetVisible, setAskSheetVisible] = useState(false);
   const [subScreenKey, setSubScreenKey] = useState<FinanceSubScreenKey | null>(null);
   const [selectedTx, setSelectedTx] = useState<FinanceTransaction | null>(null);
@@ -92,6 +94,7 @@ export const FinanceLensScreen: React.FC = () => {
 
   useEffect(() => {
     voiceLensBus.setContext({ scope: '@financas', isPrivacyHidden });
+    setWidgetHideMoney(isPrivacyHidden);
   }, [isPrivacyHidden]);
 
   const sendPromptToVito = useCallback((prompt: string) => {
@@ -128,6 +131,7 @@ export const FinanceLensScreen: React.FC = () => {
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.headerIcon}
+              disabled={refreshing}
               onPress={() => {
                 hapticFeedback.light();
                 void onRefresh();
@@ -136,7 +140,11 @@ export const FinanceLensScreen: React.FC = () => {
               accessibilityLabel="Atualizar finanças"
               hitSlop={6}
             >
-              <ProtoUiIcon name="refresh" size={22} color={refreshing ? colors.muted : colors.ink} />
+              {refreshing ? (
+                <ActivityIndicator size="small" color={colors.ink} />
+              ) : (
+                <ProtoUiIcon name="refresh" size={22} color={colors.ink} />
+              )}
             </TouchableOpacity>
           </>
         }
@@ -262,6 +270,7 @@ export const FinanceLensScreen: React.FC = () => {
                 isSyncing={refreshing}
                 onRefresh={() => void onRefresh()}
                 onSelectBank={(bank) => setSelectedBank(bank)}
+                onRemoveBank={handleRemoveBank}
                 onConnectBank={() => setConnectModalVisible(true)}
                 onOpenSplitMenu={() => setBankSplitMenuVisible(true)}
               />
@@ -306,6 +315,10 @@ export const FinanceLensScreen: React.FC = () => {
         onCreateGoal={handleCreateGoal}
         selectedBank={selectedBank}
         onCloseBank={() => setSelectedBank(null)}
+        onRemoveBank={handleRemoveBank}
+        hasConnections={connections.length > 0}
+        onRemoveAllBanks={handleRemoveAllBanks}
+        onOpenCalendarSync={() => setCalendarSyncVisible(true)}
         pluggyInfoVisible={pluggyInfoVisible}
         onClosePluggyInfo={() => setPluggyInfoVisible(false)}
         bankSplitMenuVisible={bankSplitMenuVisible}

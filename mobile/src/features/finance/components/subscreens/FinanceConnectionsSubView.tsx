@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { tabularNumbers } from '../../../../theme/tokens';
 import { useTheme } from '../../../../context/ThemeContext';
@@ -7,12 +7,13 @@ import { hapticFeedback } from '../../../../theme/motion';
 import { PressableScale } from '../../../../theme/vitoMotion';
 import { getBankBrand } from '../../utils/bankBrands';
 import { forceBankRefresh } from '../../services/financeSyncRunner';
+import { api } from '../../../../services/api';
+import * as byokStore from '../../services/byokStore';
 import { dataSync } from '../../../../services/dataSync';
 import type { FinanceAccount, FinanceConnection } from '../../types/finance';
 import { formatAccountDisplayName, formatBRL, formatRelativeSync, maskBRL } from '../../utils/financeHelpers';
 import { FinanceBankBadge } from '../shared/FinanceSemanticIcons';
 import { MerchantBrandIcon } from '../shared/MerchantBrandIcon';
-import { FinanceWebhookCard } from './FinanceWebhookCard';
 import { subScreenStyles as styles } from './financeSubScreenStyles';
 
 export interface ConnectionsSubViewProps {
@@ -32,9 +33,43 @@ export const ConnectionsSubView: React.FC<ConnectionsSubViewProps> = ({
 }) => {
   const { colors } = useTheme();
   const [refreshingConnId, setRefreshingConnId] = useState<string | null>(null);
+  const [removingConnId, setRemovingConnId] = useState<string | null>(null);
   const [connFeedback, setConnFeedback] = useState<Record<string, string>>({});
 
   const manualAccounts = accounts.filter((a) => a.source === 'MANUAL');
+
+  const handleRemoveConnection = (conn: FinanceConnection, displayName: string) => {
+    Alert.alert(
+      `Remover ${displayName}?`,
+      'Apaga esta conexão e os dados bancários sincronizados dela no Vito. Suas carteiras manuais continuam intactas.',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Remover banco',
+          style: 'destructive',
+          onPress: () => {
+            setRemovingConnId(conn.id);
+            void api.finance
+              .deleteConnection(conn.id)
+              .then(async () => {
+                if (conn.pluggy_item_id) {
+                  await byokStore.removeSavedItemId(conn.pluggy_item_id).catch(() => {});
+                }
+                dataSync.notify('refresh_finance');
+                dataSync.notify('refresh_events');
+              })
+              .catch(() => {
+                setConnFeedback((prev) => ({
+                  ...prev,
+                  [conn.id]: 'Não foi possível remover este banco agora. Tente novamente.',
+                }));
+              })
+              .finally(() => setRemovingConnId(null));
+          },
+        },
+      ],
+    );
+  };
 
   const handleForceRefresh = async (connId: string) => {
     setRefreshingConnId(connId);
@@ -216,6 +251,29 @@ export const ConnectionsSubView: React.FC<ConnectionsSubViewProps> = ({
                     </Text>
                   </View>
                 </PressableScale>
+                <PressableScale
+                  onPress={() => {
+                    hapticFeedback.selection();
+                    handleRemoveConnection(conn, displayName);
+                  }}
+                  disabled={removingConnId === conn.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remover ${displayName}`}
+                >
+                  <View
+                    style={[
+                      localStyles.connRefreshBtn,
+                      { backgroundColor: colors.redBg, borderColor: colors.red },
+                    ]}
+                  >
+                    {removingConnId === conn.id ? (
+                      <ActivityIndicator size="small" color={colors.red} />
+                    ) : (
+                      <ProtoUiIcon name="delete-outline" size={14} color={colors.red} />
+                    )}
+                    <Text style={[localStyles.connRefreshText, { color: colors.red }]}>Remover</Text>
+                  </View>
+                </PressableScale>
               </View>
               {!!feedback && (
                 <Text style={[styles.rowMeta, { color: colors.muted, marginTop: 6 }]}>
@@ -244,8 +302,6 @@ export const ConnectionsSubView: React.FC<ConnectionsSubViewProps> = ({
           );
         })
       )}
-
-      {connections.length > 0 && <FinanceWebhookCard />}
 
       {manualAccounts.length > 0 && (
         <>
@@ -352,6 +408,8 @@ const localStyles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
   },
   connRefreshBtn: {
     flexDirection: 'row',

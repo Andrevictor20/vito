@@ -79,9 +79,9 @@ export const FinanceCalendarSyncSheet: React.FC<FinanceCalendarSyncSheetProps> =
             {(
               [
                 ['sync_card_due', 'Vencimento de faturas'],
-                ['sync_card_closing', 'Fechamento de ciclo (melhor dia)'],
+                ['sync_card_closing', 'Fechamento e melhor dia de compra'],
                 ['sync_payable_bills', 'Boletos e contas a pagar'],
-                ['sync_recurring', 'Assinaturas recorrentes'],
+                ['sync_recurring', 'Contas fixas e assinaturas'],
                 ['push_to_external_calendar', 'Enviar ao Google Calendar / CalDAV'],
                 ['hide_amounts_in_calendar', 'Ocultar valores em calendário externo'],
               ] as const

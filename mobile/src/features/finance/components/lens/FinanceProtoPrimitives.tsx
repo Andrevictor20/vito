@@ -166,7 +166,9 @@ export const FinancePluggyBanner: React.FC<{
         <Animated.View style={spinStyle}>
           <ProtoUiIcon name="refresh" size={18} color={colors.ink} />
         </Animated.View>
-        <Text style={[styles.syncBtnText, { color: colors.ink }]}>Sincronizar</Text>
+        <Text style={[styles.syncBtnText, { color: colors.ink }]}>
+          {isSyncing ? 'Sincronizando…' : 'Sincronizar'}
+        </Text>
       </Pressable>
     </View>
   );

@@ -1,48 +1,51 @@
 import React from 'react';
-import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { ProtoUiIcon } from '../../../../icons/ProtoUiIcons';
 import { PressableScale } from '../../../../theme/vitoMotion';
 import { useTheme } from '../../../../context/ThemeContext';
-import { tokens } from '../../../../theme/tokens';
 import type { useByokSetup } from '../../hooks/useByokSetup';
 import { maskClientIdShort } from '../../utils/pluggyKeys';
 import { ErrorText, getFinTokens } from './byokUi';
 
 type Setup = ReturnType<typeof useByokSetup>;
 
-/** Atalho pós-configuração (`shortV` em Vito-telas-atualizadas.html). */
+/** Atalho pós-configuração via Pluggy Passport. */
 export const ByokShortcut: React.FC<{ setup: Setup }> = ({ setup: s }) => {
   const { colors, isDark } = useTheme();
   const { fin, finBg } = getFinTokens(colors, isDark);
 
   return (
     <View>
-      <Text style={[styles.heading, { color: colors.ink }]}>Conectar bancos</Text>
-      <Text style={[styles.sub, { color: colors.muted }]}>Suas chaves Pluggy já estão guardadas neste celular.</Text>
+      <Text style={[styles.heading, { color: colors.ink }]}>Pluggy Passport</Text>
+      <Text style={[styles.sub, { color: colors.muted }]}>
+        Suas chaves do Pluggy Passport já estão guardadas neste aparelho.
+      </Text>
 
       <View style={styles.cards}>
         <PressableScale
-          onPress={() => void s.openConnectWidget()}
+          onPress={s.openAddBanksStep}
           disabled={s.busy}
           accessibilityRole="button"
-          accessibilityLabel="Conectar bancos no Vito"
+          accessibilityLabel="Adicionar banco via Item ID"
         >
           <View style={[styles.card, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
             <View style={[styles.chip, { backgroundColor: finBg }]}>
               <ProtoUiIcon name="account-balance" size={20} color={fin} />
             </View>
             <View style={styles.cardBody}>
-              <Text style={[styles.cardTitle, { color: colors.ink }]}>Conectar ou trocar banco</Text>
-              <Text style={[styles.cardMeta, { color: colors.muted }]}>Escolha um novo banco com segurança</Text>
+              <Text style={[styles.cardTitle, { color: colors.ink }]}>Adicionar banco (Item ID)</Text>
+              <Text style={[styles.cardMeta, { color: colors.muted }]}>
+                Cole o Item ID de um novo banco do Pluggy Passport
+              </Text>
             </View>
           </View>
         </PressableScale>
 
         <PressableScale
-          onPress={s.syncNow}
+          onPress={() => void s.syncNow()}
           disabled={s.busy}
           accessibilityRole="button"
-          accessibilityLabel="Sincronizar no Vito"
+          accessibilityLabel="Atualizar bancos conectados"
         >
           <View style={[styles.card, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
             <View style={[styles.chip, { backgroundColor: finBg }]}>
@@ -54,7 +57,28 @@ export const ByokShortcut: React.FC<{ setup: Setup }> = ({ setup: s }) => {
             </View>
             <View style={styles.cardBody}>
               <Text style={[styles.cardTitle, { color: colors.ink }]}>Atualizar contas agora</Text>
-              <Text style={[styles.cardMeta, { color: colors.muted }]}>Importar saldos e extrato em um toque</Text>
+              <Text style={[styles.cardMeta, { color: colors.muted }]}>
+                Importar saldos, cartões e extrato em um toque
+              </Text>
+            </View>
+          </View>
+        </PressableScale>
+
+        <PressableScale
+          onPress={() => void s.openPassportExternal()}
+          disabled={s.busy}
+          accessibilityRole="button"
+          accessibilityLabel="Abrir Pluggy Passport"
+        >
+          <View style={[styles.card, { backgroundColor: colors.surf, borderColor: colors.hairline }]}>
+            <View style={[styles.chip, { backgroundColor: colors.surfaceContainer }]}>
+              <ProtoUiIcon name="open-in-new" size={18} color={colors.ink} />
+            </View>
+            <View style={styles.cardBody}>
+              <Text style={[styles.cardTitle, { color: colors.ink }]}>Abrir Pluggy Passport</Text>
+              <Text style={[styles.cardMeta, { color: colors.muted }]}>
+                Gerenciar bancos e copiar Item IDs em passport.pluggy.ai
+              </Text>
             </View>
           </View>
         </PressableScale>
@@ -63,7 +87,7 @@ export const ByokShortcut: React.FC<{ setup: Setup }> = ({ setup: s }) => {
       <View style={styles.kmeta}>
         <ProtoUiIcon name="lock-outline" size={15} color={colors.muted} />
         <Text style={[styles.kmetaText, { color: colors.muted }]}>
-          Client ID {maskClientIdShort(s.clientId)} · validadas
+          Client ID {maskClientIdShort(s.clientId)} · Pluggy Passport
         </Text>
       </View>
 

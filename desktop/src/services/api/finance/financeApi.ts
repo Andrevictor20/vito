@@ -127,6 +127,13 @@ export class FinanceApi {
     return this.client.request('/api/v1/finance/raiox?period=monthly');
   }
 
+  async syncCalendarNow(): Promise<{ projected_count: number }> {
+    return this.client.request<{ projected_count: number }>('/api/v1/finance/calendar-sync/now', {
+      method: 'POST',
+      body: '{}',
+    });
+  }
+
   async downloadTaxExportZip(year: number): Promise<Blob> {
     const token = this.client.getAccessToken();
     const res = await fetch(`${this.client.getBaseUrl()}/api/v1/finance/tax/export?year=${year}`, {

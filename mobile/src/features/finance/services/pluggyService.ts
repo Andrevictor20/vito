@@ -8,7 +8,8 @@ const BASE = 'https://api.pluggy.ai';
 export type PluggyErrorKind =
   | 'invalid_keys'
   | 'list_items_disabled'
-  | 'webhooks_api_disabled'
+  | 'item_not_found'
+  | 'item_forbidden'
   | 'rate_limited'
   | 'network'
   | 'http';
@@ -35,21 +36,28 @@ async function call(fetchImpl: typeof fetch, path: string, init: RequestInit): P
     throw new PluggyError('network', 'Sem conexão com a Pluggy. Verifique a internet e tente novamente.');
   }
   if (res.status === 401 || res.status === 403) {
-    if (path.startsWith('/items')) {
+    if (path === '/items' || path.startsWith('/items?')) {
       throw new PluggyError(
         'list_items_disabled',
-        'Listagem em lote (/items) desabilitada nesta conta Pluggy; o itemId virá direto do Pluggy Connect.',
+        'Listagem em lote (/items) desabilitada nesta conta Pluggy; informe o Item ID do Pluggy Passport.',
         res.status,
       );
     }
-    if (path.startsWith('/webhooks')) {
+    if (path.startsWith('/items/')) {
       throw new PluggyError(
-        'webhooks_api_disabled',
-        'API de webhooks não habilitada nesta conta Pluggy; cadastre a URL manualmente no painel.',
+        'item_forbidden',
+        'Sem acesso a este Item ID. No Pluggy Passport (Acesso à API), marque este banco como disponível na API.',
         res.status,
       );
     }
     throw new PluggyError('invalid_keys', 'Chaves inválidas. Confira o Client ID e o Client Secret.', res.status);
+  }
+  if ((res.status === 404 || res.status === 400) && path.startsWith('/items/')) {
+    throw new PluggyError(
+      'item_not_found',
+      'Item ID não encontrado na Pluggy. Confira o código copiado no Pluggy Passport.',
+      res.status,
+    );
   }
   if (!res.ok) {
     throw new PluggyError('http', `A Pluggy respondeu com erro (HTTP ${res.status}).`, res.status);
@@ -118,6 +126,7 @@ export async function getItem(
   apiKey: string,
   itemId: string,
   fetchImpl: typeof fetch = fetch,
+  throwOnError = false,
 ): Promise<PluggyItem | null> {
   if (!itemId) return null;
   try {
@@ -126,7 +135,8 @@ export async function getItem(
       headers: authHeaders(apiKey),
     });
     return (await res.json()) as PluggyItem;
-  } catch {
+  } catch (err) {
+    if (throwOnError) throw err;
     return null;
   }
 }
@@ -262,68 +272,4 @@ export async function pluggyFetchWithRetry(
     'network',
     lastErr instanceof Error ? lastErr.message : 'Falha de rede ao comunicar com a Pluggy.',
   );
-}
-
-export interface PluggyWebhook {
-  id: string;
-  event: string;
-  url: string;
-  createdAt?: string;
-  disabledAt?: string | null;
-}
-
-/** Lista webhooks cadastrados na conta Pluggy do usuário (GET /webhooks). */
-export async function listPluggyWebhooks(
-  apiKey: string,
-  fetchImpl: typeof fetch = fetch,
-): Promise<PluggyWebhook[]> {
-  const res = await call(fetchImpl, '/webhooks', {
-    method: 'GET',
-    headers: authHeaders(apiKey),
-  });
-  const json = (await res.json()) as { results?: PluggyWebhook[] } | PluggyWebhook[];
-  if (Array.isArray(json)) return json;
-  return Array.isArray(json?.results) ? json.results : [];
-}
-
-/** Registra um webhook BYOK diretamente na conta Pluggy do usuário (Zero IP Leak). */
-export async function createPluggyWebhook(
-  apiKey: string,
-  url: string,
-  secret: string,
-  event = 'all',
-  fetchImpl: typeof fetch = fetch,
-): Promise<PluggyWebhook> {
-  const res = await call(fetchImpl, '/webhooks', {
-    method: 'POST',
-    headers: authHeaders(apiKey),
-    body: JSON.stringify({
-      event,
-      url,
-      headers: {
-        'X-Pluggy-Webhook-Secret': secret,
-      },
-    }),
-  });
-  return (await res.json()) as PluggyWebhook;
-}
-
-/** Remove um webhook BYOK diretamente na conta Pluggy do usuário (best-effort). */
-export async function deletePluggyWebhook(
-  apiKey: string,
-  webhookId: string,
-  fetchImpl: typeof fetch = fetch,
-): Promise<void> {
-  if (!webhookId) return;
-  try {
-    await call(fetchImpl, `/webhooks/${encodeURIComponent(webhookId)}`, {
-      method: 'DELETE',
-      headers: authHeaders(apiKey),
-    });
-  } catch (err) {
-    if (err instanceof PluggyError && (err.status === 404 || err.kind === 'webhooks_api_disabled')) {
-      return;
-    }
-    throw err;
-  }
 }

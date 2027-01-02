@@ -75,8 +75,6 @@ type Config struct {
 	// Browser CDP agnóstico (Obscura, Lightpanda ou remoto BYOK)
 	BrowserCDPURL   string
 	BrowserCDPToken string
-	// Segredo compartilhado opcional para autenticar webhooks inbound da Pluggy.
-	PluggyWebhookSecret string
 	// Composio (Integrações OAuth / MCP Tool Router)
 	ComposioAPIKey        string
 	ComposioWebhookSecret string
@@ -251,7 +249,6 @@ func Load() *Config {
 		SearXNGURL:            getEnvOrDefault("SEARXNG_URL", "http://127.0.0.1:8185"),
 		BrowserCDPURL:         strings.TrimSpace(os.Getenv("BROWSER_CDP_URL")),
 		BrowserCDPToken:       strings.TrimSpace(os.Getenv("BROWSER_CDP_TOKEN")),
-		PluggyWebhookSecret:   strings.TrimSpace(os.Getenv("PLUGGY_WEBHOOK_SECRET")),
 		ComposioAPIKey:        strings.TrimSpace(os.Getenv("COMPOSIO_API_KEY")),
 		ComposioWebhookSecret: strings.TrimSpace(os.Getenv("COMPOSIO_WEBHOOK_SECRET")),
 		TomTomAPIKey:          strings.TrimSpace(os.Getenv("TOMTOM_API_KEY")),

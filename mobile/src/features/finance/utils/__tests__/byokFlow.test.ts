@@ -73,8 +73,8 @@ describe('byokFlow', () => {
 
   it('BYOK_SYNC_CHECKPOINTS possui exatamente 6 etapas', () => {
     assert.equal(BYOK_SYNC_CHECKPOINTS.length, 6);
-    assert.equal(BYOK_SYNC_CHECKPOINTS[0].title, 'Autenticando na Pluggy');
-    assert.equal(BYOK_SYNC_CHECKPOINTS[5].title, 'Enviando ao servidor · Edge-Sync');
+    assert.equal(BYOK_SYNC_CHECKPOINTS[0].title, 'Autenticando no Pluggy Passport');
+    assert.equal(BYOK_SYNC_CHECKPOINTS[5].title, 'Projetando datas na Agenda');
   });
 
   it('isAllowedPluggyWebViewUrl permite apenas HTTPS Pluggy e OAuth oficial', () => {
