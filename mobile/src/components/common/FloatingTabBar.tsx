@@ -364,6 +364,8 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
   };
 
   const stdEase = Easing.bezier(MOTION_CURVES.std[0], MOTION_CURVES.std[1], MOTION_CURVES.std[2], MOTION_CURVES.std[3]);
+  const dockSurfaceBg =
+    colors.glassTintDock ?? (isDark ? 'rgba(28, 28, 30, 0.94)' : 'rgba(244, 244, 245, 0.94)');
 
   return (
     <Animated.View
@@ -397,7 +399,7 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
             getSoftShadow(isDark, 'floating'),
             {
               height: dockH,
-              backgroundColor: colors.glassTintDock ?? (isDark ? 'rgba(28, 28, 30, 0.94)' : 'rgba(244, 244, 245, 0.94)'),
+              backgroundColor: dockSurfaceBg,
               borderColor: colors.hairline,
             },
           ]}
@@ -455,7 +457,7 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
               getSoftShadow(isDark, 'floating'),
               {
                 height: dockH,
-                backgroundColor: colors.primary,
+                backgroundColor: dockSurfaceBg,
                 borderColor: colors.hairline,
               },
               chatFabAnimStyle,
@@ -472,7 +474,7 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
               <Text
                 style={[
                   styles.tabLabel,
-                  { color: colors.onPrimary, fontFamily: 'Outfit_600SemiBold', fontSize: 14 },
+                  { color: colors.ink, fontFamily: 'Outfit_600SemiBold', fontSize: 14 },
                 ]}
                 numberOfLines={1}
               >

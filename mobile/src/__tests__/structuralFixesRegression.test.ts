@@ -29,4 +29,11 @@ describe('Regressão estrutural — Cold start APK, Skia Canvas e cor do mascote
     assert.ok(profileCard.includes('useMascotSkin'), 'ProfileUserCard deve ler a skin global do mascote');
     assert.ok(profileCard.includes('skin={skin}'), 'ProfileUserCard deve passar skin={skin} ao VitoMascot');
   });
+
+  it('botão do chat na FloatingTabBar acompanha a cor da dock (dockSurfaceBg) nos temas claro, escuro e cinza', () => {
+    const dock = fs.readFileSync(path.join(srcRoot, 'components/common/FloatingTabBar.tsx'), 'utf8');
+    const bgMatches = dock.match(/backgroundColor:\s*dockSurfaceBg/g) ?? [];
+    assert.equal(bgMatches.length, 2, 'dockPill e chatFab devem compartilhar dockSurfaceBg');
+    assert.equal(dock.includes('backgroundColor: colors.primary'), false, 'chatFab não deve inverter cor usando colors.primary');
+  });
 });
