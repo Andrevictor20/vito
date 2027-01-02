@@ -356,6 +356,14 @@ jobs:
             docker compose run -T --rm --no-deps --pull never --user 0:0 --entrypoint sh backend -c "mkdir -p /app/data /app/data/backups /app/backups && chown -R 10001:10001 /app/data /app/backups && chmod 0700 /app/data /app/backups" || true
           fi
 
+          # Garante BROWSER_CDP_TOKEN (>= 32 bytes) no .env para o Obscura (v0.3.0 exige auth em 0.0.0.0).
+          if ! grep -q '^BROWSER_CDP_TOKEN=.\{32,\}' .env 2>/dev/null; then
+            sed -i '/^BROWSER_CDP_TOKEN=/d' .env 2>/dev/null || true
+            echo "BROWSER_CDP_TOKEN=$(openssl rand -hex 32)" >> .env
+            echo "✅ BROWSER_CDP_TOKEN gerado automaticamente no .env"
+            services_to_up="obscura backend $(echo "$services_to_up" | tr ' ' '\n' | grep -vE '^(obscura|backend)$' | tr '\n' ' ')"
+          fi
+
           docker compose up -d -t 5 --pull never --remove-orphans $services_to_up
           docker image prune -f || echo "Aviso: docker image prune ignorado (operacao em andamento ou falha nao critica)."
 
