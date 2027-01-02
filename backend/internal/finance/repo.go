@@ -93,7 +93,7 @@ func (r *sqliteFinanceRepo) UpsertConnection(ctx context.Context, conn *domain.F
 	`
 	rows, err := database.ExecuteQueuedWriteRows(ctx, func() (sql.Result, error) {
 		return r.db.ExecContext(ctx, query,
-			conn.ID, conn.UserID, conn.PluggyItemID, conn.ConnectorID, encryptFinanceField(r.encKey, conn.InstitutionName),
+			conn.ID, conn.UserID, conn.PluggyItemID, conn.ConnectorID, conn.InstitutionName,
 			conn.Status, conn.LastSyncAt, conn.LastAttemptAt, conn.LastBankRefreshAt,
 			conn.PluggyLastUpdatedAt, conn.NextAutoSyncAt, conn.LastWebhookAt,
 			conn.PluggyExecutionStatus, conn.LastErrorCode, conn.LastErrorMessage,
@@ -297,8 +297,8 @@ func (r *sqliteFinanceRepo) UpsertAccountsBatch(ctx context.Context, userID stri
 				connID = nil
 			}
 			_, err := stmt.ExecContext(ctx,
-				id, userID, connID, a.PluggyAccountID, encryptFinanceField(r.encKey, a.InstitutionName),
-				a.AccountType, a.AccountSubtype, encryptFinanceField(r.encKey, a.Name), a.Balance, a.CreditLimit,
+				id, userID, connID, a.PluggyAccountID, a.InstitutionName,
+				a.AccountType, a.AccountSubtype, a.Name, a.Balance, a.CreditLimit,
 				a.AvailableCreditLimit, currency, a.ClosingDay, a.DueDay, a.MinimumPayment, now,
 			)
 			if err != nil {

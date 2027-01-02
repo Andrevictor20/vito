@@ -77,8 +77,8 @@ func (r *sqliteFinanceRepo) UpsertTransactionsBatch(ctx context.Context, userID 
 				status = "POSTED"
 			}
 			_, err = stmt.ExecContext(ctx,
-				id, userID, accountID, t.PluggyTransactionID, encryptFinanceField(r.encKey, t.Description),
-				encryptFinanceField(r.encKey, t.CleanMerchantName), t.Amount, t.TransactionType, t.PaymentMethod,
+				id, userID, accountID, t.PluggyTransactionID, t.Description,
+				t.CleanMerchantName, t.Amount, t.TransactionType, t.PaymentMethod,
 				cat, isRec, t.OccurredAt.UTC(), now,
 				t.InstallmentNumber, t.TotalInstallments, nullIfEmpty(t.PaymentType), t.MCC, status,
 			)

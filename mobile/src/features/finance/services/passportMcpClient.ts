@@ -221,6 +221,44 @@ function toFiniteNumber(raw: unknown): number | undefined {
   return undefined;
 }
 
+function formatDateDaysAgo(daysAgo: number): string {
+  const d = new Date(Date.now() - daysAgo * 86_400_000);
+  return d.toISOString().slice(0, 10);
+}
+
+function readNamedField(val: unknown): string {
+  if (typeof val === 'string') return val.trim();
+  if (val && typeof val === 'object') {
+    const obj = val as Record<string, unknown>;
+    for (const k of ['name', 'displayName', 'institutionName', 'title', 'label']) {
+      if (typeof obj[k] === 'string' && String(obj[k]).trim()) {
+        return String(obj[k]).trim();
+      }
+    }
+  }
+  return '';
+}
+
+function extractInstitutionName(rec?: RawRecord): string {
+  if (!rec) return '';
+  for (const field of [
+    rec.institutionName,
+    rec.connectorName,
+    rec.bankName,
+    rec.providerName,
+    rec.institution,
+    rec.connector,
+    rec.bank,
+    rec.issuer,
+  ]) {
+    const candidate = readNamedField(field);
+    if (candidate && !/^pluggy\s*passport$/i.test(candidate)) {
+      return candidate;
+    }
+  }
+  return '';
+}
+
 function buildSyncPayloadsFromMcp(
   rawAccounts: RawRecord[],
   rawTransactions: RawRecord[],
@@ -229,15 +267,25 @@ function buildSyncPayloadsFromMcp(
   rawInvestments: RawRecord[] = [],
 ): FinanceSyncPayload[] {
   const connByItem = new Map<string, { name: string; connectorId: number; lastUpdatedAt?: string }>();
+  const itemByInstLower = new Map<string, string>();
   for (const c of connections) {
-    const itemId = String(c.itemId || c.id || '').trim();
+    const itemId = String(c.itemId || c.id || c.connectionId || '').trim();
     if (!itemId) continue;
-    const connector = (c.connector || c.institution || {}) as Record<string, unknown>;
+    const connectorObj = c.connector && typeof c.connector === 'object' ? (c.connector as Record<string, unknown>) : {};
+    const instName = extractInstitutionName(c) || readNamedField(c.name) || 'Pluggy Passport';
     connByItem.set(itemId, {
-      name: String(c.institutionName || c.connectorName || connector.name || c.name || 'Pluggy Passport').trim(),
-      connectorId: typeof connector.id === 'number' ? connector.id : typeof c.connectorId === 'number' ? c.connectorId : 200,
+      name: instName,
+      connectorId:
+        typeof connectorObj.id === 'number'
+          ? connectorObj.id
+          : typeof c.connectorId === 'number'
+            ? c.connectorId
+            : 200,
       lastUpdatedAt: toRfc3339(c.lastUpdatedAt),
     });
+    if (instName && instName !== 'Pluggy Passport') {
+      itemByInstLower.set(instName.toLowerCase(), itemId);
+    }
   }
 
   const cardByAccId = new Map<string, RawRecord>();
@@ -270,13 +318,25 @@ function buildSyncPayloadsFromMcp(
     const accId = String(acc.id || acc.accountId || '').trim();
     if (!accId) continue;
     const cardMatch = cardByAccId.get(accId);
+    const accInst = extractInstitutionName(acc) || extractInstitutionName(cardMatch);
+    const matchedConnIdByInst = accInst ? itemByInstLower.get(accInst.toLowerCase()) : undefined;
     const itemId = String(
-      acc.itemId || acc.item_id || acc.connectionId || cardMatch?.itemId || Array.from(connByItem.keys())[0] || 'passport-mcp',
+      acc.itemId ||
+        acc.item_id ||
+        acc.connectionId ||
+        cardMatch?.itemId ||
+        cardMatch?.connectionId ||
+        matchedConnIdByInst ||
+        (accInst ? `passport-${accInst.toLowerCase().replace(/[^a-z0-9]+/g, '-')}` : '') ||
+        Array.from(connByItem.keys())[0] ||
+        'passport-mcp',
     ).trim();
     const conn = connByItem.get(itemId);
-    const instObj = acc.institution as { name?: string } | undefined;
     const institution =
-      conn?.name || String(instObj?.name || acc.institutionName || acc.bankName || acc.name || 'Pluggy Passport').trim();
+      (conn?.name && conn.name !== 'Pluggy Passport' ? conn.name : '') ||
+      accInst ||
+      conn?.name ||
+      'Pluggy Passport';
     const entry = byItem.get(itemId) || {
       institution,
       connectorId: conn?.connectorId ?? 200,
@@ -460,9 +520,11 @@ export async function probePassportMcp(
   const txTool = findTool('search_transactions', /transaction/i);
   if (txTool) {
     if (txTool.name === 'search_transactions') {
+      const fromDate = formatDateDaysAgo(365);
+      const toDate = formatDateDaysAgo(0);
       let cursor: string | null = null;
-      for (let page = 0; page < 6; page += 1) {
-        const args: Record<string, unknown> = { pageSize: 100 };
+      for (let page = 0; page < 25; page += 1) {
+        const args: Record<string, unknown> = { from: fromDate, to: toDate, pageSize: 100 };
         if (cursor) args.cursor = cursor;
         try {
           const res = await mcpRequest(session, 'tools/call', { name: txTool.name, arguments: args });

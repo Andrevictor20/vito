@@ -3,111 +3,59 @@ package finance
 import (
 	"context"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
-	"github.com/andrevmp/vito/backend/internal/domain"
+	"github.com/andrevmp/vito/backend/internal/platform/crypto"
 	"github.com/andrevmp/vito/backend/internal/platform/database"
 )
 
-func TestFinanceRepositoryFieldEncryptionAtRest(t *testing.T) {
-	db, err := database.Open(filepath.Join(t.TempDir(), "test_enc.db"))
+func TestDecryptLegacyEncryptedFinanceRows(t *testing.T) {
+	db, err := database.Open(filepath.Join(t.TempDir(), "test_dec.db"))
 	if err != nil {
 		t.Fatalf("database.Open: %v", err)
 	}
 	defer db.Close()
 
 	encKey := "0123456789abcdef0123456789abcdef"
-	repo := NewFinanceRepositoryWithKey(db, encKey)
-	ctx := context.Background()
-	userID := "user-enc-test"
-
+	userID := "user-dec-test"
 	now := time.Now().UTC()
-	if _, err := db.Exec(`INSERT INTO users (id, name, email, password_hash, created_at, updated_at) VALUES (?, 'Teste', 'enc@vito.test', 'x', ?, ?)`, userID, now, now); err != nil {
+
+	if _, err := db.Exec(`INSERT INTO users (id, name, email, password_hash, created_at, updated_at) VALUES (?, 'Teste', 'dec@vito.test', 'x', ?, ?)`, userID, now, now); err != nil {
 		t.Fatalf("insert user: %v", err)
 	}
 
-	conn := &domain.FinanceConnection{
-		ID:              "conn-enc-1",
-		UserID:          userID,
-		PluggyItemID:    "item-enc-1",
-		ConnectorID:     212,
-		InstitutionName: "Banco Secreto S.A.",
-		Status:          "UPDATED",
+	encInst, err := crypto.Encrypt("Nubank", encKey)
+	if err != nil {
+		t.Fatalf("encrypt: %v", err)
 	}
-	if err := repo.UpsertConnection(ctx, conn); err != nil {
-		t.Fatalf("UpsertConnection: %v", err)
+	encDesc, err := crypto.Encrypt("Supermercado Central", encKey)
+	if err != nil {
+		t.Fatalf("encrypt: %v", err)
 	}
 
-	acc := domain.FinanceAccount{
-		ID:              "acc-enc-1",
-		UserID:          userID,
-		ConnectionID:    conn.ID,
-		PluggyAccountID: "pluggy-acc-enc-1",
-		InstitutionName: "Banco Secreto S.A.",
-		AccountType:     "BANK",
-		Name:            "Conta Salário Privada",
-		Balance:         4200.5,
-		CurrencyCode:    "BRL",
+	if _, err := db.Exec(`INSERT INTO finance_connections (id, user_id, pluggy_item_id, connector_id, institution_name, status, created_at, updated_at) VALUES ('c1', ?, 'i1', 212, ?, 'UPDATED', ?, ?)`, userID, financeEncPrefix+encInst, now, now); err != nil {
+		t.Fatalf("insert conn: %v", err)
 	}
-	if err := repo.UpsertAccountsBatch(ctx, userID, []domain.FinanceAccount{acc}); err != nil {
-		t.Fatalf("UpsertAccountsBatch: %v", err)
+	if _, err := db.Exec(`INSERT INTO finance_accounts (id, user_id, connection_id, pluggy_account_id, institution_name, account_type, name, balance, currency_code, updated_at) VALUES ('a1', ?, 'c1', 'pa1', ?, 'BANK', ?, 100, 'BRL', ?)`, userID, financeEncPrefix+encInst, financeEncPrefix+encInst, now); err != nil {
+		t.Fatalf("insert acc: %v", err)
+	}
+	if _, err := db.Exec(`INSERT INTO finance_transactions (id, user_id, account_id, pluggy_transaction_id, description, clean_merchant_name, amount, transaction_type, category, occurred_at, created_at) VALUES ('t1', ?, 'a1', 'pt1', ?, ?, -50, 'DEBIT', 'Mercado', ?, ?)`, userID, financeEncPrefix+encDesc, financeEncPrefix+encDesc, now, now); err != nil {
+		t.Fatalf("insert tx: %v", err)
 	}
 
-	tx := domain.FinanceTransaction{
-		ID:                  "tx-enc-1",
-		UserID:              userID,
-		AccountID:           acc.ID,
-		PluggyTransactionID: "pluggy-tx-enc-1",
-		Description:         "Compra Farmácia Confidencial",
-		CleanMerchantName:   "Farmácia Confidencial",
-		Amount:              -120.75,
-		TransactionType:     "DEBIT",
-		Category:            "Saúde",
-		OccurredAt:          time.Now().UTC(),
-	}
-	if err := repo.UpsertTransactionsBatch(ctx, userID, []domain.FinanceTransaction{tx}); err != nil {
-		t.Fatalf("UpsertTransactionsBatch: %v", err)
-	}
+	DecryptLegacyEncryptedFinanceRows(db, encKey)
 
-	// 1. Leitura direta no SQLite deve encontrar apenas texto cifrado (enc:v1:...)
-	var rawConnInst, rawAccName, rawTxDesc, rawTxMerchant string
-	if err := db.QueryRow(`SELECT institution_name FROM finance_connections WHERE id = ?`, conn.ID).Scan(&rawConnInst); err != nil {
-		t.Fatalf("select raw conn: %v", err)
+	repo := NewFinanceRepositoryWithKey(db, encKey)
+	txs, err := repo.ListTransactions(context.Background(), userID, 10, 0)
+	if err != nil || len(txs) != 1 || txs[0].Description != "Supermercado Central" {
+		t.Fatalf("esperava descrição decifrada, obteve: %+v, err=%v", txs, err)
 	}
-	if err := db.QueryRow(`SELECT name FROM finance_accounts WHERE id = ?`, acc.ID).Scan(&rawAccName); err != nil {
-		t.Fatalf("select raw acc: %v", err)
+	var rawDesc string
+	if err := db.QueryRow(`SELECT description FROM finance_transactions WHERE id = 't1'`).Scan(&rawDesc); err != nil {
+		t.Fatalf("select raw: %v", err)
 	}
-	if err := db.QueryRow(`SELECT description, clean_merchant_name FROM finance_transactions WHERE id = ?`, tx.ID).Scan(&rawTxDesc, &rawTxMerchant); err != nil {
-		t.Fatalf("select raw tx: %v", err)
-	}
-
-	for label, raw := range map[string]string{
-		"conn.institution_name": rawConnInst,
-		"acc.name":              rawAccName,
-		"tx.description":        rawTxDesc,
-		"tx.clean_merchant":     rawTxMerchant,
-	} {
-		if !strings.HasPrefix(raw, financeEncPrefix) {
-			t.Errorf("%s deveria estar cifrado com %s, obteve: %q", label, financeEncPrefix, raw)
-		}
-		if strings.Contains(raw, "Secreto") || strings.Contains(raw, "Confidencial") || strings.Contains(raw, "Privada") {
-			t.Errorf("%s vazou texto claro no SQLite: %q", label, raw)
-		}
-	}
-
-	// 2. Leitura via repositório deve decifrar de forma transparente
-	conns, err := repo.ListConnections(ctx, userID)
-	if err != nil || len(conns) != 1 || conns[0].InstitutionName != "Banco Secreto S.A." {
-		t.Fatalf("ListConnections decifrado inesperado: %+v, err=%v", conns, err)
-	}
-	accs, err := repo.ListAccounts(ctx, userID)
-	if err != nil || len(accs) != 1 || accs[0].Name != "Conta Salário Privada" || accs[0].InstitutionName != "Banco Secreto S.A." {
-		t.Fatalf("ListAccounts decifrado inesperado: %+v, err=%v", accs, err)
-	}
-	txs, err := repo.ListTransactions(ctx, userID, 10, 0)
-	if err != nil || len(txs) != 1 || txs[0].Description != "Compra Farmácia Confidencial" || txs[0].CleanMerchantName != "Farmácia Confidencial" {
-		t.Fatalf("ListTransactions decifrado inesperado: %+v, err=%v", txs, err)
+	if rawDesc != "Supermercado Central" {
+		t.Fatalf("esperava texto normalizado no SQLite após migração, obteve: %q", rawDesc)
 	}
 }
